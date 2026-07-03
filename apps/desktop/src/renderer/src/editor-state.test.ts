@@ -661,6 +661,143 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('merges consecutive ordinary document text input into one undo transaction', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const first = applyDocumentTextInput(selected, 'a')
+    const second = applyDocumentTextInput(first, 'b')
+    const third = applyDocumentTextInput(second, 'c')
+
+    expect(third.source).toBe('Hello abcworld.\n')
+    expect(third.history.undoStack).toHaveLength(1)
+    expect(third.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      historyGroup: 'document-text-input',
+      patch: {
+        before: source,
+        after: 'Hello abcworld.\n'
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(third, offset + 'abc'.length)
+      }
+    })
+
+    const undone = applyEditorHistoryUndo(third)
+    const redone = applyEditorHistoryRedo(undone)
+
+    expect(undone.source).toBe(source)
+    expect(undone.selectedSourceRange).toEqual(createSourceRangeForOffsets(undone, offset))
+    expect(redone.source).toBe('Hello abcworld.\n')
+    expect(redone.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(redone, offset + 'abc'.length)
+    )
+  })
+
+  test('merges consecutive Chinese document text input with JavaScript source offsets', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const first = applyDocumentTextInput(selected, '输')
+    const second = applyDocumentTextInput(first, '入')
+
+    expect(second.source).toBe('中文输入光标。\n')
+    expect(second.history.undoStack).toHaveLength(1)
+    expect(second.history.undoStack[0]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: {
+        before: source,
+        after: '中文输入光标。\n'
+      }
+    })
+    expect(second.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(second, offset + '输入'.length)
+    )
+  })
+
+  test('does not merge Enter or paste into the ordinary document text input transaction', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const typed = applyDocumentTextInput(selected, 'a')
+    const newline = applyDocumentTextInput(typed, '\n')
+    const pasted = applyDocumentPaste(newline, 'paste')
+
+    expect(pasted.source).toBe('Hello a\npasteworld.\n')
+    expect(pasted.history.undoStack).toHaveLength(3)
+    expect(pasted.history.undoStack[0]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: { before: source, after: 'Hello aworld.\n' }
+    })
+    expect(pasted.history.undoStack[1]).not.toHaveProperty('historyGroup')
+    expect(pasted.history.undoStack[2]).not.toHaveProperty('historyGroup')
+  })
+
+  test('starts a new ordinary input undo transaction after the document caret moves', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const first = applyDocumentTextInput(selected, 'a')
+    const moved = applySelectedSourceRange(first, createSourceRangeForOffsets(first, 0))
+    const second = applyDocumentTextInput(moved, 'b')
+
+    expect(second.source).toBe('bHello aworld.\n')
+    expect(second.history.undoStack).toHaveLength(2)
+    expect(second.history.undoStack[0]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: { before: source, after: 'Hello aworld.\n' }
+    })
+    expect(second.history.undoStack[1]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: { before: 'Hello aworld.\n', after: 'bHello aworld.\n' }
+    })
+  })
+
   test('source mode edits also enter the shared source patch history', () => {
     const state = setEditorMode(createInitialEditorState('Source text.\n'), 'source')
 

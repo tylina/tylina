@@ -81,6 +81,7 @@ export interface SourcePatchTransaction {
   kind: 'source-patch'
   patch: SourcePatch
   viewState?: HistoryViewState
+  historyGroup?: string
 }
 
 export type HistoryTransaction = SourcePatchTransaction
@@ -158,12 +159,14 @@ export function applySourcePatchTransaction({
   workspace,
   history,
   patch,
-  viewState
+  viewState,
+  historyGroup
 }: {
   workspace: WorkspaceState
   history: HistoryState
   patch: SourcePatch
   viewState?: HistoryViewState
+  historyGroup?: string
 }): { workspace: WorkspaceState; history: HistoryState } {
   if (patch.before === patch.after) {
     return { workspace, history }
@@ -171,16 +174,28 @@ export function applySourcePatchTransaction({
 
   assertCurrentContents(workspace, patch.path, patch.before)
 
+  const transaction: SourcePatchTransaction = {
+    kind: 'source-patch',
+    patch: { ...patch },
+    viewState,
+    ...(historyGroup ? { historyGroup } : {})
+  }
+  const previousTransaction = history.undoStack.at(-1)
+  const undoStack =
+    historyGroup && canMergeSourcePatchTransaction(previousTransaction, transaction)
+      ? [
+          ...history.undoStack.slice(0, -1),
+          mergeSourcePatchTransaction(previousTransaction, transaction)
+        ]
+      : [...history.undoStack, transaction]
+
   return {
     workspace: updateWorkspaceFile(workspace, {
       path: patch.path,
       contents: patch.after
     }),
     history: {
-      undoStack: [
-        ...history.undoStack,
-        { kind: 'source-patch', patch: { ...patch }, viewState }
-      ],
+      undoStack,
       redoStack: []
     }
   }
@@ -277,6 +292,54 @@ function assertCurrentContents(
   if (actualContents !== expectedContents) {
     throw new Error(`Cannot apply source patch because ${path} does not match expected contents`)
   }
+}
+
+function canMergeSourcePatchTransaction(
+  previous: HistoryTransaction | undefined,
+  next: SourcePatchTransaction
+): previous is SourcePatchTransaction {
+  const previousSelection = previous?.viewState?.selectedSourceRange
+
+  return (
+    previous?.kind === 'source-patch' &&
+    previous.historyGroup === next.historyGroup &&
+    previous.patch.path === next.patch.path &&
+    previous.patch.after === next.patch.before &&
+    previousSelection?.filePath === next.patch.path &&
+    previousSelection.start.path === next.patch.path &&
+    previousSelection.end.path === next.patch.path &&
+    previousSelection.start.offset === previousSelection.end.offset &&
+    previousSelection.start.offset === sourcePatchChangedStart(next.patch)
+  )
+}
+
+function mergeSourcePatchTransaction(
+  previous: SourcePatchTransaction,
+  next: SourcePatchTransaction
+): SourcePatchTransaction {
+  return {
+    ...previous,
+    patch: {
+      path: previous.patch.path,
+      before: previous.patch.before,
+      after: next.patch.after
+    },
+    viewState: next.viewState
+  }
+}
+
+function sourcePatchChangedStart(patch: SourcePatch): number {
+  let offset = 0
+
+  while (
+    offset < patch.before.length &&
+    offset < patch.after.length &&
+    patch.before[offset] === patch.after[offset]
+  ) {
+    offset += 1
+  }
+
+  return offset
 }
 
 export function createRenderedHitForSnapshot(

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
+import type { SourceRange } from './index'
 import {
   applySourcePatchTransaction,
   createHistoryState,
@@ -48,6 +49,147 @@ describe('workspace history', () => {
         after: '= Changed\n'
       },
       viewState: { mode: 'document' }
+    })
+  })
+
+  test('merges consecutive source patch transactions with the same history group', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': 'abc\n' }
+    })
+    const first = applySourcePatchTransaction({
+      workspace,
+      history: createHistoryState(),
+      patch: {
+        path: '/project/main.typ',
+        before: 'abc\n',
+        after: 'aXbc\n'
+      },
+      historyGroup: 'document-text-input',
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: sourceRange('/project/main.typ', 2)
+      }
+    })
+
+    const second = applySourcePatchTransaction({
+      workspace: first.workspace,
+      history: first.history,
+      patch: {
+        path: '/project/main.typ',
+        before: 'aXbc\n',
+        after: 'aXYbc\n'
+      },
+      historyGroup: 'document-text-input',
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: sourceRange('/project/main.typ', 3)
+      }
+    })
+
+    expect(second.workspace.files['/project/main.typ']?.contents).toBe('aXYbc\n')
+    expect(second.workspace.sourceRevision).toBe(2)
+    expect(second.history.undoStack).toHaveLength(1)
+    expect(second.history.redoStack).toHaveLength(0)
+    expect(second.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      historyGroup: 'document-text-input',
+      patch: {
+        path: '/project/main.typ',
+        before: 'abc\n',
+        after: 'aXYbc\n'
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: sourceRange('/project/main.typ', 3)
+      }
+    })
+
+    const undone = undoHistoryTransaction(second)
+
+    expect(undone.workspace.files['/project/main.typ']?.contents).toBe('abc\n')
+    expect(undone.history.redoStack).toHaveLength(1)
+  })
+
+  test('does not merge source patch transactions from different history groups', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': 'abc\n' }
+    })
+    const first = applySourcePatchTransaction({
+      workspace,
+      history: createHistoryState(),
+      patch: {
+        path: '/project/main.typ',
+        before: 'abc\n',
+        after: 'aXbc\n'
+      },
+      historyGroup: 'document-text-input'
+    })
+
+    const second = applySourcePatchTransaction({
+      workspace: first.workspace,
+      history: first.history,
+      patch: {
+        path: '/project/main.typ',
+        before: 'aXbc\n',
+        after: 'aX\nbc\n'
+      }
+    })
+
+    expect(second.history.undoStack).toHaveLength(2)
+    expect(second.history.undoStack[0]).toMatchObject({
+      historyGroup: 'document-text-input'
+    })
+    expect(second.history.undoStack[1]).not.toHaveProperty('historyGroup')
+  })
+
+  test('does not merge same-group source patches after the caret moves elsewhere', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': 'abc\n' }
+    })
+    const first = applySourcePatchTransaction({
+      workspace,
+      history: createHistoryState(),
+      patch: {
+        path: '/project/main.typ',
+        before: 'abc\n',
+        after: 'aXbc\n'
+      },
+      historyGroup: 'document-text-input',
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: sourceRange('/project/main.typ', 2)
+      }
+    })
+
+    const second = applySourcePatchTransaction({
+      workspace: first.workspace,
+      history: first.history,
+      patch: {
+        path: '/project/main.typ',
+        before: 'aXbc\n',
+        after: 'YaXbc\n'
+      },
+      historyGroup: 'document-text-input',
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: sourceRange('/project/main.typ', 1)
+      }
+    })
+
+    expect(second.history.undoStack).toHaveLength(2)
+    expect(second.history.undoStack[0]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: { before: 'abc\n', after: 'aXbc\n' }
+    })
+    expect(second.history.undoStack[1]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: { before: 'aXbc\n', after: 'YaXbc\n' }
     })
   })
 
@@ -100,3 +242,13 @@ describe('workspace history', () => {
     expect(redone.history.redoStack).toHaveLength(0)
   })
 })
+
+function sourceRange(path: string, offset: number): SourceRange {
+  const position = { path, offset, line: 0, column: offset }
+
+  return {
+    filePath: path,
+    start: position,
+    end: position
+  }
+}

@@ -34,10 +34,12 @@
 - Document mode 的 Delete 和 paste 已接入同一条 source-backed replacement 路径；Delete 按 JS source offset 删除光标后的一个字符，paste 读取 `text/plain` 并插入或替换当前 source range。
 - Document mode 输入后不会继续显示旧 caret 坐标；renderer 会清空旧 rendered positions，等待真实重编译成功后再用 Tinymist `renderedPositionsForSourceOffset` 把新 source offset 映射回页面 caret。
 - Desktop renderer 现在持有共享 `HistoryState`，Document 输入和 Source mode 源码修改都会进入 `source-patch` transaction；Document mode 支持第一版 `Mod/Ctrl+Z` undo 和 `Mod/Ctrl+Shift+Z` / `Ctrl+Y` redo。
-- Desktop renderer 单元测试覆盖英文插入、英文 range 替换、Enter 新行、英文 Backspace、中文插入、中文 Backspace、英文 Delete、中文 Delete、range Delete、中英文 paste、带换行 paste、Document source patch undo/redo、Source mode 修改进入同一套 history；中文测试按 JS/textarea UTF-16 source offset 和 column 验证，不按 Rust/Tinymist UTF-8 byte offset 直接计数。
+- 连续普通 Document 文本输入使用 `historyGroup: document-text-input` 合并 source patch；每次输入仍推进 source revision，但 undo stack 只保留一个合并后的 patch。Enter、paste、删除类操作和移动光标后的输入不带入同一个连续输入事务。
+- Desktop renderer 单元测试覆盖英文插入、英文 range 替换、Enter 新行、英文 Backspace、中文插入、中文 Backspace、英文 Delete、中文 Delete、range Delete、中英文 paste、带换行 paste、Document source patch undo/redo、Source mode 修改进入同一套 history、连续英文输入合并、连续中文输入合并、Enter/paste 不合并和移动光标后不合并；中文测试按 JS/textarea UTF-16 source offset 和 column 验证，不按 Rust/Tinymist UTF-8 byte offset 直接计数。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document mode 中英文输入: 最终 source 为 `Hello typed world.` 和 `中文输入光标继续。`，中文 caret column 为 4，输入后重编译成功并显示 provider-backed caret。截图: `/tmp/tylina-document-input-cjk.png`。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document mode Delete 和 paste: 最终 source 为 `Hello orld.` 和 `中文粘贴 English 光标继续。`，输入后重编译成功并显示 provider-backed caret。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document mode undo/redo: 输入 `X` 后 undo 会把 source 恢复为原文，redo 会恢复为 `Hello Xworld.`，两步都会等待真实重编译并显示 provider-backed caret。截图: `/tmp/tylina-document-undo-redo.png`。
+- 已通过 Electron remote debugging/CDP 验证真实窗口里的连续 Document mode 普通输入合并: 连续输入 `abc` 后一次 undo 恢复原 source，一次 redo 恢复 `Hello abcworld.`，两步都会等待真实重编译并显示 provider-backed caret。截图: `/tmp/tylina-document-merged-undo-redo.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
 - 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
@@ -56,7 +58,7 @@
 
 - 复杂结构的 click-to-source/caret 验证。
 - 粗 source range 的可见 selection overlay。
-- 完整 Document mode 编辑模型: draft/committed source 分层、IME/composition、连续输入事务合并、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
+- 完整 Document mode 编辑模型: draft/committed source 分层、IME/composition、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
 - 多文件 workspace。
@@ -104,7 +106,7 @@
 1. 补 provider unavailable 的用户可见轻量状态，不能伪造 source range。
 2. 补复杂结构和粗 range 的 click-to-source/caret/selection 验证。
 3. 补 Source/Split 滚动同步和更完整的源码编辑体验。
-4. 在当前最小 Document mode 输入切片上继续补 IME/composition、连续输入事务合并、draft/committed source、selection/scroll 和错误恢复。
+4. 在当前最小 Document mode 输入切片上继续补 IME/composition、draft/committed source、selection/scroll 和错误恢复。
 5. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
 
 第 2 和第 4 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。

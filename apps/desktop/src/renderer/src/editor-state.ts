@@ -35,6 +35,7 @@ The next implementation step is a Tinymist-backed sidecar provider for real Typs
 const scaffoldPages: RenderedPageMetadata[] = [
   { pageIndex: 0, pageSize: { width: 595, height: 842 }, pageOffset: { x: 0, y: 0 } }
 ]
+const DOCUMENT_TEXT_INPUT_HISTORY_GROUP = 'document-text-input'
 
 export interface PreviewState {
   kind: PreviewKind
@@ -131,7 +132,11 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
     return state
   }
 
-  return applyDocumentSourceReplacement(state, text)
+  return applyDocumentSourceReplacement(state, text, createEditableDocumentSelection(state), {
+    historyGroup: isOrdinaryDocumentTextInput(text)
+      ? DOCUMENT_TEXT_INPUT_HISTORY_GROUP
+      : undefined
+  })
 }
 
 export function applyDocumentBackspace(state: EditorState): EditorState {
@@ -497,7 +502,12 @@ function createRenderedEvent(detail: TestModeSnapshot): CustomEvent<TestModeSnap
 function applyDocumentSourceReplacement(
   state: EditorState,
   replacement: string,
-  replacementSelection = createEditableDocumentSelection(state)
+  replacementSelection = createEditableDocumentSelection(state),
+  {
+    historyGroup
+  }: {
+    historyGroup?: string
+  } = {}
 ): EditorState {
   if (!replacementSelection) {
     return state
@@ -521,7 +531,8 @@ function applyDocumentSourceReplacement(
 
   return applyEditorSourcePatch(state, {
     source: nextSource,
-    selectedSourceRange
+    selectedSourceRange,
+    historyGroup
   })
 }
 
@@ -529,10 +540,12 @@ function applyEditorSourcePatch(
   state: EditorState,
   {
     source,
-    selectedSourceRange
+    selectedSourceRange,
+    historyGroup
   }: {
     source: string
     selectedSourceRange: SourceRange | null
+    historyGroup?: string
   }
 ): EditorState {
   const { workspace, history } = applySourcePatchTransaction({
@@ -546,7 +559,8 @@ function applyEditorSourcePatch(
     viewState: {
       mode: state.mode,
       selectedSourceRange
-    }
+    },
+    historyGroup
   })
 
   return applyEditorSourceResult(state, {
@@ -704,6 +718,10 @@ function previousSourceOffset(source: string, offset: number): number {
 function nextSourceOffset(source: string, offset: number): number {
   const next = Array.from(source.slice(offset)).at(0)
   return next ? offset + next.length : offset
+}
+
+function isOrdinaryDocumentTextInput(text: string): boolean {
+  return !text.includes('\n') && Array.from(text).length === 1
 }
 
 function commonPrefixOffset(left: string, right: string): number {

@@ -57,10 +57,12 @@
 - [x] 这个输入切片已用真实 Tinymist sidecar/provider 验证，不是 scaffold/test provider 冒充；英文和中文输入都已覆盖。
 - [x] 扩展最小 source-backed Document mode 输入切片: Delete 删除光标后的字符，paste 插入或替换当前 source range，并继续在真实重编译成功后 remap caret。
 - [x] 接入第一版共享 source patch history: Document 输入和 Source mode 源码修改都会记录 source patch，Document mode `Mod/Ctrl+Z` undo、`Mod/Ctrl+Shift+Z` 或 `Ctrl+Y` redo 会通过同一套 workspace history 恢复 source revision，并重新触发真实编译和 caret remap。
-- [ ] 继续用纵向切片暴露并回填 draft/committed source、IME/composition、selection、scroll、连续输入事务合并和错误恢复缺口。
+- [x] 合并连续普通 Document 文本输入事务: 多个单 code point 普通字符会进入同一个 source patch history group，一次 undo/redo 可以恢复或重做整段连续输入；Enter、paste、删除和移动光标后的输入不会并入这组连续输入。
+- [ ] 继续用纵向切片暴露并回填 draft/committed source、IME/composition、selection、scroll 和错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document 输入后 undo/redo 会恢复/重做 source、等待真实重编译，并把 caret remap 到页面。截图: `/tmp/tylina-document-undo-redo.png`。
+- [x] 做一次真实窗口或 CDP 截图检查，确认连续输入 `abc` 后一次 undo 恢复原 source、一次 redo 恢复 `Hello abcworld.`，并在真实重编译后 remap caret。截图: `/tmp/tylina-document-merged-undo-redo.png`。
 
 ## 推荐 goal 描述
 
@@ -189,11 +191,12 @@
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。
-- [ ] 连续普通输入需要事务合并，不能长期保持每个字符一个 undo step。
+- [x] 连续普通 Document 文本输入会合并为一个 undo step；Enter、paste、Delete/Backspace 和移动光标后的输入不并入普通输入事务。
 - [x] 真实渲染测试覆盖英文输入、中文输入和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖 Delete、paste 和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖单个 Document source patch 的 undo/redo 和 provider-backed caret remap。
-- [ ] 真实渲染测试继续覆盖 IME/composition、连续输入事务合并、错误恢复。
+- [x] 真实渲染测试覆盖连续普通输入事务合并后的 undo/redo 和 provider-backed caret remap。
+- [ ] 真实渲染测试继续覆盖 IME/composition 和错误恢复。
 
 ## Phase 6: 选区和 source lens
 
