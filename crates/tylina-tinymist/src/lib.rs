@@ -407,7 +407,9 @@ impl CompiledMappingSnapshot {
             .ok_or_else(|| SourceMappingError::new("span is not present in its source"))?;
         let range = node.range();
         let block_equation_body_range = block_equation_body_range_for_node(&node);
-        let is_text_like = block_equation_body_range.is_none()
+        let special_range =
+            block_equation_body_range.or_else(|| non_text_figure_call_range_for_node(&node));
+        let is_text_like = special_range.is_none()
             && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
         let point_offset = if span_offset.offset <= range.len() {
             range.start + span_offset.offset
@@ -415,7 +417,7 @@ impl CompiledMappingSnapshot {
             range.start
         };
         let file_path = path_for_id(world, file_id)?;
-        let element_range = block_equation_body_range.unwrap_or(range);
+        let element_range = special_range.unwrap_or(range);
 
         Ok(SpanResolution {
             file_path,
@@ -445,6 +447,37 @@ fn block_equation_body_range_for_node(node: &LinkedNode) -> Option<Range<usize>>
     }
 
     None
+}
+
+fn non_text_figure_call_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+    if matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText) {
+        return None;
+    }
+
+    enclosing_figure_call_range_for_node(node)
+}
+
+fn enclosing_figure_call_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+    let mut current = Some(node.clone());
+    let mut figure_range = None;
+
+    while let Some(current_node) = current {
+        if is_figure_call(&current_node) {
+            figure_range = Some(current_node.range());
+        }
+
+        current = current_node.parent().cloned();
+    }
+
+    figure_range
+}
+
+fn is_figure_call(node: &LinkedNode) -> bool {
+    let Some(call) = node.cast::<ast::FuncCall>() else {
+        return false;
+    };
+
+    matches!(call.callee(), ast::Expr::Ident(ident) if ident.get().as_str() == "figure")
 }
 
 fn path_for_id(
@@ -596,7 +629,194 @@ fn rendered_element_positions_for_source_offset(
         }
     }
 
+    if positions.is_empty() {
+        return rendered_figure_edge_positions_for_source_offset(document, source, cursor);
+    }
+
     positions
+}
+
+fn rendered_figure_edge_positions_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> Vec<PagePoint> {
+    let Some(figure_range) = figure_call_range_for_source_offset(source, cursor) else {
+        return Vec::new();
+    };
+
+    let TypstDocument::Paged(paged_doc) = document else {
+        return Vec::new();
+    };
+
+    let use_start_edge =
+        cursor.saturating_sub(figure_range.start) <= figure_range.end.saturating_sub(cursor);
+    let mut positions = Vec::new();
+
+    for (page_index, page) in paged_doc.pages().iter().enumerate() {
+        if let Some(bounds) = find_source_range_bounds_in_frame(
+            &page.frame,
+            source.id(),
+            source,
+            &figure_range,
+            Point::new(Abs::zero(), Abs::zero()),
+        ) {
+            positions.push(PagePoint {
+                page_index,
+                x: if use_start_edge {
+                    bounds.min_x
+                } else {
+                    bounds.max_x
+                },
+                y: bounds.max_y,
+                height: bounds.height(),
+            });
+        }
+    }
+
+    positions
+}
+
+fn figure_call_range_for_source_offset(source: &Source, cursor: usize) -> Option<Range<usize>> {
+    let root = LinkedNode::new(source.root());
+    root.leaf_at(cursor, Side::Before)
+        .and_then(|node| enclosing_figure_call_range_for_node(&node))
+        .filter(|range| range_contains_offset(range, cursor))
+        .or_else(|| {
+            root.leaf_at(cursor, Side::After)
+                .and_then(|node| enclosing_figure_call_range_for_node(&node))
+                .filter(|range| range_contains_offset(range, cursor))
+        })
+}
+
+#[derive(Debug, Clone, Copy)]
+struct RenderedBounds {
+    min_x: f64,
+    min_y: f64,
+    max_x: f64,
+    max_y: f64,
+}
+
+impl RenderedBounds {
+    fn from_rect(origin: Point, size: Size) -> Self {
+        let min_x = origin.x.to_pt();
+        let min_y = origin.y.to_pt();
+        let max_x = (origin.x + size.x).to_pt();
+        let max_y = (origin.y + size.y).to_pt();
+
+        Self {
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+        }
+    }
+
+    fn include(&mut self, other: Self) {
+        self.min_x = self.min_x.min(other.min_x);
+        self.min_y = self.min_y.min(other.min_y);
+        self.max_x = self.max_x.max(other.max_x);
+        self.max_y = self.max_y.max(other.max_y);
+    }
+
+    fn height(self) -> f64 {
+        self.max_y - self.min_y
+    }
+}
+
+fn find_source_range_bounds_in_frame(
+    frame: &Frame,
+    source_id: FileId,
+    source: &Source,
+    source_range: &Range<usize>,
+    origin: Point,
+) -> Option<RenderedBounds> {
+    let mut bounds: Option<RenderedBounds> = None;
+
+    for &(pos, ref item) in frame.items() {
+        let item_origin = origin + pos;
+        let item_bounds = match item {
+            FrameItem::Group(group) => find_source_range_bounds_in_frame(
+                &group.frame,
+                source_id,
+                source,
+                source_range,
+                item_origin,
+            ),
+            FrameItem::Shape(shape, span) => {
+                let Geometry::Rect(size) = shape.geometry else {
+                    continue;
+                };
+                rendered_bounds_for_span(*span, size, item_origin, source_id, source, source_range)
+            }
+            FrameItem::Image(_, size, span) => {
+                rendered_bounds_for_span(*span, *size, item_origin, source_id, source, source_range)
+            }
+            FrameItem::Text(text) => {
+                let mut text_bounds: Option<RenderedBounds> = None;
+                let mut cursor = item_origin;
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    let (span, _) = glyph.span;
+                    if span.id() == Some(source_id)
+                        && let Some(node) = source.find(span)
+                        && range_contains_range(source_range, &node.range())
+                    {
+                        let glyph_bounds = RenderedBounds::from_rect(
+                            Point::new(cursor.x, cursor.y - text.size),
+                            Size::new(width, text.size),
+                        );
+                        if let Some(existing_bounds) = &mut text_bounds {
+                            existing_bounds.include(glyph_bounds);
+                        } else {
+                            text_bounds = Some(glyph_bounds);
+                        }
+                    }
+                    cursor.x += width;
+                }
+                text_bounds
+            }
+            _ => None,
+        };
+
+        if let Some(item_bounds) = item_bounds {
+            if let Some(existing_bounds) = &mut bounds {
+                existing_bounds.include(item_bounds);
+            } else {
+                bounds = Some(item_bounds);
+            }
+        }
+    }
+
+    bounds
+}
+
+fn rendered_bounds_for_span(
+    span: Span,
+    size: Size,
+    origin: Point,
+    source_id: FileId,
+    source: &Source,
+    source_range: &Range<usize>,
+) -> Option<RenderedBounds> {
+    if span.id() != Some(source_id) {
+        return None;
+    }
+
+    let node = source.find(span)?;
+    if !range_contains_range(source_range, &node.range()) {
+        return None;
+    }
+
+    Some(RenderedBounds::from_rect(origin, size))
+}
+
+fn range_contains_offset(range: &Range<usize>, offset: usize) -> bool {
+    range.start <= offset && offset <= range.end
+}
+
+fn range_contains_range(outer: &Range<usize>, inner: &Range<usize>) -> bool {
+    outer.start <= inner.start && inner.end <= outer.end
 }
 
 fn find_element_position_in_frame(

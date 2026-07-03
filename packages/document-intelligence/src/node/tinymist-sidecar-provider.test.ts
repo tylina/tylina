@@ -233,6 +233,85 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps rendered figure body hits to mixed Chinese and English figure source ranges through the real sidecar', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n'
+    const figureStart = source.indexOf('figure(')
+    const figureEnd = source.indexOf('\nAfter figure')
+    const rectStart = source.indexOf('rect')
+    const rectEnd = source.indexOf(',\n  caption')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const rectStartPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectStart
+      })
+      const rectEndPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectEnd
+      })
+      expect(rectStartPositions).toHaveLength(1)
+      expect(rectEndPositions).toHaveLength(1)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: rectStartPositions[0].pageIndex,
+          pagePoint: {
+            x: (rectStartPositions[0].x + rectEndPositions[0].x) / 2,
+            y: rectStartPositions[0].y - rectStartPositions[0].height / 2
+          },
+          pageSize: { width: 260, height: 180 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBe(figureStart)
+      expect(range.end.offset).toBe(figureEnd)
+      expect(source.slice(range.start.offset, range.end.offset)).toBe(
+        'figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)'
+      )
+
+      const figureStartPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureStart
+      })
+      const figureEndPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureEnd
+      })
+      expect(figureStartPositions).toHaveLength(1)
+      expect(figureEndPositions).toHaveLength(1)
+      expect(figureStartPositions[0].x).toBeLessThan(figureEndPositions[0].x)
+      expect(figureStartPositions[0].height).toBeGreaterThanOrEqual(24)
+      expect(figureEndPositions[0].height).toBeGreaterThanOrEqual(24)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
     const source = 'English text.\n中文光标。\n'
     const javascriptOffset = source.indexOf('光标')

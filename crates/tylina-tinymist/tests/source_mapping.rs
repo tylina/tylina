@@ -373,6 +373,87 @@ fn maps_non_text_source_range_endpoints_to_rendered_shape_edges() {
 }
 
 #[test]
+fn maps_click_inside_figure_body_to_a_non_collapsed_figure_source_range_with_mixed_text() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n";
+    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\nAfter figure")
+        .expect("fixture has text after figure");
+    let rect_start = source.find("rect").expect("fixture has figure body");
+    let rect_end = source
+        .find(",\n  caption")
+        .expect("fixture has caption after figure body");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let rect_start_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, rect_start)
+        .expect("figure body start source offset mapping should run");
+    let rect_end_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, rect_end)
+        .expect("figure body end source offset mapping should run");
+    assert_eq!(rect_start_positions.len(), 1);
+    assert_eq!(rect_end_positions.len(), 1);
+
+    let hit_x = (rect_start_positions[0].x + rect_end_positions[0].x) / 2.0;
+    let hit_y = rect_start_positions[0].y - rect_start_positions[0].height / 2.0;
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: rect_start_positions[0].page_index,
+            x: hit_x,
+            y: hit_y,
+        })
+        .expect("figure body mapping request should run")
+        .expect("rendered figure body point should map to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, figure_start);
+    assert_eq!(resolved.end.offset, figure_end);
+    assert_eq!(
+        &source[resolved.start.offset..resolved.end.offset],
+        "figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)"
+    );
+}
+
+#[test]
+fn maps_figure_source_range_endpoints_to_rendered_edges_with_mixed_text() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n";
+    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\nAfter figure")
+        .expect("fixture has text after figure");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let start_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, figure_start)
+        .expect("figure start source offset mapping should run");
+    let end_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, figure_end)
+        .expect("figure end source offset mapping should run");
+
+    assert_eq!(start_positions.len(), 1);
+    assert_eq!(end_positions.len(), 1);
+    assert_eq!(start_positions[0].page_index, end_positions[0].page_index);
+    assert!(
+        start_positions[0].x < end_positions[0].x,
+        "figure start/end should map to distinct horizontal rendered edges: start={:?}, end={:?}",
+        start_positions[0],
+        end_positions[0],
+    );
+    assert!(
+        start_positions[0].height >= 24.0,
+        "figure edge should cover at least the body height: {:?}",
+        start_positions[0],
+    );
+    assert!(
+        end_positions[0].height >= 24.0,
+        "figure edge should cover at least the body height: {:?}",
+        end_positions[0],
+    );
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";
