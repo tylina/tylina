@@ -19,15 +19,20 @@ import {
   applyEditorHistoryUndo,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
-  canResolveSelectedRenderedPositions,
+  canResolveSelectedRenderedCaret,
+  canResolveSelectedRenderedSelection,
   createPageOverlayCaretBox,
+  createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
   createEditorCompileWorkspace,
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
+  createRenderedSelectionBoxes,
   createCompileErrorSummary,
+  createSourceRangeForSelection,
   createSourceSelectionForRange,
   emitRenderedEvent,
   markEditorCompileFailed,
@@ -117,10 +122,13 @@ export function App(): JSX.Element {
   }, [documentIntelligence, editorState.source])
 
   useEffect(() => {
-    if (
-      !documentIntelligence ||
-      !canResolveSelectedRenderedPositions(editorState)
-    ) {
+    if (!documentIntelligence) {
+      return
+    }
+
+    const shouldResolveCaret = canResolveSelectedRenderedCaret(editorState)
+    const shouldResolveSelection = canResolveSelectedRenderedSelection(editorState)
+    if (!shouldResolveCaret && !shouldResolveSelection) {
       return
     }
 
@@ -128,13 +136,32 @@ export function App(): JSX.Element {
     const selectedRange = editorState.selectedSourceRange
     let cancelled = false
 
-    void documentIntelligence
-      .renderedPositionsForSourceOffset({
-        workspace,
-        filePath: selectedRange.filePath,
-        offset: selectedRange.start.offset
-      })
-      .then((positions) => {
+    const startPositionsPromise = documentIntelligence.renderedPositionsForSourceOffset({
+      workspace,
+      filePath: selectedRange.filePath,
+      offset: selectedRange.start.offset
+    })
+
+    const renderedMappingPromise = shouldResolveSelection
+      ? Promise.all([
+          startPositionsPromise,
+          documentIntelligence.renderedPositionsForSourceOffset({
+            workspace,
+            filePath: selectedRange.filePath,
+            offset: selectedRange.end.offset
+          })
+        ]).then(([startPositions, endPositions]) => ({
+          kind: 'selection' as const,
+          startPositions,
+          endPositions
+        }))
+      : startPositionsPromise.then((positions) => ({
+          kind: 'caret' as const,
+          positions
+        }))
+
+    void renderedMappingPromise
+      .then((result) => {
         if (cancelled) {
           return
         }
@@ -150,7 +177,17 @@ export function App(): JSX.Element {
             return currentState
           }
 
-          return applySelectedRenderedPositions(currentState, positions)
+          if (result.kind === 'selection') {
+            return applySelectedRenderedSelectionBoxes(
+              currentState,
+              createRenderedSelectionBoxes({
+                startPositions: result.startPositions,
+                endPositions: result.endPositions
+              })
+            )
+          }
+
+          return applySelectedRenderedPositions(currentState, result.positions)
         })
       })
       .catch(() => undefined)
@@ -206,6 +243,7 @@ export function App(): JSX.Element {
           onChange={(source) =>
             setEditorState((currentState) => updateEditorSource(currentState, source))
           }
+          onSelectSourceRange={handleSourceSelection}
         />
       ) : editorState.mode === 'split' ? (
         <div className="splitSurface">
@@ -215,11 +253,13 @@ export function App(): JSX.Element {
             onChange={(source) =>
               setEditorState((currentState) => updateEditorSource(currentState, source))
             }
+            onSelectSourceRange={handleSourceSelection}
           />
           <PreviewPane
             lines={editorState.preview.lines}
             svgPages={editorState.preview.svgPages}
             selectedRenderedPositions={editorState.selectedRenderedPositions}
+            selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             previewKind={editorState.preview.kind}
             onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           />
@@ -229,6 +269,7 @@ export function App(): JSX.Element {
           lines={editorState.preview.lines}
           svgPages={editorState.preview.svgPages}
           selectedRenderedPositions={editorState.selectedRenderedPositions}
+          selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
@@ -313,6 +354,19 @@ export function App(): JSX.Element {
     setEditorState((currentState) => applyDocumentCompositionCommit(currentState, event.data))
   }
 
+  function handleSourceSelection(selection: SourceSelection): void {
+    setEditorState((currentState) =>
+      applySelectedSourceRange(
+        currentState,
+        createSourceRangeForSelection({
+          source: currentState.source,
+          mainFilePath: currentState.workspace.mainFilePath,
+          selection
+        })
+      )
+    )
+  }
+
   function handlePreviewPagePoint({
     pageIndex,
     pagePoint
@@ -350,12 +404,7 @@ export function App(): JSX.Element {
           }
 
           if (resolution.status === 'resolved') {
-            return applySelectedSourceRange(
-              currentState,
-              currentState.mode === 'document'
-                ? collapseSourceRangeToStart(resolution.range)
-                : resolution.range
-            )
+            return applySelectedSourceRange(currentState, resolution.range)
           }
 
           if (resolution.status === 'no-hit') {
@@ -380,16 +429,6 @@ function isSameSourceRange(
   )
 }
 
-function collapseSourceRangeToStart(
-  range: NonNullable<EditorState['selectedSourceRange']>
-): NonNullable<EditorState['selectedSourceRange']> {
-  return {
-    filePath: range.filePath,
-    start: { ...range.start },
-    end: { ...range.start }
-  }
-}
-
 function isUndoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
   return isPrimaryModifier(event) && !event.shiftKey && event.key.toLowerCase() === 'z'
 }
@@ -409,13 +448,22 @@ function isPrimaryModifier(event: KeyboardEvent<HTMLElement>): boolean {
 function SourcePane({
   source,
   sourceSelection,
-  onChange
+  onChange,
+  onSelectSourceRange
 }: {
   source: string
   sourceSelection: SourceSelection | null
   onChange: (nextSource: string) => void
+  onSelectSourceRange: (selection: SourceSelection) => void
 }): JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  function emitSourceSelection(textarea: HTMLTextAreaElement): void {
+    onSelectSourceRange({
+      start: textarea.selectionStart,
+      end: textarea.selectionEnd
+    })
+  }
 
   useEffect(() => {
     if (!sourceSelection) {
@@ -438,6 +486,9 @@ function SourcePane({
       spellCheck={false}
       value={source}
       onChange={(event) => onChange(event.currentTarget.value)}
+      onKeyUp={(event) => emitSourceSelection(event.currentTarget)}
+      onMouseUp={(event) => emitSourceSelection(event.currentTarget)}
+      onSelect={(event) => emitSourceSelection(event.currentTarget)}
     />
   )
 }
@@ -446,6 +497,7 @@ function PreviewPane({
   lines,
   svgPages,
   selectedRenderedPositions,
+  selectedRenderedSelectionBoxes,
   previewKind,
   onPagePoint,
   onKeyDown,
@@ -455,6 +507,7 @@ function PreviewPane({
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
+  selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
@@ -498,6 +551,29 @@ function PreviewPane({
               }}
             >
               <div className="typstPageSvg" dangerouslySetInnerHTML={{ __html: page.svg }} />
+              {selectedRenderedSelectionBoxes
+                .filter((box) => box.pageIndex === page.pageIndex)
+                .map((box, index) => {
+                  const overlayBox = createPageOverlaySelectionBox({
+                    box,
+                    pageSize: page.pageSize
+                  })
+
+                  return (
+                    <span
+                      aria-hidden="true"
+                      className="sourceSelectionBox"
+                      data-testid="source-selection-box"
+                      key={`${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
+                      style={{
+                        height: `${overlayBox.heightPercent}%`,
+                        left: `${overlayBox.leftPercent}%`,
+                        top: `${overlayBox.topPercent}%`,
+                        width: `${overlayBox.widthPercent}%`
+                      }}
+                    />
+                  )
+                })}
               {selectedRenderedPositions
                 .filter((position) => position.pageIndex === page.pageIndex)
                 .map((position, index) => {

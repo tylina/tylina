@@ -54,6 +54,7 @@ export interface EditorState {
   compileError: string | null
   selectedSourceRange: SourceRange | null
   selectedRenderedPositions: RenderedPosition[]
+  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
   preview: PreviewState
 }
 
@@ -71,6 +72,7 @@ export interface TestModeSnapshot {
   sourceRevision: number
   selectedSourceRange: SourceRange | null
   selectedRenderedPositions: RenderedPosition[]
+  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
   mainFilePath: string
   pageMetadata: RenderedPageMetadata[]
 }
@@ -90,6 +92,21 @@ export interface PageOverlayPoint {
 export interface PageOverlayCaretBox {
   leftPercent: number
   topPercent: number
+  heightPercent: number
+}
+
+export interface RenderedSelectionBox {
+  pageIndex: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface PageOverlaySelectionBox {
+  leftPercent: number
+  topPercent: number
+  widthPercent: number
   heightPercent: number
 }
 
@@ -119,6 +136,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     compileError: null,
     selectedSourceRange: null,
     selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
     preview: rendered.preview
   }
 }
@@ -278,6 +296,7 @@ export function applyRenderedSvgPages(
     compileStatus: 'success',
     compileError: null,
     selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
     preview: {
       kind: 'typst',
       lines: [],
@@ -370,6 +389,57 @@ export function createPageOverlayCaretBox({
   }
 }
 
+export function createRenderedSelectionBoxes({
+  startPositions,
+  endPositions
+}: {
+  startPositions: RenderedPosition[]
+  endPositions: RenderedPosition[]
+}): RenderedSelectionBox[] {
+  const boxes: RenderedSelectionBox[] = []
+
+  for (const startPosition of startPositions) {
+    const endPosition = endPositions.find(
+      (candidate) => candidate.pageIndex === startPosition.pageIndex
+    )
+    if (!endPosition) {
+      continue
+    }
+
+    const left = Math.min(startPosition.x, endPosition.x)
+    const right = Math.max(startPosition.x, endPosition.x)
+    const height = Math.max(startPosition.height, endPosition.height)
+
+    boxes.push({
+      pageIndex: startPosition.pageIndex,
+      x: left,
+      y: Math.max(startPosition.y, endPosition.y),
+      width: Math.max(2, right - left),
+      height
+    })
+  }
+
+  return boxes
+}
+
+export function createPageOverlaySelectionBox({
+  box,
+  pageSize
+}: {
+  box: RenderedSelectionBox
+  pageSize: {
+    width: number
+    height: number
+  }
+}): PageOverlaySelectionBox {
+  return {
+    leftPercent: (box.x / pageSize.width) * 100,
+    topPercent: ((box.y - box.height) / pageSize.height) * 100,
+    widthPercent: (box.width / pageSize.width) * 100,
+    heightPercent: (box.height / pageSize.height) * 100
+  }
+}
+
 export function createSourceSelectionForRange({
   source,
   mainFilePath,
@@ -406,6 +476,33 @@ export function createSourceSelectionForRange({
   return { start, end }
 }
 
+export function createSourceRangeForSelection({
+  source,
+  mainFilePath,
+  selection
+}: {
+  source: string
+  mainFilePath: string
+  selection: SourceSelection
+}): SourceRange | null {
+  const { start, end } = selection
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end < start ||
+    end > source.length
+  ) {
+    return null
+  }
+
+  return {
+    filePath: mainFilePath,
+    start: createSourcePositionForOffset({ source, path: mainFilePath, offset: start }),
+    end: createSourcePositionForOffset({ source, path: mainFilePath, offset: end })
+  }
+}
+
 export function createCompileErrorSummary(error: unknown): string {
   const rawMessage =
     error instanceof Error && error.message.trim() ? error.message : String(error).trim()
@@ -429,14 +526,15 @@ export function applySelectedSourceRange(
   state: EditorState,
   selectedSourceRange: SourceRange | null
 ): EditorState {
-  if (state.selectedSourceRange === selectedSourceRange) {
+  if (isSameSourceRange(state.selectedSourceRange, selectedSourceRange)) {
     return state
   }
 
   return {
     ...state,
     selectedSourceRange,
-    selectedRenderedPositions: []
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
   }
 }
 
@@ -446,20 +544,47 @@ export function applySelectedRenderedPositions(
 ): EditorState {
   return {
     ...state,
-    selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position }))
+    selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position })),
+    selectedRenderedSelectionBoxes: []
   }
 }
 
-export function canResolveSelectedRenderedPositions(
+export function applySelectedRenderedSelectionBoxes(
+  state: EditorState,
+  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
+): EditorState {
+  return {
+    ...state,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
+  }
+}
+
+export function canResolveSelectedRenderedCaret(
   state: EditorState
 ): state is EditorState & { selectedSourceRange: SourceRange } {
   return (
     !state.pendingSourcePatch &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
-    state.selectedSourceRange !== null
+    state.selectedSourceRange !== null &&
+    isCollapsedSourceRange(state.selectedSourceRange)
   )
 }
+
+export function canResolveSelectedRenderedSelection(
+  state: EditorState
+): state is EditorState & { selectedSourceRange: SourceRange } {
+  return (
+    !state.pendingSourcePatch &&
+    state.compileStatus === 'success' &&
+    state.preview.kind === 'typst' &&
+    state.selectedSourceRange !== null &&
+    !isCollapsedSourceRange(state.selectedSourceRange)
+  )
+}
+
+export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
 
 export function markEditorCompiling(state: EditorState): EditorState {
   if (state.compileStatus === 'compiling' && state.compileError === null) {
@@ -496,6 +621,9 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
     selectedSourceRange: state.selectedSourceRange,
     selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
       ...position
+    })),
+    selectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({
+      ...box
     })),
     mainFilePath: state.workspace.mainFilePath,
     pageMetadata: state.preview.snapshot.pages.map((page) => ({
@@ -610,7 +738,8 @@ function applyEditorSourcePatch(
       pendingSourcePatch,
       compileError: null,
       selectedSourceRange,
-      selectedRenderedPositions: []
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
     }
   }
 
@@ -659,7 +788,8 @@ function applyEditorSourceResult(
       pendingSourcePatch: null,
       compileError: null,
       selectedSourceRange,
-      selectedRenderedPositions: []
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
     }
   }
 
@@ -675,6 +805,7 @@ function applyEditorSourceResult(
     compileError: null,
     selectedSourceRange,
     selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
     preview: rendered.preview
   }
 }
@@ -728,8 +859,31 @@ function replacePendingSourceDraft(state: EditorState, source: string): EditorSt
             selectedSourceRange: null
           },
     selectedSourceRange: null,
-    selectedRenderedPositions: []
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
   }
+}
+
+function isCollapsedSourceRange(range: SourceRange): boolean {
+  return range.start.offset === range.end.offset
+}
+
+function isSameSourceRange(left: SourceRange | null, right: SourceRange | null): boolean {
+  if (left === right) {
+    return true
+  }
+
+  if (!left || !right) {
+    return false
+  }
+
+  return (
+    left.filePath === right.filePath &&
+    left.start.path === right.start.path &&
+    left.start.offset === right.start.offset &&
+    left.end.path === right.end.path &&
+    left.end.offset === right.end.offset
+  )
 }
 
 function createHistorySourceRange({

@@ -61,6 +61,7 @@
 - [x] 接入第一版 Document IME composition commit: composition 期间 keydown 不写入普通字符，`compositionend.data` 会作为一次 source patch 写回 main source，并在真实重编译后 remap caret。
 - [x] 接入第一版 Document draft/committed source 分层: Document 输入先进入 draft，真实 Typst 编译成功后才 promote 到主 workspace/history；编译失败保留上一版成功 preview、source revision 和 history。
 - [x] 用真实 Electron/CDP 验证中英文混合 draft: `$` 编译失败不会推进 source revision，旧 preview 仍可 click-to-source；中文+英文 composition commit 编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。
+- [x] 接入第一版非折叠 source range overlay: Source/Split 中的源码选区会写回 selected source range，并用 Tinymist source offset -> rendered positions 生成 Document preview 选择框；普通 Document 点击 collapsed range 仍显示 caret，不会留下假 selection。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -167,7 +168,8 @@
 - [x] Document mode 点击数学公式后定位 source 或显示合理 fallback。
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [x] caret 会闪烁，且高度来自 provider 返回的当前位置 text size，不写死 CSS 高度。
-- [ ] provider 返回粗 range 时，UI 显示粗 range，不虚构细 caret。
+- [x] 非折叠 source range 会显示 provider-backed selection overlay，不虚构成细 caret；第一版已用 Source/Split 源码选区和 Tinymist start/end rendered positions 验证。
+- [ ] 继续补真实 preview click 中 provider 直接返回粗 range 的 fixture，确认同一条 overlay 路径也覆盖非文本/复杂结构命中。
 - [x] Source mode 能同步定位当前 source range。
 - [x] Split mode 能同步定位当前 source range。
 - [x] Split mode 默认左源码、右预览。
@@ -204,11 +206,12 @@
 - [x] 真实渲染测试覆盖连续普通输入事务合并后的 undo/redo 和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖第一版中文 composition commit 和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖第一版 Document draft/committed source: 编译失败不污染 committed workspace/history/source revision，旧 preview click-to-source 仍按 committed source 工作；中文+英文混合 composition 成功后 promote 并 remap caret。
+- [x] 真实渲染测试覆盖 Source/Split 源码选区同步到 Document preview selection overlay，并确认普通 Document 点击会清除 selection overlay、恢复 provider-backed caret。
 - [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、source lens draft、Source/Split 草稿边界和更完整错误恢复。
 
 ## Phase 6: 选区和 source lens
 
-- [ ] 实现 selected source range state。
+- [x] 实现第一版 selected source range state，并让 Source/Split textarea selection 回写该 state。
 - [ ] 实现 selection ladder candidates。
 - [ ] 单击、双击、扩选、缩选共用同一套选区逻辑。
 - [ ] 键盘扩选接入同一套逻辑，但不作为唯一入口。

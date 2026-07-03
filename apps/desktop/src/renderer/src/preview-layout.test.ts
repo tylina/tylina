@@ -34,6 +34,21 @@ describe('Typst preview layout CSS', () => {
     expect(styles).not.toContain('height: 20px;')
   })
 
+  test('renders provider-backed coarse source ranges as selection boxes, not fake carets', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('applySelectedRenderedSelectionBoxes')
+    expect(appSource).toContain('createRenderedSelectionBoxes')
+    expect(appSource).toContain('sourceSelectionBox')
+    expect(appSource).toContain('onSelectSourceRange')
+    expect(appSource).toContain('onMouseUp')
+    expect(appSource).toContain('onKeyUp')
+    expect(appSource).not.toContain('collapseSourceRangeToStart')
+    expect(styles).toContain('.sourceSelectionBox')
+    expect(styles).toContain('background: rgba(37, 99, 235, 0.18);')
+  })
+
   test('routes document undo and redo shortcuts through shared editor history', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

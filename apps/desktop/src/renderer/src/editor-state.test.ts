@@ -9,15 +9,20 @@ import {
   applyDocumentTextInput,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
-  canResolveSelectedRenderedPositions,
+  canResolveSelectedRenderedCaret,
+  canResolveSelectedRenderedSelection,
   createCompileErrorSummary,
   createSourceSelectionForRange,
+  createSourceRangeForSelection,
   createPagePointFromClientPoint,
   createPageOverlayCaretBox,
   createPageOverlayPoint,
+  createPageOverlaySelectionBox,
+  createRenderedSelectionBoxes,
   createRenderedHitForPagePoint,
   createInitialEditorState,
   createRenderedEventDetail,
@@ -46,6 +51,7 @@ describe('desktop editor state', () => {
       sourceRevision: 0,
       selectedSourceRange: null,
       selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: [],
       mainFilePath: '/untitled/main.typ',
       pageMetadata: [
         {
@@ -189,9 +195,12 @@ describe('desktop editor state', () => {
   })
 
   test('clears stale rendered positions when a new source range is selected', () => {
-    const state = applySelectedRenderedPositions(createInitialEditorState(), [
-      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
-    ])
+    const state = applySelectedRenderedSelectionBoxes(
+      applySelectedRenderedPositions(createInitialEditorState(), [
+        { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
+      ]),
+      [{ pageIndex: 0, x: 129.5, y: 96.25, width: 48, height: 13 }]
+    )
     const range = {
       filePath: '/untitled/main.typ',
       start: { path: '/untitled/main.typ', line: 2, column: 0, offset: 10 },
@@ -202,9 +211,10 @@ describe('desktop editor state', () => {
 
     expect(nextState.selectedSourceRange).toEqual(range)
     expect(nextState.selectedRenderedPositions).toEqual([])
+    expect(nextState.selectedRenderedSelectionBoxes).toEqual([])
   })
 
-  test('records provider rendered positions for the selected range overlay', () => {
+  test('records provider rendered positions for the selected caret overlay', () => {
     const state = createInitialEditorState()
     const nextState = applySelectedRenderedPositions(state, [
       { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
@@ -216,6 +226,66 @@ describe('desktop editor state', () => {
     expect(createTestModeSnapshot(nextState).selectedRenderedPositions).toEqual([
       { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
     ])
+  })
+
+  test('records provider rendered boxes for a selected coarse source range overlay', () => {
+    const state = createInitialEditorState()
+    const nextState = applySelectedRenderedSelectionBoxes(state, [
+      { pageIndex: 0, x: 129.5, y: 96.25, width: 48, height: 13 }
+    ])
+
+    expect(nextState.selectedRenderedSelectionBoxes).toEqual([
+      { pageIndex: 0, x: 129.5, y: 96.25, width: 48, height: 13 }
+    ])
+    expect(createTestModeSnapshot(nextState).selectedRenderedSelectionBoxes).toEqual([
+      { pageIndex: 0, x: 129.5, y: 96.25, width: 48, height: 13 }
+    ])
+    expect(nextState.selectedRenderedPositions).toEqual([])
+  })
+
+  test('resolves rendered caret only for collapsed source ranges', () => {
+    const source = 'Inline math $x + y$ continues.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Inline math x + y continues.</text></svg>'
+      }
+    ])
+    const collapsed = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, source.indexOf('math'))
+    )
+    const coarse = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(
+        rendered,
+        source.indexOf('x + y'),
+        source.indexOf('$ continues')
+      )
+    )
+
+    expect(canResolveSelectedRenderedCaret(collapsed)).toBe(true)
+    expect(canResolveSelectedRenderedSelection(collapsed)).toBe(false)
+    expect(canResolveSelectedRenderedCaret(coarse)).toBe(false)
+    expect(canResolveSelectedRenderedSelection(coarse)).toBe(true)
+  })
+
+  test('creates a same-line rendered selection box from provider-backed start and end positions', () => {
+    const boxes = createRenderedSelectionBoxes({
+      startPositions: [{ pageIndex: 0, x: 96, y: 120, height: 14 }],
+      endPositions: [{ pageIndex: 0, x: 156, y: 120, height: 14 }]
+    })
+
+    expect(boxes).toEqual([{ pageIndex: 0, x: 96, y: 120, width: 60, height: 14 }])
+    const overlayBox = createPageOverlaySelectionBox({
+      box: boxes[0],
+      pageSize: { width: 400, height: 200 }
+    })
+    expect(overlayBox.leftPercent).toBe(24)
+    expect(overlayBox.topPercent).toBe(53)
+    expect(overlayBox.widthPercent).toBe(15)
+    expect(overlayBox.heightPercent).toBeCloseTo(7)
   })
 
   test('creates a source textarea selection from the current main-file range only', () => {
@@ -269,6 +339,43 @@ describe('desktop editor state', () => {
           ...range,
           end: { ...range.end, offset: source.length + 1 }
         }
+      })
+    ).toBeNull()
+  })
+
+  test('creates a main-file source range from a textarea selection', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const state = createInitialEditorState(source)
+    const start = source.indexOf('world')
+    const end = source.indexOf('继续') + '继续'.length
+
+    expect(
+      createSourceRangeForSelection({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selection: { start, end }
+      })
+    ).toEqual({
+      filePath: state.workspace.mainFilePath,
+      start: {
+        path: state.workspace.mainFilePath,
+        line: 0,
+        column: 6,
+        offset: start
+      },
+      end: {
+        path: state.workspace.mainFilePath,
+        line: 1,
+        column: 4,
+        offset: end
+      }
+    })
+
+    expect(
+      createSourceRangeForSelection({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selection: { start: -1, end }
       })
     ).toBeNull()
   })
@@ -352,8 +459,8 @@ describe('desktop editor state', () => {
     expect(draft.source).toBe('Hello world.\n中文输入 typed 继续。\n')
     expect(committedSource).toBe(source)
     expect(draft.selectedSourceRange?.start.offset).toBeGreaterThan(source.length)
-    expect(canResolveSelectedRenderedPositions(draft)).toBe(false)
-    expect(canResolveSelectedRenderedPositions(commitRenderedDraft(draft))).toBe(true)
+    expect(canResolveSelectedRenderedCaret(draft)).toBe(false)
+    expect(canResolveSelectedRenderedCaret(commitRenderedDraft(draft))).toBe(true)
   })
 
   test('promotes a compiled mixed Chinese and English document draft into committed source history', () => {
@@ -1160,6 +1267,7 @@ describe('desktop editor state', () => {
       sourceRevision: 0,
       selectedSourceRange: null,
       selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: [],
       mainFilePath: '/untitled/main.typ',
       pageMetadata: [
         {
