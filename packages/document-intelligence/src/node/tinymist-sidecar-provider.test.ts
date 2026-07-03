@@ -180,6 +180,59 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps rendered block math hits to non-collapsed equation source ranges through the real sidecar', async () => {
+    const source =
+      '#set page(margin: 20pt)\nBefore math.\n$ x^2 + y^2 = z^2 $\nAfter math.\n'
+    const equationStart = source.indexOf('x^2')
+    const equationEnd = source.indexOf(' $\nAfter')
+    const clickOffset = source.indexOf('y^2')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: clickOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeLessThanOrEqual(equationStart)
+      expect(range.end.offset).toBeGreaterThanOrEqual(equationEnd)
+      expect(source.slice(range.start.offset, range.end.offset).trim()).toBe(
+        'x^2 + y^2 = z^2'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
     const source = 'English text.\n中文光标。\n'
     const javascriptOffset = source.indexOf('光标')

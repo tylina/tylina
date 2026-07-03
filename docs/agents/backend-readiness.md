@@ -51,6 +51,8 @@
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document selected source copy/cut: Source mode 选中中英文混排 `中文 selected English ` 后，Document preview 显示 selection box；copy/cut 都写入同样的 `text/plain`，cut 后 source 变为 `Hello world.` 和 `第二行继续。`，真实重编译成功后 selection box 清空并显示 provider-backed caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
 - `tylina-tinymist` 现在会把非文本 shape hit 的 span 保留为非折叠 source range，并让该 source range 的 start/end 映射到 shape bbox 左右边界；这让现有 Document selection overlay 可以覆盖真实 rendered shape，而不是退化成空 caret。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 shape click 粗 range: 点击 `#rect(width: 40pt, height: 20pt)` 渲染出的矩形后，Document preview 显示覆盖矩形的 selection box，Source mode 同步选中 `rect(width: 40pt, height: 20pt)`，同页中文英文文本正常渲染。截图: `/tmp/tylina-shape-click-source-range.png`。
+- `tylina-tinymist` 现在会把 block equation 内部 click 扩成整个 equation body 的非折叠 source range；inline math 仍保留 caret/局部定位语义。这个范围的 start/end 可继续映射回 rendered equation 边界，用于 Document selection overlay。
+- 已通过 Electron remote debugging/CDP 验证真实窗口里的 block math click 粗 range: 点击 display equation 内部后，Document preview 显示覆盖数学块的 selection box，Source mode 同步选中 `x^2 + y^2 = z^2`。截图: `/tmp/tylina-block-math-source-range.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
 - provider unavailable 已有用户可见轻量状态: 无 preload/provider 时 root 标记为 `unavailable`，显示底部 notice，不启用 Document 点击/键盘编辑；provider 可用时 root 标记为 `available` 且不显示 notice。默认 Typst fixture 覆盖中文和英文。截图: `/tmp/tylina-provider-unavailable.png`、`/tmp/tylina-provider-available.png`。
@@ -68,7 +70,7 @@
 
 当前仓库还没有:
 
-- 更复杂结构的 click-to-source/caret/selection 验证；当前只补到了 rendered shape click 的最小粗 range fixture，还没有覆盖 figure、math block、package 输出和跨元素 range。
+- 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click 和 block math click 的最小粗 range fixture，还没有覆盖 figure、package 输出和跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source 和 plain text copy/cut 已有，但 source lens draft、Source/Split 草稿边界、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
@@ -114,12 +116,12 @@
 
 按优先级:
 
-1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape fixture 已完成，下一步应覆盖 figure、math block、package 输出或跨元素 range。
+1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape 和 block math fixture 已完成，下一步应覆盖 figure、package 输出或跨元素 range。
 2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
 3. 在当前最小 Document mode 输入切片和第一版 draft/committed source 上继续补真实平台 IME/composition 全路径、source lens/Source/Split 草稿边界、selection/scroll 和错误恢复。
 4. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
 
-第 2 和第 4 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
+第 1 和第 3 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 
 ## 什么不能算完成
 

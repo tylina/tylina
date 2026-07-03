@@ -242,6 +242,81 @@ fn maps_inline_math_text_start_offset_to_rendered_position() {
 }
 
 #[test]
+fn maps_click_inside_block_math_to_a_non_collapsed_equation_body_range() {
+    let source = "#set page(margin: 20pt)\nBefore math.\n$ x^2 + y^2 = z^2 $\nAfter math.\n";
+    let equation_start = source.find("x^2").expect("fixture has equation body");
+    let equation_end = source
+        .find(" $\nAfter")
+        .expect("fixture has closing equation");
+    let click_offset = source.find("y^2").expect("fixture has clickable math text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let point = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, click_offset)
+        .expect("block math source offset should have a rendered point");
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: point.page_index,
+            x: point.x,
+            y: point.y,
+        })
+        .expect("block math mapping request should run")
+        .expect("rendered block math point should map to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        resolved.start.offset <= equation_start,
+        "block math range should start at or before the equation body: {resolved:?}",
+    );
+    assert!(
+        resolved.end.offset >= equation_end,
+        "block math range should include the equation body end: {resolved:?}",
+    );
+    assert_eq!(
+        source[resolved.start.offset..resolved.end.offset].trim(),
+        "x^2 + y^2 = z^2"
+    );
+}
+
+#[test]
+fn maps_block_math_source_range_endpoints_to_rendered_equation_edges() {
+    let source = "#set page(margin: 20pt)\nBefore math.\n$ x^2 + y^2 = z^2 $\nAfter math.\n";
+    let equation_start = source.find("x^2").expect("fixture has equation body");
+    let equation_end = source
+        .find(" $\nAfter")
+        .expect("fixture has closing equation");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let start_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, equation_start)
+        .expect("block math start source offset mapping should run");
+    let end_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, equation_end)
+        .expect("block math end source offset mapping should run");
+
+    assert!(
+        !start_positions.is_empty(),
+        "block math range start should map to a rendered equation edge",
+    );
+    assert!(
+        !end_positions.is_empty(),
+        "block math range end should map to a rendered equation edge",
+    );
+    assert_eq!(start_positions[0].page_index, end_positions[0].page_index);
+    assert!(
+        start_positions[0].x < end_positions[0].x,
+        "block math start/end should map to distinct horizontal equation edges: start={:?}, end={:?}",
+        start_positions[0],
+        end_positions[0],
+    );
+    assert!(start_positions[0].height > 0.0);
+    assert!(end_positions[0].height > 0.0);
+}
+
+#[test]
 fn maps_click_inside_shape_to_a_non_collapsed_source_range() {
     let source = "#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n";
     let rect_offset = source.find("rect").expect("fixture has rect call");

@@ -2,6 +2,7 @@ use std::{
     collections::BTreeSet,
     error::Error,
     fmt,
+    ops::Range,
     path::{Path, PathBuf},
     sync::{Arc, LazyLock},
 };
@@ -22,7 +23,7 @@ use tinymist_world::{
 use typst::{
     World,
     layout::{Abs, Frame, FrameItem, Point, Size},
-    syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind},
+    syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
     visualize::Geometry,
 };
 use typst_svg::SvgOptions;
@@ -342,8 +343,7 @@ impl CompiledMappingSnapshot {
 
         let mut start_offset = start.point_offset;
         let mut end_offset = end.point_offset;
-        if start_offset == end_offset
-            && !start.is_text_like
+        if !start.is_text_like
             && !end.is_text_like
             && start.element_start_offset == end.element_start_offset
             && start.element_end_offset == end.element_end_offset
@@ -406,22 +406,45 @@ impl CompiledMappingSnapshot {
             .find(span)
             .ok_or_else(|| SourceMappingError::new("span is not present in its source"))?;
         let range = node.range();
-        let is_text_like = matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
+        let block_equation_body_range = block_equation_body_range_for_node(&node);
+        let is_text_like = block_equation_body_range.is_none()
+            && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
         let point_offset = if span_offset.offset <= range.len() {
             range.start + span_offset.offset
         } else {
             range.start
         };
         let file_path = path_for_id(world, file_id)?;
+        let element_range = block_equation_body_range.unwrap_or(range);
 
         Ok(SpanResolution {
             file_path,
             point_offset,
-            element_start_offset: range.start,
-            element_end_offset: range.end,
+            element_start_offset: element_range.start,
+            element_end_offset: element_range.end,
             is_text_like,
         })
     }
+}
+
+fn block_equation_body_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+    let mut current = Some(node.clone());
+    while let Some(current_node) = current {
+        if current_node.kind() == SyntaxKind::Equation
+            && current_node
+                .cast::<ast::Equation>()
+                .is_some_and(ast::Equation::block)
+        {
+            return current_node
+                .children()
+                .find(|child| child.kind() == SyntaxKind::Math)
+                .map(|child| child.range());
+        }
+
+        current = current_node.parent().cloned();
+    }
+
+    None
 }
 
 fn path_for_id(
