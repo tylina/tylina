@@ -1,0 +1,113 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  createRenderedHit,
+  resolveSourceRangeForHit,
+  type DocumentIntelligenceProvider,
+  type RenderedHit
+} from './index'
+
+describe('rendered hit contract', () => {
+  test('contains only page coordinates and render metadata', () => {
+    const hit = createRenderedHit({
+      pageIndex: 1,
+      pagePoint: { x: 42, y: 80 },
+      pageSize: { width: 595, height: 842 },
+      pageOffset: { x: 0, y: 900 },
+      renderGeneration: 7,
+      sourceRevision: 11
+    })
+
+    expect(hit).toEqual({
+      pageIndex: 1,
+      pagePoint: { x: 42, y: 80 },
+      pageSize: { width: 595, height: 842 },
+      pageOffset: { x: 0, y: 900 },
+      renderGeneration: 7,
+      sourceRevision: 11
+    })
+    expect(JSON.stringify(hit)).not.toContain('textContent')
+    expect(JSON.stringify(hit)).not.toContain('visibleText')
+    expect(JSON.stringify(hit)).not.toContain('domTextIndex')
+  })
+
+  test('rejects visible text and DOM text fields at runtime', () => {
+    expect(() =>
+      createRenderedHit({
+        pageIndex: 0,
+        pagePoint: { x: 10, y: 10 },
+        pageSize: { width: 100, height: 100 },
+        pageOffset: { x: 0, y: 0 },
+        renderGeneration: 1,
+        sourceRevision: 1,
+        textContent: 'Do not map from SVG text'
+      })
+    ).toThrow(/rendered hit must not include/i)
+  })
+})
+
+describe('source range resolution', () => {
+  const currentHit: RenderedHit = {
+    pageIndex: 0,
+    pagePoint: { x: 20, y: 30 },
+    pageSize: { width: 100, height: 100 },
+    pageOffset: { x: 0, y: 0 },
+    renderGeneration: 3,
+    sourceRevision: 5
+  }
+
+  test('returns provider unavailable without fabricating a source range', async () => {
+    await expect(
+      resolveSourceRangeForHit({
+        provider: null,
+        hit: currentHit,
+        currentRenderGeneration: 3,
+        currentSourceRevision: 5
+      })
+    ).resolves.toEqual({ status: 'provider-unavailable' })
+  })
+
+  test('does not call source mapping for stale render generations', async () => {
+    const provider: DocumentIntelligenceProvider = {
+      resolveSourceRangeForHit: vi.fn()
+    }
+
+    await expect(
+      resolveSourceRangeForHit({
+        provider,
+        hit: currentHit,
+        currentRenderGeneration: 4,
+        currentSourceRevision: 5
+      })
+    ).resolves.toEqual({
+      status: 'stale-render',
+      hitRenderGeneration: 3,
+      currentRenderGeneration: 4,
+      hitSourceRevision: 5,
+      currentSourceRevision: 5
+    })
+    expect(provider.resolveSourceRangeForHit).not.toHaveBeenCalled()
+  })
+
+  test('does not call source mapping when the source revision changed after render', async () => {
+    const provider: DocumentIntelligenceProvider = {
+      resolveSourceRangeForHit: vi.fn()
+    }
+
+    await expect(
+      resolveSourceRangeForHit({
+        provider,
+        hit: currentHit,
+        currentRenderGeneration: 3,
+        currentSourceRevision: 6
+      })
+    ).resolves.toEqual({
+      status: 'stale-render',
+      hitRenderGeneration: 3,
+      currentRenderGeneration: 3,
+      hitSourceRevision: 5,
+      currentSourceRevision: 6
+    })
+    expect(provider.resolveSourceRangeForHit).not.toHaveBeenCalled()
+  })
+})

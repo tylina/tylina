@@ -22,15 +22,15 @@
 
 ## 当前第一优先级
 
-- [ ] 补测试栈，至少能跑 TypeScript 单元测试。
+- [x] 补测试栈，至少能跑 TypeScript 单元测试。
 - [ ] 固定当前 scaffold preview 和后续真实 Typst 预览之间的边界。
-- [ ] 建立最小 Document Intelligence Provider contract。
-- [ ] rendered hit 只发送 page coordinate、page size/page offset、render generation、source revision。
+- [x] 建立最小 Document Intelligence Provider contract。
+- [x] rendered hit 只发送 page coordinate、page size/page offset、render generation、source revision。
 - [ ] 设计稳定渲染完成事件，例如 `tylina:rendered` 或等价事件。
 - [ ] test mode 暴露 active mode、compile status、render generation、source revision、main file、page metadata。
-- [ ] 写测试固定 rendered hit 不能包含 visible text、`textContent`、DOM text index。
-- [ ] 写 stale render 测试: 当前源码已变化但预览是旧版本时，点击不能调用 source mapping。
-- [ ] provider 缺失时只显示轻量 fallback，不伪造 source range。
+- [x] 写测试固定 rendered hit 不能包含 visible text、`textContent`、DOM text index。
+- [x] 写 stale render 测试: 当前源码已变化但预览是旧版本时，点击不能调用 source mapping。
+- [x] provider 缺失时只显示轻量 fallback，不伪造 source range。
 - [ ] 深读 Tinymist preview click-to-source 链路，记录当前第一条落地路线。
 - [ ] 深读 Typst `jump_from_click` / `jump_from_cursor` 语义。
 - [ ] 用最小 Typst 文档验证 page coordinate -> source range。
@@ -68,19 +68,19 @@
 
 ## Phase 1: 测试栈和文档智能边界
 
-- [ ] 选择并接入最小 TS 测试栈。
-- [ ] 添加 `pnpm test` 或等价命令。
-- [ ] 定义 rendered hit 类型。
-- [ ] 定义 source range 类型，只能由 provider 返回。
+- [x] 选择并接入最小 TS 测试栈。
+- [x] 添加 `pnpm test` 或等价命令。
+- [x] 定义 rendered hit 类型。
+- [x] 定义 source range 类型，只能由 provider 返回。
 - [ ] 定义 provider unavailable / stale render / compile failed 的 UI 状态。
 - [ ] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
 - [ ] 定义最小 history 方向: source patch、resource patch、mode/view state 后续都进入同一套事务历史。
 - [ ] 添加稳定渲染完成事件或测试钩子。
 - [ ] test mode 暴露 active mode、compile status、render generation、source revision、selected source range、page metadata。
-- [ ] 添加 rendered hit contract 测试。
-- [ ] 添加 provider 缺失测试。
-- [ ] 添加 stale render 测试。
-- [ ] 添加测试，防止 SVG visible text 路径回归。
+- [x] 添加 rendered hit contract 测试。
+- [x] 添加 provider 缺失测试。
+- [x] 添加 stale render 测试。
+- [x] 添加测试，防止 SVG visible text 路径回归。
 - [ ] 当前 preview 文案或代码命名要明确是 scaffold，不是真实 Typst preview。
 - [ ] `backend-readiness.md` 更新 Phase 1 完成后当前仓库真实具备的能力。
 - [ ] 运行 `pnpm typecheck`、`pnpm build`、测试命令。

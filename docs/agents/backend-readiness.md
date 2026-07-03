@@ -10,6 +10,11 @@
 - pnpm workspace。
 - Document / Source / Split 的初始 UI scaffold。
 - `docs/agents/` 文档。
+- `pnpm test`，当前通过 Vitest 跑最小 TypeScript 单元测试。
+- `packages/document-intelligence`，提供最小 Document Intelligence Provider contract。
+- rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
+- stale render / source revision 防护测试，旧预览不会调用 source mapping。
+- provider unavailable fallback 测试，provider 缺失时不伪造 source range。
 - 初始化阶段验证过 `pnpm typecheck`、`pnpm build`、Electron binary version 和 `pnpm dev` smoke。
 
 当前仓库还没有:
@@ -20,8 +25,8 @@
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。
-- render generation / source revision。
-- 稳定测试栈。
+- App runtime 的真实 render generation / source revision 集成。
+- 稳定渲染完成事件和 test mode 状态导出。
 
 `apps/desktop/src/renderer/src/App.tsx` 里的 preview 只是 scaffold 级别的 Typst-like 展示，不是真实 Typst 预览。
 
@@ -60,13 +65,13 @@
 
 按优先级:
 
-1. 建立最小测试栈。
-2. 定义 UI 和文档智能后端之间的边界。
-3. 保证 rendered hit 只包含坐标和渲染元数据，不包含可见文本。
-4. 实现 stale render 防护。
+1. 固定当前 scaffold preview 和后续真实 Typst preview 的边界。
+2. 把 Document Intelligence Provider contract 接入 UI 消费层。
+3. 添加稳定渲染完成事件或等价测试钩子。
+4. 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
 5. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
 6. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
-7. 真实 click-to-source 成立后，再推进普通文本 caret/input。
+7. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
 第 5 和第 6 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 
