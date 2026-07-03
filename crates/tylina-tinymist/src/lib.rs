@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use serde::Serialize;
 use tinymist_project::CompiledArtifact;
 use tinymist_query::{jump_from_click, jump_from_cursor};
 use tinymist_std::typst::TypstDocument;
@@ -50,28 +51,33 @@ impl MemoryWorkspace {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PageHit {
     pub page_index: usize,
     pub x: f64,
     pub y: f64,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PagePoint {
     pub page_index: usize,
     pub x: f64,
     pub y: f64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SourcePosition {
+    pub path: String,
     pub line: usize,
     pub column: usize,
     pub offset: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SourceRange {
     pub file_path: String,
     pub start: SourcePosition,
@@ -232,10 +238,14 @@ impl CompiledMappingSnapshot {
                 SourceMappingError::new(format!("failed to resolve mapped source: {err}"))
             })?;
 
+        let file_path = start.file_path;
+        let start = position_for_offset(&source, &file_path, start_offset)?;
+        let end = position_for_offset(&source, &file_path, end_offset)?;
+
         Ok(Some(SourceRange {
-            file_path: start.file_path,
-            start: position_for_offset(&source, start_offset)?,
-            end: position_for_offset(&source, end_offset)?,
+            file_path,
+            start,
+            end,
         }))
     }
 
@@ -297,6 +307,7 @@ fn path_for_id(
 
 fn position_for_offset(
     source: &Source,
+    path: &str,
     offset: usize,
 ) -> Result<SourcePosition, SourceMappingError> {
     let line = source
@@ -308,6 +319,7 @@ fn position_for_offset(
         .byte_to_column(offset)
         .ok_or_else(|| SourceMappingError::new(format!("invalid source offset: {offset}")))?;
     Ok(SourcePosition {
+        path: path.to_owned(),
         line,
         column,
         offset,

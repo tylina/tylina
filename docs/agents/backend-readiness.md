@@ -16,6 +16,7 @@
 - `crates/tylina-tinymist` 已通过本地 `local/tinymist` crates 编译最小内存 Typst 文档，并用真实 frame/glyph span 调用 `tinymist_query::jump_from_click`。
 - 最小 source mapping 集成测试覆盖: 从第一个重复文本源码 offset 找到页面点，再从页面点反查回同一个重复文本实例，不漂到第二个实例。
 - 最小 source -> rendered 集成测试覆盖: 通过 Tinymist `jump_from_cursor` 从源码 offset 返回 rendered positions，再反查确认没有漂移到重复文本的其它实例。
+- `tylina-tinymist` 已有实验性 JSON CLI，可从 stdin 读取内存 workspace 和 query，输出 rendered positions 或 source range；它是 sidecar 边界验证，不是最终稳定协议。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。

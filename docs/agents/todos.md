@@ -115,6 +115,7 @@
 - [ ] provider 至少规划 rendered point -> source range、source range -> rendered position、diagnostics、memory files、selection ladder candidates。
 - [x] 给定 page/x/y 返回结构化 source range 的最小 Rust 集成测试。
 - [x] 给定 source offset 返回 rendered positions 的最小 Rust 集成测试，并走 Tinymist `jump_from_cursor`。
+- [x] 提供实验性 Rust sidecar JSON CLI，覆盖 rendered hit -> source range 和 source offset -> rendered positions。
 - [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
 - [ ] 标题 click-to-source 成功。
 - [x] 普通段落 click-to-source 最小 fixture 成功。

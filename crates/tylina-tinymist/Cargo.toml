@@ -8,6 +8,8 @@ name = "tylina_tinymist"
 path = "src/lib.rs"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tinymist-project = { path = "../../local/tinymist/crates/tinymist-project", features = ["mock"] }
 tinymist-query = { path = "../../local/tinymist/crates/tinymist-query", features = ["lsp"] }
 tinymist-std = { path = "../../local/tinymist/crates/tinymist-std", features = ["typst"] }

@@ -67,7 +67,7 @@ Tinymist preview 的点击跳源码大致是:
 
 这说明 Tylina 不应该从 SVG 文本反推源码。Tylina 前端只需要收集“点在哪里”，源码位置应交给 Typst/Tinymist-aware 后端。
 
-当前独立仓库已经验证了最小 Tinymist crates 路线: `crates/tylina-tinymist` 使用 `tinymist-world` mock workspace 编译内存 Typst 文档，扫描 Typst frame/glyph 找到源码 offset 对应页面点，再调用 `tinymist_query::jump_from_click` 反查 source range。为让 mock world 和 LSP world 复用同一逻辑，`local/tinymist/crates/tinymist-query/src/jump.rs` 的 `jump_from_click` 已从 `LspWorld` 约束泛化为 `typst::World`。同一 spike 也验证了 `jump_from_cursor` 的 source offset -> rendered positions 路线，并修正了 Tinymist 之前忽略 text node 内 offset、导致重复文本跳到 text span 开头的问题。
+当前独立仓库已经验证了最小 Tinymist crates 路线: `crates/tylina-tinymist` 使用 `tinymist-world` mock workspace 编译内存 Typst 文档，扫描 Typst frame/glyph 找到源码 offset 对应页面点，再调用 `tinymist_query::jump_from_click` 反查 source range。为让 mock world 和 LSP world 复用同一逻辑，`local/tinymist/crates/tinymist-query/src/jump.rs` 的 `jump_from_click` 已从 `LspWorld` 约束泛化为 `typst::World`。同一 spike 也验证了 `jump_from_cursor` 的 source offset -> rendered positions 路线，并修正了 Tinymist 之前忽略 text node 内 offset、导致重复文本跳到 text span 开头的问题。当前还有一个实验性 JSON CLI，用来验证未来 sidecar 边界；Electron runtime 尚未接入。
 
 ### 对 Tylina 的直接影响
 
