@@ -24,6 +24,7 @@ export type PreviewKind = 'scaffold' | 'typst'
 
 export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
+export const SOURCE_LENS_PREVIEW_DEBOUNCE_MS = 120
 
 export const initialSource = `= Tylina
 
@@ -541,6 +542,12 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     },
     sourceRevision: state.workspace.sourceRevision + 1
   }
+}
+
+export function createEditorCompileDelayMs(state: EditorState): number {
+  return isSourceLensPreviewPatch(state.pendingSourcePatch)
+    ? SOURCE_LENS_PREVIEW_DEBOUNCE_MS
+    : 0
 }
 
 export function createRenderedHitForPagePoint(

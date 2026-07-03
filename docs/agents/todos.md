@@ -69,8 +69,8 @@
 - [x] 修正真实 figure body click 的粗 range 映射: 点击 `#figure(...)` 内部非文本主体会返回整个 figure 调用的非折叠 source range；Rust provider 和真实 sidecar 测试覆盖中英文混排 figure caption 与 JS/UTF-8 offset 转换。截图: `/tmp/tylina-figure-source-range.png`。
 - [x] 接入 provider-backed source range -> rendered selection boxes: Source/Split 中跨源码行的中英文混排选区会由 Tinymist/Typst frame spans 生成多个 Document selection boxes，不再只用 range 起止点拼一个大矩形。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
 - [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，Document mode 可用 `Alt+ArrowUp` 从当前选区扩到下一层；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`。截图: `/tmp/tylina-selection-ladder-mixed-text.png`。
-- [x] 接入第一版 source lens live draft: 选区旁 `{}` 按钮打开局部 source textarea，输入会生成 source lens preview draft 并触发真实 Tinymist 编译；成功时更新 SVG 但不推进 committed source revision/history，失败时保留上一版成功 preview 且只在 lens 内显示局部错误；提交后才写入 source patch history，Escape 取消会恢复原 source 和 preview。中英混排已验证。截图: `/tmp/tylina-source-lens-live-open-zh-en.png`、`/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`。
-- [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens debounce/positioning 和更完整错误恢复缺口。
+- [x] 接入第一版 source lens live draft: 选区旁 `{}` 按钮打开局部 source textarea，输入会生成 source lens preview draft 并触发真实 Tinymist 编译；成功时更新 SVG 但不推进 committed source revision/history，失败时保留上一版成功 preview 且只在 lens 内显示局部错误；提交后才写入 source patch history，Escape 取消会恢复原 source 和 preview。source lens 输入已有 120ms debounce，快速输入中英文时只触发最终草稿编译。截图: `/tmp/tylina-source-lens-live-open-zh-en.png`、`/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`、`/tmp/tylina-source-lens-debounce-zh-en.png`。
+- [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens positioning 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document 输入后 undo/redo 会恢复/重做 source、等待真实重编译，并把 caret remap 到页面。截图: `/tmp/tylina-document-undo-redo.png`。
@@ -244,14 +244,14 @@
 - [ ] 大范围复杂结构引导到 Source/Split 或简化 source panel，不强塞进浮层。
 - [x] 第一版 source lens 打开时保留当前渲染选区高亮。
 - [x] source lens 输入时生成临时 preview patch；成功预览不会写 undo history。
-- [ ] source lens 输入 debounce 编译和渲染。
+- [x] source lens 输入 debounce 编译和渲染；真实 Electron/CDP 快速输入 `English debounce 中文` 时只出现 1 次 `compiling` 事件和 1 次 renderGeneration 前进。
 - [x] source lens 实时预览成功时更新 SVG。
 - [x] source lens 编译失败时保留上一版成功预览，并在 lens 内显示局部错误，不显示全局错误 banner。
 - [x] 第一版 source lens 提交后写入 undo history，真实窗口验证 Document undo 可恢复提交前 source。
 - [x] 第一版 source lens Escape 取消未提交编辑，不改 source。
 - [ ] 明确不做 document-flow embedded lens，也不切开同一页 SVG 插入 lens。
 - [x] 真实 Electron/CDP 验证 source lens 实时预览、局部错误、提交和 undo；fixture 同时包含中文和英文。
-- [ ] Playwright/真实窗口继续覆盖点击、扩选、复制、删除、undo、source lens positioning、debounce 和更完整错误恢复。
+- [ ] Playwright/真实窗口继续覆盖点击、扩选、复制、删除、undo、source lens positioning 和更完整错误恢复。
 
 ## Phase 7: Workspace、多文件、资源和包
 

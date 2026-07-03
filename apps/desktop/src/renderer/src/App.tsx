@@ -34,6 +34,7 @@ import {
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
   createSourceLensOverlayAnchor,
+  createEditorCompileDelayMs,
   createEditorCompileWorkspace,
   createInitialEditorState,
   createRenderedEventDetail,
@@ -151,44 +152,57 @@ export function App(): JSX.Element {
     const workspace = createEditorCompileWorkspace(editorState)
     const sourceRevision = workspace.sourceRevision
     const source = editorState.source
+    const compileDelayMs = createEditorCompileDelayMs(editorState)
     let cancelled = false
+    let compileTimeoutId: number | null = null
 
-    setEditorState((currentState) =>
-      currentState.source === source &&
-      createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
-        ? markEditorCompiling(currentState)
-        : currentState
-    )
+    const compile = (): void => {
+      setEditorState((currentState) =>
+        currentState.source === source &&
+        createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
+          ? markEditorCompiling(currentState)
+          : currentState
+      )
 
-    void documentIntelligence
-      .compileToSvgPages({ workspace })
-      .then((pages) => {
-        if (cancelled) {
-          return
-        }
+      void documentIntelligence
+        .compileToSvgPages({ workspace })
+        .then((pages) => {
+          if (cancelled) {
+            return
+          }
 
-        setEditorState((currentState) =>
-          currentState.source === source &&
-          createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
-            ? applyRenderedSvgPages(currentState, pages)
-            : currentState
-        )
-      })
-      .catch((error) => {
-        if (cancelled) {
-          return
-        }
+          setEditorState((currentState) =>
+            currentState.source === source &&
+            createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
+              ? applyRenderedSvgPages(currentState, pages)
+              : currentState
+          )
+        })
+        .catch((error) => {
+          if (cancelled) {
+            return
+          }
 
-        setEditorState((currentState) =>
-          currentState.source === source &&
-          createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
-            ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
-            : currentState
-        )
-      })
+          setEditorState((currentState) =>
+            currentState.source === source &&
+            createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
+              ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
+              : currentState
+          )
+        })
+    }
+
+    if (compileDelayMs > 0) {
+      compileTimeoutId = window.setTimeout(compile, compileDelayMs)
+    } else {
+      compile()
+    }
 
     return () => {
       cancelled = true
+      if (compileTimeoutId !== null) {
+        window.clearTimeout(compileTimeoutId)
+      }
     }
   }, [documentIntelligence, editorState.source])
 

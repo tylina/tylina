@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
+  SOURCE_LENS_PREVIEW_DEBOUNCE_MS,
   applyDocumentBackspace,
   applyDocumentCompositionCommit,
   applyDocumentCut,
@@ -20,6 +21,7 @@ import {
   canResolveSelectedRenderedSelection,
   commitSourceLensPreviewDraft,
   createCompileErrorSummary,
+  createEditorCompileDelayMs,
   createEditorCompileWorkspace,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
@@ -935,6 +937,36 @@ describe('desktop editor state', () => {
     expect(draft.selectedRenderedSelectionBoxes).toEqual(selected.selectedRenderedSelectionBoxes)
     expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(nextSource)
+  })
+
+  test('debounces compile scheduling only for source lens preview drafts', () => {
+    const source = '中文段落 English mixed words.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English mixed words.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('English')
+    const end = start + 'English'.length
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, start, end)
+    )
+    const documentDraft = applyDocumentTextInput(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, start)),
+      'typed '
+    )
+    const sourceLensDraft = applySourceLensPreviewDraft(selected, {
+      range: createSourceRangeForOffsets(rendered, start, end),
+      replacement: 'English edited 中文'
+    })
+
+    expect(createEditorCompileDelayMs(rendered)).toBe(0)
+    expect(createEditorCompileDelayMs(documentDraft)).toBe(0)
+    expect(createEditorCompileDelayMs(sourceLensDraft)).toBe(SOURCE_LENS_PREVIEW_DEBOUNCE_MS)
+    expect(SOURCE_LENS_PREVIEW_DEBOUNCE_MS).toBeGreaterThan(0)
   })
 
   test('source lens successful preview updates SVG without committing the undo transaction', () => {
