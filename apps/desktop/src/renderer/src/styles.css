@@ -297,6 +297,13 @@ textarea {
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
 }
 
+.sourceLensError {
+  margin: 0;
+  color: #a1361c;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .sourceLensActions {
   display: flex;
   justify-content: flex-end;
@@ -327,6 +334,12 @@ textarea {
 .sourceLensAction:hover {
   border-color: #9fb1d1;
   background: #f8fafc;
+}
+
+.sourceLensAction:disabled {
+  color: #9aa4b2;
+  background: #f4f6fa;
+  border-color: #e2e7f0;
 }
 
 @keyframes sourceCaretBlink {

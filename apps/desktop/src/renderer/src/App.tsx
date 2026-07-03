@@ -25,8 +25,11 @@ import {
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
+  applySourceLensPreviewDraft,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
+  cancelSourceLensPreviewDraft,
+  commitSourceLensPreviewDraft,
   createPageOverlayCaretBox,
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
@@ -64,8 +67,9 @@ const modeIcon: Record<Mode, string> = {
 interface SourceLensDraft {
   range: SourceRange
   value: string
+  originalValue: string
+  anchorBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceRevision: number
-  renderGeneration: number
 }
 
 export function App(): JSX.Element {
@@ -95,6 +99,23 @@ export function App(): JSX.Element {
         selectedSourceText &&
         editorState.selectedRenderedSelectionBoxes.length > 0
     )
+  const hasSourceLensPreviewDraft =
+    editorState.pendingSourcePatch?.kind === 'source-lens-preview'
+  const hasSuccessfulSourceLensPreviewDraft =
+    hasSourceLensPreviewDraft &&
+    editorState.compileStatus === 'success' &&
+    editorState.preview.snapshot.sourceRevision === editorState.workspace.sourceRevision + 1
+  const canCommitSourceLensDraft =
+    Boolean(sourceLensDraft) &&
+    (!hasSourceLensPreviewDraft || hasSuccessfulSourceLensPreviewDraft)
+  const sourceLensError =
+    sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
+      ? editorState.compileError
+      : null
+  const shouldShowCompileNotice =
+    editorState.compileStatus === 'failed' &&
+    editorState.compileError &&
+    !(sourceLensDraft && hasSourceLensPreviewDraft)
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
@@ -108,14 +129,13 @@ export function App(): JSX.Element {
     if (
       editorState.mode !== 'document' ||
       editorState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
-      editorState.workspace.renderGeneration !== sourceLensDraft.renderGeneration ||
       !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
     ) {
+      setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
       setSourceLensDraft(null)
     }
   }, [
     editorState.mode,
-    editorState.workspace.renderGeneration,
     editorState.workspace.sourceRevision,
     editorState.selectedSourceRange?.filePath,
     editorState.selectedSourceRange?.start.offset,
@@ -274,7 +294,7 @@ export function App(): JSX.Element {
         {modeIcon[editorState.mode]}
       </button>
 
-      {editorState.compileStatus === 'failed' && editorState.compileError ? (
+      {shouldShowCompileNotice ? (
         <div className="compileNotice" data-testid="compile-notice" role="status">
           <strong>Compile failed</strong>
           <span>{editorState.compileError}</span>
@@ -318,6 +338,8 @@ export function App(): JSX.Element {
             selectedRenderedPositions={editorState.selectedRenderedPositions}
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             sourceLensDraft={sourceLensDraft}
+            sourceLensError={null}
+            canCommitSourceLensDraft={false}
             canOpenSourceLens={false}
             previewKind={editorState.preview.kind}
             onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
@@ -330,6 +352,8 @@ export function App(): JSX.Element {
           selectedRenderedPositions={editorState.selectedRenderedPositions}
           selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
           sourceLensDraft={sourceLensDraft}
+          sourceLensError={sourceLensError}
+          canCommitSourceLensDraft={canCommitSourceLensDraft}
           canOpenSourceLens={canOpenSourceLens}
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
@@ -339,11 +363,7 @@ export function App(): JSX.Element {
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
           onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
           onOpenSourceLens={handleOpenSourceLens}
-          onChangeSourceLensDraft={(value) =>
-            setSourceLensDraft((currentDraft) =>
-              currentDraft ? { ...currentDraft, value } : currentDraft
-            )
-          }
+          onChangeSourceLensDraft={handleChangeSourceLensDraft}
           onCommitSourceLens={handleCommitSourceLens}
           onCancelSourceLens={handleCancelSourceLens}
         />
@@ -440,16 +460,37 @@ export function App(): JSX.Element {
   }
 
   function handleOpenSourceLens(): void {
-    if (!editorState.selectedSourceRange || !selectedSourceText) {
+    if (
+      !editorState.selectedSourceRange ||
+      !selectedSourceText ||
+      editorState.selectedRenderedSelectionBoxes.length === 0
+    ) {
       return
     }
 
     setSourceLensDraft({
       range: editorState.selectedSourceRange,
       value: selectedSourceText,
-      sourceRevision: editorState.workspace.sourceRevision,
-      renderGeneration: editorState.workspace.renderGeneration
+      originalValue: selectedSourceText,
+      anchorBoxes: editorState.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
+      sourceRevision: editorState.workspace.sourceRevision
     })
+  }
+
+  function handleChangeSourceLensDraft(value: string): void {
+    if (!sourceLensDraft) {
+      return
+    }
+
+    setSourceLensDraft((currentDraft) =>
+      currentDraft ? { ...currentDraft, value } : currentDraft
+    )
+    setEditorState((currentState) =>
+      applySourceLensPreviewDraft(currentState, {
+        range: sourceLensDraft.range,
+        replacement: value
+      })
+    )
   }
 
   function handleCommitSourceLens(): void {
@@ -457,21 +498,29 @@ export function App(): JSX.Element {
       return
     }
 
-    setEditorState((currentState) => {
-      if (
-        currentState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
-        currentState.workspace.renderGeneration !== sourceLensDraft.renderGeneration ||
-        !isSameSourceRange(currentState.selectedSourceRange, sourceLensDraft.range)
-      ) {
-        return currentState
-      }
+    if (sourceLensDraft.value === sourceLensDraft.originalValue) {
+      setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
+      setSourceLensDraft(null)
+      return
+    }
 
-      return applyDocumentPaste(currentState, sourceLensDraft.value)
+    if (!canCommitSourceLensDraft) {
+      return
+    }
+
+    setEditorState((currentState) => {
+      const draftedState = applySourceLensPreviewDraft(currentState, {
+        range: sourceLensDraft.range,
+        replacement: sourceLensDraft.value
+      })
+
+      return commitSourceLensPreviewDraft(draftedState)
     })
     setSourceLensDraft(null)
   }
 
   function handleCancelSourceLens(): void {
+    setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
     setSourceLensDraft(null)
   }
 
@@ -732,6 +781,8 @@ function SourceLensEditor({
   anchorBox,
   pageSize,
   value,
+  compileError,
+  canCommit,
   onChange,
   onCommit,
   onCancel
@@ -739,6 +790,8 @@ function SourceLensEditor({
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   pageSize: { width: number; height: number }
   value: string
+  compileError: string | null
+  canCommit: boolean
   onChange: (value: string) => void
   onCommit: () => void
   onCancel: () => void
@@ -763,7 +816,9 @@ function SourceLensEditor({
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
-        onCommit()
+        if (canCommit) {
+          onCommit()
+        }
       }}
     >
       <textarea
@@ -783,13 +838,21 @@ function SourceLensEditor({
 
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault()
-            onCommit()
+            if (canCommit) {
+              onCommit()
+            }
           }
         }}
       />
+      {compileError ? (
+        <p className="sourceLensError" data-testid="source-lens-error">
+          {compileError}
+        </p>
+      ) : null}
       <div className="sourceLensActions">
         <button
           className="sourceLensAction"
+          disabled={!canCommit}
           type="submit"
           title="Commit"
           aria-label="Commit source lens edit"
@@ -816,6 +879,8 @@ function PreviewPane({
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
+  sourceLensError,
+  canCommitSourceLensDraft,
   canOpenSourceLens,
   previewKind,
   onPagePoint,
@@ -834,6 +899,8 @@ function PreviewPane({
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
+  sourceLensError: string | null
+  canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
@@ -865,12 +932,14 @@ function PreviewPane({
     >
       {previewKind === 'typst'
         ? svgPages.map((page) => {
-            const pageSelectionBoxes = selectedRenderedSelectionBoxes.filter(
+            const overlaySelectionBoxes =
+              sourceLensDraft?.anchorBoxes ?? selectedRenderedSelectionBoxes
+            const pageSelectionBoxes = overlaySelectionBoxes.filter(
               (box) => box.pageIndex === page.pageIndex
             )
             const sourceLensAnchorBox =
-              selectedRenderedSelectionBoxes[0]?.pageIndex === page.pageIndex
-                ? selectedRenderedSelectionBoxes[0]
+              overlaySelectionBoxes[0]?.pageIndex === page.pageIndex
+                ? overlaySelectionBoxes[0]
                 : null
 
             return (
@@ -935,6 +1004,8 @@ function PreviewPane({
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
+                    compileError={sourceLensError}
+                    canCommit={canCommitSourceLensDraft}
                     onChange={onChangeSourceLensDraft}
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}

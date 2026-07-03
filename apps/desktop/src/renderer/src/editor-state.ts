@@ -58,10 +58,25 @@ export interface EditorState {
   preview: PreviewState
 }
 
-export interface PendingSourcePatch {
+export interface PendingDocumentSourcePatch {
+  kind?: 'document-draft'
   selectedSourceRange: SourceRange | null
   historyGroup?: string
 }
+
+export interface SourceLensPreviewPatch {
+  kind: 'source-lens-preview'
+  originalSource: string
+  sourceRange: SourceRange
+  selectedSourceRange: SourceRange | null
+  originalPreview: PreviewState
+  originalRenderGeneration: number
+  originalCompileStatus: CompileStatus
+  originalSelectedRenderedPositions: RenderedPosition[]
+  originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
+}
+
+export type PendingSourcePatch = PendingDocumentSourcePatch | SourceLensPreviewPatch
 
 export interface TestModeSnapshot {
   activeMode: Mode
@@ -236,6 +251,160 @@ export function applyDocumentPaste(state: EditorState, text: string): EditorStat
   return applyDocumentSourceReplacement(state, text)
 }
 
+export function applySourceLensPreviewDraft(
+  state: EditorState,
+  {
+    range,
+    replacement
+  }: {
+    range: SourceRange
+    replacement: string
+  }
+): EditorState {
+  const activePatch = isSourceLensPreviewPatch(state.pendingSourcePatch)
+    ? state.pendingSourcePatch
+    : null
+  const originalSource =
+    activePatch?.originalSource ??
+    state.workspace.files[state.workspace.mainFilePath]?.contents ??
+    state.source
+  const selection = createSourceSelectionForRange({
+    source: originalSource,
+    mainFilePath: state.workspace.mainFilePath,
+    selectedSourceRange: range
+  })
+
+  if (!selection) {
+    return state
+  }
+
+  const nextSource =
+    originalSource.slice(0, selection.start) +
+    replacement +
+    originalSource.slice(selection.end)
+  if (!activePatch && nextSource === state.source) {
+    return state
+  }
+
+  const selectedSourceRange = createCollapsedSourceRange({
+    source: nextSource,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: selection.start + replacement.length
+  })
+  const pendingSourcePatch: SourceLensPreviewPatch = activePatch
+    ? {
+        ...activePatch,
+        selectedSourceRange
+      }
+    : {
+        kind: 'source-lens-preview',
+        originalSource,
+        sourceRange: range,
+        selectedSourceRange,
+        originalPreview: state.preview,
+        originalRenderGeneration: state.workspace.renderGeneration,
+        originalCompileStatus: state.compileStatus,
+        originalSelectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
+          ...position
+        })),
+        originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes.map(
+          (box) => ({ ...box })
+        )
+      }
+
+  return {
+    ...state,
+    source: nextSource,
+    pendingSourcePatch,
+    compileError: null,
+    selectedSourceRange: range,
+    selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
+      ...position
+    })),
+    selectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({
+      ...box
+    }))
+  }
+}
+
+export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
+  if (!isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    return state
+  }
+
+  const patch = state.pendingSourcePatch
+
+  return {
+    ...state,
+    source: patch.originalSource,
+    workspace: {
+      ...state.workspace,
+      renderGeneration: patch.originalRenderGeneration
+    },
+    pendingSourcePatch: null,
+    compileStatus: patch.originalCompileStatus,
+    compileError: null,
+    selectedSourceRange: patch.sourceRange,
+    selectedRenderedPositions: patch.originalSelectedRenderedPositions.map((position) => ({
+      ...position
+    })),
+    selectedRenderedSelectionBoxes: patch.originalSelectedRenderedSelectionBoxes.map((box) => ({
+      ...box
+    })),
+    preview: patch.originalPreview
+  }
+}
+
+export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
+  if (!isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    return state
+  }
+
+  const patch = state.pendingSourcePatch
+  if (state.source === patch.originalSource) {
+    return cancelSourceLensPreviewDraft(state)
+  }
+
+  const draftSourceRevision = state.workspace.sourceRevision + 1
+  if (
+    state.compileStatus !== 'success' ||
+    state.preview.snapshot.sourceRevision !== draftSourceRevision
+  ) {
+    return state
+  }
+
+  const committedSource =
+    state.workspace.files[state.workspace.mainFilePath]?.contents ?? patch.originalSource
+  if (committedSource !== patch.originalSource) {
+    return state
+  }
+
+  const { workspace, history } = applySourcePatchTransaction({
+    workspace: state.workspace,
+    history: state.history,
+    patch: {
+      path: state.workspace.mainFilePath,
+      before: patch.originalSource,
+      after: state.source
+    },
+    viewState: {
+      mode: state.mode,
+      selectedSourceRange: patch.selectedSourceRange
+    }
+  })
+
+  return {
+    ...state,
+    workspace,
+    history,
+    pendingSourcePatch: null,
+    compileError: null,
+    selectedSourceRange: patch.selectedSourceRange,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
 export function applyEditorHistoryUndo(state: EditorState): EditorState {
   const transaction = state.history.undoStack.at(-1)
   if (!transaction) {
@@ -290,6 +459,43 @@ export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
 ): EditorState {
+  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    const compileWorkspace = createEditorCompileWorkspace(state)
+    const { workspace, snapshot } = recordSuccessfulRender(compileWorkspace, {
+      pages: svgPages.map((page) => ({
+        pageIndex: page.pageIndex,
+        pageSize: { ...page.pageSize },
+        pageOffset: { x: 0, y: 0 }
+      }))
+    })
+
+    return {
+      ...state,
+      workspace: {
+        ...state.workspace,
+        renderGeneration: workspace.renderGeneration
+      },
+      compileStatus: 'success',
+      compileError: null,
+      selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
+        ...position
+      })),
+      selectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({
+        ...box
+      })),
+      preview: {
+        kind: 'typst',
+        lines: [],
+        svgPages: svgPages.map((page) => ({
+          pageIndex: page.pageIndex,
+          pageSize: { ...page.pageSize },
+          svg: page.svg
+        })),
+        snapshot
+      }
+    }
+  }
+
   const committedState = commitPendingSourcePatch(state)
   const { workspace, snapshot } = recordSuccessfulRender(committedState.workspace, {
     pages: svgPages.map((page) => ({
@@ -857,6 +1063,10 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
     return state
   }
 
+  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    return state
+  }
+
   const committedSource =
     state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
   if (committedSource === state.source) {
@@ -885,6 +1095,12 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
     pendingSourcePatch: null,
     selectedSourceRange: state.pendingSourcePatch.selectedSourceRange
   }
+}
+
+function isSourceLensPreviewPatch(
+  pendingSourcePatch: PendingSourcePatch | null
+): pendingSourcePatch is SourceLensPreviewPatch {
+  return pendingSourcePatch?.kind === 'source-lens-preview'
 }
 
 function replacePendingSourceDraft(state: EditorState, source: string): EditorState {

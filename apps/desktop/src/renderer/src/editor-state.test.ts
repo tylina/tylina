@@ -12,11 +12,15 @@ import {
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
+  applySourceLensPreviewDraft,
+  cancelSourceLensPreviewDraft,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
+  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
+  createEditorCompileWorkspace,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
   createPagePointFromClientPoint,
@@ -890,6 +894,179 @@ describe('desktop editor state', () => {
     )
 
     expect(applyDocumentCut(selected)).toBe(selected)
+  })
+
+  test('source lens preview draft replaces mixed Chinese and English source without committing history', () => {
+    const source = '中文段落 English mixed words.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English mixed words.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('English')
+    const end = start + 'English'.length
+    const range = createSourceRangeForOffsets(rendered, start, end)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 104, y: 120, width: 56, height: 16 }
+    ])
+
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: 'English edited 中文'
+    })
+    const nextSource = '中文段落 English edited 中文 mixed words.\n'
+    const compileWorkspace = createEditorCompileWorkspace(draft)
+
+    expect(draft.source).toBe(nextSource)
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(draft.history.undoStack).toHaveLength(0)
+    expect(draft.pendingSourcePatch).toMatchObject({
+      kind: 'source-lens-preview',
+      originalSource: source,
+      selectedSourceRange: createSourceRangeForOffsets(
+        draft,
+        start + 'English edited 中文'.length
+      )
+    })
+    expect(draft.selectedSourceRange).toEqual(range)
+    expect(draft.selectedRenderedSelectionBoxes).toEqual(selected.selectedRenderedSelectionBoxes)
+    expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(nextSource)
+  })
+
+  test('source lens successful preview updates SVG without committing the undo transaction', () => {
+    const source = '中文段落 English mixed words.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English mixed words.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('English')
+    const end = start + 'English'.length
+    const range = createSourceRangeForOffsets(rendered, start, end)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 104, y: 120, width: 56, height: 16 }
+    ])
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: 'English edited 中文'
+    })
+
+    const previewed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English edited 中文 mixed words.</text></svg>'
+      }
+    ])
+
+    expect(previewed.source).toBe('中文段落 English edited 中文 mixed words.\n')
+    expect(previewed.preview.svgPages[0]?.svg).toContain('English edited 中文')
+    expect(previewed.workspace.files[previewed.workspace.mainFilePath]?.contents).toBe(source)
+    expect(previewed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(previewed.pendingSourcePatch).toMatchObject({ kind: 'source-lens-preview' })
+    expect(previewed.history.undoStack).toHaveLength(0)
+    expect(previewed.selectedRenderedSelectionBoxes).toEqual(selected.selectedRenderedSelectionBoxes)
+  })
+
+  test('source lens commit promotes a successful mixed draft into one source patch history entry', () => {
+    const source = '中文段落 English mixed words.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English mixed words.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('English')
+    const end = start + 'English'.length
+    const range = createSourceRangeForOffsets(rendered, start, end)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 104, y: 120, width: 56, height: 16 }
+    ])
+    const previewed = applyRenderedSvgPages(
+      applySourceLensPreviewDraft(selected, {
+        range,
+        replacement: 'English edited 中文'
+      }),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English edited 中文 mixed words.</text></svg>'
+        }
+      ]
+    )
+
+    const committed = commitSourceLensPreviewDraft(previewed)
+    const nextSource = '中文段落 English edited 中文 mixed words.\n'
+    const caretOffset = start + 'English edited 中文'.length
+
+    expect(committed.source).toBe(nextSource)
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(nextSource)
+    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(committed.preview.snapshot.sourceRevision).toBe(committed.workspace.sourceRevision)
+    expect(committed.pendingSourcePatch).toBeNull()
+    expect(committed.selectedRenderedSelectionBoxes).toEqual([])
+    expect(committed.selectedSourceRange).toEqual(createSourceRangeForOffsets(committed, caretOffset))
+    expect(committed.history.undoStack).toHaveLength(1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: nextSource
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(committed, caretOffset)
+      }
+    })
+
+    expect(applyEditorHistoryUndo(committed).source).toBe(source)
+  })
+
+  test('source lens cancel restores original Chinese and English preview after a failed draft', () => {
+    const source = '中文段落 English mixed words.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文段落 English mixed words.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('English')
+    const end = start + 'English'.length
+    const range = createSourceRangeForOffsets(rendered, start, end)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 104, y: 120, width: 56, height: 16 }
+    ])
+    const failed = markEditorCompileFailed(
+      applySourceLensPreviewDraft(selected, {
+        range,
+        replacement: '$ broken 中文'
+      }),
+      'failed to compile Typst source'
+    )
+
+    const cancelled = cancelSourceLensPreviewDraft(failed)
+
+    expect(cancelled.source).toBe(source)
+    expect(cancelled.workspace.files[cancelled.workspace.mainFilePath]?.contents).toBe(source)
+    expect(cancelled.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(cancelled.workspace.renderGeneration).toBe(rendered.workspace.renderGeneration)
+    expect(cancelled.preview).toBe(rendered.preview)
+    expect(cancelled.compileStatus).toBe('success')
+    expect(cancelled.compileError).toBeNull()
+    expect(cancelled.pendingSourcePatch).toBeNull()
+    expect(cancelled.history.undoStack).toHaveLength(0)
+    expect(cancelled.selectedSourceRange).toEqual(range)
+    expect(cancelled.selectedRenderedSelectionBoxes).toEqual(selected.selectedRenderedSelectionBoxes)
   })
 
   test('paste inserts English and Chinese text through the current document source caret', () => {
