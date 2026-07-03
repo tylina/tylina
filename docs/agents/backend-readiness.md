@@ -25,6 +25,7 @@
 - 普通段落点击后会再次通过 Tinymist `renderedPositionsForSourceOffset` 把 source range 起点映射回 page point，并在真实 SVG preview 上显示 caret overlay。截图: `/tmp/tylina-caret.png`。
 - `renderedPositionsForSourceOffset` 现在返回 provider-backed caret height；renderer 用 baseline + height 画 caret box，caret 会闪烁，且高度随当前位置 Typst text size 缩放。英文 16pt、中文 16pt、后续大字号 30pt 已有 Rust/TS 测试和 Electron/CDP 截图验证。截图: `/tmp/tylina-caret-english.png`、`/tmp/tylina-caret-chinese.png`、`/tmp/tylina-caret-large.png`。
 - TypeScript sidecar adapter 已处理 JS/textarea UTF-16 offset 与 Rust/Tinymist UTF-8 byte offset 的边界转换；中文前后的 source offset 不能再直接透传给 Rust。
+- `tylina-tinymist` 的 mock workspace 现在注入 Tinymist system font resolver，而不是只用 Typst embedded fonts；中文真实渲染不再落到 `Libertinus Serif` tofu 方框。Rust 测试会检查中文 glyph 的实际 font family，Electron/CDP 截图已验证中英文混排可读。截图: `/tmp/tylina-cjk-font.png`。
 - 标题和 inline math 的 source offset -> rendered positions 已有 Rust 集成测试覆盖，修正了 cursor 位于文本叶子起点时只看前侧 leaf 而无法定位的问题。
 - 标题和 inline math 的真实 SVG preview 点击已通过 Electron remote debugging 验证: 使用 provider-confirmed page-space hit point 点击窗口后，UI 写入 `selectedSourceRange` 并显示 provider-backed caret。截图: `/tmp/tylina-heading-math.png`。
 - SVG preview wrapper 只作为视觉层，不接管 pointer events；点击坐标由页面 article 计算为 page-space coordinate，再交给 Tinymist sidecar，不读取 SVG 文本。
@@ -52,7 +53,7 @@
 - 多文件 workspace。
 - diagnostics 流程。
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
-- CJK 字体发现/字体 fallback 流程；当前验证截图中中文可能显示为 tofu 方框，这不是 caret mapping 完成度。
+- packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。
 
 `apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。
 

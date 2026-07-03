@@ -165,8 +165,7 @@ fn run_query(
 }
 
 fn create_memory_workspace(workspace: WorkspaceInput) -> MemoryWorkspace {
-    let mut memory_workspace =
-        MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
+    let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
     for file in workspace.files {
         memory_workspace = memory_workspace.with_file(file.path, file.contents);
     }
@@ -208,7 +207,9 @@ impl ServeSession {
                 .iter()
                 .map(|file| (file.path.clone(), file.contents.clone()))
                 .collect();
-            self.session = Some(TinymistSourceSession::new(create_memory_workspace(workspace))?);
+            self.session = Some(TinymistSourceSession::new(create_memory_workspace(
+                workspace,
+            ))?);
             self.snapshot = None;
             self.dirty = true;
             return Ok(());

@@ -1,7 +1,9 @@
 use std::{
+    collections::BTreeSet,
     error::Error,
     fmt,
     path::{Path, PathBuf},
+    sync::{Arc, LazyLock},
 };
 
 use serde::Serialize;
@@ -10,8 +12,11 @@ use tinymist_query::jump_from_click;
 use tinymist_std::typst::TypstDocument;
 use tinymist_world::{
     CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph,
+    args::CompileFontArgs,
     debug_loc::SourceSpanOffset,
-    mock::{MockCompilerFeat, MockUniverse, MockWorldChangeExt, MockWorkspaceWorldExt},
+    font::FontResolverImpl,
+    mock::{MockCompilerFeat, MockUniverse, MockWorkspaceWorldExt, MockWorldChangeExt},
+    system::SystemUniverseBuilder,
     vfs::mock::MockWorkspace,
 };
 use typst::{
@@ -159,6 +164,7 @@ impl TinymistSourceSession {
         let mock_workspace = builder.build();
         let universe = mock_workspace
             .world(main_file)
+            .with_font_resolver(system_font_resolver()?)
             .build_universe()
             .map_err(|err| SourceMappingError::new(format!("failed to build world: {err}")))?;
 
@@ -284,6 +290,31 @@ impl CompiledMappingSnapshot {
         )))
     }
 
+    pub fn font_families_for_source_offset(
+        &self,
+        file_path: impl AsRef<Path>,
+        source_offset: usize,
+    ) -> Result<Vec<String>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let doc = self.paged_document()?;
+        let mut families = BTreeSet::new();
+
+        for page in doc.pages().iter() {
+            collect_font_families_for_source_offset(
+                &page.frame,
+                source.id(),
+                &source,
+                source_offset,
+                &mut families,
+            );
+        }
+
+        Ok(families.into_iter().collect())
+    }
+
     pub fn resolve_source_range_at_point(
         &self,
         hit: PageHit,
@@ -407,6 +438,19 @@ fn position_for_offset(
     })
 }
 
+fn system_font_resolver() -> Result<Arc<FontResolverImpl>, SourceMappingError> {
+    static FONT_RESOLVER: LazyLock<Result<Arc<FontResolverImpl>, String>> = LazyLock::new(|| {
+        SystemUniverseBuilder::resolve_fonts(CompileFontArgs::default())
+            .map(Arc::new)
+            .map_err(|err| err.to_string())
+    });
+
+    FONT_RESOLVER
+        .as_ref()
+        .map(Arc::clone)
+        .map_err(|err| SourceMappingError::new(format!("failed to resolve system fonts: {err}")))
+}
+
 fn rendered_caret_positions_for_source_offset(
     document: &TypstDocument,
     source: &Source,
@@ -518,13 +562,7 @@ fn find_caret_in_frame(
                         let glyph_end = glyph_start + glyph.range().len();
                         if (glyph_start..=glyph_end).contains(&offset) {
                             return Some((
-                                cursor_point_for_glyph(
-                                    pos,
-                                    width,
-                                    glyph_start,
-                                    glyph_end,
-                                    offset,
-                                ),
+                                cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset),
                                 text.size,
                             ));
                         }
@@ -622,4 +660,41 @@ fn probe_frame_for_source_offset(
     }
 
     None
+}
+
+fn collect_font_families_for_source_offset(
+    frame: &Frame,
+    source_id: FileId,
+    source: &Source,
+    source_offset: usize,
+    families: &mut BTreeSet<String>,
+) {
+    for &(_, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                collect_font_families_for_source_offset(
+                    &group.frame,
+                    source_id,
+                    source,
+                    source_offset,
+                    families,
+                );
+            }
+            FrameItem::Text(text) => {
+                for glyph in &text.glyphs {
+                    let (span, span_offset) = glyph.span;
+                    if span.id() == Some(source_id)
+                        && let Some(node) = source.find(span)
+                    {
+                        let glyph_start = node.range().start + usize::from(span_offset);
+                        let glyph_end = glyph_start + glyph.range().len();
+                        if source_offset >= glyph_start && source_offset < glyph_end {
+                            families.insert(text.font.font().info().family.to_string());
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
 }

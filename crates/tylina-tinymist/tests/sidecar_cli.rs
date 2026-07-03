@@ -239,8 +239,14 @@ fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
         .stderr(Stdio::piped())
         .spawn()
         .expect("sidecar server should start");
-    let mut stdin = child.stdin.take().expect("sidecar stdin should be available");
-    let stdout = child.stdout.take().expect("sidecar stdout should be available");
+    let mut stdin = child
+        .stdin
+        .take()
+        .expect("sidecar stdin should be available");
+    let stdout = child
+        .stdout
+        .take()
+        .expect("sidecar stdout should be available");
     let (line_sender, line_receiver) = mpsc::channel();
     thread::spawn(move || {
         let mut reader = BufReader::new(stdout);
@@ -274,7 +280,9 @@ fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
     }
 
     drop(stdin);
-    let output = child.wait_with_output().expect("sidecar server should exit");
+    let output = child
+        .wait_with_output()
+        .expect("sidecar server should exit");
     assert!(
         output.status.success(),
         "sidecar server failed\nstderr:\n{}",

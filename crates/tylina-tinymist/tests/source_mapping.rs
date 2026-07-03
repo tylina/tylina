@@ -112,6 +112,29 @@ fn maps_chinese_source_offset_to_a_font_sized_caret() {
 }
 
 #[test]
+fn renders_chinese_text_with_a_non_embedded_cjk_font() {
+    let source = "#set page(margin: 20pt)\n中文光标位置测试。\n";
+    let chinese_offset = source.find("光标").expect("fixture has Chinese text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let families = snapshot
+        .font_families_for_source_offset(MAIN_FILE, chinese_offset)
+        .expect("font family lookup should run");
+
+    assert!(
+        !families.is_empty(),
+        "Chinese source offset should map to a rendered text font",
+    );
+    assert!(
+        families
+            .iter()
+            .all(|family| !family.contains("Libertinus") && !family.contains("New Computer Modern")),
+        "Chinese glyphs should not render through embedded Latin fonts: {families:?}",
+    );
+}
+
+#[test]
 fn maps_large_text_source_offset_to_a_larger_caret() {
     let source = "#set page(margin: 20pt)\n#set text(size: 28pt)\nLarge caret position.\n";
     let large_offset = source.find("caret").expect("fixture has large text");

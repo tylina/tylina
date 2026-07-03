@@ -164,7 +164,8 @@
 - [ ] 模式切换使用低视觉权重的小图标按钮。
 - [x] E2E 或真实渲染测试验证点击后 caret/selection 可见。
 - [x] 真实窗口或 Playwright/CDP 截图检查 selection/caret 不遮挡文本。
-- [ ] 补 CJK 字体发现/字体 fallback，避免中文真实渲染时显示 tofu 方框。
+- [x] 补 CJK 字体发现/字体 fallback，避免中文真实渲染时显示 tofu 方框。
+- [ ] packaged/native sidecar 阶段补 macOS/Windows/Linux 字体发现验收。
 
 ## Phase 5: Document mode 基础输入
 
