@@ -30,6 +30,10 @@
 - 标题和 inline math 的真实 SVG preview 点击已通过 Electron remote debugging 验证: 使用 provider-confirmed page-space hit point 点击窗口后，UI 写入 `selectedSourceRange` 并显示 provider-backed caret。截图: `/tmp/tylina-heading-math.png`。
 - SVG preview wrapper 只作为视觉层，不接管 pointer events；点击坐标由页面 article 计算为 page-space coordinate，再交给 Tinymist sidecar，不读取 SVG 文本。
 - Source mode 和 Split mode 左侧源码 textarea 已能消费当前 `selectedSourceRange`，在从 Document 点击切换后把 selection/caret 定位到同一 main-file source offset。截图: `/tmp/tylina-source-sync.png`。
+- Document mode 已有第一版 source-backed 文本输入切片: 点击真实 SVG preview 后，Tinymist hit range 在 Document mode 折叠为 caret；普通字符、Enter 和 Backspace 都回写 main source，并推进 source revision。
+- Document mode 输入后不会继续显示旧 caret 坐标；renderer 会清空旧 rendered positions，等待真实重编译成功后再用 Tinymist `renderedPositionsForSourceOffset` 把新 source offset 映射回页面 caret。
+- Desktop renderer 单元测试覆盖英文插入、英文 range 替换、Enter 新行、英文 Backspace、中文插入和中文 Backspace；中文测试按 JS/textarea UTF-16 source offset 和 column 验证，不按 Rust/Tinymist UTF-8 byte offset 直接计数。
+- 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document mode 中英文输入: 最终 source 为 `Hello typed world.` 和 `中文输入光标继续。`，中文 caret column 为 4，输入后重编译成功并显示 provider-backed caret。截图: `/tmp/tylina-document-input-cjk.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
 - 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
@@ -48,6 +52,7 @@
 
 - 复杂结构的 click-to-source/caret 验证。
 - 粗 source range 的可见 selection overlay。
+- 完整 Document mode 编辑模型: draft/committed source 分层、Delete、paste、IME/composition、undo/redo、selection/scroll 全路径稳定性和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
 - 多文件 workspace。
@@ -95,7 +100,7 @@
 1. 补 provider unavailable 的用户可见轻量状态，不能伪造 source range。
 2. 补复杂结构和粗 range 的 click-to-source/caret/selection 验证。
 3. 补 Source/Split 滚动同步和更完整的源码编辑体验。
-4. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
+4. 在当前最小 Document mode 输入切片上继续补 Delete、paste、IME/composition、undo/redo、draft/committed source 和错误恢复。
 5. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
 
 第 2 和第 4 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
@@ -109,13 +114,13 @@
 - 从 SVG textContent 匹配到了源码。
 - 从 SVG debug span / `data-span` 得到未验证的范围后宣称普通文本 caret 完成。
 - 点击旧预览时映射到了当前坏源码。
-- 只有 Source mode 能改，Document mode 仍像静态图片。
+- 有了普通字符/Enter/Backspace 后，就宣称完整 Document mode 写作体验已经完成。
 - 没有真实窗口、浏览器截图或等价渲染查看，就宣称 UX 已完成。
 - 只是把 `cargo run` 换成已构建二进制，或缓存一次性子进程结果，就宣称实时/增量编译完成。
 
 ## 当前建议
 
-后续 goal 不要绕过 source mapping 去做假的 inline typing UI。当前最小 source/doc 链路已经成立，下一步可以一边补真实 provider 覆盖，一边用最小 Document mode 输入纵向切片暴露 caret、draft、history 和 render 缺口:
+后续 goal 不要绕过 source mapping 去做假的 inline typing UI。当前最小 source/doc/input 链路已经成立，下一步可以一边补真实 provider 覆盖，一边扩展 Document mode 输入纵向切片，继续暴露 draft、history、IME、selection、scroll 和错误恢复缺口:
 
 ```text
 rendered page coordinate

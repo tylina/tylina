@@ -7,6 +7,7 @@ import {
   type RenderSnapshot,
   type RenderedHit,
   type RenderedPageMetadata,
+  type SourcePosition,
   type SourceRange,
   type WorkspaceState
 } from '@tylina/document-intelligence'
@@ -140,6 +141,34 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
     selectedRenderedPositions: [],
     preview: rendered.preview
   }
+}
+
+export function applyDocumentTextInput(state: EditorState, text: string): EditorState {
+  if (!text) {
+    return state
+  }
+
+  return applyDocumentSourceReplacement(state, text)
+}
+
+export function applyDocumentBackspace(state: EditorState): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return state
+  }
+
+  if (selection.start !== selection.end) {
+    return applyDocumentSourceReplacement(state, '', selection)
+  }
+
+  if (selection.start === 0) {
+    return state
+  }
+
+  return applyDocumentSourceReplacement(state, '', {
+    start: previousSourceOffset(state.source, selection.start),
+    end: selection.end
+  })
 }
 
 export function applyRenderedSvgPages(
@@ -402,4 +431,123 @@ function createRenderedEvent(detail: TestModeSnapshot): CustomEvent<TestModeSnap
   }
 
   return { type: TYLINA_RENDERED_EVENT, detail } as CustomEvent<TestModeSnapshot>
+}
+
+function applyDocumentSourceReplacement(
+  state: EditorState,
+  replacement: string,
+  replacementSelection = createEditableDocumentSelection(state)
+): EditorState {
+  if (!replacementSelection) {
+    return state
+  }
+
+  const nextSource =
+    state.source.slice(0, replacementSelection.start) +
+    replacement +
+    state.source.slice(replacementSelection.end)
+
+  if (nextSource === state.source) {
+    return state
+  }
+
+  const workspace = updateWorkspaceFile(state.workspace, {
+    path: state.workspace.mainFilePath,
+    contents: nextSource
+  })
+  const caretOffset = replacementSelection.start + replacement.length
+  const selectedSourceRange = createCollapsedSourceRange({
+    source: nextSource,
+    mainFilePath: workspace.mainFilePath,
+    offset: caretOffset
+  })
+
+  if (state.preview.kind === 'typst') {
+    return {
+      ...state,
+      source: nextSource,
+      workspace,
+      compileError: null,
+      selectedSourceRange,
+      selectedRenderedPositions: []
+    }
+  }
+
+  const rendered = createScaffoldPreview(workspace, nextSource)
+
+  return {
+    ...state,
+    source: nextSource,
+    workspace: rendered.workspace,
+    compileStatus: 'scaffold',
+    compileError: null,
+    selectedSourceRange,
+    selectedRenderedPositions: [],
+    preview: rendered.preview
+  }
+}
+
+function createEditableDocumentSelection(state: EditorState): SourceSelection | null {
+  if (state.mode !== 'document') {
+    return null
+  }
+
+  return createSourceSelectionForRange({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    selectedSourceRange: state.selectedSourceRange
+  })
+}
+
+function createCollapsedSourceRange({
+  source,
+  mainFilePath,
+  offset
+}: {
+  source: string
+  mainFilePath: string
+  offset: number
+}): SourceRange {
+  const position = createSourcePositionForOffset({ source, path: mainFilePath, offset })
+
+  return {
+    filePath: mainFilePath,
+    start: position,
+    end: { ...position }
+  }
+}
+
+function createSourcePositionForOffset({
+  source,
+  path,
+  offset
+}: {
+  source: string
+  path: string
+  offset: number
+}): SourcePosition {
+  const prefix = source.slice(0, offset)
+  const lastLineBreak = prefix.lastIndexOf('\n')
+
+  return {
+    path,
+    line: countLineBreaks(prefix),
+    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1,
+    offset
+  }
+}
+
+function countLineBreaks(text: string): number {
+  let count = 0
+  for (const character of text) {
+    if (character === '\n') {
+      count += 1
+    }
+  }
+  return count
+}
+
+function previousSourceOffset(source: string, offset: number): number {
+  const previous = Array.from(source.slice(0, offset)).at(-1)
+  return previous ? offset - previous.length : offset
 }

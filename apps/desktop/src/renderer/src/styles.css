@@ -108,6 +108,10 @@ textarea {
   background: #ffffff;
 }
 
+.documentSurface:focus {
+  outline: none;
+}
+
 .documentSurface[data-preview-kind='typst'] {
   padding: 0;
   background: #ffffff;

@@ -52,11 +52,11 @@
 - [x] 编译失败时显示底部轻量错误提示，不自动切模式，不泄漏 Electron IPC wrapper。
 - [x] 把当前一次性 Tinymist JSON CLI/adapter 改成长生命周期 sidecar 或等价 session，支持内存文件更新后复用 compiler/world/cache/artifact。
 - [x] 用真实编辑输入验证 compile/render 重新计算是由源码变更触发，并记录耗时；不能用 `cargo run` 或每次 spawn 的耗时冒充最终体验。
-- [ ] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
-- [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
-- [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
-- [ ] 用纵向切片暴露并回填 provider、workspace、history、draft/committed source、render generation 的缺口。
-- [ ] 做一次真实窗口或 Playwright 截图检查，确认当前 scaffold UI 没有误导用户以为已经是真实 Typst 编辑器。
+- [x] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
+- [x] 完成第一个最小 source-backed Document mode 文本输入纵向切片: 真实预览点击折叠为 caret，普通字符输入、Enter 新行、Backspace 删除都会回写 main source，并在真实重编译成功后用 Tinymist source offset -> rendered positions 重新落位 caret。
+- [x] 这个输入切片已用真实 Tinymist sidecar/provider 验证，不是 scaffold/test provider 冒充；英文和中文输入都已覆盖。
+- [ ] 继续用纵向切片暴露并回填 draft/committed source、history、Delete、paste、IME/composition、selection、scroll 和错误恢复缺口。
+- [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 
 ## 推荐 goal 描述
 
@@ -170,21 +170,23 @@
 ## Phase 5: Document mode 基础输入
 
 - [ ] 实现 Document mode 的 draft / committed source 分层。
-- [ ] 普通文本输入生成可读 source patch。
+- [x] 普通文本输入回写 main source，推进 source revision，并保留上一版成功 SVG 等待真实重编译。
 - [ ] 输入 `== Title` 可形成二级标题或对应 Typst 标题结构。
 - [ ] 列表输入可用，例如 `- item`。
 - [ ] inline math 输入可用，例如 `$x$`。
-- [ ] Enter 创建新行，并让光标留在新行中继续输入。
-- [ ] Backspace 行为可预测。
+- [x] Enter 创建新行，并让光标留在新行中继续输入。
+- [x] Backspace 行为可预测，英文和中文都按 JS source offset 删除前一个字符，不按 UTF-8 byte slice 删除。
 - [ ] Delete 行为可预测。
 - [ ] paste 行为可预测。
 - [ ] IME/composition 不丢字、不乱提交、不跳光标。
 - [ ] draft 编译成功后才提交到主 workspace。
 - [ ] draft 编译失败时保留上一版成功预览，并在局部显示错误。
-- [ ] 输入后 caret、selection、scroll 不乱跳。
+- [x] 输入后 caret 先清除旧 rendered position，真实重编译成功后通过 Tinymist source offset -> rendered positions 重新映射。
+- [ ] 输入后 selection、scroll 在所有路径下不乱跳。
 - [ ] undo/redo 围绕 source patch 工作。
 - [ ] source lens、AI patch、Source mode 修改后续都能纳入同一套 history，不另起 canonical model。
-- [ ] 真实渲染测试覆盖输入、删除、撤销、错误恢复。
+- [x] 真实渲染测试覆盖英文输入、中文输入和 provider-backed caret remap。
+- [ ] 真实渲染测试继续覆盖 Delete、paste、IME/composition、undo/redo、错误恢复。
 
 ## Phase 6: 选区和 source lens
 

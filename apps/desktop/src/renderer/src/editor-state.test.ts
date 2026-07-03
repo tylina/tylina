@@ -2,6 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
+  applyDocumentBackspace,
+  applyDocumentTextInput,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
@@ -17,8 +19,10 @@ import {
   emitRenderedEvent,
   markEditorCompileFailed,
   markEditorCompiling,
+  setEditorMode,
   updateEditorSource
 } from './editor-state'
+import type { EditorState } from './editor-state'
 
 describe('desktop editor state', () => {
   test('starts as an explicit scaffold preview rather than a real Typst preview', () => {
@@ -263,6 +267,196 @@ describe('desktop editor state', () => {
     ).toBeNull()
   })
 
+  test('inserts English document input through the current source caret', () => {
+    const source = '= Draft\n\nHello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf(' world.')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 82, y: 96, height: 12 }]
+    )
+
+    const nextState = applyDocumentTextInput(selected, ' typed')
+    const nextSource = '= Draft\n\nHello typed world.\n'
+    const caretOffset = offset + ' typed'.length
+
+    expect(nextState.source).toBe(nextSource)
+    expect(nextState.workspace.files[nextState.workspace.mainFilePath]?.contents).toBe(nextSource)
+    expect(nextState.workspace.sourceRevision).toBe(selected.workspace.sourceRevision + 1)
+    expect(nextState.workspace.renderGeneration).toBe(selected.workspace.renderGeneration)
+    expect(nextState.preview).toBe(selected.preview)
+    expect(nextState.compileStatus).toBe('success')
+    expect(nextState.selectedRenderedPositions).toEqual([])
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, caretOffset)
+    )
+  })
+
+  test('replaces a selected English source range from document input', () => {
+    const source = 'Hello draft world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello draft world.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('draft')
+    const end = start + 'draft'.length
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, start, end)
+    )
+
+    const nextState = applyDocumentTextInput(selected, 'published')
+
+    expect(nextState.source).toBe('Hello published world.\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, start + 'published'.length)
+    )
+  })
+
+  test('creates a new source line for Enter input and keeps the caret on that line', () => {
+    const source = 'AlphaBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>AlphaBeta</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('Beta')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentTextInput(selected, '\n')
+
+    expect(nextState.source).toBe('Alpha\nBeta\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, offset + 1)
+    )
+    expect(nextState.selectedSourceRange?.start).toMatchObject({
+      line: 1,
+      column: 0,
+      offset: offset + 1
+    })
+  })
+
+  test('backspace deletes the previous English source character from document mode', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf(' world.')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentBackspace(selected)
+
+    expect(nextState.source).toBe('Hell world.\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, offset - 1)
+    )
+  })
+
+  test('inserts Chinese document input with JavaScript source offsets and columns', () => {
+    const source = 'English text.\n中文光标继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentTextInput(selected, '输入')
+    const nextSource = 'English text.\n中文输入光标继续。\n'
+    const caretOffset = offset + '输入'.length
+
+    expect(nextState.source).toBe(nextSource)
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, caretOffset)
+    )
+    expect(nextState.selectedSourceRange?.start).toMatchObject({
+      line: 1,
+      column: 4,
+      offset: caretOffset
+    })
+    expect(
+      createSourceSelectionForRange({
+        source: nextState.source,
+        mainFilePath: nextState.workspace.mainFilePath,
+        selectedSourceRange: nextState.selectedSourceRange
+      })
+    ).toEqual({
+      start: caretOffset,
+      end: caretOffset
+    })
+  })
+
+  test('backspace deletes one previous Chinese source character instead of byte slices', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentBackspace(selected)
+
+    expect(nextState.source).toBe('中光标。\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, offset - '文'.length)
+    )
+  })
+
+  test('does not document-edit without a valid main-file source range', () => {
+    const state = createInitialEditorState('Text.\n')
+
+    expect(applyDocumentTextInput(state, 'x')).toBe(state)
+    expect(applyDocumentBackspace(state)).toBe(state)
+  })
+
+  test('does not document-edit while Source mode owns keyboard input', () => {
+    const source = 'Text.\n'
+    const state = setEditorMode(
+      applySelectedSourceRange(
+        createInitialEditorState(source),
+        createSourceRangeForOffsets(createInitialEditorState(source), source.indexOf('.'))
+      ),
+      'source'
+    )
+
+    expect(applyDocumentTextInput(state, 'x')).toBe(state)
+    expect(applyDocumentBackspace(state)).toBe(state)
+  })
+
   test('maps Typst page coordinates to overlay percentages', () => {
     expect(
       createPageOverlayPoint({
@@ -372,3 +566,30 @@ describe('desktop editor state', () => {
     })
   })
 })
+
+function createSourceRangeForOffsets(
+  state: EditorState,
+  startOffset: number,
+  endOffset = startOffset
+): NonNullable<EditorState['selectedSourceRange']> {
+  return {
+    filePath: state.workspace.mainFilePath,
+    start: createSourcePositionForOffset(state, startOffset),
+    end: createSourcePositionForOffset(state, endOffset)
+  }
+}
+
+function createSourcePositionForOffset(
+  state: EditorState,
+  offset: number
+): NonNullable<EditorState['selectedSourceRange']>['start'] {
+  const prefix = state.source.slice(0, offset)
+  const lastLineBreak = prefix.lastIndexOf('\n')
+
+  return {
+    path: state.workspace.mainFilePath,
+    line: prefix.split('\n').length - 1,
+    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1,
+    offset
+  }
+}

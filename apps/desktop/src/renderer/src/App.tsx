@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { JSX } from 'react'
+import type { JSX, KeyboardEvent } from 'react'
 
 import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/document-intelligence'
 
 import {
   TYLINA_RENDERED_EVENT,
+  applyDocumentBackspace,
+  applyDocumentTextInput,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
@@ -45,6 +47,8 @@ export function App(): JSX.Element {
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const canEditDocument =
+    editorState.mode === 'document' && Boolean(documentIntelligence && sourceSelection)
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
@@ -94,6 +98,61 @@ export function App(): JSX.Element {
       cancelled = true
     }
   }, [editorState.workspace.sourceRevision])
+
+  useEffect(() => {
+    if (
+      !documentIntelligence ||
+      editorState.compileStatus !== 'success' ||
+      editorState.preview.kind !== 'typst' ||
+      !editorState.selectedSourceRange
+    ) {
+      return
+    }
+
+    const workspace = editorState.workspace
+    const selectedRange = editorState.selectedSourceRange
+    let cancelled = false
+
+    void documentIntelligence
+      .renderedPositionsForSourceOffset({
+        workspace,
+        filePath: selectedRange.filePath,
+        offset: selectedRange.start.offset
+      })
+      .then((positions) => {
+        if (cancelled) {
+          return
+        }
+
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
+            currentState.compileStatus !== 'success' ||
+            currentState.preview.kind !== 'typst' ||
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+          ) {
+            return currentState
+          }
+
+          return applySelectedRenderedPositions(currentState, positions)
+        })
+      })
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    documentIntelligence,
+    editorState.compileStatus,
+    editorState.preview.kind,
+    editorState.workspace.renderGeneration,
+    editorState.workspace.sourceRevision,
+    editorState.selectedSourceRange?.filePath,
+    editorState.selectedSourceRange?.start.offset,
+    editorState.selectedSourceRange?.end.offset
+  ])
 
   return (
     <main
@@ -156,10 +215,41 @@ export function App(): JSX.Element {
           selectedRenderedPositions={editorState.selectedRenderedPositions}
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
+          onKeyDown={canEditDocument ? handleDocumentKeyDown : undefined}
         />
       )}
     </main>
   )
+
+  function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing ||
+      !sourceSelection
+    ) {
+      return
+    }
+
+    if (event.key === 'Backspace') {
+      event.preventDefault()
+      setEditorState((currentState) => applyDocumentBackspace(currentState))
+      return
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
+      return
+    }
+
+    if (event.key.length === 1) {
+      event.preventDefault()
+      setEditorState((currentState) => applyDocumentTextInput(currentState, event.key))
+    }
+  }
 
   function handlePreviewPagePoint({
     pageIndex,
@@ -198,28 +288,12 @@ export function App(): JSX.Element {
           }
 
           if (resolution.status === 'resolved') {
-            void documentIntelligence
-              .renderedPositionsForSourceOffset({
-                workspace: sourceState.workspace,
-                filePath: resolution.range.filePath,
-                offset: resolution.range.start.offset
-              })
-              .then((positions) => {
-                setEditorState((positionState) => {
-                  if (
-                    positionState.workspace.renderGeneration !== hit.renderGeneration ||
-                    positionState.workspace.sourceRevision !== hit.sourceRevision ||
-                    !isSameSourceRange(positionState.selectedSourceRange, resolution.range)
-                  ) {
-                    return positionState
-                  }
-
-                  return applySelectedRenderedPositions(positionState, positions)
-                })
-              })
-              .catch(() => undefined)
-
-            return applySelectedSourceRange(currentState, resolution.range)
+            return applySelectedSourceRange(
+              currentState,
+              currentState.mode === 'document'
+                ? collapseSourceRangeToStart(resolution.range)
+                : resolution.range
+            )
           }
 
           if (resolution.status === 'no-hit') {
@@ -242,6 +316,16 @@ function isSameSourceRange(
     left.start.offset === right.start.offset &&
     left.end.offset === right.end.offset
   )
+}
+
+function collapseSourceRangeToStart(
+  range: NonNullable<EditorState['selectedSourceRange']>
+): NonNullable<EditorState['selectedSourceRange']> {
+  return {
+    filePath: range.filePath,
+    start: { ...range.start },
+    end: { ...range.start }
+  }
 }
 
 function SourcePane({
@@ -285,13 +369,15 @@ function PreviewPane({
   svgPages,
   selectedRenderedPositions,
   previewKind,
-  onPagePoint
+  onPagePoint,
+  onKeyDown
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
 }): JSX.Element {
   return (
     <section
@@ -299,6 +385,11 @@ function PreviewPane({
       aria-label="Document preview"
       data-testid="document-preview"
       data-preview-kind={previewKind}
+      onKeyDown={onKeyDown}
+      onPointerDown={(event) => {
+        event.currentTarget.focus()
+      }}
+      tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
       {previewKind === 'typst'
         ? svgPages.map((page) => (
