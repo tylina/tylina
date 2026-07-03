@@ -18,6 +18,7 @@
 - provider unavailable fallback 测试，provider 缺失时不伪造 source range。
 - Desktop renderer 的 scaffold editor state，明确 `previewKind: "scaffold"` 和 `compileStatus: "scaffold"`。
 - `tylina:rendered` scaffold 事件和 test-mode snapshot，暴露 active mode、compile status、render generation、source revision、main file、selected source range 和 page metadata。
+- 最小 source patch history，覆盖 source patch transaction、undo、redo 和 source revision 单调递增。
 - 初始化阶段验证过 `pnpm typecheck`、`pnpm build`、Electron binary version 和 `pnpm dev` smoke。
 
 当前仓库还没有:
@@ -69,11 +70,10 @@
 按优先级:
 
 1. 定义 provider unavailable / stale render / compile failed 的 UI 状态。
-2. 定义最小 history 方向: source patch、resource patch、mode/view state 后续都进入同一套事务历史。
-3. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
-4. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
-5. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
-6. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
+2. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
+3. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
+4. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
+5. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
 第 5 和第 6 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 

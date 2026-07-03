@@ -65,6 +65,31 @@ export interface RenderSnapshot {
   pages: RenderedPageMetadata[]
 }
 
+export interface SourcePatch {
+  path: string
+  before: string
+  after: string
+}
+
+export interface HistoryViewState {
+  mode?: 'document' | 'source' | 'split'
+  selectedSourceRange?: SourceRange | null
+  scrollTop?: number
+}
+
+export interface SourcePatchTransaction {
+  kind: 'source-patch'
+  patch: SourcePatch
+  viewState?: HistoryViewState
+}
+
+export type HistoryTransaction = SourcePatchTransaction
+
+export interface HistoryState {
+  undoStack: HistoryTransaction[]
+  redoStack: HistoryTransaction[]
+}
+
 export type SourceRangeResolution =
   | { status: 'resolved'; range: SourceRange }
   | { status: 'no-hit' }
@@ -78,6 +103,13 @@ export type SourceRangeResolution =
     }
 
 export type RenderedHitInput = RenderedHit & Record<string, unknown>
+
+export function createHistoryState(): HistoryState {
+  return {
+    undoStack: [],
+    redoStack: []
+  }
+}
 
 export function createWorkspaceState({
   rootPath,
@@ -122,6 +154,82 @@ export function updateWorkspaceFile(
   }
 }
 
+export function applySourcePatchTransaction({
+  workspace,
+  history,
+  patch,
+  viewState
+}: {
+  workspace: WorkspaceState
+  history: HistoryState
+  patch: SourcePatch
+  viewState?: HistoryViewState
+}): { workspace: WorkspaceState; history: HistoryState } {
+  if (patch.before === patch.after) {
+    return { workspace, history }
+  }
+
+  assertCurrentContents(workspace, patch.path, patch.before)
+
+  return {
+    workspace: updateWorkspaceFile(workspace, {
+      path: patch.path,
+      contents: patch.after
+    }),
+    history: {
+      undoStack: [
+        ...history.undoStack,
+        { kind: 'source-patch', patch: { ...patch }, viewState }
+      ],
+      redoStack: []
+    }
+  }
+}
+
+export function undoHistoryTransaction({
+  workspace,
+  history
+}: {
+  workspace: WorkspaceState
+  history: HistoryState
+}): { workspace: WorkspaceState; history: HistoryState } {
+  const transaction = history.undoStack.at(-1)
+
+  if (!transaction) {
+    return { workspace, history }
+  }
+
+  return {
+    workspace: applyTransactionDirection(workspace, transaction, 'undo'),
+    history: {
+      undoStack: history.undoStack.slice(0, -1),
+      redoStack: [...history.redoStack, transaction]
+    }
+  }
+}
+
+export function redoHistoryTransaction({
+  workspace,
+  history
+}: {
+  workspace: WorkspaceState
+  history: HistoryState
+}): { workspace: WorkspaceState; history: HistoryState } {
+  const transaction = history.redoStack.at(-1)
+
+  if (!transaction) {
+    return { workspace, history }
+  }
+
+  return {
+    workspace: applyTransactionDirection(workspace, transaction, 'redo'),
+    history: {
+      undoStack: [...history.undoStack, transaction],
+      redoStack: history.redoStack.slice(0, -1)
+    }
+  }
+}
+
 export function recordSuccessfulRender(
   workspace: WorkspaceState,
   renderResult: { pages: RenderedPageMetadata[] }
@@ -143,6 +251,31 @@ export function recordSuccessfulRender(
       renderGeneration
     },
     snapshot
+  }
+}
+
+function applyTransactionDirection(
+  workspace: WorkspaceState,
+  transaction: HistoryTransaction,
+  direction: 'undo' | 'redo'
+): WorkspaceState {
+  const contents = direction === 'undo' ? transaction.patch.before : transaction.patch.after
+
+  return updateWorkspaceFile(workspace, {
+    path: transaction.patch.path,
+    contents
+  })
+}
+
+function assertCurrentContents(
+  workspace: WorkspaceState,
+  path: string,
+  expectedContents: string
+): void {
+  const actualContents = workspace.files[path]?.contents
+
+  if (actualContents !== expectedContents) {
+    throw new Error(`Cannot apply source patch because ${path} does not match expected contents`)
   }
 }
 
