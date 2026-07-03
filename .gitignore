@@ -2,6 +2,7 @@
 node_modules/
 dist/
 out/
+local/
 build/
 coverage/
 .vite/

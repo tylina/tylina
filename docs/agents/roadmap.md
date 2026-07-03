@@ -1,230 +1,780 @@
-# Tylina Roadmap
+# Tylina 路线图
 
-本文档是 Tylina 后续 agent 维护的路线图。当前决策: Tylina 先做独立仓库里的 Electron 桌面应用，UI 使用 Web 技术，真实 Typst 智能能力优先通过 Tinymist-style native sidecar 提供。纯 Web/WASM 方案保留为后续实验线，不作为 MVP 主线。
+本文档是 Tylina 的主路线图。它写给后续 agent，也写给未来开 goal 实现功能时的自己。重点是目标、用户体验、产品边界、阶段验收和当前判断；具体协议、类型、内部接口和依赖选择，等实现到对应阶段并验证后再写进实现文档。
 
-## 目标
+当前仓库: `/Users/orangex4/workspace/typst/tylina`
 
-Tylina 的目标是做一个 Typora-like Typst 编辑器:
+主要参考:
 
-- 默认界面是清爽文档面，不是 IDE。
-- 用户尽量在渲染后的文档上点击、输入、选择、复制、删除和局部编辑。
-- Typst 源码仍是唯一数据源，所有修改最终落成 source patch 或 resource patch。
-- 支持原生 Typst、多文件、数学、脚本、Touying、CeTZ、Fletcher、theorion 等第三方包的通用体验。
-- 对未知宏和复杂第三方包，基础能力是能编译、能预览、能定位源码、能打开局部 source lens；专用控件是后置增强。
+- `local/tinymist`
+- `local/typst`
+- `local/typst.ts` 的 `tylina` 分支
+- `local/typst.ts/projects/tylina/docs/agents`
+- `local/github/compiled`
+- `local/github/compiled-typst/generated`
 
-## 当前技术决策
+当前仓库已经是独立 Electron 应用，不是旧 `typst.ts/projects/tylina` Web 原型。旧原型的经验要吸收，但不能把旧原型已经具备的能力当成当前仓库已经具备。
 
-### 主线: Electron + Native Sidecar
+## 一句话目标
 
-MVP 不押注 Tinymist WASM。原因:
+Tylina 要做一个 Typora-like Typst 编辑器: 用户主要面对渲染后的文档，能自然点击、输入、选择、复制、删除和局部编辑；Typst source 仍然是唯一真实数据源。
 
-- 上游 `tinymist-web` 已有 WASM LSP 基础，但完整 preview/source sync 能力仍不够稳定。
-- Tyraria 证明纯 Web 可行，但依赖 `tinymist-wasm` 分支和较大改动面。
-- Tylina 要实现点击渲染文本、显示 caret、局部编辑、selection ladder 和 source lens，这比普通在线 IDE 的 Monaco + preview 更依赖可靠 source/doc 双向定位。
+## 当前判断
 
-主线架构:
+Tylina 可以接近 Typora 的体验，但不能把 SVG 当成可逆文档模型。
 
-```text
-Electron WebView
-  -> Tylina Web UI
-  -> Provider contract
-  -> Native Tinymist sidecar
-       - compile
-       - diagnostics
-       - resolveFrameLoc(page, x, y)
-       - resolveDocumentPosition(file, offset)
-       - memory files
-       - package/cache/font/project access
-```
+正确方向是 source-backed WYSIWYG:
 
-### 实验线: WASM Provider
+- Typst source 是唯一 canonical state。
+- 渲染结果是视觉层、点击层、选区层和局部编辑入口。
+- 每次编辑最终都回写成 Typst source patch 或资源文件 patch。
+- 普通 Typst、数学、多文件、Touying、CeTZ、Fletcher、theorem/theorion 等内容，基础能力都应该走同一套机制: 能编译、能预览、能从渲染位置回到源码、能打开局部源码编辑。
+- 包专用控件可以以后做，但不是 MVP 前提。
+- 不承诺任意 SVG 图元都能反向还原为包语义并拖拽编辑。
+- 不把 Source mode 当作普通用户体验的替代品。
 
-WASM provider 继续保留接口位置，但不阻塞 MVP:
+这意味着 Tylina 的难点不是“把源码显示漂亮”，而是保证文档上的操作总能对应到可靠的 Typst source range。
 
-- 如果 Tinymist WASM preview/source sync 上游化并稳定，再实现浏览器独立版。
-- 不为了纯 Web 早期目标先大改 `typst.ts` 或 fork Tinymist。
-- 不允许用 SVG 可见文本、DOM 顺序或 `textContent` 匹配来替代真实 source mapping。
+## 产品边界
 
-## 设计原则
+Tylina 不是普通源码 IDE，也不是把 Typst 文档转换成另一个富文本模型的编辑器。
 
-- Document-first: 默认只显示文档和极少 chrome。
-- Natural reachability: 用户应该容易猜到如何完成修改。首选点击、输入、选择和局部编辑，而不是要求学习大量快捷键。
-- Source-backed: Typst source 是唯一数据源；渲染结果只是交互面、预览面和命中面。
-- No fake mapping: source range 必须来自 Typst/Tinymist-aware provider，不能从 SVG 文本反推。
-- Clean error handling: 无错误时不显示常驻 diagnostics/status；有错误时保留上一版成功预览，并在相关位置轻量提示。
-- Provider isolation: UI 不直接依赖具体后端。Native sidecar、WASM provider、测试 provider 都实现同一 contract。
+Tylina 要坚持:
 
-## 项目结构规划
+- document-first，而不是 IDE-first。
+- source-backed，而不是 DOM-backed。
+- local-first desktop 写作体验，而不是在线 IDE。
+- 自然编辑路径优先，而不是要求用户记住大量结构命令。
+- 可编译主状态优先，而不是让文档面频繁崩成错误页。
 
-当前初始化结构:
+Tylina 不应该变成:
 
-```text
-apps/desktop/      Electron + Vite + React 桌面壳
-docs/agents/       agent 维护文档
-packages/          后续放 editor/provider/shared 包
-crates/            后续放 native sidecar 或 Rust adapter
-```
+- Tinymist preview UI 的嵌入壳。
+- VS Code preview 的复制品。
+- Lexical/ProseMirror 维护另一份 canonical document model 的编辑器。
+- 为每个 Typst 包硬编码一套基础编辑器的系统。
+- 只会切到源码让用户自己处理的源码工具。
 
-后续建议扩展:
+## 为什么多参考 Tinymist
+
+Tinymist 已经解决了 Tylina 最关键的一类问题: 预览位置和源码位置之间的关系。
+
+Tinymist preview 的点击跳源码不是靠 SVG 文本匹配，而是:
 
 ```text
-packages/editor/           Document mode、selection、source lens
-packages/provider-contract/共享 provider 类型
-packages/provider-native/  前端调用 sidecar 的 client
-packages/provider-wasm/    后续 WASM 实验 provider
-crates/tylina-sidecar/     复用 Tinymist/Typst 的 native provider
+用户点击预览页
+  -> 前端计算 page-space 坐标
+  -> 后端拿到当前成功编译的 Typst document/frame
+  -> 在 frame item 上命中 group/text/shape/image
+  -> 普通文本按 glyph span 和 offset 判断 caret 位置
+  -> 解析成文件路径、行列范围或字节范围
+  -> 编辑器打开并选中源码
 ```
 
-## 阶段
+旧 `local/typst.ts/projects/tylina/docs/agents/reference-projects.md` 记录的更具体路径是:
 
-### Phase 0: Repo 和桌面壳
+1. preview 前端点击后计算 page-space 坐标并发送 `src-point`。
+2. preview actor 接收请求并转成 frame location resolve。
+3. render actor 使用当前成功编译结果解析页号和坐标。
+4. compile view 拿到对应 page frame。
+5. `tinymist_query::jump_from_click` 在 Typst frame 上递归命中。
+6. 文本命中按 glyph span 和 offset 决定 caret 在字符左侧还是右侧。
+7. span 被解析成文件路径和源码范围。
+8. 编辑器收到 source scroll 请求后打开文件并设置 selection。
 
-目标:
+这条路线对 Tylina 很重要，因为 Tylina 想做的不是普通左源码右预览 IDE，而是用户直接在文档上操作。普通文本点击、caret、选区扩展、source lens、错误恢复，都依赖可靠的 source/doc 映射。
+
+因此当前主线应该优先参考 Tinymist/Typst 的真实 source mapping 能力。WASM/Tyraria 证明纯 Web 有希望，但目前不作为 MVP 主线。旧 typst.ts Web 原型证明了 browser compile/render 可行，也证明了 SVG visible text mapping 路线不可靠。
+
+## 用户体验原则
+
+Tylina 是 document-first，不是 IDE-first。
+
+- 默认只显示文档和很少的 chrome。
+- 用户看到内容后，应该能猜到怎么改: 点击、输入、选择、复制、删除、粘贴、局部编辑。
+- Source mode 可以存在，但不能变成普通修改的必经路径。
+- Split mode 用于理解源码和渲染关系、处理复杂错误和长块编辑。
+- 文件树默认不打扰写作，需要打开项目、切换文件或处理多文件时再出现。
+- 没有错误时，不显示常驻 diagnostics/status 面板。
+- 有错误时，尽量在相关位置给轻量提示，保留上一版成功预览，不突然把用户丢进 IDE。
+- 不做常驻右侧 inspector。属性修改优先通过上下文浮层、inline controls 或 source lens。
+- 不把快捷键设计成唯一入口。快捷键可以提高效率，但基础操作必须可发现。
+- AI 以后可以帮助解释、改写和生成 patch，但不能成为核心编辑能力的唯一入口。
+
+## 界面原则
+
+Tylina 的第一屏应该是可用的文档编辑面，不是 landing page，也不是 IDE 仪表盘。
+
+- Document mode 默认沉浸显示文档本身。
+- 模式切换应该是低视觉权重的小图标按钮，而不是很显眼的大段 segmented control。
+- Document / Source / Split 都要支持，但默认不把源码占在屏幕上。
+- Split mode 默认左边源码、右边预览，符合常见源码和预览关系。
+- SVG 页面外部不需要明显边框、阴影或大留白。
+- 多页之间需要轻微分隔，优先窄的浅灰色带，例如接近 `#fafafa` 的页面间隔。
+- SVG 自己内部的页边距属于 Typst 文档内容，不由 Tylina 随意裁掉。
+- 没有错误、没有选区、没有主动打开文件树时，界面不应该出现额外说明文字、状态栏或 inspector。
+- 所有浮层、source lens、错误提示和模式按钮都要通过真实截图检查，避免遮挡文字或显得像后台系统 UI。
+
+### Natural Reachability
+
+Tylina 的整体交互目标是让用户容易猜到如何完成修改。理想状态接近 Typora: 用户看到文档内容，直接点击、输入、选择、复制、删除或打开贴近内容的小编辑器，就能完成大部分工作。
+
+优先级是:
+
+1. 能直接在文档面上完成，就直接完成。
+2. 不能直接完成时，打开贴近内容的 source lens 或上下文 popover。
+3. 当前结构太复杂时，让用户确认后进入 Source/Split，并定位到对应 source range。
+4. 如果当前阶段没有自然路径，记录为 UX 缺口，不用复杂 UI 假装已经解决。
+
+这条原则会影响所有阶段:
+
+- 普通文本不应该要求用户先打开源码。
+- 数学公式可以先通过 source lens 或局部数学输入处理，不急着做完整公式 WYSIWYG。
+- CeTZ/Fletcher/theorem/Touying 这类结构先保证能定位、选中、打开局部源码编辑，再考虑专用 UI。
+- 复杂宏、未知包输出和跨文件结构允许 fallback 到 Source/Split，但 fallback 必须低打扰、可理解、能定位。
+
+## 三种核心模式
+
+### Document mode
+
+默认模式。用户主要在渲染后的文档上工作。
+
+应该支持:
+
+- 点击普通文本放置 caret。
+- 选择文本、数学公式、图形或块。
+- 扩大/缩小选区，看到范围变化。
+- 直接输入普通文本、标题、列表、inline math。
+- 输入 `== Title` 这类 Typst 标题语法时，应该能按直觉变成对应标题。
+- 复制、剪切、粘贴、删除当前 source range。
+- 对复杂内容打开贴近当前位置的 source lens。
+- 编译失败时保留上一版成功预览。
+
+Document mode 不应该让用户感觉自己在编辑一张静态图片。它必须有稳定光标、选区、输入反馈、撤销重做和错误反馈。中文输入法、IME composition 和其它组合输入必须被当成基础写作体验处理，不能丢字、乱提交或跳光标。
+
+### Source mode
+
+源码编辑模式。用于:
+
+- 长脚本。
+- 模板。
+- 批量修改。
+- 复杂宏。
+- 编译错误排查。
+- 用户明确想写源码的时候。
+
+Source mode 可以允许临时不可编译草稿，但必须清楚显示错误，并保留上一版成功预览。它不是失败后的惩罚路径，也不是 Document mode 缺能力时的万能借口。
+
+### Split mode
+
+源码和渲染结果并排或上下显示。用于:
+
+- 理解源码和文档的对应关系。
+- 调试。
+- 处理复杂结构。
+- 同步滚动。
+- 同步选区。
+- 从渲染点定位到源码，再修改源码。
+
+Split mode 要帮助用户理解 source/doc 关系，而不是把整个应用变成 IDE。默认布局是左源码、右预览；上下布局可以后续作为窄屏或偏好设置处理。Document mode 仍然是默认体验。
+
+## Document mode 的编辑模型
+
+Document mode 必须维护“可渲染主状态”。
+
+意思是:
+
+- 主 workspace source 应该始终是最近一次可编译的版本。
+- 用户正在输入的半截内容先留在局部 draft、source lens draft 或 Source/Split 草稿里。
+- draft 可以实时尝试编译和预览。
+- 只有 draft 编译成功，才能提交到主 workspace history。
+- draft 编译失败时，不提交主 source；文档面保留上一版成功预览，并在局部显示错误。
+
+这样做是为了保证文档面始终有一版可点击、可高亮、可定位的渲染结果。
+
+典型例子:
+
+- 用户输入未闭合 inline math 时，当前半截内容先在 draft 中存在，不能直接破坏主 source。
+- 用户在 source lens 中改 CeTZ 参数时，预览可以 debounce 更新，但只有确认后才形成 undo history 的事务边界。
+- 用户在 Document mode 中触发不可安全表达的修改时，应该提示进入 Source/Split，而不是写入不可编译 source 后让文档面失效。
+
+## Source lens
+
+Source lens 是贴近当前选区的局部源码编辑器。SVG-first 架构下只规划 overlay lens 和 Source/Split fallback。Lens 不改变 SVG 页面布局，也不改写 Typst source 来制造临时空间。
+
+它解决的问题是: 用户不应该每次都被迫切到完整 Source mode。
+
+第一版使用三种可实现形态:
+
+- 小范围 lens: 对 label、数字、颜色、短字符串、短 inline math、单个函数参数，使用贴近选区的 HTML overlay。它可以出现在选区上方、下方或旁边，但不能挡住用户正在看的范围。
+- 中等块 lens: 对 theorem body、display math、短 figure、较小 CeTZ/Fletcher 调用，使用页面 overlay layer 或视口内最近可用位置。渲染块保持高亮或 dim，不改变 SVG 页面布局。
+- 大块或复杂结构: 对完整 CeTZ canvas、长 Fletcher diagram、长 theorem、长脚本、跨页或跨文件 range，给出低打扰提示或明确按钮，让用户确认后进入 Source/Split 编辑路径，并定位当前 source range。完整 Source/Split 同步体验未完成前，可以先打开简化 source panel。
+
+Source lens 的基本行为:
+
+- 打开时保留当前渲染选区高亮。
+- 编辑内容只覆盖当前 source range。
+- 输入时生成临时 text patch，并 debounce 编译和渲染，让用户实时看到预览变化。
+- 实时预览不等于立即确认事务。提交只是确认本次 lens 编辑并写入 undo history 的事务边界。
+- 有错误时保留上一次成功渲染结果，lens 留在原处显示局部错误，不把用户带到全局错误面板。
+- 无错误时实时更新 SVG。
+- 用户确认、按 Enter 或失焦后，lens 可以自动收起，具体交互到实现阶段用真实截图验证。
+- Escape 取消本次 lens 编辑，恢复原 source range。
+
+Source lens 不应该做的事:
+
+- 不修改 SVG 页面布局。
+- 不把 SVG DOM 当成可编辑文本。
+- 不在大块复杂结构上强塞一个巨大浮层。
+- 不自动把用户扔进 Source/Split。
+- 不在 provider 不可用时假装知道 source range。
+- 不规划 document-flow embedded lens，也不把同一页 SVG 切成上下两张图再把 lens 插进中间。这类方案实现复杂、容易破坏阅读连续性，当前不进入路线图。
+
+## Selection ladder
+
+Selection ladder 是“逐级扩大选区”的思路。用户点击后，不只得到一个点，还可以得到从小到大的可编辑 source range 候选。
+
+例子:
+
+- 普通文本: caret -> word -> inline content -> paragraph -> section。
+- 数学公式: symbol -> subexpression -> inline math -> block math。
+- CeTZ/Fletcher: label/literal -> argument -> call/edge/node -> diagram -> figure。
+- theorem/theorion: 当前文本 -> paragraph -> theorem body -> theorem block。
+- Touying: 当前文本 -> slide content -> slide -> section。
+
+原则:
+
+- 每次扩选只扩大一层。
+- 每次扩选都要有可见范围变化。
+- 鼠标、键盘和上下文菜单应该共用同一套选区逻辑。
+- 键盘扩选要有自然入口，但不能把快捷键变成唯一入口。
+- 默认不显示常驻 breadcrumb。
+- 扩选时可以短暂显示很小的 selection label，但不能成为常驻 chrome。
+- 如果某类结构的扩选不自然，就记录为 UX 缺口，不要用复杂 UI 硬补。
+
+Selection ladder 的用户体验要求:
+
+- 用户必须能看见当前操作范围。
+- 从 word 到 paragraph、从 argument 到 draw call、从 theorem body 到 theorem block，边界变化必须可感知。
+- 复制、剪切、粘贴、删除、source lens 都作用于当前 selected source range。
+- 如果 provider 只能返回较粗范围，就显示较粗范围，不伪造更细范围。
+- 如果当前结构无法可靠映射，就 fallback 到最近可靠 source range 或 Source/Split。
+
+Selection ladder 是当前优先方案，不是不可修改的产品承诺。如果真实样例、用户测试或实现复杂度证明它不自然，可以重新评估替代方案，例如显式块选择模式、source lens 优先、局部结构菜单或按内容类型定制选择交互。替代方案必须保留同一个核心目标: 用户能自然看见当前操作范围，并能可靠复制、剪切、粘贴、删除和撤销源码块。
+
+## 第三方包体验目标
+
+Tylina 不需要在 Core MVP 里把每个包都做成专用编辑器。包支持先按层级推进。
+
+包输出的基础支持层级:
+
+- Level 0: 能编译和渲染。
+- Level 1: 能点击包输出并得到合理 source range 或 fallback。
+- Level 2: 能显示选区或 outline，让用户知道当前范围。
+- Level 3: 能打开局部 source lens 修改包调用、literal 或参数。
+- Level 4: 有少量通用 inline controls，例如颜色、数字、label。
+- Level 5: 针对高价值包做专用交互。
+
+Core MVP 的包支持目标到 Level 3。Level 4 和 Level 5 后置。
+
+优先真实样例:
+
+- CeTZ。
+- cetz-plot。
+- Fletcher。
+- theorem/theorion。
+- Touying。
+- showybox/Lilaq 等常见块结构。
+
+fixture 选择优先从 `local/github/compiled` 和 `local/github/compiled-typst/generated` 开始。`compiled-typst/generated` 已经有 `native`、`cetz`、`cetz-plot`、`fletcher`、`lilaq`、`showybox`、`theorems`、`touying` 等分类，适合作为小型 fixture 候选入口。不要整批复制大语料，不要为了测试把真实样例改到失真。每个 fixture 都要说明覆盖什么 UX 场景。
+
+## 错误体验
+
+错误处理要符合写作体验，而不是 IDE 噪音。
+
+- 无错误时不显示常驻错误面板。
+- 有错误时显示轻量、明确、可定位的提示。
+- 编译失败时保留上一版成功预览。
+- 不自动切换模式。
+- 如果 Document mode 无法安全处理，询问用户是否进入 Split/Source。
+- Source mode、Split mode 和 source lens 可以持有不可编译草稿，但要显示错误并保留上一版成功渲染。
+- 旧预览不能映射到新坏源码。
+
+最后一点很重要: 如果源码已经变了但编译失败，屏幕上的旧预览只对应旧源码。点击旧预览不能假装定位到新源码。
+
+## 当前技术路线
+
+主线:
+
+```text
+Electron Web UI
+  -> 文档交互层
+  -> Typst/Tinymist-aware source/doc provider
+  -> native sidecar、typst.ts adapter 或等价本地后端
+```
+
+目前不需要过早决定所有协议细节。先坚持几件事:
+
+- provider 必须能基于 page coordinate 返回真实源码位置。
+- provider 必须保留或访问当前成功编译的 Typst document/frame，或提供等价的 source/doc mapping 能力。
+- provider 必须能处理 diagnostics、memory files、多文件、资源和包。
+- UI 不能直接猜 source range。
+- 测试 provider 只能用于 UI contract 测试，不能作为真实功能完成标准。
+
+后续可以再决定:
+
+- sidecar 直接依赖 Tinymist crates，还是先调用 Tinymist binary/LSP。
+- SVG 由 sidecar 产出，还是前端继续用 typst.ts renderer。
+- source editor 用 textarea、CodeMirror 还是 Monaco。
+- WASM provider 是否值得重新评估。
+
+当前最重要的技术边界:
+
+```text
+rendered hit
+  = page index
+  + page-space coordinate
+  + page size / page offset
+  + render generation
+  + source revision
+
+source range
+  = 只能由 Typst/Tinymist-aware provider 返回
+```
+
+rendered hit 不能包含 visible text、SVG `textContent`、DOM 顺序、DOM text index 或重复文本匹配结果。
+
+SVG `data-span`、debug span、renderer element path 或 renderer session query 可以作为调研对象，但不能在没有验证真实 Typst frame/span 语义前被当成完成标准。旧会话里已经验证过: 仅靠当前 SVG 输出拿不到足够可靠的普通文本 caret/source range。
+
+## 核心能力边界
+
+这一节只写目标能力和边界，不提前固定具体 API。实现时可以调整命名、模块和协议，但不能绕过这些责任。
+
+### Workspace
+
+Workspace 是 Tylina 的真实工作对象，不是单个 textarea 字符串。
+
+必须覆盖:
+
+- workspace root。
+- main file。
+- `.typ` 文件。
+- 图片、数据、bib、字体和其它资源。
+- `sys.inputs`。
+- `@preview` package cache。
+- diagnostics。
+- source revision 和 render generation。
+- selection、view state 和 undo history。
+
+所有编辑动作最终都生成 source patch 或 resource patch。Document mode、Source mode、Split mode、source lens 和后续 AI patch 都必须写入同一套 workspace/history，不维护第二份 canonical document model。
+
+### Compiler / Renderer
+
+编译和渲染是两个边界清楚的服务:
+
+```text
+workspace source/resources
+  -> compile
+  -> render artifact
+  -> SVG pages + page metadata
+  -> UI hit/selection/lens layer
+```
+
+当前独立仓库还没有真实 compile/render。旧 typst.ts Web 原型证明过 browser compiler 和 renderer 可用，但这不等于当前仓库已经具备。
+
+实现阶段要保持这些原则:
+
+- source 变化才触发重新编译，不做定时刷新。
+- 编译成功产生新的 render generation。
+- 编译失败保留上一版成功 SVG 和对应 source revision。
+- render result 要暴露 page index、page size、page offset 等后续 provider 需要的坐标信息。
+- renderer session、element path、visual bound 可以帮助定位和锚定 UI，但不能替代 Typst/Tinymist-aware source mapping。
+- Canvas 可以作为缩略图或性能备用路径，不作为早期主编辑面。
+- UI 不直接绑定某个 backend；typst.ts renderer、Tinymist sidecar 或其它后端都应该通过服务边界进入。
+
+### Document Intelligence Provider
+
+Document Intelligence Provider 是 UI 和 Typst 语义之间的唯一桥。
+
+它至少要负责:
+
+- rendered point -> source caret/range。
+- source range -> rendered position，用于 Source/Split 同步和 source lens 锚定。
+- diagnostics。
+- document symbols / semantic tokens 等语言信息。
+- memory files / workspace file updates。
+- selection ladder candidates。
+
+它可以由 Tinymist crates、Tinymist binary/LSP、typst.ts adapter、native sidecar 或后续 WASM provider 实现。App 不应该知道 provider 内部如何拿 world/frame/span，也不应该直接猜 source range。
+
+Phase 3/4 最关键的 provider 路线是:
+
+```text
+page coordinate
+  -> current successful Typst document/frame/world
+  -> Typst/Tinymist-style hit test
+  -> Span + offset
+  -> file/range
+  -> UI caret/selection/lens
+```
+
+普通文本要达到 glyph/span offset 级别；只返回“点到了某个 SVG text 元素”不够。
+
+### Editing / History
+
+编辑能力分三层递进:
+
+1. Inline editing: 段落、标题、列表项、短文本、短数学公式。
+2. Source lens editing: 复杂表达式、脚本块、函数调用、show/set/import、未知包调用。
+3. Contextual property editing: 能可靠识别的数字、字符串、颜色、坐标 tuple、数组和 named arguments。
+
+上下文属性编辑必须回写 Typst source，不能直接修改 SVG。拖拽、浮层控件、AI patch、Source mode 修改和 source lens 提交，都应该成为可撤销事务。
+
+History 需要覆盖:
+
+- source patch。
+- resource patch。
+- source lens 提交。
+- selection 变化。
+- mode/view state。
+- undo/redo 后的 caret、selection 和 scroll 恢复。
+
+不要求第一阶段一次实现完整 history，但早期 source patch 和 provider contract 不应阻碍后续统一 history。
+
+## 验证策略
+
+Tylina 从第一天开始建设测试体系。目标不是追求测试数量，而是保证核心链路真实可用: 编译、渲染、点击定位、输入编辑、source patch、模式切换、错误恢复和清爽 UI。
+
+验证层级:
+
+- 单元测试: source patch、draft/committed 分层、provider contract、stale render。
+- 组件测试: Document/Source/Split 状态、source lens 行为、selection ladder 状态。
+- E2E / 真实浏览器测试: 点击、输入、扩选、删除、undo、source lens 实时预览、错误恢复。
+- 真实渲染查看: 不能只看测试通过，要打开实际窗口或用 Playwright 截图确认文字、选区、浮层、页面间隔、模式按钮和错误提示没有遮挡。
+- fixture 回归: 使用最小真实 Typst 样例覆盖文本、数学、多文件、包输出和 Touying。
+
+测试钩子要求:
+
+- 提供稳定 `data-testid`，但产品 UI 不为了测试显示额外说明文字。
+- 提供稳定渲染完成事件，例如 `tylina:rendered` 或等价事件。
+- test mode 可以暴露 active mode、compile status、render generation、source revision、selected source range、selection ladder candidates、current main file、page metadata。
+- 点击定位测试消费结构化 range，不通过解析 UI 文本判断 source range。
+- fixture 使用固定字体或可控字体加载，降低截图抖动。
+
+阶段完成不能只靠单元测试。每个涉及用户体验的阶段至少要有一个真实渲染查看路径，并记录实际观察结论。
+
+关键回归:
+
+- rendered hit 不包含可见文本。
+- provider 不可用时不伪造 range。
+- source revision 与 render generation 不匹配时不能映射。
+- 编译失败时保留上一版成功预览。
+- 无错误时界面清爽，不出现常驻 diagnostics/status 噪音。
+- source lens 错误留在 lens 附近，不把用户带到全局错误页。
+- Document/Source/Split 切换后 selection 和 scroll 不乱跳。
+- Split mode 截图中必须是左源码、右预览，除非后续明确做了响应式例外。
+- Document mode 页面外部不能出现明显卡片边框、厚阴影或大面积外边距。
+
+## 阶段路线
+
+这些 Phase 是能力轨道，不是严格瀑布，也不是要求所有轨道强行并行。推进顺序应该按最自然的依赖关系来: 能独立验证的前置边界先做；但和前置边界强相关、必须接进来才能暴露问题的后续体验，要作为最小纵向切片一起验证。
+
+需要区分两件事:
+
+- 可以尽早尝试: Document mode 的光标显示、普通文本输入、Enter 创建新行并继续编辑、Backspace/Delete、paste、IME/composition、undo/redo、caret/selection/scroll 稳定性。
+- 不能提前宣称完成: 普通文本 click-to-source、真实 caret source range、source patch 提交和 Document mode 完整输入闭环，最终必须通过真实 Typst/Tinymist-aware provider 验证，不能用 SVG 文本、DOM 文本或测试 provider 冒充。
+
+也就是说，Document mode 基础写作体验是早期主线，不是后期附属功能；但它的真实完成标准仍然要回到 source-backed WYSIWYG。
+
+很多前置问题只有在尝试相关后续用户功能时才会暴露。比如真正做光标、输入、Enter 换行、source lens 实时预览、选区删除和 undo 时，才会发现 provider range、draft/committed source、history、render generation 或错误恢复哪里不够。因此路线推进应该是“自然顺序 + 相关纵向切片 + 回填前置能力”:
+
+1. 先找当前最自然、最小、最相关的用户操作。
+2. 遇到前置能力不足时，回到 provider、workspace、history、compile/render 边界补能力。
+3. 再回到同一个用户操作，用测试和真实渲染查看确认问题被解决。
+
+不要为了把某个 Phase 勾完而长期不碰真实编辑体验，也不要为了“同步推进”去做暂时无关的后置功能。后续功能如果能在 scaffold 下动起来，只能说明它帮助暴露和验证了路径，不能宣称它已经达到真实完成标准。
+
+### Phase 0: 独立仓库和桌面壳
+
+状态: 已完成。
+
+已有:
 
 - 独立 git repo。
 - pnpm workspace。
-- Electron + Vite + React 能启动。
-- `docs/agents/` 有清晰 roadmap 和 todos。
+- Electron + Vite + React 桌面应用。
+- 初始 Document/Source/Split scaffold。
+- agent docs。
+- `local/` 参考仓库区已加入忽略。
 
 验收:
 
-- `pnpm install`
-- `pnpm typecheck`
-- `pnpm build`
-- `pnpm dev` 能打开桌面窗口。
+- `pnpm install` 可用。
+- `pnpm typecheck` 通过。
+- `pnpm build` 通过。
+- 桌面窗口可启动 smoke。
+- docs 记录当前仓库真实状态，不把旧原型能力算成当前能力。
 
-### Phase 1: Provider Contract
+### Phase 1: 测试栈和文档智能边界
 
-目标:
+目标: 先建立 UI 和后端之间的清晰边界，避免 UI 后续偷猜源码。
 
-- 定义 `DocumentIntelligenceProvider` contract。
-- 明确 render generation、source revision、page coordinate、file/range、diagnostics 的数据结构。
-- UI 只消费 provider 结果，不猜 source range。
+重点:
 
-最小接口:
-
-```ts
-resolveFrameLoc(input: {
-  sourceRevision: number
-  renderGeneration: number
-  pageNo: number
-  x: number
-  y: number
-}): Promise<SourceHit | null>
-
-resolveDocumentPosition(input: SourceRange): Promise<RenderedPosition[]>
-syncMemoryFiles(files: MemoryFile[]): Promise<void>
-updateMemoryFiles(files: MemoryFile[]): Promise<void>
-removeMemoryFiles(paths: string[]): Promise<void>
-getDiagnostics(): Promise<Diagnostic[]>
-```
-
-### Phase 2: Native Sidecar Spike
-
-目标:
-
-- 建立 `crates/tylina-sidecar`。
-- 先复用 Tinymist/Typst 的 Rust 侧能力，验证 page coordinate -> source range。
-- 不先做完整 UI，只做可测试的 JSON-RPC/stdin 或 WebSocket provider。
+- 补最小 TypeScript 测试栈。
+- rendered hit 只包含页号、页内坐标、渲染版本等信息。
+- source range 只能来自 provider。
+- 没有 provider 时，UI 只能显示“当前不能定位”，不能伪造 range。
+- stale render 要作为一等状态处理。
+- 当前 scaffold preview 要明确标注为 scaffold，不是真实 Typst 能力。
 
 验收:
 
-- 给定单文件 Typst source，sidecar 能 compile。
-- 给定 page/x/y，返回文件路径和 caret/range。
-- 编译错误返回 diagnostics，并保留上一版成功 document metadata。
+- 有测试证明 rendered hit 不包含 visible text、`textContent`、DOM text index。
+- 有测试证明 source revision 与 render generation 不一致时不调用 source mapping。
+- 有测试证明 provider 缺失时只显示 fallback。
+- `backend-readiness.md` 更新当前仓库真实能力。
+- `pnpm typecheck`、`pnpm build` 和测试通过。
 
-### Phase 3: Renderer 和同步
+### Phase 2: 真实 Typst 编译和渲染
 
-目标:
+目标: 当前 Electron UI 不再只是 scaffold preview，而是真实 Typst 预览。
 
-- Electron UI 接入真实 Typst 编译/渲染链路。
-- 第一版可以由 sidecar 产出 SVG 或由 UI/worker 使用 typst.ts 渲染，但 source mapping 以 sidecar provider 为准。
-- 建立 source revision 与 render generation，不允许旧 preview 映射到新坏源码。
+重点:
 
-验收:
-
-- 修改 source 后重新编译渲染。
+- 接入真实 Typst 编译。
+- 接入真实 Typst 渲染。
+- source 修改能重新编译和渲染。
+- 记录 page metadata，支持后续点击定位。
+- 记录 source revision / render generation。
 - 编译失败保留上一版成功预览。
-- 点击旧 preview 时如果 revision 不匹配，返回 stale，不做错误映射。
-
-### Phase 4: Click-to-source 和 Caret
-
-目标:
-
-- 普通文本点击显示 caret。
-- caret 位置来自 provider 的 `Span + offset` 等价结果。
-- Source/Split 中同步定位。
+- 无错误时 UI 保持清爽。
 
 验收:
 
-- 点击标题、段落、数学公式能返回 source range。
-- 不出现 SVG 文本匹配路径。
-- Playwright 能验证点击后 caret UI 可见。
+- 最小 Typst 文档能真实编译并渲染。
+- 修改 source 后预览更新。
+- 编译失败时旧预览保留，错误轻量显示。
+- 有真实渲染 smoke，不能只靠静态 scaffold。
+- 记录本阶段选择的编译/渲染路线和限制。
 
-### Phase 5: Document Mode 基础输入
+### Phase 3: Tinymist/Typst 风格 provider spike
 
-目标:
+目标: 验证 page coordinate -> source range 这条链路。
 
-- 普通文本输入、删除、换行、标题、列表、inline math。
-- 用户输入先进入 draft，draft 成功编译后才能提交到主 workspace history。
+重点:
 
-验收:
-
-- 输入 `== Title` 成为二级标题。
-- 输入 `- item` 成为列表。
-- 输入 `$x$` 进入或提交 inline math。
-- draft 编译失败时保留上一版成功预览，不自动切换模式。
-
-### Phase 6: Source Lens 和 Selection Ladder
-
-目标:
-
-- 单击/双击/扩选得到从小到大的 source range candidates。
-- 小范围 source lens overlay。
-- 大块复杂结构定位到 Source/Split。
+- 深入 Tinymist preview 点击跳源码链路。
+- 深入 Typst `jump_from_click` / `jump_from_cursor` 语义。
+- 决定第一条最小落地路线: 直接复用 Typst/Tinymist 代码，还是先用 Tinymist binary/LSP 方式验证。
+- 给定一个简单 Typst 文件，能编译。
+- 给定 page/x/y，能返回对应源码范围。
+- 普通文本位置要接近 Typst/Tinymist 的 glyph/span offset 逻辑。
+- 编译失败时保留上一版成功结果和 diagnostics。
 
 验收:
 
-- 扩选有可见边界变化。
-- 复制、剪切、粘贴、删除作用于当前 source range。
-- source lens 实时尝试编译并更新预览，错误显示在 lens 附近。
+- 标题、普通段落、inline math 至少有最小 click-to-source 成功样例。
+- provider 返回结构化 source range，不返回 SVG text match。
+- provider 不可用时不伪造 range。
+- stale render 不映射。
+- 文档记录遇到的真实限制，不把猜测写成结论。
 
-### Phase 7: 多文件和包
+### Phase 4: Click-to-source 和 caret
 
-目标:
+目标: 用户能点击渲染后的普通文本并得到可靠 caret。
 
-- `#import`、`#include`、图片、数据文件。
+Phase 4 可以和 Phase 3/5 同步推进。早期可以先做 caret overlay、selection state、键盘输入通道和 UI contract 测试；这些尝试要明确标注为 scaffold/prototype。普通文本 caret 的真实完成标准仍然是 provider 返回可靠 source range，不能用测试 provider 冒充真实 click-to-source 已完成。
+
+重点:
+
+- 标题、段落、数学公式能定位源码。
+- caret 位置来自 provider，不来自 SVG 文本。
+- Source/Split 能同步定位。
+- 点击后 caret/selection 在文档面可见。
+- provider 返回较粗 range 时，UI 显示真实范围，不虚构更细 caret。
+
+验收:
+
+- 点击标题能定位源码。
+- 点击普通段落能定位到可靠 caret/source range。
+- 点击数学公式能定位源码或合理 fallback。
+- Source/Split 中能同步定位当前 source range。
+- E2E 或等价真实渲染测试验证点击后 caret/selection 可见。
+
+### Phase 5: Document mode 基础输入
+
+目标: 普通写作操作可用。
+
+Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源码、Phase 2/3 的真实后端还在推进中，就可以先做最小 Document mode 文本编辑循环，并用测试或 scaffold provider 验证交互形态。这个循环不能宣称真实 source mapping 已完成，但它必须尽早暴露光标、输入、换行、组合输入和撤销体验的问题。
+
+重点:
+
+- Document mode 的 draft / committed source 分层。
+- 普通文本输入。
+- 标题。
+- 列表。
+- inline math。
+- Enter 创建新行，并让光标留在可继续输入的位置。
+- Backspace、Delete、paste。
+- IME/composition。
+- draft 成功编译后才提交。
+- 输入后 caret、selection、scroll 不乱跳。
+
+验收:
+
+- 普通文本可以从文档面点击后输入。
+- 标题、列表、inline math 有最小可用路径。
+- 中文输入法和组合输入不会丢字、乱提交或跳光标。
+- 编译失败时保留上一版成功预览，并显示局部错误。
+- undo/redo 能围绕 source patch 工作。
+- 主 source 始终保持最近一次可编译状态，除非用户明确在 Source/Split 草稿中编辑。
+
+### Phase 6: 选区和 source lens
+
+目标: 用户能处理比单个 caret 更大的结构。
+
+重点:
+
+- selected source range state。
+- selection ladder candidates。
+- 单击、双击、扩选、缩选共用同一套选区逻辑。
+- 每次扩选只扩大一层。
+- 每次扩选都有可见范围变化。
+- 复制、剪切、粘贴、删除当前 source range。
+- 小范围 source lens。
+- 中等块 source lens。
+- 大块复杂结构进入 Source/Split 或简化 source panel。
+
+验收:
+
+- 普通文本、数学、简单 block/call 至少有可见扩选路径。
+- source lens 打开时保留当前渲染选区高亮。
+- source lens 输入时生成临时 patch，并 debounce 编译和渲染。
+- source lens 实时预览成功时更新 SVG。
+- source lens 编译失败时保留上一版成功渲染，并在 lens 内显示局部错误。
+- source lens 提交后形成可撤销事务。
+- Escape 可以取消本次未提交编辑。
+- Source lens 不改变 SVG 页面布局。
+- 高复杂度范围只提供进入 Split/Source 的轻量提示或按钮，不自动切换。
+
+### Phase 7: Workspace、多文件、资源和包
+
+目标: 支持真实 Typst 项目。
+
+重点:
+
+- workspace root 和 main file。
+- `#import`。
+- `#include`。
+- 图片和数据文件。
 - `@preview` 包缓存。
-- 内存文件同步到 sidecar。
+- memory files 同步。
+- 从 `local/github/compiled` 选择 CeTZ/Fletcher/theorem/Touying 等最小 fixture 候选。
+- 从 `local/github/compiled-typst/generated` 选择 native/math/theorems/Touying 等更小、更清楚的 fixture 候选。
 
 验收:
 
-- CeTZ/Fletcher/theorion/Touying 最小 fixtures 能编译渲染。
-- 点击组件能定位源码或打开 source lens。
+- 多文件文档可编译。
+- import/include 的文件修改能触发合理更新。
+- 图片、数据文件和包缓存路径有明确规则。
+- Tinymist memory files 语义已经评估并记录。
+- fixture 不整批复制大语料，每个样例都有 UX 覆盖说明。
 
-### Phase 8: 桌面能力
+### Phase 8: 第三方包通用体验
 
-目标:
+目标: CeTZ、Fletcher、theorem/theorion、Touying 等包至少达到 Level 3 支持。
+
+重点:
+
+- 包输出能显示可靠选区或 outline。
+- 包调用能定位到源码或合理 fallback。
+- source lens 能编辑 package 调用、literal 或参数。
+- 大块复杂结构不强塞浮层。
+- 真实 fixtures 覆盖常见包输出。
+
+验收:
+
+- CeTZ 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。
+- Fletcher 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。
+- theorem/theorion 样例能选择 theorem body 或 theorem block。里面的文本也要能正常编辑。
+- Touying 小样例能编译并定位 slide 内容。
+- 通过 source lens 修改 package 调用或 literal 后能实时预览并正确回写 source。
+
+Touying 工作流的目标:
+
+- Touying 首先作为真实 Typst package/workspace 被编译和预览，不重写它的语义。
+- 支持按需 slide navigator；它不能成为 Document mode 的默认常驻 UI。
+- 支持当前 slide / page 定位，后续再处理 subslide、pause、only、uncover 等更细粒度状态。
+- 点击 slide 内容时能定位源码或打开合理 source lens。
+- 主题配置、title slide、普通 slide block 等复杂结构，优先进入 Source/Split 或 source lens，不做早期专用表单。
+- presentation preview 可以后置，但 fixture 和页面导航要尽早作为回归场景保留。
+
+### Phase 9: 完整 Source/Split 模式
+
+目标: 源码编辑成为一等能力，同时保持 Document mode 简洁。
+
+重点:
+
+- Source mode 具备可靠编辑体验。
+- Split mode 同步 selection、scroll 和 errors。
+- 从 Document mode 进入 Source/Split 时定位当前 source range。
+- 从 Source/Split 返回 Document mode 时保持上下文。
+- 评估接入 Tinymist LSP 或 Tinymist-style provider，提供 diagnostics、document symbols、goto/refs 和 source/doc 双向定位。
+
+验收:
+
+- Document/Source/Split 自然切换。
+- Source/Split 可以处理长块、复杂宏和编译错误。
+- 没有错误时不显示常驻 diagnostics/status。
+- 错误定位不会自动抢走用户的编辑上下文。
+
+### Phase 10: 桌面产品化、性能和复评
+
+目标: 变成真实桌面写作工具，并建立长期回归能力。
+
+重点:
 
 - 打开/保存本地项目。
-- 系统字体和本地资源。
-- autosave 和 recovery。
+- 系统字体。
 - package cache 持久化。
+- autosave 和 recovery。
+- 导出 PDF/SVG。
+- 性能基准。
+- 真实渲染回归语料。
+- WASM provider 复评。
 
 验收:
 
-- 真实本地 workspace 可反复打开。
-- 关闭重开后恢复未提交草稿或提示恢复。
+- 本地项目可打开、保存、关闭、重开。
+- 关闭重开后能恢复未提交草稿或提示恢复。
+- 常见单页文档交互反馈目标低于 200ms。
+- 关键 fixtures 有真实渲染截图或等价检查。
+- 如果复评 WASM provider，它必须满足同一套 source/doc mapping 标准。
 
-### Phase 9: WASM Provider 复评
+## Core MVP 标准
 
-目标:
+Core MVP 不是“支持所有 Typst 包的高级编辑器”。它只需要证明这条路成立:
 
-- 复查 Tinymist WASM、Tyraria、typst.ts 的最新状态。
-- 如果 Web provider 已稳定，再实现 browser-only 版本。
+1. 真实 Typst source 能编译并渲染。
+2. 修改 source 能更新预览。
+3. 点击渲染内容能通过 provider 定位源码。
+4. 普通文本能放 caret 并输入。
+5. 选区能逐级扩大并作用于 source range。
+6. source lens 能编辑局部源码。
+7. 编译失败时保留上一版成功预览。
+8. Document/Source/Split 能自然切换。
+9. UI 在无错误时保持清爽。
+10. 至少一个真实浏览器或桌面 smoke 能点击、输入、扩选、删除、source lens 实时预览，并断言渲染更新。
 
-验收:
 
-- 不牺牲主线桌面体验。
-- WASM provider 通过同一 provider contract。
+## 不要做的事
 
+- 不要用 SVG `textContent`、可见文本、DOM 顺序或重复文本匹配来反推源码。
+- 不要一开始就为每个包做专用编辑器。
+- 不要把 `local/github` 或 `local/github/compiled` 的大语料整批搬进仓库；只挑小型、可解释的 fixtures。
+- 不要把 Source mode 当成普通用户体验的替代品。
+- 不要在没有真实 provider 前宣称 caret/input 完成。
+- 不要让测试 provider 冒充真实 provider。
+- 不要写一堆未来可能会改的协议细节到文档里。
+- 不要把旧 typst.ts Web 原型的已完成项写成当前独立 Electron 仓库已完成项。

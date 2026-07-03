@@ -1,37 +1,281 @@
 # Tylina Todos
 
-这是给后续 agent 使用的中文执行队列。长期方向看 `roadmap.md`；这里保持短、当前、可验证。
+这是当前执行队列和阶段任务地图。`roadmap.md` 解释为什么做；这里记录要做什么、先后顺序和完成标准。开新 goal 时，优先从“当前第一优先级”取任务；不要跳到后面做漂亮 UI，除非前置 provider 能力已经成立。
 
 ## 执行纪律
 
 - [ ] 默认使用 `pnpm`，不要引入 yarn lockfile 或 npm lockfile。
-- [ ] 默认只修改当前 `tylina` repo；不要回头改 `typst.ts/packages/**`，除非先有明确设计和测试复现。
-- [ ] 真实编辑能力必须走 provider，不允许 SVG `textContent` / 可见文本匹配源码。
-- [ ] 做行为功能时先写失败测试，再写实现。
-- [ ] 完成前至少运行相关 `pnpm typecheck` / `pnpm build` / 测试命令。
+- [ ] 默认只修改当前独立 `tylina` repo。
+- [ ] 不要回头改 `typst.ts/packages/**`，除非当前仓库已经有清楚复现、失败测试和用户确认。
+- [ ] 真实编辑能力必须走 Typst/Tinymist-aware provider。
+- [ ] 不允许用 SVG `textContent`、可见文本、DOM 顺序、DOM text index 或重复文本匹配源码。
+- [ ] SVG `data-span`、debug span、renderer path 只能作为调研对象；没有真实语义验证前不能当完成标准。
+- [ ] 没有真实 click-to-source 前，不要宣称普通文本 caret/input 完成。
+- [ ] 测试 provider 只能测 UI contract，不能冒充真实 provider。
+- [ ] 行为功能先写失败测试，再实现。
+- [ ] 涉及 UX 的功能必须真实渲染查看，不能只跑单元测试。
+- [ ] Phase 是能力轨道，不是瀑布，也不是强行并行；按自然依赖顺序推进。
+- [ ] 对强相关能力，可以用后续用户功能的最小纵向切片反向暴露前置问题。
+- [ ] 后续功能在 scaffold/test provider 下可以作为 UX/prototype 验证，但不能冒充真实完成。
+- [ ] 完成前运行相关 `pnpm typecheck`、`pnpm build`、测试命令。
+- [ ] 计划和实现发生偏差时，同步更新 `docs/agents`，但不要写未确认的协议细节。
 
-## 当前队列
+## 当前第一优先级
+
+- [ ] 补测试栈，至少能跑 TypeScript 单元测试。
+- [ ] 固定当前 scaffold preview 和后续真实 Typst 预览之间的边界。
+- [ ] 建立最小 Document Intelligence Provider contract。
+- [ ] rendered hit 只发送 page coordinate、page size/page offset、render generation、source revision。
+- [ ] 设计稳定渲染完成事件，例如 `tylina:rendered` 或等价事件。
+- [ ] test mode 暴露 active mode、compile status、render generation、source revision、main file、page metadata。
+- [ ] 写测试固定 rendered hit 不能包含 visible text、`textContent`、DOM text index。
+- [ ] 写 stale render 测试: 当前源码已变化但预览是旧版本时，点击不能调用 source mapping。
+- [ ] provider 缺失时只显示轻量 fallback，不伪造 source range。
+- [ ] 深读 Tinymist preview click-to-source 链路，记录当前第一条落地路线。
+- [ ] 深读 Typst `jump_from_click` / `jump_from_cursor` 语义。
+- [ ] 用最小 Typst 文档验证 page coordinate -> source range。
+- [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
+- [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
+- [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
+- [ ] 用纵向切片暴露并回填 provider、workspace、history、draft/committed source、render generation 的缺口。
+- [ ] 做一次真实窗口或 Playwright 截图检查，确认当前 scaffold UI 没有误导用户以为已经是真实 Typst 编辑器。
+
+## 推荐 goal 描述
+
+后续要让 Codex 长时间推进实现时，可以使用类似下面的 goal。它故意保留完整目标，避免只做 UI 或只做测试。
+
+```text
+实现 Tylina 的 Typora-like Typst 编辑器路线，严格以 docs/agents/roadmap.md 和 todos.md 为准推进。每一步都必须保持 Typst source 是唯一真实数据源，Document mode 是默认体验，真实编辑能力走 Typst/Tinymist-aware provider，不使用 SVG textContent、可见文本、DOM 顺序、debug span 或测试 provider 冒充 source mapping。Phase 是能力轨道，不是瀑布，也不是强行并行；按最自然的依赖顺序推进。对强相关能力，允许用后续用户功能的最小纵向切片反向暴露并修正前置问题。优先推进测试栈、真实 Typst 编译/渲染、render metadata、stale render 防护、Tinymist/Typst 风格 page coordinate -> source range provider，同时尽早尝试 Document mode 的 caret、普通文本输入、Enter 新行续写、Backspace/Delete/paste、IME/composition、undo/redo、Document/Source/Split 同步、selection ladder、source lens、多文件/资源/package fixtures、第三方包 Level 3 支持和桌面能力。每个行为功能先写失败测试，再实现；涉及 UX 的阶段必须用真实窗口或 Playwright 截图验证文字、caret、selection、source lens、页面间隔、错误提示和模式切换没有遮挡或误导。实现过程中可以更新 docs/agents 来纠正计划、记录限制和同步 todos，但不能写未确认的协议细节。最终目标是可验证地接近“Typst 版本的 Typora”。
+```
+
+## Phase 0: 独立仓库和桌面壳
 
 - [x] 初始化独立 git repo。
 - [x] 安装并使用 `pnpm`。
 - [x] 建立 pnpm workspace。
 - [x] 初始化 Electron + Vite + React 桌面应用。
-- [x] 添加 `docs/agents/roadmap.md`。
-- [x] 添加 `docs/agents/todos.md`。
+- [x] 添加 Document / Source / Split scaffold。
+- [x] 添加 `docs/agents/`。
 - [x] 运行 `pnpm install`。
 - [x] 运行 `pnpm typecheck`。
 - [x] 运行 `pnpm build`。
 - [x] 启动 `pnpm dev` 做桌面窗口 smoke，并手动停止进程。
-- [ ] 建立 `packages/provider-contract`，定义 provider 类型。
-- [ ] 建立 `crates/tylina-sidecar` 最小 Rust binary。
-- [ ] 选择 sidecar 通信协议: stdio JSON-RPC 优先，WebSocket 作为调试备选。
-- [ ] 用单文件 Typst fixture 验证 sidecar compile。
-- [ ] 用 page/x/y fixture 验证真实 click-to-source。
+- [x] 阅读 Codex 会话 `019f25f8-78d4-7342-b575-6a27b8532e24` 的详细记录。
+- [x] 阅读 `local/typst.ts` 当前 `tylina` 分支 git log。
+- [x] 阅读 `local/typst.ts/projects/tylina/docs/agents`。
+- [x] 确认旧原型已经撤回 SVG 文本 source mapping。
+- [x] 确认 `local/` 下参考仓库和大语料不会提交入库。
 
-## 近期技术问题
+## Phase 1: 测试栈和文档智能边界
 
-- [ ] sidecar 是直接依赖 Tinymist crates，还是先以 Tinymist binary/LSP 子进程形式集成。
-- [ ] 第一版 sidecar 返回 byte offset 还是 line/column，建议两者都返回。
-- [ ] SVG 渲染第一版由 sidecar 产出，还是 renderer 留在前端 typst.ts。
-- [ ] Electron 选择长期保留还是后续切 Tauri，需要等 sidecar 和打包体验验证后再决定。
-- [ ] Source editor 第一版用 textarea、CodeMirror 还是 Monaco；Document mode 优先，不要过早引入 IDE 感。
+- [ ] 选择并接入最小 TS 测试栈。
+- [ ] 添加 `pnpm test` 或等价命令。
+- [ ] 定义 rendered hit 类型。
+- [ ] 定义 source range 类型，只能由 provider 返回。
+- [ ] 定义 provider unavailable / stale render / compile failed 的 UI 状态。
+- [ ] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
+- [ ] 定义最小 history 方向: source patch、resource patch、mode/view state 后续都进入同一套事务历史。
+- [ ] 添加稳定渲染完成事件或测试钩子。
+- [ ] test mode 暴露 active mode、compile status、render generation、source revision、selected source range、page metadata。
+- [ ] 添加 rendered hit contract 测试。
+- [ ] 添加 provider 缺失测试。
+- [ ] 添加 stale render 测试。
+- [ ] 添加测试，防止 SVG visible text 路径回归。
+- [ ] 当前 preview 文案或代码命名要明确是 scaffold，不是真实 Typst preview。
+- [ ] `backend-readiness.md` 更新 Phase 1 完成后当前仓库真实具备的能力。
+- [ ] 运行 `pnpm typecheck`、`pnpm build`、测试命令。
+
+## Phase 2: 真实 Typst 编译和渲染
+
+- [ ] 决定第一版编译/渲染路线: typst.ts renderer、sidecar 输出 SVG，或等价组合。
+- [ ] 接入真实 Typst 编译。
+- [ ] 接入真实 Typst 渲染。
+- [ ] 建立 compile service / render service 边界，App 不直接绑定某个 backend。
+- [ ] 最小 source 能生成真实 SVG 页面。
+- [ ] source 修改只在 source 变化后触发重新编译，不做定时刷新。
+- [ ] 记录 page metadata。
+- [ ] 记录 source revision。
+- [ ] 记录 render generation。
+- [ ] 编译失败时保留上一版成功 SVG。
+- [ ] 编译失败时显示轻量错误，不自动切模式。
+- [ ] 无错误时不显示常驻 diagnostics/status。
+- [ ] render result 暴露 page index、page size、page offset。
+- [ ] 记录 renderer session、element path、visual bound 只能辅助 UI，不能替代 source mapping。
+- [ ] 真实窗口或 Playwright 截图检查页面外部没有明显边框、阴影、大留白。
+- [ ] 多页之间使用窄浅灰分隔，优先接近 `#fafafa`。
+- [ ] 文档记录本阶段路线和限制，不把旧 Web 原型能力写成当前能力。
+
+## Phase 3: Tinymist/Typst 风格 provider spike
+
+- [ ] 阅读 `local/tinymist/crates/typst-preview` 的 `src-point` / frame loc 链路。
+- [ ] 阅读 `local/tinymist/crates/tinymist-query/src/jump.rs`。
+- [ ] 阅读 `local/typst/crates/typst-ide` 的 jump 语义。
+- [ ] 验证 Tinymist-style provider 能否在当前独立 repo 中以最小方式调用。
+- [ ] 决定第一条真实路线: Tinymist binary/LSP、Tinymist crates sidecar、typst.ts adapter，或其它等价后端。
+- [ ] provider 至少规划 rendered point -> source range、source range -> rendered position、diagnostics、memory files、selection ladder candidates。
+- [ ] 给定 page/x/y 返回结构化 source range。
+- [ ] 普通文本命中接近 glyph/span offset 语义。
+- [ ] 标题 click-to-source 成功。
+- [ ] 普通段落 click-to-source 成功。
+- [ ] inline math click-to-source 成功或给出合理 fallback。
+- [ ] provider 不可用时不伪造 range。
+- [ ] render generation 与 source revision 不一致时不映射。
+- [ ] 文档记录 provider 的真实限制和下一步，不把猜测写成结论。
+
+## Phase 4: Click-to-source 和 caret
+
+- [ ] Document mode 点击标题后显示 caret 或 selected source range。
+- [ ] Document mode 点击普通段落后显示可靠 caret。
+- [ ] Document mode 点击数学公式后定位 source 或显示合理 fallback。
+- [ ] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
+- [ ] provider 返回粗 range 时，UI 显示粗 range，不虚构细 caret。
+- [ ] Source mode 能同步定位当前 source range。
+- [ ] Split mode 能同步定位当前 source range。
+- [ ] Split mode 默认左源码、右预览。
+- [ ] 模式切换使用低视觉权重的小图标按钮。
+- [ ] E2E 或真实渲染测试验证点击后 caret/selection 可见。
+- [ ] Playwright 截图检查 selection/caret 不遮挡文本。
+
+## Phase 5: Document mode 基础输入
+
+- [ ] 实现 Document mode 的 draft / committed source 分层。
+- [ ] 普通文本输入生成可读 source patch。
+- [ ] 输入 `== Title` 可形成二级标题或对应 Typst 标题结构。
+- [ ] 列表输入可用，例如 `- item`。
+- [ ] inline math 输入可用，例如 `$x$`。
+- [ ] Enter 创建新行，并让光标留在新行中继续输入。
+- [ ] Backspace 行为可预测。
+- [ ] Delete 行为可预测。
+- [ ] paste 行为可预测。
+- [ ] IME/composition 不丢字、不乱提交、不跳光标。
+- [ ] draft 编译成功后才提交到主 workspace。
+- [ ] draft 编译失败时保留上一版成功预览，并在局部显示错误。
+- [ ] 输入后 caret、selection、scroll 不乱跳。
+- [ ] undo/redo 围绕 source patch 工作。
+- [ ] source lens、AI patch、Source mode 修改后续都能纳入同一套 history，不另起 canonical model。
+- [ ] 真实渲染测试覆盖输入、删除、撤销、错误恢复。
+
+## Phase 6: 选区和 source lens
+
+- [ ] 实现 selected source range state。
+- [ ] 实现 selection ladder candidates。
+- [ ] 单击、双击、扩选、缩选共用同一套选区逻辑。
+- [ ] 键盘扩选接入同一套逻辑，但不作为唯一入口。
+- [ ] 每次扩选只扩大一层。
+- [ ] 每次扩选都有可见范围变化。
+- [ ] 默认不显示常驻 breadcrumb。
+- [ ] 如需 selection label，只能短暂显示，且不能变成常驻 chrome。
+- [ ] 复制、剪切、粘贴、删除作用于当前 source range。
+- [ ] 小范围 source lens 可编辑数字、颜色、短字符串、inline math、函数参数。
+- [ ] 中等范围 source lens 可编辑 display math、短 figure、theorem body、较小 CeTZ/Fletcher 调用。
+- [ ] 大范围复杂结构引导到 Source/Split 或简化 source panel，不强塞进浮层。
+- [ ] source lens 打开时保留当前渲染选区高亮。
+- [ ] source lens 输入时生成临时 patch，并 debounce 编译和渲染。
+- [ ] source lens 实时预览成功时更新 SVG。
+- [ ] source lens 编译失败时保留上一版成功预览，并在 lens 内显示局部错误。
+- [ ] source lens 提交后写入 undo history。
+- [ ] Escape 取消未提交编辑。
+- [ ] 明确不做 document-flow embedded lens，也不切开同一页 SVG 插入 lens。
+- [ ] Playwright 验证点击、扩选、复制、删除、undo、source lens 实时预览和错误恢复。
+
+## Phase 7: Workspace、多文件、资源和包
+
+- [ ] 支持 workspace root。
+- [ ] 支持 main file。
+- [ ] 支持 `#import`。
+- [ ] 支持 `#include`。
+- [ ] 支持图片文件。
+- [ ] 支持数据文件。
+- [ ] 支持字体策略。
+- [ ] 支持 `@preview` 包缓存。
+- [ ] 参考 Tinymist memory files 语义同步多文件草稿。
+- [ ] 评估 `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles` 对 Tylina 的映射。
+- [ ] 从 `local/github/compiled-typst/generated/native` 选择最小原生语法 fixture。
+- [ ] 从 `local/github/compiled-typst/generated/theorems` 选择最小 theorem fixture。
+- [ ] 从 `local/github/compiled-typst/generated/touying` 选择最小 Touying fixture。
+- [ ] 从 `local/github/compiled` 或 `local/github/compiled-typst/generated` 选择 CeTZ fixture。
+- [ ] 从 `local/github/compiled` 或 `local/github/compiled-typst/generated` 选择 `cetz-plot` fixture。
+- [ ] 从 `local/github/compiled` 或 `local/github/compiled-typst/generated` 选择 Fletcher fixture。
+- [ ] 记录每个 fixture 覆盖的真实 UX 场景。
+- [ ] 不整批复制大语料入库。
+- [ ] 包输出至少能定位源码或打开合理 source lens。
+
+## Phase 8: 第三方包通用体验
+
+- [ ] 定义包输出 Level 0-3 的验收标准。
+- [ ] CeTZ 小样例能编译。
+- [ ] CeTZ 小样例能点击并显示范围。
+- [ ] CeTZ 小样例能打开 source lens 或 Source/Split。
+- [ ] Fletcher 小样例能编译。
+- [ ] Fletcher 小样例能点击并显示范围。
+- [ ] Fletcher 小样例能打开 source lens 或 Source/Split。
+- [ ] theorem/theorion 样例能选择 theorem body 或 theorem block。
+- [ ] Touying 小样例能编译并定位 slide 内容。
+- [ ] Touying 小样例能切换当前 slide/page。
+- [ ] Touying slide navigator 是按需 UI，不破坏默认 Document mode 清爽界面。
+- [ ] Touying slide 内容点击后能定位源码或打开合理 source lens。
+- [ ] Touying title slide、theme config、slide block 等复杂结构优先进入 Source/Split 或 source lens。
+- [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
+- [ ] showybox/Lilaq 这类块结构能显示合理 source range 或 fallback。
+- [ ] source lens 修改 package 调用或 literal 后能实时预览。
+- [ ] source lens 提交后正确回写 source。
+- [ ] 不为每个包做专用基础编辑器。
+
+## Phase 9: 完整 Source/Split 模式
+
+- [ ] Source mode 具备可靠编辑体验。
+- [ ] Split mode 同步 selection。
+- [ ] Split mode 同步 scroll。
+- [ ] Split mode 同步 errors。
+- [ ] 从 Document mode 进入 Source/Split 时定位当前 source range。
+- [ ] 从 Source/Split 返回 Document mode 时保持上下文。
+- [ ] 长块编辑路径可用。
+- [ ] 复杂宏编辑路径可用。
+- [ ] 编译错误排查路径可用。
+- [ ] 评估接入 Tinymist LSP 或 Tinymist-style provider 的语言功能。
+- [ ] 没有错误时不显示常驻 diagnostics/status。
+- [ ] 错误定位不自动抢走用户编辑上下文。
+
+## Phase 10: 桌面产品化、性能和复评
+
+- [ ] 打开本地项目。
+- [ ] 保存本地项目。
+- [ ] 支持系统字体。
+- [ ] package cache 持久化。
+- [ ] autosave。
+- [ ] recovery。
+- [ ] 导出 PDF。
+- [ ] 导出 SVG。
+- [ ] 关闭重开后能恢复未提交草稿或提示恢复。
+- [ ] 建立性能基准。
+- [ ] 常见单页文档交互反馈目标低于 200ms。
+- [ ] 建立真实渲染回归语料。
+- [ ] 关键 fixtures 有截图或等价检查。
+- [ ] 复查 Tinymist WASM source sync 是否成熟。
+- [ ] 复查 Tyraria 相关 fork/实现是否已上游化。
+- [ ] 判断 browser-only provider 是否能提供真实 click-to-source。
+- [ ] 如果 WASM provider 不满足 source/doc 映射，不进入 MVP 主线。
+- [ ] 如果要做 WASM provider，必须通过同一套 UX 和 source mapping 标准。
+
+## UX 待验证问题
+
+- [ ] Source lens 第一版是 textarea、CodeMirror 小编辑器，还是更轻的 inline 输入。
+- [ ] 小范围 lens 出现在选区上方、下方或旁边时，哪种最不遮挡阅读。
+- [ ] 中等块 lens 放页面 overlay 还是视口内可用位置。
+- [ ] 大块复杂结构进入 Source/Split 的提示怎么做才不打扰。
+- [ ] Selection ladder 对普通文本、数学和包输出是否自然。
+- [ ] 扩选粒度如何让用户看得懂。
+- [ ] 编译错误提示放在哪里最像写作工具，而不是 IDE。
+- [ ] 文件树什么时候出现，如何保持默认写作界面清爽。
+- [ ] Touying slide navigator 是否放进 Core MVP 之后。
+- [ ] AI 功能后续作为解释和 patch 辅助时，如何不变成核心编辑唯一入口。
+
+## 后置技术问题
+
+这些先不要过早决定:
+
+- [ ] sidecar 直接依赖 Tinymist crates，还是调用 Tinymist binary/LSP。
+- [ ] SVG 第一版由 sidecar 产出，还是由前端 typst.ts renderer 产出。
+- [ ] source editor 最终用 textarea、CodeMirror、Monaco 还是阶段性组合。
+- [ ] Web WASM provider 何时复评。
+- [ ] 如果必须改 typst.ts 或 Tinymist，上游友好的最小改动是什么。

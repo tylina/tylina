@@ -1,0 +1,96 @@
+# Tylina Backend Readiness
+
+本文档记录当前独立 Tylina 仓库真实具备什么能力，避免后续 agent 把当前 scaffold、旧 typst.ts 原型、未来 sidecar 计划混在一起。
+
+## 当前独立仓库状态
+
+当前仓库已经有:
+
+- Electron + Vite + React 桌面壳。
+- pnpm workspace。
+- Document / Source / Split 的初始 UI scaffold。
+- `docs/agents/` 文档。
+- 初始化阶段验证过 `pnpm typecheck`、`pnpm build`、Electron binary version 和 `pnpm dev` smoke。
+
+当前仓库还没有:
+
+- 真实 Typst 编译。
+- 真实 Typst 渲染。
+- Tinymist/Typst source mapping。
+- native sidecar。
+- 多文件 workspace。
+- diagnostics 流程。
+- render generation / source revision。
+- 稳定测试栈。
+
+`apps/desktop/src/renderer/src/App.tsx` 里的 preview 只是 scaffold 级别的 Typst-like 展示，不是真实 Typst 预览。
+
+当前 docs 已经吸收了 Codex 会话 `019f25f8-78d4-7342-b575-6a27b8532e24` 的详细记录。该会话中的重要结论是: Tylina 最终要靠 Tinymist/Typst-style source/doc provider，而不是 SVG 文本或测试 provider。
+
+## 旧 typst.ts 原型已经验证过什么
+
+`local/typst.ts` 的 `tylina` 分支验证过:
+
+- typst.ts browser wasm compiler 可以编译 Typst source。
+- typst.ts renderer 可以把 vector artifact 渲染为 SVG。
+- 可以读取 page metadata。
+- 可以收集 page-space coordinate、page offset、page size。
+- 可以记录 source revision 和 render generation。
+- 编译失败时可以保留上一版成功 SVG。
+- stale render 可以阻止旧预览映射到新坏源码。
+- 非文本图形点击可以拿到 rendered bound，并显示轻量 outline。
+
+这些是参考经验，不代表当前独立仓库已经具备。
+
+## 旧原型明确否定了什么
+
+旧原型曾经尝试过从渲染文本映射回源码，但已经 revert。
+
+原因:
+
+- SVG 文本不是 Typst source。
+- SVG `data-span`、debug span 或 renderer path 目前也不能直接当成普通文本 caret/source range 的完成方案。
+- 重复文本、宏、show rule、数学、包输出都会让可见文本和源码失去一一对应关系。
+- 普通文本 caret 需要 glyph/span offset 级别的信息。
+- 这类能力应该来自 Typst/Tinymist-aware provider。
+
+所以当前仓库不能复活这条路。
+
+## 当前下一步需要补什么
+
+按优先级:
+
+1. 建立最小测试栈。
+2. 定义 UI 和文档智能后端之间的边界。
+3. 保证 rendered hit 只包含坐标和渲染元数据，不包含可见文本。
+4. 实现 stale render 防护。
+5. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
+6. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
+7. 真实 click-to-source 成立后，再推进普通文本 caret/input。
+
+第 5 和第 6 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
+
+## 什么不能算完成
+
+以下情况不能算完成:
+
+- 只用 scaffold preview 展示了文本。
+- 测试 provider 返回了假 range。
+- 从 SVG textContent 匹配到了源码。
+- 从 SVG debug span / `data-span` 得到未验证的范围后宣称普通文本 caret 完成。
+- 点击旧预览时映射到了当前坏源码。
+- 只有 Source mode 能改，Document mode 仍像静态图片。
+- 没有真实窗口、浏览器截图或等价渲染查看，就宣称 UX 已完成。
+
+## 当前建议
+
+后续 goal 不要从“做 inline typing UI”开始。应该先做真实 source/doc 关系:
+
+```text
+rendered page coordinate
+  -> Typst/Tinymist-aware backend
+  -> source range
+  -> UI caret/selection/source lens
+```
+
+这条链路成立后，再推进 Typora-like 输入体验。

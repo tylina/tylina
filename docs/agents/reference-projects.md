@@ -1,51 +1,274 @@
 # Tylina Reference Projects
 
-本文档记录当前参考项目结论，避免后续 agent 重新踩同样的坑。
+本文档记录 Tylina 当前应该参考哪些项目，以及每个项目只参考哪一层。目标是多理解 Tinymist/Typst 的真实机制，同时避免把别人的 UI 或不适合的架构搬进来。
+
+## local 目录总览
+
+`local/` 是当前仓库下的本地参考区，已被 `.gitignore` 忽略。不要把这些仓库或大语料直接提交进 Tylina。
+
+当前主要内容:
+
+- `local/tinymist`: 最重要参考，重点看 preview/source sync、diagnostics、memory files、LSP/provider 分层。
+- `local/typst`: 语义基准，重点看 `jump_from_click`、`jump_from_cursor`、span 和 syntax。
+- `local/typst.ts`: typst.ts 仓库整体、旧 Tylina Web 原型和 compiler/renderer 参考。
+- `local/github/compiled`: 后续 fixtures 候选主入口。
+- `local/github/compiled-typst/generated`: 更小、更清楚的 generated fixture 候选入口，已按 native、cetz、fletcher、touying 等分类。
+- `local/github`: 大型原始语料，只在 `compiled` 不够时再查。
+- `local/typesetter`: local-first 写作产品和 click-to-jump 参考。
+- `local/tyraria`: 纯 Web Typst IDE 可行性参考，不作为 MVP 主线。
+- `local/TyX`、`local/mathlive`、`local/lexical`、`local/tex2typst`: 局部编辑、数学输入、selection/history、LaTeX 粘贴参考。
+- `local/tauri`、`local/mantine`、`local/tabler-icons`、`local/vite`: 后置或暂不引用，只在明确需要桌面壳/UI/icon/build 细节时再看。
+
+## Codex 会话 019f25f8
+
+位置: `/Users/orangex4/.codex/sessions/2026/07/03/rollout-2026-07-03T11-14-28-019f25f8-78d4-7342-b575-6a27b8532e24.jsonl`
+
+这个会话是 Tylina 方向形成和独立仓库初始化的详细记录。后续不要只看它的最终答复，也要注意中间被修正过的判断。
+
+已确认的关键点:
+
+- Tylina 的目标是 Typora-like Typst 编辑器，不是 SVG 反向编辑器。
+- Typst source 是唯一真实数据源，SVG 是渲染、命中、选区和局部编辑入口。
+- 旧思路里尝试过 SVG visible text / debug span / `data-span` 一类路线，但普通文本 caret/source range 不能靠这些完成。
+- Tinymist 的 `jump_from_click` 等价能力是普通文本点击和 caret 的前置依赖，不能后置。
+- 测试 provider 只能验证 UI 消费 provider 结果，不能证明真实 source mapping 完成。
+- Source lens 最终确定为 overlay / Source-Split fallback；不要规划 document-flow embedded lens，也不要把 SVG 上下切开插入 lens。
+- Document mode 要保持可编译主状态，draft 可以实时尝试编译，只有成功才提交主 source。
+- 编译错误时不要自动切模式，只给出是否进入 Split/Source 的提示。
+- 界面要接近 Typora: 默认清爽、无常驻 diagnostics/status、无常驻 inspector、模式切换低调、Split 左源码右预览。
+- 当前独立仓库使用 `pnpm`，初始化时验证过 `pnpm typecheck`、`pnpm build`、Electron binary 和 `pnpm dev` smoke。
 
 ## Tinymist
 
-用途:
+位置: `local/tinymist`
 
-- native sidecar 主参考。
-- click-to-source、source-to-preview、diagnostics、多文件、memory files、package/cache 都应优先参考 Tinymist。
+Tinymist 是 Tylina 当前最重要的参考。
 
-关键结论:
+### 重点看什么
 
-- Tinymist preview 点击不是 SVG 文本匹配，而是前端发送 page coordinate，后端在 compiled frame 上做 `jump_from_click` 等价查询。
-- `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles` 是 Tylina 多文件 draft 同步的重要参考。
-- 当前主线优先复用 Rust/native 能力，不等 WASM preview 完全成熟。
+- preview 点击如何跳源码。
+- source 如何同步到 preview。
+- diagnostics 如何从编译状态进入编辑器。
+- memory files 如何同步。
+- 多文件、包、字体、workspace 如何组织。
+- LSP、preview、editor integration 如何分层。
+
+### 已确认的 click-to-source 链路
+
+Tinymist preview 的点击跳源码大致是:
+
+1. 前端在预览页上计算 page-space 坐标。
+2. 前端发送类似 `src-point { page_no, x, y }` 的请求。
+3. 后端拿到当前成功编译的 document/frame。
+4. 后端在 frame 里命中 group/text/shape/image。
+5. 普通文本按 glyph 宽度、glyph span 和 offset 判断 caret 位置。
+6. 后端把 span 解析成文件路径和行列范围。
+7. 编辑器打开源码并选中对应位置。
+
+这说明 Tylina 不应该从 SVG 文本反推源码。Tylina 前端只需要收集“点在哪里”，源码位置应交给 Typst/Tinymist-aware 后端。
+
+### 对 Tylina 的直接影响
+
+- 第一优先级是复刻或复用 Tinymist 风格的 `resolveFrameLoc` 能力。
+- Document mode 的 caret 必须依赖这类真实能力。
+- 多文件 draft 后续应参考 Tinymist 的 `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles`。
+- source -> preview 同步可以参考 Tinymist 的 source scroll / preview scroll 思路。
+
+### 不要直接照搬
+
+- 不要把 Tinymist preview UI 嵌进 Tylina。
+- 不要把 Tylina 做成 VS Code preview。
+- 不要让 LSP/diagnostics 面板抢走 document-first 体验。
+
+## Typst
+
+位置: `local/typst`
+
+重点:
+
+- `crates/typst-ide/src/jump.rs`
+- `jump_from_click`
+- `jump_from_cursor`
+- Typst syntax/span 相关能力
+
+Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled document/frame/source span 工作。Tylina 如果要判断什么是“正确源码位置”，最终要尊重 Typst 的 span 和 IDE 语义。
+
+## typst.ts 的 Tylina 原型
+
+位置: `local/typst.ts/projects/tylina`
+
+这个原型已经做过很多探索，值得参考，但不能直接当当前独立仓库状态。
+
+### 可以参考
+
+- 真实 typst.ts browser compiler 接入。
+- vector artifact -> SVG 的 renderer 路径。
+- `tylina:rendered` 这类稳定测试事件。
+- page metadata、page offset、page size 的收集。
+- 多页点击时如何换算页内坐标。
+- 编译失败时保留上一版成功 SVG。
+- stale render 防护。
+- 非文本 visual bound 和轻量 outline。
+- Playwright 对模式切换、渲染更新、stale render 的测试思路。
+
+### 必须避免
+
+- 不要复活已经 revert 的 SVG visible text source mapping。
+- 不要把 `projects/tylina` 的 Web-first 结构直接搬到当前 Electron 仓库。
+- 不要默认修改 `typst.ts/packages/**`。
+
+## typst.ts 仓库整体
+
+位置: `local/typst.ts`
+
+可参考:
+
+- `packages/typst.ts`: browser compiler / renderer 的高层 API。
+- `packages/typst.ts/src/compiler.mts`: Web compiler API、shadow files、compile/query 等能力。
+- `packages/typst.ts/src/renderer.mts`: renderer session、SVG/Canvas/DOM 输出和增量渲染相关能力。
+- `packages/ng/compiler`: 曾经被旧会话识别为“统一 backend 抽象”参考，支持 wasm、wasm-worker、node、cli 等方向。
+- `packages/typst.node`: Electron/Node 阶段可参考的本地 compiler 路线。
+- `projects/vistyp`: Monaco + Typst 预览编辑器样例，适合作交互/模块加载参考，不适合作为 Tylina 基础。
+- `templates/web-react-compiler`: typst.ts browser compile/render 的 React 模板参考。
+- `packages/enhanced-typst-svg`: 可看 SVG 交互/语义层思路，但不能把它当作普通文本 source mapping 的完成方案。
+
+边界:
+
+- `$typst` convenience wrapper 适合快速验证，不适合最终承担 Tylina 的完整编辑状态。
+- 当前独立仓库不默认修改 `local/typst.ts/packages/**`。
+- 如果后续必须补 typst.ts 能力，需要先在当前仓库写清楚复现、失败测试和最小上游需求。
+- typst.ts 负责 compiler/renderer 很重要，但 source/doc intelligence 当前优先参考 Tinymist/Typst，而不是在前端从 SVG 反推。
+
+## local/github/compiled
+
+位置: `local/github/compiled`
+
+这是后续选择真实 Typst fixtures 的重要入口。它比完整 `local/github` 更适合做测试候选，因为这里已经按“能编译/值得保留”的方向筛过一层。
+
+可参考:
+
+- `local/github/compiled/cetz`
+- `local/github/compiled/cetz-plot`
+- `local/github/compiled/fletcher`
+- `local/github/compiled/showybox`
+- `local/github/compiled/lilaq`
+- `local/github/compiled/slides`
+- `local/github/compiled/templates`
+
+使用原则:
+
+- 先从 `compiled` 里挑小而清楚的 `.typ` 文件做 fixture 候选。
+- 不要把大语料整批复制进仓库。
+- 每个 fixture 要说明覆盖什么能力，例如原生文本、数学、CeTZ 图形、Fletcher 图、Touying slide。
+- 如果样例依赖外部资源或包，先记录依赖，不要为了让它过测试而改成失真的简化样例。
+
+## local/github/compiled-typst
+
+位置: `local/github/compiled-typst`
+
+更适合挑最小 fixture 的入口是:
+
+- `local/github/compiled-typst/generated/native`
+- `local/github/compiled-typst/generated/cetz`
+- `local/github/compiled-typst/generated/cetz-plot`
+- `local/github/compiled-typst/generated/fletcher`
+- `local/github/compiled-typst/generated/lilaq`
+- `local/github/compiled-typst/generated/showybox`
+- `local/github/compiled-typst/generated/theorems`
+- `local/github/compiled-typst/generated/touying`
+
+这些 generated 样例通常比完整仓库目录更小，适合先做 Phase 7/8 的 fixture 候选。`.prompt`、`.completion`、`.json` 等辅助文件可以帮助理解样例生成背景，但 Tylina 测试应优先挑 `.typ` 本体和必要资源。
+
+使用原则:
+
+- 优先从 generated 里挑最小、可解释、依赖少的样例。
+- 如果 generated 样例太合成化，再回到 `local/github/compiled` 找真实项目样例。
+- theorem/Touying/native 这类当前 `compiled` 分类不够直接的内容，优先看这里。
+
+## local/github
+
+位置: `local/github`
+
+这是更大的原始参考语料区。它可以帮助寻找真实世界 Typst 用法，但默认不要直接从这里开始，因为规模太大、质量不一、依赖复杂。
+
+使用原则:
+
+- 优先使用 `local/github/compiled` 和 `local/github/compiled-typst/generated`。
+- 只有这些入口没有目标类型样例时，再查 `local/github`。
+- 查到候选后，先做最小化和依赖记录，再决定是否纳入 fixture。
+- 不要整批复制，也不要让测试依赖庞大外部目录。
+
+## Typesetter
+
+位置: `local/typesetter`
+
+可参考:
+
+- 写作产品的 local-first 取向。
+- click-to-jump 对 `typst_ide::jump_from_click` 的使用。
+- 编译失败时拒绝把旧 preview 映射到当前坏源码。
+- 清爽 UI 下如何处理预览和错误。
+
+边界:
+
+- Typesetter 是 GTK/Rust 应用，UI 技术栈不复用。
+- 它的 diagnostics bottom sheet 不应变成 Tylina 默认常驻 UI。
 
 ## Tyraria
 
-用途:
+位置: `local/tyraria`
 
-- 证明纯 Web Typst IDE 可行。
-- 参考 browser virtual FS、Tinymist WASM、typst.ts renderer、package downloader 的组合。
+可参考:
+
+- 纯 Web Typst IDE 的可行性。
+- browser virtual FS。
+- Tinymist WASM + typst.ts renderer 的组合。
+- package downloader。
 
 边界:
 
 - Tyraria 是 typst.app-like 在线 IDE，不是 Typora-like document editor。
-- 它依赖 `tinymist-wasm` 分支，不应假设上游 main 的 WASM 能力已经完整满足 Tylina。
-- Tyraria 许可证是 GPL-3.0-only。Tylina 可以学习架构，不能直接搬实现代码，除非 Tylina 明确接受 GPL 约束。
+- 它依赖 `tinymist-wasm` 分支和较大改动面。
+- Tyraria 许可证是 GPL-3.0-only；只能学习思路，不能直接搬代码，除非项目明确接受 GPL 约束。
+- 当前 Tylina MVP 不押注 WASM provider。
 
-## typst.ts
+## TyX / MathLive / Lexical / tex2typst
 
-用途:
+这些是局部输入和编辑体验参考，不是整体架构参考。
 
-- 后续仍可作为前端 SVG renderer 或 browser/WASM 实验 provider 的参考。
+可参考:
+
+- TyX 的局部数学和 nested editor 思路。
+- MathLive 的数学输入体验和 Typst 输出。
+- Lexical 的 selection/history/nested editor 工程经验。
+- tex2typst 的 LaTeX 粘贴转换。
 
 边界:
 
-- 不把 typst.ts 改成 Tylina 专用后端。
-- 如果未来需要 `resolve_frame_loc` 类 API，先在 Tylina provider contract 和 sidecar 中验证需求，再决定是否向上游提最小改动。
+- 不采用 `.tyx` 作为 canonical document model。
+- 不让 Lexical 接管整篇 Typst 文档。
+- 数学输入最终仍要回写 Typst source。
 
-## Typesetter
+## Tauri / Mantine / Tabler Icons / Vite
 
-用途:
+这些当前不是核心参考。
 
-- 参考写作产品的 local-first 取向和 click-to-jump 规则。
+可参考时机:
 
-关键规则:
+- `local/tauri`: 只有当 Electron 路线遇到明确问题，或后续要评估 Tauri 时再看。
+- `local/mantine`: 只有当需要具体组件实现参考时再看；Tylina 默认不走重组件/后台系统风格。
+- `local/tabler-icons`: 只有当确定图标依赖策略时再看。
+- `local/vite`: 只有遇到 Vite、WASM asset、worker/HMR 打包问题时再看。
 
-- 如果当前 source 编译失败，旧 preview 不能继续映射到新 source。Tylina 必须用 render generation/source revision 防止 stale mapping。
+边界:
 
+- 不要因为这些仓库在 `local/` 里就提前引入依赖。
+- 不要让组件库风格破坏 Tylina 的 document-first 写作体验。
+
+## 禁止路径
+
+- 不要用 SVG `textContent`、可见文本、DOM 顺序或重复文本匹配源码。
+- 不要为每个 Typst 包硬编码一套基础编辑器。
+- 不要把 Tylina 做成普通源码 IDE。
+- 不要因为某个库强大就提前引入依赖。
+- 不要在没有真实 provider 时用测试 provider 冒充完成。
