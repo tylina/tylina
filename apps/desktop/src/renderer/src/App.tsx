@@ -3,9 +3,12 @@ import type { JSX } from 'react'
 
 import {
   TYLINA_RENDERED_EVENT,
+  applyRenderedSvgPages,
   createInitialEditorState,
   createRenderedEventDetail,
   emitRenderedEvent,
+  markEditorCompileFailed,
+  markEditorCompiling,
   setEditorMode,
   updateEditorSource,
   type EditorState,
@@ -30,6 +33,52 @@ export function App(): JSX.Element {
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
+
+  useEffect(() => {
+    const documentIntelligence = window.tylina?.documentIntelligence
+    if (!documentIntelligence) {
+      return
+    }
+
+    const workspace = editorState.workspace
+    const sourceRevision = workspace.sourceRevision
+    let cancelled = false
+
+    setEditorState((currentState) =>
+      currentState.workspace.sourceRevision === sourceRevision
+        ? markEditorCompiling(currentState)
+        : currentState
+    )
+
+    void documentIntelligence
+      .compileToSvgPages({ workspace })
+      .then((pages) => {
+        if (cancelled) {
+          return
+        }
+
+        setEditorState((currentState) =>
+          currentState.workspace.sourceRevision === sourceRevision
+            ? applyRenderedSvgPages(currentState, pages)
+            : currentState
+        )
+      })
+      .catch(() => {
+        if (cancelled) {
+          return
+        }
+
+        setEditorState((currentState) =>
+          currentState.workspace.sourceRevision === sourceRevision
+            ? markEditorCompileFailed(currentState)
+            : currentState
+        )
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [editorState.workspace.sourceRevision])
 
   return (
     <main
@@ -68,10 +117,18 @@ export function App(): JSX.Element {
               setEditorState((currentState) => updateEditorSource(currentState, source))
             }
           />
-          <PreviewPane lines={editorState.preview.lines} previewKind={editorState.preview.kind} />
+          <PreviewPane
+            lines={editorState.preview.lines}
+            svgPages={editorState.preview.svgPages}
+            previewKind={editorState.preview.kind}
+          />
         </div>
       ) : (
-        <PreviewPane lines={editorState.preview.lines} previewKind={editorState.preview.kind} />
+        <PreviewPane
+          lines={editorState.preview.lines}
+          svgPages={editorState.preview.svgPages}
+          previewKind={editorState.preview.kind}
+        />
       )}
     </main>
   )
@@ -96,9 +153,11 @@ function SourcePane({
 
 function PreviewPane({
   lines,
+  svgPages,
   previewKind
 }: {
   lines: string[]
+  svgPages: EditorState['preview']['svgPages']
   previewKind: 'scaffold' | 'typst'
 }): JSX.Element {
   return (
@@ -108,22 +167,34 @@ function PreviewPane({
       data-testid="document-preview"
       data-preview-kind={previewKind}
     >
-      <article className="page">
-        {lines.map((line, index) => {
-          if (line.startsWith('=')) {
-            const depth = line.match(/^=+/)?.[0].length ?? 1
-            const text = line.replace(/^=+\s*/, '')
-            const Heading = depth > 1 ? 'h2' : 'h1'
-            return <Heading key={`${index}-${line}`}>{text}</Heading>
-          }
+      {previewKind === 'typst'
+        ? svgPages.map((page) => (
+            <article
+              className="typstPage"
+              data-page-index={page.pageIndex}
+              key={page.pageIndex}
+              style={{ width: page.pageSize.width }}
+              dangerouslySetInnerHTML={{ __html: page.svg }}
+            />
+          ))
+        : (
+            <article className="page">
+              {lines.map((line, index) => {
+                if (line.startsWith('=')) {
+                  const depth = line.match(/^=+/)?.[0].length ?? 1
+                  const text = line.replace(/^=+\s*/, '')
+                  const Heading = depth > 1 ? 'h2' : 'h1'
+                  return <Heading key={`${index}-${line}`}>{text}</Heading>
+                }
 
-          if (line.startsWith('- ')) {
-            return <p key={`${index}-${line}`}>• {line.slice(2)}</p>
-          }
+                if (line.startsWith('- ')) {
+                  return <p key={`${index}-${line}`}>• {line.slice(2)}</p>
+                }
 
-          return <p key={`${index}-${line}`}>{line}</p>
-        })}
-      </article>
+                return <p key={`${index}-${line}`}>{line}</p>
+              })}
+            </article>
+          )}
     </section>
   )
 }

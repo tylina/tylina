@@ -7,6 +7,7 @@ import {
   type SourceRange,
   type WorkspaceState
 } from '@tylina/document-intelligence'
+import type { RenderedSvgPage } from '../../shared/document-intelligence'
 
 export type Mode = 'document' | 'source' | 'split'
 export type CompileStatus = 'scaffold' | 'idle' | 'compiling' | 'success' | 'failed'
@@ -29,6 +30,7 @@ const scaffoldPages: RenderedPageMetadata[] = [
 export interface PreviewState {
   kind: PreviewKind
   lines: string[]
+  svgPages: RenderedSvgPage[]
   snapshot: RenderSnapshot
 }
 
@@ -93,6 +95,51 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
   }
 }
 
+export function applyRenderedSvgPages(
+  state: EditorState,
+  svgPages: RenderedSvgPage[]
+): EditorState {
+  const { workspace, snapshot } = recordSuccessfulRender(state.workspace, {
+    pages: svgPages.map((page) => ({
+      pageIndex: page.pageIndex,
+      pageSize: { ...page.pageSize },
+      pageOffset: { x: 0, y: 0 }
+    }))
+  })
+
+  return {
+    ...state,
+    workspace,
+    compileStatus: 'success',
+    preview: {
+      kind: 'typst',
+      lines: [],
+      svgPages: svgPages.map((page) => ({
+        pageIndex: page.pageIndex,
+        pageSize: { ...page.pageSize },
+        svg: page.svg
+      })),
+      snapshot
+    }
+  }
+}
+
+export function markEditorCompiling(state: EditorState): EditorState {
+  if (state.compileStatus === 'compiling') {
+    return state
+  }
+
+  return { ...state, compileStatus: 'compiling' }
+}
+
+export function markEditorCompileFailed(state: EditorState): EditorState {
+  if (state.compileStatus === 'failed') {
+    return state
+  }
+
+  return { ...state, compileStatus: 'failed' }
+}
+
 export function setEditorMode(state: EditorState, mode: Mode): EditorState {
   if (mode === state.mode) {
     return state
@@ -142,6 +189,7 @@ function createScaffoldPreview(
     preview: {
       kind: 'scaffold',
       lines: extractPreviewLines(source),
+      svgPages: [],
       snapshot
     }
   }

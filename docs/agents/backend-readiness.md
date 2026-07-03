@@ -19,7 +19,8 @@
 - `tylina-tinymist` 已有实验性 JSON CLI，可从 stdin 读取内存 workspace 和 query，输出 rendered positions 或 source range；它是 sidecar 边界验证，不是最终稳定协议。
 - `packages/document-intelligence/src/node/tinymist-sidecar-provider.ts` 已有实验性 Node-only adapter，可调用 Rust CLI 完成 source offset -> rendered positions 和 rendered hit -> source range；它没有从浏览器主入口导出。
 - Rust sidecar、TypeScript Node adapter 和 Desktop main/preload bridge 已支持 `compileToSvgPages`，可从内存 workspace 生成真实 SVG 页面和 page metadata。
-- Desktop main 已有实验性 document intelligence IPC service，preload 已暴露 `window.tylina.documentIntelligence` bridge；renderer 还没有用真实 SVG 页面替换 scaffold preview，也没有在真实预览点击里消费 source mapping。
+- Desktop main 已有实验性 document intelligence IPC service，preload 已暴露 `window.tylina.documentIntelligence` bridge；React renderer 已用真实 SVG pages 替换 scaffold preview。
+- 已通过 Electron remote debugging 截图验证最小真实 SVG 页面显示为 `previewKind: "typst"`、`compileStatus: "success"`，DOM 中存在真实 SVG。截图: `/tmp/tylina-render.png`。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -31,8 +32,6 @@
 
 当前仓库还没有:
 
-- 真实 Typst 编译。
-- React renderer 中的真实 Typst 渲染。
 - renderer 真实预览点击消费层中接入 Tinymist/Typst source mapping。
 - native sidecar。
 - 多文件 workspace。
@@ -79,8 +78,8 @@
 
 1. 定义 provider unavailable / stale render / compile failed 的 UI 状态。
 2. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
-3. 接真实 SVG pages 到 Electron renderer，替换 scaffold preview。
-4. 把已经验证的 Tinymist crates source mapping spike 继续接到 renderer 真实预览点击消费层，并继续评估常驻 sidecar 边界。
+3. 把已经验证的 Tinymist crates source mapping spike 继续接到 renderer 真实预览点击消费层，并继续评估常驻 sidecar 边界。
+4. 给真实 SVG render 接上 compile failed 轻量错误 UI 和上一版成功预览保持策略。
 5. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
 第 4 和第 5 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。

@@ -2,10 +2,13 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
+  applyRenderedSvgPages,
   createInitialEditorState,
   createRenderedEventDetail,
   createTestModeSnapshot,
   emitRenderedEvent,
+  markEditorCompileFailed,
+  markEditorCompiling,
   updateEditorSource
 } from './editor-state'
 
@@ -48,6 +51,50 @@ describe('desktop editor state', () => {
       renderGeneration: 2,
       sourceRevision: 1
     })
+  })
+
+  test('applies real SVG pages as a Typst preview render', () => {
+    const state = createInitialEditorState()
+    const nextState = applyRenderedSvgPages(state, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    expect(nextState.compileStatus).toBe('success')
+    expect(nextState.preview.kind).toBe('typst')
+    expect(nextState.preview.svgPages).toHaveLength(1)
+    expect(createTestModeSnapshot(nextState)).toMatchObject({
+      previewKind: 'typst',
+      renderGeneration: 2,
+      sourceRevision: 0,
+      pageMetadata: [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 }
+        }
+      ]
+    })
+  })
+
+  test('marks async Typst compile lifecycle without discarding the current preview', () => {
+    const state = applyRenderedSvgPages(createInitialEditorState(), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const compiling = markEditorCompiling(state)
+    const failed = markEditorCompileFailed(compiling)
+
+    expect(compiling.compileStatus).toBe('compiling')
+    expect(compiling.preview).toBe(state.preview)
+    expect(failed.compileStatus).toBe('failed')
+    expect(failed.preview).toBe(state.preview)
   })
 
   test('rendered event detail exposes stable test-mode state without source text', () => {

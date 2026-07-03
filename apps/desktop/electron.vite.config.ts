@@ -4,14 +4,13 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()]
+    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })]
   },
   preload: {
-    plugins: [externalizeDepsPlugin()]
+    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })]
   },
   renderer: {
     root: resolve('src/renderer'),
     plugins: [react()]
   }
 })
-
