@@ -27,9 +27,9 @@ export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
 
 export const initialSource = `= Tylina
 
-This is the desktop-first scaffold.
+English Typst preview sample.
 
-The next implementation step is a Tinymist-backed sidecar provider for real Typst compile, preview, diagnostics, and click-to-source.
+中文预览样例，用来验证中英文混排。
 `
 
 const scaffoldPages: RenderedPageMetadata[] = [

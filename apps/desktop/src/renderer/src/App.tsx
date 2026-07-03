@@ -61,6 +61,7 @@ const modeIcon: Record<Mode, string> = {
 export function App(): JSX.Element {
   const [editorState, setEditorState] = useState<EditorState>(() => createInitialEditorState())
   const documentIntelligence = window.tylina?.documentIntelligence
+  const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
     mainFilePath: editorState.workspace.mainFilePath,
@@ -222,6 +223,7 @@ export function App(): JSX.Element {
       data-testid="tylina-root"
       data-preview-kind={editorState.preview.kind}
       data-compile-status={editorState.compileStatus}
+      data-provider-status={isProviderUnavailable ? 'unavailable' : 'available'}
       data-rendered-event={TYLINA_RENDERED_EVENT}
     >
       <button
@@ -242,6 +244,18 @@ export function App(): JSX.Element {
         <div className="compileNotice" data-testid="compile-notice" role="status">
           <strong>Compile failed</strong>
           <span>{editorState.compileError}</span>
+        </div>
+      ) : null}
+
+      {isProviderUnavailable ? (
+        <div
+          className="providerNotice"
+          data-testid="provider-notice"
+          role="status"
+          aria-label="Typst engine unavailable. Real preview and source mapping are disabled."
+        >
+          <strong>Typst engine unavailable.</strong>
+          <span>Real preview and source mapping are disabled.</span>
         </div>
       ) : null}
 

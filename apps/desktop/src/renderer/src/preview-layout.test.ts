@@ -78,4 +78,24 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onCopy')
     expect(appSource).toContain('onCut')
   })
+
+  test('surfaces provider unavailable without enabling fake document intelligence', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('data-provider-status')
+    expect(appSource).toContain('isProviderUnavailable')
+    expect(appSource).toContain('data-testid="provider-notice"')
+    expect(appSource).toContain(
+      'aria-label="Typst engine unavailable. Real preview and source mapping are disabled."'
+    )
+    expect(appSource).toContain('Typst engine unavailable.')
+    expect(appSource).toContain('!documentIntelligence')
+    expect(appSource).toContain('onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}')
+    expect(appSource).toContain(
+      "const canHandleDocumentKeys = editorState.mode === 'document' && Boolean(documentIntelligence)"
+    )
+    expect(styles).toContain('.providerNotice')
+    expect(styles).toContain('.providerNotice span')
+  })
 })

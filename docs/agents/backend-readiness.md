@@ -53,13 +53,14 @@
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 shape click 粗 range: 点击 `#rect(width: 40pt, height: 20pt)` 渲染出的矩形后，Document preview 显示覆盖矩形的 selection box，Source mode 同步选中 `rect(width: 40pt, height: 20pt)`，同页中文英文文本正常渲染。截图: `/tmp/tylina-shape-click-source-range.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
+- provider unavailable 已有用户可见轻量状态: 无 preload/provider 时 root 标记为 `unavailable`，显示底部 notice，不启用 Document 点击/键盘编辑；provider 可用时 root 标记为 `available` 且不显示 notice。默认 Typst fixture 覆盖中文和英文。截图: `/tmp/tylina-provider-unavailable.png`、`/tmp/tylina-provider-available.png`。
 - 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
 - 真实 Typst SVG preview 已去掉外层上/左右边距和居中缩窄；页面贴预览容器左上显示，只有相邻页面之间使用 8px `#fafafa` 分隔条。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
 - 真实 Typst SVG preview 的 page/SVG 宽度按当前 preview pane 的剩余可用宽度铺满；click 坐标按实际 DOM rect 反算回 Typst page-space。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
-- provider unavailable fallback 测试，provider 缺失时不伪造 source range。
+- provider unavailable fallback 和 renderer 状态测试，provider 缺失时不伪造 source range。
 - Desktop renderer 的 scaffold editor state，明确 `previewKind: "scaffold"` 和 `compileStatus: "scaffold"`。
 - `tylina:rendered` scaffold 事件和 test-mode snapshot，暴露 active mode、compile status、render generation、source revision、main file、selected source range 和 page metadata。
 - 最小 source patch history，覆盖 source patch transaction、undo、redo 和 source revision 单调递增。
@@ -113,11 +114,10 @@
 
 按优先级:
 
-1. 补 provider unavailable 的用户可见轻量状态，不能伪造 source range。
-2. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape fixture 已完成，下一步应覆盖 figure、math block、package 输出或跨元素 range。
-3. 补 Source/Split 滚动同步和更完整的源码编辑体验。
-4. 在当前最小 Document mode 输入切片和第一版 draft/committed source 上继续补真实平台 IME/composition 全路径、source lens/Source/Split 草稿边界、selection/scroll 和错误恢复。
-5. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
+1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape fixture 已完成，下一步应覆盖 figure、math block、package 输出或跨元素 range。
+2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
+3. 在当前最小 Document mode 输入切片和第一版 draft/committed source 上继续补真实平台 IME/composition 全路径、source lens/Source/Split 草稿边界、selection/scroll 和错误恢复。
+4. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
 
 第 2 和第 4 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 

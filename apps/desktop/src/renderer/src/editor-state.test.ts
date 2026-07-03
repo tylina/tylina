@@ -30,6 +30,7 @@ import {
   createSelectedSourceText,
   createTestModeSnapshot,
   emitRenderedEvent,
+  initialSource,
   markEditorCompileFailed,
   markEditorCompiling,
   setEditorMode,
@@ -63,6 +64,13 @@ describe('desktop editor state', () => {
         }
       ]
     })
+  })
+
+  test('keeps the default Typst fixture bilingual for Chinese and English render checks', () => {
+    expect(initialSource).toContain('Tylina')
+    expect(initialSource).toContain('Typst')
+    expect(initialSource).toContain('中文')
+    expect(initialSource).toContain('English')
   })
 
   test('source edits advance source revision and scaffold render generation', () => {

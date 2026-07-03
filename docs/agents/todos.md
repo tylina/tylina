@@ -64,6 +64,7 @@
 - [x] 接入第一版非折叠 source range overlay: Source/Split 中的源码选区会写回 selected source range，并用 Tinymist source offset -> rendered positions 生成 Document preview 选择框；普通 Document 点击 collapsed range 仍显示 caret，不会留下假 selection。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
 - [x] 接入第一版 Document selected source copy/cut: copy 只从当前 main-file selected source range 写入 `text/plain`，不读 SVG/DOM 文本；cut 通过 pending draft 删除 range，真实编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
 - [x] 修正真实 shape click 的粗 range 映射: 点击 `#rect(...)` 渲染出的矩形会返回 `rect(width: 40pt, height: 20pt)` 的非折叠 source range，并用 shape bbox 的左右边界生成 Document selection overlay；不是把非文本元素坍缩成空 caret。截图: `/tmp/tylina-shape-click-source-range.png`。
+- [x] 接入 provider unavailable 的用户可见轻量状态: 没有 preload/provider 时 root 标记为 `unavailable`，显示底部轻量 notice，不启用 Document 点击/键盘编辑；provider 可用时不显示 notice。默认 Typst fixture 覆盖中文和英文。截图: `/tmp/tylina-provider-unavailable.png`、`/tmp/tylina-provider-available.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -103,7 +104,7 @@
 - [x] 添加 `pnpm test` 或等价命令。
 - [x] 定义 rendered hit 类型。
 - [x] 定义 source range 类型，只能由 provider 返回。
-- [ ] 定义 provider unavailable 的轻量 UI 状态。
+- [x] 定义 provider unavailable 的轻量 UI 状态。
 - [x] 定义 stale render 防护状态。
 - [x] 定义 compile failed 的轻量 UI 状态。
 - [x] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
@@ -115,7 +116,7 @@
 - [x] 添加 stale render 测试。
 - [x] 添加测试，防止 SVG visible text 路径回归。
 - [x] 当前 preview 文案或代码命名要明确是 scaffold，不是真实 Typst preview。
-- [ ] `backend-readiness.md` 更新 Phase 1 完成后当前仓库真实具备的能力。
+- [x] `backend-readiness.md` 更新 Phase 1 完成后当前仓库真实具备的能力。
 - [ ] 运行 `pnpm typecheck`、`pnpm build`、测试命令。
 
 ## Phase 2: 真实 Typst 编译和渲染
@@ -158,7 +159,7 @@
 - [x] 标题 click-to-source 成功。
 - [x] 普通段落 click-to-source 最小 fixture 成功。
 - [x] inline math click-to-source 成功。
-- [ ] provider 不可用时不伪造 range。
+- [x] provider 不可用时不伪造 range。
 - [x] render generation 与 source revision 不一致时不映射。
 - [ ] 文档记录 provider 的真实限制和下一步，不把猜测写成结论。
 
