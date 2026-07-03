@@ -37,6 +37,7 @@
 - [x] 给 `packages/document-intelligence` 添加 Node-only Tinymist sidecar adapter 测试和最小实现。
 - [x] 让 Rust sidecar 和 TS/Electron bridge 支持 `compileToSvgPages`，返回真实 SVG 页面和 page metadata。
 - [x] React renderer 使用 sidecar 返回的真实 SVG pages 替换 scaffold preview。
+- [x] 真实 SVG preview 点击通过 Tinymist sidecar 写入 selected source range。
 - [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -124,7 +125,7 @@
 - [x] 将 sidecar provider 接入 Electron main IPC 和 preload bridge。
 - [x] sidecar/provider/bridge 支持 compile -> SVG pages，作为真实 renderer 接线前置。
 - [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
-- [ ] 把 sidecar provider 接到 renderer 真实预览点击消费层。
+- [x] 把 sidecar provider 接到 renderer 真实预览点击消费层。
 - [ ] 标题 click-to-source 成功。
 - [x] 普通段落 click-to-source 最小 fixture 成功。
 - [ ] inline math click-to-source 成功或给出合理 fallback。
@@ -135,6 +136,7 @@
 ## Phase 4: Click-to-source 和 caret
 
 - [ ] Document mode 点击标题后显示 caret 或 selected source range。
+- [x] Document mode 点击普通段落后记录真实 selected source range。
 - [ ] Document mode 点击普通段落后显示可靠 caret。
 - [ ] Document mode 点击数学公式后定位 source 或显示合理 fallback。
 - [ ] caret 位置来自 provider 的真实结果，不来自 SVG 文本。

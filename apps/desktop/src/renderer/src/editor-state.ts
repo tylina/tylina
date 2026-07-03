@@ -1,8 +1,11 @@
 import {
+  createRenderedHitForSnapshot,
   createWorkspaceState,
   recordSuccessfulRender,
   updateWorkspaceFile,
+  type PagePoint,
   type RenderSnapshot,
+  type RenderedHit,
   type RenderedPageMetadata,
   type SourceRange,
   type WorkspaceState
@@ -52,6 +55,13 @@ export interface TestModeSnapshot {
   selectedSourceRange: SourceRange | null
   mainFilePath: string
   pageMetadata: RenderedPageMetadata[]
+}
+
+export interface PageRect {
+  left: number
+  top: number
+  width: number
+  height: number
 }
 
 export function createInitialEditorState(source = initialSource): EditorState {
@@ -122,6 +132,45 @@ export function applyRenderedSvgPages(
       snapshot
     }
   }
+}
+
+export function createRenderedHitForPagePoint(
+  state: EditorState,
+  hit: {
+    pageIndex: number
+    pagePoint: PagePoint
+  }
+): RenderedHit {
+  return createRenderedHitForSnapshot(state.preview.snapshot, hit)
+}
+
+export function createPagePointFromClientPoint({
+  clientPoint,
+  pageRect,
+  pageSize
+}: {
+  clientPoint: PagePoint
+  pageRect: PageRect
+  pageSize: {
+    width: number
+    height: number
+  }
+}): PagePoint {
+  return {
+    x: ((clientPoint.x - pageRect.left) / pageRect.width) * pageSize.width,
+    y: ((clientPoint.y - pageRect.top) / pageRect.height) * pageSize.height
+  }
+}
+
+export function applySelectedSourceRange(
+  state: EditorState,
+  selectedSourceRange: SourceRange | null
+): EditorState {
+  if (state.selectedSourceRange === selectedSourceRange) {
+    return state
+  }
+
+  return { ...state, selectedSourceRange }
 }
 
 export function markEditorCompiling(state: EditorState): EditorState {

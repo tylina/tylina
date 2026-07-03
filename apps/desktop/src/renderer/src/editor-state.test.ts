@@ -3,6 +3,9 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   TYLINA_RENDERED_EVENT,
   applyRenderedSvgPages,
+  applySelectedSourceRange,
+  createPagePointFromClientPoint,
+  createRenderedHitForPagePoint,
   createInitialEditorState,
   createRenderedEventDetail,
   createTestModeSnapshot,
@@ -78,6 +81,60 @@ describe('desktop editor state', () => {
         }
       ]
     })
+  })
+
+  test('creates rendered hits from page-space points without visible text', () => {
+    const state = applyRenderedSvgPages(createInitialEditorState(), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    const hit = createRenderedHitForPagePoint(state, {
+      pageIndex: 0,
+      pagePoint: { x: 120, y: 160 }
+    })
+
+    expect(hit).toEqual({
+      pageIndex: 0,
+      pagePoint: { x: 120, y: 160 },
+      pageSize: { width: 595, height: 842 },
+      pageOffset: { x: 0, y: 0 },
+      renderGeneration: 2,
+      sourceRevision: 0
+    })
+    expect(JSON.stringify(hit)).not.toContain('text')
+    expect(JSON.stringify(hit)).not.toContain('svg')
+  })
+
+  test('maps client coordinates on a scaled SVG page back to Typst page coordinates', () => {
+    expect(
+      createPagePointFromClientPoint({
+        clientPoint: { x: 248.75, y: 310.5 },
+        pageRect: {
+          left: 100,
+          top: 200,
+          width: 297.5,
+          height: 421
+        },
+        pageSize: { width: 595, height: 842 }
+      })
+    ).toEqual({ x: 297.5, y: 221 })
+  })
+
+  test('records the provider source range as the selected range', () => {
+    const state = createInitialEditorState()
+    const range = {
+      filePath: '/untitled/main.typ',
+      start: { path: '/untitled/main.typ', line: 0, column: 0, offset: 0 },
+      end: { path: '/untitled/main.typ', line: 0, column: 6, offset: 6 }
+    }
+    const nextState = applySelectedSourceRange(state, range)
+
+    expect(nextState.selectedSourceRange).toEqual(range)
+    expect(createTestModeSnapshot(nextState).selectedSourceRange).toEqual(range)
   })
 
   test('marks async Typst compile lifecycle without discarding the current preview', () => {

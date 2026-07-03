@@ -86,7 +86,7 @@ Tinymist preview 的点击跳源码不是靠 SVG 文本匹配，而是:
 
 因此当前主线应该优先参考 Tinymist/Typst 的真实 source mapping 能力。WASM/Tyraria 证明纯 Web 有希望，但目前不作为 MVP 主线。旧 typst.ts Web 原型证明了 browser compile/render 可行，也证明了 SVG visible text mapping 路线不可靠。
 
-当前独立仓库已经完成第一条最小验证: 通过本地 Tinymist crates 编译内存 Typst 文档，并用真实 Typst frame/glyph span 打通 source offset -> page point -> source range。现在还有实验性 Rust JSON CLI、TypeScript Node-only adapter 和 Electron main/preload bridge，可输出真实 SVG pages，并且 React renderer 已显示最小真实 SVG 页面。下一步不是接入 Tinymist preview UI，而是把 source mapping 接到真实预览点击消费层和 Document mode 的 caret、selection、source lens。
+当前独立仓库已经完成第一条最小验证: 通过本地 Tinymist crates 编译内存 Typst 文档，并用真实 Typst frame/glyph span 打通 source offset -> page point -> source range。现在还有实验性 Rust JSON CLI、TypeScript Node-only adapter 和 Electron main/preload bridge，可输出真实 SVG pages，并且 React renderer 已显示最小真实 SVG 页面。普通段落点击已经能通过 Tinymist sidecar 写入 selected source range。下一步不是接入 Tinymist preview UI，而是在真实 SVG preview 上显示 caret/selection，并继续接 Source/Split 同步和 source lens。
 
 ## 用户体验原则
 

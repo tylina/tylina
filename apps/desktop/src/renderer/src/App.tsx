@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 
+import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/document-intelligence'
+
 import {
   TYLINA_RENDERED_EVENT,
   applyRenderedSvgPages,
+  applySelectedSourceRange,
+  createPagePointFromClientPoint,
   createInitialEditorState,
   createRenderedEventDetail,
+  createRenderedHitForPagePoint,
   emitRenderedEvent,
   markEditorCompileFailed,
   markEditorCompiling,
@@ -29,13 +34,13 @@ const modeIcon: Record<Mode, string> = {
 
 export function App(): JSX.Element {
   const [editorState, setEditorState] = useState<EditorState>(() => createInitialEditorState())
+  const documentIntelligence = window.tylina?.documentIntelligence
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
 
   useEffect(() => {
-    const documentIntelligence = window.tylina?.documentIntelligence
     if (!documentIntelligence) {
       return
     }
@@ -121,6 +126,7 @@ export function App(): JSX.Element {
             lines={editorState.preview.lines}
             svgPages={editorState.preview.svgPages}
             previewKind={editorState.preview.kind}
+            onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           />
         </div>
       ) : (
@@ -128,10 +134,61 @@ export function App(): JSX.Element {
           lines={editorState.preview.lines}
           svgPages={editorState.preview.svgPages}
           previewKind={editorState.preview.kind}
+          onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
         />
       )}
     </main>
   )
+
+  function handlePreviewPagePoint({
+    pageIndex,
+    pagePoint
+  }: {
+    pageIndex: number
+    pagePoint: { x: number; y: number }
+  }): void {
+    if (!documentIntelligence) {
+      return
+    }
+
+    const sourceState = editorState
+    const hit = createRenderedHitForPagePoint(sourceState, { pageIndex, pagePoint })
+
+    void resolveHitWithProvider({
+      provider: {
+        resolveSourceRangeForHit(providerHit) {
+          return documentIntelligence.resolveSourceRangeForHit({
+            workspace: sourceState.workspace,
+            hit: providerHit
+          })
+        }
+      },
+      hit,
+      currentRenderGeneration: sourceState.workspace.renderGeneration,
+      currentSourceRevision: sourceState.workspace.sourceRevision
+    })
+      .then((resolution) => {
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== hit.renderGeneration ||
+            currentState.workspace.sourceRevision !== hit.sourceRevision
+          ) {
+            return currentState
+          }
+
+          if (resolution.status === 'resolved') {
+            return applySelectedSourceRange(currentState, resolution.range)
+          }
+
+          if (resolution.status === 'no-hit') {
+            return applySelectedSourceRange(currentState, null)
+          }
+
+          return currentState
+        })
+      })
+      .catch(() => undefined)
+  }
 }
 
 function SourcePane({
@@ -154,11 +211,13 @@ function SourcePane({
 function PreviewPane({
   lines,
   svgPages,
-  previewKind
+  previewKind,
+  onPagePoint
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
   previewKind: 'scaffold' | 'typst'
+  onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
 }): JSX.Element {
   return (
     <section
@@ -174,6 +233,21 @@ function PreviewPane({
               data-page-index={page.pageIndex}
               key={page.pageIndex}
               style={{ width: page.pageSize.width }}
+              onPointerDown={(event) => {
+                if (event.button !== 0 || !onPagePoint) {
+                  return
+                }
+
+                const rect = event.currentTarget.getBoundingClientRect()
+                onPagePoint({
+                  pageIndex: page.pageIndex,
+                  pagePoint: createPagePointFromClientPoint({
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    pageRect: rect,
+                    pageSize: page.pageSize
+                  })
+                })
+              }}
               dangerouslySetInnerHTML={{ __html: page.svg }}
             />
           ))

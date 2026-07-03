@@ -21,6 +21,7 @@
 - Rust sidecar、TypeScript Node adapter 和 Desktop main/preload bridge 已支持 `compileToSvgPages`，可从内存 workspace 生成真实 SVG 页面和 page metadata。
 - Desktop main 已有实验性 document intelligence IPC service，preload 已暴露 `window.tylina.documentIntelligence` bridge；React renderer 已用真实 SVG pages 替换 scaffold preview。
 - 已通过 Electron remote debugging 截图验证最小真实 SVG 页面显示为 `previewKind: "typst"`、`compileStatus: "success"`，DOM 中存在真实 SVG。截图: `/tmp/tylina-render.png`。
+- 真实 SVG preview 的普通段落点击已通过 sidecar source mapping 写入 `selectedSourceRange`，验证路径是不读取 SVG 文本: source offset -> rendered page point -> DOM click -> rendered hit -> source range。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -32,7 +33,7 @@
 
 当前仓库还没有:
 
-- renderer 真实预览点击消费层中接入 Tinymist/Typst source mapping。
+- 可见 caret/selection overlay。
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。
@@ -78,7 +79,7 @@
 
 1. 定义 provider unavailable / stale render / compile failed 的 UI 状态。
 2. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
-3. 把已经验证的 Tinymist crates source mapping spike 继续接到 renderer 真实预览点击消费层，并继续评估常驻 sidecar 边界。
+3. 在真实 SVG preview 上显示 selected source range 或 caret，不伪造比 provider 更细的结果。
 4. 给真实 SVG render 接上 compile failed 轻量错误 UI 和上一版成功预览保持策略。
 5. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
