@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import type { JSX, KeyboardEvent } from 'react'
+import type { ClipboardEvent as ReactClipboardEvent, JSX, KeyboardEvent } from 'react'
 
 import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/document-intelligence'
 
 import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
+  applyDocumentDelete,
+  applyDocumentPaste,
   applyDocumentTextInput,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
@@ -216,6 +218,7 @@ export function App(): JSX.Element {
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           onKeyDown={canEditDocument ? handleDocumentKeyDown : undefined}
+          onPaste={canEditDocument ? handleDocumentPaste : undefined}
         />
       )}
     </main>
@@ -239,6 +242,12 @@ export function App(): JSX.Element {
       return
     }
 
+    if (event.key === 'Delete') {
+      event.preventDefault()
+      setEditorState((currentState) => applyDocumentDelete(currentState))
+      return
+    }
+
     if (event.key === 'Enter') {
       event.preventDefault()
       setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
@@ -249,6 +258,20 @@ export function App(): JSX.Element {
       event.preventDefault()
       setEditorState((currentState) => applyDocumentTextInput(currentState, event.key))
     }
+  }
+
+  function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
+    if (!sourceSelection) {
+      return
+    }
+
+    const text = event.clipboardData.getData('text/plain')
+    if (!text) {
+      return
+    }
+
+    event.preventDefault()
+    setEditorState((currentState) => applyDocumentPaste(currentState, text))
   }
 
   function handlePreviewPagePoint({
@@ -370,7 +393,8 @@ function PreviewPane({
   selectedRenderedPositions,
   previewKind,
   onPagePoint,
-  onKeyDown
+  onKeyDown,
+  onPaste
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
@@ -378,6 +402,7 @@ function PreviewPane({
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
+  onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
 }): JSX.Element {
   return (
     <section
@@ -386,6 +411,7 @@ function PreviewPane({
       data-testid="document-preview"
       data-preview-kind={previewKind}
       onKeyDown={onKeyDown}
+      onPaste={onPaste}
       onPointerDown={(event) => {
         event.currentTarget.focus()
       }}

@@ -171,6 +171,34 @@ export function applyDocumentBackspace(state: EditorState): EditorState {
   })
 }
 
+export function applyDocumentDelete(state: EditorState): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return state
+  }
+
+  if (selection.start !== selection.end) {
+    return applyDocumentSourceReplacement(state, '', selection)
+  }
+
+  if (selection.end === state.source.length) {
+    return state
+  }
+
+  return applyDocumentSourceReplacement(state, '', {
+    start: selection.start,
+    end: nextSourceOffset(state.source, selection.end)
+  })
+}
+
+export function applyDocumentPaste(state: EditorState, text: string): EditorState {
+  if (!text) {
+    return state
+  }
+
+  return applyDocumentSourceReplacement(state, text)
+}
+
 export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
@@ -550,4 +578,9 @@ function countLineBreaks(text: string): number {
 function previousSourceOffset(source: string, offset: number): number {
   const previous = Array.from(source.slice(0, offset)).at(-1)
   return previous ? offset - previous.length : offset
+}
+
+function nextSourceOffset(source: string, offset: number): number {
+  const next = Array.from(source.slice(offset)).at(0)
+  return next ? offset + next.length : offset
 }

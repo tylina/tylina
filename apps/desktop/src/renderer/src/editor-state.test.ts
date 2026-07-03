@@ -3,6 +3,8 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
+  applyDocumentDelete,
+  applyDocumentPaste,
   applyDocumentTextInput,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
@@ -436,11 +438,138 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('delete removes the next English source character from document mode', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentDelete(selected)
+
+    expect(nextState.source).toBe('Hello orld.\n')
+    expect(nextState.selectedSourceRange).toEqual(createSourceRangeForOffsets(nextState, offset))
+  })
+
+  test('delete removes one next Chinese source character instead of byte slices', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentDelete(selected)
+
+    expect(nextState.source).toBe('中文标。\n')
+    expect(nextState.selectedSourceRange).toEqual(createSourceRangeForOffsets(nextState, offset))
+  })
+
+  test('delete removes a selected source range and collapses the document caret', () => {
+    const source = 'Delete selected text.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Delete selected text.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('selected ')
+    const end = start + 'selected '.length
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, start, end)
+    )
+
+    const nextState = applyDocumentDelete(selected)
+
+    expect(nextState.source).toBe('Delete text.\n')
+    expect(nextState.selectedSourceRange).toEqual(createSourceRangeForOffsets(nextState, start))
+  })
+
+  test('paste inserts English and Chinese text through the current document source caret', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world. 中文继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentPaste(selected, 'pasted 中文 ')
+    const nextSource = 'Hello pasted 中文 world.\n中文继续。\n'
+    const caretOffset = offset + 'pasted 中文 '.length
+
+    expect(nextState.source).toBe(nextSource)
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, caretOffset)
+    )
+    expect(nextState.selectedSourceRange?.start).toMatchObject({
+      line: 0,
+      column: caretOffset,
+      offset: caretOffset
+    })
+  })
+
+  test('paste replaces a selected source range and preserves newlines in source', () => {
+    const source = 'Before middle after.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Before middle after.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('middle')
+    const end = start + 'middle'.length
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, start, end)
+    )
+
+    const nextState = applyDocumentPaste(selected, '粘贴\ntext')
+    const nextSource = 'Before 粘贴\ntext after.\n'
+    const caretOffset = start + '粘贴\ntext'.length
+
+    expect(nextState.source).toBe(nextSource)
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, caretOffset)
+    )
+    expect(nextState.selectedSourceRange?.start).toMatchObject({
+      line: 1,
+      column: 'text'.length,
+      offset: caretOffset
+    })
+  })
+
   test('does not document-edit without a valid main-file source range', () => {
     const state = createInitialEditorState('Text.\n')
 
     expect(applyDocumentTextInput(state, 'x')).toBe(state)
     expect(applyDocumentBackspace(state)).toBe(state)
+    expect(applyDocumentDelete(state)).toBe(state)
+    expect(applyDocumentPaste(state, 'x')).toBe(state)
   })
 
   test('does not document-edit while Source mode owns keyboard input', () => {
@@ -455,6 +584,8 @@ describe('desktop editor state', () => {
 
     expect(applyDocumentTextInput(state, 'x')).toBe(state)
     expect(applyDocumentBackspace(state)).toBe(state)
+    expect(applyDocumentDelete(state)).toBe(state)
+    expect(applyDocumentPaste(state, 'x')).toBe(state)
   })
 
   test('maps Typst page coordinates to overlay percentages', () => {
