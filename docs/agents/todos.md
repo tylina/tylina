@@ -63,6 +63,7 @@
 - [x] 用真实 Electron/CDP 验证中英文混合 draft: `$` 编译失败不会推进 source revision，旧 preview 仍可 click-to-source；中文+英文 composition commit 编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。
 - [x] 接入第一版非折叠 source range overlay: Source/Split 中的源码选区会写回 selected source range，并用 Tinymist source offset -> rendered positions 生成 Document preview 选择框；普通 Document 点击 collapsed range 仍显示 caret，不会留下假 selection。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
 - [x] 接入第一版 Document selected source copy/cut: copy 只从当前 main-file selected source range 写入 `text/plain`，不读 SVG/DOM 文本；cut 通过 pending draft 删除 range，真实编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
+- [x] 修正真实 shape click 的粗 range 映射: 点击 `#rect(...)` 渲染出的矩形会返回 `rect(width: 40pt, height: 20pt)` 的非折叠 source range，并用 shape bbox 的左右边界生成 Document selection overlay；不是把非文本元素坍缩成空 caret。截图: `/tmp/tylina-shape-click-source-range.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -170,7 +171,8 @@
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [x] caret 会闪烁，且高度来自 provider 返回的当前位置 text size，不写死 CSS 高度。
 - [x] 非折叠 source range 会显示 provider-backed selection overlay，不虚构成细 caret；第一版已用 Source/Split 源码选区和 Tinymist start/end rendered positions 验证。
-- [ ] 继续补真实 preview click 中 provider 直接返回粗 range 的 fixture，确认同一条 overlay 路径也覆盖非文本/复杂结构命中。
+- [x] 真实 preview click 中 provider 直接返回粗 range 的第一版 fixture: 点击 rendered `#rect(...)` shape 会选中对应函数调用 source range，并用同一条 overlay 路径覆盖非文本元素。
+- [ ] 继续补更复杂结构的粗 range fixture，例如 figure、math block、package 输出和跨元素 source range。
 - [x] Source mode 能同步定位当前 source range。
 - [x] Split mode 能同步定位当前 source range。
 - [x] Split mode 默认左源码、右预览。
@@ -209,6 +211,7 @@
 - [x] 真实渲染测试覆盖第一版 Document draft/committed source: 编译失败不污染 committed workspace/history/source revision，旧 preview click-to-source 仍按 committed source 工作；中文+英文混合 composition 成功后 promote 并 remap caret。
 - [x] 真实渲染测试覆盖 Source/Split 源码选区同步到 Document preview selection overlay，并确认普通 Document 点击会清除 selection overlay、恢复 provider-backed caret。
 - [x] 真实渲染测试覆盖 Document selected source copy/cut: 中英文混排选区写入 `text/plain`，cut 后删除当前 source range、真实重编译成功并 remap caret。
+- [x] 真实渲染测试覆盖 rendered shape click -> source range -> Document selection overlay: 点击矩形后 selection box 覆盖 shape，Source mode 同步选中 `rect(width: 40pt, height: 20pt)`，同页中文英文文本正常渲染。
 - [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、source lens draft、Source/Split 草稿边界和更完整错误恢复。
 
 ## Phase 6: 选区和 source lens

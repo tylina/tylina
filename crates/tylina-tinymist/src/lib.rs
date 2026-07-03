@@ -21,8 +21,9 @@ use tinymist_world::{
 };
 use typst::{
     World,
-    layout::{Abs, Frame, FrameItem, Point},
+    layout::{Abs, Frame, FrameItem, Point, Size},
     syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind},
+    visualize::Geometry,
 };
 use typst_svg::SvgOptions;
 
@@ -143,6 +144,9 @@ pub struct CompiledMappingSnapshot {
 struct SpanResolution {
     file_path: String,
     point_offset: usize,
+    element_start_offset: usize,
+    element_end_offset: usize,
+    is_text_like: bool,
 }
 
 impl TinymistSourceMapper {
@@ -338,6 +342,17 @@ impl CompiledMappingSnapshot {
 
         let mut start_offset = start.point_offset;
         let mut end_offset = end.point_offset;
+        if start_offset == end_offset
+            && !start.is_text_like
+            && !end.is_text_like
+            && start.element_start_offset == end.element_start_offset
+            && start.element_end_offset == end.element_end_offset
+            && start.element_start_offset < start.element_end_offset
+        {
+            start_offset = start.element_start_offset;
+            end_offset = start.element_end_offset;
+        }
+
         if start_offset > end_offset {
             std::mem::swap(&mut start_offset, &mut end_offset);
         }
@@ -391,6 +406,7 @@ impl CompiledMappingSnapshot {
             .find(span)
             .ok_or_else(|| SourceMappingError::new("span is not present in its source"))?;
         let range = node.range();
+        let is_text_like = matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
         let point_offset = if span_offset.offset <= range.len() {
             range.start + span_offset.offset
         } else {
@@ -401,6 +417,9 @@ impl CompiledMappingSnapshot {
         Ok(SpanResolution {
             file_path,
             point_offset,
+            element_start_offset: range.start,
+            element_end_offset: range.end,
+            is_text_like,
         })
     }
 }
@@ -466,7 +485,7 @@ fn rendered_caret_positions_for_source_offset(
         .filter(is_jumpable_text)
         .or_else(|| root.leaf_at(cursor, Side::After).filter(is_jumpable_text))
     else {
-        return Vec::new();
+        return rendered_element_positions_for_source_offset(document, source, cursor);
     };
 
     let span = node.span();
@@ -520,7 +539,124 @@ fn rendered_caret_positions_for_source_offset(
         });
     }
 
+    if positions.is_empty() {
+        return rendered_element_positions_for_source_offset(document, source, cursor);
+    }
+
     positions
+}
+
+fn rendered_element_positions_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> Vec<PagePoint> {
+    let TypstDocument::Paged(paged_doc) = document else {
+        return Vec::new();
+    };
+
+    let mut positions = Vec::new();
+    for (page_index, page) in paged_doc.pages().iter().enumerate() {
+        if let Some((x, y, height)) = find_element_position_in_frame(
+            &page.frame,
+            source.id(),
+            source,
+            cursor,
+            Point::new(Abs::zero(), Abs::zero()),
+        ) {
+            positions.push(PagePoint {
+                page_index,
+                x,
+                y,
+                height,
+            });
+        }
+    }
+
+    positions
+}
+
+fn find_element_position_in_frame(
+    frame: &Frame,
+    source_id: FileId,
+    source: &Source,
+    source_offset: usize,
+    origin: Point,
+) -> Option<(f64, f64, f64)> {
+    for &(pos, ref item) in frame.items() {
+        let item_origin = origin + pos;
+        match item {
+            FrameItem::Group(group) => {
+                if let Some(point) = find_element_position_in_frame(
+                    &group.frame,
+                    source_id,
+                    source,
+                    source_offset,
+                    item_origin,
+                ) {
+                    return Some(point);
+                }
+            }
+            FrameItem::Shape(shape, span) => {
+                let Geometry::Rect(size) = shape.geometry else {
+                    continue;
+                };
+                if let Some(point) = element_point_for_source_offset(
+                    *span,
+                    size,
+                    item_origin,
+                    source_id,
+                    source,
+                    source_offset,
+                ) {
+                    return Some(point);
+                }
+            }
+            FrameItem::Image(_, size, span) => {
+                if let Some(point) = element_point_for_source_offset(
+                    *span,
+                    *size,
+                    item_origin,
+                    source_id,
+                    source,
+                    source_offset,
+                ) {
+                    return Some(point);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
+fn element_point_for_source_offset(
+    span: Span,
+    size: Size,
+    origin: Point,
+    source_id: FileId,
+    source: &Source,
+    source_offset: usize,
+) -> Option<(f64, f64, f64)> {
+    if span.id() != Some(source_id) {
+        return None;
+    }
+
+    let node = source.find(span)?;
+    let range = node.range();
+    if source_offset < range.start || source_offset > range.end {
+        return None;
+    }
+
+    let ratio = if range.end > range.start {
+        (source_offset - range.start) as f64 / (range.end - range.start) as f64
+    } else {
+        0.0
+    };
+    let point = Point::new(origin.x + size.x * ratio, origin.y + size.y);
+
+    Some((point.x.to_pt(), point.y.to_pt(), size.y.to_pt()))
 }
 
 fn find_caret_in_frame(

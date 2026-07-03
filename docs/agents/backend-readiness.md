@@ -49,6 +49,8 @@
 - Source/Split textarea selection 现在会写回 selected source range；非折叠 source range 不再被 Document mode 虚构为单点 caret，而是用 Tinymist `renderedPositionsForSourceOffset` 分别解析 start/end，并在真实 SVG preview 上显示半透明 selection box。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Source -> Document selection overlay: 在 Source mode 选中 inline math 源码 `x + y` 后，Document preview 显示 provider-backed selection box 且不显示 caret；随后点击普通文本 `continues` 会清除 selection box 并恢复 provider-backed caret。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document selected source copy/cut: Source mode 选中中英文混排 `中文 selected English ` 后，Document preview 显示 selection box；copy/cut 都写入同样的 `text/plain`，cut 后 source 变为 `Hello world.` 和 `第二行继续。`，真实重编译成功后 selection box 清空并显示 provider-backed caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
+- `tylina-tinymist` 现在会把非文本 shape hit 的 span 保留为非折叠 source range，并让该 source range 的 start/end 映射到 shape bbox 左右边界；这让现有 Document selection overlay 可以覆盖真实 rendered shape，而不是退化成空 caret。
+- 已通过 Electron remote debugging/CDP 验证真实窗口里的 shape click 粗 range: 点击 `#rect(width: 40pt, height: 20pt)` 渲染出的矩形后，Document preview 显示覆盖矩形的 selection box，Source mode 同步选中 `rect(width: 40pt, height: 20pt)`，同页中文英文文本正常渲染。截图: `/tmp/tylina-shape-click-source-range.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
 - 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
@@ -65,8 +67,7 @@
 
 当前仓库还没有:
 
-- 复杂结构的 click-to-source/caret 验证。
-- 真实 preview click 中 provider 直接返回粗 source range 的 fixture；当前非折叠 range overlay 已通过 Source/Split 源码选区路径验证，但还没有找到 Tinymist click 直接返回非折叠 range 的最小 fixture。
+- 更复杂结构的 click-to-source/caret/selection 验证；当前只补到了 rendered shape click 的最小粗 range fixture，还没有覆盖 figure、math block、package 输出和跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source 和 plain text copy/cut 已有，但 source lens draft、Source/Split 草稿边界、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
@@ -113,7 +114,7 @@
 按优先级:
 
 1. 补 provider unavailable 的用户可见轻量状态，不能伪造 source range。
-2. 补复杂结构和粗 range 的 click-to-source/caret/selection 验证。
+2. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape fixture 已完成，下一步应覆盖 figure、math block、package 输出或跨元素 range。
 3. 补 Source/Split 滚动同步和更完整的源码编辑体验。
 4. 在当前最小 Document mode 输入切片和第一版 draft/committed source 上继续补真实平台 IME/composition 全路径、source lens/Source/Split 草稿边界、selection/scroll 和错误恢复。
 5. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。

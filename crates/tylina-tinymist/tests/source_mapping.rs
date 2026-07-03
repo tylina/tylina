@@ -242,6 +242,62 @@ fn maps_inline_math_text_start_offset_to_rendered_position() {
 }
 
 #[test]
+fn maps_click_inside_shape_to_a_non_collapsed_source_range() {
+    let source = "#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n";
+    let rect_offset = source.find("rect").expect("fixture has rect call");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: 0,
+            x: 40.0,
+            y: 30.0,
+        })
+        .expect("shape mapping request should run")
+        .expect("click inside rendered rect should map to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, rect_offset);
+    assert_eq!(resolved.end.offset, source.find("\nAfter.").unwrap());
+    assert_eq!(
+        &source[resolved.start.offset..resolved.end.offset],
+        "rect(width: 40pt, height: 20pt)"
+    );
+}
+
+#[test]
+fn maps_non_text_source_range_endpoints_to_rendered_shape_edges() {
+    let source = "#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n";
+    let rect_offset = source.find("rect").expect("fixture has rect call");
+    let rect_end_offset = source
+        .find("\nAfter.")
+        .expect("fixture has text after rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let start_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, rect_offset)
+        .expect("shape start source offset mapping should run");
+    let end_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, rect_end_offset)
+        .expect("shape end source offset mapping should run");
+
+    assert_eq!(start_positions.len(), 1);
+    assert_eq!(end_positions.len(), 1);
+    assert_eq!(start_positions[0].page_index, 0);
+    assert_eq!(end_positions[0].page_index, 0);
+    assert!(
+        start_positions[0].x < end_positions[0].x,
+        "shape start/end offsets should map to distinct horizontal edges: start={:?}, end={:?}",
+        start_positions[0],
+        end_positions[0],
+    );
+    assert_caret_height_close_to(start_positions[0].height, 20.0);
+    assert_caret_height_close_to(end_positions[0].height, 20.0);
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";

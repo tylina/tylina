@@ -117,6 +117,69 @@ describe('Tinymist sidecar provider', () => {
     expect(positions[0].height).toBeCloseTo(30)
   }, 60_000)
 
+  test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
+    const source =
+      '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const rectOffset = source.indexOf('rect')
+    const rectEndOffset = source.indexOf('\nAfter.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: 0,
+          pagePoint: { x: 40, y: 30 },
+          pageSize: { width: 200, height: 120 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+      expect(range).toMatchObject({
+        filePath: mainFilePath,
+        start: { offset: rectOffset },
+        end: { offset: rectEndOffset }
+      })
+      expect(source.slice(range.start.offset, range.end.offset)).toBe(
+        'rect(width: 40pt, height: 20pt)'
+      )
+
+      const startPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectOffset
+      })
+      const endPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectEndOffset
+      })
+      expect(startPositions).toHaveLength(1)
+      expect(endPositions).toHaveLength(1)
+      expect(startPositions[0].x).toBeLessThan(endPositions[0].x)
+      expect(startPositions[0].height).toBeCloseTo(20)
+      expect(endPositions[0].height).toBeCloseTo(20)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
     const source = 'English text.\n中文光标。\n'
     const javascriptOffset = source.indexOf('光标')
