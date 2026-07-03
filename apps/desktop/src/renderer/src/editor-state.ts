@@ -139,6 +139,17 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
   })
 }
 
+export function applyDocumentCompositionCommit(
+  state: EditorState,
+  text: string
+): EditorState {
+  if (!text) {
+    return state
+  }
+
+  return applyDocumentSourceReplacement(state, text)
+}
+
 export function applyDocumentBackspace(state: EditorState): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {

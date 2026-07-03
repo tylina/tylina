@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ClipboardEvent as ReactClipboardEvent, JSX, KeyboardEvent } from 'react'
+import type {
+  ClipboardEvent as ReactClipboardEvent,
+  CompositionEvent as ReactCompositionEvent,
+  JSX,
+  KeyboardEvent
+} from 'react'
 
 import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/document-intelligence'
 
 import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
+  applyDocumentCompositionCommit,
   applyDocumentDelete,
   applyDocumentPaste,
   applyDocumentTextInput,
@@ -222,6 +228,7 @@ export function App(): JSX.Element {
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
+          onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
         />
       )}
     </main>
@@ -289,6 +296,16 @@ export function App(): JSX.Element {
 
     event.preventDefault()
     setEditorState((currentState) => applyDocumentPaste(currentState, text))
+  }
+
+  function handleDocumentCompositionEnd(
+    event: ReactCompositionEvent<HTMLElement>
+  ): void {
+    if (!sourceSelection || !event.data) {
+      return
+    }
+
+    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, event.data))
   }
 
   function handlePreviewPagePoint({
@@ -427,7 +444,8 @@ function PreviewPane({
   previewKind,
   onPagePoint,
   onKeyDown,
-  onPaste
+  onPaste,
+  onCompositionEnd
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
@@ -436,6 +454,7 @@ function PreviewPane({
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
+  onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
 }): JSX.Element {
   return (
     <section
@@ -445,6 +464,7 @@ function PreviewPane({
       data-preview-kind={previewKind}
       onKeyDown={onKeyDown}
       onPaste={onPaste}
+      onCompositionEnd={onCompositionEnd}
       onPointerDown={(event) => {
         event.currentTarget.focus()
       }}

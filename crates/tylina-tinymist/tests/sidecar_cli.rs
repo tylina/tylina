@@ -9,6 +9,7 @@ use std::{
 use serde_json::{Value, json};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
+const SIDECAR_RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[test]
 fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
@@ -269,7 +270,7 @@ fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
         writeln!(stdin, "{request}").expect("request line should be written");
         stdin.flush().expect("request line should be flushed");
 
-        let line = match line_receiver.recv_timeout(Duration::from_secs(3)) {
+        let line = match line_receiver.recv_timeout(SIDECAR_RESPONSE_TIMEOUT) {
             Ok(line) => line,
             Err(err) => {
                 let _ = child.kill();

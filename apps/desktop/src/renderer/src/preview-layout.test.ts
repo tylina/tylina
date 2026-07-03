@@ -42,4 +42,13 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('isUndoShortcut')
     expect(appSource).toContain('isRedoShortcut')
   })
+
+  test('routes IME composition commits through the document source edit path', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('applyDocumentCompositionCommit')
+    expect(appSource).toContain('handleDocumentCompositionEnd')
+    expect(appSource).toContain('onCompositionEnd')
+    expect(appSource).toContain('event.nativeEvent.isComposing')
+  })
 })

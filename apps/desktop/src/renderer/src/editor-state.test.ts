@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
+  applyDocumentCompositionCommit,
   applyDocumentDelete,
   applyDocumentPaste,
   applyDocumentTextInput,
@@ -796,6 +797,72 @@ describe('desktop editor state', () => {
       historyGroup: 'document-text-input',
       patch: { before: 'Hello aworld.\n', after: 'bHello aworld.\n' }
     })
+  })
+
+  test('commits Chinese IME composition text as one document source patch', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const committed = applyDocumentCompositionCommit(selected, '输入')
+
+    expect(committed.source).toBe('中文输入光标。\n')
+    expect(committed.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(committed, offset + '输入'.length)
+    )
+    expect(committed.history.undoStack).toHaveLength(1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: '中文输入光标。\n'
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(committed, offset + '输入'.length)
+      }
+    })
+    expect(committed.history.undoStack[0]).not.toHaveProperty('historyGroup')
+  })
+
+  test('does not merge an IME composition commit into ordinary typing history', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const typed = applyDocumentTextInput(selected, 'a')
+    const committed = applyDocumentCompositionCommit(typed, '输')
+
+    expect(committed.source).toBe('Hello a输world.\n')
+    expect(committed.history.undoStack).toHaveLength(2)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      historyGroup: 'document-text-input',
+      patch: { before: source, after: 'Hello aworld.\n' }
+    })
+    expect(committed.history.undoStack[1]).toMatchObject({
+      patch: { before: 'Hello aworld.\n', after: 'Hello a输world.\n' }
+    })
+    expect(committed.history.undoStack[1]).not.toHaveProperty('historyGroup')
   })
 
   test('source mode edits also enter the shared source patch history', () => {
