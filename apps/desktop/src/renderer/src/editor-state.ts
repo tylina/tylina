@@ -1,0 +1,163 @@
+import {
+  createWorkspaceState,
+  recordSuccessfulRender,
+  updateWorkspaceFile,
+  type RenderSnapshot,
+  type RenderedPageMetadata,
+  type SourceRange,
+  type WorkspaceState
+} from '@tylina/document-intelligence'
+
+export type Mode = 'document' | 'source' | 'split'
+export type CompileStatus = 'scaffold' | 'idle' | 'compiling' | 'success' | 'failed'
+export type PreviewKind = 'scaffold' | 'typst'
+
+export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
+export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
+
+export const initialSource = `= Tylina
+
+This is the desktop-first scaffold.
+
+The next implementation step is a Tinymist-backed sidecar provider for real Typst compile, preview, diagnostics, and click-to-source.
+`
+
+const scaffoldPages: RenderedPageMetadata[] = [
+  { pageIndex: 0, pageSize: { width: 595, height: 842 }, pageOffset: { x: 0, y: 0 } }
+]
+
+export interface PreviewState {
+  kind: PreviewKind
+  lines: string[]
+  snapshot: RenderSnapshot
+}
+
+export interface EditorState {
+  mode: Mode
+  source: string
+  workspace: WorkspaceState
+  compileStatus: CompileStatus
+  selectedSourceRange: SourceRange | null
+  preview: PreviewState
+}
+
+export interface TestModeSnapshot {
+  activeMode: Mode
+  compileStatus: CompileStatus
+  previewKind: PreviewKind
+  renderGeneration: number
+  sourceRevision: number
+  selectedSourceRange: SourceRange | null
+  mainFilePath: string
+  pageMetadata: RenderedPageMetadata[]
+}
+
+export function createInitialEditorState(source = initialSource): EditorState {
+  const workspace = createWorkspaceState({
+    rootPath: '/untitled',
+    mainFilePath: DEFAULT_MAIN_FILE_PATH,
+    files: {
+      [DEFAULT_MAIN_FILE_PATH]: source
+    }
+  })
+
+  const rendered = createScaffoldPreview(workspace, source)
+
+  return {
+    mode: 'document',
+    source,
+    workspace: rendered.workspace,
+    compileStatus: 'scaffold',
+    selectedSourceRange: null,
+    preview: rendered.preview
+  }
+}
+
+export function updateEditorSource(state: EditorState, source: string): EditorState {
+  if (source === state.source) {
+    return state
+  }
+
+  const workspace = updateWorkspaceFile(state.workspace, {
+    path: state.workspace.mainFilePath,
+    contents: source
+  })
+  const rendered = createScaffoldPreview(workspace, source)
+
+  return {
+    ...state,
+    source,
+    workspace: rendered.workspace,
+    compileStatus: 'scaffold',
+    preview: rendered.preview
+  }
+}
+
+export function setEditorMode(state: EditorState, mode: Mode): EditorState {
+  if (mode === state.mode) {
+    return state
+  }
+
+  return { ...state, mode }
+}
+
+export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
+  return {
+    activeMode: state.mode,
+    compileStatus: state.compileStatus,
+    previewKind: state.preview.kind,
+    renderGeneration: state.workspace.renderGeneration,
+    sourceRevision: state.workspace.sourceRevision,
+    selectedSourceRange: state.selectedSourceRange,
+    mainFilePath: state.workspace.mainFilePath,
+    pageMetadata: state.preview.snapshot.pages.map((page) => ({
+      pageIndex: page.pageIndex,
+      pageSize: { ...page.pageSize },
+      pageOffset: { ...page.pageOffset }
+    }))
+  }
+}
+
+export function createRenderedEventDetail(state: EditorState): TestModeSnapshot {
+  return createTestModeSnapshot(state)
+}
+
+export function emitRenderedEvent(
+  target: { dispatchEvent(event: Event): boolean | void },
+  detail: TestModeSnapshot
+): boolean | void {
+  return target.dispatchEvent(createRenderedEvent(detail))
+}
+
+function createScaffoldPreview(
+  workspace: WorkspaceState,
+  source: string
+): { workspace: WorkspaceState; preview: PreviewState } {
+  const { workspace: renderedWorkspace, snapshot } = recordSuccessfulRender(workspace, {
+    pages: scaffoldPages
+  })
+
+  return {
+    workspace: renderedWorkspace,
+    preview: {
+      kind: 'scaffold',
+      lines: extractPreviewLines(source),
+      snapshot
+    }
+  }
+}
+
+function extractPreviewLines(source: string): string[] {
+  return source
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+function createRenderedEvent(detail: TestModeSnapshot): CustomEvent<TestModeSnapshot> {
+  if (typeof CustomEvent === 'function') {
+    return new CustomEvent<TestModeSnapshot>(TYLINA_RENDERED_EVENT, { detail })
+  }
+
+  return { type: TYLINA_RENDERED_EVENT, detail } as CustomEvent<TestModeSnapshot>
+}

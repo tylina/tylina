@@ -16,6 +16,8 @@
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
 - provider unavailable fallback 测试，provider 缺失时不伪造 source range。
+- Desktop renderer 的 scaffold editor state，明确 `previewKind: "scaffold"` 和 `compileStatus: "scaffold"`。
+- `tylina:rendered` scaffold 事件和 test-mode snapshot，暴露 active mode、compile status、render generation、source revision、main file、selected source range 和 page metadata。
 - 初始化阶段验证过 `pnpm typecheck`、`pnpm build`、Electron binary version 和 `pnpm dev` smoke。
 
 当前仓库还没有:
@@ -26,8 +28,8 @@
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。
-- App runtime 的真实 render generation / source revision 集成。
-- 稳定渲染完成事件和 test mode 状态导出。
+- App runtime 的真实 Typst render generation 集成；当前只有 scaffold preview generation。
+- 真实 compile status / diagnostics 流程；当前 compile status 只标记 scaffold 边界。
 
 `apps/desktop/src/renderer/src/App.tsx` 里的 preview 只是 scaffold 级别的 Typst-like 展示，不是真实 Typst 预览。
 
@@ -66,13 +68,12 @@
 
 按优先级:
 
-1. 固定当前 scaffold preview 和后续真实 Typst preview 的边界。
-2. 把 Document Intelligence Provider contract 接入 UI 消费层。
-3. 添加稳定渲染完成事件或等价测试钩子。
-4. 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
-5. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
-6. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
-7. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
+1. 定义 provider unavailable / stale render / compile failed 的 UI 状态。
+2. 定义最小 history 方向: source patch、resource patch、mode/view state 后续都进入同一套事务历史。
+3. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
+4. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
+5. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
+6. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
 第 5 和第 6 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 
