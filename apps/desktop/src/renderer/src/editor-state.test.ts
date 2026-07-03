@@ -4,6 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
   applyDocumentCompositionCommit,
+  applyDocumentCut,
   applyDocumentDelete,
   applyDocumentPaste,
   applyDocumentTextInput,
@@ -26,6 +27,7 @@ import {
   createRenderedHitForPagePoint,
   createInitialEditorState,
   createRenderedEventDetail,
+  createSelectedSourceText,
   createTestModeSnapshot,
   emitRenderedEvent,
   markEditorCompileFailed,
@@ -376,6 +378,43 @@ describe('desktop editor state', () => {
         source,
         mainFilePath: state.workspace.mainFilePath,
         selection: { start: -1, end }
+      })
+    ).toBeNull()
+  })
+
+  test('reads selected English and Chinese source text from a non-collapsed main-file range', () => {
+    const source = 'Hello 中文 English 世界.\n'
+    const state = createInitialEditorState(source)
+    const start = source.indexOf('中文')
+    const end = source.indexOf(' 世界')
+    const range = createSourceRangeForOffsets(state, start, end)
+
+    expect(
+      createSelectedSourceText({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selectedSourceRange: range
+      })
+    ).toBe('中文 English')
+
+    expect(
+      createSelectedSourceText({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selectedSourceRange: createSourceRangeForOffsets(state, start)
+      })
+    ).toBeNull()
+
+    expect(
+      createSelectedSourceText({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selectedSourceRange: {
+          ...range,
+          filePath: '/untitled/other.typ',
+          start: { ...range.start, path: '/untitled/other.typ' },
+          end: { ...range.end, path: '/untitled/other.typ' }
+        }
       })
     ).toBeNull()
   })
@@ -768,6 +807,70 @@ describe('desktop editor state', () => {
 
     expect(nextState.source).toBe('Delete text.\n')
     expect(nextState.selectedSourceRange).toEqual(createSourceRangeForOffsets(nextState, start))
+  })
+
+  test('cut removes selected English and Chinese source text through a pending document draft', () => {
+    const source = 'Hello 中文 selected English world.\n第二行继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 selected English world. 第二行继续。</text></svg>'
+      }
+    ])
+    const start = source.indexOf('中文')
+    const end = source.indexOf('world')
+    const selected = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, start, end)),
+      [{ pageIndex: 0, x: 72, y: 120, width: 180, height: 16 }]
+    )
+
+    const draft = applyDocumentCut(selected)
+    const nextSource = 'Hello world.\n第二行继续。\n'
+
+    expect(draft.source).toBe(nextSource)
+    expect(draft.pendingSourcePatch).toEqual({
+      selectedSourceRange: createSourceRangeForOffsets(draft, start)
+    })
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.selectedRenderedPositions).toEqual([])
+    expect(draft.selectedRenderedSelectionBoxes).toEqual([])
+
+    const committed = commitRenderedDraft(draft)
+    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(nextSource)
+    expect(committed.history.undoStack).toHaveLength(1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        path: committed.workspace.mainFilePath,
+        before: source,
+        after: nextSource
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(committed, start)
+      }
+    })
+  })
+
+  test('cut does not delete the next character at a collapsed document caret', () => {
+    const source = 'Hello 中文 English.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 English.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('中文')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    expect(applyDocumentCut(selected)).toBe(selected)
   })
 
   test('paste inserts English and Chinese text through the current document source caret', () => {

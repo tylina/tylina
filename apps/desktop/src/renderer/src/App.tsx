@@ -12,6 +12,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
   applyDocumentCompositionCommit,
+  applyDocumentCut,
   applyDocumentDelete,
   applyDocumentPaste,
   applyDocumentTextInput,
@@ -31,6 +32,7 @@ import {
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
   createRenderedSelectionBoxes,
+  createSelectedSourceText,
   createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -67,6 +69,13 @@ export function App(): JSX.Element {
   const canHandleDocumentKeys = editorState.mode === 'document' && Boolean(documentIntelligence)
   const canEditDocument =
     editorState.mode === 'document' && Boolean(documentIntelligence && sourceSelection)
+  const selectedSourceText = createSelectedSourceText({
+    source: editorState.source,
+    mainFilePath: editorState.workspace.mainFilePath,
+    selectedSourceRange: editorState.selectedSourceRange
+  })
+  const canCopyDocument = editorState.mode === 'document' && Boolean(selectedSourceText)
+  const canCutDocument = canEditDocument && Boolean(selectedSourceText)
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
@@ -273,6 +282,8 @@ export function App(): JSX.Element {
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
+          onCopy={canCopyDocument ? handleDocumentCopy : undefined}
+          onCut={canCutDocument ? handleDocumentCut : undefined}
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
           onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
         />
@@ -342,6 +353,35 @@ export function App(): JSX.Element {
 
     event.preventDefault()
     setEditorState((currentState) => applyDocumentPaste(currentState, text))
+  }
+
+  function handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void {
+    const text = createSelectedSourceText({
+      source: editorState.source,
+      mainFilePath: editorState.workspace.mainFilePath,
+      selectedSourceRange: editorState.selectedSourceRange
+    })
+    if (!text) {
+      return
+    }
+
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', text)
+  }
+
+  function handleDocumentCut(event: ReactClipboardEvent<HTMLElement>): void {
+    const text = createSelectedSourceText({
+      source: editorState.source,
+      mainFilePath: editorState.workspace.mainFilePath,
+      selectedSourceRange: editorState.selectedSourceRange
+    })
+    if (!text) {
+      return
+    }
+
+    event.preventDefault()
+    event.clipboardData.setData('text/plain', text)
+    setEditorState((currentState) => applyDocumentCut(currentState))
   }
 
   function handleDocumentCompositionEnd(
@@ -501,6 +541,8 @@ function PreviewPane({
   previewKind,
   onPagePoint,
   onKeyDown,
+  onCopy,
+  onCut,
   onPaste,
   onCompositionEnd
 }: {
@@ -511,6 +553,8 @@ function PreviewPane({
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
+  onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
+  onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
   onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
 }): JSX.Element {
@@ -521,6 +565,8 @@ function PreviewPane({
       data-testid="document-preview"
       data-preview-kind={previewKind}
       onKeyDown={onKeyDown}
+      onCopy={onCopy}
+      onCut={onCut}
       onPaste={onPaste}
       onCompositionEnd={onCompositionEnd}
       onPointerDown={(event) => {

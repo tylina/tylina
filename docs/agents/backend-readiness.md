@@ -32,6 +32,7 @@
 - Source mode 和 Split mode 左侧源码 textarea 已能消费当前 `selectedSourceRange`，在从 Document 点击切换后把 selection/caret 定位到同一 main-file source offset。截图: `/tmp/tylina-source-sync.png`。
 - Document mode 已有第一版 source-backed 文本输入切片: 点击真实 SVG preview 后，Tinymist hit range 在 Document mode 折叠为 caret；普通字符、Enter 和 Backspace 都回写 main source，并推进 source revision。
 - Document mode 的 Delete 和 paste 已接入同一条 source-backed replacement 路径；Delete 按 JS source offset 删除光标后的一个字符，paste 读取 `text/plain` 并插入或替换当前 source range。
+- Document mode 的 copy/cut 已接入当前 selected source range: copy 只从 main-file source range 写入 `text/plain`，cut 通过 pending draft 删除非折叠 range；collapsed caret 上的 cut 不会像 Delete 一样删除下一个字符。
 - Document mode 输入后不会继续显示旧 caret 坐标；renderer 会清空旧 rendered positions，等待真实重编译成功后再用 Tinymist `renderedPositionsForSourceOffset` 把新 source offset 映射回页面 caret。
 - Desktop renderer 现在持有共享 `HistoryState`，Document 输入和 Source mode 源码修改都会进入 `source-patch` transaction；Document mode 支持第一版 `Mod/Ctrl+Z` undo 和 `Mod/Ctrl+Shift+Z` / `Ctrl+Y` redo。
 - 连续普通 Document 文本输入使用 `historyGroup: document-text-input` 合并 source patch；每次输入仍推进 source revision，但 undo stack 只保留一个合并后的 patch。Enter、paste、删除类操作和移动光标后的输入不带入同一个连续输入事务。
@@ -47,6 +48,7 @@
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的中英文混合 draft: 在 `Hello world. 中文继续。` 中输入 `$` 后 Typst 编译失败，`sourceRevision` 和 `renderGeneration` 保持不变，旧 preview 仍能 click-to-source 到 committed source offset；随后在中文位置提交 `输入 typed `，编译成功后 source promote 为 `Hello world. 中文输入 typed 继续。`，source revision 前进并显示 provider-backed caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。
 - Source/Split textarea selection 现在会写回 selected source range；非折叠 source range 不再被 Document mode 虚构为单点 caret，而是用 Tinymist `renderedPositionsForSourceOffset` 分别解析 start/end，并在真实 SVG preview 上显示半透明 selection box。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Source -> Document selection overlay: 在 Source mode 选中 inline math 源码 `x + y` 后，Document preview 显示 provider-backed selection box 且不显示 caret；随后点击普通文本 `continues` 会清除 selection box 并恢复 provider-backed caret。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
+- 已通过 Electron remote debugging/CDP 验证真实窗口里的 Document selected source copy/cut: Source mode 选中中英文混排 `中文 selected English ` 后，Document preview 显示 selection box；copy/cut 都写入同样的 `text/plain`，cut 后 source 变为 `Hello world.` 和 `第二行继续。`，真实重编译成功后 selection box 清空并显示 provider-backed caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
 - 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
@@ -65,7 +67,7 @@
 
 - 复杂结构的 click-to-source/caret 验证。
 - 真实 preview click 中 provider 直接返回粗 source range 的 fixture；当前非折叠 range overlay 已通过 Source/Split 源码选区路径验证，但还没有找到 Tinymist click 直接返回非折叠 range 的最小 fixture。
-- 完整 Document mode 编辑模型: 第一版 Document draft/committed source 已有，但 source lens draft、Source/Split 草稿边界、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
+- 完整 Document mode 编辑模型: 第一版 Document draft/committed source 和 plain text copy/cut 已有，但 source lens draft、Source/Split 草稿边界、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
 - 多文件 workspace。

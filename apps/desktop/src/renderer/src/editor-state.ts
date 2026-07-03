@@ -219,6 +219,15 @@ export function applyDocumentDelete(state: EditorState): EditorState {
   })
 }
 
+export function applyDocumentCut(state: EditorState): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start === selection.end) {
+    return state
+  }
+
+  return applyDocumentSourceReplacement(state, '', selection)
+}
+
 export function applyDocumentPaste(state: EditorState, text: string): EditorState {
   if (!text) {
     return state
@@ -474,6 +483,23 @@ export function createSourceSelectionForRange({
   }
 
   return { start, end }
+}
+
+export function createSelectedSourceText({
+  source,
+  mainFilePath,
+  selectedSourceRange
+}: {
+  source: string
+  mainFilePath: string
+  selectedSourceRange: SourceRange | null
+}): string | null {
+  const selection = createSourceSelectionForRange({ source, mainFilePath, selectedSourceRange })
+  if (!selection || selection.start === selection.end) {
+    return null
+  }
+
+  return source.slice(selection.start, selection.end)
 }
 
 export function createSourceRangeForSelection({

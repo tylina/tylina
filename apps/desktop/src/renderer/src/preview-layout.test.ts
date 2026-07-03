@@ -66,4 +66,16 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onCompositionEnd')
     expect(appSource).toContain('event.nativeEvent.isComposing')
   })
+
+  test('routes document copy and cut through selected source ranges', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('applyDocumentCut')
+    expect(appSource).toContain('createSelectedSourceText')
+    expect(appSource).toContain('canCutDocument')
+    expect(appSource).toContain('handleDocumentCopy')
+    expect(appSource).toContain('handleDocumentCut')
+    expect(appSource).toContain('onCopy')
+    expect(appSource).toContain('onCut')
+  })
 })

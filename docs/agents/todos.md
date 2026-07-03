@@ -62,6 +62,7 @@
 - [x] 接入第一版 Document draft/committed source 分层: Document 输入先进入 draft，真实 Typst 编译成功后才 promote 到主 workspace/history；编译失败保留上一版成功 preview、source revision 和 history。
 - [x] 用真实 Electron/CDP 验证中英文混合 draft: `$` 编译失败不会推进 source revision，旧 preview 仍可 click-to-source；中文+英文 composition commit 编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。
 - [x] 接入第一版非折叠 source range overlay: Source/Split 中的源码选区会写回 selected source range，并用 Tinymist source offset -> rendered positions 生成 Document preview 选择框；普通 Document 点击 collapsed range 仍显示 caret，不会留下假 selection。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
+- [x] 接入第一版 Document selected source copy/cut: copy 只从当前 main-file selected source range 写入 `text/plain`，不读 SVG/DOM 文本；cut 通过 pending draft 删除 range，真实编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -207,6 +208,7 @@
 - [x] 真实渲染测试覆盖第一版中文 composition commit 和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖第一版 Document draft/committed source: 编译失败不污染 committed workspace/history/source revision，旧 preview click-to-source 仍按 committed source 工作；中文+英文混合 composition 成功后 promote 并 remap caret。
 - [x] 真实渲染测试覆盖 Source/Split 源码选区同步到 Document preview selection overlay，并确认普通 Document 点击会清除 selection overlay、恢复 provider-backed caret。
+- [x] 真实渲染测试覆盖 Document selected source copy/cut: 中英文混排选区写入 `text/plain`，cut 后删除当前 source range、真实重编译成功并 remap caret。
 - [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、source lens draft、Source/Split 草稿边界和更完整错误恢复。
 
 ## Phase 6: 选区和 source lens
@@ -219,7 +221,8 @@
 - [ ] 每次扩选都有可见范围变化。
 - [ ] 默认不显示常驻 breadcrumb。
 - [ ] 如需 selection label，只能短暂显示，且不能变成常驻 chrome。
-- [ ] 复制、剪切、粘贴、删除作用于当前 source range。
+- [x] 第一版复制、剪切、粘贴、删除作用于当前 main-file source range；copy/cut/paste 只处理 `text/plain`，不读 SVG/DOM 文本。
+- [ ] 补富剪贴板和复杂选区语义；不要把第一版 plain text copy/cut 冒充完整剪贴板模型。
 - [ ] 小范围 source lens 可编辑数字、颜色、短字符串、inline math、函数参数。
 - [ ] 中等范围 source lens 可编辑 display math、短 figure、theorem body、较小 CeTZ/Fletcher 调用。
 - [ ] 大范围复杂结构引导到 Source/Split 或简化 source panel，不强塞进浮层。
