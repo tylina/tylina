@@ -73,7 +73,7 @@
 - [x] 定义 rendered hit 类型。
 - [x] 定义 source range 类型，只能由 provider 返回。
 - [ ] 定义 provider unavailable / stale render / compile failed 的 UI 状态。
-- [ ] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
+- [x] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
 - [ ] 定义最小 history 方向: source patch、resource patch、mode/view state 后续都进入同一套事务历史。
 - [ ] 添加稳定渲染完成事件或测试钩子。
 - [ ] test mode 暴露 active mode、compile status、render generation、source revision、selected source range、page metadata。

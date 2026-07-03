@@ -13,6 +13,7 @@
 - `pnpm test`，当前通过 Vitest 跑最小 TypeScript 单元测试。
 - `packages/document-intelligence`，提供最小 Document Intelligence Provider contract。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
+- 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
 - provider unavailable fallback 测试，provider 缺失时不伪造 source range。
 - 初始化阶段验证过 `pnpm typecheck`、`pnpm build`、Electron binary version 和 `pnpm dev` smoke。

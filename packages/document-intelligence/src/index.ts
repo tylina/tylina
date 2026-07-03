@@ -34,6 +34,37 @@ export interface DocumentIntelligenceProvider {
   resolveSourceRangeForHit(hit: RenderedHit): Promise<SourceRange | null> | SourceRange | null
 }
 
+export interface WorkspaceFile {
+  path: string
+  contents: string
+}
+
+export interface WorkspaceResource {
+  path: string
+  kind: 'image' | 'data' | 'bibliography' | 'font' | 'other'
+}
+
+export interface WorkspaceState {
+  rootPath: string
+  mainFilePath: string
+  files: Record<string, WorkspaceFile>
+  resources: Record<string, WorkspaceResource>
+  sourceRevision: number
+  renderGeneration: number
+}
+
+export interface RenderedPageMetadata {
+  pageIndex: number
+  pageSize: PageSize
+  pageOffset: PagePoint
+}
+
+export interface RenderSnapshot {
+  renderGeneration: number
+  sourceRevision: number
+  pages: RenderedPageMetadata[]
+}
+
 export type SourceRangeResolution =
   | { status: 'resolved'; range: SourceRange }
   | { status: 'no-hit' }
@@ -47,6 +78,96 @@ export type SourceRangeResolution =
     }
 
 export type RenderedHitInput = RenderedHit & Record<string, unknown>
+
+export function createWorkspaceState({
+  rootPath,
+  mainFilePath,
+  files,
+  resources = {}
+}: {
+  rootPath: string
+  mainFilePath: string
+  files: Record<string, string>
+  resources?: Record<string, WorkspaceResource>
+}): WorkspaceState {
+  const workspaceFiles = Object.fromEntries(
+    Object.entries(files).map(([path, contents]) => [path, { path, contents }])
+  )
+
+  return {
+    rootPath,
+    mainFilePath,
+    files: workspaceFiles,
+    resources,
+    sourceRevision: 0,
+    renderGeneration: 0
+  }
+}
+
+export function updateWorkspaceFile(
+  workspace: WorkspaceState,
+  file: WorkspaceFile
+): WorkspaceState {
+  if (workspace.files[file.path]?.contents === file.contents) {
+    return workspace
+  }
+
+  return {
+    ...workspace,
+    files: {
+      ...workspace.files,
+      [file.path]: { ...file }
+    },
+    sourceRevision: workspace.sourceRevision + 1
+  }
+}
+
+export function recordSuccessfulRender(
+  workspace: WorkspaceState,
+  renderResult: { pages: RenderedPageMetadata[] }
+): { workspace: WorkspaceState; snapshot: RenderSnapshot } {
+  const renderGeneration = workspace.renderGeneration + 1
+  const snapshot: RenderSnapshot = {
+    renderGeneration,
+    sourceRevision: workspace.sourceRevision,
+    pages: renderResult.pages.map((page) => ({
+      pageIndex: page.pageIndex,
+      pageSize: { ...page.pageSize },
+      pageOffset: { ...page.pageOffset }
+    }))
+  }
+
+  return {
+    workspace: {
+      ...workspace,
+      renderGeneration
+    },
+    snapshot
+  }
+}
+
+export function createRenderedHitForSnapshot(
+  snapshot: RenderSnapshot,
+  hit: {
+    pageIndex: number
+    pagePoint: PagePoint
+  }
+): RenderedHit {
+  const page = snapshot.pages.find((candidate) => candidate.pageIndex === hit.pageIndex)
+
+  if (!page) {
+    throw new Error(`No rendered page metadata for page ${hit.pageIndex}`)
+  }
+
+  return createRenderedHit({
+    pageIndex: hit.pageIndex,
+    pagePoint: hit.pagePoint,
+    pageSize: page.pageSize,
+    pageOffset: page.pageOffset,
+    renderGeneration: snapshot.renderGeneration,
+    sourceRevision: snapshot.sourceRevision
+  })
+}
 
 const forbiddenRenderedHitFields = [
   'textContent',
