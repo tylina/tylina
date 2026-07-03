@@ -49,11 +49,17 @@ export interface EditorState {
   source: string
   workspace: WorkspaceState
   history: HistoryState
+  pendingSourcePatch: PendingSourcePatch | null
   compileStatus: CompileStatus
   compileError: string | null
   selectedSourceRange: SourceRange | null
   selectedRenderedPositions: RenderedPosition[]
   preview: PreviewState
+}
+
+export interface PendingSourcePatch {
+  selectedSourceRange: SourceRange | null
+  historyGroup?: string
 }
 
 export interface TestModeSnapshot {
@@ -108,6 +114,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     source,
     workspace: rendered.workspace,
     history: createHistoryState(),
+    pendingSourcePatch: null,
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange: null,
@@ -119,6 +126,10 @@ export function createInitialEditorState(source = initialSource): EditorState {
 export function updateEditorSource(state: EditorState, source: string): EditorState {
   if (source === state.source) {
     return state
+  }
+
+  if (state.pendingSourcePatch) {
+    return replacePendingSourceDraft(state, source)
   }
 
   return applyEditorSourcePatch(state, {
@@ -252,7 +263,8 @@ export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
 ): EditorState {
-  const { workspace, snapshot } = recordSuccessfulRender(state.workspace, {
+  const committedState = commitPendingSourcePatch(state)
+  const { workspace, snapshot } = recordSuccessfulRender(committedState.workspace, {
     pages: svgPages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
@@ -261,7 +273,7 @@ export function applyRenderedSvgPages(
   })
 
   return {
-    ...state,
+    ...committedState,
     workspace,
     compileStatus: 'success',
     compileError: null,
@@ -276,6 +288,24 @@ export function applyRenderedSvgPages(
       })),
       snapshot
     }
+  }
+}
+
+export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
+  if (!state.pendingSourcePatch) {
+    return state.workspace
+  }
+
+  return {
+    ...state.workspace,
+    files: {
+      ...state.workspace.files,
+      [state.workspace.mainFilePath]: {
+        path: state.workspace.mainFilePath,
+        contents: state.source
+      }
+    },
+    sourceRevision: state.workspace.sourceRevision + 1
   }
 }
 
@@ -420,6 +450,17 @@ export function applySelectedRenderedPositions(
   }
 }
 
+export function canResolveSelectedRenderedPositions(
+  state: EditorState
+): state is EditorState & { selectedSourceRange: SourceRange } {
+  return (
+    !state.pendingSourcePatch &&
+    state.compileStatus === 'success' &&
+    state.preview.kind === 'typst' &&
+    state.selectedSourceRange !== null
+  )
+}
+
 export function markEditorCompiling(state: EditorState): EditorState {
   if (state.compileStatus === 'compiling' && state.compileError === null) {
     return state
@@ -541,9 +582,12 @@ function applyDocumentSourceReplacement(
   })
 
   return applyEditorSourcePatch(state, {
-    source: nextSource,
     selectedSourceRange,
-    historyGroup
+    source: nextSource,
+    pendingSourcePatch: {
+      selectedSourceRange,
+      ...(historyGroup ? { historyGroup } : {})
+    }
   })
 }
 
@@ -552,13 +596,24 @@ function applyEditorSourcePatch(
   {
     source,
     selectedSourceRange,
-    historyGroup
+    pendingSourcePatch
   }: {
     source: string
     selectedSourceRange: SourceRange | null
-    historyGroup?: string
+    pendingSourcePatch?: PendingSourcePatch | null
   }
 ): EditorState {
+  if (pendingSourcePatch) {
+    return {
+      ...state,
+      source,
+      pendingSourcePatch,
+      compileError: null,
+      selectedSourceRange,
+      selectedRenderedPositions: []
+    }
+  }
+
   const { workspace, history } = applySourcePatchTransaction({
     workspace: state.workspace,
     history: state.history,
@@ -570,8 +625,7 @@ function applyEditorSourcePatch(
     viewState: {
       mode: state.mode,
       selectedSourceRange
-    },
-    historyGroup
+    }
   })
 
   return applyEditorSourceResult(state, {
@@ -602,6 +656,7 @@ function applyEditorSourceResult(
       source,
       workspace,
       history,
+      pendingSourcePatch: null,
       compileError: null,
       selectedSourceRange,
       selectedRenderedPositions: []
@@ -615,11 +670,65 @@ function applyEditorSourceResult(
     source,
     workspace: rendered.workspace,
     history,
+    pendingSourcePatch: null,
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange,
     selectedRenderedPositions: [],
     preview: rendered.preview
+  }
+}
+
+function commitPendingSourcePatch(state: EditorState): EditorState {
+  if (!state.pendingSourcePatch) {
+    return state
+  }
+
+  const committedSource =
+    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
+  if (committedSource === state.source) {
+    return { ...state, pendingSourcePatch: null }
+  }
+
+  const { workspace, history } = applySourcePatchTransaction({
+    workspace: state.workspace,
+    history: state.history,
+    patch: {
+      path: state.workspace.mainFilePath,
+      before: committedSource,
+      after: state.source
+    },
+    viewState: {
+      mode: state.mode,
+      selectedSourceRange: state.pendingSourcePatch.selectedSourceRange
+    },
+    historyGroup: state.pendingSourcePatch.historyGroup
+  })
+
+  return {
+    ...state,
+    workspace,
+    history,
+    pendingSourcePatch: null,
+    selectedSourceRange: state.pendingSourcePatch.selectedSourceRange
+  }
+}
+
+function replacePendingSourceDraft(state: EditorState, source: string): EditorState {
+  const committedSource =
+    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
+
+  return {
+    ...state,
+    source,
+    pendingSourcePatch:
+      source === committedSource
+        ? null
+        : {
+            selectedSourceRange: null
+          },
+    selectedSourceRange: null,
+    selectedRenderedPositions: []
   }
 }
 

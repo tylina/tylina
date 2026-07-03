@@ -59,7 +59,9 @@
 - [x] 接入第一版共享 source patch history: Document 输入和 Source mode 源码修改都会记录 source patch，Document mode `Mod/Ctrl+Z` undo、`Mod/Ctrl+Shift+Z` 或 `Ctrl+Y` redo 会通过同一套 workspace history 恢复 source revision，并重新触发真实编译和 caret remap。
 - [x] 合并连续普通 Document 文本输入事务: 多个单 code point 普通字符会进入同一个 source patch history group，一次 undo/redo 可以恢复或重做整段连续输入；Enter、paste、删除和移动光标后的输入不会并入这组连续输入。
 - [x] 接入第一版 Document IME composition commit: composition 期间 keydown 不写入普通字符，`compositionend.data` 会作为一次 source patch 写回 main source，并在真实重编译后 remap caret。
-- [ ] 继续用纵向切片暴露并回填 draft/committed source、真实平台 IME/composition 全路径、selection、scroll 和错误恢复缺口。
+- [x] 接入第一版 Document draft/committed source 分层: Document 输入先进入 draft，真实 Typst 编译成功后才 promote 到主 workspace/history；编译失败保留上一版成功 preview、source revision 和 history。
+- [x] 用真实 Electron/CDP 验证中英文混合 draft: `$` 编译失败不会推进 source revision，旧 preview 仍可 click-to-source；中文+英文 composition commit 编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。
+- [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document 输入后 undo/redo 会恢复/重做 source、等待真实重编译，并把 caret remap 到页面。截图: `/tmp/tylina-document-undo-redo.png`。
@@ -177,8 +179,8 @@
 
 ## Phase 5: Document mode 基础输入
 
-- [ ] 实现 Document mode 的 draft / committed source 分层。
-- [x] 普通文本输入回写 main source，推进 source revision，并保留上一版成功 SVG 等待真实重编译。
+- [x] 实现第一版 Document mode 的 draft / committed source 分层。
+- [x] 普通文本输入先写入 draft，真实重编译成功后 promote 到 main source 并推进 source revision；等待成功前保留上一版成功 SVG。
 - [ ] 输入 `== Title` 可形成二级标题或对应 Typst 标题结构。
 - [ ] 列表输入可用，例如 `- item`。
 - [ ] inline math 输入可用，例如 `$x$`。
@@ -188,8 +190,9 @@
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
 - [ ] 真实平台 IME/composition 全路径继续验证，包括 composition update/preedit、候选确认/取消和跨平台输入法差异。
-- [ ] draft 编译成功后才提交到主 workspace。
-- [ ] draft 编译失败时保留上一版成功预览，并在局部显示错误。
+- [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
+- [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
+- [ ] 继续完善 draft 语义: source lens draft、Source/Split 草稿边界、局部错误展示和 pending draft 的 UI 表达。
 - [x] 输入后 caret 先清除旧 rendered position，真实重编译成功后通过 Tinymist source offset -> rendered positions 重新映射。
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
@@ -200,7 +203,8 @@
 - [x] 真实渲染测试覆盖单个 Document source patch 的 undo/redo 和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖连续普通输入事务合并后的 undo/redo 和 provider-backed caret remap。
 - [x] 真实渲染测试覆盖第一版中文 composition commit 和 provider-backed caret remap。
-- [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径和错误恢复。
+- [x] 真实渲染测试覆盖第一版 Document draft/committed source: 编译失败不污染 committed workspace/history/source revision，旧 preview click-to-source 仍按 committed source 工作；中文+英文混合 composition 成功后 promote 并 remap caret。
+- [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、source lens draft、Source/Split 草稿边界和更完整错误恢复。
 
 ## Phase 6: 选区和 source lens
 

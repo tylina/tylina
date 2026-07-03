@@ -20,8 +20,10 @@ import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
+  canResolveSelectedRenderedPositions,
   createPageOverlayCaretBox,
   createPagePointFromClientPoint,
+  createEditorCompileWorkspace,
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
@@ -70,12 +72,14 @@ export function App(): JSX.Element {
       return
     }
 
-    const workspace = editorState.workspace
+    const workspace = createEditorCompileWorkspace(editorState)
     const sourceRevision = workspace.sourceRevision
+    const source = editorState.source
     let cancelled = false
 
     setEditorState((currentState) =>
-      currentState.workspace.sourceRevision === sourceRevision
+      currentState.source === source &&
+      createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
         ? markEditorCompiling(currentState)
         : currentState
     )
@@ -88,7 +92,8 @@ export function App(): JSX.Element {
         }
 
         setEditorState((currentState) =>
-          currentState.workspace.sourceRevision === sourceRevision
+          currentState.source === source &&
+          createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
             ? applyRenderedSvgPages(currentState, pages)
             : currentState
         )
@@ -99,7 +104,8 @@ export function App(): JSX.Element {
         }
 
         setEditorState((currentState) =>
-          currentState.workspace.sourceRevision === sourceRevision
+          currentState.source === source &&
+          createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
             ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
             : currentState
         )
@@ -108,14 +114,12 @@ export function App(): JSX.Element {
     return () => {
       cancelled = true
     }
-  }, [editorState.workspace.sourceRevision])
+  }, [documentIntelligence, editorState.source])
 
   useEffect(() => {
     if (
       !documentIntelligence ||
-      editorState.compileStatus !== 'success' ||
-      editorState.preview.kind !== 'typst' ||
-      !editorState.selectedSourceRange
+      !canResolveSelectedRenderedPositions(editorState)
     ) {
       return
     }
@@ -158,6 +162,7 @@ export function App(): JSX.Element {
     documentIntelligence,
     editorState.compileStatus,
     editorState.preview.kind,
+    Boolean(editorState.pendingSourcePatch),
     editorState.workspace.renderGeneration,
     editorState.workspace.sourceRevision,
     editorState.selectedSourceRange?.filePath,

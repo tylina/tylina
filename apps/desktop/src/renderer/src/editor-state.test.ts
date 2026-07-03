@@ -12,6 +12,7 @@ import {
   applySelectedSourceRange,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
+  canResolveSelectedRenderedPositions,
   createCompileErrorSummary,
   createSourceSelectionForRange,
   createPagePointFromClientPoint,
@@ -292,8 +293,8 @@ describe('desktop editor state', () => {
     const caretOffset = offset + ' typed'.length
 
     expect(nextState.source).toBe(nextSource)
-    expect(nextState.workspace.files[nextState.workspace.mainFilePath]?.contents).toBe(nextSource)
-    expect(nextState.workspace.sourceRevision).toBe(selected.workspace.sourceRevision + 1)
+    expect(nextState.workspace.files[nextState.workspace.mainFilePath]?.contents).toBe(source)
+    expect(nextState.workspace.sourceRevision).toBe(selected.workspace.sourceRevision)
     expect(nextState.workspace.renderGeneration).toBe(selected.workspace.renderGeneration)
     expect(nextState.preview).toBe(selected.preview)
     expect(nextState.compileStatus).toBe('success')
@@ -301,6 +302,163 @@ describe('desktop editor state', () => {
     expect(nextState.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(nextState, caretOffset)
     )
+  })
+
+  test('keeps mixed Chinese and English document input as a draft until Typst compile succeeds', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const draft = applyDocumentTextInput(selected, '$')
+
+    expect(draft.source).toBe('Hello $world.\n中文继续。\n')
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.workspace.sourceRevision).toBe(selected.workspace.sourceRevision)
+    expect(draft.history.undoStack).toHaveLength(0)
+    expect(draft.history.redoStack).toHaveLength(0)
+    expect(draft.preview).toBe(selected.preview)
+    expect(draft.selectedSourceRange).toEqual(createSourceRangeForOffsets(draft, offset + 1))
+  })
+
+  test('does not resolve rendered positions for a pending document draft selection', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('继续')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const draft = applyDocumentCompositionCommit(selected, '输入 typed ')
+    const committedSource = draft.workspace.files[draft.workspace.mainFilePath]?.contents
+
+    expect(draft.compileStatus).toBe('success')
+    expect(draft.source).toBe('Hello world.\n中文输入 typed 继续。\n')
+    expect(committedSource).toBe(source)
+    expect(draft.selectedSourceRange?.start.offset).toBeGreaterThan(source.length)
+    expect(canResolveSelectedRenderedPositions(draft)).toBe(false)
+    expect(canResolveSelectedRenderedPositions(commitRenderedDraft(draft))).toBe(true)
+  })
+
+  test('promotes a compiled mixed Chinese and English document draft into committed source history', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('继续')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const insertedText = '输入 typed '
+    const committedSource = 'Hello world.\n中文输入 typed 继续。\n'
+    const draft = applyDocumentTextInput(selected, insertedText)
+
+    const committed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文输入 typed 继续。</text></svg>'
+      }
+    ])
+
+    expect(committed.source).toBe(committedSource)
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      committedSource
+    )
+    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(committed.preview.snapshot.sourceRevision).toBe(committed.workspace.sourceRevision)
+    expect(committed.history.undoStack).toHaveLength(1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: committedSource
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(committed, offset + insertedText.length)
+      }
+    })
+    expect(committed.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(committed, offset + insertedText.length)
+    )
+  })
+
+  test('keeps a failed mixed Chinese and English document draft out of committed source history', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const draft = applyDocumentTextInput(selected, '$')
+
+    const failed = markEditorCompileFailed(draft, 'failed to compile Typst source')
+
+    expect(failed.source).toBe('Hello $world.\n中文继续。\n')
+    expect(failed.workspace.files[failed.workspace.mainFilePath]?.contents).toBe(source)
+    expect(failed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(failed.preview).toBe(rendered.preview)
+    expect(failed.compileStatus).toBe('failed')
+    expect(failed.history.undoStack).toHaveLength(0)
+  })
+
+  test('source editing after a failed document draft replaces the draft instead of asserting against committed source', () => {
+    const source = 'Hello world.\n中文继续。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const failedDraft = markEditorCompileFailed(
+      applyDocumentTextInput(selected, '$'),
+      'failed to compile Typst source'
+    )
+
+    const sourceEdited = updateEditorSource(setEditorMode(failedDraft, 'source'), source)
+
+    expect(sourceEdited.source).toBe(source)
+    expect(sourceEdited.workspace.files[sourceEdited.workspace.mainFilePath]?.contents).toBe(
+      source
+    )
+    expect(sourceEdited.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(sourceEdited.history.undoStack).toHaveLength(0)
+    expect(sourceEdited.compileStatus).toBe('failed')
   })
 
   test('replaces a selected English source range from document input', () => {
@@ -581,7 +739,8 @@ describe('desktop editor state', () => {
       createSourceRangeForOffsets(rendered, offset)
     )
 
-    const nextState = applyDocumentTextInput(selected, 'typed ')
+    const draft = applyDocumentTextInput(selected, 'typed ')
+    const nextState = commitRenderedDraft(draft)
 
     expect(nextState.source).toBe('Hello typed world.\n')
     expect(nextState.history.undoStack).toHaveLength(1)
@@ -614,7 +773,7 @@ describe('desktop editor state', () => {
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
       [{ pageIndex: 0, x: 80, y: 96, height: 12 }]
     )
-    const edited = applyDocumentTextInput(selected, 'typed ')
+    const edited = commitRenderedDraft(applyDocumentTextInput(selected, 'typed '))
 
     const undone = applyEditorHistoryUndo(edited)
 
@@ -644,7 +803,7 @@ describe('desktop editor state', () => {
       rendered,
       createSourceRangeForOffsets(rendered, offset)
     )
-    const edited = applyDocumentTextInput(selected, 'typed ')
+    const edited = commitRenderedDraft(applyDocumentTextInput(selected, 'typed '))
     const undone = applyEditorHistoryUndo(edited)
 
     const redone = applyEditorHistoryRedo(undone)
@@ -679,7 +838,7 @@ describe('desktop editor state', () => {
 
     const first = applyDocumentTextInput(selected, 'a')
     const second = applyDocumentTextInput(first, 'b')
-    const third = applyDocumentTextInput(second, 'c')
+    const third = commitRenderedDraft(applyDocumentTextInput(second, 'c'))
 
     expect(third.source).toBe('Hello abcworld.\n')
     expect(third.history.undoStack).toHaveLength(1)
@@ -723,7 +882,7 @@ describe('desktop editor state', () => {
     )
 
     const first = applyDocumentTextInput(selected, '输')
-    const second = applyDocumentTextInput(first, '入')
+    const second = commitRenderedDraft(applyDocumentTextInput(first, '入'))
 
     expect(second.source).toBe('中文输入光标。\n')
     expect(second.history.undoStack).toHaveLength(1)
@@ -754,9 +913,9 @@ describe('desktop editor state', () => {
       createSourceRangeForOffsets(rendered, offset)
     )
 
-    const typed = applyDocumentTextInput(selected, 'a')
-    const newline = applyDocumentTextInput(typed, '\n')
-    const pasted = applyDocumentPaste(newline, 'paste')
+    const typed = commitRenderedDraft(applyDocumentTextInput(selected, 'a'))
+    const newline = commitRenderedDraft(applyDocumentTextInput(typed, '\n'))
+    const pasted = commitRenderedDraft(applyDocumentPaste(newline, 'paste'))
 
     expect(pasted.source).toBe('Hello a\npasteworld.\n')
     expect(pasted.history.undoStack).toHaveLength(3)
@@ -783,9 +942,9 @@ describe('desktop editor state', () => {
       createSourceRangeForOffsets(rendered, offset)
     )
 
-    const first = applyDocumentTextInput(selected, 'a')
+    const first = commitRenderedDraft(applyDocumentTextInput(selected, 'a'))
     const moved = applySelectedSourceRange(first, createSourceRangeForOffsets(first, 0))
-    const second = applyDocumentTextInput(moved, 'b')
+    const second = commitRenderedDraft(applyDocumentTextInput(moved, 'b'))
 
     expect(second.source).toBe('bHello aworld.\n')
     expect(second.history.undoStack).toHaveLength(2)
@@ -814,7 +973,7 @@ describe('desktop editor state', () => {
       createSourceRangeForOffsets(rendered, offset)
     )
 
-    const committed = applyDocumentCompositionCommit(selected, '输入')
+    const committed = commitRenderedDraft(applyDocumentCompositionCommit(selected, '输入'))
 
     expect(committed.source).toBe('中文输入光标。\n')
     expect(committed.selectedSourceRange).toEqual(
@@ -850,8 +1009,8 @@ describe('desktop editor state', () => {
       createSourceRangeForOffsets(rendered, offset)
     )
 
-    const typed = applyDocumentTextInput(selected, 'a')
-    const committed = applyDocumentCompositionCommit(typed, '输')
+    const typed = commitRenderedDraft(applyDocumentTextInput(selected, 'a'))
+    const committed = commitRenderedDraft(applyDocumentCompositionCommit(typed, '输'))
 
     expect(committed.source).toBe('Hello a输world.\n')
     expect(committed.history.undoStack).toHaveLength(2)
@@ -1037,6 +1196,16 @@ function createSourceRangeForOffsets(
     start: createSourcePositionForOffset(state, startOffset),
     end: createSourcePositionForOffset(state, endOffset)
   }
+}
+
+function commitRenderedDraft(state: EditorState): EditorState {
+  return applyRenderedSvgPages(state, [
+    {
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }
+  ])
 }
 
 function createSourcePositionForOffset(
