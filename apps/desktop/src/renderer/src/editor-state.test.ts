@@ -3,8 +3,10 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   TYLINA_RENDERED_EVENT,
   applyRenderedSvgPages,
+  applySelectedRenderedPositions,
   applySelectedSourceRange,
   createPagePointFromClientPoint,
+  createPageOverlayPoint,
   createRenderedHitForPagePoint,
   createInitialEditorState,
   createRenderedEventDetail,
@@ -29,6 +31,7 @@ describe('desktop editor state', () => {
       renderGeneration: 1,
       sourceRevision: 0,
       selectedSourceRange: null,
+      selectedRenderedPositions: [],
       mainFilePath: '/untitled/main.typ',
       pageMetadata: [
         {
@@ -137,6 +140,46 @@ describe('desktop editor state', () => {
     expect(createTestModeSnapshot(nextState).selectedSourceRange).toEqual(range)
   })
 
+  test('clears stale rendered positions when a new source range is selected', () => {
+    const state = applySelectedRenderedPositions(createInitialEditorState(), [
+      { pageIndex: 0, x: 129.5, y: 96.25 }
+    ])
+    const range = {
+      filePath: '/untitled/main.typ',
+      start: { path: '/untitled/main.typ', line: 2, column: 0, offset: 10 },
+      end: { path: '/untitled/main.typ', line: 2, column: 0, offset: 10 }
+    }
+
+    const nextState = applySelectedSourceRange(state, range)
+
+    expect(nextState.selectedSourceRange).toEqual(range)
+    expect(nextState.selectedRenderedPositions).toEqual([])
+  })
+
+  test('records provider rendered positions for the selected range overlay', () => {
+    const state = createInitialEditorState()
+    const nextState = applySelectedRenderedPositions(state, [
+      { pageIndex: 0, x: 129.5, y: 96.25 }
+    ])
+
+    expect(nextState.selectedRenderedPositions).toEqual([{ pageIndex: 0, x: 129.5, y: 96.25 }])
+    expect(createTestModeSnapshot(nextState).selectedRenderedPositions).toEqual([
+      { pageIndex: 0, x: 129.5, y: 96.25 }
+    ])
+  })
+
+  test('maps Typst page coordinates to overlay percentages', () => {
+    expect(
+      createPageOverlayPoint({
+        pagePoint: { x: 129.5, y: 96.25 },
+        pageSize: { width: 595, height: 842 }
+      })
+    ).toEqual({
+      leftPercent: (129.5 / 595) * 100,
+      topPercent: (96.25 / 842) * 100
+    })
+  })
+
   test('marks async Typst compile lifecycle without discarding the current preview', () => {
     const state = applyRenderedSvgPages(createInitialEditorState(), [
       {
@@ -164,6 +207,7 @@ describe('desktop editor state', () => {
       renderGeneration: 1,
       sourceRevision: 0,
       selectedSourceRange: null,
+      selectedRenderedPositions: [],
       mainFilePath: '/untitled/main.typ',
       pageMetadata: [
         {

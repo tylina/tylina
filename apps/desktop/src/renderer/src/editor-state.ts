@@ -10,7 +10,7 @@ import {
   type SourceRange,
   type WorkspaceState
 } from '@tylina/document-intelligence'
-import type { RenderedSvgPage } from '../../shared/document-intelligence'
+import type { RenderedPosition, RenderedSvgPage } from '../../shared/document-intelligence'
 
 export type Mode = 'document' | 'source' | 'split'
 export type CompileStatus = 'scaffold' | 'idle' | 'compiling' | 'success' | 'failed'
@@ -43,6 +43,7 @@ export interface EditorState {
   workspace: WorkspaceState
   compileStatus: CompileStatus
   selectedSourceRange: SourceRange | null
+  selectedRenderedPositions: RenderedPosition[]
   preview: PreviewState
 }
 
@@ -53,6 +54,7 @@ export interface TestModeSnapshot {
   renderGeneration: number
   sourceRevision: number
   selectedSourceRange: SourceRange | null
+  selectedRenderedPositions: RenderedPosition[]
   mainFilePath: string
   pageMetadata: RenderedPageMetadata[]
 }
@@ -62,6 +64,11 @@ export interface PageRect {
   top: number
   width: number
   height: number
+}
+
+export interface PageOverlayPoint {
+  leftPercent: number
+  topPercent: number
 }
 
 export function createInitialEditorState(source = initialSource): EditorState {
@@ -81,6 +88,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     workspace: rendered.workspace,
     compileStatus: 'scaffold',
     selectedSourceRange: null,
+    selectedRenderedPositions: [],
     preview: rendered.preview
   }
 }
@@ -101,6 +109,8 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
     source,
     workspace: rendered.workspace,
     compileStatus: 'scaffold',
+    selectedSourceRange: null,
+    selectedRenderedPositions: [],
     preview: rendered.preview
   }
 }
@@ -121,6 +131,7 @@ export function applyRenderedSvgPages(
     ...state,
     workspace,
     compileStatus: 'success',
+    selectedRenderedPositions: [],
     preview: {
       kind: 'typst',
       lines: [],
@@ -162,6 +173,22 @@ export function createPagePointFromClientPoint({
   }
 }
 
+export function createPageOverlayPoint({
+  pagePoint,
+  pageSize
+}: {
+  pagePoint: PagePoint
+  pageSize: {
+    width: number
+    height: number
+  }
+}): PageOverlayPoint {
+  return {
+    leftPercent: (pagePoint.x / pageSize.width) * 100,
+    topPercent: (pagePoint.y / pageSize.height) * 100
+  }
+}
+
 export function applySelectedSourceRange(
   state: EditorState,
   selectedSourceRange: SourceRange | null
@@ -170,7 +197,21 @@ export function applySelectedSourceRange(
     return state
   }
 
-  return { ...state, selectedSourceRange }
+  return {
+    ...state,
+    selectedSourceRange,
+    selectedRenderedPositions: []
+  }
+}
+
+export function applySelectedRenderedPositions(
+  state: EditorState,
+  selectedRenderedPositions: RenderedPosition[]
+): EditorState {
+  return {
+    ...state,
+    selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position }))
+  }
 }
 
 export function markEditorCompiling(state: EditorState): EditorState {
@@ -205,6 +246,9 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
     renderGeneration: state.workspace.renderGeneration,
     sourceRevision: state.workspace.sourceRevision,
     selectedSourceRange: state.selectedSourceRange,
+    selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
+      ...position
+    })),
     mainFilePath: state.workspace.mainFilePath,
     pageMetadata: state.preview.snapshot.pages.map((page) => ({
       pageIndex: page.pageIndex,

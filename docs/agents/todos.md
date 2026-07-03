@@ -38,6 +38,7 @@
 - [x] 让 Rust sidecar 和 TS/Electron bridge 支持 `compileToSvgPages`，返回真实 SVG 页面和 page metadata。
 - [x] React renderer 使用 sidecar 返回的真实 SVG pages 替换 scaffold preview。
 - [x] 真实 SVG preview 点击通过 Tinymist sidecar 写入 selected source range。
+- [x] 普通段落点击后通过 Tinymist source offset -> rendered positions 显示 caret overlay。
 - [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -137,16 +138,16 @@
 
 - [ ] Document mode 点击标题后显示 caret 或 selected source range。
 - [x] Document mode 点击普通段落后记录真实 selected source range。
-- [ ] Document mode 点击普通段落后显示可靠 caret。
+- [x] Document mode 点击普通段落后显示可靠 caret。
 - [ ] Document mode 点击数学公式后定位 source 或显示合理 fallback。
-- [ ] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
+- [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [ ] provider 返回粗 range 时，UI 显示粗 range，不虚构细 caret。
 - [ ] Source mode 能同步定位当前 source range。
 - [ ] Split mode 能同步定位当前 source range。
 - [ ] Split mode 默认左源码、右预览。
 - [ ] 模式切换使用低视觉权重的小图标按钮。
-- [ ] E2E 或真实渲染测试验证点击后 caret/selection 可见。
-- [ ] Playwright 截图检查 selection/caret 不遮挡文本。
+- [x] E2E 或真实渲染测试验证点击后 caret/selection 可见。
+- [x] 真实窗口或 Playwright/CDP 截图检查 selection/caret 不遮挡文本。
 
 ## Phase 5: Document mode 基础输入
 

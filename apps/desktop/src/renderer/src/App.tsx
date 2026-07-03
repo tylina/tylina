@@ -6,8 +6,10 @@ import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/docu
 import {
   TYLINA_RENDERED_EVENT,
   applyRenderedSvgPages,
+  applySelectedRenderedPositions,
   applySelectedSourceRange,
   createPagePointFromClientPoint,
+  createPageOverlayPoint,
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
@@ -125,6 +127,7 @@ export function App(): JSX.Element {
           <PreviewPane
             lines={editorState.preview.lines}
             svgPages={editorState.preview.svgPages}
+            selectedRenderedPositions={editorState.selectedRenderedPositions}
             previewKind={editorState.preview.kind}
             onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           />
@@ -133,6 +136,7 @@ export function App(): JSX.Element {
         <PreviewPane
           lines={editorState.preview.lines}
           svgPages={editorState.preview.svgPages}
+          selectedRenderedPositions={editorState.selectedRenderedPositions}
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
         />
@@ -177,6 +181,27 @@ export function App(): JSX.Element {
           }
 
           if (resolution.status === 'resolved') {
+            void documentIntelligence
+              .renderedPositionsForSourceOffset({
+                workspace: sourceState.workspace,
+                filePath: resolution.range.filePath,
+                offset: resolution.range.start.offset
+              })
+              .then((positions) => {
+                setEditorState((positionState) => {
+                  if (
+                    positionState.workspace.renderGeneration !== hit.renderGeneration ||
+                    positionState.workspace.sourceRevision !== hit.sourceRevision ||
+                    !isSameSourceRange(positionState.selectedSourceRange, resolution.range)
+                  ) {
+                    return positionState
+                  }
+
+                  return applySelectedRenderedPositions(positionState, positions)
+                })
+              })
+              .catch(() => undefined)
+
             return applySelectedSourceRange(currentState, resolution.range)
           }
 
@@ -189,6 +214,17 @@ export function App(): JSX.Element {
       })
       .catch(() => undefined)
   }
+}
+
+function isSameSourceRange(
+  left: EditorState['selectedSourceRange'],
+  right: NonNullable<EditorState['selectedSourceRange']>
+): boolean {
+  return (
+    left?.filePath === right.filePath &&
+    left.start.offset === right.start.offset &&
+    left.end.offset === right.end.offset
+  )
 }
 
 function SourcePane({
@@ -211,11 +247,13 @@ function SourcePane({
 function PreviewPane({
   lines,
   svgPages,
+  selectedRenderedPositions,
   previewKind,
   onPagePoint
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
+  selectedRenderedPositions: EditorState['selectedRenderedPositions']
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
 }): JSX.Element {
@@ -248,8 +286,30 @@ function PreviewPane({
                   })
                 })
               }}
-              dangerouslySetInnerHTML={{ __html: page.svg }}
-            />
+            >
+              <div className="typstPageSvg" dangerouslySetInnerHTML={{ __html: page.svg }} />
+              {selectedRenderedPositions
+                .filter((position) => position.pageIndex === page.pageIndex)
+                .map((position, index) => {
+                  const overlayPoint = createPageOverlayPoint({
+                    pagePoint: position,
+                    pageSize: page.pageSize
+                  })
+
+                  return (
+                    <span
+                      aria-hidden="true"
+                      className="sourceCaret"
+                      data-testid="source-caret"
+                      key={`${position.pageIndex}-${position.x}-${position.y}-${index}`}
+                      style={{
+                        left: `${overlayPoint.leftPercent}%`,
+                        top: `${overlayPoint.topPercent}%`
+                      }}
+                    />
+                  )
+                })}
+            </article>
           ))
         : (
             <article className="page">

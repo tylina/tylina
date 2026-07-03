@@ -108,16 +108,27 @@ textarea {
 }
 
 .typstPage {
+  position: relative;
   max-width: calc(100vw - 32px);
   margin: 0 auto 12px;
   line-height: 0;
   background: #ffffff;
 }
 
-.typstPage svg {
+.typstPageSvg svg {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.sourceCaret {
+  position: absolute;
+  z-index: 2;
+  width: 2px;
+  height: 20px;
+  background: #2563eb;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .sourcePane {
