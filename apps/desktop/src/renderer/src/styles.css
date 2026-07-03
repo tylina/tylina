@@ -115,10 +115,15 @@ textarea {
   background: #ffffff;
 }
 
+.typstPageSvg {
+  pointer-events: none;
+}
+
 .typstPageSvg svg {
   display: block;
   width: 100%;
   height: auto;
+  pointer-events: none;
 }
 
 .sourceCaret {

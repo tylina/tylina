@@ -39,7 +39,9 @@
 - [x] React renderer 使用 sidecar 返回的真实 SVG pages 替换 scaffold preview。
 - [x] 真实 SVG preview 点击通过 Tinymist sidecar 写入 selected source range。
 - [x] 普通段落点击后通过 Tinymist source offset -> rendered positions 显示 caret overlay。
-- [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
+- [x] 标题点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
+- [x] inline math 点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
+- [ ] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
 - [ ] 用纵向切片暴露并回填 provider、workspace、history、draft/committed source、render generation 的缺口。
@@ -127,19 +129,19 @@
 - [x] sidecar/provider/bridge 支持 compile -> SVG pages，作为真实 renderer 接线前置。
 - [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
 - [x] 把 sidecar provider 接到 renderer 真实预览点击消费层。
-- [ ] 标题 click-to-source 成功。
+- [x] 标题 click-to-source 成功。
 - [x] 普通段落 click-to-source 最小 fixture 成功。
-- [ ] inline math click-to-source 成功或给出合理 fallback。
+- [x] inline math click-to-source 成功。
 - [ ] provider 不可用时不伪造 range。
 - [ ] render generation 与 source revision 不一致时不映射。
 - [ ] 文档记录 provider 的真实限制和下一步，不把猜测写成结论。
 
 ## Phase 4: Click-to-source 和 caret
 
-- [ ] Document mode 点击标题后显示 caret 或 selected source range。
+- [x] Document mode 点击标题后显示 caret 或 selected source range。
 - [x] Document mode 点击普通段落后记录真实 selected source range。
 - [x] Document mode 点击普通段落后显示可靠 caret。
-- [ ] Document mode 点击数学公式后定位 source 或显示合理 fallback。
+- [x] Document mode 点击数学公式后定位 source 或显示合理 fallback。
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [ ] provider 返回粗 range 时，UI 显示粗 range，不虚构细 caret。
 - [ ] Source mode 能同步定位当前 source range。

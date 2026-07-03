@@ -74,3 +74,67 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
         "resolved end must not drift to the second repeated word: {resolved:?}",
     );
 }
+
+#[test]
+fn maps_heading_text_start_offset_to_rendered_position() {
+    let source = "#set page(margin: 20pt)\n= Tylina\n\nBody text.\n";
+    let heading_offset = source.find("Tylina").expect("fixture has heading text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, heading_offset)
+        .expect("heading source offset mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "heading text start offset should map to a rendered caret position",
+    );
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: positions[0].page_index,
+            x: positions[0].x,
+            y: positions[0].y,
+        })
+        .expect("reverse mapping should run")
+        .expect("heading rendered point should resolve back to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        resolved.start.offset <= heading_offset && heading_offset <= resolved.end.offset,
+        "resolved heading range should include the heading text start: {resolved:?}",
+    );
+}
+
+#[test]
+fn maps_inline_math_text_start_offset_to_rendered_position() {
+    let source = "#set page(margin: 20pt)\nInline math $x + y$ continues.\n";
+    let math_offset = source.find("x + y").expect("fixture has inline math text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, math_offset)
+        .expect("inline math source offset mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "inline math text start offset should map to a rendered caret position",
+    );
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: positions[0].page_index,
+            x: positions[0].x,
+            y: positions[0].y,
+        })
+        .expect("reverse mapping should run")
+        .expect("inline math rendered point should resolve back to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        resolved.start.offset <= math_offset && math_offset <= resolved.end.offset,
+        "resolved inline math range should include the math text start: {resolved:?}",
+    );
+}

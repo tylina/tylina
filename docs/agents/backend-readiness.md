@@ -23,6 +23,9 @@
 - 已通过 Electron remote debugging 截图验证最小真实 SVG 页面显示为 `previewKind: "typst"`、`compileStatus: "success"`，DOM 中存在真实 SVG。截图: `/tmp/tylina-render.png`。
 - 真实 SVG preview 的普通段落点击已通过 sidecar source mapping 写入 `selectedSourceRange`，验证路径是不读取 SVG 文本: source offset -> rendered page point -> DOM click -> rendered hit -> source range。
 - 普通段落点击后会再次通过 Tinymist `renderedPositionsForSourceOffset` 把 source range 起点映射回 page point，并在真实 SVG preview 上显示 caret overlay。截图: `/tmp/tylina-caret.png`。
+- 标题和 inline math 的 source offset -> rendered positions 已有 Rust 集成测试覆盖，修正了 cursor 位于文本叶子起点时只看前侧 leaf 而无法定位的问题。
+- 标题和 inline math 的真实 SVG preview 点击已通过 Electron remote debugging 验证: 使用 provider-confirmed page-space hit point 点击窗口后，UI 写入 `selectedSourceRange` 并显示 provider-backed caret。截图: `/tmp/tylina-heading-math.png`。
+- SVG preview wrapper 只作为视觉层，不接管 pointer events；点击坐标由页面 article 计算为 page-space coordinate，再交给 Tinymist sidecar，不读取 SVG 文本。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -34,12 +37,11 @@
 
 当前仓库还没有:
 
-- 标题、数学公式和复杂结构的 click-to-source/caret 验证。
+- 复杂结构的 click-to-source/caret 验证。
 - 粗 source range 的可见 selection overlay。
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。
-- 完整 diagnostics 流程。
 
 `apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。
 
@@ -81,7 +83,7 @@
 1. 定义 provider unavailable / stale render / compile failed 的 UI 状态。
 2. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
 3. 给真实 SVG render 接上 compile failed 轻量错误 UI 和上一版成功预览保持策略。
-4. 补标题、inline math 和粗 range 的 click-to-source/caret/selection 验证。
+4. 补复杂结构和粗 range 的 click-to-source/caret/selection 验证。
 5. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
 第 4 和第 5 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
