@@ -71,6 +71,11 @@ export interface PageOverlayPoint {
   topPercent: number
 }
 
+export interface SourceSelection {
+  start: number
+  end: number
+}
+
 export function createInitialEditorState(source = initialSource): EditorState {
   const workspace = createWorkspaceState({
     rootPath: '/untitled',
@@ -187,6 +192,42 @@ export function createPageOverlayPoint({
     leftPercent: (pagePoint.x / pageSize.width) * 100,
     topPercent: (pagePoint.y / pageSize.height) * 100
   }
+}
+
+export function createSourceSelectionForRange({
+  source,
+  mainFilePath,
+  selectedSourceRange
+}: {
+  source: string
+  mainFilePath: string
+  selectedSourceRange: SourceRange | null
+}): SourceSelection | null {
+  if (!selectedSourceRange) {
+    return null
+  }
+
+  if (
+    selectedSourceRange.filePath !== mainFilePath ||
+    selectedSourceRange.start.path !== mainFilePath ||
+    selectedSourceRange.end.path !== mainFilePath
+  ) {
+    return null
+  }
+
+  const start = selectedSourceRange.start.offset
+  const end = selectedSourceRange.end.offset
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < 0 ||
+    end < start ||
+    end > source.length
+  ) {
+    return null
+  }
+
+  return { start, end }
 }
 
 export function applySelectedSourceRange(

@@ -5,6 +5,7 @@ import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
+  createSourceSelectionForRange,
   createPagePointFromClientPoint,
   createPageOverlayPoint,
   createRenderedHitForPagePoint,
@@ -166,6 +167,61 @@ describe('desktop editor state', () => {
     expect(createTestModeSnapshot(nextState).selectedRenderedPositions).toEqual([
       { pageIndex: 0, x: 129.5, y: 96.25 }
     ])
+  })
+
+  test('creates a source textarea selection from the current main-file range only', () => {
+    const source = '= Tylina\n\nInline math $x + y$ continues.\n'
+    const state = createInitialEditorState(source)
+    const range = {
+      filePath: state.workspace.mainFilePath,
+      start: {
+        path: state.workspace.mainFilePath,
+        line: 2,
+        column: 13,
+        offset: source.indexOf('x + y')
+      },
+      end: {
+        path: state.workspace.mainFilePath,
+        line: 2,
+        column: 18,
+        offset: source.indexOf('x + y') + 'x + y'.length
+      }
+    }
+
+    expect(
+      createSourceSelectionForRange({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selectedSourceRange: range
+      })
+    ).toEqual({
+      start: source.indexOf('x + y'),
+      end: source.indexOf('x + y') + 'x + y'.length
+    })
+
+    expect(
+      createSourceSelectionForRange({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selectedSourceRange: {
+          ...range,
+          filePath: '/untitled/other.typ',
+          start: { ...range.start, path: '/untitled/other.typ' },
+          end: { ...range.end, path: '/untitled/other.typ' }
+        }
+      })
+    ).toBeNull()
+
+    expect(
+      createSourceSelectionForRange({
+        source,
+        mainFilePath: state.workspace.mainFilePath,
+        selectedSourceRange: {
+          ...range,
+          end: { ...range.end, offset: source.length + 1 }
+        }
+      })
+    ).toBeNull()
   })
 
   test('maps Typst page coordinates to overlay percentages', () => {

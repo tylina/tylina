@@ -26,6 +26,7 @@
 - 标题和 inline math 的 source offset -> rendered positions 已有 Rust 集成测试覆盖，修正了 cursor 位于文本叶子起点时只看前侧 leaf 而无法定位的问题。
 - 标题和 inline math 的真实 SVG preview 点击已通过 Electron remote debugging 验证: 使用 provider-confirmed page-space hit point 点击窗口后，UI 写入 `selectedSourceRange` 并显示 provider-backed caret。截图: `/tmp/tylina-heading-math.png`。
 - SVG preview wrapper 只作为视觉层，不接管 pointer events；点击坐标由页面 article 计算为 page-space coordinate，再交给 Tinymist sidecar，不读取 SVG 文本。
+- Source mode 和 Split mode 左侧源码 textarea 已能消费当前 `selectedSourceRange`，在从 Document 点击切换后把 selection/caret 定位到同一 main-file source offset。截图: `/tmp/tylina-source-sync.png`。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -39,6 +40,7 @@
 
 - 复杂结构的 click-to-source/caret 验证。
 - 粗 source range 的可见 selection overlay。
+- Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。

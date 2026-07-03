@@ -41,6 +41,8 @@
 - [x] 普通段落点击后通过 Tinymist source offset -> rendered positions 显示 caret overlay。
 - [x] 标题点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
 - [x] inline math 点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
+- [x] Document 点击得到 provider source range 后，Source mode textarea 定位到同一 source offset。
+- [x] Document 点击得到 provider source range 后，Split mode 左侧源码定位到同一 source offset。
 - [ ] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -144,9 +146,9 @@
 - [x] Document mode 点击数学公式后定位 source 或显示合理 fallback。
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [ ] provider 返回粗 range 时，UI 显示粗 range，不虚构细 caret。
-- [ ] Source mode 能同步定位当前 source range。
-- [ ] Split mode 能同步定位当前 source range。
-- [ ] Split mode 默认左源码、右预览。
+- [x] Source mode 能同步定位当前 source range。
+- [x] Split mode 能同步定位当前 source range。
+- [x] Split mode 默认左源码、右预览。
 - [ ] 模式切换使用低视觉权重的小图标按钮。
 - [x] E2E 或真实渲染测试验证点击后 caret/selection 可见。
 - [x] 真实窗口或 Playwright/CDP 截图检查 selection/caret 不遮挡文本。

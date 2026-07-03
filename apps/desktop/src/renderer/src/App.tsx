@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 
 import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/document-intelligence'
@@ -13,13 +13,15 @@ import {
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
+  createSourceSelectionForRange,
   emitRenderedEvent,
   markEditorCompileFailed,
   markEditorCompiling,
   setEditorMode,
   updateEditorSource,
   type EditorState,
-  type Mode
+  type Mode,
+  type SourceSelection
 } from './editor-state'
 
 const nextMode: Record<Mode, Mode> = {
@@ -37,6 +39,11 @@ const modeIcon: Record<Mode, string> = {
 export function App(): JSX.Element {
   const [editorState, setEditorState] = useState<EditorState>(() => createInitialEditorState())
   const documentIntelligence = window.tylina?.documentIntelligence
+  const sourceSelection = createSourceSelectionForRange({
+    source: editorState.source,
+    mainFilePath: editorState.workspace.mainFilePath,
+    selectedSourceRange: editorState.selectedSourceRange
+  })
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
@@ -112,6 +119,7 @@ export function App(): JSX.Element {
       {editorState.mode === 'source' ? (
         <SourcePane
           source={editorState.source}
+          sourceSelection={sourceSelection}
           onChange={(source) =>
             setEditorState((currentState) => updateEditorSource(currentState, source))
           }
@@ -120,6 +128,7 @@ export function App(): JSX.Element {
         <div className="splitSurface">
           <SourcePane
             source={editorState.source}
+            sourceSelection={sourceSelection}
             onChange={(source) =>
               setEditorState((currentState) => updateEditorSource(currentState, source))
             }
@@ -229,14 +238,33 @@ function isSameSourceRange(
 
 function SourcePane({
   source,
+  sourceSelection,
   onChange
 }: {
   source: string
+  sourceSelection: SourceSelection | null
   onChange: (nextSource: string) => void
 }): JSX.Element {
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!sourceSelection) {
+      return
+    }
+
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    textarea.focus()
+    textarea.setSelectionRange(sourceSelection.start, sourceSelection.end)
+  }, [sourceSelection?.start, sourceSelection?.end])
+
   return (
     <textarea
       className="sourcePane"
+      ref={textareaRef}
       spellCheck={false}
       value={source}
       onChange={(event) => onChange(event.currentTarget.value)}
