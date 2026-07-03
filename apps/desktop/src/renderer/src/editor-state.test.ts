@@ -60,6 +60,37 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('source edits keep the previous successful Typst preview until compile succeeds again', () => {
+    const state = applyRenderedSvgPages(createInitialEditorState(), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text></svg>'
+      }
+    ])
+
+    const nextState = updateEditorSource(state, '= Broken $math\n')
+
+    expect(nextState.source).toBe('= Broken $math\n')
+    expect(nextState.workspace.sourceRevision).toBe(1)
+    expect(nextState.workspace.renderGeneration).toBe(state.workspace.renderGeneration)
+    expect(nextState.compileStatus).toBe('success')
+    expect(nextState.preview).toBe(state.preview)
+    expect(createTestModeSnapshot(nextState)).toMatchObject({
+      previewKind: 'typst',
+      renderGeneration: state.workspace.renderGeneration,
+      sourceRevision: 1,
+      pageMetadata: [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 }
+        }
+      ]
+    })
+    expect(nextState.preview.snapshot.sourceRevision).toBe(0)
+  })
+
   test('applies real SVG pages as a Typst preview render', () => {
     const state = createInitialEditorState()
     const nextState = applyRenderedSvgPages(state, [

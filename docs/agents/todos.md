@@ -43,6 +43,7 @@
 - [x] inline math 点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
 - [x] Document 点击得到 provider source range 后，Source mode textarea 定位到同一 source offset。
 - [x] Document 点击得到 provider source range 后，Split mode 左侧源码定位到同一 source offset。
+- [x] 编译失败时保留上一版成功 SVG，并且旧预览点击不映射到当前坏源码。
 - [ ] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -106,7 +107,7 @@
 - [x] 记录 page metadata。
 - [x] 记录 source revision。
 - [x] 记录 render generation。
-- [ ] 编译失败时保留上一版成功 SVG。
+- [x] 编译失败时保留上一版成功 SVG。
 - [ ] 编译失败时显示轻量错误，不自动切模式。
 - [ ] 无错误时不显示常驻 diagnostics/status。
 - [ ] render result 暴露 page index、page size、page offset。
@@ -135,7 +136,7 @@
 - [x] 普通段落 click-to-source 最小 fixture 成功。
 - [x] inline math click-to-source 成功。
 - [ ] provider 不可用时不伪造 range。
-- [ ] render generation 与 source revision 不一致时不映射。
+- [x] render generation 与 source revision 不一致时不映射。
 - [ ] 文档记录 provider 的真实限制和下一步，不把猜测写成结论。
 
 ## Phase 4: Click-to-source 和 caret

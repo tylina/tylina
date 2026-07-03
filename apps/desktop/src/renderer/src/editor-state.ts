@@ -107,6 +107,17 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
     path: state.workspace.mainFilePath,
     contents: source
   })
+
+  if (state.preview.kind === 'typst') {
+    return {
+      ...state,
+      source,
+      workspace,
+      selectedSourceRange: null,
+      selectedRenderedPositions: []
+    }
+  }
+
   const rendered = createScaffoldPreview(workspace, source)
 
   return {
