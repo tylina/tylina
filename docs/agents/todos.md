@@ -34,6 +34,7 @@
 - [x] 深读 Tinymist preview click-to-source 链路，记录当前第一条落地路线。
 - [x] 深读 Tinymist `jump_from_click` / `jump_from_cursor` 语义。
 - [x] 用最小 Typst 文档验证 page coordinate -> source range。
+- [x] 给 `packages/document-intelligence` 添加 Node-only Tinymist sidecar adapter 测试和最小实现。
 - [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -116,7 +117,9 @@
 - [x] 给定 page/x/y 返回结构化 source range 的最小 Rust 集成测试。
 - [x] 给定 source offset 返回 rendered positions 的最小 Rust 集成测试，并走 Tinymist `jump_from_cursor`。
 - [x] 提供实验性 Rust sidecar JSON CLI，覆盖 rendered hit -> source range 和 source offset -> rendered positions。
+- [x] 提供实验性 TypeScript Node sidecar provider adapter，能调用 Rust CLI 完成 source offset -> rendered positions 和 rendered hit -> source range。
 - [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
+- [ ] 把 sidecar provider 接到 Electron main/preload 和 renderer 点击消费层。
 - [ ] 标题 click-to-source 成功。
 - [x] 普通段落 click-to-source 最小 fixture 成功。
 - [ ] inline math click-to-source 成功或给出合理 fallback。

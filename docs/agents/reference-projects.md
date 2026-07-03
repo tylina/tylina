@@ -67,7 +67,7 @@ Tinymist preview 的点击跳源码大致是:
 
 这说明 Tylina 不应该从 SVG 文本反推源码。Tylina 前端只需要收集“点在哪里”，源码位置应交给 Typst/Tinymist-aware 后端。
 
-当前独立仓库已经验证了最小 Tinymist crates 路线: `crates/tylina-tinymist` 使用 `tinymist-world` mock workspace 编译内存 Typst 文档，扫描 Typst frame/glyph 找到源码 offset 对应页面点，再调用 `tinymist_query::jump_from_click` 反查 source range。为让 mock world 和 LSP world 复用同一逻辑，`local/tinymist/crates/tinymist-query/src/jump.rs` 的 `jump_from_click` 已从 `LspWorld` 约束泛化为 `typst::World`。同一 spike 也验证了 `jump_from_cursor` 的 source offset -> rendered positions 路线，并修正了 Tinymist 之前忽略 text node 内 offset、导致重复文本跳到 text span 开头的问题。当前还有一个实验性 JSON CLI，用来验证未来 sidecar 边界；Electron runtime 尚未接入。
+当前独立仓库已经验证了最小 Tinymist crates 路线: `crates/tylina-tinymist` 使用 `tinymist-world` mock workspace 编译内存 Typst 文档，扫描 Typst frame/glyph 找到源码 offset 对应页面点，再调用 `tinymist_query::jump_from_click` 反查 source range。为让 mock world 和 LSP world 复用同一逻辑，`local/tinymist/crates/tinymist-query/src/jump.rs` 的 `jump_from_click` 已从 `LspWorld` 约束泛化为 `typst::World`。同一 spike 也验证了 `jump_from_cursor` 的 source offset -> rendered positions 路线，并修正了 Tinymist 之前忽略 text node 内 offset、导致重复文本跳到 text span 开头的问题。当前还有一个实验性 JSON CLI 和 TypeScript Node-only adapter，用来验证未来 sidecar/provider 边界；Electron runtime 尚未接入。
 
 ### 对 Tylina 的直接影响
 
@@ -211,6 +211,7 @@ Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled 
 - click-to-jump 对 `typst_ide::jump_from_click` 的使用。
 - 编译失败时拒绝把旧 preview 映射到当前坏源码。
 - 清爽 UI 下如何处理预览和错误。
+- 已核对的关键文件: `src/typst_system/ide.rs` 和 `src/preview/compilation.rs`。它的 preview jump 明确检查最后一次编译是否成功，失败时返回 `JumpResult::None`，这支持 Tylina 继续坚持 stale render 不映射。
 
 边界:
 
