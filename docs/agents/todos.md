@@ -35,6 +35,7 @@
 - [x] 深读 Tinymist `jump_from_click` / `jump_from_cursor` 语义。
 - [x] 用最小 Typst 文档验证 page coordinate -> source range。
 - [x] 给 `packages/document-intelligence` 添加 Node-only Tinymist sidecar adapter 测试和最小实现。
+- [x] 让 Rust sidecar 和 TS/Electron bridge 支持 `compileToSvgPages`，返回真实 SVG 页面和 page metadata。
 - [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -92,7 +93,8 @@
 - [ ] 接入真实 Typst 编译。
 - [ ] 接入真实 Typst 渲染。
 - [ ] 建立 compile service / render service 边界，App 不直接绑定某个 backend。
-- [ ] 最小 source 能生成真实 SVG 页面。
+- [x] 最小 source 能通过 sidecar 生成真实 SVG 页面。
+- [ ] React renderer 使用真实 SVG 页面替换 scaffold preview。
 - [ ] source 修改只在 source 变化后触发重新编译，不做定时刷新。
 - [ ] 记录 page metadata。
 - [ ] 记录 source revision。
@@ -119,6 +121,7 @@
 - [x] 提供实验性 Rust sidecar JSON CLI，覆盖 rendered hit -> source range 和 source offset -> rendered positions。
 - [x] 提供实验性 TypeScript Node sidecar provider adapter，能调用 Rust CLI 完成 source offset -> rendered positions 和 rendered hit -> source range。
 - [x] 将 sidecar provider 接入 Electron main IPC 和 preload bridge。
+- [x] sidecar/provider/bridge 支持 compile -> SVG pages，作为真实 renderer 接线前置。
 - [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
 - [ ] 把 sidecar provider 接到 renderer 真实预览点击消费层。
 - [ ] 标题 click-to-source 成功。

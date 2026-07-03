@@ -32,6 +32,7 @@ describe('desktop document intelligence service', () => {
       sourceRevision: workspace.sourceRevision
     })
     const service = {
+      compileToSvgPages: vi.fn(),
       resolveSourceRangeForHit: vi.fn(async () => range),
       renderedPositionsForSourceOffset: vi.fn()
     }
@@ -92,5 +93,28 @@ describe('desktop document intelligence service', () => {
     expect(range?.filePath).toBe(mainFilePath)
     expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
     expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+  }, 60_000)
+
+  test('compiles real SVG pages from the desktop main boundary', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#set page(margin: 20pt)\n= Tylina\n\nHello real Typst render.\n'
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      cwd: repoRootPath
+    })
+
+    const pages = await service.compileToSvgPages({ workspace })
+
+    expect(pages.length).toBeGreaterThan(0)
+    expect(pages[0].pageIndex).toBe(0)
+    expect(pages[0].pageSize.width).toBeGreaterThan(0)
+    expect(pages[0].pageSize.height).toBeGreaterThan(0)
+    expect(pages[0].svg).toContain('<svg')
   }, 60_000)
 })

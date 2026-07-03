@@ -5,6 +5,7 @@ import type {
 } from '@tylina/document-intelligence'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
+  compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset'
@@ -14,6 +15,19 @@ export interface RenderedPosition {
   pageIndex: number
   x: number
   y: number
+}
+
+export interface RenderedSvgPage {
+  pageIndex: number
+  pageSize: {
+    width: number
+    height: number
+  }
+  svg: string
+}
+
+export interface CompileToSvgPagesRequest {
+  workspace: WorkspaceState
 }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -30,6 +44,7 @@ export interface RenderedPositionsForSourceOffsetRequest {
 export interface TylinaApi {
   platform: string
   documentIntelligence: {
+    compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

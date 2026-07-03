@@ -84,6 +84,48 @@ fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
     );
 }
 
+#[test]
+fn sidecar_renders_real_svg_pages_with_page_metadata() {
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": "#set page(margin: 20pt)\n= Tylina\n\nHello real Typst render.\n" }
+            ]
+        },
+        "query": {
+            "kind": "compileToSvgPages"
+        }
+    }));
+
+    let first_page = rendered["pages"]
+        .as_array()
+        .and_then(|pages| pages.first())
+        .expect("sidecar should return at least one rendered SVG page");
+
+    assert_eq!(first_page["pageIndex"], 0);
+    assert!(
+        first_page["pageSize"]["width"]
+            .as_f64()
+            .expect("page width should be numeric")
+            > 0.0
+    );
+    assert!(
+        first_page["pageSize"]["height"]
+            .as_f64()
+            .expect("page height should be numeric")
+            > 0.0
+    );
+    assert!(
+        first_page["svg"]
+            .as_str()
+            .expect("page SVG should be a string")
+            .contains("<svg"),
+        "sidecar should return real SVG markup: {rendered:?}"
+    );
+}
+
 fn run_sidecar(request: Value) -> Value {
     let binary = option_env!("CARGO_BIN_EXE_tylina-tinymist")
         .expect("cargo should build the tylina-tinymist sidecar binary for integration tests");

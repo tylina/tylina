@@ -63,6 +63,30 @@ describe('Tinymist sidecar provider', () => {
     expect(resolution.range.end.offset).toBeLessThan(secondRepeatOffset)
   }, 60_000)
 
+  test('compiles the workspace to real SVG pages through the sidecar', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#set page(margin: 20pt)\n= Tylina\n\nHello real Typst render.\n'
+      }
+    })
+    const provider = createTinymistSidecarProvider({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      cwd: repoRootPath,
+      workspace
+    })
+
+    const pages = await provider.compileToSvgPages()
+
+    expect(pages.length).toBeGreaterThan(0)
+    expect(pages[0].pageIndex).toBe(0)
+    expect(pages[0].pageSize.width).toBeGreaterThan(0)
+    expect(pages[0].pageSize.height).toBeGreaterThan(0)
+    expect(pages[0].svg).toContain('<svg')
+  }, 60_000)
+
   test('rejects when the sidecar returns invalid JSON', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',

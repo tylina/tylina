@@ -3796,6 +3796,7 @@ dependencies = [
  "tinymist-world",
  "typst",
  "typst-layout",
+ "typst-svg",
 ]
 
 [[package]]

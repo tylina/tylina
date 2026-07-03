@@ -4,7 +4,9 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tylina_tinymist::{MemoryWorkspace, PageHit, PagePoint, SourceRange, TinymistSourceMapper};
+use tylina_tinymist::{
+    MemoryWorkspace, PageHit, PagePoint, RenderedSvgPage, SourceRange, TinymistSourceMapper,
+};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +32,8 @@ struct WorkspaceFileInput {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind")]
 enum QueryInput {
+    #[serde(rename = "compileToSvgPages")]
+    CompileToSvgPages,
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
         #[serde(rename = "filePath")]
@@ -56,6 +60,7 @@ struct PagePointInput {
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 enum SidecarResponse {
+    RenderedPages { pages: Vec<RenderedSvgPage> },
     RenderedPositions { positions: Vec<PagePoint> },
     SourceRange { range: Option<SourceRange> },
 }
@@ -88,6 +93,10 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
 
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     match request.query {
+        QueryInput::CompileToSvgPages => {
+            let pages = snapshot.render_svg_pages()?;
+            Ok(SidecarResponse::RenderedPages { pages })
+        }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::RenderedPositions { positions })

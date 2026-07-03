@@ -6,8 +6,10 @@ import { createTinymistSidecarProvider } from '@tylina/document-intelligence/nod
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
+  type CompileToSvgPagesRequest,
   type RenderedPositionsForSourceOffsetRequest,
   type RenderedPosition,
+  type RenderedSvgPage,
   type ResolveSourceRangeForHitRequest
 } from '../shared/document-intelligence'
 
@@ -18,6 +20,7 @@ export interface SidecarProcessOptions {
 }
 
 export interface DocumentIntelligenceService {
+  compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -37,6 +40,15 @@ export function createDocumentIntelligenceService(
   sidecar: SidecarProcessOptions
 ): DocumentIntelligenceService {
   return {
+    async compileToSvgPages(request) {
+      const provider = createTinymistSidecarProvider({
+        ...sidecar,
+        workspace: request.workspace
+      })
+
+      return provider.compileToSvgPages()
+    },
+
     async resolveSourceRangeForHit(request) {
       const provider = createTinymistSidecarProvider({
         ...sidecar,
@@ -64,6 +76,9 @@ export function registerDocumentIntelligenceIpc(
   ipcMain: IpcMainLike,
   service: DocumentIntelligenceService
 ): void {
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
+    service.compileToSvgPages(request as CompileToSvgPagesRequest)
+  )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)
   )

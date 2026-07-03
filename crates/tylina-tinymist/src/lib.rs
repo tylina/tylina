@@ -19,6 +19,7 @@ use typst::{
     layout::{Abs, Frame, FrameItem, Point},
     syntax::{FileId, Source},
 };
+use typst_svg::SvgOptions;
 
 #[derive(Debug, Clone)]
 pub struct MemoryWorkspace {
@@ -65,6 +66,21 @@ pub struct PagePoint {
     pub page_index: usize,
     pub x: f64,
     pub y: f64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSize {
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenderedSvgPage {
+    pub page_index: usize,
+    pub page_size: PageSize,
+    pub svg: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -150,6 +166,28 @@ impl TinymistSourceMapper {
 }
 
 impl CompiledMappingSnapshot {
+    pub fn render_svg_pages(&self) -> Result<Vec<RenderedSvgPage>, SourceMappingError> {
+        let doc = self.paged_document()?;
+        let options = SvgOptions {
+            render_bleed: false,
+            pretty: false,
+        };
+
+        Ok(doc
+            .pages()
+            .iter()
+            .enumerate()
+            .map(|(page_index, page)| RenderedSvgPage {
+                page_index,
+                page_size: PageSize {
+                    width: page.frame.width().to_pt(),
+                    height: page.frame.height().to_pt(),
+                },
+                svg: typst_svg::svg(page, &options),
+            })
+            .collect())
+    }
+
     pub fn rendered_positions_for_source_offset(
         &self,
         file_path: impl AsRef<Path>,

@@ -8,6 +8,9 @@ import {
 const api: TylinaApi = {
   platform: process.platform,
   documentIntelligence: {
+    compileToSvgPages(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)
+    },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
     },

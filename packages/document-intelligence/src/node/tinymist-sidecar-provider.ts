@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import type {
   DocumentIntelligenceProvider,
   PagePoint,
+  PageSize,
   RenderedHit,
   SourceRange,
   WorkspaceState
@@ -17,6 +18,12 @@ export interface SourceOffsetRequest {
   offset: number
 }
 
+export interface RenderedSvgPage {
+  pageIndex: number
+  pageSize: PageSize
+  svg: string
+}
+
 export interface TinymistSidecarProviderOptions {
   command: string
   args?: string[]
@@ -25,10 +32,14 @@ export interface TinymistSidecarProviderOptions {
 }
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
+  compileToSvgPages(): Promise<RenderedSvgPage[]>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
 }
 
 type SidecarQuery =
+  | {
+      kind: 'compileToSvgPages'
+    }
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -59,6 +70,10 @@ interface SourceRangeResponse {
   range: SourceRange | null
 }
 
+interface RenderedSvgPagesResponse {
+  pages: RenderedSvgPage[]
+}
+
 export function createTinymistSidecarProvider(
   options: TinymistSidecarProviderOptions
 ): TinymistSidecarProvider {
@@ -74,6 +89,14 @@ export function createTinymistSidecarProvider(
   }
 
   return {
+    async compileToSvgPages() {
+      const response = await runQuery({
+        kind: 'compileToSvgPages'
+      })
+
+      return expectRenderedSvgPagesResponse(response).pages
+    },
+
     async resolveSourceRangeForHit(hit) {
       const response = await runQuery({
         kind: 'resolveSourceRangeForHit',
@@ -189,6 +212,14 @@ function expectSourceRangeResponse(response: unknown): SourceRangeResponse {
   }
 
   return response as unknown as SourceRangeResponse
+}
+
+function expectRenderedSvgPagesResponse(response: unknown): RenderedSvgPagesResponse {
+  if (!isRecord(response) || !Array.isArray(response.pages)) {
+    throw new Error('Tinymist sidecar response did not include rendered SVG pages')
+  }
+
+  return response as unknown as RenderedSvgPagesResponse
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
