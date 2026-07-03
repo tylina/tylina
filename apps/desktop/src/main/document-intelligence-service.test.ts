@@ -1,0 +1,96 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import { createRenderedHit, createWorkspaceState } from '@tylina/document-intelligence'
+
+import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../shared/document-intelligence'
+import {
+  createDocumentIntelligenceService,
+  registerDocumentIntelligenceIpc
+} from './document-intelligence-service'
+
+const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const mainFilePath = '/workspace/main.typ'
+
+describe('desktop document intelligence service', () => {
+  test('registers IPC handlers without exposing the sidecar to renderer code', async () => {
+    const range = {
+      filePath: mainFilePath,
+      start: { path: mainFilePath, line: 0, column: 0, offset: 0 },
+      end: { path: mainFilePath, line: 0, column: 5, offset: 5 }
+    }
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: 'Hello.' }
+    })
+    const hit = createRenderedHit({
+      pageIndex: 0,
+      pagePoint: { x: 1, y: 1 },
+      pageSize: { width: 10, height: 10 },
+      pageOffset: { x: 0, y: 0 },
+      renderGeneration: workspace.renderGeneration,
+      sourceRevision: workspace.sourceRevision
+    })
+    const service = {
+      resolveSourceRangeForHit: vi.fn(async () => range),
+      renderedPositionsForSourceOffset: vi.fn()
+    }
+    const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
+
+    registerDocumentIntelligenceIpc(
+      {
+        handle(channel, handler) {
+          handlers.set(channel, handler)
+        }
+      },
+      service
+    )
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit)?.({}, {
+        workspace,
+        hit
+      })
+    ).resolves.toEqual(range)
+    expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
+  })
+
+  test('calls the real Tinymist sidecar provider from the desktop main boundary', async () => {
+    const source = '#set page(margin: 20pt)\nAlpha repeat repeat omega.\n'
+    const firstRepeatOffset = source.indexOf('repeat')
+    const secondRepeatOffset = source.lastIndexOf('repeat')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      cwd: repoRootPath
+    })
+
+    const positions = await service.renderedPositionsForSourceOffset({
+      workspace,
+      filePath: mainFilePath,
+      offset: firstRepeatOffset + 2
+    })
+    expect(positions.length).toBeGreaterThan(0)
+
+    const range = await service.resolveSourceRangeForHit({
+      workspace,
+      hit: createRenderedHit({
+        pageIndex: positions[0].pageIndex,
+        pagePoint: { x: positions[0].x, y: positions[0].y },
+        pageSize: { width: 595, height: 842 },
+        pageOffset: { x: 0, y: 0 },
+        renderGeneration: workspace.renderGeneration,
+        sourceRevision: workspace.sourceRevision
+      })
+    })
+
+    expect(range?.filePath).toBe(mainFilePath)
+    expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
+    expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+  }, 60_000)
+})

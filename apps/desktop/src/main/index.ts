@@ -1,7 +1,18 @@
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 
+import {
+  createDefaultSidecarProcessOptions,
+  createDocumentIntelligenceService,
+  registerDocumentIntelligenceIpc
+} from './document-intelligence-service'
+
 const isDev = !app.isPackaged
+
+registerDocumentIntelligenceIpc(
+  ipcMain,
+  createDocumentIntelligenceService(createDefaultSidecarProcessOptions())
+)
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({

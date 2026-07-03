@@ -1,6 +1,23 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 
-contextBridge.exposeInMainWorld('tylina', {
-  platform: process.platform
-})
+import {
+  DOCUMENT_INTELLIGENCE_CHANNELS,
+  type TylinaApi
+} from '../shared/document-intelligence'
 
+const api: TylinaApi = {
+  platform: process.platform,
+  documentIntelligence: {
+    resolveSourceRangeForHit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
+    },
+    renderedPositionsForSourceOffset(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,
+        request
+      )
+    }
+  }
+}
+
+contextBridge.exposeInMainWorld('tylina', api)

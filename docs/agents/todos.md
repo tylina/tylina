@@ -118,8 +118,9 @@
 - [x] 给定 source offset 返回 rendered positions 的最小 Rust 集成测试，并走 Tinymist `jump_from_cursor`。
 - [x] 提供实验性 Rust sidecar JSON CLI，覆盖 rendered hit -> source range 和 source offset -> rendered positions。
 - [x] 提供实验性 TypeScript Node sidecar provider adapter，能调用 Rust CLI 完成 source offset -> rendered positions 和 rendered hit -> source range。
+- [x] 将 sidecar provider 接入 Electron main IPC 和 preload bridge。
 - [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
-- [ ] 把 sidecar provider 接到 Electron main/preload 和 renderer 点击消费层。
+- [ ] 把 sidecar provider 接到 renderer 真实预览点击消费层。
 - [ ] 标题 click-to-source 成功。
 - [x] 普通段落 click-to-source 最小 fixture 成功。
 - [ ] inline math click-to-source 成功或给出合理 fallback。
