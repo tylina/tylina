@@ -5,6 +5,7 @@ import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
+  createCompileErrorSummary,
   createSourceSelectionForRange,
   createPagePointFromClientPoint,
   createPageOverlayPoint,
@@ -28,6 +29,7 @@ describe('desktop editor state', () => {
     expect(createTestModeSnapshot(state)).toEqual({
       activeMode: 'document',
       compileStatus: 'scaffold',
+      compileError: null,
       previewKind: 'scaffold',
       renderGeneration: 1,
       sourceRevision: 0,
@@ -54,6 +56,7 @@ describe('desktop editor state', () => {
     expect(nextState.preview.lines).toEqual(['= Changed', 'More text'])
     expect(createTestModeSnapshot(nextState)).toMatchObject({
       compileStatus: 'scaffold',
+      compileError: null,
       previewKind: 'scaffold',
       renderGeneration: 2,
       sourceRevision: 1
@@ -77,6 +80,7 @@ describe('desktop editor state', () => {
     expect(nextState.compileStatus).toBe('success')
     expect(nextState.preview).toBe(state.preview)
     expect(createTestModeSnapshot(nextState)).toMatchObject({
+      compileError: null,
       previewKind: 'typst',
       renderGeneration: state.workspace.renderGeneration,
       sourceRevision: 1,
@@ -105,6 +109,7 @@ describe('desktop editor state', () => {
     expect(nextState.preview.kind).toBe('typst')
     expect(nextState.preview.svgPages).toHaveLength(1)
     expect(createTestModeSnapshot(nextState)).toMatchObject({
+      compileError: null,
       previewKind: 'typst',
       renderGeneration: 2,
       sourceRevision: 0,
@@ -275,13 +280,35 @@ describe('desktop editor state', () => {
         svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
       }
     ])
-    const compiling = markEditorCompiling(state)
-    const failed = markEditorCompileFailed(compiling)
+    const failed = markEditorCompileFailed(state, 'unclosed delimiter')
+    const compiling = markEditorCompiling(failed)
+
+    expect(failed.compileStatus).toBe('failed')
+    expect(failed.compileError).toBe('unclosed delimiter')
+    expect(failed.preview).toBe(state.preview)
+    expect(createTestModeSnapshot(failed)).toMatchObject({
+      compileStatus: 'failed',
+      compileError: 'unclosed delimiter',
+      previewKind: 'typst'
+    })
 
     expect(compiling.compileStatus).toBe('compiling')
+    expect(compiling.compileError).toBeNull()
     expect(compiling.preview).toBe(state.preview)
-    expect(failed.compileStatus).toBe('failed')
-    expect(failed.preview).toBe(state.preview)
+  })
+
+  test('summarizes compile errors without Electron IPC wrapper text', () => {
+    expect(
+      createCompileErrorSummary(
+        new Error(
+          "Error invoking remote method 'tylina:document-intelligence:compile-to-svg-pages': Error: Tinymist sidecar exited with code 1\nfailed to compile Typst source: unclosed delimiter"
+        )
+      )
+    ).toBe('failed to compile Typst source: unclosed delimiter')
+
+    expect(createCompileErrorSummary(new Error('unclosed delimiter'))).toBe(
+      'unclosed delimiter'
+    )
   })
 
   test('rendered event detail exposes stable test-mode state without source text', () => {
@@ -290,6 +317,7 @@ describe('desktop editor state', () => {
     expect(detail).toEqual({
       activeMode: 'document',
       compileStatus: 'scaffold',
+      compileError: null,
       previewKind: 'scaffold',
       renderGeneration: 1,
       sourceRevision: 0,

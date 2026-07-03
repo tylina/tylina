@@ -42,6 +42,7 @@ export interface EditorState {
   source: string
   workspace: WorkspaceState
   compileStatus: CompileStatus
+  compileError: string | null
   selectedSourceRange: SourceRange | null
   selectedRenderedPositions: RenderedPosition[]
   preview: PreviewState
@@ -50,6 +51,7 @@ export interface EditorState {
 export interface TestModeSnapshot {
   activeMode: Mode
   compileStatus: CompileStatus
+  compileError: string | null
   previewKind: PreviewKind
   renderGeneration: number
   sourceRevision: number
@@ -92,6 +94,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     source,
     workspace: rendered.workspace,
     compileStatus: 'scaffold',
+    compileError: null,
     selectedSourceRange: null,
     selectedRenderedPositions: [],
     preview: rendered.preview
@@ -113,6 +116,7 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
       ...state,
       source,
       workspace,
+      compileError: null,
       selectedSourceRange: null,
       selectedRenderedPositions: []
     }
@@ -125,6 +129,7 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
     source,
     workspace: rendered.workspace,
     compileStatus: 'scaffold',
+    compileError: null,
     selectedSourceRange: null,
     selectedRenderedPositions: [],
     preview: rendered.preview
@@ -147,6 +152,7 @@ export function applyRenderedSvgPages(
     ...state,
     workspace,
     compileStatus: 'success',
+    compileError: null,
     selectedRenderedPositions: [],
     preview: {
       kind: 'typst',
@@ -241,6 +247,25 @@ export function createSourceSelectionForRange({
   return { start, end }
 }
 
+export function createCompileErrorSummary(error: unknown): string {
+  const rawMessage =
+    error instanceof Error && error.message.trim() ? error.message : String(error).trim()
+  if (!rawMessage) {
+    return 'Typst compile failed'
+  }
+
+  const lines = rawMessage
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  const typstLine = lines.find((line) => line.startsWith('failed to compile Typst source:'))
+  if (typstLine) {
+    return typstLine
+  }
+
+  return lines[0] ?? 'Typst compile failed'
+}
+
 export function applySelectedSourceRange(
   state: EditorState,
   selectedSourceRange: SourceRange | null
@@ -267,19 +292,19 @@ export function applySelectedRenderedPositions(
 }
 
 export function markEditorCompiling(state: EditorState): EditorState {
-  if (state.compileStatus === 'compiling') {
+  if (state.compileStatus === 'compiling' && state.compileError === null) {
     return state
   }
 
-  return { ...state, compileStatus: 'compiling' }
+  return { ...state, compileStatus: 'compiling', compileError: null }
 }
 
-export function markEditorCompileFailed(state: EditorState): EditorState {
-  if (state.compileStatus === 'failed') {
+export function markEditorCompileFailed(state: EditorState, compileError: string): EditorState {
+  if (state.compileStatus === 'failed' && state.compileError === compileError) {
     return state
   }
 
-  return { ...state, compileStatus: 'failed' }
+  return { ...state, compileStatus: 'failed', compileError }
 }
 
 export function setEditorMode(state: EditorState, mode: Mode): EditorState {
@@ -294,6 +319,7 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
   return {
     activeMode: state.mode,
     compileStatus: state.compileStatus,
+    compileError: state.compileError,
     previewKind: state.preview.kind,
     renderGeneration: state.workspace.renderGeneration,
     sourceRevision: state.workspace.sourceRevision,

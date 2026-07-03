@@ -44,6 +44,7 @@
 - [x] Document 点击得到 provider source range 后，Source mode textarea 定位到同一 source offset。
 - [x] Document 点击得到 provider source range 后，Split mode 左侧源码定位到同一 source offset。
 - [x] 编译失败时保留上一版成功 SVG，并且旧预览点击不映射到当前坏源码。
+- [x] 编译失败时显示底部轻量错误提示，不自动切模式，不泄漏 Electron IPC wrapper。
 - [ ] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -82,7 +83,9 @@
 - [x] 添加 `pnpm test` 或等价命令。
 - [x] 定义 rendered hit 类型。
 - [x] 定义 source range 类型，只能由 provider 返回。
-- [ ] 定义 provider unavailable / stale render / compile failed 的 UI 状态。
+- [ ] 定义 provider unavailable 的轻量 UI 状态。
+- [x] 定义 stale render 防护状态。
+- [x] 定义 compile failed 的轻量 UI 状态。
 - [x] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
 - [x] 定义最小 history 方向: source patch、resource patch、mode/view state 后续都进入同一套事务历史。
 - [x] 添加稳定渲染完成事件或测试钩子。
@@ -108,8 +111,8 @@
 - [x] 记录 source revision。
 - [x] 记录 render generation。
 - [x] 编译失败时保留上一版成功 SVG。
-- [ ] 编译失败时显示轻量错误，不自动切模式。
-- [ ] 无错误时不显示常驻 diagnostics/status。
+- [x] 编译失败时显示轻量错误，不自动切模式。
+- [x] 无错误时不显示常驻 diagnostics/status。
 - [ ] render result 暴露 page index、page size、page offset。
 - [ ] 记录 renderer session、element path、visual bound 只能辅助 UI，不能替代 source mapping。
 - [x] 真实窗口或 Playwright 截图检查页面外部没有明显边框、阴影、大留白。

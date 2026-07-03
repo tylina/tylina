@@ -13,6 +13,7 @@ import {
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
+  createCompileErrorSummary,
   createSourceSelectionForRange,
   emitRenderedEvent,
   markEditorCompileFailed,
@@ -77,14 +78,14 @@ export function App(): JSX.Element {
             : currentState
         )
       })
-      .catch(() => {
+      .catch((error) => {
         if (cancelled) {
           return
         }
 
         setEditorState((currentState) =>
           currentState.workspace.sourceRevision === sourceRevision
-            ? markEditorCompileFailed(currentState)
+            ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
             : currentState
         )
       })
@@ -115,6 +116,13 @@ export function App(): JSX.Element {
       >
         {modeIcon[editorState.mode]}
       </button>
+
+      {editorState.compileStatus === 'failed' && editorState.compileError ? (
+        <div className="compileNotice" data-testid="compile-notice" role="status">
+          <strong>Compile failed</strong>
+          <span>{editorState.compileError}</span>
+        </div>
+      ) : null}
 
       {editorState.mode === 'source' ? (
         <SourcePane
