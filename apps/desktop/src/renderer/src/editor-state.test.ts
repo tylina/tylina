@@ -9,6 +9,8 @@ import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
+  applyEditorHistoryRedo,
+  applyEditorHistoryUndo,
   createCompileErrorSummary,
   createSourceSelectionForRange,
   createPagePointFromClientPoint,
@@ -561,6 +563,129 @@ describe('desktop editor state', () => {
       column: 'text'.length,
       offset: caretOffset
     })
+  })
+
+  test('records document text input as a shared source patch history transaction', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentTextInput(selected, 'typed ')
+
+    expect(nextState.source).toBe('Hello typed world.\n')
+    expect(nextState.history.undoStack).toHaveLength(1)
+    expect(nextState.history.redoStack).toHaveLength(0)
+    expect(nextState.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        path: nextState.workspace.mainFilePath,
+        before: source,
+        after: 'Hello typed world.\n'
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(nextState, offset + 'typed '.length)
+      }
+    })
+  })
+
+  test('undo restores a document source patch through a new source revision', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 80, y: 96, height: 12 }]
+    )
+    const edited = applyDocumentTextInput(selected, 'typed ')
+
+    const undone = applyEditorHistoryUndo(edited)
+
+    expect(undone.source).toBe(source)
+    expect(undone.workspace.files[undone.workspace.mainFilePath]?.contents).toBe(source)
+    expect(undone.workspace.sourceRevision).toBe(edited.workspace.sourceRevision + 1)
+    expect(undone.workspace.renderGeneration).toBe(edited.workspace.renderGeneration)
+    expect(undone.preview).toBe(edited.preview)
+    expect(undone.compileStatus).toBe('success')
+    expect(undone.history.undoStack).toHaveLength(0)
+    expect(undone.history.redoStack).toHaveLength(1)
+    expect(undone.selectedRenderedPositions).toEqual([])
+    expect(undone.selectedSourceRange).toEqual(createSourceRangeForOffsets(undone, offset))
+  })
+
+  test('redo reapplies a document source patch and restores the edited caret', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const edited = applyDocumentTextInput(selected, 'typed ')
+    const undone = applyEditorHistoryUndo(edited)
+
+    const redone = applyEditorHistoryRedo(undone)
+
+    expect(redone.source).toBe('Hello typed world.\n')
+    expect(redone.workspace.files[redone.workspace.mainFilePath]?.contents).toBe(
+      'Hello typed world.\n'
+    )
+    expect(redone.workspace.sourceRevision).toBe(undone.workspace.sourceRevision + 1)
+    expect(redone.history.undoStack).toHaveLength(1)
+    expect(redone.history.redoStack).toHaveLength(0)
+    expect(redone.selectedRenderedPositions).toEqual([])
+    expect(redone.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(redone, offset + 'typed '.length)
+    )
+  })
+
+  test('source mode edits also enter the shared source patch history', () => {
+    const state = setEditorMode(createInitialEditorState('Source text.\n'), 'source')
+
+    const edited = updateEditorSource(state, 'Source edited text.\n')
+    const undone = applyEditorHistoryUndo(edited)
+
+    expect(edited.history.undoStack).toHaveLength(1)
+    expect(edited.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        path: edited.workspace.mainFilePath,
+        before: 'Source text.\n',
+        after: 'Source edited text.\n'
+      },
+      viewState: { mode: 'source', selectedSourceRange: null }
+    })
+    expect(undone.source).toBe('Source text.\n')
+    expect(undone.history.redoStack).toHaveLength(1)
+  })
+
+  test('undo and redo are no-ops when the matching history stack is empty', () => {
+    const state = createInitialEditorState('Text.\n')
+
+    expect(applyEditorHistoryUndo(state)).toBe(state)
+    expect(applyEditorHistoryRedo(state)).toBe(state)
   })
 
   test('does not document-edit without a valid main-file source range', () => {

@@ -33,4 +33,13 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('@keyframes sourceCaretBlink')
     expect(styles).not.toContain('height: 20px;')
   })
+
+  test('routes document undo and redo shortcuts through shared editor history', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('applyEditorHistoryUndo')
+    expect(appSource).toContain('applyEditorHistoryRedo')
+    expect(appSource).toContain('isUndoShortcut')
+    expect(appSource).toContain('isRedoShortcut')
+  })
 })

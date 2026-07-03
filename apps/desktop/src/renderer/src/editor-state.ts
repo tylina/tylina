@@ -1,8 +1,13 @@
 import {
+  applySourcePatchTransaction,
+  createHistoryState,
   createRenderedHitForSnapshot,
   createWorkspaceState,
+  redoHistoryTransaction,
   recordSuccessfulRender,
-  updateWorkspaceFile,
+  undoHistoryTransaction,
+  type HistoryState,
+  type HistoryTransaction,
   type PagePoint,
   type RenderSnapshot,
   type RenderedHit,
@@ -42,6 +47,7 @@ export interface EditorState {
   mode: Mode
   source: string
   workspace: WorkspaceState
+  history: HistoryState
   compileStatus: CompileStatus
   compileError: string | null
   selectedSourceRange: SourceRange | null
@@ -100,6 +106,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     mode: 'document',
     source,
     workspace: rendered.workspace,
+    history: createHistoryState(),
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange: null,
@@ -113,34 +120,10 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
     return state
   }
 
-  const workspace = updateWorkspaceFile(state.workspace, {
-    path: state.workspace.mainFilePath,
-    contents: source
-  })
-
-  if (state.preview.kind === 'typst') {
-    return {
-      ...state,
-      source,
-      workspace,
-      compileError: null,
-      selectedSourceRange: null,
-      selectedRenderedPositions: []
-    }
-  }
-
-  const rendered = createScaffoldPreview(workspace, source)
-
-  return {
-    ...state,
+  return applyEditorSourcePatch(state, {
     source,
-    workspace: rendered.workspace,
-    compileStatus: 'scaffold',
-    compileError: null,
-    selectedSourceRange: null,
-    selectedRenderedPositions: [],
-    preview: rendered.preview
-  }
+    selectedSourceRange: null
+  })
 }
 
 export function applyDocumentTextInput(state: EditorState, text: string): EditorState {
@@ -197,6 +180,56 @@ export function applyDocumentPaste(state: EditorState, text: string): EditorStat
   }
 
   return applyDocumentSourceReplacement(state, text)
+}
+
+export function applyEditorHistoryUndo(state: EditorState): EditorState {
+  const transaction = state.history.undoStack.at(-1)
+  if (!transaction) {
+    return state
+  }
+
+  const { workspace, history } = undoHistoryTransaction({
+    workspace: state.workspace,
+    history: state.history
+  })
+  const source = workspace.files[workspace.mainFilePath]?.contents ?? state.source
+
+  return applyEditorSourceResult(state, {
+    source,
+    workspace,
+    history,
+    selectedSourceRange: createHistorySourceRange({
+      transaction,
+      source,
+      mainFilePath: workspace.mainFilePath,
+      direction: 'undo'
+    })
+  })
+}
+
+export function applyEditorHistoryRedo(state: EditorState): EditorState {
+  const transaction = state.history.redoStack.at(-1)
+  if (!transaction) {
+    return state
+  }
+
+  const { workspace, history } = redoHistoryTransaction({
+    workspace: state.workspace,
+    history: state.history
+  })
+  const source = workspace.files[workspace.mainFilePath]?.contents ?? state.source
+
+  return applyEditorSourceResult(state, {
+    source,
+    workspace,
+    history,
+    selectedSourceRange: createHistorySourceRange({
+      transaction,
+      source,
+      mainFilePath: workspace.mainFilePath,
+      direction: 'redo'
+    })
+  })
 }
 
 export function applyRenderedSvgPages(
@@ -479,40 +512,128 @@ function applyDocumentSourceReplacement(
     return state
   }
 
-  const workspace = updateWorkspaceFile(state.workspace, {
-    path: state.workspace.mainFilePath,
-    contents: nextSource
-  })
   const caretOffset = replacementSelection.start + replacement.length
   const selectedSourceRange = createCollapsedSourceRange({
     source: nextSource,
-    mainFilePath: workspace.mainFilePath,
+    mainFilePath: state.workspace.mainFilePath,
     offset: caretOffset
   })
 
+  return applyEditorSourcePatch(state, {
+    source: nextSource,
+    selectedSourceRange
+  })
+}
+
+function applyEditorSourcePatch(
+  state: EditorState,
+  {
+    source,
+    selectedSourceRange
+  }: {
+    source: string
+    selectedSourceRange: SourceRange | null
+  }
+): EditorState {
+  const { workspace, history } = applySourcePatchTransaction({
+    workspace: state.workspace,
+    history: state.history,
+    patch: {
+      path: state.workspace.mainFilePath,
+      before: state.source,
+      after: source
+    },
+    viewState: {
+      mode: state.mode,
+      selectedSourceRange
+    }
+  })
+
+  return applyEditorSourceResult(state, {
+    source,
+    workspace,
+    history,
+    selectedSourceRange
+  })
+}
+
+function applyEditorSourceResult(
+  state: EditorState,
+  {
+    source,
+    workspace,
+    history,
+    selectedSourceRange
+  }: {
+    source: string
+    workspace: WorkspaceState
+    history: HistoryState
+    selectedSourceRange: SourceRange | null
+  }
+): EditorState {
   if (state.preview.kind === 'typst') {
     return {
       ...state,
-      source: nextSource,
+      source,
       workspace,
+      history,
       compileError: null,
       selectedSourceRange,
       selectedRenderedPositions: []
     }
   }
 
-  const rendered = createScaffoldPreview(workspace, nextSource)
+  const rendered = createScaffoldPreview(workspace, source)
 
   return {
     ...state,
-    source: nextSource,
+    source,
     workspace: rendered.workspace,
+    history,
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange,
     selectedRenderedPositions: [],
     preview: rendered.preview
   }
+}
+
+function createHistorySourceRange({
+  transaction,
+  source,
+  mainFilePath,
+  direction
+}: {
+  transaction: HistoryTransaction
+  source: string
+  mainFilePath: string
+  direction: 'undo' | 'redo'
+}): SourceRange | null {
+  if (transaction.patch.path !== mainFilePath) {
+    return null
+  }
+
+  if (direction === 'redo') {
+    const selectedSourceRange = transaction.viewState?.selectedSourceRange ?? null
+    if (
+      createSourceSelectionForRange({
+        source,
+        mainFilePath,
+        selectedSourceRange
+      })
+    ) {
+      return selectedSourceRange
+    }
+  }
+
+  return createCollapsedSourceRange({
+    source,
+    mainFilePath,
+    offset: Math.min(
+      commonPrefixOffset(transaction.patch.before, transaction.patch.after),
+      source.length
+    )
+  })
 }
 
 function createEditableDocumentSelection(state: EditorState): SourceSelection | null {
@@ -583,4 +704,20 @@ function previousSourceOffset(source: string, offset: number): number {
 function nextSourceOffset(source: string, offset: number): number {
   const next = Array.from(source.slice(offset)).at(0)
   return next ? offset + next.length : offset
+}
+
+function commonPrefixOffset(left: string, right: string): number {
+  let offset = 0
+
+  while (offset < left.length && offset < right.length) {
+    const leftCharacter = Array.from(left.slice(offset)).at(0)
+    const rightCharacter = Array.from(right.slice(offset)).at(0)
+    if (!leftCharacter || leftCharacter !== rightCharacter) {
+      break
+    }
+
+    offset += leftCharacter.length
+  }
+
+  return offset
 }

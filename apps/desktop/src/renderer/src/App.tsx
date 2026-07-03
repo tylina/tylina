@@ -9,6 +9,8 @@ import {
   applyDocumentDelete,
   applyDocumentPaste,
   applyDocumentTextInput,
+  applyEditorHistoryRedo,
+  applyEditorHistoryUndo,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
@@ -49,6 +51,7 @@ export function App(): JSX.Element {
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const canHandleDocumentKeys = editorState.mode === 'document' && Boolean(documentIntelligence)
   const canEditDocument =
     editorState.mode === 'document' && Boolean(documentIntelligence && sourceSelection)
 
@@ -217,7 +220,7 @@ export function App(): JSX.Element {
           selectedRenderedPositions={editorState.selectedRenderedPositions}
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
-          onKeyDown={canEditDocument ? handleDocumentKeyDown : undefined}
+          onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
         />
       )}
@@ -225,12 +228,26 @@ export function App(): JSX.Element {
   )
 
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
+    if (event.defaultPrevented || event.nativeEvent.isComposing) {
+      return
+    }
+
+    if (isUndoShortcut(event)) {
+      event.preventDefault()
+      setEditorState((currentState) => applyEditorHistoryUndo(currentState))
+      return
+    }
+
+    if (isRedoShortcut(event)) {
+      event.preventDefault()
+      setEditorState((currentState) => applyEditorHistoryRedo(currentState))
+      return
+    }
+
     if (
-      event.defaultPrevented ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      event.nativeEvent.isComposing ||
       !sourceSelection
     ) {
       return
@@ -349,6 +366,22 @@ function collapseSourceRangeToStart(
     start: { ...range.start },
     end: { ...range.start }
   }
+}
+
+function isUndoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  return isPrimaryModifier(event) && !event.shiftKey && event.key.toLowerCase() === 'z'
+}
+
+function isRedoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  const key = event.key.toLowerCase()
+  return (
+    (isPrimaryModifier(event) && event.shiftKey && key === 'z') ||
+    (event.ctrlKey && !event.metaKey && !event.shiftKey && key === 'y')
+  )
+}
+
+function isPrimaryModifier(event: KeyboardEvent<HTMLElement>): boolean {
+  return !event.altKey && (event.metaKey || event.ctrlKey)
 }
 
 function SourcePane({
