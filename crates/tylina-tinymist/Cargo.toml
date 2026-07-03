@@ -1,0 +1,16 @@
+[package]
+name = "tylina-tinymist"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "tylina_tinymist"
+path = "src/lib.rs"
+
+[dependencies]
+tinymist-project = { path = "../../local/tinymist/crates/tinymist-project", features = ["mock"] }
+tinymist-query = { path = "../../local/tinymist/crates/tinymist-query", features = ["lsp"] }
+tinymist-std = { path = "../../local/tinymist/crates/tinymist-std", features = ["typst"] }
+tinymist-world = { path = "../../local/tinymist/crates/tinymist-world", features = ["mock"] }
+typst = "0.15.0"
+typst-layout = "0.15.0"

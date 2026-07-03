@@ -12,6 +12,10 @@
 - `docs/agents/` 文档。
 - `pnpm test`，当前通过 Vitest 跑最小 TypeScript 单元测试。
 - `packages/document-intelligence`，提供最小 Document Intelligence Provider contract。
+- Rust workspace 和 `crates/tylina-tinymist`，用于验证 Tinymist/Typst source mapping spike。
+- `crates/tylina-tinymist` 已通过本地 `local/tinymist` crates 编译最小内存 Typst 文档，并用真实 frame/glyph span 调用 `tinymist_query::jump_from_click`。
+- 最小 source mapping 集成测试覆盖: 从第一个重复文本源码 offset 找到页面点，再从页面点反查回同一个重复文本实例，不漂到第二个实例。
+- 最小 source -> rendered 集成测试覆盖: 通过 Tinymist `jump_from_cursor` 从源码 offset 返回 rendered positions，再反查确认没有漂移到重复文本的其它实例。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -25,7 +29,7 @@
 
 - 真实 Typst 编译。
 - 真实 Typst 渲染。
-- Tinymist/Typst source mapping。
+- App runtime 中接入 Tinymist/Typst source mapping。
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。
@@ -72,10 +76,10 @@
 1. 定义 provider unavailable / stale render / compile failed 的 UI 状态。
 2. 把 Document Intelligence Provider contract 接入 UI 点击/选区消费层。
 3. 接真实 Typst 编译/渲染到 Electron UI，替换 scaffold preview。
-4. 并行推进 Tinymist/Typst 风格 provider spike，打通最小 page coordinate -> source range。
+4. 把已经验证的 Tinymist crates source mapping spike 接入可长期运行的 provider/sidecar 边界。
 5. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
 
-第 5 和第 6 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
+第 4 和第 5 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 
 ## 什么不能算完成
 

@@ -31,9 +31,9 @@
 - [x] 写测试固定 rendered hit 不能包含 visible text、`textContent`、DOM text index。
 - [x] 写 stale render 测试: 当前源码已变化但预览是旧版本时，点击不能调用 source mapping。
 - [x] provider 缺失时只显示轻量 fallback，不伪造 source range。
-- [ ] 深读 Tinymist preview click-to-source 链路，记录当前第一条落地路线。
-- [ ] 深读 Typst `jump_from_click` / `jump_from_cursor` 语义。
-- [ ] 用最小 Typst 文档验证 page coordinate -> source range。
+- [x] 深读 Tinymist preview click-to-source 链路，记录当前第一条落地路线。
+- [x] 深读 Tinymist `jump_from_click` / `jump_from_cursor` 语义。
+- [x] 用最小 Typst 文档验证 page coordinate -> source range。
 - [ ] 在真实 click-to-source 前，不做普通文本 caret/input 的完成声明。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -107,16 +107,17 @@
 
 ## Phase 3: Tinymist/Typst 风格 provider spike
 
-- [ ] 阅读 `local/tinymist/crates/typst-preview` 的 `src-point` / frame loc 链路。
-- [ ] 阅读 `local/tinymist/crates/tinymist-query/src/jump.rs`。
+- [x] 阅读 `local/tinymist/crates/typst-preview` 的 `src-point` / frame loc 链路。
+- [x] 阅读 `local/tinymist/crates/tinymist-query/src/jump.rs`。
 - [ ] 阅读 `local/typst/crates/typst-ide` 的 jump 语义。
-- [ ] 验证 Tinymist-style provider 能否在当前独立 repo 中以最小方式调用。
-- [ ] 决定第一条真实路线: Tinymist binary/LSP、Tinymist crates sidecar、typst.ts adapter，或其它等价后端。
+- [x] 验证 Tinymist-style provider 能否在当前独立 repo 中以最小方式调用。
+- [x] 决定第一条真实 spike 路线: 先用 Tinymist crates adapter 验证 source mapping；后续再决定生产 sidecar/LSP 边界。
 - [ ] provider 至少规划 rendered point -> source range、source range -> rendered position、diagnostics、memory files、selection ladder candidates。
-- [ ] 给定 page/x/y 返回结构化 source range。
-- [ ] 普通文本命中接近 glyph/span offset 语义。
+- [x] 给定 page/x/y 返回结构化 source range 的最小 Rust 集成测试。
+- [x] 给定 source offset 返回 rendered positions 的最小 Rust 集成测试，并走 Tinymist `jump_from_cursor`。
+- [x] 普通文本命中接近 glyph/span offset 语义的最小重复文本测试。
 - [ ] 标题 click-to-source 成功。
-- [ ] 普通段落 click-to-source 成功。
+- [x] 普通段落 click-to-source 最小 fixture 成功。
 - [ ] inline math click-to-source 成功或给出合理 fallback。
 - [ ] provider 不可用时不伪造 range。
 - [ ] render generation 与 source revision 不一致时不映射。
