@@ -59,6 +59,16 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('isRedoShortcut')
   })
 
+  test('routes document expand selection through provider-backed selection ladder ranges', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('selectionLadderForSourceRange')
+    expect(appSource).toContain('handleExpandSelection')
+    expect(appSource).toContain('isExpandSelectionShortcut')
+    expect(appSource).toContain('pickNextSelectionLadderRange')
+    expect(appSource).not.toContain('source.indexOf(')
+  })
+
   test('routes IME composition commits through the document source edit path', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

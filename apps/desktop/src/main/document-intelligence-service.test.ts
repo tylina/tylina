@@ -37,7 +37,8 @@ describe('desktop document intelligence service', () => {
       renderedPositionsForSourceOffset: vi.fn(),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [
         { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
-      ])
+      ]),
+      selectionLadderForSourceRange: vi.fn(async () => [range])
     }
     const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
 
@@ -67,6 +68,21 @@ describe('desktop document intelligence service', () => {
       })
     ).resolves.toEqual([{ pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }])
     expect(service.renderedSelectionBoxesForSourceRange).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 5
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 0,
+        endOffset: 5
+      })
+    ).resolves.toEqual([range])
+    expect(service.selectionLadderForSourceRange).toHaveBeenCalledWith({
       workspace,
       filePath: mainFilePath,
       startOffset: 0,
@@ -174,6 +190,44 @@ describe('desktop document intelligence service', () => {
       expect(boxes.length).toBeGreaterThanOrEqual(2)
       expect(boxes.every((box) => box.pageIndex === 0)).toBe(true)
       expect(boxes.every((box) => box.width > 0 && box.height > 0)).toBe(true)
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('returns selection ladder ranges from the desktop main boundary', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = selectionStart + 'English'.length
+    const paragraphStart = source.indexOf('中文段落')
+    const paragraphEnd = source.indexOf(' words.') + ' words.'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await service.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+
+      expect(
+        ranges.some(
+          (range) => range.start.offset === paragraphStart && range.end.offset === paragraphEnd
+        )
+      ).toBe(true)
     } finally {
       service.dispose?.()
     }

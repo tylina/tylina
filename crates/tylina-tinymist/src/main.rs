@@ -60,6 +60,15 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
     },
+    #[serde(rename = "selectionLadderForSourceRange")]
+    SelectionLadderForSourceRange {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
     #[serde(rename = "resolveSourceRangeForHit")]
     ResolveSourceRangeForHit { hit: RenderedHitInput },
 }
@@ -83,6 +92,7 @@ enum SidecarResponse {
     RenderedPages { pages: Vec<RenderedSvgPage> },
     RenderedPositions { positions: Vec<PagePoint> },
     RenderedSelectionBoxes { boxes: Vec<RenderedSelectionBox> },
+    SourceRanges { ranges: Vec<SourceRange> },
     SourceRange { range: Option<SourceRange> },
 }
 
@@ -174,6 +184,15 @@ fn run_query(
                 end_offset,
             )?;
             Ok(SidecarResponse::RenderedSelectionBoxes { boxes })
+        }
+        QueryInput::SelectionLadderForSourceRange {
+            file_path,
+            start_offset,
+            end_offset,
+        } => {
+            let ranges =
+                snapshot.selection_ladder_for_source_range(file_path, start_offset, end_offset)?;
+            Ok(SidecarResponse::SourceRanges { ranges })
         }
         QueryInput::ResolveSourceRangeForHit { hit } => {
             let range = snapshot.resolve_source_range_at_point(PageHit {

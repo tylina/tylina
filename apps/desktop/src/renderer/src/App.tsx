@@ -6,7 +6,10 @@ import type {
   KeyboardEvent
 } from 'react'
 
-import { resolveSourceRangeForHit as resolveHitWithProvider } from '@tylina/document-intelligence'
+import {
+  resolveSourceRangeForHit as resolveHitWithProvider,
+  type SourceRange
+} from '@tylina/document-intelligence'
 
 import {
   TYLINA_RENDERED_EVENT,
@@ -314,6 +317,12 @@ export function App(): JSX.Element {
       return
     }
 
+    if (isExpandSelectionShortcut(event)) {
+      event.preventDefault()
+      handleExpandSelection()
+      return
+    }
+
     if (
       event.altKey ||
       event.ctrlKey ||
@@ -345,6 +354,38 @@ export function App(): JSX.Element {
       event.preventDefault()
       setEditorState((currentState) => applyDocumentTextInput(currentState, event.key))
     }
+  }
+
+  function handleExpandSelection(): void {
+    if (!documentIntelligence || !editorState.selectedSourceRange) {
+      return
+    }
+
+    const workspace = editorState.workspace
+    const selectedRange = editorState.selectedSourceRange
+
+    void documentIntelligence
+      .selectionLadderForSourceRange({
+        workspace,
+        filePath: selectedRange.filePath,
+        startOffset: selectedRange.start.offset,
+        endOffset: selectedRange.end.offset
+      })
+      .then((ranges) => {
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+          ) {
+            return currentState
+          }
+
+          const nextRange = pickNextSelectionLadderRange(selectedRange, ranges)
+          return nextRange ? applySelectedSourceRange(currentState, nextRange) : currentState
+        })
+      })
+      .catch(() => undefined)
   }
 
   function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
@@ -487,8 +528,36 @@ function isRedoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
   )
 }
 
+function isExpandSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  return event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowUp'
+}
+
 function isPrimaryModifier(event: KeyboardEvent<HTMLElement>): boolean {
   return !event.altKey && (event.metaKey || event.ctrlKey)
+}
+
+function pickNextSelectionLadderRange(
+  currentRange: SourceRange,
+  ranges: SourceRange[]
+): SourceRange | null {
+  return ranges.find((range) => isStrictlyLargerSourceRange(range, currentRange)) ?? null
+}
+
+function isStrictlyLargerSourceRange(candidate: SourceRange, current: SourceRange): boolean {
+  if (candidate.filePath !== current.filePath) {
+    return false
+  }
+
+  const candidateStart = Math.min(candidate.start.offset, candidate.end.offset)
+  const candidateEnd = Math.max(candidate.start.offset, candidate.end.offset)
+  const currentStart = Math.min(current.start.offset, current.end.offset)
+  const currentEnd = Math.max(current.start.offset, current.end.offset)
+
+  return (
+    candidateStart <= currentStart &&
+    currentEnd <= candidateEnd &&
+    (candidateStart < currentStart || currentEnd < candidateEnd)
+  )
 }
 
 function SourcePane({

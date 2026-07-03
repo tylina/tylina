@@ -491,6 +491,40 @@ fn maps_cross_line_source_range_to_multiple_rendered_selection_boxes_with_mixed_
 }
 
 #[test]
+fn suggests_selection_ladder_ranges_from_word_to_mixed_text_source_scope() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n";
+    let selection_start = source.find("English").expect("fixture has English text");
+    let selection_end = selection_start + "English".len();
+    let paragraph_start = source.find("中文段落").expect("fixture has Chinese text");
+    let paragraph_end = source
+        .find(" words.")
+        .expect("fixture has trailing English text")
+        + " words.".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges.iter().any(|range| {
+            range.file_path == MAIN_FILE
+                && range.start.offset <= paragraph_start
+                && paragraph_end <= range.end.offset
+        }),
+        "selection ladder should include an enclosing source range for the mixed Chinese/English paragraph: {ranges:?}",
+    );
+    assert!(
+        ranges.iter().all(|range| {
+            range.file_path == MAIN_FILE
+                && (range.start.offset < selection_start || selection_end < range.end.offset)
+        }),
+        "selection ladder candidates should be larger than the current word selection: {ranges:?}",
+    );
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";

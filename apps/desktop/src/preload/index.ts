@@ -25,6 +25,12 @@ const api: TylinaApi = {
         DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange,
         request
       )
+    },
+    selectionLadderForSourceRange(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
+        request
+      )
     }
   }
 }

@@ -169,6 +169,50 @@ fn sidecar_maps_cross_line_source_ranges_to_rendered_selection_boxes() {
 }
 
 #[test]
+fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n";
+    let selection_start = source.find("English").expect("fixture has English text");
+    let selection_end = selection_start + "English".len();
+    let paragraph_start = source.find("中文段落").expect("fixture has Chinese text");
+    let paragraph_end = source
+        .find(" words.")
+        .expect("fixture has trailing English text")
+        + " words.".len();
+
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "selectionLadderForSourceRange",
+            "filePath": MAIN_FILE,
+            "startOffset": selection_start,
+            "endOffset": selection_end
+        }
+    }));
+
+    let ranges = rendered["ranges"]
+        .as_array()
+        .expect("sidecar should return selection ladder ranges");
+    assert!(
+        ranges.iter().any(|range| {
+            range["filePath"] == MAIN_FILE
+                && range["start"]["offset"]
+                    .as_u64()
+                    .is_some_and(|offset| offset <= paragraph_start as u64)
+                && range["end"]["offset"]
+                    .as_u64()
+                    .is_some_and(|offset| paragraph_end as u64 <= offset)
+        }),
+        "selection ladder should include the mixed Chinese/English paragraph: {rendered:?}",
+    );
+}
+
+#[test]
 fn sidecar_renders_real_svg_pages_with_page_metadata() {
     let rendered = run_sidecar(json!({
         "workspace": {

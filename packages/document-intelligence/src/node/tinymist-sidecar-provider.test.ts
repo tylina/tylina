@@ -349,6 +349,46 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('returns mixed Chinese and English selection ladder ranges through the real sidecar', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = selectionStart + 'English'.length
+    const paragraphStart = source.indexOf('中文段落')
+    const paragraphEnd = source.indexOf(' words.') + ' words.'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+      const paragraphRange = ranges.find(
+        (range) => range.start.offset === paragraphStart && range.end.offset === paragraphEnd
+      )
+
+      expect(paragraphRange).toBeDefined()
+      expect(source.slice(paragraphRange?.start.offset, paragraphRange?.end.offset)).toBe(
+        '中文段落 English mixed words.'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
     const source = 'English text.\n中文光标。\n'
     const javascriptOffset = source.indexOf('光标')

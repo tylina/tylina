@@ -12,7 +12,8 @@ import {
   type RenderedPositionsForSourceOffsetRequest,
   type RenderedPosition,
   type RenderedSvgPage,
-  type ResolveSourceRangeForHitRequest
+  type ResolveSourceRangeForHitRequest,
+  type SelectionLadderForSourceRangeRequest
 } from '../shared/document-intelligence'
 
 export interface SidecarProcessOptions {
@@ -32,6 +33,9 @@ export interface DocumentIntelligenceService {
   renderedSelectionBoxesForSourceRange(
     request: RenderedSelectionBoxesForSourceRangeRequest
   ): Promise<RenderedSelectionBox[]>
+  selectionLadderForSourceRange(
+    request: SelectionLadderForSourceRangeRequest
+  ): Promise<SourceRange[]>
   dispose?(): void
 }
 
@@ -76,6 +80,15 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async selectionLadderForSourceRange(request) {
+      return client.selectionLadderForSourceRange({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+    },
+
     dispose() {
       client.dispose()
     }
@@ -103,6 +116,11 @@ export function registerDocumentIntelligenceIpc(
       service.renderedSelectionBoxesForSourceRange(
         request as RenderedSelectionBoxesForSourceRangeRequest
       )
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
+    (_event, request) =>
+      service.selectionLadderForSourceRange(request as SelectionLadderForSourceRangeRequest)
   )
 }
 

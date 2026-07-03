@@ -68,6 +68,7 @@
 - [x] 修正真实 block math click 的粗 range 映射: 点击 display equation 内部会返回整个 equation body 的非折叠 source range，Document preview 显示 selection overlay，Source mode 同步选中 `x^2 + y^2 = z^2`。截图: `/tmp/tylina-block-math-source-range.png`。
 - [x] 修正真实 figure body click 的粗 range 映射: 点击 `#figure(...)` 内部非文本主体会返回整个 figure 调用的非折叠 source range；Rust provider 和真实 sidecar 测试覆盖中英文混排 figure caption 与 JS/UTF-8 offset 转换。截图: `/tmp/tylina-figure-source-range.png`。
 - [x] 接入 provider-backed source range -> rendered selection boxes: Source/Split 中跨源码行的中英文混排选区会由 Tinymist/Typst frame spans 生成多个 Document selection boxes，不再只用 range 起止点拼一个大矩形。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
+- [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，Document mode 可用 `Alt+ArrowUp` 从当前选区扩到下一层；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`。截图: `/tmp/tylina-selection-ladder-mixed-text.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -227,6 +228,7 @@
 ## Phase 6: 选区和 source lens
 
 - [x] 实现第一版 selected source range state，并让 Source/Split textarea selection 回写该 state。
+- [x] 实现第一版文本 selection ladder candidates，并通过 provider/sidecar/TS/Electron 链路扩选到中英混排段落。
 - [ ] 实现 selection ladder candidates。
 - [ ] 单击、双击、扩选、缩选共用同一套选区逻辑。
 - [ ] 键盘扩选接入同一套逻辑，但不作为唯一入口。

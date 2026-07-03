@@ -59,6 +59,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   renderedSelectionBoxesForSourceRange(
     request: SourceRangeRequest
   ): Promise<RenderedSelectionBox[]>
+  selectionLadderForSourceRange(request: SourceRangeRequest): Promise<SourceRange[]>
 }
 
 export interface TinymistSidecarClient {
@@ -78,6 +79,12 @@ export interface TinymistSidecarClient {
     startOffset: number
     endOffset: number
   }): Promise<RenderedSelectionBox[]>
+  selectionLadderForSourceRange(request: {
+    workspace: WorkspaceState
+    filePath: string
+    startOffset: number
+    endOffset: number
+  }): Promise<SourceRange[]>
   dispose(): void
 }
 
@@ -92,6 +99,12 @@ type SidecarQuery =
     }
   | {
       kind: 'sourceRangeToRenderedSelectionBoxes'
+      filePath: string
+      startOffset: number
+      endOffset: number
+    }
+  | {
+      kind: 'selectionLadderForSourceRange'
       filePath: string
       startOffset: number
       endOffset: number
@@ -127,6 +140,10 @@ interface RenderedSelectionBoxesResponse {
 
 interface SourceRangeResponse {
   range: SourceRange | null
+}
+
+interface SourceRangesResponse {
+  ranges: SourceRange[]
 }
 
 interface RenderedSvgPagesResponse {
@@ -190,6 +207,17 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedSelectionBoxesResponse(response).boxes
+    },
+
+    async selectionLadderForSourceRange(request) {
+      const response = await runQuery({
+        kind: 'selectionLadderForSourceRange',
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+
+      return convertSourceRangesResponse(options.workspace, response).ranges
     }
   }
 }
@@ -325,6 +353,22 @@ export function createTinymistSidecarClient(
       return expectRenderedSelectionBoxesResponse(response).boxes
     },
 
+    async selectionLadderForSourceRange({
+      workspace,
+      filePath,
+      startOffset,
+      endOffset
+    }) {
+      const response = await runQuery(workspace, {
+        kind: 'selectionLadderForSourceRange',
+        filePath,
+        startOffset,
+        endOffset
+      })
+
+      return convertSourceRangesResponse(workspace, response).ranges
+    },
+
     dispose() {
       closed = true
       child.stdin.end()
@@ -361,6 +405,14 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
       }
     }
     case 'sourceRangeToRenderedSelectionBoxes': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
+    case 'selectionLadderForSourceRange': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,
@@ -463,6 +515,14 @@ function expectSourceRangeResponse(response: unknown): SourceRangeResponse {
   return response as unknown as SourceRangeResponse
 }
 
+function expectSourceRangesResponse(response: unknown): SourceRangesResponse {
+  if (!isRecord(response) || !Array.isArray(response.ranges)) {
+    throw new Error('Tinymist sidecar response did not include source ranges')
+  }
+
+  return response as unknown as SourceRangesResponse
+}
+
 function convertSourceRangeResponse(
   workspace: WorkspaceState,
   response: unknown
@@ -478,6 +538,21 @@ function convertSourceRangeResponse(
       start: convertSourcePositionFromUtf8Offset(workspace, range.start),
       end: convertSourcePositionFromUtf8Offset(workspace, range.end)
     }
+  }
+}
+
+function convertSourceRangesResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): SourceRangesResponse {
+  const { ranges } = expectSourceRangesResponse(response)
+
+  return {
+    ranges: ranges.map((range) => ({
+      filePath: range.filePath,
+      start: convertSourcePositionFromUtf8Offset(workspace, range.start),
+      end: convertSourcePositionFromUtf8Offset(workspace, range.end)
+    }))
   }
 }
 

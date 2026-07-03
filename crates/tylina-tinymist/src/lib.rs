@@ -292,6 +292,30 @@ impl CompiledMappingSnapshot {
         Ok(boxes)
     }
 
+    pub fn selection_ladder_for_source_range(
+        &self,
+        file_path: impl AsRef<Path>,
+        start_offset: usize,
+        end_offset: usize,
+    ) -> Result<Vec<SourceRange>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let file_path = path_for_id(world, source.id())?;
+
+        let mut ranges = Vec::new();
+        for range in selection_ladder_ranges_for_source_range(&source, start_offset, end_offset) {
+            ranges.push(SourceRange {
+                file_path: file_path.clone(),
+                start: position_for_offset(&source, &file_path, range.start)?,
+                end: position_for_offset(&source, &file_path, range.end)?,
+            });
+        }
+
+        Ok(ranges)
+    }
+
     pub fn probe_point_for_source_offset(
         &self,
         file_path: impl AsRef<Path>,
@@ -851,6 +875,78 @@ fn range_contains_offset(range: &Range<usize>, offset: usize) -> bool {
 
 fn range_contains_range(outer: &Range<usize>, inner: &Range<usize>) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
+}
+
+fn selection_ladder_ranges_for_source_range(
+    source: &Source,
+    start_offset: usize,
+    end_offset: usize,
+) -> Vec<Range<usize>> {
+    let source_len = source.text().len();
+    let selection = normalize_source_range(start_offset, end_offset, source_len);
+    let root = LinkedNode::new(source.root());
+    let probe_offset = selection_probe_offset(source.text(), &selection);
+    let Some(node) = root
+        .leaf_at(probe_offset, Side::Before)
+        .or_else(|| root.leaf_at(probe_offset, Side::After))
+    else {
+        return Vec::new();
+    };
+
+    let mut ranges = Vec::new();
+    let mut current = Some(node);
+    while let Some(current_node) = current {
+        let range = current_node.range();
+        if should_include_selection_ladder_range(&range, &selection) {
+            ranges.push(range);
+        }
+        current = current_node.parent().cloned();
+    }
+
+    ranges.sort_by(|left, right| {
+        left.len()
+            .cmp(&right.len())
+            .then_with(|| left.start.cmp(&right.start))
+            .then_with(|| left.end.cmp(&right.end))
+    });
+    ranges.dedup_by(|left, right| left.start == right.start && left.end == right.end);
+    ranges
+}
+
+fn normalize_source_range(
+    start_offset: usize,
+    end_offset: usize,
+    source_len: usize,
+) -> Range<usize> {
+    let start = start_offset.min(source_len);
+    let end = end_offset.min(source_len);
+    if start <= end { start..end } else { end..start }
+}
+
+fn selection_probe_offset(source_text: &str, selection: &Range<usize>) -> usize {
+    if selection.start == selection.end {
+        return nearest_char_boundary(source_text, selection.start);
+    }
+
+    let mut probe = selection.start.saturating_add(1).min(selection.end);
+    while probe < selection.end && !source_text.is_char_boundary(probe) {
+        probe += 1;
+    }
+    nearest_char_boundary(source_text, probe)
+}
+
+fn nearest_char_boundary(source_text: &str, offset: usize) -> usize {
+    let mut offset = offset.min(source_text.len());
+    while offset > 0 && !source_text.is_char_boundary(offset) {
+        offset -= 1;
+    }
+    offset
+}
+
+fn should_include_selection_ladder_range(range: &Range<usize>, selection: &Range<usize>) -> bool {
+    range.start < range.end
+        && range_contains_range(range, selection)
+        && (range.start < selection.start || selection.end < range.end)
 }
 
 fn rendered_selection_boxes_for_source_range(
