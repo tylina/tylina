@@ -66,6 +66,8 @@
 - 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
 - 真实 Typst SVG preview 已去掉外层上/左右边距和居中缩窄；页面贴预览容器左上显示，只有相邻页面之间使用 8px `#fafafa` 分隔条。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
 - 真实 Typst SVG preview 的 page/SVG 宽度按当前 preview pane 的剩余可用宽度铺满；click 坐标按实际 DOM rect 反算回 Typst page-space。
+- 多文件后端第一步已验证: `workspace.files` 中的 imported Typst file 会进入真实 Tinymist sidecar；最小 `#import "dep.typ"` fixture 覆盖 imported file 内中英混排 source offset -> rendered positions，并从 rendered point 反查回 `dep.typ` 的 source range。
+- long-lived sidecar serve session 现在会把每次请求里的 `workspace.files` 视作完整 memory file set；如果上一轮存在的 imported memory file 在下一轮请求中消失，session 会从 Tinymist universe 中移除它，不能继续用 stale import 编译。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -78,10 +80,10 @@
 当前仓库还没有:
 
 - 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click，以及跨源码行 source range -> 多 selection boxes 的最小 fixture，还没有覆盖 package 输出和 selection ladder 产生的跨元素 range。
-- 完整 Document mode 编辑模型: 第一版 Document draft/committed source 和 plain text copy/cut 已有，但 source lens draft、Source/Split 草稿边界、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
+- 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft 和 plain text copy/cut 已有，但 Source/Split 草稿边界、source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
-- 多文件 workspace。
+- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，但文件树/打开项目、`#include`、资源文件、包缓存路径、UI/IPC 层完整 memory files 同步和跨文件 source lens/selection 还没有完成。
 - diagnostics 流程。
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。
@@ -125,8 +127,8 @@
 
 1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body 和跨源码行 source range fixture 已完成，下一步应覆盖 package 输出或 selection ladder 产生的跨元素 range。
 2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
-3. 在当前最小 Document mode 输入切片和第一版 draft/committed source 上继续补真实平台 IME/composition 全路径、source lens/Source/Split 草稿边界、selection/scroll 和错误恢复。
-4. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
+3. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
+4. 继续整理 packaged sidecar/native、完整多文件 workspace UX、资源/包路径和 diagnostics 流程。
 
 第 1 和第 3 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 

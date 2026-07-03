@@ -76,6 +76,46 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
 }
 
 #[test]
+fn maps_imported_file_source_offset_back_to_the_imported_file() {
+    let main_source = "#import \"dep.typ\": dep_text\n#dep_text\n";
+    let dep_file = "/workspace/dep.typ";
+    let dep_source = "#let dep_text = [Imported 中文 English]\n";
+    let imported_offset = dep_source
+        .find("English")
+        .expect("fixture has English text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE)
+        .with_file(MAIN_FILE, main_source)
+        .with_file(dep_file, dep_source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(dep_file, imported_offset)
+        .expect("imported source offset should map to rendered positions");
+
+    assert!(
+        !positions.is_empty(),
+        "imported file text should map to rendered caret positions",
+    );
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: positions[0].page_index,
+            x: positions[0].x,
+            y: positions[0].y,
+        })
+        .expect("reverse mapping should run")
+        .expect("imported rendered point should resolve to source");
+
+    assert_eq!(resolved.file_path, dep_file);
+    assert_eq!(resolved.start.path, dep_file);
+    assert_eq!(resolved.end.path, dep_file);
+    assert!(
+        resolved.start.offset <= imported_offset && imported_offset <= resolved.end.offset,
+        "resolved imported range should include the imported English text: {resolved:?}",
+    );
+}
+
+#[test]
 fn maps_english_source_offset_to_a_font_sized_caret() {
     let source = "#set page(margin: 20pt)\n#set text(size: 13pt)\nEnglish caret position.\n";
     let english_offset = source.find("caret").expect("fixture has English text");

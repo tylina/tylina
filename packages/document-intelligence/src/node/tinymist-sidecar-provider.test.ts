@@ -117,6 +117,58 @@ describe('Tinymist sidecar provider', () => {
     expect(positions[0].height).toBeCloseTo(30)
   }, 60_000)
 
+  test('maps imported file offsets through the real sidecar client', async () => {
+    const depFilePath = '/workspace/dep.typ'
+    const depSource = '#let dep_text = [Imported 中文 English]\n'
+    const importedOffset = depSource.indexOf('English')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#import "dep.typ": dep_text\n#dep_text\n',
+        [depFilePath]: depSource
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: depFilePath,
+        offset: importedOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(depFilePath)
+      expect(range.start.path).toBe(depFilePath)
+      expect(range.end.path).toBe(depFilePath)
+      expect(range.start.offset).toBeLessThanOrEqual(importedOffset)
+      expect(range.end.offset).toBeGreaterThanOrEqual(importedOffset)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'

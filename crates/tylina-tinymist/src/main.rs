@@ -256,11 +256,30 @@ impl ServeSession {
             return Ok(());
         }
 
+        let next_files = workspace
+            .files
+            .into_iter()
+            .map(|file| (file.path, file.contents))
+            .collect::<BTreeMap<_, _>>();
         let session = self.session.as_mut().expect("session should exist");
-        for file in workspace.files {
-            if self.files.get(&file.path) != Some(&file.contents) {
-                session.update_file(&file.path, file.contents.clone())?;
-                self.files.insert(file.path, file.contents);
+        let removed_paths = self
+            .files
+            .keys()
+            .filter(|path| !next_files.contains_key(*path))
+            .cloned()
+            .collect::<Vec<_>>();
+
+        for path in removed_paths {
+            session.remove_file(&path)?;
+            self.files.remove(&path);
+            self.snapshot = None;
+            self.dirty = true;
+        }
+
+        for (path, contents) in next_files {
+            if self.files.get(&path) != Some(&contents) {
+                session.update_file(&path, contents.clone())?;
+                self.files.insert(path, contents);
                 self.snapshot = None;
                 self.dirty = true;
             }

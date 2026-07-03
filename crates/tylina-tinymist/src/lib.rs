@@ -201,6 +201,14 @@ impl TinymistSourceSession {
         Ok(())
     }
 
+    pub fn remove_file(&mut self, path: impl AsRef<Path>) -> Result<(), SourceMappingError> {
+        self.workspace
+            .remove(path)
+            .map_err(|err| SourceMappingError::new(format!("failed to remove source: {err}")))?
+            .apply_to_universe(&mut self.universe);
+        Ok(())
+    }
+
     pub fn compile(&mut self) -> Result<CompiledMappingSnapshot, SourceMappingError> {
         let graph = WorldComputeGraph::new(CompileSnapshot {
             id: ProjectInsId::PRIMARY,

@@ -287,6 +287,42 @@ fn sidecar_serve_reuses_session_across_memory_file_updates() {
     );
 }
 
+#[test]
+fn sidecar_serve_removes_memory_files_missing_from_workspace_updates() {
+    let first = serve_workspace_request(
+        1,
+        vec![
+            (MAIN_FILE, "#import \"dep.typ\": dep_text\n#dep_text\n"),
+            (
+                "/workspace/dep.typ",
+                "#let dep_text = [Imported 中文 English]\n",
+            ),
+        ],
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let second = serve_workspace_request(
+        2,
+        vec![(MAIN_FILE, "#import \"dep.typ\": dep_text\n#dep_text\n")],
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let responses = run_sidecar_server(vec![first, second]);
+
+    assert_eq!(responses[0]["id"], 1);
+    assert!(
+        responses[0]["result"]["pages"]
+            .as_array()
+            .is_some_and(|pages| !pages.is_empty()),
+        "first request should compile through the imported memory file: {responses:?}",
+    );
+    assert_eq!(responses[1]["id"], 2);
+    assert!(
+        responses[1]["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("dep.typ")),
+        "second request must not keep serving the removed imported memory file: {responses:?}",
+    );
+}
+
 fn assert_caret_height(response: &Value, expected: f64) {
     let height = response["positions"]
         .as_array()
@@ -301,14 +337,19 @@ fn assert_caret_height(response: &Value, expected: f64) {
 }
 
 fn serve_request(id: u64, source: &str, query: Value) -> Value {
+    serve_workspace_request(id, vec![(MAIN_FILE, source)], query)
+}
+
+fn serve_workspace_request(id: u64, files: Vec<(&str, &str)>, query: Value) -> Value {
     json!({
         "id": id,
         "workspace": {
             "rootPath": "/workspace",
             "mainFilePath": MAIN_FILE,
-            "files": [
-                { "path": MAIN_FILE, "contents": source }
-            ]
+            "files": files
+                .into_iter()
+                .map(|(path, contents)| json!({ "path": path, "contents": contents }))
+                .collect::<Vec<_>>()
         },
         "query": query
     })
