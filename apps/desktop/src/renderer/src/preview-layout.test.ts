@@ -69,6 +69,24 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).not.toContain('source.indexOf(')
   })
 
+  test('renders source lens as an overlay that reuses the document source patch path', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('sourceLensDraft')
+    expect(appSource).toContain('handleOpenSourceLens')
+    expect(appSource).toContain('handleCommitSourceLens')
+    expect(appSource).toContain('handleCancelSourceLens')
+    expect(appSource).toContain('data-testid="source-lens-button"')
+    expect(appSource).toContain('data-testid="source-lens"')
+    expect(appSource).toContain('applyDocumentPaste(currentState, sourceLensDraft.value)')
+    expect(appSource).toContain("event.key === 'Escape'")
+    expect(appSource).not.toContain('dangerouslySetInnerHTML={{ __html: sourceLensDraft')
+    expect(styles).toContain('.sourceLensButton')
+    expect(styles).toContain('.sourceLens')
+    expect(styles).toContain('.sourceLensTextarea')
+  })
+
   test('routes IME composition commits through the document source edit path', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

@@ -23,6 +23,7 @@ import {
   createPageOverlayCaretBox,
   createPageOverlayPoint,
   createPageOverlaySelectionBox,
+  createSourceLensOverlayAnchor,
   createRenderedSelectionBoxes,
   createRenderedHitForPagePoint,
   createInitialEditorState,
@@ -296,6 +297,16 @@ describe('desktop editor state', () => {
     expect(overlayBox.topPercent).toBe(53)
     expect(overlayBox.widthPercent).toBe(15)
     expect(overlayBox.heightPercent).toBeCloseTo(7)
+  })
+
+  test('creates a source lens anchor from a rendered selection box', () => {
+    const anchor = createSourceLensOverlayAnchor({
+      box: { pageIndex: 0, x: 20, y: 40, width: 60, height: 12 },
+      pageSize: { width: 200, height: 100 }
+    })
+
+    expect(anchor.leftPercent).toBe(40)
+    expect(anchor.topPercent).toBeCloseTo(28)
   })
 
   test('creates a source textarea selection from the current main-file range only', () => {

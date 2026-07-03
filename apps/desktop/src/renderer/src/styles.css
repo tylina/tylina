@@ -222,6 +222,113 @@ textarea {
   pointer-events: none;
 }
 
+.sourceLensButton {
+  position: absolute;
+  z-index: 4;
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #cfd7e6;
+  border-radius: 5px;
+  color: #1f3763;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 8px rgba(20, 40, 80, 0.12);
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    monospace;
+  font-size: 12px;
+  line-height: 1;
+  cursor: default;
+  transform: translate(8px, -100%);
+}
+
+.sourceLensButton:hover {
+  border-color: #9fb1d1;
+  background: #ffffff;
+}
+
+.sourceLens {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  width: min(360px, calc(100% - 24px));
+  min-width: 260px;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d4dbe8;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 10px 30px rgba(20, 35, 65, 0.16);
+  line-height: normal;
+  transform: translate(10px, 8px);
+}
+
+.sourceLensTextarea {
+  display: block;
+  width: 100%;
+  min-height: 78px;
+  max-height: 180px;
+  resize: vertical;
+  border: 1px solid #d8deea;
+  border-radius: 4px;
+  outline: 0;
+  padding: 8px 9px;
+  color: #172033;
+  background: #ffffff;
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    monospace;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sourceLensTextarea:focus {
+  border-color: #8aa2cc;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.sourceLensActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sourceLensAction {
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #d4dbe8;
+  border-radius: 4px;
+  color: #243247;
+  background: #ffffff;
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    monospace;
+  font-size: 12px;
+  line-height: 1;
+  cursor: default;
+}
+
+.sourceLensAction:hover {
+  border-color: #9fb1d1;
+  background: #f8fafc;
+}
+
 @keyframes sourceCaretBlink {
   0%,
   49% {

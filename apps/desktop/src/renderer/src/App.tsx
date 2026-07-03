@@ -30,6 +30,7 @@ import {
   createPageOverlayCaretBox,
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
+  createSourceLensOverlayAnchor,
   createEditorCompileWorkspace,
   createInitialEditorState,
   createRenderedEventDetail,
@@ -60,8 +61,16 @@ const modeIcon: Record<Mode, string> = {
   split: '||'
 }
 
+interface SourceLensDraft {
+  range: SourceRange
+  value: string
+  sourceRevision: number
+  renderGeneration: number
+}
+
 export function App(): JSX.Element {
   const [editorState, setEditorState] = useState<EditorState>(() => createInitialEditorState())
+  const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const documentIntelligence = window.tylina?.documentIntelligence
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
@@ -79,10 +88,40 @@ export function App(): JSX.Element {
   })
   const canCopyDocument = editorState.mode === 'document' && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
+  const canOpenSourceLens =
+    editorState.mode === 'document' &&
+    Boolean(
+      documentIntelligence &&
+        selectedSourceText &&
+        editorState.selectedRenderedSelectionBoxes.length > 0
+    )
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
+
+  useEffect(() => {
+    if (!sourceLensDraft) {
+      return
+    }
+
+    if (
+      editorState.mode !== 'document' ||
+      editorState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
+      editorState.workspace.renderGeneration !== sourceLensDraft.renderGeneration ||
+      !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
+    ) {
+      setSourceLensDraft(null)
+    }
+  }, [
+    editorState.mode,
+    editorState.workspace.renderGeneration,
+    editorState.workspace.sourceRevision,
+    editorState.selectedSourceRange?.filePath,
+    editorState.selectedSourceRange?.start.offset,
+    editorState.selectedSourceRange?.end.offset,
+    sourceLensDraft
+  ])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -278,6 +317,8 @@ export function App(): JSX.Element {
             svgPages={editorState.preview.svgPages}
             selectedRenderedPositions={editorState.selectedRenderedPositions}
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
+            sourceLensDraft={sourceLensDraft}
+            canOpenSourceLens={false}
             previewKind={editorState.preview.kind}
             onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           />
@@ -288,6 +329,8 @@ export function App(): JSX.Element {
           svgPages={editorState.preview.svgPages}
           selectedRenderedPositions={editorState.selectedRenderedPositions}
           selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
+          sourceLensDraft={sourceLensDraft}
+          canOpenSourceLens={canOpenSourceLens}
           previewKind={editorState.preview.kind}
           onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
@@ -295,6 +338,14 @@ export function App(): JSX.Element {
           onCut={canCutDocument ? handleDocumentCut : undefined}
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
           onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
+          onOpenSourceLens={handleOpenSourceLens}
+          onChangeSourceLensDraft={(value) =>
+            setSourceLensDraft((currentDraft) =>
+              currentDraft ? { ...currentDraft, value } : currentDraft
+            )
+          }
+          onCommitSourceLens={handleCommitSourceLens}
+          onCancelSourceLens={handleCancelSourceLens}
         />
       )}
     </main>
@@ -386,6 +437,42 @@ export function App(): JSX.Element {
         })
       })
       .catch(() => undefined)
+  }
+
+  function handleOpenSourceLens(): void {
+    if (!editorState.selectedSourceRange || !selectedSourceText) {
+      return
+    }
+
+    setSourceLensDraft({
+      range: editorState.selectedSourceRange,
+      value: selectedSourceText,
+      sourceRevision: editorState.workspace.sourceRevision,
+      renderGeneration: editorState.workspace.renderGeneration
+    })
+  }
+
+  function handleCommitSourceLens(): void {
+    if (!sourceLensDraft) {
+      return
+    }
+
+    setEditorState((currentState) => {
+      if (
+        currentState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
+        currentState.workspace.renderGeneration !== sourceLensDraft.renderGeneration ||
+        !isSameSourceRange(currentState.selectedSourceRange, sourceLensDraft.range)
+      ) {
+        return currentState
+      }
+
+      return applyDocumentPaste(currentState, sourceLensDraft.value)
+    })
+    setSourceLensDraft(null)
+  }
+
+  function handleCancelSourceLens(): void {
+    setSourceLensDraft(null)
   }
 
   function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
@@ -608,23 +695,146 @@ function SourcePane({
   )
 }
 
+function SourceLensButton({
+  anchorBox,
+  pageSize,
+  onOpenSourceLens
+}: {
+  anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
+  pageSize: { width: number; height: number }
+  onOpenSourceLens: () => void
+}): JSX.Element {
+  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
+
+  return (
+    <button
+      className="sourceLensButton"
+      data-testid="source-lens-button"
+      type="button"
+      title="Edit source range"
+      aria-label="Edit selected source range"
+      style={{
+        left: `${anchor.leftPercent}%`,
+        top: `${anchor.topPercent}%`
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation()
+        onOpenSourceLens()
+      }}
+    >
+      {'{}'}
+    </button>
+  )
+}
+
+function SourceLensEditor({
+  anchorBox,
+  pageSize,
+  value,
+  onChange,
+  onCommit,
+  onCancel
+}: {
+  anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
+  pageSize: { width: number; height: number }
+  value: string
+  onChange: (value: string) => void
+  onCommit: () => void
+  onCancel: () => void
+}): JSX.Element {
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
+
+  useEffect(() => {
+    textareaRef.current?.focus()
+    textareaRef.current?.select()
+  }, [])
+
+  return (
+    <form
+      className="sourceLens"
+      data-testid="source-lens"
+      style={{
+        left: `${anchor.leftPercent}%`,
+        top: `${anchor.topPercent}%`
+      }}
+      onPointerDown={(event) => event.stopPropagation()}
+      onSubmit={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        onCommit()
+      }}
+    >
+      <textarea
+        className="sourceLensTextarea"
+        data-testid="source-lens-textarea"
+        ref={textareaRef}
+        spellCheck={false}
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          event.stopPropagation()
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+            return
+          }
+
+          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+            event.preventDefault()
+            onCommit()
+          }
+        }}
+      />
+      <div className="sourceLensActions">
+        <button
+          className="sourceLensAction"
+          type="submit"
+          title="Commit"
+          aria-label="Commit source lens edit"
+        >
+          &gt;
+        </button>
+        <button
+          className="sourceLensAction"
+          type="button"
+          title="Cancel"
+          aria-label="Cancel source lens edit"
+          onClick={onCancel}
+        >
+          x
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function PreviewPane({
   lines,
   svgPages,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
+  sourceLensDraft,
+  canOpenSourceLens,
   previewKind,
   onPagePoint,
   onKeyDown,
   onCopy,
   onCut,
   onPaste,
-  onCompositionEnd
+  onCompositionEnd,
+  onOpenSourceLens,
+  onChangeSourceLensDraft,
+  onCommitSourceLens,
+  onCancelSourceLens
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  sourceLensDraft: SourceLensDraft | null
+  canOpenSourceLens: boolean
   previewKind: 'scaffold' | 'typst'
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
@@ -632,6 +842,10 @@ function PreviewPane({
   onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
   onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
+  onOpenSourceLens?: () => void
+  onChangeSourceLensDraft?: (value: string) => void
+  onCommitSourceLens?: () => void
+  onCancelSourceLens?: () => void
 }): JSX.Element {
   return (
     <section
@@ -650,31 +864,38 @@ function PreviewPane({
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
       {previewKind === 'typst'
-        ? svgPages.map((page) => (
-            <article
-              className="typstPage"
-              data-page-index={page.pageIndex}
-              key={page.pageIndex}
-              onPointerDown={(event) => {
-                if (event.button !== 0 || !onPagePoint) {
-                  return
-                }
+        ? svgPages.map((page) => {
+            const pageSelectionBoxes = selectedRenderedSelectionBoxes.filter(
+              (box) => box.pageIndex === page.pageIndex
+            )
+            const sourceLensAnchorBox =
+              selectedRenderedSelectionBoxes[0]?.pageIndex === page.pageIndex
+                ? selectedRenderedSelectionBoxes[0]
+                : null
 
-                const rect = event.currentTarget.getBoundingClientRect()
-                onPagePoint({
-                  pageIndex: page.pageIndex,
-                  pagePoint: createPagePointFromClientPoint({
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    pageRect: rect,
-                    pageSize: page.pageSize
+            return (
+              <article
+                className="typstPage"
+                data-page-index={page.pageIndex}
+                key={page.pageIndex}
+                onPointerDown={(event) => {
+                  if (event.button !== 0 || !onPagePoint) {
+                    return
+                  }
+
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  onPagePoint({
+                    pageIndex: page.pageIndex,
+                    pagePoint: createPagePointFromClientPoint({
+                      clientPoint: { x: event.clientX, y: event.clientY },
+                      pageRect: rect,
+                      pageSize: page.pageSize
+                    })
                   })
-                })
-              }}
-            >
-              <div className="typstPageSvg" dangerouslySetInnerHTML={{ __html: page.svg }} />
-              {selectedRenderedSelectionBoxes
-                .filter((box) => box.pageIndex === page.pageIndex)
-                .map((box, index) => {
+                }}
+              >
+                <div className="typstPageSvg" dangerouslySetInnerHTML={{ __html: page.svg }} />
+                {pageSelectionBoxes.map((box, index) => {
                   const overlayBox = createPageOverlaySelectionBox({
                     box,
                     pageSize: page.pageSize
@@ -695,30 +916,55 @@ function PreviewPane({
                     />
                   )
                 })}
-              {selectedRenderedPositions
-                .filter((position) => position.pageIndex === page.pageIndex)
-                .map((position, index) => {
-                  const overlayBox = createPageOverlayCaretBox({
-                    position,
-                    pageSize: page.pageSize
-                  })
+                {canOpenSourceLens &&
+                !sourceLensDraft &&
+                sourceLensAnchorBox &&
+                onOpenSourceLens ? (
+                  <SourceLensButton
+                    anchorBox={sourceLensAnchorBox}
+                    pageSize={page.pageSize}
+                    onOpenSourceLens={onOpenSourceLens}
+                  />
+                ) : null}
+                {sourceLensDraft &&
+                sourceLensAnchorBox &&
+                onChangeSourceLensDraft &&
+                onCommitSourceLens &&
+                onCancelSourceLens ? (
+                  <SourceLensEditor
+                    anchorBox={sourceLensAnchorBox}
+                    pageSize={page.pageSize}
+                    value={sourceLensDraft.value}
+                    onChange={onChangeSourceLensDraft}
+                    onCommit={onCommitSourceLens}
+                    onCancel={onCancelSourceLens}
+                  />
+                ) : null}
+                {selectedRenderedPositions
+                  .filter((position) => position.pageIndex === page.pageIndex)
+                  .map((position, index) => {
+                    const overlayBox = createPageOverlayCaretBox({
+                      position,
+                      pageSize: page.pageSize
+                    })
 
-                  return (
-                    <span
-                      aria-hidden="true"
-                      className="sourceCaret"
-                      data-testid="source-caret"
-                      key={`${position.pageIndex}-${position.x}-${position.y}-${index}`}
-                      style={{
-                        height: `${overlayBox.heightPercent}%`,
-                        left: `${overlayBox.leftPercent}%`,
-                        top: `${overlayBox.topPercent}%`
-                      }}
-                    />
-                  )
-                })}
-            </article>
-          ))
+                    return (
+                      <span
+                        aria-hidden="true"
+                        className="sourceCaret"
+                        data-testid="source-caret"
+                        key={`${position.pageIndex}-${position.x}-${position.y}-${index}`}
+                        style={{
+                          height: `${overlayBox.heightPercent}%`,
+                          left: `${overlayBox.leftPercent}%`,
+                          top: `${overlayBox.topPercent}%`
+                        }}
+                      />
+                    )
+                  })}
+              </article>
+            )
+          })
         : (
             <article className="page">
               {lines.map((line, index) => {

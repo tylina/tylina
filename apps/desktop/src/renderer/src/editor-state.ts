@@ -449,6 +449,22 @@ export function createPageOverlaySelectionBox({
   }
 }
 
+export function createSourceLensOverlayAnchor({
+  box,
+  pageSize
+}: {
+  box: RenderedSelectionBox
+  pageSize: {
+    width: number
+    height: number
+  }
+}): PageOverlayPoint {
+  return {
+    leftPercent: ((box.x + box.width) / pageSize.width) * 100,
+    topPercent: ((box.y - box.height) / pageSize.height) * 100
+  }
+}
+
 export function createSourceSelectionForRange({
   source,
   mainFilePath,
