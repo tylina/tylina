@@ -19,6 +19,12 @@ const api: TylinaApi = {
         DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,
         request
       )
+    },
+    renderedSelectionBoxesForSourceRange(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange,
+        request
+      )
     }
   }
 }

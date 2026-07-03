@@ -31,7 +31,6 @@ import {
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
-  createRenderedSelectionBoxes,
   createSelectedSourceText,
   createCompileErrorSummary,
   createSourceRangeForSelection,
@@ -146,29 +145,28 @@ export function App(): JSX.Element {
     const selectedRange = editorState.selectedSourceRange
     let cancelled = false
 
-    const startPositionsPromise = documentIntelligence.renderedPositionsForSourceOffset({
-      workspace,
-      filePath: selectedRange.filePath,
-      offset: selectedRange.start.offset
-    })
-
     const renderedMappingPromise = shouldResolveSelection
-      ? Promise.all([
-          startPositionsPromise,
-          documentIntelligence.renderedPositionsForSourceOffset({
+      ? documentIntelligence
+          .renderedSelectionBoxesForSourceRange({
             workspace,
             filePath: selectedRange.filePath,
-            offset: selectedRange.end.offset
+            startOffset: selectedRange.start.offset,
+            endOffset: selectedRange.end.offset
           })
-        ]).then(([startPositions, endPositions]) => ({
-          kind: 'selection' as const,
-          startPositions,
-          endPositions
-        }))
-      : startPositionsPromise.then((positions) => ({
-          kind: 'caret' as const,
-          positions
-        }))
+          .then((boxes) => ({
+            kind: 'selection' as const,
+            boxes
+          }))
+      : documentIntelligence
+          .renderedPositionsForSourceOffset({
+            workspace,
+            filePath: selectedRange.filePath,
+            offset: selectedRange.start.offset
+          })
+          .then((positions) => ({
+            kind: 'caret' as const,
+            positions
+          }))
 
     void renderedMappingPromise
       .then((result) => {
@@ -188,13 +186,7 @@ export function App(): JSX.Element {
           }
 
           if (result.kind === 'selection') {
-            return applySelectedRenderedSelectionBoxes(
-              currentState,
-              createRenderedSelectionBoxes({
-                startPositions: result.startPositions,
-                endPositions: result.endPositions
-              })
-            )
+            return applySelectedRenderedSelectionBoxes(currentState, result.boxes)
           }
 
           return applySelectedRenderedPositions(currentState, result.positions)

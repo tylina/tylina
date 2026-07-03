@@ -67,6 +67,7 @@
 - [x] 接入 provider unavailable 的用户可见轻量状态: 没有 preload/provider 时 root 标记为 `unavailable`，显示底部轻量 notice，不启用 Document 点击/键盘编辑；provider 可用时不显示 notice。默认 Typst fixture 覆盖中文和英文。截图: `/tmp/tylina-provider-unavailable.png`、`/tmp/tylina-provider-available.png`。
 - [x] 修正真实 block math click 的粗 range 映射: 点击 display equation 内部会返回整个 equation body 的非折叠 source range，Document preview 显示 selection overlay，Source mode 同步选中 `x^2 + y^2 = z^2`。截图: `/tmp/tylina-block-math-source-range.png`。
 - [x] 修正真实 figure body click 的粗 range 映射: 点击 `#figure(...)` 内部非文本主体会返回整个 figure 调用的非折叠 source range；Rust provider 和真实 sidecar 测试覆盖中英文混排 figure caption 与 JS/UTF-8 offset 转换。截图: `/tmp/tylina-figure-source-range.png`。
+- [x] 接入 provider-backed source range -> rendered selection boxes: Source/Split 中跨源码行的中英文混排选区会由 Tinymist/Typst frame spans 生成多个 Document selection boxes，不再只用 range 起止点拼一个大矩形。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens draft 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -177,7 +178,8 @@
 - [x] 真实 preview click 中 provider 直接返回粗 range 的第一版 fixture: 点击 rendered `#rect(...)` shape 会选中对应函数调用 source range，并用同一条 overlay 路径覆盖非文本元素。
 - [x] 真实 preview click 中 provider 直接返回 display equation 的粗 range fixture: 点击 block math 内部会选中整个 equation body，并用同一条 overlay 路径覆盖数学块。
 - [x] 真实 preview click 中 provider 直接返回 figure 的粗 range fixture: 点击 `#figure(...)` 内部非文本主体会选中整个 figure 调用；fixture 同时覆盖中文和英文 caption。
-- [ ] 继续补更复杂结构的粗 range fixture，例如 package 输出和跨元素 source range。
+- [x] provider-backed source range -> rendered selection boxes 支持跨源码行/跨视觉行的中英文混排选区，不再由前端只用 start/end 两个 caret 点合成单个大框。
+- [ ] 继续补更复杂结构的粗 range fixture，例如 package 输出，以及后续 selection ladder 产生的跨元素 source range。
 - [x] Source mode 能同步定位当前 source range。
 - [x] Split mode 能同步定位当前 source range。
 - [x] Split mode 默认左源码、右预览。
@@ -219,6 +221,7 @@
 - [x] 真实渲染测试覆盖 rendered shape click -> source range -> Document selection overlay: 点击矩形后 selection box 覆盖 shape，Source mode 同步选中 `rect(width: 40pt, height: 20pt)`，同页中文英文文本正常渲染。
 - [x] 真实渲染测试覆盖 rendered block math click -> source range -> Document selection overlay: 点击 display equation 后 selection box 覆盖数学块，Source mode 同步选中 `x^2 + y^2 = z^2`。
 - [x] 真实渲染测试覆盖 rendered figure body click -> source range -> Document selection overlay: 点击 figure 内部非文本主体后 selection box 覆盖 source-backed figure 内容，Source mode 同步选中整个 `figure(...)` 调用，同页中文英文文本正常渲染。截图: `/tmp/tylina-figure-source-range.png`。
+- [x] 真实渲染测试覆盖跨源码行 source range -> Document selection overlay: Source mode 选中 `English line.\n第二行中文 mixed English` 后，Document preview 显示两个 provider-backed selection boxes。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
 - [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、source lens draft、Source/Split 草稿边界和更完整错误恢复。
 
 ## Phase 6: 选区和 source lens

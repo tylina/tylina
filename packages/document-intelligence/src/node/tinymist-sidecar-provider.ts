@@ -15,9 +15,23 @@ export interface RenderedPosition extends PagePoint {
   height: number
 }
 
+export interface RenderedSelectionBox {
+  pageIndex: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface SourceOffsetRequest {
   filePath: string
   offset: number
+}
+
+export interface SourceRangeRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
 }
 
 export interface RenderedSvgPage {
@@ -42,6 +56,9 @@ export interface TinymistSidecarClientOptions {
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
+  renderedSelectionBoxesForSourceRange(
+    request: SourceRangeRequest
+  ): Promise<RenderedSelectionBox[]>
 }
 
 export interface TinymistSidecarClient {
@@ -55,6 +72,12 @@ export interface TinymistSidecarClient {
     filePath: string
     offset: number
   }): Promise<RenderedPosition[]>
+  renderedSelectionBoxesForSourceRange(request: {
+    workspace: WorkspaceState
+    filePath: string
+    startOffset: number
+    endOffset: number
+  }): Promise<RenderedSelectionBox[]>
   dispose(): void
 }
 
@@ -66,6 +89,12 @@ type SidecarQuery =
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
       offset: number
+    }
+  | {
+      kind: 'sourceRangeToRenderedSelectionBoxes'
+      filePath: string
+      startOffset: number
+      endOffset: number
     }
   | {
       kind: 'resolveSourceRangeForHit'
@@ -90,6 +119,10 @@ interface SidecarServeRequest extends SidecarRequest {
 
 interface RenderedPositionsResponse {
   positions: RenderedPosition[]
+}
+
+interface RenderedSelectionBoxesResponse {
+  boxes: RenderedSelectionBox[]
 }
 
 interface SourceRangeResponse {
@@ -146,6 +179,17 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedPositionsResponse(response).positions
+    },
+
+    async renderedSelectionBoxesForSourceRange(request) {
+      const response = await runQuery({
+        kind: 'sourceRangeToRenderedSelectionBoxes',
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+
+      return expectRenderedSelectionBoxesResponse(response).boxes
     }
   }
 }
@@ -265,6 +309,22 @@ export function createTinymistSidecarClient(
       return expectRenderedPositionsResponse(response).positions
     },
 
+    async renderedSelectionBoxesForSourceRange({
+      workspace,
+      filePath,
+      startOffset,
+      endOffset
+    }) {
+      const response = await runQuery(workspace, {
+        kind: 'sourceRangeToRenderedSelectionBoxes',
+        filePath,
+        startOffset,
+        endOffset
+      })
+
+      return expectRenderedSelectionBoxesResponse(response).boxes
+    },
+
     dispose() {
       closed = true
       child.stdin.end()
@@ -292,14 +352,24 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
 }
 
 function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
-  if (query.kind !== 'sourceOffsetToRenderedPositions') {
-    return query
-  }
-
-  const source = sourceContentsForPath(workspace, query.filePath)
-  return {
-    ...query,
-    offset: utf16OffsetToUtf8Offset(source, query.offset)
+  switch (query.kind) {
+    case 'sourceOffsetToRenderedPositions': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        offset: utf16OffsetToUtf8Offset(source, query.offset)
+      }
+    }
+    case 'sourceRangeToRenderedSelectionBoxes': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
+    default:
+      return query
   }
 }
 
@@ -373,6 +443,16 @@ function expectRenderedPositionsResponse(response: unknown): RenderedPositionsRe
   }
 
   return response as unknown as RenderedPositionsResponse
+}
+
+function expectRenderedSelectionBoxesResponse(
+  response: unknown
+): RenderedSelectionBoxesResponse {
+  if (!isRecord(response) || !Array.isArray(response.boxes)) {
+    throw new Error('Tinymist sidecar response did not include rendered selection boxes')
+  }
+
+  return response as unknown as RenderedSelectionBoxesResponse
 }
 
 function expectSourceRangeResponse(response: unknown): SourceRangeResponse {

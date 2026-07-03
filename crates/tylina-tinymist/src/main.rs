@@ -7,8 +7,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    CompiledMappingSnapshot, MemoryWorkspace, PageHit, PagePoint, RenderedSvgPage, SourceRange,
-    TinymistSourceMapper, TinymistSourceSession,
+    CompiledMappingSnapshot, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox,
+    RenderedSvgPage, SourceRange, TinymistSourceMapper, TinymistSourceSession,
 };
 
 #[derive(Debug, Deserialize)]
@@ -51,6 +51,15 @@ enum QueryInput {
         file_path: String,
         offset: usize,
     },
+    #[serde(rename = "sourceRangeToRenderedSelectionBoxes")]
+    SourceRangeToRenderedSelectionBoxes {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
     #[serde(rename = "resolveSourceRangeForHit")]
     ResolveSourceRangeForHit { hit: RenderedHitInput },
 }
@@ -73,6 +82,7 @@ struct PagePointInput {
 enum SidecarResponse {
     RenderedPages { pages: Vec<RenderedSvgPage> },
     RenderedPositions { positions: Vec<PagePoint> },
+    RenderedSelectionBoxes { boxes: Vec<RenderedSelectionBox> },
     SourceRange { range: Option<SourceRange> },
 }
 
@@ -152,6 +162,18 @@ fn run_query(
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::RenderedPositions { positions })
+        }
+        QueryInput::SourceRangeToRenderedSelectionBoxes {
+            file_path,
+            start_offset,
+            end_offset,
+        } => {
+            let boxes = snapshot.rendered_selection_boxes_for_source_range(
+                file_path,
+                start_offset,
+                end_offset,
+            )?;
+            Ok(SidecarResponse::RenderedSelectionBoxes { boxes })
         }
         QueryInput::ResolveSourceRangeForHit { hit } => {
             let range = snapshot.resolve_source_range_at_point(PageHit {

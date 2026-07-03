@@ -34,7 +34,10 @@ describe('desktop document intelligence service', () => {
     const service = {
       compileToSvgPages: vi.fn(),
       resolveSourceRangeForHit: vi.fn(async () => range),
-      renderedPositionsForSourceOffset: vi.fn()
+      renderedPositionsForSourceOffset: vi.fn(),
+      renderedSelectionBoxesForSourceRange: vi.fn(async () => [
+        { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
+      ])
     }
     const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
 
@@ -54,6 +57,21 @@ describe('desktop document intelligence service', () => {
       })
     ).resolves.toEqual(range)
     expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 0,
+        endOffset: 5
+      })
+    ).resolves.toEqual([{ pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }])
+    expect(service.renderedSelectionBoxesForSourceRange).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 5
+    })
   })
 
   test('calls the real Tinymist sidecar provider from the desktop main boundary', async () => {
@@ -122,6 +140,40 @@ describe('desktop document intelligence service', () => {
       expect(pages[0].pageSize.width).toBeGreaterThan(0)
       expect(pages[0].pageSize.height).toBeGreaterThan(0)
       expect(pages[0].svg).toContain('<svg')
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('maps source ranges to rendered selection boxes from the desktop main boundary', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\nFirst English line.\n第二行中文 mixed English.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = source.indexOf(' English.') + ' English'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const boxes = await service.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+
+      expect(boxes.length).toBeGreaterThanOrEqual(2)
+      expect(boxes.every((box) => box.pageIndex === 0)).toBe(true)
+      expect(boxes.every((box) => box.width > 0 && box.height > 0)).toBe(true)
     } finally {
       service.dispose?.()
     }

@@ -8,7 +8,9 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
-    'tylina:document-intelligence:rendered-positions-for-source-offset'
+    'tylina:document-intelligence:rendered-positions-for-source-offset',
+  renderedSelectionBoxesForSourceRange:
+    'tylina:document-intelligence:rendered-selection-boxes-for-source-range'
 } as const
 
 export interface RenderedPosition {
@@ -27,6 +29,14 @@ export interface RenderedSvgPage {
   svg: string
 }
 
+export interface RenderedSelectionBox {
+  pageIndex: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface CompileToSvgPagesRequest {
   workspace: WorkspaceState
 }
@@ -42,6 +52,13 @@ export interface RenderedPositionsForSourceOffsetRequest {
   offset: number
 }
 
+export interface RenderedSelectionBoxesForSourceRangeRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+}
+
 export interface TylinaApi {
   platform: string
   documentIntelligence: {
@@ -52,5 +69,8 @@ export interface TylinaApi {
     renderedPositionsForSourceOffset(
       request: RenderedPositionsForSourceOffsetRequest
     ): Promise<RenderedPosition[]>
+    renderedSelectionBoxesForSourceRange(
+      request: RenderedSelectionBoxesForSourceRangeRequest
+    ): Promise<RenderedSelectionBox[]>
   }
 }

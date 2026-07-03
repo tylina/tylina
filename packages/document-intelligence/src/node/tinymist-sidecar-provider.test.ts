@@ -312,6 +312,43 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps mixed Chinese and English cross-line source ranges to rendered selection boxes through the real sidecar', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\nFirst English line.\n第二行中文 mixed English.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = source.indexOf(' English.') + ' English'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+
+      expect(boxes.length).toBeGreaterThanOrEqual(2)
+      expect(boxes.every((box) => box.pageIndex === 0)).toBe(true)
+      expect(boxes.every((box) => box.width > 0 && box.height > 0)).toBe(true)
+      expect(boxes.some((box, index) => index > 0 && Math.abs(box.y - boxes[index - 1].y) > 1)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
     const source = 'English text.\n中文光标。\n'
     const javascriptOffset = source.indexOf('光标')

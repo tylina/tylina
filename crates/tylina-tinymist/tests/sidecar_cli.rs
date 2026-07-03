@@ -129,6 +129,46 @@ fn sidecar_returns_font_sized_carets_for_english_and_chinese_text() {
 }
 
 #[test]
+fn sidecar_maps_cross_line_source_ranges_to_rendered_selection_boxes() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\nFirst English line.\n第二行中文 mixed English.\n";
+    let selection_start = source.find("English").expect("fixture has English text");
+    let selection_end = source
+        .find(" English.")
+        .expect("fixture has second-line English")
+        + " English".len();
+
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceRangeToRenderedSelectionBoxes",
+            "filePath": MAIN_FILE,
+            "startOffset": selection_start,
+            "endOffset": selection_end
+        }
+    }));
+
+    let boxes = rendered["boxes"]
+        .as_array()
+        .expect("sidecar should return rendered selection boxes");
+    assert!(
+        boxes.len() >= 2,
+        "cross-line source range should produce multiple rendered boxes: {rendered:?}",
+    );
+    assert!(
+        boxes.iter().all(|box_| box_["pageIndex"] == 0
+            && box_["width"].as_f64().is_some_and(|width| width > 0.0)
+            && box_["height"].as_f64().is_some_and(|height| height > 0.0)),
+        "selection boxes should stay on page 0 with visible bounds: {rendered:?}",
+    );
+}
+
+#[test]
 fn sidecar_renders_real_svg_pages_with_page_metadata() {
     let rendered = run_sidecar(json!({
         "workspace": {

@@ -39,7 +39,8 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('applySelectedRenderedSelectionBoxes')
-    expect(appSource).toContain('createRenderedSelectionBoxes')
+    expect(appSource).toContain('renderedSelectionBoxesForSourceRange')
+    expect(appSource).not.toContain('createRenderedSelectionBoxes({')
     expect(appSource).toContain('sourceSelectionBox')
     expect(appSource).toContain('onSelectSourceRange')
     expect(appSource).toContain('onMouseUp')

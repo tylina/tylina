@@ -454,6 +454,43 @@ fn maps_figure_source_range_endpoints_to_rendered_edges_with_mixed_text() {
 }
 
 #[test]
+fn maps_cross_line_source_range_to_multiple_rendered_selection_boxes_with_mixed_text() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\nFirst English line.\n第二行中文 mixed English.\n";
+    let selection_start = source.find("English").expect("fixture has English text");
+    let selection_end = source
+        .find(" English.")
+        .expect("fixture has second-line English")
+        + " English".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("cross-line source range selection box mapping should run");
+
+    assert!(
+        boxes.len() >= 2,
+        "cross-line source range should produce at least one rendered box per visual line: {boxes:?}",
+    );
+    assert!(
+        boxes.iter().all(|box_| box_.page_index == 0),
+        "fixture should stay on the first page: {boxes:?}",
+    );
+    assert!(
+        boxes
+            .iter()
+            .all(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "selection boxes should have visible bounds: {boxes:?}",
+    );
+    assert!(
+        boxes
+            .windows(2)
+            .any(|pair| (pair[0].y - pair[1].y).abs() > 1.0),
+        "cross-line selection boxes should not collapse into one line: {boxes:?}",
+    );
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";

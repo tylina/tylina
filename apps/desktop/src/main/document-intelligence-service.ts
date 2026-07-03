@@ -7,6 +7,8 @@ import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
   type CompileToSvgPagesRequest,
+  type RenderedSelectionBox,
+  type RenderedSelectionBoxesForSourceRangeRequest,
   type RenderedPositionsForSourceOffsetRequest,
   type RenderedPosition,
   type RenderedSvgPage,
@@ -27,6 +29,9 @@ export interface DocumentIntelligenceService {
   renderedPositionsForSourceOffset(
     request: RenderedPositionsForSourceOffsetRequest
   ): Promise<RenderedPosition[]>
+  renderedSelectionBoxesForSourceRange(
+    request: RenderedSelectionBoxesForSourceRangeRequest
+  ): Promise<RenderedSelectionBox[]>
   dispose?(): void
 }
 
@@ -62,6 +67,15 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async renderedSelectionBoxesForSourceRange(request) {
+      return client.renderedSelectionBoxesForSourceRange({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+    },
+
     dispose() {
       client.dispose()
     }
@@ -82,6 +96,13 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,
     (_event, request) =>
       service.renderedPositionsForSourceOffset(request as RenderedPositionsForSourceOffsetRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange,
+    (_event, request) =>
+      service.renderedSelectionBoxesForSourceRange(
+        request as RenderedSelectionBoxesForSourceRangeRequest
+      )
   )
 }
 

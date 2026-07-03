@@ -78,6 +78,16 @@ pub struct PagePoint {
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct RenderedSelectionBox {
+    pub page_index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PageSize {
     pub width: f64,
     pub height: f64,
@@ -260,6 +270,26 @@ impl CompiledMappingSnapshot {
         let positions = rendered_caret_positions_for_source_offset(&doc, &source, source_offset);
 
         Ok(positions)
+    }
+
+    pub fn rendered_selection_boxes_for_source_range(
+        &self,
+        file_path: impl AsRef<Path>,
+        start_offset: usize,
+        end_offset: usize,
+    ) -> Result<Vec<RenderedSelectionBox>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let Some(doc) = self.artifact.success_doc() else {
+            return Err(SourceMappingError::new("compiled artifact has no document"));
+        };
+
+        let boxes =
+            rendered_selection_boxes_for_source_range(&doc, &source, start_offset, end_offset);
+
+        Ok(boxes)
     }
 
     pub fn probe_point_for_source_offset(
@@ -722,6 +752,10 @@ impl RenderedBounds {
     fn height(self) -> f64 {
         self.max_y - self.min_y
     }
+
+    fn width(self) -> f64 {
+        self.max_x - self.min_x
+    }
 }
 
 fn find_source_range_bounds_in_frame(
@@ -817,6 +851,183 @@ fn range_contains_offset(range: &Range<usize>, offset: usize) -> bool {
 
 fn range_contains_range(outer: &Range<usize>, inner: &Range<usize>) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
+}
+
+fn rendered_selection_boxes_for_source_range(
+    document: &TypstDocument,
+    source: &Source,
+    start_offset: usize,
+    end_offset: usize,
+) -> Vec<RenderedSelectionBox> {
+    let TypstDocument::Paged(paged_doc) = document else {
+        return Vec::new();
+    };
+
+    let range = if start_offset <= end_offset {
+        start_offset..end_offset
+    } else {
+        end_offset..start_offset
+    };
+    if range.start == range.end {
+        return Vec::new();
+    }
+
+    let mut boxes = Vec::new();
+    for (page_index, page) in paged_doc.pages().iter().enumerate() {
+        let mut item_bounds = Vec::new();
+        collect_source_range_bounds_in_frame(
+            &page.frame,
+            source.id(),
+            source,
+            &range,
+            Point::new(Abs::zero(), Abs::zero()),
+            &mut item_bounds,
+        );
+
+        boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
+    }
+
+    boxes.sort_by(|left, right| {
+        left.page_index
+            .cmp(&right.page_index)
+            .then_with(|| left.y.total_cmp(&right.y))
+            .then_with(|| left.x.total_cmp(&right.x))
+    });
+    boxes
+}
+
+fn collect_source_range_bounds_in_frame(
+    frame: &Frame,
+    source_id: FileId,
+    source: &Source,
+    source_range: &Range<usize>,
+    origin: Point,
+    bounds: &mut Vec<RenderedBounds>,
+) {
+    for &(pos, ref item) in frame.items() {
+        let item_origin = origin + pos;
+        match item {
+            FrameItem::Group(group) => {
+                collect_source_range_bounds_in_frame(
+                    &group.frame,
+                    source_id,
+                    source,
+                    source_range,
+                    item_origin,
+                    bounds,
+                );
+            }
+            FrameItem::Shape(shape, span) => {
+                let Geometry::Rect(size) = shape.geometry else {
+                    continue;
+                };
+                collect_box_bounds_for_span(
+                    *span,
+                    size,
+                    item_origin,
+                    source_id,
+                    source,
+                    source_range,
+                    bounds,
+                );
+            }
+            FrameItem::Image(_, size, span) => {
+                collect_box_bounds_for_span(
+                    *span,
+                    *size,
+                    item_origin,
+                    source_id,
+                    source,
+                    source_range,
+                    bounds,
+                );
+            }
+            FrameItem::Text(text) => {
+                let mut cursor = item_origin;
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    let (span, span_offset) = glyph.span;
+                    if span.id() == Some(source_id)
+                        && let Some(node) = source.find(span)
+                    {
+                        let glyph_start = node.range().start + usize::from(span_offset);
+                        let glyph_end = glyph_start + glyph.range().len();
+                        if range_intersects(source_range, &(glyph_start..glyph_end)) {
+                            bounds.push(RenderedBounds::from_rect(
+                                Point::new(cursor.x, cursor.y - text.size),
+                                Size::new(width, text.size),
+                            ));
+                        }
+                    }
+                    cursor.x += width;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn collect_box_bounds_for_span(
+    span: Span,
+    size: Size,
+    origin: Point,
+    source_id: FileId,
+    source: &Source,
+    source_range: &Range<usize>,
+    bounds: &mut Vec<RenderedBounds>,
+) {
+    if span.id() != Some(source_id) {
+        return;
+    }
+
+    let Some(node) = source.find(span) else {
+        return;
+    };
+    if range_intersects(source_range, &node.range()) {
+        bounds.push(RenderedBounds::from_rect(origin, size));
+    }
+}
+
+fn group_bounds_into_selection_boxes(
+    page_index: usize,
+    mut bounds: Vec<RenderedBounds>,
+) -> Vec<RenderedSelectionBox> {
+    bounds.sort_by(|left, right| {
+        left.min_y
+            .total_cmp(&right.min_y)
+            .then_with(|| left.min_x.total_cmp(&right.min_x))
+    });
+
+    let mut rows: Vec<RenderedBounds> = Vec::new();
+    for bound in bounds {
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| bounds_share_visual_row(**row, bound))
+        {
+            row.include(bound);
+        } else {
+            rows.push(bound);
+        }
+    }
+
+    rows.into_iter()
+        .filter(|row| row.width() > 0.0 && row.height() > 0.0)
+        .map(|row| RenderedSelectionBox {
+            page_index,
+            x: row.min_x,
+            y: row.max_y,
+            width: row.width().max(2.0),
+            height: row.height(),
+        })
+        .collect()
+}
+
+fn bounds_share_visual_row(left: RenderedBounds, right: RenderedBounds) -> bool {
+    left.min_y <= right.max_y + 1.0 && right.min_y <= left.max_y + 1.0
+}
+
+fn range_intersects(left: &Range<usize>, right: &Range<usize>) -> bool {
+    left.start < right.end && right.start < left.end
 }
 
 fn find_element_position_in_frame(
