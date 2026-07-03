@@ -35,6 +35,16 @@ Tylina 可以接近 Typora 的体验，但不能把 SVG 当成可逆文档模型
 
 这意味着 Tylina 的难点不是“把源码显示漂亮”，而是保证文档上的操作总能对应到可靠的 Typst source range。
 
+## 实现判断纪律
+
+Tylina 的每一步实现都要先判断方向是否符合最终产品，而不是只看某个局部测试能不能变绿。
+
+- 性能、编译、渲染、source mapping、编辑模型属于架构问题；动手前必须先确认参考实现、当前数据生命周期和目标用户体验。
+- 对 Tinymist 相关能力，优先问“这个实现有没有保留 compiler/world/compiled artifact 的生命周期”。如果每次 query 都重新启动进程、重新构建 workspace、重新完整编译，它只能是 spike 或诊断工具，不能算实时编辑能力。
+- 优化一次性进程启动、改成直接运行二进制、缓存单个函数结果，都不能冒充增量编译。正确方向必须接近 Tinymist 的 memory files、compile server、compile view 和当前成功 artifact 复用。
+- 对旧 `typst.ts/projects/tylina` 已经验证过的 UX 细节，例如 SVG 贴边显示、页间 `#fafafa` 分隔、错误时保留成功预览，要先复核旧实现再改，不要重新发明一个相反的界面。
+- 如果一个方案只是“更容易实现”或“更容易测试”，但会把最终 Typora-like Typst 编辑器带向错误架构，就必须停下来重查 docs 和参考仓库。
+
 ## 产品边界
 
 Tylina 不是普通源码 IDE，也不是把 Typst 文档转换成另一个富文本模型的编辑器。
@@ -86,7 +96,9 @@ Tinymist preview 的点击跳源码不是靠 SVG 文本匹配，而是:
 
 因此当前主线应该优先参考 Tinymist/Typst 的真实 source mapping 能力。WASM/Tyraria 证明纯 Web 有希望，但目前不作为 MVP 主线。旧 typst.ts Web 原型证明了 browser compile/render 可行，也证明了 SVG visible text mapping 路线不可靠。
 
-当前独立仓库已经完成第一条最小验证: 通过本地 Tinymist crates 编译内存 Typst 文档，并用真实 Typst frame/glyph span 打通 source offset -> page point -> source range。现在还有实验性 Rust JSON CLI、TypeScript Node-only adapter 和 Electron main/preload bridge，可输出真实 SVG pages，并且 React renderer 已显示最小真实 SVG 页面。普通段落、标题和 inline math 点击已经能通过 Tinymist sidecar 写入 selected source range，并用 Tinymist source offset -> rendered positions 显示 caret overlay；Source mode 和 Split mode 左侧源码也能定位到同一 main-file source offset。源码修改后如果下一次编译失败，当前 renderer 会保留上一版成功 SVG，通过 source revision 防护避免旧预览映射到当前坏源码，并在底部显示轻量错误提示而不自动切模式。下一步不是接入 Tinymist preview UI，而是继续验证粗 range、复杂结构、滚动同步、provider unavailable 状态、source lens，以及最小 Document mode 输入纵向切片。
+当前独立仓库已经完成第一条最小验证: 通过本地 Tinymist crates 编译内存 Typst 文档，并用真实 Typst frame/glyph span 打通 source offset -> page point -> source range。现在还有实验性 Rust JSON CLI、TypeScript Node-only adapter 和 Electron main/preload bridge，可输出真实 SVG pages，并且 React renderer 已显示最小真实 SVG 页面。普通段落、标题和 inline math 点击已经能通过 Tinymist sidecar 写入 selected source range，并用 Tinymist source offset -> rendered positions 显示 caret overlay；caret 会闪烁，高度来自 provider 返回的当前位置 text size，而不是固定 CSS 高度。Source mode 和 Split mode 左侧源码也能定位到同一 main-file source offset。源码修改后如果下一次编译失败，当前 renderer 会保留上一版成功 SVG，通过 source revision 防护避免旧预览映射到当前坏源码，并在底部显示轻量错误提示而不自动切模式。
+
+当前 Electron 路径已经从实验性一次性 sidecar 查询推进到最小 long-lived sidecar/session: `tylina-tinymist --serve` 进程启动后持有 workspace、Tinymist universe、当前成功 snapshot 和 source mapping 状态；源码编辑通过 memory file 更新触发重新编译；预览、click-to-source、source offset -> rendered positions 都查询同一份当前编译视图。TypeScript sidecar adapter 负责 JS/textarea UTF-16 offset 与 Rust/Tinymist UTF-8 byte offset 的转换，这对中文和中文之后的英文位置是基础要求。一次真实 Electron/CDP 检查中，小文档从 Source mode input event 到两页成功 Typst SVG 预览约 52.5ms。这个结果只证明当前最小 serve/session 方向成立；它还不是最终 packaged native sidecar、多文件 workspace、CJK 字体 fallback 或完整 diagnostics 流程。下一步继续验证粗 range、复杂结构、滚动同步、provider unavailable 状态、source lens，以及最小 Document mode 输入纵向切片。
 
 ## 用户体验原则
 
@@ -592,6 +604,8 @@ Phase 4 可以和 Phase 3/5 同步推进。早期可以先做 caret overlay、se
 
 - 标题、段落、数学公式能定位源码。
 - caret 位置来自 provider，不来自 SVG 文本。
+- caret 会闪烁，高度随当前位置 Typst text size 变化。
+- 中文前后的 offset 必须按 JS UTF-16 和 Rust UTF-8 byte offset 明确转换。
 - Source/Split 能同步定位。
 - 点击后 caret/selection 在文档面可见。
 - provider 返回较粗 range 时，UI 显示真实范围，不虚构更细 caret。
@@ -601,6 +615,7 @@ Phase 4 可以和 Phase 3/5 同步推进。早期可以先做 caret overlay、se
 - 点击标题能定位源码。
 - 点击普通段落能定位到可靠 caret/source range。
 - 点击数学公式能定位源码或合理 fallback。
+- 英文、中文、变字号文本都有 source offset -> rendered caret 测试。
 - Source/Split 中能同步定位当前 source range。
 - E2E 或等价真实渲染测试验证点击后 caret/selection 可见。
 

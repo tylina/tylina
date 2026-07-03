@@ -67,32 +67,37 @@ describe('desktop document intelligence service', () => {
     })
     const service = createDocumentIntelligenceService({
       command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
       cwd: repoRootPath
     })
 
-    const positions = await service.renderedPositionsForSourceOffset({
-      workspace,
-      filePath: mainFilePath,
-      offset: firstRepeatOffset + 2
-    })
-    expect(positions.length).toBeGreaterThan(0)
-
-    const range = await service.resolveSourceRangeForHit({
-      workspace,
-      hit: createRenderedHit({
-        pageIndex: positions[0].pageIndex,
-        pagePoint: { x: positions[0].x, y: positions[0].y },
-        pageSize: { width: 595, height: 842 },
-        pageOffset: { x: 0, y: 0 },
-        renderGeneration: workspace.renderGeneration,
-        sourceRevision: workspace.sourceRevision
+    try {
+      const positions = await service.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: firstRepeatOffset + 2
       })
-    })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].height).toBeGreaterThan(0)
 
-    expect(range?.filePath).toBe(mainFilePath)
-    expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
-    expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+      const range = await service.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+
+      expect(range?.filePath).toBe(mainFilePath)
+      expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
+      expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+    } finally {
+      service.dispose?.()
+    }
   }, 60_000)
 
   test('compiles real SVG pages from the desktop main boundary', async () => {
@@ -105,16 +110,20 @@ describe('desktop document intelligence service', () => {
     })
     const service = createDocumentIntelligenceService({
       command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
       cwd: repoRootPath
     })
 
-    const pages = await service.compileToSvgPages({ workspace })
+    try {
+      const pages = await service.compileToSvgPages({ workspace })
 
-    expect(pages.length).toBeGreaterThan(0)
-    expect(pages[0].pageIndex).toBe(0)
-    expect(pages[0].pageSize.width).toBeGreaterThan(0)
-    expect(pages[0].pageSize.height).toBeGreaterThan(0)
-    expect(pages[0].svg).toContain('<svg')
+      expect(pages.length).toBeGreaterThan(0)
+      expect(pages[0].pageIndex).toBe(0)
+      expect(pages[0].pageSize.width).toBeGreaterThan(0)
+      expect(pages[0].pageSize.height).toBeGreaterThan(0)
+      expect(pages[0].svg).toContain('<svg')
+    } finally {
+      service.dispose?.()
+    }
   }, 60_000)
 })

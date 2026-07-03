@@ -8,6 +8,7 @@ import {
   createCompileErrorSummary,
   createSourceSelectionForRange,
   createPagePointFromClientPoint,
+  createPageOverlayCaretBox,
   createPageOverlayPoint,
   createRenderedHitForPagePoint,
   createInitialEditorState,
@@ -179,7 +180,7 @@ describe('desktop editor state', () => {
 
   test('clears stale rendered positions when a new source range is selected', () => {
     const state = applySelectedRenderedPositions(createInitialEditorState(), [
-      { pageIndex: 0, x: 129.5, y: 96.25 }
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
     ])
     const range = {
       filePath: '/untitled/main.typ',
@@ -196,12 +197,14 @@ describe('desktop editor state', () => {
   test('records provider rendered positions for the selected range overlay', () => {
     const state = createInitialEditorState()
     const nextState = applySelectedRenderedPositions(state, [
-      { pageIndex: 0, x: 129.5, y: 96.25 }
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
     ])
 
-    expect(nextState.selectedRenderedPositions).toEqual([{ pageIndex: 0, x: 129.5, y: 96.25 }])
+    expect(nextState.selectedRenderedPositions).toEqual([
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
+    ])
     expect(createTestModeSnapshot(nextState).selectedRenderedPositions).toEqual([
-      { pageIndex: 0, x: 129.5, y: 96.25 }
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
     ])
   })
 
@@ -272,6 +275,19 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('maps a provider caret baseline and font height to overlay box percentages', () => {
+    expect(
+      createPageOverlayCaretBox({
+        position: { pageIndex: 0, x: 129.5, y: 96.25, height: 13 },
+        pageSize: { width: 595, height: 842 }
+      })
+    ).toEqual({
+      leftPercent: (129.5 / 595) * 100,
+      topPercent: ((96.25 - 13) / 842) * 100,
+      heightPercent: (13 / 842) * 100
+    })
+  })
+
   test('marks async Typst compile lifecycle without discarding the current preview', () => {
     const state = applyRenderedSvgPages(createInitialEditorState(), [
       {
@@ -309,6 +325,14 @@ describe('desktop editor state', () => {
     expect(createCompileErrorSummary(new Error('unclosed delimiter'))).toBe(
       'unclosed delimiter'
     )
+
+    expect(
+      createCompileErrorSummary(
+        new Error(
+          "Error invoking remote method 'tylina:document-intelligence:compile-to-svg-pages': Error: failed to compile Typst source: the character `\\\\` is not valid in code"
+        )
+      )
+    ).toBe('failed to compile Typst source: the character `\\\\` is not valid in code')
   })
 
   test('rendered event detail exposes stable test-mode state without source text', () => {

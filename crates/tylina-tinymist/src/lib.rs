@@ -6,18 +6,18 @@ use std::{
 
 use serde::Serialize;
 use tinymist_project::CompiledArtifact;
-use tinymist_query::{jump_from_click, jump_from_cursor};
+use tinymist_query::jump_from_click;
 use tinymist_std::typst::TypstDocument;
 use tinymist_world::{
-    WorldComputeGraph,
+    CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph,
     debug_loc::SourceSpanOffset,
-    mock::{MockCompilerFeat, MockWorkspaceWorldExt},
+    mock::{MockCompilerFeat, MockUniverse, MockWorldChangeExt, MockWorkspaceWorldExt},
     vfs::mock::MockWorkspace,
 };
 use typst::{
     World,
     layout::{Abs, Frame, FrameItem, Point},
-    syntax::{FileId, Source},
+    syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind},
 };
 use typst_svg::SvgOptions;
 
@@ -66,6 +66,7 @@ pub struct PagePoint {
     pub page_index: usize,
     pub x: f64,
     pub y: f64,
+    pub height: f64,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -123,6 +124,12 @@ impl Error for SourceMappingError {}
 
 pub struct TinymistSourceMapper;
 
+pub struct TinymistSourceSession {
+    workspace: MockWorkspace,
+    universe: MockUniverse,
+    latest_success_doc: Option<TypstDocument>,
+}
+
 pub struct CompiledMappingSnapshot {
     artifact: CompiledArtifact<MockCompilerFeat>,
 }
@@ -137,18 +144,54 @@ impl TinymistSourceMapper {
     pub fn compile(
         workspace: MemoryWorkspace,
     ) -> Result<CompiledMappingSnapshot, SourceMappingError> {
+        TinymistSourceSession::new(workspace)?.compile()
+    }
+}
+
+impl TinymistSourceSession {
+    pub fn new(workspace: MemoryWorkspace) -> Result<Self, SourceMappingError> {
+        let main_file = workspace.main_file.clone();
         let mut builder = MockWorkspace::builder(workspace.root_path);
         for file in workspace.files {
             builder = builder.file(file.path, file.source);
         }
 
         let mock_workspace = builder.build();
-        let world = mock_workspace
-            .world(workspace.main_file)
-            .build_world()
+        let universe = mock_workspace
+            .world(main_file)
+            .build_universe()
             .map_err(|err| SourceMappingError::new(format!("failed to build world: {err}")))?;
-        let graph = WorldComputeGraph::from_world(world);
-        let artifact = CompiledArtifact::from_graph(graph, false);
+
+        Ok(Self {
+            workspace: mock_workspace,
+            universe,
+            latest_success_doc: None,
+        })
+    }
+
+    pub fn update_file(
+        &mut self,
+        path: impl AsRef<Path>,
+        source: impl Into<String>,
+    ) -> Result<(), SourceMappingError> {
+        self.workspace
+            .update_source(path, source)
+            .apply_to_universe(&mut self.universe);
+        Ok(())
+    }
+
+    pub fn compile(&mut self) -> Result<CompiledMappingSnapshot, SourceMappingError> {
+        let graph = WorldComputeGraph::new(CompileSnapshot {
+            id: ProjectInsId::PRIMARY,
+            signal: CompileSignal {
+                by_mem_events: true,
+                by_fs_events: false,
+                by_entry_update: false,
+            },
+            world: self.universe.snapshot(),
+            success_doc: self.latest_success_doc.clone(),
+        });
+        let artifact = CompiledArtifact::from_graph(graph.clone(), false);
 
         if artifact.has_errors() {
             let diagnostics = artifact
@@ -160,6 +203,8 @@ impl TinymistSourceMapper {
                 "failed to compile Typst source: {diagnostics}"
             )));
         }
+
+        self.latest_success_doc = artifact.doc.clone();
 
         Ok(CompiledMappingSnapshot { artifact })
     }
@@ -201,14 +246,7 @@ impl CompiledMappingSnapshot {
             return Err(SourceMappingError::new("compiled artifact has no document"));
         };
 
-        let positions = jump_from_cursor(&doc, &source, source_offset)
-            .into_iter()
-            .map(|position| PagePoint {
-                page_index: position.page.get() - 1,
-                x: position.point.x.to_pt(),
-                y: position.point.y.to_pt(),
-            })
-            .collect();
+        let positions = rendered_caret_positions_for_source_offset(&doc, &source, source_offset);
 
         Ok(positions)
     }
@@ -225,14 +263,19 @@ impl CompiledMappingSnapshot {
         let doc = self.paged_document()?;
 
         for (page_index, page) in doc.pages().iter().enumerate() {
-            if let Some((x, y)) = probe_frame_for_source_offset(
+            if let Some((x, y, height)) = probe_frame_for_source_offset(
                 &page.frame,
                 source.id(),
                 &source,
                 source_offset,
                 Point::new(Abs::zero(), Abs::zero()),
             ) {
-                return Ok(PagePoint { page_index, x, y });
+                return Ok(PagePoint {
+                    page_index,
+                    x,
+                    y,
+                    height,
+                });
             }
         }
 
@@ -364,13 +407,183 @@ fn position_for_offset(
     })
 }
 
+fn rendered_caret_positions_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> Vec<PagePoint> {
+    fn is_jumpable_text(node: &LinkedNode) -> bool {
+        matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+    }
+
+    let root = LinkedNode::new(source.root());
+    let Some(node) = root
+        .leaf_at(cursor, Side::Before)
+        .filter(is_jumpable_text)
+        .or_else(|| root.leaf_at(cursor, Side::After).filter(is_jumpable_text))
+    else {
+        return Vec::new();
+    };
+
+    let span = node.span();
+    let offset = cursor.saturating_sub(node.offset());
+
+    let TypstDocument::Paged(paged_doc) = document else {
+        return Vec::new();
+    };
+
+    let mut positions = Vec::new();
+    let mut closest_page = 0;
+    let mut closest_point = Point::default();
+    let mut closest_height = Abs::zero();
+    let mut closest_distance = u64::MAX;
+
+    for (page_index, page) in paged_doc.pages().iter().enumerate() {
+        let mut page_distance = closest_distance;
+        let mut page_closest_point = closest_point;
+        let mut page_closest_height = closest_height;
+
+        if let Some((point, height)) = find_caret_in_frame(
+            &page.frame,
+            span,
+            offset,
+            &mut page_distance,
+            &mut page_closest_point,
+            &mut page_closest_height,
+        ) {
+            positions.push(PagePoint {
+                page_index,
+                x: point.x.to_pt(),
+                y: point.y.to_pt(),
+                height: height.to_pt(),
+            });
+        }
+
+        if page_distance != closest_distance {
+            closest_page = page_index;
+            closest_point = page_closest_point;
+            closest_height = page_closest_height;
+            closest_distance = page_distance;
+        }
+    }
+
+    if positions.is_empty() && closest_distance != u64::MAX {
+        positions.push(PagePoint {
+            page_index: closest_page,
+            x: closest_point.x.to_pt(),
+            y: closest_point.y.to_pt(),
+            height: closest_height.to_pt(),
+        });
+    }
+
+    positions
+}
+
+fn find_caret_in_frame(
+    frame: &Frame,
+    span: Span,
+    offset: usize,
+    min_distance: &mut u64,
+    closest_point: &mut Point,
+    closest_height: &mut Abs,
+) -> Option<(Point, Abs)> {
+    for &(mut pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let mut group_distance = *min_distance;
+                let mut group_closest_point = Point::default();
+                let mut group_closest_height = Abs::zero();
+                if let Some((point, height)) = find_caret_in_frame(
+                    &group.frame,
+                    span,
+                    offset,
+                    &mut group_distance,
+                    &mut group_closest_point,
+                    &mut group_closest_height,
+                ) {
+                    return Some((point + pos, height));
+                }
+
+                if group_distance < *min_distance {
+                    *min_distance = group_distance;
+                    *closest_point = group_closest_point + pos;
+                    *closest_height = group_closest_height;
+                }
+            }
+            FrameItem::Text(text) => {
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    if glyph.span.0 == span {
+                        let glyph_start = glyph.span.1 as usize;
+                        let glyph_end = glyph_start + glyph.range().len();
+                        if (glyph_start..=glyph_end).contains(&offset) {
+                            return Some((
+                                cursor_point_for_glyph(
+                                    pos,
+                                    width,
+                                    glyph_start,
+                                    glyph_end,
+                                    offset,
+                                ),
+                                text.size,
+                            ));
+                        }
+
+                        let distance = if offset < glyph_start {
+                            glyph_start - offset
+                        } else {
+                            offset - glyph_end
+                        } as u64;
+                        if distance < *min_distance {
+                            *min_distance = distance;
+                            *closest_point =
+                                cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
+                            *closest_height = text.size;
+                        }
+                    }
+
+                    if glyph.span.0.id() == span.id() {
+                        let glyph_num = glyph.span.0.into_raw();
+                        let span_num = span.into_raw().get();
+                        let distance = glyph_num.get().abs_diff(span_num);
+                        if distance < *min_distance {
+                            *min_distance = distance;
+                            *closest_point = pos;
+                            *closest_height = text.size;
+                        }
+                    }
+
+                    pos.x += width;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
+fn cursor_point_for_glyph(
+    pos: Point,
+    width: Abs,
+    glyph_start: usize,
+    glyph_end: usize,
+    offset: usize,
+) -> Point {
+    if glyph_end > glyph_start && offset >= glyph_end {
+        Point::new(pos.x + width * 0.75, pos.y)
+    } else {
+        Point::new(pos.x + width * 0.25, pos.y)
+    }
+}
+
 fn probe_frame_for_source_offset(
     frame: &Frame,
     source_id: FileId,
     source: &Source,
     source_offset: usize,
     origin: Point,
-) -> Option<(f64, f64)> {
+) -> Option<(f64, f64, f64)> {
     for &(pos, ref item) in frame.items() {
         let item_origin = origin + pos;
         match item {
@@ -398,7 +611,7 @@ fn probe_frame_for_source_offset(
                         if source_offset >= glyph_start && source_offset < glyph_end {
                             let x = (cursor.x + width / 2.0).to_pt();
                             let y = (cursor.y - text.size / 2.0).to_pt();
-                            return Some((x, y));
+                            return Some((x, y, text.size.to_pt()));
                         }
                     }
                     cursor.x += width;

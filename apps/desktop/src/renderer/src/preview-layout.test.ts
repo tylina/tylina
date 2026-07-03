@@ -1,0 +1,36 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { describe, expect, test } from 'vitest'
+
+const stylesPath = join(dirname(fileURLToPath(import.meta.url)), 'styles.css')
+const appPath = join(dirname(fileURLToPath(import.meta.url)), 'App.tsx')
+
+describe('Typst preview layout CSS', () => {
+  test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+
+    expect(styles).toContain(".documentSurface[data-preview-kind='typst'] {\n  padding: 0;")
+    expect(styles).toContain('.typstPage {\n  position: relative;\n  width: 100%;')
+    expect(styles).toContain(".typstPage:not(:last-child)::after")
+    expect(styles).toContain('background: #fafafa;')
+    expect(styles).not.toContain('max-width: calc(100vw - 32px);')
+    expect(styles).not.toContain('width: 100vw;')
+    expect(styles).not.toContain('margin: 0 auto 12px;')
+  })
+
+  test('does not pin rendered Typst pages to their intrinsic point width', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).not.toContain('style={{ width: page.pageSize.width }}')
+  })
+
+  test('makes the provider-backed caret blink without a hard-coded height', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+
+    expect(styles).toContain('animation: sourceCaretBlink 1s steps(1, end) infinite;')
+    expect(styles).toContain('@keyframes sourceCaretBlink')
+    expect(styles).not.toContain('height: 20px;')
+  })
+})

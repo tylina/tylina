@@ -73,6 +73,12 @@ export interface PageOverlayPoint {
   topPercent: number
 }
 
+export interface PageOverlayCaretBox {
+  leftPercent: number
+  topPercent: number
+  heightPercent: number
+}
+
 export interface SourceSelection {
   start: number
   end: number
@@ -211,6 +217,23 @@ export function createPageOverlayPoint({
   }
 }
 
+export function createPageOverlayCaretBox({
+  position,
+  pageSize
+}: {
+  position: RenderedPosition
+  pageSize: {
+    width: number
+    height: number
+  }
+}): PageOverlayCaretBox {
+  return {
+    leftPercent: (position.x / pageSize.width) * 100,
+    topPercent: ((position.y - position.height) / pageSize.height) * 100,
+    heightPercent: (position.height / pageSize.height) * 100
+  }
+}
+
 export function createSourceSelectionForRange({
   source,
   mainFilePath,
@@ -258,9 +281,9 @@ export function createCompileErrorSummary(error: unknown): string {
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-  const typstLine = lines.find((line) => line.startsWith('failed to compile Typst source:'))
+  const typstLine = lines.find((line) => line.includes('failed to compile Typst source:'))
   if (typstLine) {
-    return typstLine
+    return typstLine.slice(typstLine.indexOf('failed to compile Typst source:'))
   }
 
   return lines[0] ?? 'Typst compile failed'

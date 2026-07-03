@@ -1,11 +1,14 @@
 use std::{
+    collections::BTreeMap,
     error::Error,
-    io::{self, Read},
+    io::{self, BufRead, Read, Write},
 };
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tylina_tinymist::{
-    MemoryWorkspace, PageHit, PagePoint, RenderedSvgPage, SourceRange, TinymistSourceMapper,
+    CompiledMappingSnapshot, MemoryWorkspace, PageHit, PagePoint, RenderedSvgPage, SourceRange,
+    TinymistSourceMapper, TinymistSourceSession,
 };
 
 #[derive(Debug, Deserialize)]
@@ -17,13 +20,21 @@ struct SidecarRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct ServeRequest {
+    id: Value,
+    workspace: WorkspaceInput,
+    query: QueryInput,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct WorkspaceInput {
     root_path: String,
     main_file_path: String,
     files: Vec<WorkspaceFileInput>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct WorkspaceFileInput {
     path: String,
     contents: String,
@@ -73,6 +84,10 @@ fn main() {
 }
 
 fn run_main() -> Result<(), Box<dyn Error>> {
+    if std::env::args().any(|arg| arg == "--serve") {
+        return run_server();
+    }
+
     let mut input = String::new();
     io::stdin().read_to_string(&mut input)?;
     let request: SidecarRequest = serde_json::from_str(&input)?;
@@ -82,17 +97,54 @@ fn run_main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
-    let mut workspace = MemoryWorkspace::new(
-        request.workspace.root_path,
-        request.workspace.main_file_path,
-    );
-    for file in request.workspace.files {
-        workspace = workspace.with_file(file.path, file.contents);
+fn run_server() -> Result<(), Box<dyn Error>> {
+    let stdin = io::stdin();
+    let mut stdout = io::stdout();
+    let mut session = ServeSession::default();
+
+    for line in stdin.lock().lines() {
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+
+        let response = match serde_json::from_str::<ServeRequest>(&line) {
+            Ok(request) => run_serve_request(&mut session, request),
+            Err(err) => ServeResponse::Error {
+                id: Value::Null,
+                error: format!("failed to parse sidecar request: {err}"),
+            },
+        };
+        serde_json::to_writer(&mut stdout, &response)?;
+        writeln!(stdout)?;
+        stdout.flush()?;
     }
 
+    Ok(())
+}
+
+fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
+    let workspace = create_memory_workspace(request.workspace);
     let snapshot = TinymistSourceMapper::compile(workspace)?;
-    match request.query {
+    run_query(&snapshot, request.query)
+}
+
+fn run_serve_request(session: &mut ServeSession, request: ServeRequest) -> ServeResponse {
+    let id = request.id;
+    match session.run(request.workspace, request.query) {
+        Ok(result) => ServeResponse::Success { id, result },
+        Err(err) => ServeResponse::Error {
+            id,
+            error: err.to_string(),
+        },
+    }
+}
+
+fn run_query(
+    snapshot: &CompiledMappingSnapshot,
+    query: QueryInput,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    match query {
         QueryInput::CompileToSvgPages => {
             let pages = snapshot.render_svg_pages()?;
             Ok(SidecarResponse::RenderedPages { pages })
@@ -110,4 +162,85 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             Ok(SidecarResponse::SourceRange { range })
         }
     }
+}
+
+fn create_memory_workspace(workspace: WorkspaceInput) -> MemoryWorkspace {
+    let mut memory_workspace =
+        MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
+    for file in workspace.files {
+        memory_workspace = memory_workspace.with_file(file.path, file.contents);
+    }
+
+    memory_workspace
+}
+
+#[derive(Default)]
+struct ServeSession {
+    root_path: Option<String>,
+    main_file_path: Option<String>,
+    files: BTreeMap<String, String>,
+    session: Option<TinymistSourceSession>,
+    snapshot: Option<CompiledMappingSnapshot>,
+    dirty: bool,
+}
+
+impl ServeSession {
+    fn run(
+        &mut self,
+        workspace: WorkspaceInput,
+        query: QueryInput,
+    ) -> Result<SidecarResponse, Box<dyn Error>> {
+        self.sync_workspace(workspace)?;
+        let snapshot = self.current_snapshot()?;
+
+        run_query(snapshot, query)
+    }
+
+    fn sync_workspace(&mut self, workspace: WorkspaceInput) -> Result<(), Box<dyn Error>> {
+        if self.root_path.as_deref() != Some(workspace.root_path.as_str())
+            || self.main_file_path.as_deref() != Some(workspace.main_file_path.as_str())
+            || self.session.is_none()
+        {
+            self.root_path = Some(workspace.root_path.clone());
+            self.main_file_path = Some(workspace.main_file_path.clone());
+            self.files = workspace
+                .files
+                .iter()
+                .map(|file| (file.path.clone(), file.contents.clone()))
+                .collect();
+            self.session = Some(TinymistSourceSession::new(create_memory_workspace(workspace))?);
+            self.snapshot = None;
+            self.dirty = true;
+            return Ok(());
+        }
+
+        let session = self.session.as_mut().expect("session should exist");
+        for file in workspace.files {
+            if self.files.get(&file.path) != Some(&file.contents) {
+                session.update_file(&file.path, file.contents.clone())?;
+                self.files.insert(file.path, file.contents);
+                self.snapshot = None;
+                self.dirty = true;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn current_snapshot(&mut self) -> Result<&CompiledMappingSnapshot, Box<dyn Error>> {
+        if self.dirty || self.snapshot.is_none() {
+            let session = self.session.as_mut().expect("session should exist");
+            self.snapshot = Some(session.compile()?);
+            self.dirty = false;
+        }
+
+        Ok(self.snapshot.as_ref().expect("snapshot should exist"))
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum ServeResponse {
+    Success { id: Value, result: SidecarResponse },
+    Error { id: Value, error: String },
 }

@@ -8,8 +8,8 @@ import {
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
+  createPageOverlayCaretBox,
   createPagePointFromClientPoint,
-  createPageOverlayPoint,
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
@@ -306,7 +306,6 @@ function PreviewPane({
               className="typstPage"
               data-page-index={page.pageIndex}
               key={page.pageIndex}
-              style={{ width: page.pageSize.width }}
               onPointerDown={(event) => {
                 if (event.button !== 0 || !onPagePoint) {
                   return
@@ -327,8 +326,8 @@ function PreviewPane({
               {selectedRenderedPositions
                 .filter((position) => position.pageIndex === page.pageIndex)
                 .map((position, index) => {
-                  const overlayPoint = createPageOverlayPoint({
-                    pagePoint: position,
+                  const overlayBox = createPageOverlayCaretBox({
+                    position,
                     pageSize: page.pageSize
                   })
 
@@ -339,8 +338,9 @@ function PreviewPane({
                       data-testid="source-caret"
                       key={`${position.pageIndex}-${position.x}-${position.y}-${index}`}
                       style={{
-                        left: `${overlayPoint.leftPercent}%`,
-                        top: `${overlayPoint.topPercent}%`
+                        height: `${overlayBox.heightPercent}%`,
+                        left: `${overlayBox.leftPercent}%`,
+                        top: `${overlayBox.topPercent}%`
                       }}
                     />
                   )

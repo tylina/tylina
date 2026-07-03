@@ -1,6 +1,9 @@
 use std::{
-    io::Write,
+    io::{BufRead, BufReader, Write},
     process::{Command, Stdio},
+    sync::mpsc,
+    thread,
+    time::Duration,
 };
 
 use serde_json::{Value, json};
@@ -35,6 +38,7 @@ fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
     assert_eq!(first_position["pageIndex"], 0);
     assert!(first_position["x"].is_number());
     assert!(first_position["y"].is_number());
+    assert!(first_position["height"].is_number());
 
     let resolved = run_sidecar(json!({
         "workspace": {
@@ -85,6 +89,45 @@ fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
 }
 
 #[test]
+fn sidecar_returns_font_sized_carets_for_english_and_chinese_text() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\nEnglish caret.\n中文光标。\n";
+    let english_offset = source.find("caret").expect("fixture has English text");
+    let chinese_offset = source.find("光标").expect("fixture has Chinese text");
+
+    let english = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceOffsetToRenderedPositions",
+            "filePath": MAIN_FILE,
+            "offset": english_offset
+        }
+    }));
+    let chinese = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceOffsetToRenderedPositions",
+            "filePath": MAIN_FILE,
+            "offset": chinese_offset
+        }
+    }));
+
+    assert_caret_height(&english, 16.0);
+    assert_caret_height(&chinese, 16.0);
+}
+
+#[test]
 fn sidecar_renders_real_svg_pages_with_page_metadata() {
     let rendered = run_sidecar(json!({
         "workspace": {
@@ -124,6 +167,121 @@ fn sidecar_renders_real_svg_pages_with_page_metadata() {
             .contains("<svg"),
         "sidecar should return real SVG markup: {rendered:?}"
     );
+}
+
+#[test]
+fn sidecar_serve_reuses_session_across_memory_file_updates() {
+    let first = serve_request(
+        1,
+        "#set page(margin: 20pt)\nOne page.\n",
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let second = serve_request(
+        2,
+        "#set page(margin: 20pt)\nFirst page.\n#pagebreak()\nSecond page.\n",
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let responses = run_sidecar_server(vec![first, second]);
+
+    assert_eq!(responses[0]["id"], 1);
+    assert_eq!(
+        responses[0]["result"]["pages"]
+            .as_array()
+            .expect("first response should include pages")
+            .len(),
+        1
+    );
+    assert_eq!(responses[1]["id"], 2);
+    assert_eq!(
+        responses[1]["result"]["pages"]
+            .as_array()
+            .expect("second response should include pages")
+            .len(),
+        2,
+        "serve mode should update memory files inside the same long-lived sidecar process",
+    );
+}
+
+fn assert_caret_height(response: &Value, expected: f64) {
+    let height = response["positions"]
+        .as_array()
+        .and_then(|positions| positions.first())
+        .and_then(|position| position["height"].as_f64())
+        .expect("sidecar should return a numeric caret height");
+
+    assert!(
+        (height - expected).abs() < 0.01,
+        "expected sidecar caret height {height}pt to match text size {expected}pt",
+    );
+}
+
+fn serve_request(id: u64, source: &str, query: Value) -> Value {
+    json!({
+        "id": id,
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": query
+    })
+}
+
+fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
+    let binary = option_env!("CARGO_BIN_EXE_tylina-tinymist")
+        .expect("cargo should build the tylina-tinymist sidecar binary for integration tests");
+    let mut child = Command::new(binary)
+        .arg("--serve")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("sidecar server should start");
+    let mut stdin = child.stdin.take().expect("sidecar stdin should be available");
+    let stdout = child.stdout.take().expect("sidecar stdout should be available");
+    let (line_sender, line_receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        loop {
+            let mut line = String::new();
+            match reader.read_line(&mut line) {
+                Ok(0) => break,
+                Ok(_) => {
+                    if line_sender.send(line).is_err() {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    let mut responses = Vec::new();
+
+    for request in requests {
+        writeln!(stdin, "{request}").expect("request line should be written");
+        stdin.flush().expect("request line should be flushed");
+
+        let line = match line_receiver.recv_timeout(Duration::from_secs(3)) {
+            Ok(line) => line,
+            Err(err) => {
+                let _ = child.kill();
+                panic!("sidecar server did not respond in time: {err}");
+            }
+        };
+        responses.push(serde_json::from_str(&line).expect("response line should be JSON"));
+    }
+
+    drop(stdin);
+    let output = child.wait_with_output().expect("sidecar server should exit");
+    assert!(
+        output.status.success(),
+        "sidecar server failed\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stderr),
+    );
+
+    responses
 }
 
 fn run_sidecar(request: Value) -> Value {

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { SourceRange } from '@tylina/document-intelligence'
-import { createTinymistSidecarProvider } from '@tylina/document-intelligence/node'
+import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
@@ -27,6 +27,7 @@ export interface DocumentIntelligenceService {
   renderedPositionsForSourceOffset(
     request: RenderedPositionsForSourceOffsetRequest
   ): Promise<RenderedPosition[]>
+  dispose?(): void
 }
 
 export interface IpcMainLike {
@@ -39,35 +40,30 @@ export interface IpcMainLike {
 export function createDocumentIntelligenceService(
   sidecar: SidecarProcessOptions
 ): DocumentIntelligenceService {
+  const client = createTinymistSidecarClient(sidecar)
+
   return {
     async compileToSvgPages(request) {
-      const provider = createTinymistSidecarProvider({
-        ...sidecar,
-        workspace: request.workspace
-      })
-
-      return provider.compileToSvgPages()
+      return client.compileToSvgPages({ workspace: request.workspace })
     },
 
     async resolveSourceRangeForHit(request) {
-      const provider = createTinymistSidecarProvider({
-        ...sidecar,
-        workspace: request.workspace
+      return client.resolveSourceRangeForHit({
+        workspace: request.workspace,
+        hit: request.hit
       })
-
-      return provider.resolveSourceRangeForHit(request.hit)
     },
 
     async renderedPositionsForSourceOffset(request) {
-      const provider = createTinymistSidecarProvider({
-        ...sidecar,
-        workspace: request.workspace
-      })
-
-      return provider.renderedPositionsForSourceOffset({
+      return client.renderedPositionsForSourceOffset({
+        workspace: request.workspace,
         filePath: request.filePath,
         offset: request.offset
       })
+    },
+
+    dispose() {
+      client.dispose()
     }
   }
 }
@@ -94,7 +90,7 @@ export function createDefaultSidecarProcessOptions(
 ): SidecarProcessOptions {
   return {
     command: 'cargo',
-    args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+    args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
     cwd: findRepoRoot(startPath)
   }
 }

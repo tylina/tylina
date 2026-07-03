@@ -109,8 +109,8 @@ textarea {
 }
 
 .documentSurface[data-preview-kind='typst'] {
-  padding: 24px 0;
-  background: #fafafa;
+  padding: 0;
+  background: #ffffff;
 }
 
 .page {
@@ -142,10 +142,19 @@ textarea {
 
 .typstPage {
   position: relative;
-  max-width: calc(100vw - 32px);
-  margin: 0 auto 12px;
+  width: 100%;
+  max-width: none;
+  margin: 0;
   line-height: 0;
   background: #ffffff;
+}
+
+.typstPage:not(:last-child)::after {
+  display: block;
+  width: 100%;
+  height: 8px;
+  background: #fafafa;
+  content: '';
 }
 
 .typstPageSvg {
@@ -163,10 +172,21 @@ textarea {
   position: absolute;
   z-index: 2;
   width: 2px;
-  height: 20px;
   background: #2563eb;
-  transform: translateY(-50%);
+  animation: sourceCaretBlink 1s steps(1, end) infinite;
   pointer-events: none;
+}
+
+@keyframes sourceCaretBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
 }
 
 .sourcePane {
@@ -227,9 +247,5 @@ textarea {
   .page {
     width: calc(100vw - 32px);
     padding-top: 64px;
-  }
-
-  .documentSurface[data-preview-kind='typst'] {
-    padding: 16px 0;
   }
 }

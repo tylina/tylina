@@ -16,19 +16,24 @@
 - `crates/tylina-tinymist` 已通过本地 `local/tinymist` crates 编译最小内存 Typst 文档，并用真实 frame/glyph span 调用 `tinymist_query::jump_from_click`。
 - 最小 source mapping 集成测试覆盖: 从第一个重复文本源码 offset 找到页面点，再从页面点反查回同一个重复文本实例，不漂到第二个实例。
 - 最小 source -> rendered 集成测试覆盖: 通过 Tinymist `jump_from_cursor` 从源码 offset 返回 rendered positions，再反查确认没有漂移到重复文本的其它实例。
-- `tylina-tinymist` 已有实验性 JSON CLI，可从 stdin 读取内存 workspace 和 query，输出 rendered positions 或 source range；它是 sidecar 边界验证，不是最终稳定协议。
-- `packages/document-intelligence/src/node/tinymist-sidecar-provider.ts` 已有实验性 Node-only adapter，可调用 Rust CLI 完成 source offset -> rendered positions 和 rendered hit -> source range；它没有从浏览器主入口导出。
-- Rust sidecar、TypeScript Node adapter 和 Desktop main/preload bridge 已支持 `compileToSvgPages`，可从内存 workspace 生成真实 SVG 页面和 page metadata。
-- Desktop main 已有实验性 document intelligence IPC service，preload 已暴露 `window.tylina.documentIntelligence` bridge；React renderer 已用真实 SVG pages 替换 scaffold preview。
+- `tylina-tinymist` 仍保留一次性 JSON CLI 作为边界测试，同时新增 `--serve` JSONL 模式；serve 进程持有 `TinymistSourceSession`，可在内存文件更新后复用同一个 Tinymist universe 和当前成功 snapshot。
+- `packages/document-intelligence/src/node/tinymist-sidecar-provider.ts` 已有实验性 Node-only adapter，可调用一次性 Rust CLI；同时新增 long-lived sidecar client，用 request id 管理 JSONL 响应并复用同一个 sidecar 进程。
+- Rust sidecar、TypeScript Node adapter 和 Desktop main/preload bridge 已支持 `compileToSvgPages`，可从内存 workspace 生成真实 SVG 页面和 page metadata；Desktop main 当前走 long-lived sidecar client。
+- Desktop main 已有实验性 document intelligence IPC service，preload 已暴露 `window.tylina.documentIntelligence` bridge；React renderer 已用真实 SVG pages 替换 scaffold preview，并且源码编辑后通过同一个 sidecar serve 进程重新编译。
 - 已通过 Electron remote debugging 截图验证最小真实 SVG 页面显示为 `previewKind: "typst"`、`compileStatus: "success"`，DOM 中存在真实 SVG。截图: `/tmp/tylina-render.png`。
 - 真实 SVG preview 的普通段落点击已通过 sidecar source mapping 写入 `selectedSourceRange`，验证路径是不读取 SVG 文本: source offset -> rendered page point -> DOM click -> rendered hit -> source range。
 - 普通段落点击后会再次通过 Tinymist `renderedPositionsForSourceOffset` 把 source range 起点映射回 page point，并在真实 SVG preview 上显示 caret overlay。截图: `/tmp/tylina-caret.png`。
+- `renderedPositionsForSourceOffset` 现在返回 provider-backed caret height；renderer 用 baseline + height 画 caret box，caret 会闪烁，且高度随当前位置 Typst text size 缩放。英文 16pt、中文 16pt、后续大字号 30pt 已有 Rust/TS 测试和 Electron/CDP 截图验证。截图: `/tmp/tylina-caret-english.png`、`/tmp/tylina-caret-chinese.png`、`/tmp/tylina-caret-large.png`。
+- TypeScript sidecar adapter 已处理 JS/textarea UTF-16 offset 与 Rust/Tinymist UTF-8 byte offset 的边界转换；中文前后的 source offset 不能再直接透传给 Rust。
 - 标题和 inline math 的 source offset -> rendered positions 已有 Rust 集成测试覆盖，修正了 cursor 位于文本叶子起点时只看前侧 leaf 而无法定位的问题。
 - 标题和 inline math 的真实 SVG preview 点击已通过 Electron remote debugging 验证: 使用 provider-confirmed page-space hit point 点击窗口后，UI 写入 `selectedSourceRange` 并显示 provider-backed caret。截图: `/tmp/tylina-heading-math.png`。
 - SVG preview wrapper 只作为视觉层，不接管 pointer events；点击坐标由页面 article 计算为 page-space coordinate，再交给 Tinymist sidecar，不读取 SVG 文本。
 - Source mode 和 Split mode 左侧源码 textarea 已能消费当前 `selectedSourceRange`，在从 Document 点击切换后把 selection/caret 定位到同一 main-file source offset。截图: `/tmp/tylina-source-sync.png`。
 - 源码修改后如果下一次 Typst 编译失败，renderer 保留上一版成功 SVG preview；保留的旧 preview snapshot 仍带旧 source revision，因此点击旧预览会被 stale guard 拒绝，不会映射到当前坏源码。截图: `/tmp/tylina-compile-failed-retains-preview.png`。
 - 编译失败时 UI 会保留当前模式，底部显示轻量错误提示，并只展示清理后的 Typst 错误摘要，不泄漏 Electron IPC wrapper；切到 Split 后仍可看到上一版成功 SVG。截图: `/tmp/tylina-compile-error-notice.png`。
+- 已通过 Electron remote debugging 验证: 启动后使用同一个 long-lived sidecar serve 进程，Source mode 输入有效 Typst source 后重新编译为两页成功预览，当前小文档从 input event 到 `compileStatus: "success"` 约 52.5ms。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
+- 真实 Typst SVG preview 已去掉外层上/左右边距和居中缩窄；页面贴预览容器左上显示，只有相邻页面之间使用 8px `#fafafa` 分隔条。截图: `/tmp/tylina-persistent-sidecar-layout.png`。
+- 真实 Typst SVG preview 的 page/SVG 宽度按当前 preview pane 的剩余可用宽度铺满；click 坐标按实际 DOM rect 反算回 Typst page-space。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -46,6 +51,8 @@
 - native sidecar。
 - 多文件 workspace。
 - diagnostics 流程。
+- packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
+- CJK 字体发现/字体 fallback 流程；当前验证截图中中文可能显示为 tofu 方框，这不是 caret mapping 完成度。
 
 `apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。
 
@@ -88,7 +95,7 @@
 2. 补复杂结构和粗 range 的 click-to-source/caret/selection 验证。
 3. 补 Source/Split 滚动同步和更完整的源码编辑体验。
 4. 用最小 Document mode 文本编辑纵向切片暴露 caret/input/history/render 缺口。
-5. 继续整理 sidecar/native、多文件 workspace 和 diagnostics 流程。
+5. 继续整理 packaged sidecar/native、多文件 workspace 和 diagnostics 流程。
 
 第 2 和第 4 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
 
@@ -103,6 +110,7 @@
 - 点击旧预览时映射到了当前坏源码。
 - 只有 Source mode 能改，Document mode 仍像静态图片。
 - 没有真实窗口、浏览器截图或等价渲染查看，就宣称 UX 已完成。
+- 只是把 `cargo run` 换成已构建二进制，或缓存一次性子进程结果，就宣称实时/增量编译完成。
 
 ## 当前建议
 

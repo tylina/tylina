@@ -1,4 +1,4 @@
-use tylina_tinymist::{MemoryWorkspace, PageHit, TinymistSourceMapper};
+use tylina_tinymist::{MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
 
@@ -76,6 +76,78 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
 }
 
 #[test]
+fn maps_english_source_offset_to_a_font_sized_caret() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 13pt)\nEnglish caret position.\n";
+    let english_offset = source.find("caret").expect("fixture has English text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, english_offset)
+        .expect("English source offset mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "English text should map to a rendered caret",
+    );
+    assert_caret_height_close_to(positions[0].height, 13.0);
+}
+
+#[test]
+fn maps_chinese_source_offset_to_a_font_sized_caret() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 15pt)\n中文光标位置测试。\n";
+    let chinese_offset = source.find("光标").expect("fixture has Chinese text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, chinese_offset)
+        .expect("Chinese source offset mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "Chinese text should map to a rendered caret",
+    );
+    assert_caret_height_close_to(positions[0].height, 15.0);
+}
+
+#[test]
+fn maps_large_text_source_offset_to_a_larger_caret() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 28pt)\nLarge caret position.\n";
+    let large_offset = source.find("caret").expect("fixture has large text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, large_offset)
+        .expect("large source offset mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "large text should map to a rendered caret",
+    );
+    assert_caret_height_close_to(positions[0].height, 28.0);
+}
+
+#[test]
+fn maps_later_text_after_text_size_change_to_a_font_sized_caret() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\nEnglish caret sample.\n中文光标样例。\n\n#set text(size: 30pt)\nLarge caret sample.\n";
+    let large_offset = source.rfind("caret").expect("fixture has later large text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, large_offset)
+        .expect("later large source offset mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "later text after a text-size change should map to a rendered caret",
+    );
+    assert_caret_height_close_to(positions[0].height, 30.0);
+}
+
+#[test]
 fn maps_heading_text_start_offset_to_rendered_position() {
     let source = "#set page(margin: 20pt)\n= Tylina\n\nBody text.\n";
     let heading_offset = source.find("Tylina").expect("fixture has heading text");
@@ -104,6 +176,13 @@ fn maps_heading_text_start_offset_to_rendered_position() {
     assert!(
         resolved.start.offset <= heading_offset && heading_offset <= resolved.end.offset,
         "resolved heading range should include the heading text start: {resolved:?}",
+    );
+}
+
+fn assert_caret_height_close_to(actual: f64, expected: f64) {
+    assert!(
+        (actual - expected).abs() < 0.01,
+        "expected caret height {actual}pt to match text size {expected}pt",
     );
 }
 
@@ -136,5 +215,68 @@ fn maps_inline_math_text_start_offset_to_rendered_position() {
     assert!(
         resolved.start.offset <= math_offset && math_offset <= resolved.end.offset,
         "resolved inline math range should include the math text start: {resolved:?}",
+    );
+}
+
+#[test]
+fn session_reuses_tinymist_universe_across_source_updates() {
+    let source = "#set page(margin: 20pt)\nBefore text.\n";
+    let updated_source = "#set page(margin: 20pt)\nAfter text.\n";
+    let after_offset = updated_source
+        .find("After")
+        .expect("fixture has updated text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let mut session = TinymistSourceSession::new(workspace).expect("session should start");
+
+    let first_snapshot = session.compile().expect("initial source should compile");
+    assert!(
+        !first_snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, source.find("Before").unwrap())
+            .expect("initial mapping should run")
+            .is_empty()
+    );
+
+    session
+        .update_file(MAIN_FILE, updated_source)
+        .expect("session should accept a memory file update");
+    let updated_snapshot = session.compile().expect("updated source should compile");
+    let positions = updated_snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, after_offset)
+        .expect("updated mapping should run");
+
+    assert!(
+        !positions.is_empty(),
+        "updated source should map through the same Tinymist session",
+    );
+}
+
+#[test]
+fn session_compile_uses_updated_source_after_memory_file_changes() {
+    let source = "#set page(margin: 20pt)\nOne page.\n";
+    let updated_source = "#set page(margin: 20pt)\nFirst page.\n#pagebreak()\nSecond page.\n";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let mut session = TinymistSourceSession::new(workspace).expect("session should start");
+
+    let first_snapshot = session.compile().expect("initial source should compile");
+    assert_eq!(
+        first_snapshot
+            .render_svg_pages()
+            .expect("initial render should succeed")
+            .len(),
+        1
+    );
+
+    session
+        .update_file(MAIN_FILE, updated_source)
+        .expect("session should accept a memory file update");
+    let updated_snapshot = session.compile().expect("updated source should compile");
+
+    assert_eq!(
+        updated_snapshot
+            .render_svg_pages()
+            .expect("updated render should succeed")
+            .len(),
+        2,
+        "updated source should be compiled through the same session, not stale artifact reuse",
     );
 }

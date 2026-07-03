@@ -5,7 +5,10 @@ import {
   createWorkspaceState,
   resolveSourceRangeForHit
 } from '../index'
-import { createTinymistSidecarProvider } from './tinymist-sidecar-provider'
+import {
+  createTinymistSidecarClient,
+  createTinymistSidecarProvider
+} from './tinymist-sidecar-provider'
 
 const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
 const mainFilePath = '/workspace/main.typ'
@@ -35,6 +38,7 @@ describe('Tinymist sidecar provider', () => {
       offset: firstRepeatOffset + 2
     })
     expect(positions.length).toBeGreaterThan(0)
+    expect(positions[0].height).toBeGreaterThan(0)
 
     const hit = createRenderedHit({
       pageIndex: positions[0].pageIndex,
@@ -86,6 +90,130 @@ describe('Tinymist sidecar provider', () => {
     expect(pages[0].pageSize.height).toBeGreaterThan(0)
     expect(pages[0].svg).toContain('<svg')
   }, 60_000)
+
+  test('converts JavaScript offsets after Chinese text before querying the real sidecar', async () => {
+    const source =
+      '#set page(margin: 20pt)\n#set text(size: 16pt)\nEnglish caret sample.\n中文光标样例。\n\n#set text(size: 30pt)\nLarge caret sample.\n'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const provider = createTinymistSidecarProvider({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      cwd: repoRootPath,
+      workspace
+    })
+
+    const positions = await provider.renderedPositionsForSourceOffset({
+      filePath: mainFilePath,
+      offset: source.lastIndexOf('caret')
+    })
+
+    expect(positions.length).toBeGreaterThan(0)
+    expect(positions[0].height).toBeCloseTo(30)
+  }, 60_000)
+
+  test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
+    const source = 'English text.\n中文光标。\n'
+    const javascriptOffset = source.indexOf('光标')
+    const byteOffset = Buffer.byteLength(source.slice(0, javascriptOffset), 'utf8')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const fakeServeScript = `
+      const readline = require('node:readline')
+      const rl = readline.createInterface({ input: process.stdin })
+      rl.on('line', (line) => {
+        const request = JSON.parse(line)
+        process.stdout.write(JSON.stringify({
+          id: request.id,
+          result: {
+            range: {
+              filePath: '${mainFilePath}',
+              start: { path: '${mainFilePath}', line: 1, column: 6, offset: ${byteOffset} },
+              end: { path: '${mainFilePath}', line: 1, column: 12, offset: ${byteOffset + 6} }
+            }
+          }
+        }) + '\\n')
+      })
+    `
+    const client = createTinymistSidecarClient({
+      command: process.execPath,
+      args: ['-e', fakeServeScript]
+    })
+
+    try {
+      await expect(
+        client.resolveSourceRangeForHit({
+          workspace,
+          hit: createRenderedHit({
+            pageIndex: 0,
+            pagePoint: { x: 10, y: 10 },
+            pageSize: { width: 100, height: 100 },
+            pageOffset: { x: 0, y: 0 },
+            renderGeneration: workspace.renderGeneration,
+            sourceRevision: workspace.sourceRevision
+          })
+        })
+      ).resolves.toMatchObject({
+        start: { offset: javascriptOffset, column: 2 },
+        end: { offset: javascriptOffset + '光标'.length, column: 4 }
+      })
+    } finally {
+      client.dispose()
+    }
+  })
+
+  test('reuses one long-lived sidecar process for follow-up workspace updates', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'One page.'
+      }
+    })
+    const updatedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'First page.\n#pagebreak()\nSecond page.'
+      }
+    })
+    const fakeServeScript = `
+      const readline = require('node:readline')
+      let requestCount = 0
+      const rl = readline.createInterface({ input: process.stdin })
+      rl.on('line', (line) => {
+        const request = JSON.parse(line)
+        requestCount += 1
+        const pages = Array.from({ length: requestCount }, (_, pageIndex) => ({
+          pageIndex,
+          pageSize: { width: 10, height: 20 },
+          svg: '<svg></svg>'
+        }))
+        process.stdout.write(JSON.stringify({ id: request.id, result: { pages } }) + '\\n')
+      })
+    `
+    const client = createTinymistSidecarClient({
+      command: process.execPath,
+      args: ['-e', fakeServeScript]
+    })
+
+    try {
+      await expect(client.compileToSvgPages({ workspace })).resolves.toHaveLength(1)
+      await expect(client.compileToSvgPages({ workspace: updatedWorkspace })).resolves.toHaveLength(2)
+    } finally {
+      client.dispose()
+    }
+  })
 
   test('rejects when the sidecar returns invalid JSON', async () => {
     const workspace = createWorkspaceState({

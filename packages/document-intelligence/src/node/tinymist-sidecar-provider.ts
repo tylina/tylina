@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
 
 import type {
   DocumentIntelligenceProvider,
@@ -11,6 +12,7 @@ import type {
 
 export interface RenderedPosition extends PagePoint {
   pageIndex: number
+  height: number
 }
 
 export interface SourceOffsetRequest {
@@ -31,9 +33,29 @@ export interface TinymistSidecarProviderOptions {
   workspace: WorkspaceState
 }
 
+export interface TinymistSidecarClientOptions {
+  command: string
+  args?: string[]
+  cwd?: string
+}
+
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
+}
+
+export interface TinymistSidecarClient {
+  compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
+  resolveSourceRangeForHit(request: {
+    workspace: WorkspaceState
+    hit: RenderedHit
+  }): Promise<SourceRange | null>
+  renderedPositionsForSourceOffset(request: {
+    workspace: WorkspaceState
+    filePath: string
+    offset: number
+  }): Promise<RenderedPosition[]>
+  dispose(): void
 }
 
 type SidecarQuery =
@@ -62,6 +84,10 @@ interface SidecarRequest {
   query: SidecarQuery
 }
 
+interface SidecarServeRequest extends SidecarRequest {
+  id: number
+}
+
 interface RenderedPositionsResponse {
   positions: RenderedPosition[]
 }
@@ -72,6 +98,12 @@ interface SourceRangeResponse {
 
 interface RenderedSvgPagesResponse {
   pages: RenderedSvgPage[]
+}
+
+interface SidecarServeResponse {
+  id: number
+  result?: unknown
+  error?: string
 }
 
 export function createTinymistSidecarProvider(
@@ -103,7 +135,7 @@ export function createTinymistSidecarProvider(
         hit
       })
 
-      return expectSourceRangeResponse(response).range
+      return convertSourceRangeResponse(options.workspace, response).range
     },
 
     async renderedPositionsForSourceOffset(request) {
@@ -114,6 +146,131 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedPositionsResponse(response).positions
+    }
+  }
+}
+
+export function createTinymistSidecarClient(
+  options: TinymistSidecarClientOptions
+): TinymistSidecarClient {
+  let nextRequestId = 1
+  const pending = new Map<
+    number,
+    {
+      resolve: (response: unknown) => void
+      reject: (error: Error) => void
+    }
+  >()
+  let stderr = ''
+  let closed = false
+  const child = spawn(options.command, options.args ?? [], {
+    cwd: options.cwd,
+    stdio: ['pipe', 'pipe', 'pipe']
+  })
+  const stdout = createInterface({ input: child.stdout })
+
+  const rejectAll = (error: Error): void => {
+    for (const { reject } of pending.values()) {
+      reject(error)
+    }
+    pending.clear()
+  }
+
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (chunk: string) => {
+    stderr += chunk
+  })
+  child.on('error', rejectAll)
+  child.on('close', (code: number | null, signal: string | null) => {
+    closed = true
+    stdout.close()
+    if (pending.size > 0) {
+      rejectAll(
+        new Error(
+          `Tinymist sidecar exited with ${formatExitStatus(code, signal)}\n${stderr.trim()}`
+        )
+      )
+    }
+  })
+  stdout.on('line', (line) => {
+    let response: SidecarServeResponse
+    try {
+      response = JSON.parse(line) as SidecarServeResponse
+    } catch (error) {
+      rejectAll(new Error(`Tinymist sidecar returned invalid JSON: ${String(error)}`))
+      return
+    }
+
+    const request = pending.get(response.id)
+    if (!request) {
+      return
+    }
+    pending.delete(response.id)
+
+    if (response.error) {
+      request.reject(new Error(response.error))
+      return
+    }
+
+    request.resolve(response.result)
+  })
+
+  function runQuery(workspace: WorkspaceState, query: SidecarQuery): Promise<unknown> {
+    if (closed || child.stdin.destroyed) {
+      return Promise.reject(new Error('Tinymist sidecar is not running'))
+    }
+
+    const id = nextRequestId++
+    const request: SidecarServeRequest = {
+      id,
+      ...createSidecarRequest(workspace, query)
+    }
+
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject })
+      child.stdin.write(`${JSON.stringify(request)}\n`, (error) => {
+        if (error) {
+          pending.delete(id)
+          reject(error)
+        }
+      })
+    })
+  }
+
+  return {
+    async compileToSvgPages({ workspace }) {
+      const response = await runQuery(workspace, {
+        kind: 'compileToSvgPages'
+      })
+
+      return expectRenderedSvgPagesResponse(response).pages
+    },
+
+    async resolveSourceRangeForHit({ workspace, hit }) {
+      const response = await runQuery(workspace, {
+        kind: 'resolveSourceRangeForHit',
+        hit
+      })
+
+      return convertSourceRangeResponse(workspace, response).range
+    },
+
+    async renderedPositionsForSourceOffset({ workspace, filePath, offset }) {
+      const response = await runQuery(workspace, {
+        kind: 'sourceOffsetToRenderedPositions',
+        filePath,
+        offset
+      })
+
+      return expectRenderedPositionsResponse(response).positions
+    },
+
+    dispose() {
+      closed = true
+      child.stdin.end()
+      child.kill()
+      stdout.close()
+      rejectAll(new Error('Tinymist sidecar disposed'))
     }
   }
 }
@@ -130,7 +287,19 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
         }))
         .sort((left, right) => left.path.localeCompare(right.path))
     },
-    query
+    query: createRustSidecarQuery(workspace, query)
+  }
+}
+
+function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
+  if (query.kind !== 'sourceOffsetToRenderedPositions') {
+    return query
+  }
+
+  const source = sourceContentsForPath(workspace, query.filePath)
+  return {
+    ...query,
+    offset: utf16OffsetToUtf8Offset(source, query.offset)
   }
 }
 
@@ -212,6 +381,102 @@ function expectSourceRangeResponse(response: unknown): SourceRangeResponse {
   }
 
   return response as unknown as SourceRangeResponse
+}
+
+function convertSourceRangeResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): SourceRangeResponse {
+  const { range } = expectSourceRangeResponse(response)
+  if (!range) {
+    return { range }
+  }
+
+  return {
+    range: {
+      filePath: range.filePath,
+      start: convertSourcePositionFromUtf8Offset(workspace, range.start),
+      end: convertSourcePositionFromUtf8Offset(workspace, range.end)
+    }
+  }
+}
+
+function convertSourcePositionFromUtf8Offset(
+  workspace: WorkspaceState,
+  position: SourceRange['start']
+): SourceRange['start'] {
+  const source = sourceContentsForPath(workspace, position.path)
+  const offset = utf8OffsetToUtf16Offset(source, position.offset)
+  const prefix = source.slice(0, offset)
+  const lastLineBreak = prefix.lastIndexOf('\n')
+
+  return {
+    path: position.path,
+    offset,
+    line: countLineBreaks(prefix),
+    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1
+  }
+}
+
+function sourceContentsForPath(workspace: WorkspaceState, filePath: string): string {
+  const file = workspace.files[filePath]
+  if (!file) {
+    throw new Error(`Workspace file is missing: ${filePath}`)
+  }
+
+  return file.contents
+}
+
+function utf16OffsetToUtf8Offset(source: string, utf16Offset: number): number {
+  assertSourceOffset(source, utf16Offset)
+  return Buffer.byteLength(source.slice(0, utf16Offset), 'utf8')
+}
+
+function utf8OffsetToUtf16Offset(source: string, utf8Offset: number): number {
+  if (!Number.isInteger(utf8Offset) || utf8Offset < 0) {
+    throw new Error(`Invalid UTF-8 source offset: ${utf8Offset}`)
+  }
+
+  let currentUtf8Offset = 0
+  let currentUtf16Offset = 0
+  while (currentUtf16Offset < source.length) {
+    if (currentUtf8Offset >= utf8Offset) {
+      return currentUtf16Offset
+    }
+
+    const codePoint = source.codePointAt(currentUtf16Offset)
+    if (codePoint === undefined) {
+      break
+    }
+
+    const charLength = codePoint > 0xffff ? 2 : 1
+    const nextUtf16Offset = currentUtf16Offset + charLength
+    const nextUtf8Offset =
+      currentUtf8Offset + Buffer.byteLength(source.slice(currentUtf16Offset, nextUtf16Offset), 'utf8')
+
+    if (nextUtf8Offset > utf8Offset) {
+      return currentUtf16Offset
+    }
+
+    currentUtf8Offset = nextUtf8Offset
+    currentUtf16Offset = nextUtf16Offset
+  }
+
+  if (currentUtf8Offset === utf8Offset) {
+    return currentUtf16Offset
+  }
+
+  throw new Error(`UTF-8 source offset is outside the file: ${utf8Offset}`)
+}
+
+function assertSourceOffset(source: string, offset: number): void {
+  if (!Number.isInteger(offset) || offset < 0 || offset > source.length) {
+    throw new Error(`Invalid source offset: ${offset}`)
+  }
+}
+
+function countLineBreaks(value: string): number {
+  return value.split('\n').length - 1
 }
 
 function expectRenderedSvgPagesResponse(response: unknown): RenderedSvgPagesResponse {

@@ -19,6 +19,9 @@
 - [ ] 后续功能在 scaffold/test provider 下可以作为 UX/prototype 验证，但不能冒充真实完成。
 - [ ] 完成前运行相关 `pnpm typecheck`、`pnpm build`、测试命令。
 - [ ] 计划和实现发生偏差时，同步更新 `docs/agents`，但不要写未确认的协议细节。
+- [ ] 遇到性能、编译、渲染、source mapping、编辑模型这类架构问题时，先调研参考实现和当前数据生命周期，再写计划和测试；不能先做局部 shortcut。
+- [ ] 编译性能的正确方向是长生命周期 compiler/session、memory file 更新、增量计算和复用当前成功 artifact；一次性 CLI、每次 spawn、直接运行已构建二进制只能算诊断或临时 spike，不能算实时/增量编译完成。
+- [ ] 每个实现方案都要能回答“它是否让最终 Typora-like Typst 编辑器更真实”，否则宁可停下来重查 Tinymist、typst.ts 或旧文档，不要用容易通过测试的替代方案糊过去。
 
 ## 当前第一优先级
 
@@ -39,12 +42,16 @@
 - [x] React renderer 使用 sidecar 返回的真实 SVG pages 替换 scaffold preview。
 - [x] 真实 SVG preview 点击通过 Tinymist sidecar 写入 selected source range。
 - [x] 普通段落点击后通过 Tinymist source offset -> rendered positions 显示 caret overlay。
+- [x] rendered positions 返回 caret height，Document caret 会闪烁，并按当前位置 Typst text size 缩放。
+- [x] TypeScript sidecar adapter 处理 JS/textarea UTF-16 offset 和 Rust/Tinymist UTF-8 byte offset 转换，覆盖中文前后的 offset。
 - [x] 标题点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
 - [x] inline math 点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
 - [x] Document 点击得到 provider source range 后，Source mode textarea 定位到同一 source offset。
 - [x] Document 点击得到 provider source range 后，Split mode 左侧源码定位到同一 source offset。
 - [x] 编译失败时保留上一版成功 SVG，并且旧预览点击不映射到当前坏源码。
 - [x] 编译失败时显示底部轻量错误提示，不自动切模式，不泄漏 Electron IPC wrapper。
+- [x] 把当前一次性 Tinymist JSON CLI/adapter 改成长生命周期 sidecar 或等价 session，支持内存文件更新后复用 compiler/world/cache/artifact。
+- [x] 用真实编辑输入验证 compile/render 重新计算是由源码变更触发，并记录耗时；不能用 `cargo run` 或每次 spawn 的耗时冒充最终体验。
 - [ ] 不把当前 click-to-source/caret 验证冒充 Document mode 普通文本输入完成。
 - [ ] 尽早做一个最小 Document mode 文本编辑纵向切片: 显示 caret、输入普通文本、Enter 创建新行并继续输入、Backspace 删除、undo 恢复。
 - [ ] 这个纵向切片可以先用 scaffold/test provider 验证 UX，但必须清楚记录哪些部分还不是最终 source-backed 完成。
@@ -116,7 +123,7 @@
 - [ ] render result 暴露 page index、page size、page offset。
 - [ ] 记录 renderer session、element path、visual bound 只能辅助 UI，不能替代 source mapping。
 - [x] 真实窗口或 Playwright 截图检查页面外部没有明显边框、阴影、大留白。
-- [ ] 多页之间使用窄浅灰分隔，优先接近 `#fafafa`。
+- [x] 多页之间使用窄浅灰分隔，优先接近 `#fafafa`。
 - [ ] 文档记录本阶段路线和限制，不把旧 Web 原型能力写成当前能力。
 
 ## Phase 3: Tinymist/Typst 风格 provider spike
@@ -149,6 +156,7 @@
 - [x] Document mode 点击普通段落后显示可靠 caret。
 - [x] Document mode 点击数学公式后定位 source 或显示合理 fallback。
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
+- [x] caret 会闪烁，且高度来自 provider 返回的当前位置 text size，不写死 CSS 高度。
 - [ ] provider 返回粗 range 时，UI 显示粗 range，不虚构细 caret。
 - [x] Source mode 能同步定位当前 source range。
 - [x] Split mode 能同步定位当前 source range。
@@ -156,6 +164,7 @@
 - [ ] 模式切换使用低视觉权重的小图标按钮。
 - [x] E2E 或真实渲染测试验证点击后 caret/selection 可见。
 - [x] 真实窗口或 Playwright/CDP 截图检查 selection/caret 不遮挡文本。
+- [ ] 补 CJK 字体发现/字体 fallback，避免中文真实渲染时显示 tofu 方框。
 
 ## Phase 5: Document mode 基础输入
 

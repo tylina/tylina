@@ -15,6 +15,7 @@ export interface RenderedPosition {
   pageIndex: number
   x: number
   y: number
+  height: number
 }
 
 export interface RenderedSvgPage {

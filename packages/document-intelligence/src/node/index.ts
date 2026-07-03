@@ -1,8 +1,11 @@
 export {
+  createTinymistSidecarClient,
   createTinymistSidecarProvider,
   type RenderedSvgPage,
   type RenderedPosition,
   type SourceOffsetRequest,
+  type TinymistSidecarClient,
+  type TinymistSidecarClientOptions,
   type TinymistSidecarProvider,
   type TinymistSidecarProviderOptions
 } from './tinymist-sidecar-provider'
