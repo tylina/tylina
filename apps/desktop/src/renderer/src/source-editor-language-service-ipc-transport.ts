@@ -27,7 +27,11 @@ export interface SourceEditorLanguageServiceInitializeParams {
   capabilities: {
     textDocument: {
       codeAction: Record<string, never>
-      completion: Record<string, never>
+      completion: {
+        completionItem: {
+          insertReplaceSupport: true
+        }
+      }
       definition: {
         dynamicRegistration: false
         linkSupport: true
@@ -129,7 +133,11 @@ export function createSourceEditorLanguageServiceInitializeParams(
     capabilities: {
       textDocument: {
         codeAction: {},
-        completion: {},
+        completion: {
+          completionItem: {
+            insertReplaceSupport: true
+          }
+        },
         definition: {
           dynamicRegistration: false,
           linkSupport: true

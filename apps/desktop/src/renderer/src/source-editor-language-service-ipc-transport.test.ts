@@ -9,6 +9,7 @@ import type {
 import { createSourceEditorLanguageServiceWorkspace } from './source-editor-language-service-bridge'
 import { createSourceEditorLanguageServiceClient } from './source-editor-language-service-client'
 import {
+  createSourceEditorLanguageServiceInitializeParams,
   connectSourceEditorLanguageServiceDiagnostics,
   createSourceEditorLanguageServiceIpcTransport,
   initializeSourceEditorLanguageService
@@ -55,6 +56,32 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares completion insert/replace edit support for Tinymist initialize', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '= Tylina\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        textDocument: {
+          completion: {
+            completionItem: {
+              insertReplaceSupport: true
+            }
+          }
+        }
+      }
+    })
+  })
+
   test('sends standard initialize and initialized before syncing source documents', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({
@@ -91,7 +118,11 @@ describe('source editor language service IPC transport', () => {
         capabilities: {
           textDocument: {
             codeAction: {},
-            completion: {},
+            completion: {
+              completionItem: {
+                insertReplaceSupport: true
+              }
+            },
             definition: {
               dynamicRegistration: false,
               linkSupport: true

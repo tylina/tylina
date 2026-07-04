@@ -5,6 +5,13 @@ export interface MonacoCompletionRange {
   endColumn: number
 }
 
+export type MonacoCompletionSuggestionRange =
+  | MonacoCompletionRange
+  | {
+      insert: MonacoCompletionRange
+      replace: MonacoCompletionRange
+    }
+
 export interface MonacoCompletionItemKinds {
   class: number
   file: number
@@ -33,7 +40,7 @@ export interface MonacoCompletionSuggestion {
   label: string
   kind: number
   insertText: string
-  range: MonacoCompletionRange
+  range: MonacoCompletionSuggestionRange
   detail?: string
   documentation?: MonacoMarkdownString
   sortText?: string
@@ -154,7 +161,7 @@ export function createMonacoCompletionList({
     if (typeof item.label !== 'string') {
       return []
     }
-    const textEdit = createMonacoTextEdit({ textEdit: item.textEdit })
+    const textEdit = createMonacoCompletionTextEdit({ textEdit: item.textEdit })
     const additionalTextEdits = createMonacoTextEdits({
       response: item.additionalTextEdits
     })
@@ -623,6 +630,30 @@ function createMonacoTextEdit({
 
   const range = createMonacoRangeFromLspRange(textEdit.range)
   return range ? createMonacoTextEditFromRange({ range, text: textEdit.newText }) : null
+}
+
+function createMonacoCompletionTextEdit({
+  textEdit
+}: {
+  textEdit: unknown
+}): { range: MonacoCompletionSuggestionRange; text: string } | null {
+  if (!isRecord(textEdit) || typeof textEdit.newText !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(textEdit.range)
+  if (range) {
+    return { range, text: textEdit.newText }
+  }
+
+  const insert = createMonacoRangeFromLspRange(textEdit.insert)
+  const replace = createMonacoRangeFromLspRange(textEdit.replace)
+  return insert && replace
+    ? {
+        range: { insert, replace },
+        text: textEdit.newText
+      }
+    : null
 }
 
 function createMonacoTextEditFromRange({

@@ -128,6 +128,74 @@ describe('Monaco source editor language features', () => {
     })
   })
 
+  test('maps LSP completion insert/replace textEdit ranges to Monaco completion ranges', () => {
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'underbrace',
+              kind: 3,
+              textEdit: {
+                insert: {
+                  start: { line: 4, character: 2 },
+                  end: { line: 4, character: 5 }
+                },
+                replace: {
+                  start: { line: 4, character: 2 },
+                  end: { line: 4, character: 12 }
+                },
+                newText: 'underbrace(${1:sum})'
+              }
+            }
+          ]
+        },
+        range: {
+          startLineNumber: 5,
+          startColumn: 9,
+          endLineNumber: 5,
+          endColumn: 9
+        },
+        completionItemKinds: {
+          class: 12,
+          file: 7,
+          function: 2,
+          keyword: 5,
+          method: 3,
+          module: 9,
+          property: 10,
+          reference: 8,
+          snippet: 6,
+          text: 1,
+          value: 11,
+          variable: 4
+        }
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'underbrace',
+          kind: 2,
+          insertText: 'underbrace(${1:sum})',
+          range: {
+            insert: {
+              startLineNumber: 5,
+              startColumn: 3,
+              endLineNumber: 5,
+              endColumn: 6
+            },
+            replace: {
+              startLineNumber: 5,
+              startColumn: 3,
+              endLineNumber: 5,
+              endColumn: 13
+            }
+          }
+        }
+      ]
+    })
+  })
+
   test('maps LSP snippet completion items only when Monaco snippet rules are provided', () => {
     const range = {
       startLineNumber: 1,
