@@ -122,6 +122,10 @@ interface SidecarRequest {
       path: string
       contents: string
     }>
+    resources: Array<{
+      path: string
+      contentsBase64: string
+    }>
   }
   query: SidecarQuery
 }
@@ -388,6 +392,13 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
         .map((file) => ({
           path: file.path,
           contents: file.contents
+        }))
+        .sort((left, right) => left.path.localeCompare(right.path)),
+      resources: Object.values(workspace.resources)
+        .filter((resource) => typeof resource.contentsBase64 === 'string')
+        .map((resource) => ({
+          path: resource.path,
+          contentsBase64: resource.contentsBase64 as string
         }))
         .sort((left, right) => left.path.localeCompare(right.path))
     },

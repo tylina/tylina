@@ -42,6 +42,7 @@ export interface WorkspaceFile {
 export interface WorkspaceResource {
   path: string
   kind: 'image' | 'data' | 'bibliography' | 'font' | 'other'
+  contentsBase64?: string
 }
 
 export interface WorkspaceState {

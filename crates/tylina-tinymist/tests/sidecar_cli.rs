@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
 const SIDECAR_RESPONSE_TIMEOUT: Duration = Duration::from_secs(10);
+const GREEN_SVG_BASE64: &str = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+";
 
 #[test]
 fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
@@ -251,6 +252,42 @@ fn sidecar_renders_real_svg_pages_with_page_metadata() {
             .expect("page SVG should be a string")
             .contains("<svg"),
         "sidecar should return real SVG markup: {rendered:?}"
+    );
+}
+
+#[test]
+fn sidecar_compiles_workspace_svg_resources_used_by_image() {
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                {
+                    "path": MAIN_FILE,
+                    "contents": "#set page(width: 80pt, height: 80pt, margin: 8pt)\n#image(\"asset.svg\", width: 20pt)\n"
+                }
+            ],
+            "resources": [
+                {
+                    "path": "/workspace/asset.svg",
+                    "contentsBase64": GREEN_SVG_BASE64
+                }
+            ]
+        },
+        "query": {
+            "kind": "compileToSvgPages"
+        }
+    }));
+
+    let page_svg = rendered["pages"]
+        .as_array()
+        .and_then(|pages| pages.first())
+        .and_then(|page| page["svg"].as_str())
+        .expect("sidecar should compile an SVG resource into a rendered page");
+
+    assert!(
+        page_svg.contains("image") || page_svg.contains("data:image/svg"),
+        "rendered page should contain the embedded SVG image resource: {rendered:?}",
     );
 }
 

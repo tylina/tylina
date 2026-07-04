@@ -4,6 +4,7 @@ use std::{
     io::{self, BufRead, Read, Write},
 };
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
@@ -32,12 +33,21 @@ struct WorkspaceInput {
     root_path: String,
     main_file_path: String,
     files: Vec<WorkspaceFileInput>,
+    #[serde(default)]
+    resources: Vec<WorkspaceResourceInput>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 struct WorkspaceFileInput {
     path: String,
     contents: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WorkspaceResourceInput {
+    path: String,
+    contents_base64: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -144,7 +154,7 @@ fn run_server() -> Result<(), Box<dyn Error>> {
 }
 
 fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
-    let workspace = create_memory_workspace(request.workspace);
+    let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query)
 }
@@ -205,13 +215,25 @@ fn run_query(
     }
 }
 
-fn create_memory_workspace(workspace: WorkspaceInput) -> MemoryWorkspace {
+fn create_memory_workspace(workspace: WorkspaceInput) -> Result<MemoryWorkspace, Box<dyn Error>> {
     let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
     for file in workspace.files {
         memory_workspace = memory_workspace.with_file(file.path, file.contents);
     }
+    for resource in workspace.resources {
+        memory_workspace = memory_workspace.with_resource_bytes(
+            resource.path,
+            decode_resource_bytes(&resource.contents_base64)?,
+        );
+    }
 
-    memory_workspace
+    Ok(memory_workspace)
+}
+
+fn decode_resource_bytes(contents_base64: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    STANDARD
+        .decode(contents_base64)
+        .map_err(|err| format!("failed to decode workspace resource as base64: {err}").into())
 }
 
 #[derive(Default)]
@@ -219,6 +241,7 @@ struct ServeSession {
     root_path: Option<String>,
     main_file_path: Option<String>,
     files: BTreeMap<String, String>,
+    resources: BTreeMap<String, String>,
     session: Option<TinymistSourceSession>,
     snapshot: Option<CompiledMappingSnapshot>,
     dirty: bool,
@@ -248,9 +271,14 @@ impl ServeSession {
                 .iter()
                 .map(|file| (file.path.clone(), file.contents.clone()))
                 .collect();
+            self.resources = workspace
+                .resources
+                .iter()
+                .map(|resource| (resource.path.clone(), resource.contents_base64.clone()))
+                .collect();
             self.session = Some(TinymistSourceSession::new(create_memory_workspace(
                 workspace,
-            ))?);
+            )?)?);
             self.snapshot = None;
             self.dirty = true;
             return Ok(());
@@ -260,6 +288,11 @@ impl ServeSession {
             .files
             .into_iter()
             .map(|file| (file.path, file.contents))
+            .collect::<BTreeMap<_, _>>();
+        let next_resources = workspace
+            .resources
+            .into_iter()
+            .map(|resource| (resource.path, resource.contents_base64))
             .collect::<BTreeMap<_, _>>();
         let session = self.session.as_mut().expect("session should exist");
         let removed_paths = self
@@ -276,10 +309,33 @@ impl ServeSession {
             self.dirty = true;
         }
 
+        let removed_resource_paths = self
+            .resources
+            .keys()
+            .filter(|path| !next_resources.contains_key(*path))
+            .cloned()
+            .collect::<Vec<_>>();
+
+        for path in removed_resource_paths {
+            session.remove_file(&path)?;
+            self.resources.remove(&path);
+            self.snapshot = None;
+            self.dirty = true;
+        }
+
         for (path, contents) in next_files {
             if self.files.get(&path) != Some(&contents) {
                 session.update_file(&path, contents.clone())?;
                 self.files.insert(path, contents);
+                self.snapshot = None;
+                self.dirty = true;
+            }
+        }
+
+        for (path, contents_base64) in next_resources {
+            if self.resources.get(&path) != Some(&contents_base64) {
+                session.update_resource_bytes(&path, decode_resource_bytes(&contents_base64)?)?;
+                self.resources.insert(path, contents_base64);
                 self.snapshot = None;
                 self.dirty = true;
             }

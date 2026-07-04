@@ -22,6 +22,7 @@ use tinymist_world::{
 };
 use typst::{
     World,
+    foundations::Bytes,
     layout::{Abs, Frame, FrameItem, Point, Size},
     syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
     visualize::Geometry,
@@ -33,6 +34,7 @@ pub struct MemoryWorkspace {
     root_path: PathBuf,
     main_file: PathBuf,
     files: Vec<MemoryFile>,
+    resources: Vec<MemoryResource>,
 }
 
 #[derive(Debug, Clone)]
@@ -41,12 +43,19 @@ struct MemoryFile {
     source: String,
 }
 
+#[derive(Debug, Clone)]
+struct MemoryResource {
+    path: PathBuf,
+    bytes: Vec<u8>,
+}
+
 impl MemoryWorkspace {
     pub fn new(root_path: impl Into<PathBuf>, main_file: impl Into<PathBuf>) -> Self {
         Self {
             root_path: root_path.into(),
             main_file: main_file.into(),
             files: Vec::new(),
+            resources: Vec::new(),
         }
     }
 
@@ -54,6 +63,14 @@ impl MemoryWorkspace {
         self.files.push(MemoryFile {
             path: path.into(),
             source: source.into(),
+        });
+        self
+    }
+
+    pub fn with_resource_bytes(mut self, path: impl Into<PathBuf>, bytes: Vec<u8>) -> Self {
+        self.resources.push(MemoryResource {
+            path: path.into(),
+            bytes,
         });
         self
     }
@@ -175,6 +192,9 @@ impl TinymistSourceSession {
         for file in workspace.files {
             builder = builder.file(file.path, file.source);
         }
+        for resource in workspace.resources {
+            builder = builder.bytes(resource.path, Bytes::new(resource.bytes));
+        }
 
         let mock_workspace = builder.build();
         let universe = mock_workspace
@@ -205,6 +225,17 @@ impl TinymistSourceSession {
         self.workspace
             .remove(path)
             .map_err(|err| SourceMappingError::new(format!("failed to remove source: {err}")))?
+            .apply_to_universe(&mut self.universe);
+        Ok(())
+    }
+
+    pub fn update_resource_bytes(
+        &mut self,
+        path: impl AsRef<Path>,
+        bytes: Vec<u8>,
+    ) -> Result<(), SourceMappingError> {
+        self.workspace
+            .write_bytes(path, Bytes::new(bytes))
             .apply_to_universe(&mut self.universe);
         Ok(())
     }

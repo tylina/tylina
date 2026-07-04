@@ -12,6 +12,8 @@ import {
 
 const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
 const mainFilePath = '/workspace/main.typ'
+const greenSvgBase64 =
+  'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+'
 
 describe('Tinymist sidecar provider', () => {
   test('maps a rendered hit back to the first repeated source word through the real sidecar', async () => {
@@ -164,6 +166,38 @@ describe('Tinymist sidecar provider', () => {
       expect(range.end.path).toBe(depFilePath)
       expect(range.start.offset).toBeLessThanOrEqual(importedOffset)
       expect(range.end.offset).toBeGreaterThanOrEqual(importedOffset)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('passes SVG workspace resources to the real sidecar client', async () => {
+    const assetPath = '/workspace/asset.svg'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]:
+          '#set page(width: 80pt, height: 80pt, margin: 8pt)\n#image("asset.svg", width: 20pt)\n'
+      },
+      resources: {
+        [assetPath]: {
+          path: assetPath,
+          kind: 'image',
+          contentsBase64: greenSvgBase64
+        }
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThan(0)
+      expect(pages[0].svg).toContain('image')
     } finally {
       client.dispose()
     }
