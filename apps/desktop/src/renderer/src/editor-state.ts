@@ -48,6 +48,7 @@ export interface PreviewState {
 export interface EditorState {
   mode: Mode
   source: string
+  activeSourceFilePath: string
   workspace: WorkspaceState
   history: HistoryState
   pendingSourcePatch: PendingSourcePatch | null
@@ -133,6 +134,12 @@ export interface SourceSelection {
   end: number
 }
 
+export interface SourcePaneState {
+  filePath: string
+  source: string
+  sourceSelection: SourceSelection | null
+}
+
 export function createInitialEditorState(source = initialSource): EditorState {
   const workspace = createWorkspaceState({
     rootPath: '/untitled',
@@ -147,6 +154,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
   return {
     mode: 'document',
     source,
+    activeSourceFilePath: workspace.mainFilePath,
     workspace: rendered.workspace,
     history: createHistoryState(),
     pendingSourcePatch: null,
@@ -172,6 +180,52 @@ export function updateEditorSource(state: EditorState, source: string): EditorSt
     source,
     selectedSourceRange: null
   })
+}
+
+export function updateEditorSourceFile(
+  state: EditorState,
+  filePath: string,
+  source: string
+): EditorState {
+  if (filePath === state.workspace.mainFilePath) {
+    return {
+      ...updateEditorSource(state, source),
+      activeSourceFilePath: filePath
+    }
+  }
+
+  const currentSource = state.workspace.files[filePath]?.contents
+  if (currentSource === undefined || currentSource === source) {
+    return state
+  }
+
+  if (state.pendingSourcePatch) {
+    return state
+  }
+
+  const { workspace, history } = applySourcePatchTransaction({
+    workspace: state.workspace,
+    history: state.history,
+    patch: {
+      path: filePath,
+      before: currentSource,
+      after: source
+    },
+    viewState: {
+      mode: state.mode,
+      selectedSourceRange: null
+    }
+  })
+
+  return {
+    ...applyEditorSourceResult(state, {
+      source: workspace.files[workspace.mainFilePath]?.contents ?? state.source,
+      workspace,
+      history,
+      selectedSourceRange: null
+    }),
+    activeSourceFilePath: filePath
+  }
 }
 
 export function applyDocumentTextInput(state: EditorState, text: string): EditorState {
@@ -806,6 +860,32 @@ export function createSelectedWorkspaceSourceText({
   return source.slice(selection.start, selection.end)
 }
 
+export function createSourcePaneState(state: EditorState): SourcePaneState {
+  const selectedFilePath = state.selectedSourceRange?.filePath
+  const filePath =
+    selectedFilePath && state.workspace.files[selectedFilePath]
+      ? selectedFilePath
+      : state.workspace.files[state.activeSourceFilePath]
+        ? state.activeSourceFilePath
+        : state.workspace.mainFilePath
+  const source =
+    filePath === state.workspace.mainFilePath
+      ? state.source
+      : state.workspace.files[filePath]?.contents ?? ''
+  const selectedSourceRange =
+    state.selectedSourceRange?.filePath === filePath ? state.selectedSourceRange : null
+
+  return {
+    filePath,
+    source,
+    sourceSelection: createSourceSelectionForRange({
+      source,
+      mainFilePath: filePath,
+      selectedSourceRange
+    })
+  }
+}
+
 export function createSourceRangeForSelection({
   source,
   mainFilePath,
@@ -862,6 +942,10 @@ export function applySelectedSourceRange(
 
   return {
     ...state,
+    activeSourceFilePath:
+      selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
+        ? selectedSourceRange.filePath
+        : state.activeSourceFilePath,
     selectedSourceRange,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []

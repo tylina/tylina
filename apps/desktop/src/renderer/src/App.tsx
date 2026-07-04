@@ -42,6 +42,7 @@ import {
   createRenderedHitForPagePoint,
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
+  createSourcePaneState,
   createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -49,7 +50,7 @@ import {
   markEditorCompileFailed,
   markEditorCompiling,
   setEditorMode,
-  updateEditorSource,
+  updateEditorSourceFile,
   type EditorState,
   type Mode,
   type SourceSelection
@@ -97,6 +98,7 @@ export function App(): JSX.Element {
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const sourcePaneState = createSourcePaneState(editorState)
   const canCopyDocument = editorState.mode === 'document' && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
@@ -336,22 +338,30 @@ export function App(): JSX.Element {
 
       {editorState.mode === 'source' ? (
         <SourcePane
-          source={editorState.source}
-          sourceSelection={sourceSelection}
+          source={sourcePaneState.source}
+          sourceSelection={sourcePaneState.sourceSelection}
           onChange={(source) =>
-            setEditorState((currentState) => updateEditorSource(currentState, source))
+            setEditorState((currentState) =>
+              updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
+            )
           }
-          onSelectSourceRange={handleSourceSelection}
+          onSelectSourceRange={(selection) =>
+            handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
+          }
         />
       ) : editorState.mode === 'split' ? (
         <div className="splitSurface">
           <SourcePane
-            source={editorState.source}
-            sourceSelection={sourceSelection}
+            source={sourcePaneState.source}
+            sourceSelection={sourcePaneState.sourceSelection}
             onChange={(source) =>
-              setEditorState((currentState) => updateEditorSource(currentState, source))
+              setEditorState((currentState) =>
+                updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
+              )
             }
-            onSelectSourceRange={handleSourceSelection}
+            onSelectSourceRange={(selection) =>
+              handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
+            }
           />
           <PreviewPane
             lines={editorState.preview.lines}
@@ -598,13 +608,17 @@ export function App(): JSX.Element {
     setEditorState((currentState) => applyDocumentCompositionCommit(currentState, event.data))
   }
 
-  function handleSourceSelection(selection: SourceSelection): void {
+  function handleSourceSelection(
+    filePath: string,
+    source: string,
+    selection: SourceSelection
+  ): void {
     setEditorState((currentState) =>
       applySelectedSourceRange(
         currentState,
         createSourceRangeForSelection({
-          source: currentState.source,
-          mainFilePath: currentState.workspace.mainFilePath,
+          source,
+          mainFilePath: filePath,
           selection
         })
       )
