@@ -234,9 +234,12 @@
 - [ ] 接入 Tinymist/Typst source context 作为内置 marker 判定基础: 当前 offset 的 Markup/Math/Code mode、identifier 边界、label/reference context 和 on-enter 语义不能靠前端正则硬猜。
 - [ ] 建立 preview anchor / 占位 span 机制: 空标题、空列表、空枚举、空术语项、连续空段落和空样式 run 都能通过真实 Typst 编译得到稳定 caret position/height，不靠相邻行长期猜坐标。
 - [ ] Preview anchor 只能存在于 preview draft 或 mapping query；不得写入 canonical source、undo history 或 Source/Split 用户源码；anchor span 不能被当作用户 source range。
+- [ ] `=`, `-`, `+` 空结构必须通过 preview-only 占位符号/anchor 产生真实文本 span 或等价 bounds，让 provider 返回准确 caret；旧的 marker/相邻行 fallback 只能算第一版过渡，不能作为最终完成。
+- [ ] 建立 DocumentTarget 导航模型: 点击或方向键落在可编辑文本时显示 text caret；落在非文本但可见的对象/块/图形/公式块/figure/table/CeTZ/Fletcher 等 visible part 时显示 structure selection；普通 Document caret 移动只在 visible editable/selection targets 之间移动，默认跳过 invisible source。
 - [ ] Backspace/Delete/方向键覆盖空结构: 空标题退化普通段落，空列表/枚举退化普通段落，空术语项在 term/description slot 间有可见退化路径，连续空段落可达且 caret 不消失。
-- [ ] 输入 `== Title` 可形成二级标题或对应 Typst 标题结构。
-- [ ] 列表输入可用，例如 `- item`。
+- [x] 第一版 `=`, `-`, `+` Document structure intent: collapsed caret 在行首/空编辑位输入 marker 时自动生成可编译的 `= `、`- `、`+ ` source patch，caret 落在正文 slot；在已有 heading 正文 slot 继续输入 `=` 会升级为 `== `。这只是 source intent，空结构准确 caret 仍必须接 preview anchor。
+- [ ] 输入 `== Title` 可形成二级标题或对应 Typst 标题结构，并通过真实 preview anchor 显示空标题 caret。
+- [ ] 列表输入可用，例如 `- item`，并通过真实 preview anchor 显示空列表/枚举 caret。
 - [ ] 术语列表输入可用，例如 `/ Term: description`；空 term/description 中间态必须有可见 caret，不污染 committed source。
 - [ ] 加粗 `*strong*` 和斜体 `_emphasis_` 作为 Document text style run 直接编辑，不默认打开 lens；选区切换、继续编辑已有样式、Backspace/Delete、左右/上下移动都要有自然行为。
 - [ ] `_` / `-` 在 `snake_case`、`foo_bar`、`kebab-case`、`_name` 等 identifier/word 上下文中按普通字符处理，不误触发 emph 或 list。

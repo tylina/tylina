@@ -313,10 +313,14 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
     return state
   }
 
-  return applyDocumentSourceReplacement(state, text, createEditableDocumentSelection(state), {
-    historyGroup: isOrdinaryDocumentTextInput(text)
-      ? DOCUMENT_TEXT_INPUT_HISTORY_GROUP
-      : undefined
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return state
+  }
+
+  const intent = createDocumentTextInputIntent(state.source, selection, text)
+  return applyDocumentSourceReplacement(state, intent.replacement, intent.selection, {
+    historyGroup: intent.historyGroup
   })
 }
 
@@ -2567,6 +2571,131 @@ function sourceOffsetAtColumn(
     offset = nextOffset
   }
 
+  return offset
+}
+
+interface DocumentTextInputIntent {
+  replacement: string
+  selection: SourceSelection
+  historyGroup?: string
+}
+
+function createDocumentTextInputIntent(
+  source: string,
+  selection: SourceSelection,
+  text: string
+): DocumentTextInputIntent {
+  const structureMarkerIntent = createDocumentStructureMarkerInputIntent(
+    source,
+    selection,
+    text
+  )
+  if (structureMarkerIntent) {
+    return structureMarkerIntent
+  }
+
+  return {
+    replacement: text,
+    selection,
+    historyGroup: isOrdinaryDocumentTextInput(text)
+      ? DOCUMENT_TEXT_INPUT_HISTORY_GROUP
+      : undefined
+  }
+}
+
+function createDocumentStructureMarkerInputIntent(
+  source: string,
+  selection: SourceSelection,
+  text: string
+): DocumentTextInputIntent | null {
+  if (selection.start !== selection.end || !isDocumentStructureMarkerInput(text)) {
+    return null
+  }
+
+  const lineStart = lineStartOffset(source, selection.start)
+  const lineEnd = lineEndOffset(source, selection.start)
+  if (text === '=') {
+    const headingUpgrade = createHeadingLevelUpgradeInputIntent({
+      source,
+      selection,
+      lineStart,
+      lineEnd
+    })
+    if (headingUpgrade) {
+      return headingUpgrade
+    }
+  }
+
+  if (!isDocumentLinePrefixEditableAsStructure(source, lineStart, selection.start)) {
+    return null
+  }
+
+  return {
+    replacement: `${text} `,
+    selection
+  }
+}
+
+function createHeadingLevelUpgradeInputIntent({
+  source,
+  selection,
+  lineStart,
+  lineEnd
+}: {
+  source: string
+  selection: SourceSelection
+  lineStart: number
+  lineEnd: number
+}): DocumentTextInputIntent | null {
+  const line = source.slice(lineStart, lineEnd)
+  const markerLength = headingMarkerLength(line)
+  if (markerLength === 0) {
+    return null
+  }
+
+  const textStart = firstNonWhitespaceOffset(source, lineStart + markerLength, lineEnd)
+  if (selection.start !== textStart) {
+    return null
+  }
+
+  return {
+    replacement: `${'='.repeat(markerLength + 1)} `,
+    selection: {
+      start: lineStart,
+      end: textStart
+    }
+  }
+}
+
+function isDocumentStructureMarkerInput(text: string): boolean {
+  return text === '=' || text === '-' || text === '+'
+}
+
+function isDocumentLinePrefixEditableAsStructure(
+  source: string,
+  lineStart: number,
+  offset: number
+): boolean {
+  return /^[ \t]*$/u.test(source.slice(lineStart, offset))
+}
+
+function headingMarkerLength(line: string): number {
+  let length = 0
+  while (line[length] === '=') {
+    length += 1
+  }
+  return length
+}
+
+function firstNonWhitespaceOffset(source: string, start: number, end: number): number {
+  let offset = start
+  while (offset < end) {
+    const next = Array.from(source.slice(offset, end)).at(0)
+    if (!next || !/[ \t]/u.test(next)) {
+      break
+    }
+    offset += next.length
+  }
   return offset
 }
 

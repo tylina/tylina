@@ -105,6 +105,8 @@ Document target 是点击、方向键移动或 provider hit-test 后得到的交
 - text inside styled container target: 当前位置是 table cell、figure caption、theorem、showybox、slide body 等容器里的普通文本，并且 provider 能定位到真实文本 source range 时，优先显示 text caret；只有双击、selection ladder 或非 Option 的扩选快捷键才扩大到 cell/caption/body/container。
 - fallback target: provider 只能证明粗 range 或无法稳定定位时，显示粗 selection 或轻 fallback，不画假 caret。
 
+换句话说，Document mode 的默认视觉反馈必须非常简单: 可编辑文本是 caret，非文本但可见的内容是 selection。可见 shape、image、display math、figure/table 外壳、CeTZ/Fletcher 图形、raw block 渲染出的 diagram 这类对象不能画一个猜出来的文本光标；它们先成为 source-backed structure selection，再由 Enter、双击、selection ladder、source lens 或 Split/Source 进入具体编辑面。
+
 方向键和鼠标点击都应走同一套 target 解析。比如右箭头从普通文本走到 inline math 时，先选中整个 math；再按右箭头可以离开该对象到后面的文本 caret。这样数学、图形和包输出像富文本里的原子对象一样可导航，而不是被虚构成普通 glyph caret。
 
 ### Active edit range
@@ -332,7 +334,7 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 
 - `=`、`==`、`===` 等 marker 应自动维护后续空格。
 - caret 位于标题正文开始处。
-- 空标题通过 preview anchor 显示标题大小 caret。
+- 空标题必须通过 preview anchor / 占位符号产生真实文本 span 或等价 bounds，再由 provider 返回标题大小 caret。旧的 marker/相邻行 fallback 只能是过渡，不能作为完成标准。
 - 用户继续输入后，anchor 消失，真实标题文本接管 mapping。
 - 左右/上下移动进入空标题时，caret 使用标题 anchor 高度；不是普通正文高度。
 - Backspace/Delete 能在 marker、空格和正文之间给出可理解的结构退化行为。
@@ -345,7 +347,7 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 
 - 自动补出 `- ` / `+ `。
 - caret 位于列表正文开始处。
-- 空列表项通过 preview anchor 显示在列表文本列。
+- 空列表项必须通过 preview anchor / 占位符号产生真实文本 span 或等价 bounds，再由 provider 返回列表正文列 caret。旧的 marker/相邻行 fallback 只能是过渡，不能作为完成标准。
 - Enter 在列表项内应优先创建下一条同类列表项；退出列表的行为后续单独定义，但不能让 caret 消失。
 - Backspace 在空列表项开头应退化为普通段落编辑位。
 - 左右/上下移动进入空列表项时，caret 使用列表正文列 anchor，不落在 bullet/number marker 上，除非用户显式选择 marker/source range。

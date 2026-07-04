@@ -1033,6 +1033,91 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('turns line-start heading, list, and enum markers into editable structures with a text-slot caret', () => {
+    const source = 'Alpha\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const betaLineStart = source.indexOf('Beta')
+
+    const heading = applyDocumentTextInput(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, betaLineStart)),
+      '='
+    )
+    const list = applyDocumentTextInput(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, betaLineStart)),
+      '-'
+    )
+    const enumeration = applyDocumentTextInput(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, betaLineStart)),
+      '+'
+    )
+
+    expect(heading.source).toBe('Alpha\n= Beta\n')
+    expect(heading.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(heading, betaLineStart + '= '.length)
+    )
+    expect(list.source).toBe('Alpha\n- Beta\n')
+    expect(list.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(list, betaLineStart + '- '.length)
+    )
+    expect(enumeration.source).toBe('Alpha\n+ Beta\n')
+    expect(enumeration.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(enumeration, betaLineStart + '+ '.length)
+    )
+    expect(heading.history.undoStack).toHaveLength(0)
+    expect(heading.pendingSourcePatch?.selectedSourceRange).toEqual(
+      heading.selectedSourceRange
+    )
+  })
+
+  test('upgrades an existing empty heading marker when typing another heading marker at its text slot', () => {
+    const source = '= Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Title</text></svg>'
+      }
+    ])
+    const titleOffset = source.indexOf('Title')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, titleOffset)
+    )
+
+    const nextState = applyDocumentTextInput(selected, '=')
+
+    expect(nextState.source).toBe('== Title\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, '== '.length)
+    )
+  })
+
+  test('treats heading, list, and enum markers as ordinary text away from a line-start caret', () => {
+    const source = 'AlphaBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>AlphaBeta</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('Beta')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    expect(applyDocumentTextInput(selected, '=').source).toBe('Alpha=Beta\n')
+    expect(applyDocumentTextInput(selected, '-').source).toBe('Alpha-Beta\n')
+    expect(applyDocumentTextInput(selected, '+').source).toBe('Alpha+Beta\n')
+  })
+
   test('moves the document caret left and right through English and Chinese source offsets', () => {
     const source = 'Hello 中文 English.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
