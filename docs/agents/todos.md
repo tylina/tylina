@@ -23,6 +23,7 @@
 - [ ] 初始加载、provider 启动、打开项目、加载资源/字体/包和首次真实编译期间，必须显示明确 loading/progress/skeleton；不能用假文档、假正文或 scaffold preview 冒充可编辑预览。
 - [ ] 完成前运行相关 `pnpm typecheck`、`pnpm build`、测试命令。
 - [ ] 计划和实现发生偏差时，同步更新 `docs/agents`，但不要写未确认的协议细节。
+- [ ] checkbox 只能表示对应验收项本身完成；如果只是一个后端 fixture、一个 package literal、一次 CDP 纵向切片或一条截图证据，应写成“已验证证据”，不能把复杂 UX、Level 3 包体验或完整 lens 机制勾成完成。
 - [ ] 遇到性能、编译、渲染、source mapping、编辑模型这类架构问题时，先调研参考实现和当前数据生命周期，再写计划和测试；不能先做局部 shortcut。
 - [ ] 编译性能的正确方向是长生命周期 compiler/session、memory file 更新、增量计算和复用当前成功 artifact；一次性 CLI、每次 spawn、直接运行已构建二进制只能算诊断或临时 spike，不能算实时/增量编译完成。
 - [ ] 每个实现方案都要能回答“它是否让最终 Typora-like Typst 编辑器更真实”，否则宁可停下来重查 Tinymist、typst.ts 或旧文档，不要用容易通过测试的替代方案糊过去。
@@ -374,31 +375,22 @@
 
 ## Phase 8: 第三方包通用体验
 
-- [ ] 定义包输出 Level 0-3 的验收标准。
-- [x] CeTZ 小样例能编译。
-- [x] CeTZ 小样例能点击并显示范围。
-- [x] CeTZ 小样例能打开 source lens: 真实 Electron/CDP 中点击 `@preview/cetz:0.4.2` canvas/content 输出后先落 provider-backed caret，再用 selection ladder 扩到 `中文 CeTZ English label`，能显示 selection box 并打开 source lens。截图: `/tmp/tylina-cetz-source-lens-ui-zh-en.png`。
-- [x] cetz-plot 小样例能编译、定位 legend label 并显示范围；provider、JSON sidecar CLI 和 TypeScript long-lived client 已覆盖 source mapping，真实 Electron/CDP 已验证中英 legend label 从 rendered package 输出打开 source lens、实时预览 `中文 Plot Edited English curve`，并在提交后回写 source。截图: `/tmp/tylina-cetz-plot-source-lens-edit-zh-en.png`、`/tmp/tylina-cetz-plot-source-lens-committed-source-zh-en.png`。
-- [x] Lilaq 小样例能编译、定位 legend label 并显示范围；provider、JSON sidecar CLI 和 TypeScript long-lived client 已覆盖 source mapping，真实 Electron/CDP 已验证中英 legend label 从 rendered package 输出打开 source lens、实时预览 `中文 Lilaq Edited English series`，并在提交后回写 source。截图: `/tmp/tylina-lilaq-source-lens-edit-zh-en.png`、`/tmp/tylina-lilaq-source-lens-committed-source-zh-en.png`。
-- [x] Fletcher 小样例能编译。
-- [x] Fletcher 小样例能点击并显示范围。
-- [x] Fletcher 小样例能打开 source lens: 真实 Electron/CDP 中点击 `@preview/fletcher:0.5.8` diagram node 输出后先落 provider-backed caret，再用 selection ladder 扩到 `中文 Fletcher English node`，能显示 selection box 并打开 source lens。截图: `/tmp/tylina-fletcher-source-lens-ui-zh-en.png`。
-- [x] theorem/theorion 样例能选择 theorem body 或 theorem block；provider、JSON sidecar CLI 和 TypeScript long-lived client 已覆盖 theorem body source mapping 与 body -> theorem call/block selection ladder，真实 Electron/CDP 已验证中英 theorem body 从 rendered package 输出打开 source lens、实时预览 `中文 theorem body with Edited English text.`，并在提交后回写 source。截图: `/tmp/tylina-theorion-source-lens-edit-zh-en.png`、`/tmp/tylina-theorion-source-lens-committed-source-zh-en.png`。
-- [x] Touying 小样例能编译并定位 slide 内容；provider、JSON sidecar CLI 和 TypeScript long-lived client 可区分不同 slide 的 pageIndex，first slide body selection boxes 会过滤到目标 slide page，真实 Electron/CDP 已验证中英 slide body source lens 实时预览和提交回写。截图: `/tmp/tylina-touying-source-lens-edit-zh-en.png`、`/tmp/tylina-touying-source-lens-committed-source-zh-en.png`。
+- [ ] 重新定义包输出 Level 0-3 的验收标准: Level 0/1/2/3 分别需要哪些 provider 测试、sidecar/TS 测试、真实窗口截图、source lens commit/undo 和 Source/Split fallback 证据，必须写清楚；一个 label/body fixture 不能代表整个包完成。
+- [x] 已有 package 后端证据: showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying 的最小中英混合 fixture 可以真实编译，并覆盖部分 rendered position、selection boxes、reverse hit、selection ladder 或 pageIndex 隔离。
+- [x] 已有 package source lens 纵向切片证据: CeTZ/Fletcher label 可打开 source lens；cetz-plot/Lilaq legend label、Theorion theorem body、Touying first slide body 已验证 source lens live preview 和提交回写。它们只是当前机制可行性证据，不代表 Level 3 包体验完成。
+- [ ] 重新研究 CeTZ 的完整体验: canvas/content 普通文本是否可直接编辑、draw call/shape/coordinate/label 如何作为 selection ladder 层级、何时进入 lens/Source/Split、多行 lens 是否遮挡画布、commit/undo/错误恢复如何验收。
+- [ ] 重新研究 cetz-plot 的完整体验: legend label、axis label、plot.add 参数、style/color/mark/数据点分别如何定位、选择、lens 编辑和 fallback；当前 legend label 切片不能代表 plot 参数专用 UX 完成。
+- [ ] 重新研究 Lilaq 的完整体验: diagram/plot title、axis label、legend label、series 参数和图形装饰如何区分可编辑文本、结构参数和 fallback。
+- [ ] 重新研究 Fletcher 的完整体验: node label、edge label、node/edge 参数、diagram 参数和较大 diagram 的 Source/Split fallback；当前 node label source lens 只能算证据。
+- [ ] 重新研究 theorem/theorion/showybox 的完整体验: body 内普通文本优先直接 text caret，title/参数/body/container 通过 selection ladder 区分，复杂 block 进入 lens 或 Source/Split。
+- [ ] 重新研究 Touying 的完整体验: slide body、title slide、theme config、subslide、pause、only、uncover、slide navigator 和 page/slide 定位如何进入统一 Document target / active edit range / editing surface。
 - [ ] Touying 小样例能切换当前 slide/page。
 - [ ] Touying slide navigator 是按需 UI，不破坏默认 Document mode 清爽界面。
-- [x] Touying slide 内容点击后能定位源码并打开合理 source lens；当前只验证 first slide body，不代表 slide navigator、subslide 或复杂 theme/title 配置完成。
+- [ ] Touying slide 内容点击后能定位源码并打开合理 source lens 或 Source/Split；当前只有 first slide body 的 source lens 纵向切片证据，不代表 slide navigator、subslide 或复杂 theme/title 配置完成。
 - [ ] Touying title slide、theme config、slide block 等复杂结构优先进入 Source/Split 或 source lens。
 - [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
-- [x] showybox 小样例能编译并显示合理 source range/selection boxes；当前只覆盖 `@preview/showybox:2.0.4` 的中英混合 body。
-- [x] CeTZ/Fletcher 中英混合小样例能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position 与 selection boxes；Fletcher 的 selection boxes 当前是合理父级 fallback，不代表完整 inline 编辑。
-- [x] cetz-plot 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；不代表 plot 参数专用 UI 或 source lens 编辑完成。
-- [x] Lilaq 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；真实 Electron/CDP 已验证 legend label 的 source lens 实时预览和提交回写，但不代表 diagram/plot 参数专用 UI 完成。
-- [x] Theorion 中英混合 theorem body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并通过 selection ladder 扩到 theorem call/block；真实 Electron/CDP 已验证 theorem body 的 source lens 实时预览和提交回写，但不代表 theorem title/参数专用 UI 或完整 theorem 编辑器完成。
-- [x] Touying `simple-theme` 中英混合 slide body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并把不同 slide body 映射到递增 pageIndex；first slide body selection boxes 已修正为只保留目标 slide page，真实 Electron/CDP 已验证 source lens 实时预览和提交回写；不代表 slide navigator、subslide 或完整 Source/Split UI 完成。
-- [x] Lilaq 最小 diagram/plot fixture 能显示合理 source range 和 selection boxes，并已验证 legend label source lens 编辑；不代表所有 Lilaq 块结构或 diagram/plot 参数专用 UI 完成。
-- [x] source lens 修改 package literal/body 后能实时预览: 已用 cetz-plot legend label、Lilaq legend label、Theorion theorem body 和 Touying slide body 验证中英混合内容可在 source lens 内修改并触发真实预览编译；提交前不推进 committed source revision。
-- [x] source lens 提交后正确回写 source: 已用 cetz-plot legend label、Lilaq legend label、Theorion theorem body 和 Touying slide body 验证提交后 `sourceRevision` 前进，Source mode 中旧内容消失、新中英内容存在；不代表所有 package 参数专用 UI 完成。
+- [ ] 每个进入 Level 3 的 package fixture 都必须至少覆盖: compile/render、click target、selection/outline、selection ladder 或 fallback、source lens/Source edit、live preview、commit、undo、错误恢复、真实窗口截图；只覆盖其中一部分时只能记录为证据。
+- [ ] package 输出中的普通文本、结构参数、装饰图元和不可编辑输出必须分清；不能把所有 package 输出默认整块 lens，也不能在无法定位的图形上画假 caret。
 - [ ] 不为每个包做专用基础编辑器。
 
 ## Phase 9: 完整 Source/Split 模式

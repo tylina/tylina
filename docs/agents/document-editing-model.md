@@ -800,6 +800,7 @@ collapsed Document selection has no rendered caret
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
 - Source lens 仍停留在选区按钮和 textarea 形态，需要补自动触发、单行 inline lens、rendered preview、Enter/Escape 事务边界和双向同步。
+- 第三方包和复杂 lens 体验需要按本文档重新研究。当前 CeTZ/Fletcher/cetz-plot/Lilaq/Theorion/showybox/Touying 的小 fixture 和 source lens 切片只证明部分 mapping/lens 方向成立，不能继承旧 checkbox 视为 Level 3 或完整 UX 完成；后续必须逐类验证普通文本 direct edit、结构 selection、selection ladder、lens/Source fallback、commit/undo 和错误恢复。
 - `set`/`show` rule 还没有清楚的 Document mode 编辑入口和影响范围反馈。
 - Raw/code block surface 还没有设计完成: inline raw 可直接编辑，但块级代码、语言 tag、show-rule/package 装饰、Mermaid/mmdr 图形输出如何定位和编辑仍缺真实 fixture。
 - 富剪贴板未完成。

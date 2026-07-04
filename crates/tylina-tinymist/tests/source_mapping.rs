@@ -1250,6 +1250,41 @@ fn compiles_cached_preview_package_cetz_fixture_with_mixed_text() {
 }
 
 #[test]
+fn suggests_selection_ladder_from_cetz_label_to_bounded_canvas_call() {
+    let source = "#import \"@preview/cetz:0.4.2\": canvas, draw\n#set page(width: 260pt, height: 180pt, margin: 16pt)\n#canvas(length: 1cm, {\n  import draw: *\n  rect((-1, -0.6), (5, 0.9), stroke: blue + 1pt)\n  content((0, 0), [中文 CeTZ English label])\n})\nAfter canvas.\n";
+    let label_offset = source.find("English").expect("fixture has English text");
+    let canvas_start = source
+        .find("canvas(length")
+        .expect("fixture has canvas call");
+    let canvas_end = source
+        .find("\nAfter canvas.")
+        .expect("fixture has text after canvas");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached CeTZ preview package fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, label_offset, label_offset + "English".len())
+        .expect("CeTZ selection ladder request should run");
+
+    assert!(
+        ranges.iter().any(|range| {
+            if range.file_path != MAIN_FILE
+                || canvas_start < range.start.offset
+                || range.end.offset < canvas_end
+            {
+                return false;
+            }
+            let candidate = &source[range.start.offset..range.end.offset];
+            candidate.contains("rect((-1, -0.6), (5, 0.9)")
+                && candidate.contains("content((0, 0), [中文 CeTZ English label])")
+                && !candidate.contains("After canvas")
+        }),
+        "CeTZ selection ladder should include the bounded canvas call without swallowing following text: {ranges:?}",
+    );
+}
+
+#[test]
 fn compiles_cached_preview_package_fletcher_fixture_with_mixed_text() {
     let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\n";
     let label_start = source
@@ -1296,6 +1331,41 @@ fn compiles_cached_preview_package_fletcher_fixture_with_mixed_text() {
             && label_start <= resolved.end.offset
             && resolved.end.offset <= label_end,
         "Fletcher output source range should stay inside the mixed node text: {resolved:?}",
+    );
+}
+
+#[test]
+fn suggests_selection_ladder_from_fletcher_label_to_bounded_diagram_call() {
+    let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 180pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\nAfter diagram.\n";
+    let label_offset = source.find("English").expect("fixture has English text");
+    let diagram_start = source
+        .find("diagram(")
+        .expect("fixture has diagram call");
+    let diagram_end = source
+        .find("\nAfter diagram.")
+        .expect("fixture has text after diagram");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached Fletcher preview package fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, label_offset, label_offset + "English".len())
+        .expect("Fletcher selection ladder request should run");
+
+    assert!(
+        ranges.iter().any(|range| {
+            if range.file_path != MAIN_FILE
+                || diagram_start < range.start.offset
+                || range.end.offset < diagram_end
+            {
+                return false;
+            }
+            let candidate = &source[range.start.offset..range.end.offset];
+            candidate.contains("node((0, 0), [中文 Fletcher English node]")
+                && candidate.contains("edge((0, 0), (1, 0)")
+                && !candidate.contains("After diagram")
+        }),
+        "Fletcher selection ladder should include the bounded diagram call without swallowing following text: {ranges:?}",
     );
 }
 
@@ -1385,6 +1455,10 @@ fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
     let second_body_offset = source
         .find("English slide body")
         .expect("fixture has second slide English text");
+    let second_body_start = source
+        .find("Second Touying English slide body.")
+        .expect("fixture has second slide body");
+    let second_body_end = second_body_start + "Second Touying English slide body.".len();
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
 
     let snapshot = TinymistSourceMapper::compile(workspace)
@@ -1432,6 +1506,24 @@ fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
         "Touying first slide body range should not include unrelated boxes from title or other slide pages: {boxes:?}",
     );
 
+    let second_boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, second_body_start, second_body_end)
+        .expect("Touying second slide source range should map to rendered selection boxes");
+    assert!(
+        second_boxes
+            .iter()
+            .any(|box_| box_.page_index == second_positions[0].page_index
+                && box_.width > 0.0
+                && box_.height > 0.0),
+        "Touying second slide range should produce visible selection boxes on its slide page: {second_boxes:?}",
+    );
+    assert!(
+        second_boxes
+            .iter()
+            .all(|box_| box_.page_index == second_positions[0].page_index),
+        "Touying second slide body range should not include unrelated boxes from other slide pages: {second_boxes:?}",
+    );
+
     let probe = snapshot
         .probe_point_for_source_offset(MAIN_FILE, first_body_offset)
         .expect("Touying first slide source offset should map to a rendered point");
@@ -1451,6 +1543,27 @@ fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
             && first_body_start <= resolved.end.offset
             && resolved.end.offset <= first_body_end,
         "Touying output source range should stay inside the mixed first slide body: {resolved:?}",
+    );
+
+    let second_probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, second_body_offset)
+        .expect("Touying second slide source offset should map to a rendered point");
+    let second_resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: second_probe.page_index,
+            x: second_probe.x,
+            y: second_probe.y,
+        })
+        .expect("Touying second slide output hit should resolve to a source range")
+        .expect("Touying second slide output hit should resolve to a non-empty source range");
+
+    assert_eq!(second_resolved.file_path, MAIN_FILE);
+    assert!(
+        second_body_start <= second_resolved.start.offset
+            && second_resolved.start.offset <= second_body_end
+            && second_body_start <= second_resolved.end.offset
+            && second_resolved.end.offset <= second_body_end,
+        "Touying output source range should stay inside the second slide body: {second_resolved:?}",
     );
 }
 

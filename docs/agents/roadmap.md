@@ -393,6 +393,8 @@ Tylina 不需要在 Core MVP 里把每个包都做成专用编辑器。包支持
 
 Core MVP 的包支持目标到 Level 3。Level 4 和 Level 5 后置。
 
+注意: Level 3 是目标，不是当前状态。当前 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying 的最小 fixture 和 source lens 纵向切片只能算“已有证据”: 它们证明真实编译、部分 source mapping、selection boxes、selection ladder、pageIndex 隔离或局部 lens live preview 的方向成立。它们不能被写成完整 CeTZ/Fletcher/Touying/theorem package UX 已完成，也不能替代每个包各自的 Document target、active edit range、lens/Source fallback、commit/undo、错误恢复和真实窗口验收。
+
 优先真实样例:
 
 - CeTZ。
@@ -837,6 +839,8 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 
 目标: CeTZ、Fletcher、theorem/theorion、Touying 等包至少达到 Level 3 支持。
 
+当前状态: 已有多组 package backend/source-mapping fixture 和少量真实窗口 source lens 纵向切片，但 Phase 8 仍未完成。下一步不是继续勾更多“某个小样例能打开 lens”，而是先重新定义 Level 0-3 的验收标准，并把今天确定的 Document target、active edit range、editing surface、自动/Enter-to-edit lens 和 Source/Split fallback 套到每类复杂包结构上。
+
 重点:
 
 - 包输出能显示可靠选区或 outline。
@@ -847,11 +851,11 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 
 验收:
 
-- CeTZ 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。第一版真实桌面 UI 已验证: 点击 canvas/content label 后用 selection ladder 扩到中英混合 label，可以打开 source lens。
-- Fletcher 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。第一版真实桌面 UI 已验证: 点击 diagram node label 后用 selection ladder 扩到中英混合 label，可以打开 source lens。
-- theorem/theorion 样例能选择 theorem body 或 theorem block。里面的文本也要能正常编辑。
-- Touying 小样例能编译并定位 slide 内容。
-- 通过 source lens 修改 package 调用或 literal 后能实时预览并正确回写 source。
+- CeTZ 小样例先重新研究完整目标: canvas/content 文本、draw call、shape、coordinate、label、参数和长 canvas fallback 分别如何定位、选择、lens 编辑或进入 Source/Split。已有 label source lens 只能算证据。
+- Fletcher 小样例先重新研究完整目标: node/edge label、node/edge 参数、diagram 参数和长 diagram fallback 分别如何定位、选择、lens 编辑或进入 Source/Split。已有 node label source lens 只能算证据。
+- theorem/theorion/showybox 样例要区分 body 内普通文本、title/参数、body range 和完整容器调用；普通文本应尽量 direct edit，结构参数和复杂块再进入 lens 或 Source/Split。
+- Touying 小样例要区分 slide body、title slide、theme config、subslide/pause/only/uncover 和 slide navigator；已有 first slide body 切片不能代表完整 Touying UX。
+- 每个进入 Level 3 的 package fixture 都要覆盖 compile/render、click target、selection/outline、selection ladder 或 fallback、source lens/Source edit、live preview、commit、undo、错误恢复和真实窗口截图。只覆盖其中一部分时，只能记录为 evidence。
 
 Touying 工作流的目标:
 
