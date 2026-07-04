@@ -44,30 +44,47 @@ export function WorkspaceSidebar({
                 <span className="workspaceGroupKind">{workspace.kind}</span>
               </div>
               <div className="workspaceFileTree">
-                {workspace.files.map((file) => (
-                  <button
-                    className="workspaceFileButton"
-                    data-active={file.isActive ? 'true' : 'false'}
-                    data-main={file.isMain ? 'true' : 'false'}
-                    data-can-open-main={file.canOpenAsMain ? 'true' : 'false'}
-                    key={file.path}
-                    style={
-                      {
-                        '--workspace-file-indent': `${file.depth * 14}px`
-                      } as CSSProperties
-                    }
-                    type="button"
-                    title={file.relativePath}
-                    onDoubleClick={() => {
-                      if (file.canOpenAsMain) {
-                        onSwitchMainFile(file.path)
+                {workspace.treeItems.map((item) =>
+                  item.kind === 'folder' ? (
+                    <div
+                      className="workspaceFolderItem"
+                      data-expanded={item.isExpanded ? 'true' : 'false'}
+                      key={item.path}
+                      style={
+                        {
+                          '--workspace-file-indent': `${item.depth * 14}px`
+                        } as CSSProperties
                       }
-                    }}
-                  >
-                    <span className="workspaceFileName">{file.name}</span>
-                    {file.isMain ? <span className="workspaceFileMain">main</span> : null}
-                  </button>
-                ))}
+                      title={item.relativePath}
+                    >
+                      <span className="workspaceFolderChevron" aria-hidden="true" />
+                      <span className="workspaceFileName">{item.name}</span>
+                    </div>
+                  ) : (
+                    <button
+                      className="workspaceFileButton"
+                      data-active={item.isActive ? 'true' : 'false'}
+                      data-main={item.isMain ? 'true' : 'false'}
+                      data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
+                      key={item.path}
+                      style={
+                        {
+                          '--workspace-file-indent': `${item.depth * 14}px`
+                        } as CSSProperties
+                      }
+                      type="button"
+                      title={item.relativePath}
+                      onDoubleClick={() => {
+                        if (item.canOpenAsMain) {
+                          onSwitchMainFile(item.path)
+                        }
+                      }}
+                    >
+                      <span className="workspaceFileName">{item.name}</span>
+                      {item.isMain ? <span className="workspaceFileMain">main</span> : null}
+                    </button>
+                  )
+                )}
               </div>
               {workspace.resources.length > 0 ? (
                 <div className="workspaceResourceTree" aria-label={`${workspace.label} resources`}>

@@ -145,6 +145,7 @@ textarea {
   gap: 2px;
 }
 
+.workspaceFolderItem,
 .workspaceFileButton {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -158,6 +159,22 @@ textarea {
   color: #2d333b;
   background: transparent;
   text-align: left;
+}
+
+.workspaceFolderItem {
+  grid-template-columns: 10px minmax(0, 1fr);
+  color: #586273;
+  font-weight: 600;
+  cursor: default;
+}
+
+.workspaceFolderChevron {
+  width: 6px;
+  height: 6px;
+  border-right: 1.4px solid currentColor;
+  border-bottom: 1.4px solid currentColor;
+  opacity: 0.78;
+  transform: rotate(45deg) translateY(-1px);
 }
 
 .workspaceFileButton[data-active='true'] {

@@ -81,6 +81,28 @@ describe('workspace UI model', () => {
               relativePath: 'asset.svg',
               kind: 'image'
             }
+          ],
+          treeItems: [
+            {
+              kind: 'file',
+              path: '/untitled/main.typ',
+              name: 'main.typ',
+              relativePath: 'main.typ',
+              depth: 0,
+              isMain: true,
+              isActive: true,
+              canOpenAsMain: true
+            },
+            {
+              kind: 'file',
+              path: '/untitled/notes.typ',
+              name: 'notes.typ',
+              relativePath: 'notes.typ',
+              depth: 0,
+              isMain: false,
+              isActive: false,
+              canOpenAsMain: true
+            }
           ]
         },
         {
@@ -117,6 +139,36 @@ describe('workspace UI model', () => {
               relativePath: 'images/cover.svg',
               kind: 'image'
             }
+          ],
+          treeItems: [
+            {
+              kind: 'folder',
+              path: '/Users/orangex4/workspace/paper/chapters',
+              name: 'chapters',
+              relativePath: 'chapters',
+              depth: 0,
+              isExpanded: true
+            },
+            {
+              kind: 'file',
+              path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+              name: 'intro.typ',
+              relativePath: 'chapters/intro.typ',
+              depth: 1,
+              isMain: false,
+              isActive: true,
+              canOpenAsMain: true
+            },
+            {
+              kind: 'file',
+              path: '/Users/orangex4/workspace/paper/main.typ',
+              name: 'main.typ',
+              relativePath: 'main.typ',
+              depth: 0,
+              isMain: true,
+              isActive: false,
+              canOpenAsMain: true
+            }
           ]
         }
       ]
@@ -144,6 +196,83 @@ describe('workspace UI model', () => {
     })
     expect(switched.sourceRevision).toBe(workspace.sourceRevision)
     expect(switched.renderGeneration).toBe(workspace.renderGeneration)
+  })
+
+  test('builds folder-aware file tree entries for Monaco-ready workspace navigation', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n',
+        '/Users/orangex4/workspace/paper/chapters/intro.typ': '= Intro\n',
+        '/Users/orangex4/workspace/paper/chapters/methods/overview.typ': '= Methods\n',
+        '/Users/orangex4/workspace/paper/notes.md': '# Notes\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    })
+
+    expect(model.workspaces[0]?.treeItems).toEqual([
+      {
+        kind: 'folder',
+        path: '/Users/orangex4/workspace/paper/chapters',
+        name: 'chapters',
+        relativePath: 'chapters',
+        depth: 0,
+        isExpanded: true
+      },
+      {
+        kind: 'file',
+        path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+        name: 'intro.typ',
+        relativePath: 'chapters/intro.typ',
+        depth: 1,
+        isMain: false,
+        isActive: true,
+        canOpenAsMain: true
+      },
+      {
+        kind: 'folder',
+        path: '/Users/orangex4/workspace/paper/chapters/methods',
+        name: 'methods',
+        relativePath: 'chapters/methods',
+        depth: 1,
+        isExpanded: true
+      },
+      {
+        kind: 'file',
+        path: '/Users/orangex4/workspace/paper/chapters/methods/overview.typ',
+        name: 'overview.typ',
+        relativePath: 'chapters/methods/overview.typ',
+        depth: 2,
+        isMain: false,
+        isActive: false,
+        canOpenAsMain: true
+      },
+      {
+        kind: 'file',
+        path: '/Users/orangex4/workspace/paper/main.typ',
+        name: 'main.typ',
+        relativePath: 'main.typ',
+        depth: 0,
+        isMain: true,
+        isActive: false,
+        canOpenAsMain: true
+      },
+      {
+        kind: 'file',
+        path: '/Users/orangex4/workspace/paper/notes.md',
+        name: 'notes.md',
+        relativePath: 'notes.md',
+        depth: 0,
+        isMain: false,
+        isActive: false,
+        canOpenAsMain: false
+      }
+    ])
   })
 
   test('marks collapsed state and non-Typst files so the UI does not guess main-file actions', () => {

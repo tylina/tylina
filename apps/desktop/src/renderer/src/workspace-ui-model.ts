@@ -15,6 +15,7 @@ export interface WorkspaceSidebarWorkspace {
   isActive: boolean
   mainFilePath: string
   files: WorkspaceSidebarFile[]
+  treeItems: WorkspaceSidebarTreeItem[]
   resources: WorkspaceSidebarResource[]
 }
 
@@ -26,6 +27,21 @@ export interface WorkspaceSidebarFile {
   isMain: boolean
   isActive: boolean
   canOpenAsMain: boolean
+}
+
+export type WorkspaceSidebarTreeItem = WorkspaceSidebarTreeFolder | WorkspaceSidebarTreeFile
+
+export interface WorkspaceSidebarTreeFolder {
+  kind: 'folder'
+  path: string
+  name: string
+  relativePath: string
+  depth: number
+  isExpanded: true
+}
+
+export interface WorkspaceSidebarTreeFile extends WorkspaceSidebarFile {
+  kind: 'file'
 }
 
 export interface WorkspaceSidebarResource {
@@ -105,6 +121,7 @@ function createWorkspaceSidebarWorkspace({
     files: Object.keys(workspace.files)
       .sort(compareWorkspacePaths)
       .map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
+    treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
     resources: Object.values(workspace.resources)
       .sort((a, b) => compareWorkspacePaths(a.path, b.path))
       .map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
@@ -133,6 +150,57 @@ function createWorkspaceSidebarFile({
   }
 }
 
+function createWorkspaceSidebarTreeItems({
+  workspace,
+  activePath
+}: {
+  workspace: WorkspaceState
+  activePath: string
+}): WorkspaceSidebarTreeItem[] {
+  const items: WorkspaceSidebarTreeItem[] = []
+  const emittedFolders = new Set<string>()
+
+  for (const path of Object.keys(workspace.files).sort(compareWorkspacePaths)) {
+    const relativePath = createWorkspaceRelativePath(workspace.rootPath, path)
+    const segments = relativePath.split('/').filter(Boolean)
+    let folderRelativePath = ''
+
+    for (const segment of segments.slice(0, -1)) {
+      folderRelativePath = folderRelativePath ? `${folderRelativePath}/${segment}` : segment
+      if (emittedFolders.has(folderRelativePath)) {
+        continue
+      }
+
+      emittedFolders.add(folderRelativePath)
+      items.push(createWorkspaceSidebarTreeFolder({ workspace, relativePath: folderRelativePath }))
+    }
+
+    items.push({
+      ...createWorkspaceSidebarFile({ workspace, path, activePath }),
+      kind: 'file'
+    })
+  }
+
+  return items
+}
+
+function createWorkspaceSidebarTreeFolder({
+  workspace,
+  relativePath
+}: {
+  workspace: WorkspaceState
+  relativePath: string
+}): WorkspaceSidebarTreeFolder {
+  return {
+    kind: 'folder',
+    path: createWorkspaceAbsolutePath(workspace.rootPath, relativePath),
+    name: basename(relativePath),
+    relativePath,
+    depth: pathDepth(relativePath),
+    isExpanded: true
+  }
+}
+
 function createWorkspaceSidebarResource({
   workspace,
   resource
@@ -156,6 +224,11 @@ function createWorkspaceRelativePath(rootPath: string, path: string): string {
   const prefix = `${normalizedRoot}/`
 
   return normalizedPath.startsWith(prefix) ? normalizedPath.slice(prefix.length) : normalizedPath
+}
+
+function createWorkspaceAbsolutePath(rootPath: string, relativePath: string): string {
+  const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
+  return `${normalizedRoot}/${relativePath}`
 }
 
 function compareWorkspacePaths(left: string, right: string): number {
