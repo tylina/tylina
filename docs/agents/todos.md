@@ -273,7 +273,7 @@
 - [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
 - [x] Document mode 第一版 Shift+Click 扩选: 只覆盖已有 source-backed caret/selection 后，在同页同文件文本上用 provider focus range 扩选；还不是跨页/跨文件或结构对象 Shift+Click。
 - [x] Document mode 第一版双击文本选词: 只覆盖 provider-backed 文本 hit 后的 identifier-like run 和连续 CJK run；中文还不是词典分词，结构对象双击和三击未完成。
-- [ ] 复查 Split selection 双向实时同步: 右侧 Document preview 拖选/Shift 扩选后，左侧 Source editor 应同步显示同一 selected source range；左侧 Source editor 鼠标拖选或 Shift 扩选时，右侧 Document preview 应在 selection 过程中实时更新 provider-backed selection boxes，而不是只在 mouseup/keyup 结束后更新。
+- [x] 复查并修正第一版 Split selection 双向实时同步: 右侧 Document preview 拖选后，左侧 Source editor 在失焦时通过 mirror highlight 显示同一 selected source range；左侧 Source editor 鼠标拖选时，右侧 Document preview 在 mouseup 前已经实时更新 provider-backed selection boxes。截图: `/tmp/tylina-split-selection-sync.png`。这仍不是完整 source editor surface、LSP 高亮或跨页/跨文件/结构对象 selection 完成。
 - [ ] Document mode 仍必须支持真正视觉行 Shift+Up/Down、三击、跨页/跨文件拖选、拖动自动滚动、结构对象拖选/Shift+Click/double-click、中文词典分词和复杂结构里的更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。

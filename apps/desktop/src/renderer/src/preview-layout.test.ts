@@ -105,6 +105,28 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('window.getComputedStyle(textarea)')
   })
 
+  test('renders inactive Split source selections with a mirror highlight instead of relying on textarea focus', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('className="sourcePaneShell"')
+    expect(appSource).toContain('data-active={isActive ?')
+    expect(appSource).toContain('className="sourcePaneMirror"')
+    expect(appSource).toContain('renderSourcePaneMirrorContent')
+    expect(styles).toContain(".sourcePaneShell[data-active='false'] .sourcePane")
+    expect(styles).toContain('.sourcePaneMirror mark')
+  })
+
+  test('emits Source pane selection changes during pointer and keyboard selection updates', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('emitSourceSelectionAfterNativeUpdate')
+    expect(appSource).toContain('window.requestAnimationFrame')
+    expect(appSource).toContain('onPointerMove')
+    expect(appSource).toContain('event.buttons & 1')
+    expect(appSource).toContain('onKeyDown')
+  })
+
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
