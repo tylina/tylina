@@ -58,7 +58,7 @@ Document caret、selection、lens anchor 必须来自 Typst/Tinymist-aware provi
 - 相邻行或同类结构推断出的长期坐标。
 - test provider 返回的假 range。
 
-临时 fallback 可以存在，但必须被标记为待替换，不能成为路线图中的完成状态。
+临时 fallback 可以存在，但必须被标记为待替换，不能成为路线图中的完成状态。这里的 fake fallback 主要指空标题、空列表项、marker 后空内容、空白 range 或 provider 缺 caret 时用相邻内容/源码 offset 猜光标位置；点击或方向键明确命中 `#rect()`、figure、display math、shape 等可见结构对象后显示 provider-backed structure selection 是目标行为，不是要删除的 fallback。
 
 ### 3. Document-only 事事有反馈
 
@@ -136,7 +136,7 @@ Active edit range 是 source lens、Source/Split 浅高亮、Document selection 
 Editing surface 是真正接收源码输入的地方。同一个 active edit range 在不同模式下有不同 surface:
 
 - Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；任意稳定的非折叠 selection 按裸 Enter 打开 selection lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
-- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 textarea 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
+- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；右侧 Document 有 collapsed caret 时，左侧 source 也要在同一 source offset 显示非交互 mirror caret，即使左侧 textarea 没有焦点。用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 textarea 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
 - Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
 

@@ -106,6 +106,12 @@ describe('desktop editor state', () => {
     expect(initialSource).toContain('Typst')
     expect(initialSource).toContain('中文')
     expect(initialSource).toContain('English')
+    expect(initialSource).toContain('- 无序列表项')
+    expect(initialSource).toContain('+ 有序列表项')
+    expect(initialSource).toContain('#rect(fill: blue)[test]')
+    expect(initialSource).toContain('Inline math $x + y$')
+    expect(initialSource).toContain('#figure(')
+    expect(initialSource).toContain('table(')
   })
 
   test('starts runtime provider-backed sessions in first render pending without a fake document', () => {
@@ -2014,6 +2020,42 @@ describe('desktop editor state', () => {
     ).toEqual(expressionRange)
   })
 
+  test('picks a whole code expression when arrow down lands on a structure line', () => {
+    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = expressionStart + '#rect()'.length
+    const caretOnPreviousLineSameColumn = createSourceRangeForOffsets(
+      state,
+      source.indexOf('Typst')
+    )
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentArrowStructureBoundaryRange(caretOnPreviousLineSameColumn, [
+        expressionRange
+      ], source, 'down')
+    ).toEqual(expressionRange)
+  })
+
+  test('picks a whole code expression when arrow up lands on a structure line', () => {
+    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = expressionStart + '#rect()'.length
+    const caretOnNextLineSameColumn = createSourceRangeForOffsets(
+      state,
+      source.indexOf('预览')
+    )
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentArrowStructureBoundaryRange(caretOnNextLineSameColumn, [
+        expressionRange
+      ], source, 'up')
+    ).toEqual(expressionRange)
+  })
+
   test('probes arrow structure boundaries only at code expression edges', () => {
     const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
     const state = createInitialEditorState(source)
@@ -2043,6 +2085,27 @@ describe('desktop editor state', () => {
     expect(shouldProbeDocumentArrowStructureBoundary(afterExpressionSelection, 'left')).toBe(true)
     expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'right')).toBe(false)
     expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'left')).toBe(false)
+  })
+
+  test('probes arrow structure boundaries when up or down targets a structure line', () => {
+    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
+    const state = createInitialEditorState(source)
+    const previousLineCaret = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('Typst'))
+    )
+    const nextLineCaret = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('预览'))
+    )
+    const plainTextSameLineCaret = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('English') + 'Eng'.length)
+    )
+
+    expect(shouldProbeDocumentArrowStructureBoundary(previousLineCaret, 'down')).toBe(true)
+    expect(shouldProbeDocumentArrowStructureBoundary(nextLineCaret, 'up')).toBe(true)
+    expect(shouldProbeDocumentArrowStructureBoundary(plainTextSameLineCaret, 'right')).toBe(false)
   })
 
   test('probes delete structure boundaries only before code expression or structure markers', () => {

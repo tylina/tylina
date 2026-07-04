@@ -529,6 +529,16 @@ textarea {
   background: rgba(37, 99, 235, 0.18);
 }
 
+.sourcePaneMirrorCaret {
+  display: inline-block;
+  width: 2px;
+  height: 1.35em;
+  margin: -0.18em -1px -0.22em;
+  vertical-align: text-bottom;
+  background: #111111;
+  animation: sourceCaretBlink 1.05s ease-in-out infinite;
+}
+
 .sourcePaneShell[data-active='false'] .sourcePane {
   color: transparent;
   caret-color: transparent;

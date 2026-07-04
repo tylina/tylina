@@ -65,6 +65,17 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('background: rgba(37, 99, 235, 0.18);')
   })
 
+  test('shows a source pane mirror caret for collapsed Document selections in Split mode', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('sourcePaneMirrorCaret')
+    expect(appSource).toContain('source.slice(0, start)')
+    expect(appSource).toContain('<span className="sourcePaneMirrorCaret"')
+    expect(styles).toContain('.sourcePaneMirrorCaret')
+    expect(styles).toContain('animation: sourceCaretBlink 1.05s ease-in-out infinite;')
+  })
+
   test('routes document undo and redo shortcuts through shared editor history', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -272,7 +283,12 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('applyDocumentCompositionPreview')
     expect(appSource).toContain('documentInputBridge')
     expect(appSource).toContain('data-testid="document-input-bridge"')
-    expect(appSource).toContain('inputBridgeRef.current?.focus()')
+    expect(appSource).toContain('inputBridge.focus({ preventScroll: true })')
+    expect(appSource).toContain('event.currentTarget.focus({ preventScroll: true })')
+    expect(appSource).toContain('lastInputBridgePlacementRef')
+    expect(appSource).toContain('createDocumentInputBridgePlacement')
+    expect(appSource).not.toContain('inputBridgeRef.current?.focus()')
+    expect(appSource).not.toContain('event.currentTarget.focus()')
     expect(appSource).toContain('event.preventDefault()')
     expect(appSource).toContain('isInteractiveDocumentControl')
     expect(appSource).toContain('handleDocumentCompositionStart')

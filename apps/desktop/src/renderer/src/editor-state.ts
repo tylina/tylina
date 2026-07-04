@@ -40,6 +40,42 @@ export const initialSource = `= Tylina
 English Typst preview sample.
 
 中文预览样例，用来验证中英文混排。
+
+== 列表
+
+- 无序列表项
+- Nested marker target
+  - 子列表项
+
++ 有序列表项
++ Numbered target
+
+== 结构对象
+
+#rect(fill: blue)[test]
+
+== 数学
+
+Inline math $x + y$ continues with 中文 text.
+
+$ x^2 + y^2 = z^2 $
+
+== Figure and table
+
+#figure(
+  rect(width: 80pt, height: 28pt, fill: rgb("#dbeafe"))[Figure text],
+  caption: [中英文 figure caption],
+) <fig:rect>
+
+#figure(
+  table(
+    columns: 3,
+    [项目], [English], [数值],
+    [A], [sample], [1],
+    [B], [中文], [2],
+  ),
+  caption: [中英文 table caption],
+) <tbl:demo>
 `
 
 const scaffoldPages: RenderedPageMetadata[] = [
@@ -1706,20 +1742,20 @@ export function shouldProbeDocumentArrowStructureBoundary(
     return false
   }
 
-  if (direction === 'right') {
-    return state.source[selection.end] === '#'
+  const selectedSourceRange = createSourceRangeForSelection({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    selection
+  })
+  if (!selectedSourceRange) {
+    return false
   }
 
-  if (direction === 'left') {
-    return (
-      selection.start > 0 &&
-      isDocumentStructureBoundaryCharacter(
-        previousSourceCharacter(state.source, selection.start)?.character ?? null
-      )
-    )
-  }
-
-  return false
+  return createDocumentArrowStructureBoundaryProbeOffset(
+    state.source,
+    selectedSourceRange,
+    direction
+  ) !== null
 }
 
 export function pickDocumentArrowStructureBoundaryRange(
@@ -1798,7 +1834,7 @@ export function pickDocumentDeleteStructureBoundaryRange(
   )
 }
 
-function createDocumentArrowStructureBoundaryProbeOffset(
+export function createDocumentArrowStructureBoundaryProbeOffset(
   source: string,
   currentRange: SourceRange,
   direction: DocumentArrowDirection
@@ -1810,14 +1846,65 @@ function createDocumentArrowStructureBoundaryProbeOffset(
     return source[endOffset] === '#' ? endOffset : null
   }
 
-  if (direction !== 'left' || startOffset === 0) {
+  if (direction === 'left') {
+    if (startOffset === 0) {
+      return null
+    }
+
+    const previousCharacter = previousSourceCharacter(source, startOffset)?.character ?? null
+    return isDocumentStructureBoundaryCharacter(previousCharacter)
+      ? previousSourceOffset(source, startOffset)
+      : null
+  }
+
+  return createDocumentArrowStructureLineProbeOffset(source, startOffset, direction)
+}
+
+function createDocumentArrowStructureLineProbeOffset(
+  source: string,
+  offset: number,
+  direction: 'up' | 'down'
+): number | null {
+  const line = createNearestNonEmptyLineInDirection(source, offset, direction)
+  if (!line) {
     return null
   }
 
-  const previousCharacter = previousSourceCharacter(source, startOffset)?.character ?? null
-  return isDocumentStructureBoundaryCharacter(previousCharacter)
-    ? previousSourceOffset(source, startOffset)
-    : null
+  const lineText = source.slice(line.start, line.end)
+  const leadingWhitespace = lineText.match(/^\s*/)?.[0].length ?? 0
+  const firstContentOffset = line.start + leadingWhitespace
+  return source[firstContentOffset] === '#' ? firstContentOffset : null
+}
+
+function createNearestNonEmptyLineInDirection(
+  source: string,
+  offset: number,
+  direction: 'up' | 'down'
+): { start: number; end: number } | null {
+  let lineStart = lineStartOffset(source, offset)
+  let lineEnd = lineEndOffset(source, offset)
+
+  while (true) {
+    if (direction === 'up') {
+      if (lineStart === 0) {
+        return null
+      }
+
+      lineEnd = lineStart - 1
+      lineStart = lineStartOffset(source, lineEnd)
+    } else {
+      if (lineEnd >= source.length) {
+        return null
+      }
+
+      lineStart = lineEnd + 1
+      lineEnd = lineEndOffset(source, lineStart)
+    }
+
+    if (source.slice(lineStart, lineEnd).trim().length > 0) {
+      return { start: lineStart, end: lineEnd }
+    }
+  }
 }
 
 function pickSmallestContainingCodeExpressionRange(

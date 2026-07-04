@@ -52,6 +52,7 @@ import {
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
+  createDocumentArrowStructureBoundaryProbeOffset,
   createInitialEditorState,
   createInitialLoadingEditorState,
   createRenderedEventDetail,
@@ -858,18 +859,15 @@ export function App(): JSX.Element {
     const workspace = createEditorCompileWorkspace(editorState)
     const selectedRange = editorState.selectedSourceRange
     const source = editorState.source
-    const selectedStartOffset = Math.min(
-      selectedRange.start.offset,
-      selectedRange.end.offset
+    const probeOffset = createDocumentArrowStructureBoundaryProbeOffset(
+      source,
+      selectedRange,
+      direction
     )
-    const selectedEndOffset = Math.max(
-      selectedRange.start.offset,
-      selectedRange.end.offset
-    )
-    const probeOffset =
-      direction === 'right'
-        ? selectedEndOffset
-        : Math.max(0, selectedStartOffset - 1)
+    if (probeOffset === null) {
+      setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
+      return
+    }
 
     void documentIntelligence
       .selectionLadderForSourceRange({
@@ -1646,12 +1644,21 @@ function renderSourcePaneMirrorContent({
   source: string
   sourceSelection: SourceSelection | null
 }): JSX.Element | string {
-  if (!sourceSelection || sourceSelection.start === sourceSelection.end) {
+  if (!sourceSelection) {
     return source
   }
 
   const start = Math.max(0, Math.min(sourceSelection.start, source.length))
   const end = Math.max(start, Math.min(sourceSelection.end, source.length))
+  if (start === end) {
+    return (
+      <>
+        {source.slice(0, start)}
+        <span className="sourcePaneMirrorCaret" aria-hidden="true" />
+        {source.slice(start)}
+      </>
+    )
+  }
 
   return (
     <>
@@ -1711,6 +1718,34 @@ function createDocumentInputBridgeStyle({
     left: `${overlayBox.leftPercent}%`,
     top: `${overlayBox.topPercent}%`
   }
+}
+
+function createDocumentInputBridgePlacement({
+  selectedRenderedPositions,
+  svgPages
+}: {
+  selectedRenderedPositions: EditorState['selectedRenderedPositions']
+  svgPages: EditorState['preview']['svgPages']
+}): { pageIndex: number; style: ReactCSSProperties } | null {
+  const selectedRenderedPosition = selectedRenderedPositions[0]
+  if (!selectedRenderedPosition) {
+    return null
+  }
+
+  const page = svgPages.find(
+    (candidate) => candidate.pageIndex === selectedRenderedPosition.pageIndex
+  )
+  if (!page) {
+    return null
+  }
+
+  const style = createDocumentInputBridgeStyle({
+    selectedRenderedPositions,
+    pageIndex: selectedRenderedPosition.pageIndex,
+    pageSize: page.pageSize
+  })
+
+  return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
 }
 
 function PreviewPane({
@@ -1775,11 +1810,25 @@ function PreviewPane({
   onCancelSourceLens?: () => void
 }): JSX.Element {
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
+  const lastInputBridgePlacementRef = useRef<{
+    pageIndex: number
+    style: ReactCSSProperties
+  } | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const hasDocumentInputBridge = Boolean(
     onKeyDown || onPaste || onCompositionStart || onCompositionEnd || onInput
   )
-  const inputBridgePageIndex = selectedRenderedPositions[0]?.pageIndex ?? svgPages[0]?.pageIndex
+  const inputBridgePlacement = createDocumentInputBridgePlacement({
+    selectedRenderedPositions,
+    svgPages
+  })
+  if (inputBridgePlacement) {
+    lastInputBridgePlacementRef.current = inputBridgePlacement
+  }
+  const inputBridgePageIndex =
+    inputBridgePlacement?.pageIndex ??
+    lastInputBridgePlacementRef.current?.pageIndex ??
+    svgPages[0]?.pageIndex
 
   useEffect(() => {
     if (!hasDocumentInputBridge) {
@@ -1832,11 +1881,12 @@ function PreviewPane({
         }
 
         onActivateDocumentSurface?.()
-        inputBridgeRef.current?.focus()
-        if (inputBridgeRef.current) {
+        const inputBridge = inputBridgeRef.current
+        if (inputBridge) {
+          inputBridge.focus({ preventScroll: true })
           event.preventDefault()
         } else {
-          event.currentTarget.focus()
+          event.currentTarget.focus({ preventScroll: true })
         }
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
@@ -1856,7 +1906,9 @@ function PreviewPane({
               selectedRenderedPositions,
               pageIndex: page.pageIndex,
               pageSize: page.pageSize
-            })
+            }) ?? (lastInputBridgePlacementRef.current?.pageIndex === page.pageIndex
+              ? lastInputBridgePlacementRef.current.style
+              : undefined)
             const shouldRenderDocumentInputBridge =
               hasDocumentInputBridge && page.pageIndex === inputBridgePageIndex
 
