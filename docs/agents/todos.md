@@ -89,7 +89,8 @@
 - [x] 接入第一版 Document Shift+Click selection: 已有 source-backed caret/selection 时，Shift+Click 会用点击处 provider rendered page point -> source range 作为 focus，从原 anchor 扩选出同文件 range；没有现有 selection 时退回普通 click，不伪造 anchor。真实 Electron/CDP 已验证中文段落 Shift+Click 后 Document 高亮并同步 Source mode 选中 `样例，用来验证中英文混排。`。截图: `/tmp/tylina-document-shift-click-selection-cjk.png`、`/tmp/tylina-document-shift-click-selection-cjk-source.png`。
 - [x] 接入第一版 Document double-click 文本选词: 双击仍先走 provider rendered page point -> source range，然后只在对应 source file 里选择 identifier-like run 或连续 CJK run；不读 SVG/DOM 文本，不把结构对象双击冒充完成。真实 Electron/CDP 已验证英文 `Typst` 和中文 `中文预览样例` 双击选中，并同步 Source mode。截图: `/tmp/tylina-document-double-click-word-english.png`、`/tmp/tylina-document-double-click-word-cjk.png`、`/tmp/tylina-document-double-click-word-cjk-source.png`。
 - [x] 接入第一版 Document Shift+Up/Down selection: 已有 caret/selection 时按当前 source line/column 移动 focus，保留 anchor/focus 以支持向上扩选、向下缩回或继续向下扩选；渲染高亮仍走 provider source range -> rendered selection boxes，不读 SVG/DOM 文本。这只是 source 行列版，不是最终视觉行扩选。真实 Electron/CDP 已验证中英混排三行文本 Shift+Up 后 Document 高亮并同步 Source mode。截图: `/tmp/tylina-document-shift-up-selection-cjk.png`、`/tmp/tylina-document-shift-up-selection-cjk-source.png`。
-- [ ] 用真实 macOS/系统中文输入法复现并修复 Document mode 不能输入中文的问题；`compositionend` 单测和 CDP 手造 composition 事件只能证明事件路径，不能作为候选条、preedit、确认/取消、回车/空格选词和 Backspace 改候选的最终验收。
+- [x] 接入 input bridge 的非 composing `input` fallback: 如果真实输入法最终文本通过 textarea value 或 `InputEvent.data` 到达，而不是只放在 `compositionend.data`，也会走 composition commit source patch；preedit/composing 阶段不清空 bridge value。真实 Electron/CDP 已验证 bridge input 提交 `输入法` 后 source 和 Document 渲染更新。截图: `/tmp/tylina-document-ime-input-event-cjk.png`、`/tmp/tylina-document-ime-input-event-cjk-document.png`。
+- [ ] 用真实 macOS/系统中文输入法复现并修复 Document mode 不能输入中文的问题；`compositionend` 单测、CDP 手造 composition 事件和 CDP 手造 input event 只能证明事件路径，不能作为候选条、preedit、确认/取消、回车/空格选词和 Backspace 改候选的最终验收。
 - [ ] 用真实鼠标和键盘复查 Document mode 鼠标拖选、拖动中反馈、Shift+Left/Right 选区和反向缩回；旧 CDP 截图证明第一版 provider-backed 路径存在，但不能掩盖真实用户路径里事件被截留、焦点丢失或 input bridge 干扰的问题。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、更完整 selection/scroll 同步、更完整 source lens positioning 和错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
@@ -248,7 +249,7 @@
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
 - [x] 第一版真实焦点通道: Document mode 点击可编辑文本后，焦点停在隐藏 input bridge 上，让系统输入法有真实 DOM text control 可以接收 composition；这只解决“没有输入承载控件/点击后失焦”的基础问题，不代表完整平台 IME 全路径完成。
-- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 现在不能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 单元测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
+- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 现在不能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
 - [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和 pending draft 的 UI 表达。

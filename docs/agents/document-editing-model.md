@@ -27,7 +27,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - Tinymist preview 通过 page-space coordinate 发送 `src-point`，后端在当前成功编译结果上解析 source 位置；memory files 和长期 session 是实时体验的基础。
 - Typst `set` rule 和 `show` rule 会影响后续或匹配内容的真实渲染；尤其 `show` rule 可以完全改写元素外观，源码和可见文本不保证是一一对应关系。
 - 当前 Tylina 已有 provider-backed click、caret、selection boxes、selection ladder、source lens live draft 和第一版 Document 输入。Document-only selection 已有第一版 Shift+Left/Right source-backed 文本扩选/缩选、第一版 Shift+Up/Down source line/column 扩选/缩选、第一版 Shift+Click 文本扩选、第一版 double-click 文本选词和第一版 mouse drag selection；鼠标拖选在 pointermove 阶段已有第一版实时 provider-backed 高亮反馈，但还未覆盖跨页/跨文件、拖动自动滚动和结构对象拖选；还缺少三击、真正视觉行 Shift+Up/Down、可发现的扩选入口和完整结构化选择反馈。
-- 当前 Document mode 已接入第一版隐藏 input bridge，让普通页面点击后的键盘、剪贴板和 composition 有真实 DOM textarea 承接；中文 composition commit 已能通过真实 Electron/CDP 写回 source 并重新渲染。它还不是完整平台 IME 方案: preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法仍要继续实测。
+- 当前 Document mode 已接入第一版隐藏 input bridge，让普通页面点击后的键盘、剪贴板和 composition 有真实 DOM textarea 承接；中文 composition commit 和非 composing input/value fallback 已能通过真实 Electron/CDP 写回 source 并重新渲染。它还不是完整平台 IME 方案: preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法仍要继续实测。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，但还不是完整 lens 机制；尤其没有 `$` / `#` / `@` 触发的自动 trigger lens。
 - 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
 
@@ -791,7 +791,7 @@ collapsed Document selection has no rendered caret
 - Active edit range 和 editing surface 还没有成为统一状态；SourcePane、Document selection 和 source lens 仍容易各自维护范围。
 - Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
-- 真实平台 IME 还没有完成: 当前不能可靠用中文输入法在 Document mode 输入中文，第一版 `compositionend` commit 单测不能代表真实输入法路径。
+- 真实平台 IME 还没有完成: 当前已有 `compositionend.data` 和 input bridge value / `InputEvent.data` 两条提交路径，但还不能据此宣称系统中文输入法全路径可用；真实 preedit、候选确认/取消、回车/空格选词和 Backspace 改候选仍要实测。
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
 - Document drag selection 已有第一版同页同文件文本范围和 pointermove 实时 provider-backed 高亮反馈；跨页/跨文件、拖动自动滚动和结构对象拖选仍未完成。
 - 双击文本选词已有第一版，只覆盖 identifier-like run 和连续 CJK run；中文词典分词、结构对象双击和三击 selection 未完成。

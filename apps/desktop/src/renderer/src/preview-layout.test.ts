@@ -145,7 +145,12 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('event.preventDefault()')
     expect(appSource).toContain('isInteractiveDocumentControl')
     expect(appSource).toContain('handleDocumentCompositionEnd')
+    expect(appSource).toContain('handleDocumentInputBridgeInput')
     expect(appSource).toContain('onCompositionEnd')
+    expect(appSource).toContain('onInput?.(event)')
+    expect(appSource).toContain('extractDocumentInputBridgeText')
+    expect(appSource).toContain('nativeEvent.isComposing')
+    expect(appSource).toContain('!onInput && !(event.nativeEvent as InputEvent).isComposing')
     expect(appSource).toContain('event.nativeEvent.isComposing')
   })
 

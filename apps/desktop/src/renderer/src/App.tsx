@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type {
   ClipboardEvent as ReactClipboardEvent,
   CompositionEvent as ReactCompositionEvent,
+  FormEvent as ReactFormEvent,
   JSX,
   KeyboardEvent,
   MouseEvent as ReactMouseEvent
@@ -113,6 +114,7 @@ export function App(): JSX.Element {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
+  const documentCompositionCommitTextRef = useRef<string | null>(null)
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -483,6 +485,7 @@ export function App(): JSX.Element {
           onCut={canCutDocument ? handleDocumentCut : undefined}
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
           onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
+          onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
           onOpenSourceLens={handleOpenSourceLens}
           onChangeSourceLensDraft={handleChangeSourceLensDraft}
           onCommitSourceLens={handleCommitSourceLens}
@@ -715,11 +718,37 @@ export function App(): JSX.Element {
   function handleDocumentCompositionEnd(
     event: ReactCompositionEvent<HTMLElement>
   ): void {
-    if (!sourceSelection || !event.data) {
+    const text = extractDocumentInputBridgeText(event)
+    if (!sourceSelection || !text) {
       return
     }
 
-    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, event.data))
+    documentCompositionCommitTextRef.current = text
+    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, text))
+  }
+
+  function handleDocumentInputBridgeInput(
+    event: ReactFormEvent<HTMLTextAreaElement>
+  ): void {
+    const nativeEvent = event.nativeEvent as InputEvent
+    if (nativeEvent.isComposing) {
+      return
+    }
+
+    const text = extractDocumentInputBridgeText(event)
+    event.currentTarget.value = ''
+    if (!sourceSelection || !text) {
+      documentCompositionCommitTextRef.current = null
+      return
+    }
+
+    if (documentCompositionCommitTextRef.current === text) {
+      documentCompositionCommitTextRef.current = null
+      return
+    }
+
+    documentCompositionCommitTextRef.current = null
+    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, text))
   }
 
   function handleSourceSelection(
@@ -991,6 +1020,17 @@ function isSameSourceRange(
     left.start.offset === right.start.offset &&
     left.end.offset === right.end.offset
   )
+}
+
+function extractDocumentInputBridgeText(
+  event: ReactCompositionEvent<HTMLElement> | ReactFormEvent<HTMLTextAreaElement>
+): string {
+  const nativeEvent = event.nativeEvent as InputEvent | CompositionEvent
+  const eventData = typeof nativeEvent.data === 'string' ? nativeEvent.data : ''
+  const currentValue =
+    event.currentTarget instanceof HTMLTextAreaElement ? event.currentTarget.value : ''
+
+  return currentValue || eventData
 }
 
 function isDocumentDragPastClickTolerance(
@@ -1304,6 +1344,7 @@ function PreviewPane({
   onCut,
   onPaste,
   onCompositionEnd,
+  onInput,
   onOpenSourceLens,
   onChangeSourceLensDraft,
   onCommitSourceLens,
@@ -1330,13 +1371,14 @@ function PreviewPane({
   onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
   onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
+  onInput?: (event: ReactFormEvent<HTMLTextAreaElement>) => void
   onOpenSourceLens?: () => void
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
 }): JSX.Element {
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
-  const hasDocumentInputBridge = Boolean(onKeyDown || onPaste || onCompositionEnd)
+  const hasDocumentInputBridge = Boolean(onKeyDown || onPaste || onCompositionEnd || onInput)
 
   return (
     <section
@@ -1394,7 +1436,11 @@ function PreviewPane({
             event.currentTarget.value = ''
           }}
           onInput={(event) => {
-            event.currentTarget.value = ''
+            event.stopPropagation()
+            onInput?.(event)
+            if (!onInput && !(event.nativeEvent as InputEvent).isComposing) {
+              event.currentTarget.value = ''
+            }
           }}
         />
       ) : null}
