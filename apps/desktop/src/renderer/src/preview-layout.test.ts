@@ -228,7 +228,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('window.tylina?.sourceEditorLanguageService')
     expect(appSource).toContain('createSourceEditorLanguageServiceSession')
     expect(appSource).toContain("editorState.mode === 'document'")
-    expect(appSource).toContain('closeDocument({ document: syncedDocument })')
+    expect(appSource).toContain('closeWorkspaceDocuments()')
     expect(appSource).toContain('session.syncDocument')
     expect(appSource).toContain('workspace: editorState.workspace')
     expect(appSource).toContain('document: sourcePaneState.document')

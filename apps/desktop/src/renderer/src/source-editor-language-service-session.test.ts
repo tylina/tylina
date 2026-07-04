@@ -58,6 +58,90 @@ describe('source editor language service session', () => {
     ])
   })
 
+  test('syncs imported workspace Typst files alongside the active source document', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#import "dep.typ": dep\n#dep\n',
+        '/untitled/dep.typ': '#let dep = [依赖文本]\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({ workspace, document })
+
+    const notifications = vi.mocked(api.notify).mock.calls.map(([message]) => message)
+    expect(notifications.map((message) => message.method)).toEqual([
+      'initialized',
+      'textDocument/didOpen',
+      'textDocument/didOpen'
+    ])
+    expect(notifications[1]).toMatchObject({
+      method: 'textDocument/didOpen',
+      params: {
+        textDocument: {
+          uri: 'untitled:///main.typ',
+          text: '#import "dep.typ": dep\n#dep\n'
+        }
+      }
+    })
+    expect(notifications[2]).toMatchObject({
+      method: 'textDocument/didOpen',
+      params: {
+        textDocument: {
+          uri: 'untitled:///dep.typ',
+          text: '#let dep = [依赖文本]\n'
+        }
+      }
+    })
+  })
+
+  test('closes all synced workspace documents when the source editor surface is closed', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#import "dep.typ": dep\n#dep\n',
+        '/untitled/dep.typ': '#let dep = [依赖文本]\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({ workspace, document })
+    await session.closeWorkspaceDocuments()
+
+    expect(vi.mocked(api.notify).mock.calls.map(([message]) => message.method)).toEqual([
+      'initialized',
+      'textDocument/didOpen',
+      'textDocument/didOpen',
+      'textDocument/didClose',
+      'textDocument/didClose'
+    ])
+    expect(vi.mocked(api.notify).mock.calls.at(-2)?.[0]).toEqual({
+      method: 'textDocument/didClose',
+      params: {
+        textDocument: {
+          uri: 'untitled:///main.typ'
+        }
+      }
+    })
+    expect(vi.mocked(api.notify).mock.calls.at(-1)?.[0]).toEqual({
+      method: 'textDocument/didClose',
+      params: {
+        textDocument: {
+          uri: 'untitled:///dep.typ'
+        }
+      }
+    })
+  })
+
   test('routes server diagnostics through the session client into source markers', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })

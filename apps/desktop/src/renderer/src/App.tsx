@@ -239,25 +239,17 @@ export function App(): JSX.Element {
         syncedSourceEditorDocumentRef.current = null
         setSourceEditorDiagnosticMarkers([])
         void sourceEditorLanguageServiceSessionRef.current
-          ?.closeDocument({ document: syncedDocument })
+          ?.closeWorkspaceDocuments()
           .catch(() => undefined)
       }
       return
     }
 
     const document = sourcePaneState.document
-    const previousSyncedDocument = syncedSourceEditorDocumentRef.current
     let cancelled = false
 
     const syncSourceEditorDocument = async (): Promise<void> => {
       try {
-        if (previousSyncedDocument && previousSyncedDocument.uri !== document.uri) {
-          await session.closeDocument({ document: previousSyncedDocument })
-        }
-        if (cancelled) {
-          return
-        }
-
         await session.syncDocument({
           workspace: editorState.workspace,
           document: sourcePaneState.document
