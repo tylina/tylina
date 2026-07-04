@@ -735,7 +735,7 @@ Phase 4 可以和 Phase 3/5 同步推进。早期可以先做 caret overlay、se
 
 Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源码、Phase 2/3 的真实后端还在推进中，就可以先做最小 Document mode 文本编辑循环，并用测试或 scaffold provider 验证交互形态。这个循环不能宣称真实 source mapping 已完成，但它必须尽早暴露光标、输入、换行、组合输入和撤销体验的问题。
 
-当前第一版已经不再只是 scaffold 交互: 普通字符、Enter、Backspace、Delete、paste、单步 undo/redo、连续普通输入合并和第一版 compositionend commit 已经接到真实 Tinymist-backed preview，source 是唯一写入对象，输入后 caret 通过重新编译后的 source offset -> rendered positions 回到页面。当前也已经有第一版 Document draft/committed source 分层: draft 编译成功才 promote，失败保留上一版成功 preview/source revision/history。这个切片仍然缺真实平台 IME/composition 全路径、Typst 内置 marker 写作结构、selection/scroll 全路径稳定性和完整错误恢复，所以不能把它当成完整 Document mode 基础输入完成。尤其要优先修复真实中文输入法不能在 Document mode 可靠输入中文的问题；`compositionend` 单测只能证明一个事件路径，不代表真实输入法候选、preedit 和确认/取消流程可用。
+当前第一版已经不再只是 scaffold 交互: 普通字符、Enter、Backspace、Delete、paste、单步 undo/redo、连续普通输入合并和第一版 compositionend commit 已经接到真实 Tinymist-backed preview，source 是唯一写入对象，输入后 caret 通过重新编译后的 source offset -> rendered positions 回到页面。当前也已经有第一版 Document draft/committed source 分层: draft 编译成功才 promote，失败保留上一版成功 preview/source revision/history。最近补上了第一版 Document input bridge: 页面点击后用隐藏 textarea 承接键盘、剪贴板和 IME composition，避免普通 Document surface 没有真实输入控件导致中文输入法无法进入。这个切片仍然缺真实平台 IME/composition 全路径、Typst 内置 marker 写作结构、selection/scroll 全路径稳定性和完整错误恢复，所以不能把它当成完整 Document mode 基础输入完成。`compositionend` 单测和 CDP composition 只能证明基础事件路径，不代表真实输入法候选、preedit 和确认/取消流程可用。
 
 重点:
 

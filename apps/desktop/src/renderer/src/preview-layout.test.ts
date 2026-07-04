@@ -125,6 +125,11 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('applyDocumentCompositionCommit')
+    expect(appSource).toContain('documentInputBridge')
+    expect(appSource).toContain('data-testid="document-input-bridge"')
+    expect(appSource).toContain('inputBridgeRef.current?.focus()')
+    expect(appSource).toContain('event.preventDefault()')
+    expect(appSource).toContain('isInteractiveDocumentControl')
     expect(appSource).toContain('handleDocumentCompositionEnd')
     expect(appSource).toContain('onCompositionEnd')
     expect(appSource).toContain('event.nativeEvent.isComposing')

@@ -150,6 +150,23 @@ textarea {
   background: #ffffff;
 }
 
+.documentInputBridge {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  background: transparent;
+  border: 0;
+  caret-color: transparent;
+  opacity: 0;
+  resize: none;
+}
+
 .page {
   width: min(760px, calc(100vw - 48px));
   min-height: 100%;

@@ -1031,6 +1031,9 @@ function PreviewPane({
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
 }): JSX.Element {
+  const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
+  const hasDocumentInputBridge = Boolean(onKeyDown || onPaste || onCompositionEnd)
+
   return (
     <section
       className="documentSurface"
@@ -1043,10 +1046,54 @@ function PreviewPane({
       onPaste={onPaste}
       onCompositionEnd={onCompositionEnd}
       onPointerDown={(event) => {
-        event.currentTarget.focus()
+        if (isInteractiveDocumentControl(event.target)) {
+          return
+        }
+
+        inputBridgeRef.current?.focus()
+        if (inputBridgeRef.current) {
+          event.preventDefault()
+        } else {
+          event.currentTarget.focus()
+        }
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
+      {hasDocumentInputBridge ? (
+        <textarea
+          className="documentInputBridge"
+          data-testid="document-input-bridge"
+          ref={inputBridgeRef}
+          aria-label="Document text input"
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onKeyDown={(event) => {
+            event.stopPropagation()
+            onKeyDown?.(event)
+          }}
+          onCopy={(event) => {
+            event.stopPropagation()
+            onCopy?.(event)
+          }}
+          onCut={(event) => {
+            event.stopPropagation()
+            onCut?.(event)
+          }}
+          onPaste={(event) => {
+            event.stopPropagation()
+            onPaste?.(event)
+          }}
+          onCompositionEnd={(event) => {
+            event.stopPropagation()
+            onCompositionEnd?.(event)
+            event.currentTarget.value = ''
+          }}
+          onInput={(event) => {
+            event.currentTarget.value = ''
+          }}
+        />
+      ) : null}
       {previewKind === 'typst' ? (
         svgPages.map((page) => {
             const overlaySelectionBoxes =
@@ -1190,5 +1237,12 @@ function PreviewPane({
         </article>
       )}
     </section>
+  )
+}
+
+function isInteractiveDocumentControl(target: EventTarget): boolean {
+  return (
+    target instanceof Element &&
+    Boolean(target.closest('button, input, textarea, select, [contenteditable="true"]'))
   )
 }

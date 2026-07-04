@@ -89,6 +89,7 @@
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document 输入后 undo/redo 会恢复/重做 source、等待真实重编译，并把 caret remap 到页面。截图: `/tmp/tylina-document-undo-redo.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认连续输入 `abc` 后一次 undo 恢复原 source、一次 redo 恢复 `Hello abcworld.`，并在真实重编译后 remap caret。截图: `/tmp/tylina-document-merged-undo-redo.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认中文 composition commit 后 source 变成 `中文输入光标继续。`，composing keydown 不误写入，真实重编译后 caret remap 到页面。截图: `/tmp/tylina-document-ime-composition-cjk.png`。
+- [x] 接入第一版 Document input bridge: Document mode 有真实 focusable textarea 承接键盘、剪贴板和 IME composition；普通页面点击会把焦点留给 input bridge 并避免浏览器默认焦点抢走，source lens/按钮/textarea 等真实控件不受这条逻辑影响。真实 Electron/CDP 已验证中文段落点击后 input bridge 保持 focused，composition commit 写入 `输入法`，真实重编译成功后 caret 节点仍存在。截图: `/tmp/tylina-document-ime-bridge-cjk.png`、`/tmp/tylina-document-ime-bridge-cjk-source.png`。
 
 ## 推荐 goal 描述
 
@@ -238,6 +239,7 @@
 - [x] Delete 行为可预测，英文和中文都按 JS source offset 删除后一个字符，不按 UTF-8 byte slice 删除。
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
+- [x] 第一版真实焦点通道: Document mode 点击可编辑文本后，焦点停在隐藏 input bridge 上，让系统输入法有真实 DOM text control 可以接收 composition；这只解决“没有输入承载控件/点击后失焦”的基础问题，不代表完整平台 IME 全路径完成。
 - [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 现在不能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 单元测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。

@@ -27,6 +27,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - Tinymist preview 通过 page-space coordinate 发送 `src-point`，后端在当前成功编译结果上解析 source 位置；memory files 和长期 session 是实时体验的基础。
 - Typst `set` rule 和 `show` rule 会影响后续或匹配内容的真实渲染；尤其 `show` rule 可以完全改写元素外观，源码和可见文本不保证是一一对应关系。
 - 当前 Tylina 已有 provider-backed click、caret、selection boxes、selection ladder、source lens live draft 和第一版 Document 输入，但 Document-only selection 还不完整: 缺少拖拽选区、双击/三击、Shift 扩选、视觉行选择、可发现的扩选入口和完整结构化选择反馈。
+- 当前 Document mode 已接入第一版隐藏 input bridge，让普通页面点击后的键盘、剪贴板和 composition 有真实 DOM textarea 承接；中文 composition commit 已能通过真实 Electron/CDP 写回 source 并重新渲染。它还不是完整平台 IME 方案: preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法仍要继续实测。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，但还不是完整 lens 机制；尤其没有 `$` / `#` / `@` 触发的自动 trigger lens。
 - 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
 
