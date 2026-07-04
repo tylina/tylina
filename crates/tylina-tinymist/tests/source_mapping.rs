@@ -360,7 +360,7 @@ fn maps_svg_resource_image_source_range_in_mixed_chinese_english_document() {
     );
     assert_eq!(
         source[resolved.start.offset..resolved.end.offset].trim(),
-        "image(\"asset.svg\", width: 20pt)",
+        "#image(\"asset.svg\", width: 20pt)",
     );
 }
 
@@ -733,11 +733,17 @@ fn maps_list_markers_to_visible_item_text_carets() {
 #[test]
 fn maps_empty_list_markers_to_visible_item_carets() {
     let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\n- \n- Reference list item\n+ \n+ Reference enum item\n";
-    let empty_list_marker_offset = source.find("- \n").expect("fixture has an empty list marker") + 1;
+    let empty_list_marker_offset = source
+        .find("- \n")
+        .expect("fixture has an empty list marker")
+        + 1;
     let reference_list_text_offset = source
         .find("Reference list")
         .expect("fixture has a reference list item");
-    let empty_enum_marker_offset = source.find("+ \n").expect("fixture has an empty enum marker") + 1;
+    let empty_enum_marker_offset = source
+        .find("+ \n")
+        .expect("fixture has an empty enum marker")
+        + 1;
     let reference_enum_text_offset = source
         .find("Reference enum")
         .expect("fixture has a reference enum item");
@@ -916,7 +922,7 @@ fn maps_block_math_source_range_endpoints_to_rendered_equation_edges() {
 #[test]
 fn maps_click_inside_shape_to_a_non_collapsed_source_range() {
     let source = "#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n";
-    let rect_offset = source.find("rect").expect("fixture has rect call");
+    let rect_offset = source.find("#rect").expect("fixture has rect call");
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
@@ -934,14 +940,14 @@ fn maps_click_inside_shape_to_a_non_collapsed_source_range() {
     assert_eq!(resolved.end.offset, source.find("\nAfter.").unwrap());
     assert_eq!(
         &source[resolved.start.offset..resolved.end.offset],
-        "rect(width: 40pt, height: 20pt)"
+        "#rect(width: 40pt, height: 20pt)"
     );
 }
 
 #[test]
 fn maps_non_text_source_range_endpoints_to_rendered_shape_edges() {
     let source = "#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n";
-    let rect_offset = source.find("rect").expect("fixture has rect call");
+    let rect_offset = source.find("#rect").expect("fixture has rect call");
     let rect_end_offset = source
         .find("\nAfter.")
         .expect("fixture has text after rect");
@@ -975,6 +981,7 @@ fn maps_non_text_source_range_endpoints_to_rendered_shape_edges() {
 fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
     let source = "A\n#rect(width: 40pt, height: 20pt)\nB\n";
     let rect_start = source.find("rect").expect("fixture has rect call");
+    let expression_start = source.find("#rect").expect("fixture has rect expression");
     let rect_end = source.find("\nB").expect("fixture has text after rect");
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
@@ -986,19 +993,19 @@ fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
     assert!(
         ranges.iter().any(|range| {
             range.file_path == MAIN_FILE
-                && range.start.offset <= rect_start
+                && range.start.offset == expression_start
                 && rect_end <= range.end.offset
                 && &source[range.start.offset..range.end.offset]
-                    == "rect(width: 40pt, height: 20pt)"
+                    == "#rect(width: 40pt, height: 20pt)"
         }),
-        "selection ladder should include the visible rect call range, not only the leading hash or whole document: {ranges:?}",
+        "selection ladder should include the complete code expression range with #, not only the function call body or whole document: {ranges:?}",
     );
 }
 
 #[test]
 fn maps_click_inside_figure_body_to_a_non_collapsed_figure_source_range_with_mixed_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n";
-    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
     let figure_end = source
         .find("\nAfter figure")
         .expect("fixture has text after figure");
@@ -1034,14 +1041,14 @@ fn maps_click_inside_figure_body_to_a_non_collapsed_figure_source_range_with_mix
     assert_eq!(resolved.end.offset, figure_end);
     assert_eq!(
         &source[resolved.start.offset..resolved.end.offset],
-        "figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)"
+        "#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)"
     );
 }
 
 #[test]
 fn maps_figure_source_range_endpoints_to_rendered_edges_with_mixed_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n";
-    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
     let figure_end = source
         .find("\nAfter figure")
         .expect("fixture has text after figure");
@@ -1152,7 +1159,7 @@ fn suggests_selection_ladder_from_figure_caption_text_to_figure_call() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n";
     let selection_start = source.find("English").expect("fixture has English text");
     let selection_end = selection_start + "English".len();
-    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
     let figure_end = source
         .find("\nAfter figure.")
         .expect("fixture has text after figure");
@@ -1169,7 +1176,7 @@ fn suggests_selection_ladder_from_figure_caption_text_to_figure_call() {
                 return false;
             }
             let candidate = &source[range.start.offset..range.end.offset];
-            range.start.offset <= figure_start
+            range.start.offset == figure_start
                 && figure_end <= range.end.offset
                 && candidate.contains("rect(width: 40pt, height: 20pt)")
                 && candidate.contains("caption: [图注 English mixed]")
@@ -1366,9 +1373,7 @@ fn compiles_cached_preview_package_fletcher_fixture_with_mixed_text() {
 fn suggests_selection_ladder_from_fletcher_label_to_bounded_diagram_call() {
     let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 180pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\nAfter diagram.\n";
     let label_offset = source.find("English").expect("fixture has English text");
-    let diagram_start = source
-        .find("diagram(")
-        .expect("fixture has diagram call");
+    let diagram_start = source.find("diagram(").expect("fixture has diagram call");
     let diagram_end = source
         .find("\nAfter diagram.")
         .expect("fixture has text after diagram");

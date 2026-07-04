@@ -17,6 +17,7 @@ const GREEN_SVG_BASE64: &str = "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9z
 fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
     let source = "#set page(margin: 20pt)\nAlpha repeat repeat omega.\n";
     let first_repeat_offset = source.find("repeat").expect("fixture has first repeat");
+    let first_repeat_end = first_repeat_offset + "repeat".len();
     let second_repeat_offset = source.rfind("repeat").expect("fixture has second repeat");
 
     let positions = run_sidecar(json!({
@@ -43,6 +44,40 @@ fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
     assert!(first_position["y"].is_number());
     assert!(first_position["height"].is_number());
 
+    let boxes = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceRangeToRenderedSelectionBoxes",
+            "filePath": MAIN_FILE,
+            "startOffset": first_repeat_offset,
+            "endOffset": first_repeat_end
+        }
+    }));
+    let first_box = boxes["boxes"]
+        .as_array()
+        .and_then(|boxes| boxes.first())
+        .expect("first repeated word should produce a rendered selection box");
+    let hit_x = first_box["x"]
+        .as_f64()
+        .expect("selection box x should be numeric")
+        + first_box["width"]
+            .as_f64()
+            .expect("selection box width should be numeric")
+            / 2.0;
+    let hit_y = first_box["y"]
+        .as_f64()
+        .expect("selection box y should be numeric")
+        - first_box["height"]
+            .as_f64()
+            .expect("selection box height should be numeric")
+            / 2.0;
+
     let resolved = run_sidecar(json!({
         "workspace": {
             "rootPath": "/workspace",
@@ -56,8 +91,8 @@ fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
             "hit": {
                 "pageIndex": first_position["pageIndex"],
                 "pagePoint": {
-                    "x": first_position["x"],
-                    "y": first_position["y"]
+                    "x": hit_x,
+                    "y": hit_y
                 },
                 "renderGeneration": 1,
                 "sourceRevision": 1,
@@ -637,6 +672,14 @@ fn sidecar_maps_cached_cetz_plot_output_to_mixed_label_positions_and_boxes() {
     let rendered_boxes = boxes["boxes"]
         .as_array()
         .expect("cached cetz-plot mixed label source range should map to rendered selection boxes");
+    let rendered_box = rendered_boxes
+        .iter()
+        .find(|box_| {
+            box_["pageIndex"].as_u64() == Some(page)
+                && box_["width"].as_f64().is_some_and(|width| width > 0.0)
+                && box_["height"].as_f64().is_some_and(|height| height > 0.0)
+        })
+        .expect("cached cetz-plot mixed label range should produce a visible hit box on its page");
 
     assert!(
         rendered_boxes.iter().any(|box_| {
@@ -660,8 +703,10 @@ fn sidecar_maps_cached_cetz_plot_output_to_mixed_label_positions_and_boxes() {
             "hit": {
                 "pageIndex": position["pageIndex"],
                 "pagePoint": {
-                    "x": position["x"],
-                    "y": position["y"]
+                    "x": rendered_box["x"].as_f64().unwrap()
+                        + rendered_box["width"].as_f64().unwrap() / 2.0,
+                    "y": rendered_box["y"].as_f64().unwrap()
+                        - rendered_box["height"].as_f64().unwrap() / 2.0
                 },
                 "renderGeneration": 1,
                 "sourceRevision": 1,
@@ -758,6 +803,14 @@ fn sidecar_maps_cached_lilaq_output_to_mixed_label_positions_and_boxes() {
     let rendered_boxes = boxes["boxes"]
         .as_array()
         .expect("cached Lilaq mixed label source range should map to rendered selection boxes");
+    let rendered_box = rendered_boxes
+        .iter()
+        .find(|box_| {
+            box_["pageIndex"].as_u64() == Some(page)
+                && box_["width"].as_f64().is_some_and(|width| width > 0.0)
+                && box_["height"].as_f64().is_some_and(|height| height > 0.0)
+        })
+        .expect("cached Lilaq mixed label range should produce a visible hit box on its page");
 
     assert!(
         rendered_boxes.iter().any(|box_| {
@@ -781,8 +834,10 @@ fn sidecar_maps_cached_lilaq_output_to_mixed_label_positions_and_boxes() {
             "hit": {
                 "pageIndex": position["pageIndex"],
                 "pagePoint": {
-                    "x": position["x"],
-                    "y": position["y"]
+                    "x": rendered_box["x"].as_f64().unwrap()
+                        + rendered_box["width"].as_f64().unwrap() / 2.0,
+                    "y": rendered_box["y"].as_f64().unwrap()
+                        - rendered_box["height"].as_f64().unwrap() / 2.0
                 },
                 "renderGeneration": 1,
                 "sourceRevision": 1,
@@ -857,7 +912,7 @@ fn sidecar_returns_selection_ladder_ranges_from_caption_text_to_figure_call() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n";
     let selection_start = source.find("English").expect("fixture has English text");
     let selection_end = selection_start + "English".len();
-    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
     let figure_end = source
         .find("\nAfter figure.")
         .expect("fixture has text after figure");
@@ -899,7 +954,7 @@ fn sidecar_returns_selection_ladder_ranges_from_caption_text_to_figure_call() {
                 return false;
             };
             let candidate = &source[start..end];
-            start <= figure_start
+            start == figure_start
                 && figure_end <= end
                 && candidate.contains("rect(width: 40pt, height: 20pt)")
                 && candidate.contains("caption: [图注 English mixed]")

@@ -340,7 +340,7 @@ describe('Tinymist sidecar provider', () => {
     const assetPath = '/workspace/asset.svg'
     const source =
       '#set page(width: 180pt, height: 140pt, margin: 10pt)\n#set text(size: 12pt)\n中文说明 English before.\n#image("asset.svg", width: 20pt)\n后续中文 English after.\n'
-    const imageStart = source.indexOf('image')
+    const imageStart = source.indexOf('#image')
     const imageEnd = source.indexOf('\n后续中文')
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
@@ -396,7 +396,7 @@ describe('Tinymist sidecar provider', () => {
       expect(range.start.offset).toBeLessThanOrEqual(imageStart)
       expect(range.end.offset).toBeGreaterThanOrEqual(imageEnd)
       expect(source.slice(range.start.offset, range.end.offset).trim()).toBe(
-        'image("asset.svg", width: 20pt)'
+        '#image("asset.svg", width: 20pt)'
       )
     } finally {
       client.dispose()
@@ -797,7 +797,7 @@ describe('Tinymist sidecar provider', () => {
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'
-    const rectOffset = source.indexOf('rect')
+    const rectOffset = source.indexOf('#rect')
     const rectEndOffset = source.indexOf('\nAfter.')
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
@@ -834,7 +834,7 @@ describe('Tinymist sidecar provider', () => {
         end: { offset: rectEndOffset }
       })
       expect(source.slice(range.start.offset, range.end.offset)).toBe(
-        'rect(width: 40pt, height: 20pt)'
+        '#rect(width: 40pt, height: 20pt)'
       )
 
       const startPositions = await client.renderedPositionsForSourceOffset({
@@ -913,7 +913,7 @@ describe('Tinymist sidecar provider', () => {
   test('maps rendered figure body hits to mixed Chinese and English figure source ranges through the real sidecar', async () => {
     const source =
       '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n'
-    const figureStart = source.indexOf('figure(')
+    const figureStart = source.indexOf('#figure(')
     const figureEnd = source.indexOf('\nAfter figure')
     const rectStart = source.indexOf('rect')
     const rectEnd = source.indexOf(',\n  caption')
@@ -968,7 +968,7 @@ describe('Tinymist sidecar provider', () => {
       expect(range.start.offset).toBe(figureStart)
       expect(range.end.offset).toBe(figureEnd)
       expect(source.slice(range.start.offset, range.end.offset)).toBe(
-        'figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)'
+        '#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)'
       )
 
       const figureStartPositions = await client.renderedPositionsForSourceOffset({
@@ -1073,7 +1073,7 @@ describe('Tinymist sidecar provider', () => {
       '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n'
     const selectionStart = source.indexOf('English')
     const selectionEnd = selectionStart + 'English'.length
-    const figureStart = source.indexOf('figure(')
+    const figureStart = source.indexOf('#figure(')
     const figureEnd = source.indexOf('\nAfter figure.')
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
@@ -1098,7 +1098,7 @@ describe('Tinymist sidecar provider', () => {
       const figureRange = ranges.find((range) => {
         const candidate = source.slice(range.start.offset, range.end.offset)
         return (
-          range.start.offset <= figureStart &&
+          range.start.offset === figureStart &&
           figureEnd <= range.end.offset &&
           candidate.includes('rect(width: 40pt, height: 20pt)') &&
           candidate.includes('caption: [图注 English mixed]') &&

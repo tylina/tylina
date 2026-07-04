@@ -109,6 +109,10 @@ Document target 是点击、方向键移动或 provider hit-test 后得到的交
 
 方向键和鼠标点击都应走同一套 target 解析。比如右箭头从普通文本走到 inline math 时，先选中整个 math；再按右箭头可以离开该对象到后面的文本 caret。这样数学、图形和包输出像富文本里的原子对象一样可导航，而不是被虚构成普通 glyph caret。
 
+结构容器如果包含可定位的普通文本，方向键不能把它永久当成不可进入的原子对象。例如 `#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])` 以及后续 CeTZ/Fletcher/Theorion/showybox/Touying 中类似的 body/caption/label 文本，都需要同时支持外层 structure selection 和内部 text caret target。用户从右侧按 Left 时可以先选中整个容器；再按 Left 应进入内部文本末尾；连续 Left 穿过内部文本到开头；再按 Left 回到外层容器 selection；继续 Left 才从包含 `#` 的完整外层 source range 左边界离开。Right/Up/Down 也要遵循同一原则: 从当前 selection 的方向边界和可见子 target 继续导航，不能沿用进入 selection 前的旧 caret/focus。
+
+删除键也必须遵守同一套 target 边界。例如 `A #rect() B` 中 caret 位于 `B` 前面时，Backspace 不能直接把 `#rect()` 从源码里删掉；第一次 Backspace 应把相邻的结构对象选中并显示 structure selection，让用户看到即将删除的是完整 `#rect()` active range。只有在已有 structure selection、并且 provider 能给出明确 source range、draft 编译和错误恢复路径时，下一次 Backspace/Delete 才能删除或退化该结构。包含内部文本的结构同理: `#rect[<caret>ABC]` 或 `#rect()[<caret>ABC]` 里 caret 位于内部文本开头时，Backspace 不能静默删除 `[`、`)`、`#` 之类结构 marker；第一步应提升为完整 `#rect[ABC]` / `#rect()[ABC]` structure selection，再次 Backspace/Delete 才删除或退化外层结构。删除前应先根据当前 target 决定是删除内部 text caret 左侧字符、选中外层结构，还是删除已经选中的外层结构。
+
 ### Active edit range
 
 Active edit range 是当前准备编辑的 source-backed 语义范围。它可以来自 caret、selection ladder、双击、非 Option 的扩选快捷键、自动 lens 触发或 Source/Split selection。
@@ -131,6 +135,8 @@ Editing surface 是真正接收源码输入的地方。同一个 active edit ran
 - Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 textarea 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
 - Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
+
+Source-only 和 Split 左侧 source editor 必须保持普通源码编辑器语义。用户在源码里移动 caret、选择文本、输入、删除、paste、使用补全或修改无效中间态时，不触发 Document target 的“遇结构先 selection”规则，也不因为 caret 经过 `#rect(...)`、`#figure(...)`、`$x$`、`*strong*` 就自动打开 lens 或改成 structure selection。Source selection/caret 同步到右侧 Document preview 只是尽力而为的可视反馈和定位: provider 能映射就显示 caret、selection 或 structure overlay；不能映射也不阻止源码编辑，不把 Document 的自动 selection/lens 规则反向强加给 source editor。
 
 因此 lens 不是唯一编辑机制。它只是没有 Source/Split 编辑表面时，对 active edit range 的局部呈现。
 
@@ -266,7 +272,7 @@ Enter 的含义由当前 Document target 决定:
 
 - text caret target: 左右键按当前文本语义移动，Primary+Left/Right 按词或中英文/标点边界移动，Shift 版本扩选；上下键最终应按视觉行和 provider hit-test 移动，当前 source line/column 只能算过渡。Backspace/Delete 删除相邻可见文本或合并可编辑位。
 - text selection target: 方向键通常折叠到选区边界，Shift 方向键继续调整 anchor/focus；Backspace/Delete 删除当前 source-backed 文本 range，并在成功编译后显示新 caret。
-- structure selection target: 左右/上下键在结构对象和相邻文本 target 之间移动；Enter 打开 lens；Backspace/Delete 删除或退化当前结构对象，但必须先有明确 source-backed range、draft 和错误恢复，不允许只删一个看不见的 marker。
+- structure selection target: 左右/上下键在结构对象、内部可编辑文本 target 和相邻外部 target 之间移动；Enter 打开 lens；Backspace/Delete 删除或退化当前结构对象，但必须先有明确 source-backed range、draft 和错误恢复，不允许只删一个看不见的 marker。caret 紧邻结构对象时，Backspace/Delete 的第一步应先进入 structure selection，而不是直接删除整个对象；已有 structure selection 后再次删除才作用于该完整 active range。再次移动时必须从 selection 自己的方向边界出发，而不是复用进入该 selection 之前的旧 caret/focus。
 - empty structure target: `= `、`- `、`+ `、空段落、空样式 run 等必须有 preview anchor 或等价 provider-backed 可见编辑位。Backspace/Delete 执行结构退化、合并或删除相邻可编辑位，不删除 anchor 本身，也不能让 caret 消失。
 - fallback target: 如果 provider 只能给粗 range，优先显示 selection 并允许 Enter/lens 或 Source/Split fallback；不能画假 caret，也不能用 Backspace/Delete 猜测删除范围。
 
@@ -291,7 +297,7 @@ Tylina 的 Document mode 默认处在 Typst Markup mode。用户输入的字符�
 
 这里的分层是强 UX 约束: 常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 默认不开 lens；`$`, `#`, `@` 这类 mode switch、code/script、reference/citation 输入可以自动开 lens；`<label>` 在可附着对象或 selection 上走轻量 label chip/lens，普通 `<` 仍按字面文本处理；comment/invisible source 通过 chip、invisible strip、source lens 或 Source/Split 找回。
 
-Code expression 的 structure selection / active edit range 必须包含 mode switch 本身。例如 `#rect(width: 40pt)` 作为一个可见结构对象被点击、方向键进入、复制、删除、打开 lens 或 Source/Split 高亮时，目标 range 应是完整 `#rect(width: 40pt)`，不能只选中 `rect(width: 40pt)`。只选中函数调用体会丢失 Typst code mode 入口，后续提交、删除和 lens 都容易污染 source。
+Code expression 的 structure selection / active edit range 必须包含 mode switch 本身。例如 `#rect(width: 40pt)`、`#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])`、`#image("asset.svg")` 作为可见结构对象被点击、方向键进入、复制、删除、打开 lens 或 Source/Split 高亮时，外层目标 range 应是包含 `#` 的完整 expression，不能只选中 `rect(...)` / `figure(...)` / `image(...)` 函数调用体。只选中函数调用体会丢失 Typst code mode 入口，后续提交、删除和 lens 都容易污染 source。内部 body/caption/content 文本若 provider 能定位，则仍是可进入的 text caret target，不和外层 structure selection 混成同一种状态。
 
 | Typst syntax | Document mode 入口 | 默认 editing surface |
 | --- | --- | --- |
@@ -661,6 +667,7 @@ Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一�
 - Lens 使用同一 source editor 能力的轻量实例或嵌入形态，只加载当前 active edit range。
 - Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外 lens 按钮；如果当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens。
 - Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
+- Source editor 的同步是弱约束: 它可以把普通 source selection/caret 映射到右侧 preview，但不能要求左侧源码用户遵守 Document target 状态机。源码中允许出现暂时不可编译、未闭合 marker、跨结构 selection 和任意文本编辑；右侧 preview 在失败或无法映射时应保留上一版成功预览、显示轻量反馈或清除无法证明的 overlay。
 
 LSP 能力原则:
 

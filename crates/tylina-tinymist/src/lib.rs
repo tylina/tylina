@@ -568,8 +568,10 @@ impl CompiledMappingSnapshot {
             .ok_or_else(|| SourceMappingError::new("span is not present in its source"))?;
         let range = node.range();
         let block_equation_body_range = block_equation_body_range_for_node(&node);
-        let special_range =
-            block_equation_body_range.or_else(|| non_text_figure_call_range_for_node(&node));
+        let special_range = block_equation_body_range.or_else(|| {
+            non_text_figure_call_range_for_node(&node)
+                .map(|range| source_range_with_leading_code_marker(source.text(), range))
+        });
         let is_text_like = special_range.is_none()
             && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
         let point_offset = if span_offset.offset <= range.len() {
@@ -578,7 +580,8 @@ impl CompiledMappingSnapshot {
             range.start
         };
         let file_path = path_for_id(world, file_id)?;
-        let element_range = special_range.unwrap_or(range);
+        let element_range = special_range
+            .unwrap_or_else(|| source_range_with_leading_code_marker(source.text(), range));
 
         Ok(SpanResolution {
             file_path,
@@ -702,7 +705,8 @@ fn rendered_caret_positions_for_source_offset(
         .filter(is_jumpable_text)
         .or_else(|| root.leaf_at(cursor, Side::After).filter(is_jumpable_text))
     else {
-        let positions = rendered_markup_marker_positions_for_source_offset(document, source, cursor);
+        let positions =
+            rendered_markup_marker_positions_for_source_offset(document, source, cursor);
         if !positions.is_empty() {
             return positions;
         }
@@ -795,7 +799,10 @@ fn rendered_markup_marker_positions_for_source_offset(
     rendered_empty_markup_marker_positions(document, source, marker)
 }
 
-fn markup_line_marker_for_source_offset(source: &Source, cursor: usize) -> Option<MarkupLineMarker> {
+fn markup_line_marker_for_source_offset(
+    source: &Source,
+    cursor: usize,
+) -> Option<MarkupLineMarker> {
     let source_text = source.text();
     let cursor = nearest_char_boundary(source_text, cursor);
     let (line_start, line_end) = source_line_bounds(source_text, cursor);
@@ -865,12 +872,8 @@ fn rendered_empty_markup_marker_positions(
     source: &Source,
     marker: MarkupLineMarker,
 ) -> Vec<PagePoint> {
-    let (same_previous_offset, same_next_offset) = adjacent_markup_text_offsets(
-        source,
-        marker.line_start,
-        marker.line_end,
-        marker.kind,
-    );
+    let (same_previous_offset, same_next_offset) =
+        adjacent_markup_text_offsets(source, marker.line_start, marker.line_end, marker.kind);
     let same_previous_position = same_previous_offset
         .and_then(|offset| rendered_line_start_position(document, source, offset));
     let same_next_position =
@@ -1129,12 +1132,28 @@ fn rendered_figure_edge_positions_for_source_offset(
 
 fn figure_call_range_for_source_offset(source: &Source, cursor: usize) -> Option<Range<usize>> {
     let root = LinkedNode::new(source.root());
+    figure_call_range_at_offset(source, &root, cursor).or_else(|| {
+        if source.text().as_bytes().get(cursor) == Some(&b'#') {
+            figure_call_range_at_offset(source, &root, cursor + 1)
+        } else {
+            None
+        }
+    })
+}
+
+fn figure_call_range_at_offset(
+    source: &Source,
+    root: &LinkedNode,
+    cursor: usize,
+) -> Option<Range<usize>> {
     root.leaf_at(cursor, Side::Before)
         .and_then(|node| enclosing_figure_call_range_for_node(&node))
+        .map(|range| source_range_with_leading_code_marker(source.text(), range))
         .filter(|range| range_contains_offset(range, cursor))
         .or_else(|| {
             root.leaf_at(cursor, Side::After)
                 .and_then(|node| enclosing_figure_call_range_for_node(&node))
+                .map(|range| source_range_with_leading_code_marker(source.text(), range))
                 .filter(|range| range_contains_offset(range, cursor))
         })
 }
@@ -1273,6 +1292,14 @@ fn range_contains_range(outer: &Range<usize>, inner: &Range<usize>) -> bool {
     outer.start <= inner.start && inner.end <= outer.end
 }
 
+fn source_range_with_leading_code_marker(source_text: &str, range: Range<usize>) -> Range<usize> {
+    if range.start > 0 && source_text.as_bytes().get(range.start - 1) == Some(&b'#') {
+        range.start - 1..range.end
+    } else {
+        range
+    }
+}
+
 fn selection_ladder_ranges_for_source_range(
     source: &Source,
     start_offset: usize,
@@ -1282,7 +1309,8 @@ fn selection_ladder_ranges_for_source_range(
     let selection = normalize_source_range(start_offset, end_offset, source_len);
     let root = LinkedNode::new(source.root());
     let probe_offset = selection_probe_offset(source.text(), &selection);
-    let Some(node) = selection_ladder_leaf_at(&root, probe_offset, selection.start == selection.end)
+    let Some(node) =
+        selection_ladder_leaf_at(&root, probe_offset, selection.start == selection.end)
     else {
         return Vec::new();
     };
@@ -1290,7 +1318,7 @@ fn selection_ladder_ranges_for_source_range(
     let mut ranges = Vec::new();
     let mut current = Some(node);
     while let Some(current_node) = current {
-        let range = current_node.range();
+        let range = source_range_with_leading_code_marker(source.text(), current_node.range());
         if should_include_selection_ladder_range(&range, &selection) {
             ranges.push(range);
         }
@@ -1449,14 +1477,11 @@ fn source_range_page_filter(
     source: &Source,
     source_range: &Range<usize>,
 ) -> Option<(usize, usize)> {
-    let mut page_indexes = rendered_caret_positions_for_source_offset(
-        document,
-        source,
-        source_range.start,
-    )
-    .into_iter()
-    .map(|point| point.page_index)
-    .collect::<Vec<_>>();
+    let mut page_indexes =
+        rendered_caret_positions_for_source_offset(document, source, source_range.start)
+            .into_iter()
+            .map(|point| point.page_index)
+            .collect::<Vec<_>>();
 
     let end_offset = source_range.end.saturating_sub(1);
     page_indexes.extend(
@@ -1721,7 +1746,7 @@ fn element_point_for_source_offset(
     }
 
     let node = source.find(span)?;
-    let range = node.range();
+    let range = source_range_with_leading_code_marker(source.text(), node.range());
     if source_offset < range.start || source_offset > range.end {
         return None;
     }
@@ -2013,9 +2038,7 @@ mod tests {
                                 let bbox = text.bbox();
                                 let top = bbox.min.y.min(bbox.max.y);
                                 let bottom = bbox.min.y.max(bbox.max.y);
-                                return Some(
-                                    (item_origin.y + (top + bottom) / 2.0).to_pt(),
-                                );
+                                return Some((item_origin.y + (top + bottom) / 2.0).to_pt());
                             }
                         }
                     }
