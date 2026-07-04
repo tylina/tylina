@@ -257,6 +257,50 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
   })
 }
 
+export function applyDocumentCaretMove(
+  state: EditorState,
+  direction: 'left' | 'right' | 'up' | 'down'
+): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return state
+  }
+
+  const offset = createDocumentCaretMoveOffset(state.source, selection, direction)
+  const selectedSourceRange = createCollapsedSourceRange({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    offset
+  })
+
+  return {
+    ...state,
+    selectedSourceRange,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+function createDocumentCaretMoveOffset(
+  source: string,
+  selection: SourceSelection,
+  direction: 'left' | 'right' | 'up' | 'down'
+): number {
+  if (selection.start !== selection.end) {
+    return direction === 'left' || direction === 'up' ? selection.start : selection.end
+  }
+
+  if (direction === 'left') {
+    return previousSourceOffset(source, selection.start)
+  }
+
+  if (direction === 'right') {
+    return nextSourceOffset(source, selection.end)
+  }
+
+  return sourceOffsetOnAdjacentLine(source, selection.start, direction)
+}
+
 export function applyDocumentCompositionCommit(
   state: EditorState,
   text: string
@@ -1508,6 +1552,63 @@ function previousSourceOffset(source: string, offset: number): number {
 function nextSourceOffset(source: string, offset: number): number {
   const next = Array.from(source.slice(offset)).at(0)
   return next ? offset + next.length : offset
+}
+
+function sourceOffsetOnAdjacentLine(
+  source: string,
+  offset: number,
+  direction: 'up' | 'down'
+): number {
+  const currentStart = lineStartOffset(source, offset)
+  const currentEnd = lineEndOffset(source, offset)
+  const column = offset - currentStart
+
+  if (direction === 'up') {
+    if (currentStart === 0) {
+      return offset
+    }
+
+    const previousEnd = currentStart - 1
+    const previousStart = lineStartOffset(source, previousEnd)
+    return sourceOffsetAtColumn(source, previousStart, previousEnd, column)
+  }
+
+  if (currentEnd >= source.length) {
+    return offset
+  }
+
+  const nextStart = currentEnd + 1
+  const nextEnd = lineEndOffset(source, nextStart)
+  return sourceOffsetAtColumn(source, nextStart, nextEnd, column)
+}
+
+function lineStartOffset(source: string, offset: number): number {
+  return source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+}
+
+function lineEndOffset(source: string, offset: number): number {
+  const end = source.indexOf('\n', offset)
+  return end === -1 ? source.length : end
+}
+
+function sourceOffsetAtColumn(
+  source: string,
+  lineStart: number,
+  lineEnd: number,
+  column: number
+): number {
+  let offset = lineStart
+  let currentColumn = 0
+  while (offset < lineEnd && currentColumn < column) {
+    const nextOffset = nextSourceOffset(source, offset)
+    if (nextOffset === offset || nextOffset > lineEnd) {
+      break
+    }
+    currentColumn += nextOffset - offset
+    offset = nextOffset
+  }
+
+  return offset
 }
 
 function isOrdinaryDocumentTextInput(text: string): boolean {

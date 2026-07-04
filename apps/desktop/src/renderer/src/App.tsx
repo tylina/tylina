@@ -14,6 +14,7 @@ import {
 import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
+  applyDocumentCaretMove,
   applyDocumentCompositionCommit,
   applyDocumentCut,
   applyDocumentDelete,
@@ -450,6 +451,28 @@ export function App(): JSX.Element {
     if (event.key === 'Enter') {
       event.preventDefault()
       setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
+      return
+    }
+
+    if (
+      event.key === 'ArrowLeft' ||
+      event.key === 'ArrowRight' ||
+      event.key === 'ArrowUp' ||
+      event.key === 'ArrowDown'
+    ) {
+      event.preventDefault()
+      setEditorState((currentState) =>
+        applyDocumentCaretMove(
+          currentState,
+          event.key === 'ArrowLeft'
+            ? 'left'
+            : event.key === 'ArrowRight'
+              ? 'right'
+              : event.key === 'ArrowUp'
+                ? 'up'
+                : 'down'
+        )
+      )
       return
     }
 

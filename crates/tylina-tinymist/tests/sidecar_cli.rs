@@ -559,6 +559,12 @@ fn sidecar_maps_cached_touying_slide_content_to_distinct_pages_and_boxes() {
         }),
         "cached Touying first slide range should produce visible selection boxes on its page: {boxes:?}",
     );
+    assert!(
+        rendered_boxes
+            .iter()
+            .all(|box_| box_["pageIndex"].as_u64() == Some(first_page)),
+        "cached Touying first slide body range should not include title or other slide pages: {boxes:?}",
+    );
 }
 
 #[test]

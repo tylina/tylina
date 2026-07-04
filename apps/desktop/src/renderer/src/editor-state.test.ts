@@ -7,6 +7,7 @@ import {
   applyDocumentCompositionCommit,
   applyDocumentCut,
   applyDocumentDelete,
+  applyDocumentCaretMove,
   applyDocumentPaste,
   applyDocumentTextInput,
   applyRenderedSvgPages,
@@ -749,6 +750,97 @@ describe('desktop editor state', () => {
       column: 0,
       offset: offset + 1
     })
+  })
+
+  test('moves the document caret left and right through English and Chinese source offsets', () => {
+    const source = 'Hello 中文 English.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 English.</text></svg>'
+      }
+    ])
+    const englishOffset = source.indexOf('English')
+    const chineseEndOffset = source.indexOf(' English')
+    const selectedEnglish = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, englishOffset)),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16 }]
+    )
+
+    const movedRight = applyDocumentCaretMove(selectedEnglish, 'right')
+    const movedLeftFromChineseEnd = applyDocumentCaretMove(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, chineseEndOffset)),
+      'left'
+    )
+
+    expect(movedRight.source).toBe(source)
+    expect(movedRight.history.undoStack).toHaveLength(0)
+    expect(movedRight.selectedRenderedPositions).toEqual([])
+    expect(movedRight.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(movedRight, englishOffset + 'E'.length)
+    )
+    expect(movedLeftFromChineseEnd.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(movedLeftFromChineseEnd, chineseEndOffset - '文'.length)
+    )
+  })
+
+  test('moves the document caret up and down by source line while preserving the column', () => {
+    const source = 'Alpha\n中文Beta\nGamma\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>中文Beta</text><text>Gamma</text></svg>'
+      }
+    ])
+    const betaColumnTwo = source.indexOf('Beta') + 'Be'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, betaColumnTwo)),
+      [{ pageIndex: 0, x: 122, y: 120, height: 16 }]
+    )
+
+    const movedUp = applyDocumentCaretMove(selected, 'up')
+    const movedDown = applyDocumentCaretMove(selected, 'down')
+
+    expect(movedUp.selectedSourceRange).toEqual(createSourceRangeForOffsets(movedUp, 4))
+    expect(movedUp.selectedSourceRange?.start).toMatchObject({
+      line: 0,
+      column: 4
+    })
+    expect(movedDown.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(movedDown, source.indexOf('Gamma') + 4)
+    )
+    expect(movedDown.selectedSourceRange?.start).toMatchObject({
+      line: 2,
+      column: 4
+    })
+    expect(movedDown.selectedRenderedPositions).toEqual([])
+  })
+
+  test('collapses a document selection to the requested edge when moving the caret', () => {
+    const source = 'Hello 中文 English.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 English.</text></svg>'
+      }
+    ])
+    const start = source.indexOf('中文')
+    const end = source.indexOf(' English')
+    const selected = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, start, end)),
+      [{ pageIndex: 0, x: 80, y: 96, width: 48, height: 16 }]
+    )
+
+    expect(applyDocumentCaretMove(selected, 'left').selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(selected, start)
+    )
+    expect(applyDocumentCaretMove(selected, 'right').selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(selected, end)
+    )
+    expect(applyDocumentCaretMove(selected, 'right').selectedRenderedSelectionBoxes).toEqual([])
   })
 
   test('backspace deletes the previous English source character from document mode', () => {
@@ -1604,6 +1696,78 @@ After theorem.
     expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
       committed.source
     )
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: committed.source
+      }
+    })
+  })
+
+  test('source lens preview and commit edit a Touying slide body with mixed Chinese and English text', () => {
+    const source = `#import "@preview/touying:0.7.3": *
+#import themes.simple: *
+#show: simple-theme.with(
+  aspect-ratio: "16-9",
+  config-page(width: 320pt, height: 180pt),
+)
+#set text(size: 12pt)
+= 中文 Touying English Deck
+== 中文 First English Slide
+中文 Touying English first slide body.
+== Second Slide
+Second Touying English slide body.
+`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 320, height: 180 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 Touying English first slide body.</text></svg>'
+      },
+      {
+        pageIndex: 1,
+        pageSize: { width: 320, height: 180 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Second Touying English slide body.</text></svg>'
+      }
+    ])
+    const bodyStart = source.indexOf('中文 Touying English first slide body.')
+    const bodyEnd = bodyStart + '中文 Touying English first slide body.'.length
+    const range = createSourceRangeForOffsets(rendered, bodyStart, bodyEnd)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 24, y: 84, width: 226, height: 18 }
+    ])
+
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: '中文 Touying Edited English first slide body.'
+    })
+    const previewed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 320, height: 180 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 Touying Edited English first slide body.</text></svg>'
+      },
+      {
+        pageIndex: 1,
+        pageSize: { width: 320, height: 180 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Second Touying English slide body.</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(previewed)
+
+    expect(draft.source).toContain('中文 Touying Edited English first slide body.')
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(previewed.preview.svgPages).toHaveLength(2)
+    expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(previewed.history.undoStack).toHaveLength(0)
+    expect(committed.source).toContain('中文 Touying Edited English first slide body.')
+    expect(committed.source).not.toContain('中文 Touying English first slide body.')
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      committed.source
+    )
+    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
     expect(committed.history.undoStack[0]).toMatchObject({
       kind: 'source-patch',
       patch: {

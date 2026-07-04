@@ -4,7 +4,9 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use tylina_tinymist::{MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession};
+use tylina_tinymist::{
+    MemoryWorkspace, PageHit, PagePoint, TinymistSourceMapper, TinymistSourceSession,
+};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
 const GREEN_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#00ff00"/></svg>"##;
@@ -66,7 +68,7 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
         .resolve_source_range_at_point(PageHit {
             page_index: positions[0].page_index,
             x: positions[0].x,
-            y: positions[0].y,
+            y: caret_hit_y(&positions[0]),
         })
         .expect("reverse mapping should run")
         .expect("rendered point should resolve back to source");
@@ -79,6 +81,121 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
     assert!(
         resolved.end.offset < second_repeat_offset,
         "resolved end must not drift to the second repeated word: {resolved:?}",
+    );
+}
+
+#[test]
+fn maps_caret_offsets_to_text_glyph_edges() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\nAlpha.\n";
+    let alpha_start = source.find("Alpha").expect("fixture has text");
+    let alpha_end = alpha_start + "Alpha".len();
+    let first_character_end = alpha_start + "A".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let first_character_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, alpha_start, first_character_end)
+        .expect("first character source range should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("first character should produce a rendered selection box");
+    let alpha_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, alpha_start, alpha_end)
+        .expect("word source range should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("word should produce a rendered selection box");
+    let before_first = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, alpha_start)
+        .expect("word start source offset should map to rendered positions");
+    let after_word = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, alpha_end)
+        .expect("word end source offset should map to rendered positions");
+
+    assert!(
+        (before_first[0].x - first_character_box.x).abs() < 0.5,
+        "caret before first glyph should sit on the glyph left edge, not inside it: position={:?}, box={:?}",
+        before_first[0],
+        first_character_box,
+    );
+    assert!(
+        (after_word[0].x - (alpha_box.x + alpha_box.width)).abs() < 0.5,
+        "caret after the word should sit on the word right edge, not inside the last glyph: position={:?}, box={:?}",
+        after_word[0],
+        alpha_box,
+    );
+}
+
+#[test]
+fn maps_entered_line_start_to_a_visible_caret() {
+    let source = "#set page(margin: 20pt)\nAlpha\nBeta\n";
+    let beta_start = source.find("Beta").expect("fixture has second line");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let beta_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, beta_start, beta_start + "B".len())
+        .expect("second line first glyph should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("second line first glyph should produce a selection box");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, beta_start)
+        .expect("second line start source offset should map to rendered positions");
+
+    assert!(
+        !positions.is_empty(),
+        "Enter-created line start should keep a visible caret",
+    );
+    assert!(
+        (positions[0].x - beta_box.x).abs() < 0.5,
+        "caret at an Enter-created line start should sit on the next line left edge: position={:?}, box={:?}",
+        positions[0],
+        beta_box,
+    );
+}
+
+#[test]
+fn maps_empty_entered_line_to_a_visible_caret() {
+    let source = "#set page(margin: 20pt)\nAlpha\n\nBeta\n";
+    let empty_line_offset = source.find("\n\n").expect("fixture has an empty line") + 1;
+    let alpha_start = source.find("Alpha").expect("fixture has first line");
+    let beta_start = source.find("Beta").expect("fixture has following line");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let alpha_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, alpha_start, alpha_start + "A".len())
+        .expect("first line should map to rendered boxes")
+        .into_iter()
+        .next()
+        .expect("first line should produce a box");
+    let beta_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, beta_start, beta_start + "B".len())
+        .expect("following line should map to rendered boxes")
+        .into_iter()
+        .next()
+        .expect("following line should produce a box");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, empty_line_offset)
+        .expect("empty Enter-created line source offset should map to rendered positions");
+
+    assert!(
+        !positions.is_empty(),
+        "empty Enter-created line should keep a visible caret",
+    );
+    assert!(
+        (positions[0].x - beta_box.x).abs() < 0.5,
+        "empty line caret should stay at the text column left edge: position={:?}, beta_box={:?}",
+        positions[0],
+        beta_box,
+    );
+    assert!(
+        alpha_box.y < positions[0].y && positions[0].y <= beta_box.y,
+        "empty line caret should be vertically between surrounding rendered lines: position={:?}, alpha_box={:?}, beta_box={:?}",
+        positions[0],
+        alpha_box,
+        beta_box,
     );
 }
 
@@ -108,7 +225,7 @@ fn maps_imported_file_source_offset_back_to_the_imported_file() {
         .resolve_source_range_at_point(PageHit {
             page_index: positions[0].page_index,
             x: positions[0].x,
-            y: positions[0].y,
+            y: caret_hit_y(&positions[0]),
         })
         .expect("reverse mapping should run")
         .expect("imported rendered point should resolve to source");
@@ -148,7 +265,7 @@ fn maps_included_file_source_offset_back_to_the_included_file() {
         .resolve_source_range_at_point(PageHit {
             page_index: positions[0].page_index,
             x: positions[0].x,
-            y: positions[0].y,
+            y: caret_hit_y(&positions[0]),
         })
         .expect("reverse mapping should run")
         .expect("included rendered point should resolve to source");
@@ -324,7 +441,7 @@ fn maps_heading_text_start_offset_to_rendered_position() {
         .resolve_source_range_at_point(PageHit {
             page_index: positions[0].page_index,
             x: positions[0].x,
-            y: positions[0].y,
+            y: caret_hit_y(&positions[0]),
         })
         .expect("reverse mapping should run")
         .expect("heading rendered point should resolve back to source");
@@ -336,11 +453,319 @@ fn maps_heading_text_start_offset_to_rendered_position() {
     );
 }
 
+#[test]
+fn maps_heading_marker_offset_to_a_heading_sized_caret() {
+    let source = "#set page(margin: 20pt)\n= Tylina\n\nBody text.\n";
+    let heading_marker_offset = source.find("= ").expect("fixture has a heading marker") + 1;
+    let heading_text_offset = source.find("Tylina").expect("fixture has heading text");
+    let body_offset = source.find("Body").expect("fixture has body text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let heading_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, heading_marker_offset)
+        .expect("heading marker source offset mapping should run");
+    let body_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, body_offset)
+        .expect("body source offset mapping should run");
+    let heading_text_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            heading_text_offset,
+            heading_text_offset + "T".len(),
+        )
+        .expect("heading text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("heading text should produce a selection box");
+
+    assert!(
+        !heading_positions.is_empty(),
+        "typing a heading marker should keep a visible provider-backed caret",
+    );
+    assert!(
+        !body_positions.is_empty(),
+        "body text should map to a rendered caret for size comparison",
+    );
+    assert!(
+        heading_positions[0].height > body_positions[0].height * 1.4,
+        "heading marker caret should use the rendered heading size: heading={:?}, body={:?}",
+        heading_positions[0],
+        body_positions[0],
+    );
+    assert!(
+        (heading_positions[0].x - heading_text_box.x).abs() < 0.5,
+        "heading marker caret should sit at the heading text start: position={:?}, box={:?}",
+        heading_positions[0],
+        heading_text_box,
+    );
+}
+
+#[test]
+fn maps_empty_heading_marker_to_a_heading_sized_caret() {
+    let source =
+        "#set page(margin: 20pt)\nPrevious paragraph.\n= \n= Reference heading\nBody text.\n";
+    let empty_heading_marker_offset = source
+        .find("= \n")
+        .expect("fixture has an empty heading marker")
+        + 1;
+    let previous_text_offset = source
+        .find("Previous paragraph")
+        .expect("fixture has previous text");
+    let reference_heading_offset = source
+        .find("Reference heading")
+        .expect("fixture has a reference heading");
+    let body_offset = source.find("Body").expect("fixture has body text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let empty_heading_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, empty_heading_marker_offset)
+        .expect("empty heading marker source offset mapping should run");
+    let body_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, body_offset)
+        .expect("body source offset mapping should run");
+    let reference_heading_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            reference_heading_offset,
+            reference_heading_offset + "R".len(),
+        )
+        .expect("reference heading text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("reference heading text should produce a selection box");
+    let previous_text_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            previous_text_offset,
+            previous_text_offset + "P".len(),
+        )
+        .expect("previous text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("previous text should produce a selection box");
+
+    assert!(
+        !empty_heading_positions.is_empty(),
+        "an empty heading line should keep a visible provider-backed caret",
+    );
+    assert!(
+        empty_heading_positions[0].height > body_positions[0].height * 1.4,
+        "empty heading caret should use the rendered heading size: heading={:?}, body={:?}",
+        empty_heading_positions[0],
+        body_positions[0],
+    );
+    assert!(
+        (empty_heading_positions[0].x - reference_heading_box.x).abs() < 0.5,
+        "empty heading caret should use the heading text column: position={:?}, reference={:?}",
+        empty_heading_positions[0],
+        reference_heading_box,
+    );
+    assert!(
+        (empty_heading_positions[0].y - (previous_text_box.y + reference_heading_box.y) / 2.0)
+            .abs()
+            < 0.5,
+        "empty heading caret should sit vertically between surrounding rendered lines: position={:?}, previous={:?}, reference={:?}",
+        empty_heading_positions[0],
+        previous_text_box,
+        reference_heading_box,
+    );
+}
+
+#[test]
+fn maps_empty_heading_marker_between_mixed_text_and_following_heading() {
+    let source = "#set page(margin: 20pt)\n= Tylina\n\nEnglish Typst preview sample.\n\n中文预览样例，用来验证中英文混排。\n\n= \n= Reference heading\n";
+    let empty_heading_marker_offset = source
+        .find("= \n")
+        .expect("fixture has an empty heading marker")
+        + 1;
+    let chinese_offset = source.find("中文").expect("fixture has Chinese text");
+    let reference_heading_offset = source
+        .find("Reference heading")
+        .expect("fixture has a reference heading");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let empty_heading_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, empty_heading_marker_offset)
+        .expect("empty heading marker source offset mapping should run");
+    let chinese_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            chinese_offset,
+            chinese_offset + "中".len(),
+        )
+        .expect("Chinese text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("Chinese text should produce a selection box");
+    let reference_heading_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            reference_heading_offset,
+            reference_heading_offset + "R".len(),
+        )
+        .expect("reference heading text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("reference heading text should produce a selection box");
+
+    assert!(
+        !empty_heading_positions.is_empty(),
+        "an empty heading marker between mixed text and a following heading should stay visible",
+    );
+    assert!(
+        chinese_box.y < empty_heading_positions[0].y
+            && empty_heading_positions[0].y < reference_heading_box.y,
+        "empty heading caret should not drift onto the previous mixed text line: position={:?}, previous={:?}, reference={:?}",
+        empty_heading_positions[0],
+        chinese_box,
+        reference_heading_box,
+    );
+    assert!(
+        (empty_heading_positions[0].y - (chinese_box.y + reference_heading_box.y) / 2.0).abs()
+            < 0.5,
+        "empty heading caret should sit halfway between surrounding rendered lines: position={:?}, previous={:?}, reference={:?}",
+        empty_heading_positions[0],
+        chinese_box,
+        reference_heading_box,
+    );
+}
+
+#[test]
+fn maps_list_markers_to_visible_item_text_carets() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\n- 中文 list item\n+ English enum item\nPlain text.\n";
+    let list_marker_offset = source.find("- ").expect("fixture has a list marker") + 1;
+    let enum_marker_offset = source.find("+ ").expect("fixture has an enum marker") + 1;
+    let list_text_offset = source.find("中文").expect("fixture has list item text");
+    let enum_text_offset = source.find("English").expect("fixture has enum item text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let list_marker_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, list_marker_offset)
+        .expect("list marker source offset mapping should run");
+    let enum_marker_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, enum_marker_offset)
+        .expect("enum marker source offset mapping should run");
+    let list_text_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            list_text_offset,
+            list_text_offset + "中".len(),
+        )
+        .expect("list item text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("list item text should produce a selection box");
+    let enum_text_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            enum_text_offset,
+            enum_text_offset + "E".len(),
+        )
+        .expect("enum item text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("enum item text should produce a selection box");
+
+    assert!(
+        !list_marker_positions.is_empty(),
+        "typing a list marker should keep a visible provider-backed caret",
+    );
+    assert!(
+        !enum_marker_positions.is_empty(),
+        "typing an enum marker should keep a visible provider-backed caret",
+    );
+    assert!(
+        (list_marker_positions[0].x - list_text_box.x).abs() < 0.5,
+        "list marker caret should sit at the list item text start: position={:?}, box={:?}",
+        list_marker_positions[0],
+        list_text_box,
+    );
+    assert!(
+        (enum_marker_positions[0].x - enum_text_box.x).abs() < 0.5,
+        "enum marker caret should sit at the enum item text start: position={:?}, box={:?}",
+        enum_marker_positions[0],
+        enum_text_box,
+    );
+}
+
+#[test]
+fn maps_empty_list_markers_to_visible_item_carets() {
+    let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\n- \n- Reference list item\n+ \n+ Reference enum item\n";
+    let empty_list_marker_offset = source.find("- \n").expect("fixture has an empty list marker") + 1;
+    let reference_list_text_offset = source
+        .find("Reference list")
+        .expect("fixture has a reference list item");
+    let empty_enum_marker_offset = source.find("+ \n").expect("fixture has an empty enum marker") + 1;
+    let reference_enum_text_offset = source
+        .find("Reference enum")
+        .expect("fixture has a reference enum item");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let empty_list_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, empty_list_marker_offset)
+        .expect("empty list marker source offset mapping should run");
+    let empty_enum_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, empty_enum_marker_offset)
+        .expect("empty enum marker source offset mapping should run");
+    let reference_list_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            reference_list_text_offset,
+            reference_list_text_offset + "R".len(),
+        )
+        .expect("reference list item text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("reference list item text should produce a selection box");
+    let reference_enum_box = snapshot
+        .rendered_selection_boxes_for_source_range(
+            MAIN_FILE,
+            reference_enum_text_offset,
+            reference_enum_text_offset + "R".len(),
+        )
+        .expect("reference enum item text should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("reference enum item text should produce a selection box");
+
+    assert!(
+        !empty_list_positions.is_empty(),
+        "an empty list item should keep a visible provider-backed caret",
+    );
+    assert!(
+        !empty_enum_positions.is_empty(),
+        "an empty enum item should keep a visible provider-backed caret",
+    );
+    assert_caret_height_close_to(empty_list_positions[0].height, 16.0);
+    assert_caret_height_close_to(empty_enum_positions[0].height, 16.0);
+    assert!(
+        (empty_list_positions[0].x - reference_list_box.x).abs() < 0.5,
+        "empty list item caret should use the list text column: position={:?}, reference={:?}",
+        empty_list_positions[0],
+        reference_list_box,
+    );
+    assert!(
+        (empty_enum_positions[0].x - reference_enum_box.x).abs() < 0.5,
+        "empty enum item caret should use the enum text column: position={:?}, reference={:?}",
+        empty_enum_positions[0],
+        reference_enum_box,
+    );
+}
+
 fn assert_caret_height_close_to(actual: f64, expected: f64) {
     assert!(
         (actual - expected).abs() < 0.01,
         "expected caret height {actual}pt to match text size {expected}pt",
     );
+}
+
+fn caret_hit_y(position: &PagePoint) -> f64 {
+    position.y - position.height / 2.0
 }
 
 #[test]
@@ -363,7 +788,7 @@ fn maps_inline_math_text_start_offset_to_rendered_position() {
         .resolve_source_range_at_point(PageHit {
             page_index: positions[0].page_index,
             x: positions[0].x,
-            y: positions[0].y,
+            y: caret_hit_y(&positions[0]),
         })
         .expect("reverse mapping should run")
         .expect("inline math rendered point should resolve back to source");
@@ -963,6 +1388,12 @@ fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
                 && box_.width > 0.0
                 && box_.height > 0.0),
         "Touying first slide range should produce visible selection boxes on its slide page: {boxes:?}",
+    );
+    assert!(
+        boxes
+            .iter()
+            .all(|box_| box_.page_index == first_positions[0].page_index),
+        "Touying first slide body range should not include unrelated boxes from title or other slide pages: {boxes:?}",
     );
 
     let probe = snapshot

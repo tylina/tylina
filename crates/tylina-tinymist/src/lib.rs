@@ -31,6 +31,7 @@ use typst::{
     foundations::Bytes,
     layout::{Abs, Frame, FrameItem, Point, Size},
     syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
+    text::TextItem,
     visualize::Geometry,
 };
 use typst_svg::SvgOptions;
@@ -122,6 +123,15 @@ pub struct RenderedSvgPage {
     pub page_index: usize,
     pub page_size: PageSize,
     pub svg: String,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct MarkupLineMarker {
+    kind: SyntaxKind,
+    line_start: usize,
+    line_end: usize,
+    text_start: usize,
+    has_text: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -683,6 +693,16 @@ fn rendered_caret_positions_for_source_offset(
         .filter(is_jumpable_text)
         .or_else(|| root.leaf_at(cursor, Side::After).filter(is_jumpable_text))
     else {
+        let positions = rendered_markup_marker_positions_for_source_offset(document, source, cursor);
+        if !positions.is_empty() {
+            return positions;
+        }
+
+        let positions = rendered_empty_line_positions_for_source_offset(document, source, cursor);
+        if !positions.is_empty() {
+            return positions;
+        }
+
         return rendered_element_positions_for_source_offset(document, source, cursor);
     };
 
@@ -738,10 +758,282 @@ fn rendered_caret_positions_for_source_offset(
     }
 
     if positions.is_empty() {
+        positions = rendered_empty_line_positions_for_source_offset(document, source, cursor);
+    }
+
+    if positions.is_empty() {
         return rendered_element_positions_for_source_offset(document, source, cursor);
     }
 
     positions
+}
+
+fn rendered_markup_marker_positions_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> Vec<PagePoint> {
+    let Some(marker) = markup_line_marker_for_source_offset(source, cursor) else {
+        return Vec::new();
+    };
+
+    if marker.has_text {
+        return rendered_caret_positions_for_source_offset(document, source, marker.text_start);
+    }
+
+    rendered_empty_markup_marker_positions(document, source, marker)
+}
+
+fn markup_line_marker_for_source_offset(source: &Source, cursor: usize) -> Option<MarkupLineMarker> {
+    let source_text = source.text();
+    let cursor = nearest_char_boundary(source_text, cursor);
+    let (line_start, line_end) = source_line_bounds(source_text, cursor);
+    let marker = markup_line_marker_at(source, line_start, line_end)?;
+    if cursor > marker.text_start {
+        return None;
+    }
+
+    Some(marker)
+}
+
+fn markup_line_marker_at(
+    source: &Source,
+    line_start: usize,
+    line_end: usize,
+) -> Option<MarkupLineMarker> {
+    let source_text = source.text();
+    let line = &source_text[line_start..line_end];
+    let (marker_len, marker_kind) = line_marker_len_and_kind(line)?;
+
+    let marker_end = line_start + marker_len;
+    let root = LinkedNode::new(source.root());
+    if root
+        .leaf_at(marker_end, Side::Before)
+        .is_none_or(|node| node.kind() != marker_kind || node.offset() != line_start)
+    {
+        return None;
+    }
+
+    let mut text_start = marker_end;
+    while text_start < line_end {
+        let character = source_text[text_start..line_end].chars().next()?;
+        if !character.is_whitespace() {
+            break;
+        }
+        text_start += character.len_utf8();
+    }
+
+    Some(MarkupLineMarker {
+        kind: marker_kind,
+        line_start,
+        line_end,
+        text_start,
+        has_text: text_start < line_end,
+    })
+}
+
+fn line_marker_len_and_kind(line: &str) -> Option<(usize, SyntaxKind)> {
+    let heading_marker_len = line.bytes().take_while(|byte| *byte == b'=').count();
+    if heading_marker_len > 0 {
+        return Some((heading_marker_len, SyntaxKind::HeadingMarker));
+    }
+
+    if line.starts_with("-") {
+        return Some((1, SyntaxKind::ListMarker));
+    }
+
+    if line.starts_with("+") {
+        return Some((1, SyntaxKind::EnumMarker));
+    }
+
+    None
+}
+
+fn rendered_empty_markup_marker_positions(
+    document: &TypstDocument,
+    source: &Source,
+    marker: MarkupLineMarker,
+) -> Vec<PagePoint> {
+    let (same_previous_offset, same_next_offset) = adjacent_markup_text_offsets(
+        source,
+        marker.line_start,
+        marker.line_end,
+        marker.kind,
+    );
+    let same_previous_position = same_previous_offset
+        .and_then(|offset| rendered_line_start_position(document, source, offset));
+    let same_next_position =
+        same_next_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
+
+    let (any_previous_offset, any_next_offset) =
+        adjacent_non_empty_line_offsets(source.text(), marker.line_start, marker.line_end);
+    let any_previous_position = any_previous_offset
+        .and_then(|offset| rendered_line_start_position(document, source, offset));
+    let any_next_position =
+        any_next_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
+
+    let Some(reference_position) = same_next_position
+        .as_ref()
+        .or(same_previous_position.as_ref())
+        .or(any_next_position.as_ref())
+        .or(any_previous_position.as_ref())
+    else {
+        return Vec::new();
+    };
+
+    let y = match (&any_previous_position, &any_next_position) {
+        (Some(previous), Some(next)) if previous.page_index == next.page_index => {
+            (previous.y + next.y) / 2.0
+        }
+        (Some(previous), _) => previous.y + previous.height * 1.4,
+        (_, Some(next)) => (next.y - next.height * 1.4).max(next.height),
+        _ => reference_position.y,
+    };
+
+    vec![PagePoint {
+        page_index: reference_position.page_index,
+        x: reference_position.x,
+        y,
+        height: reference_position.height,
+    }]
+}
+
+fn adjacent_markup_text_offsets(
+    source: &Source,
+    current_line_start: usize,
+    current_line_end: usize,
+    marker_kind: SyntaxKind,
+) -> (Option<usize>, Option<usize>) {
+    let source_text = source.text();
+    let mut previous = None;
+    let mut next = None;
+    let mut line_start = 0;
+
+    for line in source_text.split_inclusive('\n') {
+        let line_without_newline = line.strip_suffix('\n').unwrap_or(line);
+        let line_end = line_start + line_without_newline.len();
+        if let Some(marker) = markup_line_marker_at(source, line_start, line_end)
+            && marker.kind == marker_kind
+            && marker.has_text
+        {
+            if line_end <= current_line_start {
+                previous = Some(marker.text_start);
+            } else if line_start >= current_line_end {
+                next = Some(marker.text_start);
+                break;
+            }
+        }
+        line_start += line.len();
+    }
+
+    (previous, next)
+}
+
+fn rendered_empty_line_positions_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> Vec<PagePoint> {
+    let source_text = source.text();
+    let cursor = nearest_char_boundary(source_text, cursor);
+    let (line_start, line_end) = source_line_bounds(source_text, cursor);
+    if !source_text[line_start..line_end].trim().is_empty() {
+        return Vec::new();
+    }
+
+    let (previous_offset, next_offset) =
+        adjacent_non_empty_line_offsets(source_text, line_start, line_end);
+    let previous_position =
+        previous_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
+    let next_position =
+        next_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
+
+    let Some(reference_position) = next_position.as_ref().or(previous_position.as_ref()) else {
+        return Vec::new();
+    };
+
+    let y = match (&previous_position, &next_position) {
+        (Some(previous), Some(next)) if previous.page_index == next.page_index => {
+            (previous.y + next.y) / 2.0
+        }
+        (Some(previous), _) => previous.y + previous.height * 1.4,
+        (_, Some(next)) => (next.y - next.height * 1.4).max(next.height),
+        _ => reference_position.y,
+    };
+
+    vec![PagePoint {
+        page_index: reference_position.page_index,
+        x: reference_position.x,
+        y,
+        height: reference_position.height,
+    }]
+}
+
+fn rendered_line_start_position(
+    document: &TypstDocument,
+    source: &Source,
+    offset: usize,
+) -> Option<PagePoint> {
+    let end_offset = next_source_char_boundary(source.text(), offset);
+    rendered_selection_boxes_for_source_range(document, source, offset, end_offset)
+        .into_iter()
+        .next()
+        .map(|box_| PagePoint {
+            page_index: box_.page_index,
+            x: box_.x,
+            y: box_.y,
+            height: box_.height,
+        })
+}
+
+fn next_source_char_boundary(source_text: &str, offset: usize) -> usize {
+    source_text[offset..]
+        .chars()
+        .next()
+        .map(|character| offset + character.len_utf8())
+        .unwrap_or(offset)
+}
+
+fn source_line_bounds(source_text: &str, cursor: usize) -> (usize, usize) {
+    let line_start = source_text[..cursor]
+        .rfind('\n')
+        .map(|offset| offset + 1)
+        .unwrap_or(0);
+    let line_end = source_text[cursor..]
+        .find('\n')
+        .map(|offset| cursor + offset)
+        .unwrap_or(source_text.len());
+
+    (line_start, line_end)
+}
+
+fn adjacent_non_empty_line_offsets(
+    source_text: &str,
+    current_line_start: usize,
+    current_line_end: usize,
+) -> (Option<usize>, Option<usize>) {
+    let mut previous = None;
+    let mut next = None;
+    let mut line_start = 0;
+
+    for line in source_text.split_inclusive('\n') {
+        let line_without_newline = line.strip_suffix('\n').unwrap_or(line);
+        let line_end = line_start + line_without_newline.len();
+        if let Some(relative_text_start) =
+            line_without_newline.find(|character: char| !character.is_whitespace())
+        {
+            let text_start = line_start + relative_text_start;
+            if line_end <= current_line_start {
+                previous = Some(text_start);
+            } else if line_start >= current_line_end {
+                next = Some(text_start);
+                break;
+            }
+        }
+        line_start += line.len();
+    }
+
+    (previous, next)
 }
 
 fn rendered_element_positions_for_source_offset(
@@ -1056,6 +1348,7 @@ fn rendered_selection_boxes_for_source_range(
         return Vec::new();
     }
     let fallback_ranges = selection_ladder_ranges_for_source_range(source, range.start, range.end);
+    let page_filter = source_range_page_filter(document, source, &range);
 
     let mut boxes = Vec::new();
     for (page_index, page) in paged_doc.pages().iter().enumerate() {
@@ -1102,6 +1395,17 @@ fn rendered_selection_boxes_for_source_range(
         boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
     }
 
+    if let Some((start_page, end_page)) = page_filter {
+        let filtered_boxes = boxes
+            .iter()
+            .copied()
+            .filter(|box_| box_.page_index >= start_page && box_.page_index <= end_page)
+            .collect::<Vec<_>>();
+        if !filtered_boxes.is_empty() {
+            boxes = filtered_boxes;
+        }
+    }
+
     boxes.sort_by(|left, right| {
         left.page_index
             .cmp(&right.page_index)
@@ -1109,6 +1413,32 @@ fn rendered_selection_boxes_for_source_range(
             .then_with(|| left.x.total_cmp(&right.x))
     });
     boxes
+}
+
+fn source_range_page_filter(
+    document: &TypstDocument,
+    source: &Source,
+    source_range: &Range<usize>,
+) -> Option<(usize, usize)> {
+    let mut page_indexes = rendered_caret_positions_for_source_offset(
+        document,
+        source,
+        source_range.start,
+    )
+    .into_iter()
+    .map(|point| point.page_index)
+    .collect::<Vec<_>>();
+
+    let end_offset = source_range.end.saturating_sub(1);
+    page_indexes.extend(
+        rendered_caret_positions_for_source_offset(document, source, end_offset)
+            .into_iter()
+            .map(|point| point.page_index),
+    );
+
+    let start_page = page_indexes.iter().min().copied()?;
+    let end_page = page_indexes.iter().max().copied()?;
+    Some((start_page, end_page))
 }
 
 fn source_range_bounds_in_frame(
@@ -1414,10 +1744,10 @@ fn find_caret_in_frame(
                         let glyph_start = glyph.span.1 as usize;
                         let glyph_end = glyph_start + glyph.range().len();
                         if (glyph_start..=glyph_end).contains(&offset) {
-                            return Some((
-                                cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset),
-                                text.size,
-                            ));
+                            let mut point =
+                                cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
+                            point.y = text_caret_bottom_y(text, pos.y);
+                            return Some((point, text.size));
                         }
 
                         let distance = if offset < glyph_start {
@@ -1429,6 +1759,7 @@ fn find_caret_in_frame(
                             *min_distance = distance;
                             *closest_point =
                                 cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
+                            closest_point.y = text_caret_bottom_y(text, pos.y);
                             *closest_height = text.size;
                         }
                     }
@@ -1440,6 +1771,7 @@ fn find_caret_in_frame(
                         if distance < *min_distance {
                             *min_distance = distance;
                             *closest_point = pos;
+                            closest_point.y = text_caret_bottom_y(text, pos.y);
                             *closest_height = text.size;
                         }
                     }
@@ -1461,11 +1793,30 @@ fn cursor_point_for_glyph(
     glyph_end: usize,
     offset: usize,
 ) -> Point {
-    if glyph_end > glyph_start && offset >= glyph_end {
-        Point::new(pos.x + width * 0.75, pos.y)
-    } else {
-        Point::new(pos.x + width * 0.25, pos.y)
+    if glyph_end <= glyph_start {
+        return pos;
     }
+
+    let clamped_offset = offset.clamp(glyph_start, glyph_end);
+    let ratio = (clamped_offset - glyph_start) as f64 / (glyph_end - glyph_start) as f64;
+    Point::new(pos.x + width * ratio, pos.y)
+}
+
+fn text_caret_bottom_y(text: &TextItem, baseline_y: Abs) -> Abs {
+    text_visual_center_y(text, baseline_y)
+        .map(|center_y| center_y + text.size / 2.0)
+        .unwrap_or(baseline_y)
+}
+
+fn text_visual_center_y(text: &TextItem, baseline_y: Abs) -> Option<Abs> {
+    let bbox = text.bbox();
+    let top = bbox.min.y.min(bbox.max.y);
+    let bottom = bbox.min.y.max(bbox.max.y);
+    if !top.to_pt().is_finite() || !bottom.to_pt().is_finite() || bottom.to_pt() <= top.to_pt() {
+        return None;
+    }
+
+    Some(baseline_y + (top + bottom) / 2.0)
 }
 
 fn probe_frame_for_source_offset(
@@ -1501,7 +1852,9 @@ fn probe_frame_for_source_offset(
                         let glyph_end = glyph_start + glyph.range().len();
                         if source_offset >= glyph_start && source_offset < glyph_end {
                             let x = (cursor.x + width / 2.0).to_pt();
-                            let y = (cursor.y - text.size / 2.0).to_pt();
+                            let y = text_visual_center_y(text, cursor.y)
+                                .unwrap_or(cursor.y - text.size / 2.0)
+                                .to_pt();
                             return Some((x, y, text.size.to_pt()));
                         }
                     }
@@ -1549,5 +1902,98 @@ fn collect_font_families_for_source_offset(
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    const MAIN_FILE: &str = "/workspace/main.typ";
+
+    #[test]
+    fn centers_cjk_caret_vertically_on_the_rendered_text_bounds() {
+        let source = "#set page(width: 360pt, height: 220pt, margin: 20pt)\n#set text(size: 24pt)\n中文 English.\n";
+        let caret_offset = source.find("文").expect("fixture has CJK text");
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+        let positions = snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, caret_offset)
+            .expect("CJK caret source offset mapping should run");
+
+        assert_eq!(positions.len(), 1);
+
+        let document = snapshot
+            .paged_document()
+            .expect("fixture should have a paged document");
+        let source = snapshot
+            .artifact
+            .world()
+            .source_by_path(Path::new(MAIN_FILE))
+            .expect("fixture source should resolve");
+        let visual_center = text_visual_center_for_source_offset(
+            &document.pages()[0].frame,
+            source.id(),
+            &source,
+            caret_offset,
+            Point::zero(),
+        )
+        .expect("CJK source offset should have visual text bounds");
+        let caret_center = positions[0].y - positions[0].height / 2.0;
+
+        assert!(
+            (caret_center - visual_center).abs() <= 0.25,
+            "CJK caret should be vertically centered on rendered glyph bounds: caret={caret_center}, visual={visual_center}, position={:?}",
+            positions[0],
+        );
+    }
+
+    fn text_visual_center_for_source_offset(
+        frame: &Frame,
+        source_id: FileId,
+        source: &Source,
+        source_offset: usize,
+        origin: Point,
+    ) -> Option<f64> {
+        for &(pos, ref item) in frame.items() {
+            let item_origin = origin + pos;
+            match item {
+                FrameItem::Group(group) => {
+                    if let Some(center) = text_visual_center_for_source_offset(
+                        &group.frame,
+                        source_id,
+                        source,
+                        source_offset,
+                        item_origin,
+                    ) {
+                        return Some(center);
+                    }
+                }
+                FrameItem::Text(text) => {
+                    for glyph in &text.glyphs {
+                        let (span, span_offset) = glyph.span;
+                        if span.id() == Some(source_id)
+                            && let Some(node) = source.find(span)
+                        {
+                            let glyph_start = node.range().start + usize::from(span_offset);
+                            let glyph_end = glyph_start + glyph.range().len();
+                            if source_offset >= glyph_start && source_offset <= glyph_end {
+                                let bbox = text.bbox();
+                                let top = bbox.min.y.min(bbox.max.y);
+                                let bottom = bbox.min.y.max(bbox.max.y);
+                                return Some(
+                                    (item_origin.y + (top + bottom) / 2.0).to_pt(),
+                                );
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        None
     }
 }

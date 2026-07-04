@@ -15,6 +15,10 @@ const mainFilePath = '/workspace/main.typ'
 const greenSvgBase64 =
   'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+'
 const encodeResource = (contents: string): string => Buffer.from(contents, 'utf8').toString('base64')
+const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
+  x: position.x,
+  y: position.y - position.height / 2
+})
 
 describe('Tinymist sidecar provider', () => {
   test('maps a rendered hit back to the first repeated source word through the real sidecar', async () => {
@@ -45,7 +49,7 @@ describe('Tinymist sidecar provider', () => {
 
     const hit = createRenderedHit({
       pageIndex: positions[0].pageIndex,
-      pagePoint: { x: positions[0].x, y: positions[0].y },
+      pagePoint: caretHitPoint(positions[0]),
       pageSize: { width: 595, height: 842 },
       pageOffset: { x: 0, y: 0 },
       renderGeneration: workspace.renderGeneration,
@@ -150,7 +154,7 @@ describe('Tinymist sidecar provider', () => {
         workspace,
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
-          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pagePoint: caretHitPoint(positions[0]),
           pageSize: { width: 595, height: 842 },
           pageOffset: { x: 0, y: 0 },
           renderGeneration: workspace.renderGeneration,
@@ -212,7 +216,7 @@ describe('Tinymist sidecar provider', () => {
         workspace,
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
-          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pagePoint: caretHitPoint(positions[0]),
           pageSize: { width: 595, height: 842 },
           pageOffset: { x: 0, y: 0 },
           renderGeneration: workspace.renderGeneration,
@@ -647,6 +651,7 @@ describe('Tinymist sidecar provider', () => {
             box.pageIndex === firstPositions[0].pageIndex && box.width > 0 && box.height > 0
         )
       ).toBe(true)
+      expect(boxes.every((box) => box.pageIndex === firstPositions[0].pageIndex)).toBe(true)
     } finally {
       client.dispose()
     }
@@ -698,7 +703,7 @@ describe('Tinymist sidecar provider', () => {
         workspace,
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
-          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pagePoint: caretHitPoint(positions[0]),
           pageSize: { width: 280, height: 200 },
           pageOffset: { x: 0, y: 0 },
           renderGeneration: workspace.renderGeneration,
@@ -766,7 +771,7 @@ describe('Tinymist sidecar provider', () => {
         workspace,
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
-          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pagePoint: caretHitPoint(positions[0]),
           pageSize: { width: 300, height: 220 },
           pageOffset: { x: 0, y: 0 },
           renderGeneration: workspace.renderGeneration,
@@ -882,7 +887,7 @@ describe('Tinymist sidecar provider', () => {
         workspace,
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
-          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pagePoint: caretHitPoint(positions[0]),
           pageSize: { width: 595, height: 842 },
           pageOffset: { x: 0, y: 0 },
           renderGeneration: workspace.renderGeneration,

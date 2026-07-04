@@ -185,6 +185,8 @@
 - [x] Document mode 点击数学公式后定位 source 或显示合理 fallback。
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [x] caret 会闪烁，且高度来自 provider 返回的当前位置 text size，不写死 CSS 高度。
+- [x] caret overlay 以 provider 返回的 insertion x 坐标为中心，不把 2px 光标条左边缘贴到 x；真实 Electron/CDP 已量测英文、中文、中文后英文字符边界，水平差为 0px 或 0.0078px 亚像素误差。截图: `/tmp/tylina-caret-offset-recheck.png`、`/tmp/tylina-caret-cjk-boundaries.png`。
+- [x] 中文 caret 竖直位置按真实 TextItem glyph visual bbox 居中，caret 高度仍跟当前位置 text size 走；`文|混` 局部截图里黑字 bbox 为 `y=92..135`、蓝色 caret 为 `y=90..137`，不再整体偏上。截图: `/tmp/tylina-caret-cjk-vertical-fixed.png`、`/tmp/tylina-caret-cjk-vertical-fixed-crop.png`。
 - [x] 非折叠 source range 会显示 provider-backed selection overlay，不虚构成细 caret；第一版已用 Source/Split 源码选区和 Tinymist start/end rendered positions 验证。
 - [x] 真实 preview click 中 provider 直接返回粗 range 的第一版 fixture: 点击 rendered `#rect(...)` shape 会选中对应函数调用 source range，并用同一条 overlay 路径覆盖非文本元素。
 - [x] 真实 preview click 中 provider 直接返回 display equation 的粗 range fixture: 点击 block math 内部会选中整个 equation body，并用同一条 overlay 路径覆盖数学块。
@@ -209,6 +211,7 @@
 - [ ] 列表输入可用，例如 `- item`。
 - [ ] inline math 输入可用，例如 `$x$`。
 - [x] Enter 创建新行，并让光标留在新行中继续输入。
+- [x] Document-only 第一版方向键移动光标: 左右按 JS/source 字符 offset 移动，上下按 source line/column 移动，并清除旧 rendered positions 等待 provider remap；这还不是最终视觉行导航。
 - [x] Backspace 行为可预测，英文和中文都按 JS source offset 删除前一个字符，不按 UTF-8 byte slice 删除。
 - [x] Delete 行为可预测，英文和中文都按 JS source offset 删除后一个字符，不按 UTF-8 byte slice 删除。
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
@@ -286,7 +289,7 @@
 - [ ] 继续评估 `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles` 对 Tylina UI/IPC 的完整映射。
 - [ ] 从 `local/github/compiled-typst/generated/native` 选择最小原生语法 fixture。
 - [x] 从 `local/github/compiled-typst/generated/theorems` 和缓存 `@preview/theorion:0.4.0` 参考并压缩出最小 theorem fixture: `#theorem(title: "中文 English theorem title")[中文 theorem body with English text.]`，覆盖 theorem body source offset、selection boxes 和 body -> theorem call/block selection ladder。
-- [x] 从 `local/github/compiled-typst/generated/touying` 和缓存 `@preview/touying:0.7.3` 参考并压缩出最小 Touying fixture: `simple-theme` heading-based slides，覆盖两张 slide 的中英混合正文 source offset -> 不同 pageIndex、selection boxes 和 provider reverse mapping。
+- [x] 从 `local/github/compiled-typst/generated/touying` 和缓存 `@preview/touying:0.7.3` 参考并压缩出最小 Touying fixture: `simple-theme` heading-based slides，覆盖两张 slide 的中英混合正文 source offset -> 不同 pageIndex、selection boxes、provider reverse mapping，并修正 first slide body range 不应混入 title page 或其它 slide boxes。
 - [x] 从 `local/github/compiled-typst/generated/cetz` 参考并压缩出 CeTZ fixture: `@preview/cetz:0.4.2` 的 `canvas/content` 中英混合 label，覆盖 package 输出里的 source offset、click reverse 和 selection boxes。
 - [x] 从 `local/github/compiled-typst/generated/cetz-plot` 和缓存 `@preview/cetz-plot:0.1.3` 参考并压缩出最小 cetz-plot fixture: `plot.plot` + `plot.add` legend 中英混合 label，覆盖 source offset、selection boxes 和 provider reverse mapping。
 - [x] 从 `local/github/compiled-typst/generated/lilaq` 和缓存 `@preview/lilaq:0.6.0` 参考并压缩出最小 Lilaq fixture: `lq.diagram` + `lq.plot` legend 中英混合 label，覆盖 source offset、selection boxes 和 provider reverse mapping。
@@ -294,7 +297,7 @@
 - [x] 记录已加入的 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying fixture 覆盖的真实 UX 场景。
 - [ ] 不整批复制大语料入库。
 - [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 全部 source lens UX 完成。
-- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ/Fletcher 已有真实桌面 source lens UI 验证，cetz-plot 和 Lilaq 已用真实桌面 source lens 验证中英 legend label 的实时预览和提交回写，Theorion 已用真实桌面 source lens 验证中英 theorem body 的实时预览和提交回写，Touying 还只有后端/sidecar/client source mapping 小样例。
+- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ/Fletcher 已有真实桌面 source lens UI 验证，cetz-plot 和 Lilaq 已用真实桌面 source lens 验证中英 legend label 的实时预览和提交回写，Theorion 已用真实桌面 source lens 验证中英 theorem body 的实时预览和提交回写，Touying 已用真实桌面 source lens 验证中英 slide body 的实时预览和提交回写；其它包结构和复杂块仍未完成。
 
 ## Phase 8: 第三方包通用体验
 
@@ -308,10 +311,10 @@
 - [x] Fletcher 小样例能点击并显示范围。
 - [x] Fletcher 小样例能打开 source lens: 真实 Electron/CDP 中点击 `@preview/fletcher:0.5.8` diagram node 输出后先落 provider-backed caret，再用 selection ladder 扩到 `中文 Fletcher English node`，能显示 selection box 并打开 source lens。截图: `/tmp/tylina-fletcher-source-lens-ui-zh-en.png`。
 - [x] theorem/theorion 样例能选择 theorem body 或 theorem block；provider、JSON sidecar CLI 和 TypeScript long-lived client 已覆盖 theorem body source mapping 与 body -> theorem call/block selection ladder，真实 Electron/CDP 已验证中英 theorem body 从 rendered package 输出打开 source lens、实时预览 `中文 theorem body with Edited English text.`，并在提交后回写 source。截图: `/tmp/tylina-theorion-source-lens-edit-zh-en.png`、`/tmp/tylina-theorion-source-lens-committed-source-zh-en.png`。
-- [x] Touying 小样例能编译并定位 slide 内容；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，可区分不同 slide 的 pageIndex，尚未证明真实 slide navigator UI。
+- [x] Touying 小样例能编译并定位 slide 内容；provider、JSON sidecar CLI 和 TypeScript long-lived client 可区分不同 slide 的 pageIndex，first slide body selection boxes 会过滤到目标 slide page，真实 Electron/CDP 已验证中英 slide body source lens 实时预览和提交回写。截图: `/tmp/tylina-touying-source-lens-edit-zh-en.png`、`/tmp/tylina-touying-source-lens-committed-source-zh-en.png`。
 - [ ] Touying 小样例能切换当前 slide/page。
 - [ ] Touying slide navigator 是按需 UI，不破坏默认 Document mode 清爽界面。
-- [ ] Touying slide 内容点击后能定位源码或打开合理 source lens。
+- [x] Touying slide 内容点击后能定位源码并打开合理 source lens；当前只验证 first slide body，不代表 slide navigator、subslide 或复杂 theme/title 配置完成。
 - [ ] Touying title slide、theme config、slide block 等复杂结构优先进入 Source/Split 或 source lens。
 - [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
 - [x] showybox 小样例能编译并显示合理 source range/selection boxes；当前只覆盖 `@preview/showybox:2.0.4` 的中英混合 body。
@@ -319,10 +322,10 @@
 - [x] cetz-plot 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；不代表 plot 参数专用 UI 或 source lens 编辑完成。
 - [x] Lilaq 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；真实 Electron/CDP 已验证 legend label 的 source lens 实时预览和提交回写，但不代表 diagram/plot 参数专用 UI 完成。
 - [x] Theorion 中英混合 theorem body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并通过 selection ladder 扩到 theorem call/block；真实 Electron/CDP 已验证 theorem body 的 source lens 实时预览和提交回写，但不代表 theorem title/参数专用 UI 或完整 theorem 编辑器完成。
-- [x] Touying `simple-theme` 中英混合 slide body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并把不同 slide body 映射到递增 pageIndex；不代表 slide navigator 或 Source/Split UI 完成。
+- [x] Touying `simple-theme` 中英混合 slide body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并把不同 slide body 映射到递增 pageIndex；first slide body selection boxes 已修正为只保留目标 slide page，真实 Electron/CDP 已验证 source lens 实时预览和提交回写；不代表 slide navigator、subslide 或完整 Source/Split UI 完成。
 - [x] Lilaq 最小 diagram/plot fixture 能显示合理 source range 和 selection boxes，并已验证 legend label source lens 编辑；不代表所有 Lilaq 块结构或 diagram/plot 参数专用 UI 完成。
-- [x] source lens 修改 package literal 后能实时预览: 已用 cetz-plot legend label、Lilaq legend label 和 Theorion theorem body 验证中英混合内容可在 source lens 内修改并触发真实预览编译；提交前不推进 committed source revision。
-- [x] source lens 提交后正确回写 source: 已用 cetz-plot legend label、Lilaq legend label 和 Theorion theorem body 验证提交后 `sourceRevision` 前进，Source mode 中旧内容消失、新中英内容存在；不代表所有 package 参数专用 UI 完成。
+- [x] source lens 修改 package literal/body 后能实时预览: 已用 cetz-plot legend label、Lilaq legend label、Theorion theorem body 和 Touying slide body 验证中英混合内容可在 source lens 内修改并触发真实预览编译；提交前不推进 committed source revision。
+- [x] source lens 提交后正确回写 source: 已用 cetz-plot legend label、Lilaq legend label、Theorion theorem body 和 Touying slide body 验证提交后 `sourceRevision` 前进，Source mode 中旧内容消失、新中英内容存在；不代表所有 package 参数专用 UI 完成。
 - [ ] 不为每个包做专用基础编辑器。
 
 ## Phase 9: 完整 Source/Split 模式

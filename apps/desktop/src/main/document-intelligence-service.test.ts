@@ -10,6 +10,10 @@ import {
 
 const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
 const mainFilePath = '/workspace/main.typ'
+const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
+  x: position.x,
+  y: position.y - position.height / 2
+})
 
 describe('desktop document intelligence service', () => {
   test('registers IPC handlers without exposing the sidecar to renderer code', async () => {
@@ -118,7 +122,7 @@ describe('desktop document intelligence service', () => {
         workspace,
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
-          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pagePoint: caretHitPoint(positions[0]),
           pageSize: { width: 595, height: 842 },
           pageOffset: { x: 0, y: 0 },
           renderGeneration: workspace.renderGeneration,

@@ -29,9 +29,23 @@ describe('Typst preview layout CSS', () => {
   test('makes the provider-backed caret blink without a hard-coded height', () => {
     const styles = readFileSync(stylesPath, 'utf8')
 
-    expect(styles).toContain('animation: sourceCaretBlink 1s steps(1, end) infinite;')
+    expect(styles).toContain('animation: sourceCaretBlink 1.05s ease-in-out infinite;')
     expect(styles).toContain('@keyframes sourceCaretBlink')
     expect(styles).not.toContain('height: 20px;')
+  })
+
+  test('centers the provider-backed caret on the mapped insertion x coordinate', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const sourceCaretRule = styles.match(/\.sourceCaret \{[^}]+\}/)?.[0] ?? ''
+
+    expect(sourceCaretRule).toContain('position: absolute;')
+    expect(sourceCaretRule).toContain('width: 2px;')
+    expect(sourceCaretRule).toContain('background: #111111;')
+    expect(sourceCaretRule).toContain('animation: sourceCaretBlink 1.05s ease-in-out infinite;')
+    expect(sourceCaretRule).toContain('transform: translateX(-50%) scaleY(1.12);')
+    expect(sourceCaretRule).toContain('transform-origin: center;')
+    expect(styles).toContain('0%,\n  100% {\n    opacity: 1;')
+    expect(styles).toContain('50% {\n    opacity: 0;')
   })
 
   test('renders provider-backed coarse source ranges as selection boxes, not fake carets', () => {
