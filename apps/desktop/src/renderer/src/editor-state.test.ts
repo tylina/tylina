@@ -11,6 +11,7 @@ import {
   applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
+  applyDocumentInsertLineBelow,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentSelectionMove,
@@ -1036,6 +1037,40 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('keeps Shift+Enter replacement distinct from Command+Enter line-below insertion', () => {
+    const source = 'Alpha Beta Gamma\nNext line\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha Beta Gamma</text><text>Next line</text></svg>'
+      }
+    ])
+    const start = source.indexOf('Beta')
+    const end = start + 'Beta'.length
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, start, end)
+    )
+
+    const shiftEnter = applyDocumentTextInput(selected, '\n')
+    const commandEnter = applyDocumentInsertLineBelow(selected)
+
+    expect(shiftEnter.source).toBe('Alpha \n Gamma\nNext line\n')
+    expect(shiftEnter.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(shiftEnter, start + 1)
+    )
+    expect(commandEnter.source).toBe('Alpha Beta Gamma\n\nNext line\n')
+    expect(commandEnter.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(commandEnter, source.indexOf('\n') + 1)
+    )
+    expect(commandEnter.selectedSourceRange?.start).toMatchObject({
+      line: 1,
+      column: 0,
+      offset: source.indexOf('\n') + 1
+    })
+  })
+
   test('turns line-start heading, list, and enum markers into editable structures with a text-slot caret', () => {
     const source = 'Alpha\nBeta\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -1662,7 +1697,7 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(nextSource)
   })
 
-  test('opens a source lens on Enter only for structure-like document selections, not text carets or text drag selections', () => {
+  test('opens a source lens on Enter for any document selection, but not text carets', () => {
     const source = 'Text before.\n#rect(width: 40pt, height: 20pt)\nText after.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
@@ -1693,7 +1728,7 @@ describe('desktop editor state', () => {
     )
 
     expect(shouldOpenDocumentSelectionLensOnEnter(textCaret)).toBe(false)
-    expect(shouldOpenDocumentSelectionLensOnEnter(textDragSelection)).toBe(false)
+    expect(shouldOpenDocumentSelectionLensOnEnter(textDragSelection)).toBe(true)
     expect(shouldOpenDocumentSelectionLensOnEnter(structureSelection)).toBe(true)
   })
 

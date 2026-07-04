@@ -142,6 +142,8 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('applySourceLensPreviewDraft')
     expect(appSource).toContain('commitSourceLensPreviewDraft')
     expect(appSource).toContain('cancelSourceLensPreviewDraft')
+    expect(appSource).toContain('applyDocumentInsertLineBelow')
+    expect(appSource).toContain('isDocumentInsertLineBelowShortcut')
     expect(appSource).toContain('createInlineMathTriggerSourceLensDraft')
     expect(appSource).toContain('createCodeTriggerSourceLensDraft')
     expect(appSource).toContain('createReferenceTriggerSourceLensDraft')
@@ -164,9 +166,20 @@ describe('Typst preview layout CSS', () => {
     expect(appSource.indexOf("event.key === '@'")).toBeLessThan(
       appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
     )
+    expect(appSource.indexOf('isDocumentInsertLineBelowShortcut(event)')).toBeLessThan(
+      appSource.indexOf('event.altKey ||')
+    )
     expect(appSource).toContain('initialSelection={sourceLensDraft.initialSelection}')
     expect(appSource).toContain('commitOnEnter={sourceLensDraft.commitOnEnter}')
-    expect(sourceLensUiSource).toContain("event.key === 'Enter' && commitOnEnter")
+    expect(sourceLensUiSource).toContain('applySourceLensTextInput')
+    expect(sourceLensUiSource).toContain("event.key === 'Enter' && event.metaKey")
+    expect(sourceLensUiSource).toContain("event.key === 'Enter' && event.shiftKey")
+    expect(sourceLensUiSource).toMatch(
+      /event\.key === 'Enter'[\s\S]*!event\.metaKey[\s\S]*commitOnEnter/
+    )
+    expect(sourceLensUiSource).not.toContain(
+      "(event.metaKey || event.ctrlKey) && event.key === 'Enter'"
+    )
     expect(appSource).toContain('sourceLensDraft ? [] : selectedRenderedPositions')
     expect(lensSource).toContain('data-testid="source-lens-button"')
     expect(lensSource).toContain('data-testid="source-lens"')
@@ -270,7 +283,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain("? 'up'")
   })
 
-  test('routes Enter on structure selections to source lens instead of document newline insertion', () => {
+  test('routes Enter on document selections to source lens instead of document newline insertion', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('shouldOpenDocumentSelectionLensOnEnter')
@@ -278,12 +291,19 @@ describe('Typst preview layout CSS', () => {
 
     const enterBranch = appSource.indexOf("if (event.key === 'Enter')")
     const enterBranchSource = appSource.slice(enterBranch, appSource.indexOf("if (isDocumentArrowKey(event.key))"))
+    const shiftEnterBranch = enterBranchSource.indexOf('if (event.shiftKey)')
     const lensBranch = enterBranchSource.indexOf('shouldOpenDocumentSelectionLensOnEnter')
-    const newlineBranch = enterBranchSource.indexOf("applyDocumentTextInput(currentState, '\\n')")
+    const newlineBranches = [...enterBranchSource.matchAll(/applyDocumentTextInput\(currentState, '\\n'\)/g)].map(
+      (match) => match.index ?? -1
+    )
 
     expect(enterBranch).toBeGreaterThan(0)
+    expect(shiftEnterBranch).toBeGreaterThan(0)
     expect(lensBranch).toBeGreaterThan(0)
-    expect(newlineBranch).toBeGreaterThan(lensBranch)
+    expect(newlineBranches.some((index) => index > shiftEnterBranch && index < lensBranch)).toBe(
+      true
+    )
+    expect(newlineBranches.some((index) => index > lensBranch)).toBe(true)
   })
 
   test('routes primary left and right arrows through semantic document boundary movement', () => {

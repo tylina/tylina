@@ -250,14 +250,14 @@ Tylina 必须按 Typst 官方 syntax 的三种 mode 理解输入: Markup、math�
 
 ## Source lens
 
-Source lens 是 Document-only 下的一种上下文 editing surface，不只是选区旁边的源码按钮。SVG-first 架构下只规划 overlay lens 和 Source/Split fallback。Lens 不改变 SVG 页面布局，也不改写 Typst source 来制造临时空间。
+Source lens 是 Document surface 下的一种上下文 editing surface，不只是选区旁边的源码按钮。SVG-first 架构下只规划 overlay lens 和 Source/Split fallback。Lens 不改变 SVG 页面布局，也不改写 Typst source 来制造临时空间。
 
-它解决的问题是: 当 Tylina 对某个位置没有把握做纯 Document 直接编辑、且当前没有 Source/Split 编辑表面可直接承接时，用户仍然可以留在 Document mode，用一个贴近当前位置、克制、不打断阅读的局部输入面完成编辑。
+它解决的问题是: 当 Tylina 对某个位置没有把握做纯 Document 直接编辑，或用户在 Document surface 上对非折叠 selection 明确按下裸 Enter 时，用一个贴近当前位置、克制、不打断阅读的局部输入面完成编辑。
 
 第一版路线按三种入口推进:
 
 - 自动 trigger lens: 用户在 Document mode 输入 `$`、`#`、`@` 等会创建结构化 source、切换 Typst mode 或需要语义补全的字符时，自动在 caret 附近打开单行 lens。`$` 初始化为 `$<caret>$`，`#` 初始化为 `#<caret>`，`@` 初始化为 `@<caret>` 并请求 reference/citation completion；对象或 selection 后输入 `<` 时可以打开 label chip/lens，普通文本里的裸 `<` 不触发 lens。触发字符不先写入 committed source，Document 保持触发前的成功 preview。用户继续输入，lens 实时编译预览；Enter/check 确认，Escape/x 取消。
-- Enter-to-edit selection lens: 用户点击或方向键移动到 inline math、display math、CeTZ/Fletcher、figure、theorem body 或包输出时，若该 target 不适合直接显示 caret，就先显示 selection 高亮；Document-only 中按 Enter 打开 lens。普通文本 collapsed caret 下 Enter 仍是换行/新段落/列表续写，不打开 lens。
+- Enter-to-edit selection lens: 用户在 Document surface 上形成非折叠 selection 后，裸 Enter 打开 lens。它覆盖普通文本 selection、inline math、display math、CeTZ/Fletcher、figure、theorem body 或包输出等稳定 active range；普通文本 collapsed caret 下 Enter 仍是换行/新段落/列表续写，不打开 lens。需要用换行替换普通文本 selection 时使用 Shift+Enter。
 - 选区小范围 lens: 对 label、数字、颜色、短字符串、短 inline math、单个函数参数，使用贴近选区的 HTML overlay。它可以出现在选区上方、下方或旁边，但不能挡住用户正在看的范围。
 - 中等块 lens: 对 theorem body、display math、table cell/caption、短 table/figure、较小 CeTZ/Fletcher 调用，使用页面 overlay layer 或视口内最近可用位置。渲染块保持高亮或 dim，不改变 SVG 页面布局。
 - Raw/code block lens: 对被 show rule/package 转换后不适合原位编辑的 raw block，打开贴近 block 的 source editor。Mermaid/mmdr 图形输出使用同一路径: 图是 rendered preview，source 是同一个 `mermaid` raw block。
@@ -267,7 +267,7 @@ Source lens 的基本行为:
 
 - 自动 lens 应由输入上下文触发，不要求用户先选中再点按钮。
 - `$` / `#` / `@` 这类触发字符进入 lens-local draft，不先污染 committed source，也不让主 Document preview 进入坏编译状态；label lens 的 `<...>` draft 同理，但普通 `<` 仍是普通文本输入。
-- 点击和方向键移动都先解析为 Document target: 可直接编辑文本显示 caret；结构对象显示 selection；只有结构 selection 按 Enter 进入 editing surface。
+- 点击和方向键移动都先解析为 Document target: 可直接编辑文本显示 caret；非折叠文本范围或结构对象显示 selection；任意稳定 selection 的裸 Enter 进入 selection lens。
 - 打开时保留当前 caret/selection 的可解释锚点，lens 自己拥有输入焦点，避免双光标。
 - Lens 必须避开当前 active edit range，不能遮挡正在编辑的公式、文字或块。
 - 编辑内容只覆盖当前 source range 或当前自动 lens 创建的 logical insertion range。
@@ -284,7 +284,7 @@ Source lens 的基本行为:
 - 多行 lens 按内容行数自适应高度，超过最大行数后才显示内部滚动条。
 - 用户可以临时拖动 lens 避开内容；拖动只影响当前 editing session，不进入 source/history。
 - Lens 内 source caret/selection 与 rendered preview caret/selection 的同步要基于 provider/draft mapping。点击或拖选 rendered math preview 时，应能回到 lens 内对应 source offset/range。
-- Split/Source 中不需要额外 lens 按钮；左侧 source editor 本身就是当前 active edit range 的 editing surface，负责浅高亮并滚入对应 range。
+- Split/Source 中不需要额外 lens 按钮；左侧 source editor 本身也是当前 active edit range 的 editing surface，负责浅高亮并滚入对应 range。若当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens，不能把 selection 当作普通换行替换。
 
 当前第一版 source lens 已从 commit-only 推进到 live draft: 它通过 Document selection overlay 旁的小按钮打开局部 textarea，输入时生成临时 preview patch，并用 120ms debounce 触发真实 Typst/Tinymist 编译；成功预览会更新 SVG，但 committed source revision 和 undo history 不会前进；失败时保留上一版成功预览，并只在 lens 内显示局部错误；提交后才形成 source patch history 事务，Escape 取消会恢复原 source 和 preview。第一版边缘定位会根据 selection box 在页面右边缘和下边缘翻转，已用中英混排 `右下中文 English lens` 做真实窗口截图验证。当前还完成了 `$` / `#` / `@` 的第一版自动 trigger lens: 触发字符进入 lens-local draft，不先污染 committed source，失败只局部显示。这个实现仍只是 lens 机制的早期切片，还没有 label chip/lens、最终单行 inline 形态、reference/citation completion、rendered preview 点击同步、完整 positioning 策略或复杂块 fallback。
 
@@ -310,10 +310,10 @@ Tylina 后续需要把“当前编辑区块”和“当前编辑表面”拆开:
 
 - Document-only 点击普通文本: 显示 caret 并直接输入。
 - Document-only 普通文本 caret 下按 Enter: 换行、新段落或列表续写，不打开 lens。
-- Document-only 普通文本 caret 下 Shift+Enter 也是输入换行；普通文本 selection 下 Shift+Enter 用一个换行替换当前选区内容。Cmd+Enter 在 caret 或普通文本 selection 下向下插入新行并把 caret 跳到新行。
-- Document-only 点击公式或 CeTZ/Fletcher/package block: 显示 selection；按 Enter 打开 lens。
+- Document-only 普通文本 caret 下 Shift+Enter 也是输入换行；普通文本 selection 下裸 Enter 打开 selection lens，Shift+Enter 用一个换行替换当前选区内容。Cmd+Enter 在 caret 或普通文本 selection 下向下插入新行并把 caret 跳到新行。
+- Document-only 点击公式或 CeTZ/Fletcher/package block: 显示 selection；按裸 Enter 打开 lens。
 - Document-only 点击 table cell、figure caption、theorem/showybox/Touying body 内可定位普通文本: 显示 text caret 并直接编辑；双击、selection ladder、非 Option 的扩选快捷键或点击非文本装饰区域才扩大到 cell/caption/body/container selection。
-- Split 点击同一个结构: Document 侧显示 selection，Source 侧滚到并浅高亮对应 source range；用户直接在 Source 侧编辑，不再弹 lens。
+- Split 点击同一个结构: Document 侧显示 selection，Source 侧滚到并浅高亮对应 source range；用户点击左侧 Source 后直接在 Source 侧编辑，若焦点仍在右侧 Document surface，裸 Enter 打开 selection lens。
 - Source-only 中移动 source caret 或 selection: Document preview 同步显示 caret/selection。
 
 Source editor 不应长期停留在 textarea。它需要能承接 active edit range、浅高亮 range、稳定处理中文/IME、把 selection/caret 同步回 Document，并复用 Tinymist language service。CodeMirror、Monaco 或其它 editor integration 的取舍后续用真实体验和 LSP 接入成本决定。
@@ -788,7 +788,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - 复制、剪切、粘贴、删除当前 source range。
 - 自动 trigger lens，包括 `$<caret>$` inline math、`#<caret>` code/script、`@<caret>` reference/citation，以及可附着对象上的 label chip/lens。
 - Raw/code block selection 和 lens，包括 Codly/Zebraw 装饰 code block，以及 Mermaid/mmdr 这类 rendered diagram -> raw source 编辑路径。
-- 结构 selection 下 Enter-to-edit lens。
+- 非折叠 Document selection 下 Enter-to-edit lens，包括普通文本 selection 和结构 selection。
 - 选区小范围 source lens。
 - 中等块 source lens。
 - 大块复杂结构进入 Source/Split 或简化 source panel。
@@ -798,7 +798,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - 普通文本、数学、简单 block/call 至少有可见扩选路径。
 - 鼠标拖选、Shift+Left/Right 和 source line/column 版 Shift+Up/Down 能在 Document mode 中形成 provider-backed 文本 selection；不能只依赖 Source/Split textarea selection。真正视觉行 Shift+Up/Down 仍需后续实现。
 - 点击或方向键移动到普通文本显示 caret；移动到结构对象显示 selection，不显示假 caret。
-- 结构 selection 状态下 Enter 在 Document-only 中打开 lens；普通文本 caret 下 Enter 仍是换行/新段落/列表续写。
+- 非折叠 selection 状态下裸 Enter 在 Document surface 中打开 lens；普通文本 caret 下 Enter 仍是换行/新段落/列表续写，普通文本 selection 的 Shift+Enter 才是换行替换选区。
 - source lens 打开时保留当前渲染选区高亮。
 - Inline math lens 是一行克制输入槽，例如 `$x$` 默认在公式或 caret 上方显示一行 `$x$` source；空间不足时翻转到最近不遮挡位置，不能切开 SVG 页面或遮挡当前公式。
 - Fletcher/CeTZ 等多行 lens 根据内容自适应高度，超过最大行数才滚动；宽度随内容和可用空间自适应，超过最大宽度才折行或内部滚动，且可以临时拖动避开内容。

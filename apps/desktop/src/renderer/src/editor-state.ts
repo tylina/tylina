@@ -324,6 +324,19 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
   })
 }
 
+export function applyDocumentInsertLineBelow(state: EditorState): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return state
+  }
+
+  const insertionOffset = lineEndOffset(state.source, selection.end)
+  return applyDocumentSourceReplacement(state, '\n', {
+    start: insertionOffset,
+    end: insertionOffset
+  })
+}
+
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentMoveGranularity = 'character' | 'word'
 
@@ -1674,13 +1687,7 @@ export function shouldOpenDocumentSelectionLensOnEnter(state: EditorState): bool
     return false
   }
 
-  if (state.selectedRenderedSelectionBoxes.length === 0) {
-    return false
-  }
-
-  // Until DocumentTarget is a first-class state, drag/Shift text selections keep Enter as
-  // document text input. Coarse provider ranges and ladder/fallback ranges enter source lens.
-  return state.documentSelectionAnchorOffset === null && state.documentSelectionFocusOffset === null
+  return state.selectedRenderedSelectionBoxes.length > 0
 }
 
 export function canResolveSelectedRenderedCaret(

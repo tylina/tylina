@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { JSX } from 'react'
 
 import { createSourceLensOverlayAnchor, type EditorState } from './editor-state'
-import type { SourceLensTextSelection } from './source-lens'
+import { applySourceLensTextInput, type SourceLensTextSelection } from './source-lens'
 
 export function SourceLensButton({
   anchorBox,
@@ -63,6 +63,7 @@ export function SourceLensEditor({
   onCancel: () => void
 }): JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
 
   useEffect(() => {
@@ -79,6 +80,17 @@ export function SourceLensEditor({
 
     textarea.select()
   }, [initialSelection])
+
+  useEffect(() => {
+    const selection = pendingSelectionRef.current
+    const textarea = textareaRef.current
+    if (!selection || !textarea) {
+      return
+    }
+
+    pendingSelectionRef.current = null
+    textarea.setSelectionRange(selection.start, selection.end)
+  }, [value])
 
   return (
     <form
@@ -114,19 +126,37 @@ export function SourceLensEditor({
             return
           }
 
-          if (event.key === 'Enter' && commitOnEnter) {
+          if (event.key === 'Enter' && event.metaKey) {
+            event.preventDefault()
+            const nextInput = applySourceLensTextInput({
+              value: event.currentTarget.value,
+              selection: {
+                start: event.currentTarget.selectionStart,
+                end: event.currentTarget.selectionEnd
+              },
+              text: '\n'
+            })
+            pendingSelectionRef.current = nextInput.selection
+            onChange(nextInput.value)
+            return
+          }
+
+          if (event.key === 'Enter' && event.shiftKey) {
+            return
+          }
+
+          if (
+            event.key === 'Enter' &&
+            !event.altKey &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            commitOnEnter
+          ) {
             event.preventDefault()
             if (canCommit) {
               onCommit()
             }
             return
-          }
-
-          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-            event.preventDefault()
-            if (canCommit) {
-              onCommit()
-            }
           }
         }}
       />

@@ -8,12 +8,37 @@ import {
 } from './editor-state'
 import type { EditorState } from './editor-state'
 import {
+  applySourceLensTextInput,
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createReferenceTriggerSourceLensDraft
 } from './source-lens'
 
 describe('source lens triggers', () => {
+  test('inserts a newline into the source lens draft at the current selection', () => {
+    expect(
+      applySourceLensTextInput({
+        value: '#set text(size: 12pt)',
+        selection: { start: 1, end: 1 },
+        text: '\n'
+      })
+    ).toEqual({
+      value: '#\nset text(size: 12pt)',
+      selection: { start: 2, end: 2 }
+    })
+
+    expect(
+      applySourceLensTextInput({
+        value: '@old-label',
+        selection: { start: 1, end: 'old'.length + 1 },
+        text: '\n'
+      })
+    ).toEqual({
+      value: '@\n-label',
+      selection: { start: 2, end: 2 }
+    })
+  })
+
   test('creates an inline math trigger draft from a provider-backed document text caret', () => {
     const source = 'Before after.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

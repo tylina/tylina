@@ -27,6 +27,7 @@ import {
   applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
+  applyDocumentInsertLineBelow,
   applyDocumentPaste,
   applyDocumentSelectionMove,
   applyDocumentShiftClickSelection,
@@ -154,7 +155,7 @@ export function App(): JSX.Element {
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
-    editorState.mode === 'document' &&
+    isDocumentEditingSurfaceActive &&
     Boolean(
       documentIntelligence &&
         selectedWorkspaceSourceText &&
@@ -189,7 +190,7 @@ export function App(): JSX.Element {
     }
 
     if (
-      editorState.mode !== 'document' ||
+      !isDocumentEditingSurfaceActive ||
       editorState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
       !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
     ) {
@@ -198,6 +199,7 @@ export function App(): JSX.Element {
     }
   }, [
     editorState.mode,
+    editorState.activeEditingSurface,
     editorState.workspace.sourceRevision,
     editorState.selectedSourceRange?.filePath,
     editorState.selectedSourceRange?.start.offset,
@@ -473,9 +475,9 @@ export function App(): JSX.Element {
             selectedRenderedPositions={editorState.selectedRenderedPositions}
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             sourceLensDraft={sourceLensDraft}
-            sourceLensError={null}
-            canCommitSourceLensDraft={false}
-            canOpenSourceLens={false}
+            sourceLensError={sourceLensError}
+            canCommitSourceLensDraft={canCommitSourceLensDraft}
+            canOpenSourceLens={canOpenSourceLens}
             previewKind={editorState.preview.kind}
             compileStatus={editorState.compileStatus}
             compileError={editorState.compileError}
@@ -512,6 +514,10 @@ export function App(): JSX.Element {
             onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
             onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
             onActivateDocumentSurface={handleActivateDocumentSurface}
+            onOpenSourceLens={handleOpenSourceLens}
+            onChangeSourceLensDraft={handleChangeSourceLensDraft}
+            onCommitSourceLens={handleCommitSourceLens}
+            onCancelSourceLens={handleCancelSourceLens}
           />
         </div>
       ) : (
@@ -583,6 +589,15 @@ export function App(): JSX.Element {
     if (isRedoShortcut(event)) {
       event.preventDefault()
       setEditorState((currentState) => applyEditorHistoryRedo(currentState))
+      return
+    }
+
+    if (
+      isDocumentInsertLineBelowShortcut(event) &&
+      sourceSelection
+    ) {
+      event.preventDefault()
+      setEditorState((currentState) => applyDocumentInsertLineBelow(currentState))
       return
     }
 
@@ -661,12 +676,18 @@ export function App(): JSX.Element {
 
     if (event.key === 'Enter') {
       event.preventDefault()
+      if (event.shiftKey) {
+        setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
+        return
+      }
+
       if (
-        canOpenSourceLens &&
         shouldOpenDocumentSelectionLensOnEnter(editorState) &&
         !sourceLensDraft
       ) {
-        handleOpenSourceLens()
+        if (canOpenSourceLens) {
+          handleOpenSourceLens()
+        }
         return
       }
 
@@ -1269,6 +1290,16 @@ function isDocumentBoundaryMoveShortcut(
   return (
     isPrimaryModifier(event) &&
     (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  )
+}
+
+function isDocumentInsertLineBelowShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    event.metaKey &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    event.key === 'Enter'
   )
 }
 

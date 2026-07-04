@@ -11,7 +11,7 @@ Tylina 要做的是 Typora-like Typst 编辑器。用户主要面对渲染后的
 - Enter、连续 Enter、Backspace、Delete、paste、IME、方向键和扩选都要保持可理解的文档状态。
 - 空标题、空列表项、空段落这类还没有真实 glyph 的位置也必须能显示 caret。
 - 点击或方向键移动到可直接编辑文本时显示 caret；移动到数学公式、图形、包输出或其它结构对象时显示 selection，高亮当前可编辑区块。
-- selection 高亮的结构对象按 Enter 进入编辑；在 Document-only 里通常是 lens，在 Split/Source 里通常是源码编辑器定位并浅高亮对应 range。
+- selection 高亮的范围按裸 Enter 进入编辑；在当前输入焦点属于 Document surface 时统一打开 selection lens，而不是用回车替换选区。Split/Source 仍要定位并浅高亮同一 active range，但右侧 Document surface 的 Enter 语义不能退回普通文本替换。
 - 当 Document mode 遇到不适合直接 WYSIWYG 输入的上下文时，应自动打开克制的 lens，而不是要求用户先切 Source/Split 或先手动点按钮。
 - lens 打开时，lens 是当前编辑焦点；Document caret 不能和 lens caret 同时抢焦点。
 - 普通用户不能靠切到 Source/Split 才知道发生了什么。
@@ -127,8 +127,8 @@ Active edit range 是 source lens、Source/Split 浅高亮、Document selection 
 
 Editing surface 是真正接收源码输入的地方。同一个 active edit range 在不同模式下有不同 surface:
 
-- Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；结构 selection 按 Enter 打开 lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
-- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 textarea 默认 focus 截走。
+- Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；任意稳定的非折叠 selection 按裸 Enter 打开 selection lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
+- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 textarea 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
 - Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
 
@@ -155,12 +155,12 @@ Preview anchor 的原则:
 
 ### Source lens
 
-Source lens 是 Document-only 下的一种 editing surface。它不是 Source mode 的替代壳，也不是 document-flow 内容。它的职责是: 当 Tylina 无法可靠地让用户只在渲染文档上完成输入、且当前没有 Split/Source 编辑表面可直接承接时，用贴近当前位置的轻量编辑面接住这个动作。
+Source lens 是 Document surface 下的一种 editing surface。它不是 Source mode 的替代壳，也不是 document-flow 内容。它的职责是: 当 Tylina 无法可靠地让用户只在渲染文档上完成输入、或用户在 Document surface 上对 selection 明确按下裸 Enter 时，用贴近当前位置的轻量编辑面接住这个动作。
 
 Source lens 至少有两类入口:
 
 - 自动 trigger lens: 由当前 caret、输入字符和 source context 触发。例如 Document mode 输入 `$` 创建 inline math，输入 `#` 创建 code/script 输入，输入 `@` 创建 reference 输入，在可附着对象或 selection 后输入 `<` 创建 label chip/lens，或 caret 已在 math/source range 内继续编辑。
-- selection lens: Document-only 中 active edit range 已经是结构 selection，用户按 Enter 后打开。例如数字、颜色、短字符串、inline math、函数参数、包输出文本、theorem body、被 show rule/package 渲染成非代码文本形态的 raw block。
+- selection lens: 当前 Document surface 中 active edit range 已经是非折叠 selection，用户按裸 Enter 后打开。它覆盖普通文本 selection、inline math、数字、颜色、短字符串、函数参数、包输出文本、theorem body、被 show rule/package 渲染成非代码文本形态的 raw block 等稳定范围。裸 Enter 不能再把当前 selection 替换成换行；需要换行替换时使用 Shift+Enter。
 
 自动 trigger lens 和 Enter-to-edit selection lens 是一等体验，不是 `{}` 按钮的附属功能。按钮式选区 lens 只能算第一版局部编辑入口，不能覆盖 `$` / `#` / `@` 和可附着 `<label>` 这类自然输入流程，也不能成为 Split/Source 里多余的二次入口。
 
@@ -255,7 +255,8 @@ Lens 打开时不显示普通 document caret。原因是用户的真实输入点
 Enter 的含义由当前 Document target 决定:
 
 - text caret target: Enter 是换行、创建新段落、创建下一条列表项等普通文档输入动作，不能打开 lens。
-- structure selection target: Enter 是编辑当前 active edit range，在 Document-only 中打开 lens，在 Split/Source 中定位 source editor range。
+- text range selection target: 裸 Enter 是编辑当前 active edit range，打开 selection lens；Shift+Enter 才是用一个换行替换当前文本 selection。
+- structure selection target: 裸 Enter 是编辑当前 active edit range，打开 selection lens；不能用普通换行替换结构 selection。
 - fallback target: Enter 只在有明确 active edit range 和 editing surface 时可用；否则给轻 fallback，不写入猜测 source。
 - text caret target 下 Shift+Enter 也是输入换行，不能被结构 lens 或 source-level 快捷键截走。
 - text caret 或普通 source-backed text selection 下 Cmd+Enter 是“向下插入新行并跳到新行”: 在当前编辑位置下方创建可见编辑行/段落并把 caret 放到那里。它不是打开 lens，也不是提交 lens；Windows/Linux 后续可映射到 Primary+Enter，但 macOS 先按 Cmd+Enter 验收。
@@ -289,6 +290,8 @@ Tylina 的 Document mode 默认处在 Typst Markup mode。用户输入的字符�
 内置 marker 的 Document mode 分层:
 
 这里的分层是强 UX 约束: 常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 默认不开 lens；`$`, `#`, `@` 这类 mode switch、code/script、reference/citation 输入可以自动开 lens；`<label>` 在可附着对象或 selection 上走轻量 label chip/lens，普通 `<` 仍按字面文本处理；comment/invisible source 通过 chip、invisible strip、source lens 或 Source/Split 找回。
+
+Code expression 的 structure selection / active edit range 必须包含 mode switch 本身。例如 `#rect(width: 40pt)` 作为一个可见结构对象被点击、方向键进入、复制、删除、打开 lens 或 Source/Split 高亮时，目标 range 应是完整 `#rect(width: 40pt)`，不能只选中 `rect(width: 40pt)`。只选中函数调用体会丢失 Typst code mode 入口，后续提交、删除和 lens 都容易污染 source。
 
 | Typst syntax | Document mode 入口 | 默认 editing surface |
 | --- | --- | --- |
@@ -338,7 +341,7 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 - 多次 Enter 必须产生多个可达编辑位；用户不能因为 Typst 空白折叠而失去反馈。
 - 这些编辑位优先用 preview anchor 表达，直到用户输入真实内容。
 - 持久化多个空编辑位需要单独设计和验证；当前文档不假定具体语法。
-- 这些规则只适用于 text caret target。当前是结构 selection 时，Enter 不表示换行，而是进入该结构的 editing surface。
+- 普通 Enter 换行规则只适用于 text caret target。当前是任意非折叠 selection 时，裸 Enter 不表示换行，而是进入 selection lens；只有 Shift+Enter 才能在普通文本 selection 中执行“换行替换选区”。
 
 ### 空结构的 Backspace/Delete 和方向键
 
@@ -656,7 +659,7 @@ Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一�
 
 - Source-only 和 Split 左侧使用完整 source editor。
 - Lens 使用同一 source editor 能力的轻量实例或嵌入形态，只加载当前 active edit range。
-- Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外弹 lens。
+- Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外 lens 按钮；如果当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens。
 - Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
 
 LSP 能力原则:
@@ -819,7 +822,7 @@ collapsed Document selection has no rendered caret
 - `$`、`#` 和 `@` 已有第一版自动 source lens trigger: 在 Document text caret 输入 `$` 会打开 lens-local draft `$$`，输入 `#` 会打开 lens-local draft `#`，输入 `@` 会打开 lens-local draft `@`；三者都不先污染 committed source。`#` / `@` 初始 draft 可能编译失败，这种错误必须局部显示在 lens 内，不能变成全局错误或提交到 source。但这还不是最终 lens UI，也还没有完成 rendered math/code/reference caret 双向同步、Escape/blur 全路径、中文/数学混排、block math、Tinymist reference/citation completion 或长 code/script。可附着 `<label>` 仍需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
 - 带 trailing label 的对象 range 需要整体识别，例如 `$ x + y $ <math>` 不能只把 `$ x + y $` 当成完整结构。
 - 首次真实编译/provider ready 前的 loading/progress 已有第一版 first render pending / failed 状态；后续还要细化 provider initializing、资源/字体/包加载和打开项目进度，继续禁止用 scaffold 或假占位文档冒充首屏预览。
-- 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 未完成。
+- 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 已有第一版路由，但最终 lens UI、结构对象全路径、Split/Source active range 高亮和真实窗口验收仍未完成。
 - Theorion/showybox/Touying body 内普通文本需要优先 direct edit；不能因为外层是包输出或样式容器就默认整块 selection。
 - Editing surface 已有第一版状态，能区分 Document、Source 和 Split 右侧 Document input bridge 的输入归属；但 active edit range 仍未完全统一到同一套状态，SourcePane、Document selection 和 source lens 仍容易各自维护范围。
 - Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
@@ -832,7 +835,7 @@ collapsed Document selection has no rendered caret
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
 - Split selection 已有第一版双向实时同步: 右侧 Document selection 会在左侧 Source editor 失焦时用 mirror highlight 显示，左侧 Source selection 会在拖选过程中实时刷新右侧 Document selection boxes；后续仍要补完整 source editor surface、LSP 高亮、跨页/跨文件、结构对象和拖动自动滚动。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
-- Source lens 已有选区按钮/textarea live draft、第一版 `$` inline trigger、第一版 `#` code/script trigger 和第一版 `@` reference trigger；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
+- Source lens 已有选区按钮/textarea live draft、第一版 `$` inline trigger、第一版 `#` code/script trigger、第一版 `@` reference trigger 和第一版 selection Enter 路由；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
 - 第三方包和复杂 lens 体验需要按本文档重新研究。当前 CeTZ/Fletcher/cetz-plot/Lilaq/Theorion/showybox/Touying 的小 fixture 和 source lens 切片只证明部分 mapping/lens 方向成立，不能继承旧 checkbox 视为 Level 3 或完整 UX 完成；后续必须逐类验证普通文本 direct edit、结构 selection、selection ladder、lens/Source fallback、commit/undo 和错误恢复。
 - `set`/`show` rule 还没有清楚的 Document mode 编辑入口和影响范围反馈。
 - Raw/code block surface 还没有设计完成: inline raw 可直接编辑，但块级代码、语言 tag、show-rule/package 装饰、Mermaid/mmdr 图形输出如何定位和编辑仍缺真实 fixture。
@@ -887,7 +890,7 @@ collapsed Document selection has no rendered caret
 - 连续 Enter 后每个编辑位都可达，caret 不消失。
 - 中文、英文、中英混排 caret 水平和竖直位置正常。
 - 点击或方向键移动到 inline math、display math、CeTZ/Fletcher/package block 时显示 selection 高亮，不显示假 caret。
-- 结构 selection 状态下 Enter 打开 lens；Split 模式下同样的 selection 会定位并浅高亮 source editor range，而不是再要求打开 lens。
+- 非折叠 selection 状态下裸 Enter 打开 selection lens；Split 模式下同样的 selection 也会定位并浅高亮 source editor range，但右侧 Document surface 的 Enter 不能回退为换行替换选区。
 - Document-only 输入 `$` 后自动出现单行 inline math lens，lens 贴近 caret，实时渲染结果不遮挡正文。
 - Inline math lens 显示一行 source 输入，例如 `$x + y$`；lens 不遮挡下方公式，source caret/selection 与 rendered formula caret/selection 双向同步。
 - Fletcher/CeTZ 等多行 lens 刚好显示需要的行数，超过最大行数才滚动，且默认不遮挡当前 rendered block。

@@ -18,6 +18,28 @@ export interface SourceLensTextSelection {
   end: number
 }
 
+export function applySourceLensTextInput({
+  value,
+  selection,
+  text
+}: {
+  value: string
+  selection: SourceLensTextSelection
+  text: string
+}): { value: string; selection: SourceLensTextSelection } {
+  const start = clampTextOffset(selection.start, value.length)
+  const end = clampTextOffset(selection.end, value.length)
+  const rangeStart = Math.min(start, end)
+  const rangeEnd = Math.max(start, end)
+  const nextValue = value.slice(0, rangeStart) + text + value.slice(rangeEnd)
+  const nextOffset = rangeStart + text.length
+
+  return {
+    value: nextValue,
+    selection: { start: nextOffset, end: nextOffset }
+  }
+}
+
 export function createInlineMathTriggerSourceLensDraft(
   state: EditorState
 ): SourceLensDraft | null {
@@ -94,4 +116,8 @@ function createTextCaretTriggerSourceLensDraft(
 
 function isCollapsedSourceRange(range: SourceRange): boolean {
   return range.start.offset === range.end.offset
+}
+
+function clampTextOffset(offset: number, length: number): number {
+  return Math.max(0, Math.min(offset, length))
 }
