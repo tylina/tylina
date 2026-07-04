@@ -12,6 +12,14 @@ export type MonacoCompletionSuggestionRange =
       replace: MonacoCompletionRange
     }
 
+export type MonacoCompletionSuggestionLabel =
+  | string
+  | {
+      label: string
+      detail?: string
+      description?: string
+    }
+
 export interface MonacoCompletionItemKinds {
   class: number
   file: number
@@ -37,7 +45,7 @@ export interface MonacoCompletionList {
 }
 
 export interface MonacoCompletionSuggestion {
-  label: string
+  label: MonacoCompletionSuggestionLabel
   kind: number
   insertText: string
   range: MonacoCompletionSuggestionRange
@@ -143,6 +151,7 @@ interface LspCompletionItem {
   insertTextFormat?: unknown
   textEdit?: unknown
   additionalTextEdits?: unknown
+  labelDetails?: unknown
 }
 
 export function createMonacoCompletionList({
@@ -168,7 +177,10 @@ export function createMonacoCompletionList({
 
     return [
       {
-        label: item.label,
+        label: createMonacoCompletionLabel({
+          label: item.label,
+          labelDetails: item.labelDetails
+        }),
         kind: createMonacoCompletionItemKind(item.kind, completionItemKinds),
         insertText:
           textEdit?.text ??
@@ -630,6 +642,31 @@ function createMonacoTextEdit({
 
   const range = createMonacoRangeFromLspRange(textEdit.range)
   return range ? createMonacoTextEditFromRange({ range, text: textEdit.newText }) : null
+}
+
+function createMonacoCompletionLabel({
+  label,
+  labelDetails
+}: {
+  label: string
+  labelDetails: unknown
+}): MonacoCompletionSuggestionLabel {
+  if (!isRecord(labelDetails)) {
+    return label
+  }
+
+  const detail = typeof labelDetails.detail === 'string' ? labelDetails.detail : undefined
+  const description =
+    typeof labelDetails.description === 'string' ? labelDetails.description : undefined
+  if (detail === undefined && description === undefined) {
+    return label
+  }
+
+  return {
+    label,
+    ...(detail !== undefined ? { detail } : {}),
+    ...(description !== undefined ? { description } : {})
+  }
 }
 
 function createMonacoCompletionTextEdit({

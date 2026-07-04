@@ -196,6 +196,75 @@ describe('Monaco source editor language features', () => {
     })
   })
 
+  test('maps LSP completion labelDetails to Monaco structured labels', () => {
+    const range = {
+      startLineNumber: 3,
+      startColumn: 2,
+      endLineNumber: 3,
+      endColumn: 2
+    }
+    const completionItemKinds = {
+      class: 12,
+      file: 7,
+      function: 2,
+      keyword: 5,
+      method: 3,
+      module: 9,
+      property: 10,
+      reference: 8,
+      snippet: 6,
+      text: 1,
+      value: 11,
+      variable: 4
+    }
+
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'pagebreak',
+              kind: 3,
+              labelDetails: {
+                detail: '(weak: bool)',
+                description: 'pagebreak'
+              }
+            },
+            {
+              label: 'rect',
+              kind: 3,
+              labelDetails: {
+                detail: 123,
+                description: false
+              }
+            }
+          ]
+        },
+        range,
+        completionItemKinds
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: {
+            label: 'pagebreak',
+            detail: '(weak: bool)',
+            description: 'pagebreak'
+          },
+          kind: 2,
+          insertText: 'pagebreak',
+          range
+        },
+        {
+          label: 'rect',
+          kind: 2,
+          insertText: 'rect',
+          range
+        }
+      ]
+    })
+  })
+
   test('maps LSP snippet completion items only when Monaco snippet rules are provided', () => {
     const range = {
       startLineNumber: 1,
