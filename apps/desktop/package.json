@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@tylina/document-intelligence": "workspace:*",
+    "monaco-editor": "0.55.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
   },

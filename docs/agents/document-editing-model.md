@@ -136,7 +136,7 @@ Active edit range 是 source lens、Source/Split 浅高亮、Document selection 
 Editing surface 是真正接收源码输入的地方。同一个 active edit range 在不同模式下有不同 surface:
 
 - Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；任意稳定的非折叠 selection 按裸 Enter 打开 selection lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
-- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；右侧 Document 有 collapsed caret 时，左侧 source 也要在同一 source offset 显示非交互 mirror caret，即使左侧 textarea 没有焦点。用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 textarea 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
+- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；右侧 Document 有 collapsed caret 时，左侧 source 也要在同一 source offset 显示非交互 mirror caret，即使左侧 source editor 没有焦点。用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 source editor 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
 - Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
 
@@ -857,7 +857,7 @@ collapsed Document selection has no rendered caret
 - 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 已有第一版路由，但最终 lens UI、结构对象全路径、Split/Source active range 高亮和真实窗口验收仍未完成。
 - Theorion/showybox/Touying body 内普通文本需要优先 direct edit；不能因为外层是包输出或样式容器就默认整块 selection。
 - Editing surface 已有第一版状态，能区分 Document、Source 和 Split 右侧 Document input bridge 的输入归属；但 active edit range 仍未完全统一到同一套状态，SourcePane、Document selection 和 source lens 仍容易各自维护范围。
-- Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
+- Split/Source 左侧已经进入第一版 Monaco source editor surface，不再是长期 textarea scaffold；但它还没有完整 active edit range decoration、Tinymist LSP completion/hover/diagnostics、语义高亮、失焦 mirror 视觉等价或真实工作区侧栏。
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
 - 真实平台 IME 还没有完成: 当前已有 `compositionend.data`、input bridge value / `InputEvent.data` 提交路径，以及 CDP 可验证的 preedit draft compile 路径，但还不能据此宣称系统中文输入法全路径可用；候选窗必须跟随 provider-backed caret，首个拼音字母不能通过 keydown 污染 source，真实 preedit 下划线/候选窗、确认/取消、回车/空格选词和 Backspace 改候选仍要实测。
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
@@ -865,7 +865,7 @@ collapsed Document selection has no rendered caret
 - 双击文本选词已有第一版，只覆盖 identifier-like run 和连续 CJK run；中文词典分词、结构对象双击和三击 selection 未完成。
 - Primary+Left/Right 和 Shift+Primary+Left/Right 已有第一版 source-local semantic boundary 移动/扩选，覆盖英文、连续 CJK、identifier-like token、中文标点和空白跳过；它还不是完整 Tinymist/Typst source context，也不是中文词典分词。
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
-- Split selection 已有第一版双向实时同步: 右侧 Document selection 会在左侧 Source editor 失焦时用 mirror highlight 显示，左侧 Source selection 会在拖选过程中实时刷新右侧 Document selection boxes；后续仍要补完整 source editor surface、LSP 高亮、跨页/跨文件、结构对象和拖动自动滚动。
+- Split selection 已有第一版双向实时同步: 右侧 Document selection 会同步到左侧 Source editor 的 selection/caret，左侧 Source selection 会刷新右侧 Document selection boxes；后续仍要补完整 source editor decoration、LSP 高亮、跨页/跨文件、结构对象和拖动自动滚动。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
 - Source lens 已有选区按钮/textarea live draft、第一版 `$` inline trigger、第一版 `#` code/script trigger、第一版 `@` reference trigger 和第一版 selection Enter 路由；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
 - 第三方包和复杂 lens 体验需要按本文档重新研究。当前 CeTZ/Fletcher/cetz-plot/Lilaq/Theorion/showybox/Touying 的小 fixture 和 source lens 切片只证明部分 mapping/lens 方向成立，不能继承旧 checkbox 视为 Level 3 或完整 UX 完成；后续必须逐类验证普通文本 direct edit、结构 selection、selection ladder、lens/Source fallback、commit/undo 和错误恢复。

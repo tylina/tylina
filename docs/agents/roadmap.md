@@ -56,7 +56,7 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 
 后续执行不要按 Phase 编号机械推进，而要按最能保护 Typora-like Typst 体验的顺序收敛:
 
-1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 不再长期停留在 textarea scaffold；默认按 Monaco + Tinymist LSP / language-service bridge 做 spike，并同步补真实 workspace/untitled/main file/resource/package 模型。Untitled virtual workspace 是近期优先入口；打开项目后的 workspace UI 参考 Typora 的低打扰侧栏: 左侧可收起 workspace 列表，每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。设计要美观、document-first，并贴合 Monaco 的 model/URI/version 生命周期，减少后续 LSP、diagnostics、resource 和 package 接入摩擦。
+1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 已从裸 textarea 推进到第一版 Monaco surface，但这只是源码编辑表面；接下来要补 Tinymist LSP / language-service bridge、diagnostics、completion、active range decoration、真实 workspace/untitled/main file/resource/package 模型和 Typora-like workspace UI。Untitled virtual workspace 是近期优先入口；打开项目后的 workspace UI 参考 Typora 的低打扰侧栏: 左侧可收起 workspace 列表，每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。设计要美观、document-first，并贴合 Monaco 的 model/URI/version 生命周期，减少后续 LSP、diagnostics、resource 和 package 接入摩擦。
 2. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。
 3. 做实 Document target / caret / selection 状态机。普通可编辑文本显示 caret；非文本可见对象、复杂结构和可扩选块显示 provider-backed selection；方向键、鼠标点击、拖选、Shift 选区、Backspace/Delete 和 Enter 都必须从当前 target 的边界继续，而不是按源码 offset 猜。
 4. 优先解决空结构 placeholder / anchor。`= `、`- `、`+ `、`/ `、空段落、连续 Enter、空 style/raw run 等必须产生真实可编译、可映射的 span/bounds，替代旧 fake caret / heuristic fallback；canonical source 不能被占位符污染。
@@ -330,7 +330,7 @@ Tylina 后续需要把“当前编辑区块”和“当前编辑表面”拆开:
 - Split 点击同一个结构: Document 侧显示 selection，Source 侧滚到并浅高亮对应 source range；用户点击左侧 Source 后直接在 Source 侧编辑，若焦点仍在右侧 Document surface，裸 Enter 打开 selection lens。
 - Source-only 中移动 source caret 或 selection: Document preview 同步显示 caret/selection。
 
-Source editor 不应长期停留在 textarea。它需要能承接 active edit range、浅高亮 range、稳定处理中文/IME、把 selection/caret 同步回 Document，并复用 Tinymist language service。实现选择默认按 Monaco + Tinymist LSP / language-service bridge 推进；只有 Monaco spike 证明在 Electron、IME、局部 lens editor 或 Tinymist LSP transport 上有明确硬阻碍时，才回头评估其它 code editor。
+Source editor 不应长期停留在 textarea。当前左侧 Source/Split 已有第一版 Monaco surface，能承接源码文本、URI、selection/caret 和 change 事件，但它还没有成为完整 source editor/LSP bridge。后续需要能承接 active edit range、浅高亮 range、稳定处理中文/IME、把 selection/caret 同步回 Document，并复用 Tinymist language service。实现选择默认按 Monaco + Tinymist LSP / language-service bridge 推进；只有 Monaco spike 证明在 Electron、IME、局部 lens editor 或 Tinymist LSP transport 上有明确硬阻碍时，才回头评估其它 code editor。
 
 LSP 能力的目标:
 
@@ -813,7 +813,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 验收:
 
 - 普通文本、数学、简单 block/call 至少有可见扩选路径。
-- 鼠标拖选、Shift+Left/Right 和 source line/column 版 Shift+Up/Down 能在 Document mode 中形成 provider-backed 文本 selection；不能只依赖 Source/Split textarea selection。真正视觉行 Shift+Up/Down 仍需后续实现。
+- 鼠标拖选、Shift+Left/Right 和 source line/column 版 Shift+Up/Down 能在 Document mode 中形成 provider-backed 文本 selection；不能只依赖 Source/Split source editor selection。真正视觉行 Shift+Up/Down 仍需后续实现。
 - 点击或方向键移动到普通文本显示 caret；移动到结构对象显示 selection，不显示假 caret。
 - 非折叠 selection 状态下裸 Enter 在 Document surface 中打开 lens；普通文本 caret 下 Enter 仍是换行/新段落/列表续写，普通文本 selection 的 Shift+Enter 才是换行替换选区。
 - source lens 打开时保留当前渲染选区高亮。
@@ -898,9 +898,9 @@ Touying 工作流的目标:
 - Split mode 同步 selection、scroll 和 errors。
 - Source/Split source editor 能承接 active edit range，浅高亮并滚入当前 range。
 - 从 Document mode 进入 Source/Split 时定位当前 source range。
-- 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source textarea 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
+- 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source editor 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
 - 从 Source/Split 返回 Document mode 时保持上下文。
-- 尽早把左侧 Source editor 从 textarea scaffold 推进到真实 code editor surface。Electron/Web 方向优先评估 Monaco；`local/typesetter` 证明源码编辑器应承接 completion、hover、diagnostics、formatting、search、快捷键和 offset 转换职责，但它的 GTK/sourceview UI 技术栈不复用。
+- 左侧 Source editor 已接入第一版 Monaco code editor surface；下一步是把它推进到真正可复用的 source editor/LSP bridge。Electron/Web 方向继续优先 Monaco；`local/typesetter` 证明源码编辑器应承接 completion、hover、diagnostics、formatting、search、快捷键和 offset 转换职责，但它的 GTK/sourceview UI 技术栈不复用。
 - 评估接入 Tinymist LSP 或 Tinymist-style provider，先提供 completion、hover、diagnostics，再扩展 semantic tokens、document symbols、goto/refs、rename、formatting、selection range 和 source/doc 双向定位。
 - Source/Split 左侧、source lens、Invisible Parts strip 后续复用同一 source editor/LSP bridge；不能让每个 overlay 各写一套正则补全、高亮和错误展示。
 
