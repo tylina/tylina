@@ -244,20 +244,25 @@ describe('source editor LSP transport', () => {
     await expect(completion).rejects.toThrow('tinymist crashed')
   })
 
-  test('creates dev Tinymist LSP process options from the local tinymist checkout', () => {
-    expect(createDefaultTinymistLspProcessOptions(repoRootPath)).toEqual({
+  test('falls back to cargo run from the local tinymist checkout when no binary exists', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-cargo-run-'))
+    const tinymistRoot = join(rootPath, 'local/tinymist')
+    mkdirSync(tinymistRoot, { recursive: true })
+    writeFileSync(join(tinymistRoot, 'Cargo.toml'), '[workspace]\n')
+
+    expect(createDefaultTinymistLspProcessOptions(rootPath)).toEqual({
       command: 'cargo',
       args: [
         'run',
         '--quiet',
         '--manifest-path',
-        join(repoRootPath, 'local/tinymist/Cargo.toml'),
+        join(rootPath, 'local/tinymist/Cargo.toml'),
         '-p',
-        'tinymist',
+        'tinymist-cli',
         '--',
         'lsp'
       ],
-      cwd: repoRootPath
+      cwd: rootPath
     })
   })
 

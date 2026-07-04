@@ -315,7 +315,7 @@ export function createDefaultTinymistLspProcessOptions(
       '--manifest-path',
       join(rootPath, 'local/tinymist/Cargo.toml'),
       '-p',
-      'tinymist',
+      'tinymist-cli',
       '--',
       'lsp'
     ],

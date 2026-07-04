@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:lsp-smoke": "TYLINA_REAL_TINYMIST_LSP_SMOKE=1 vitest run src/main/source-editor-real-tinymist-lsp.smoke.test.ts",
     "preview": "electron-vite preview"
   },
   "dependencies": {
