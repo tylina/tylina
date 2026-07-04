@@ -329,6 +329,12 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('requestRangeFormatting')
     expect(monacoSourceEditorUiSource).toContain('requestCodeActions')
     expect(monacoSourceEditorUiSource).toContain('requestSemanticTokens')
+    expect(monacoSourceEditorUiSource).toContain(
+      `const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = ['#', '(', '<', ',', '.', ':', '/', '"', '@']`
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      'triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
+    )
     expect(monacoSourceEditorUiSource).toContain('completionItemInsertTextRules')
     expect(monacoSourceEditorUiSource).toContain('CompletionItemInsertTextRule.InsertAsSnippet')
     expect(sourceUi).not.toContain('fakeCompletion')

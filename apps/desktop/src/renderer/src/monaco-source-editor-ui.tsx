@@ -44,6 +44,7 @@ export interface MonacoSourceEditorProps {
 }
 
 export const SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-editor-lsp'
+const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = ['#', '(', '<', ',', '.', ':', '/', '"', '@']
 
 declare global {
   interface Window {
@@ -216,7 +217,7 @@ export function MonacoSourceEditor({
 
     const disposables = [
       monaco.languages.registerCompletionItemProvider(sourceDocument.languageId, {
-        triggerCharacters: ['#', '@', '<', '"', '/', ':', '.', '-'],
+        triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
         async provideCompletionItems(model, position) {
           const request = createMonacoLanguageFeatureRequest({
             model,
