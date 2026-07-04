@@ -151,20 +151,38 @@ textarea {
 }
 
 .documentInputBridge {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: -1;
-  width: 1px;
-  height: 1px;
+  position: absolute;
+  z-index: 3;
+  width: min(18em, 45vw);
+  min-width: 1px;
+  min-height: 1em;
+  height: 1em;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   color: transparent;
   background: transparent;
   border: 0;
   caret-color: transparent;
+  outline: none;
   opacity: 0;
+  pointer-events: none;
   resize: none;
+  font: inherit;
+  line-height: 1;
+  white-space: pre;
+  -webkit-text-fill-color: transparent;
+}
+
+.documentInputBridge[data-composing='true'] {
+  overflow: visible;
+  color: #111111;
+  caret-color: #111111;
+  opacity: 1;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.12em;
+  -webkit-text-fill-color: #111111;
 }
 
 .page {

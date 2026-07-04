@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type {
   ClipboardEvent as ReactClipboardEvent,
   CompositionEvent as ReactCompositionEvent,
+  CSSProperties as ReactCSSProperties,
   FormEvent as ReactFormEvent,
   JSX,
   KeyboardEvent,
@@ -115,6 +116,7 @@ export function App(): JSX.Element {
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
+  const documentCompositionJustEndedRef = useRef(false)
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -484,6 +486,7 @@ export function App(): JSX.Element {
           onCopy={canCopyDocument ? handleDocumentCopy : undefined}
           onCut={canCutDocument ? handleDocumentCut : undefined}
           onPaste={canEditDocument ? handleDocumentPaste : undefined}
+          onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
           onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
           onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
           onOpenSourceLens={handleOpenSourceLens}
@@ -496,7 +499,7 @@ export function App(): JSX.Element {
   )
 
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
-    if (event.defaultPrevented || event.nativeEvent.isComposing) {
+    if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
       return
     }
 
@@ -530,6 +533,10 @@ export function App(): JSX.Element {
       event.metaKey ||
       !sourceSelection
     ) {
+      return
+    }
+
+    if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event)) {
       return
     }
 
@@ -715,11 +722,18 @@ export function App(): JSX.Element {
     setEditorState((currentState) => applyDocumentCut(currentState))
   }
 
+  function handleDocumentCompositionStart(): void {
+    documentCompositionCommitTextRef.current = null
+    documentCompositionJustEndedRef.current = false
+  }
+
   function handleDocumentCompositionEnd(
     event: ReactCompositionEvent<HTMLElement>
   ): void {
-    const text = extractDocumentInputBridgeText(event)
+    const text = extractDocumentCompositionEndText(event)
+    documentCompositionJustEndedRef.current = true
     if (!sourceSelection || !text) {
+      documentCompositionCommitTextRef.current = null
       return
     }
 
@@ -735,20 +749,31 @@ export function App(): JSX.Element {
       return
     }
 
-    const text = extractDocumentInputBridgeText(event)
+    const inputType = typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : ''
+    const isCompositionInput =
+      documentCompositionJustEndedRef.current ||
+      inputType.toLowerCase().includes('composition')
+    const text = extractDocumentInputBridgeText(event, {
+      preferEventData: isCompositionInput
+    })
     event.currentTarget.value = ''
+    documentCompositionJustEndedRef.current = false
     if (!sourceSelection || !text) {
       documentCompositionCommitTextRef.current = null
       return
     }
 
-    if (documentCompositionCommitTextRef.current === text) {
+    if (isCompositionInput && documentCompositionCommitTextRef.current !== null) {
       documentCompositionCommitTextRef.current = null
       return
     }
 
     documentCompositionCommitTextRef.current = null
-    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, text))
+    setEditorState((currentState) =>
+      isCompositionInput
+        ? applyDocumentCompositionCommit(currentState, text)
+        : applyDocumentTextInput(currentState, text)
+    )
   }
 
   function handleSourceSelection(
@@ -1023,14 +1048,45 @@ function isSameSourceRange(
 }
 
 function extractDocumentInputBridgeText(
-  event: ReactCompositionEvent<HTMLElement> | ReactFormEvent<HTMLTextAreaElement>
+  event: ReactCompositionEvent<HTMLElement> | ReactFormEvent<HTMLTextAreaElement>,
+  { preferEventData = false }: { preferEventData?: boolean } = {}
 ): string {
   const nativeEvent = event.nativeEvent as InputEvent | CompositionEvent
   const eventData = typeof nativeEvent.data === 'string' ? nativeEvent.data : ''
   const currentValue =
     event.currentTarget instanceof HTMLTextAreaElement ? event.currentTarget.value : ''
 
+  if (preferEventData && eventData) {
+    return eventData
+  }
+
   return currentValue || eventData
+}
+
+function extractDocumentCompositionEndText(event: ReactCompositionEvent<HTMLElement>): string {
+  const nativeEvent = event.nativeEvent as CompositionEvent
+  return typeof nativeEvent.data === 'string' ? nativeEvent.data : ''
+}
+
+function isNativeCompositionKeyEvent(event: KeyboardEvent<HTMLElement>): boolean {
+  const nativeEvent = event.nativeEvent as globalThis.KeyboardEvent
+  return event.nativeEvent.isComposing || nativeEvent.keyCode === 229
+}
+
+function isDocumentInputBridgeTarget(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    event.target instanceof HTMLTextAreaElement &&
+    event.target.classList.contains('documentInputBridge')
+  )
+}
+
+function isPlainDocumentTextKey(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    event.key.length === 1 &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey
+  )
 }
 
 function isDocumentDragPastClickTolerance(
@@ -1322,6 +1378,32 @@ function SourceLensEditor({
   )
 }
 
+function createDocumentInputBridgeStyle({
+  selectedRenderedPositions,
+  pageIndex,
+  pageSize
+}: {
+  selectedRenderedPositions: EditorState['selectedRenderedPositions']
+  pageIndex: number
+  pageSize: { width: number; height: number }
+}): ReactCSSProperties | undefined {
+  const selectedRenderedPosition = selectedRenderedPositions[0]
+  if (!selectedRenderedPosition || selectedRenderedPosition.pageIndex !== pageIndex) {
+    return undefined
+  }
+
+  const overlayBox = createPageOverlayCaretBox({
+    position: selectedRenderedPosition,
+    pageSize
+  })
+
+  return {
+    height: `${overlayBox.heightPercent}%`,
+    left: `${overlayBox.leftPercent}%`,
+    top: `${overlayBox.topPercent}%`
+  }
+}
+
 function PreviewPane({
   lines,
   svgPages,
@@ -1343,6 +1425,7 @@ function PreviewPane({
   onCopy,
   onCut,
   onPaste,
+  onCompositionStart,
   onCompositionEnd,
   onInput,
   onOpenSourceLens,
@@ -1370,6 +1453,7 @@ function PreviewPane({
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
   onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
+  onCompositionStart?: (event: ReactCompositionEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
   onInput?: (event: ReactFormEvent<HTMLTextAreaElement>) => void
   onOpenSourceLens?: () => void
@@ -1378,7 +1462,38 @@ function PreviewPane({
   onCancelSourceLens?: () => void
 }): JSX.Element {
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
-  const hasDocumentInputBridge = Boolean(onKeyDown || onPaste || onCompositionEnd || onInput)
+  const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
+  const hasDocumentInputBridge = Boolean(
+    onKeyDown || onPaste || onCompositionStart || onCompositionEnd || onInput
+  )
+  const inputBridgePageIndex = selectedRenderedPositions[0]?.pageIndex ?? svgPages[0]?.pageIndex
+
+  useEffect(() => {
+    if (!hasDocumentInputBridge) {
+      return
+    }
+
+    const inputBridge = inputBridgeRef.current
+    if (!inputBridge) {
+      return
+    }
+
+    const activeElement = document.activeElement
+    if (
+      activeElement === inputBridge ||
+      activeElement === document.body ||
+      !activeElement ||
+      !isInteractiveDocumentControl(activeElement)
+    ) {
+      inputBridge.focus({ preventScroll: true })
+    }
+  }, [
+    hasDocumentInputBridge,
+    inputBridgePageIndex,
+    selectedRenderedPositions[0]?.x,
+    selectedRenderedPositions[0]?.y,
+    selectedRenderedPositions[0]?.height
+  ])
 
   return (
     <section
@@ -1390,6 +1505,7 @@ function PreviewPane({
       onCopy={onCopy}
       onCut={onCut}
       onPaste={onPaste}
+      onCompositionStart={onCompositionStart}
       onCompositionEnd={onCompositionEnd}
       onPointerDown={(event) => {
         if (isInteractiveDocumentControl(event.target)) {
@@ -1405,45 +1521,6 @@ function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
-      {hasDocumentInputBridge ? (
-        <textarea
-          className="documentInputBridge"
-          data-testid="document-input-bridge"
-          ref={inputBridgeRef}
-          aria-label="Document text input"
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          onKeyDown={(event) => {
-            event.stopPropagation()
-            onKeyDown?.(event)
-          }}
-          onCopy={(event) => {
-            event.stopPropagation()
-            onCopy?.(event)
-          }}
-          onCut={(event) => {
-            event.stopPropagation()
-            onCut?.(event)
-          }}
-          onPaste={(event) => {
-            event.stopPropagation()
-            onPaste?.(event)
-          }}
-          onCompositionEnd={(event) => {
-            event.stopPropagation()
-            onCompositionEnd?.(event)
-            event.currentTarget.value = ''
-          }}
-          onInput={(event) => {
-            event.stopPropagation()
-            onInput?.(event)
-            if (!onInput && !(event.nativeEvent as InputEvent).isComposing) {
-              event.currentTarget.value = ''
-            }
-          }}
-        />
-      ) : null}
       {previewKind === 'typst' ? (
         svgPages.map((page) => {
             const overlaySelectionBoxes =
@@ -1455,6 +1532,13 @@ function PreviewPane({
               overlaySelectionBoxes[0]?.pageIndex === page.pageIndex
                 ? overlaySelectionBoxes[0]
                 : null
+            const documentInputBridgeStyle = createDocumentInputBridgeStyle({
+              selectedRenderedPositions,
+              pageIndex: page.pageIndex,
+              pageSize: page.pageSize
+            })
+            const shouldRenderDocumentInputBridge =
+              hasDocumentInputBridge && page.pageIndex === inputBridgePageIndex
 
             return (
               <article
@@ -1557,6 +1641,53 @@ function PreviewPane({
                   })
                 }}
               >
+                {shouldRenderDocumentInputBridge ? (
+                  <textarea
+                    className="documentInputBridge"
+                    data-testid="document-input-bridge"
+                    data-composing={isInputBridgeComposing ? 'true' : undefined}
+                    ref={inputBridgeRef}
+                    aria-label="Document text input"
+                    spellCheck={false}
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                    style={documentInputBridgeStyle}
+                    onKeyDown={(event) => {
+                      event.stopPropagation()
+                      onKeyDown?.(event)
+                    }}
+                    onCopy={(event) => {
+                      event.stopPropagation()
+                      onCopy?.(event)
+                    }}
+                    onCut={(event) => {
+                      event.stopPropagation()
+                      onCut?.(event)
+                    }}
+                    onPaste={(event) => {
+                      event.stopPropagation()
+                      onPaste?.(event)
+                    }}
+                    onCompositionStart={(event) => {
+                      event.stopPropagation()
+                      event.currentTarget.value = ''
+                      setIsInputBridgeComposing(true)
+                      onCompositionStart?.(event)
+                    }}
+                    onCompositionEnd={(event) => {
+                      event.stopPropagation()
+                      setIsInputBridgeComposing(false)
+                      onCompositionEnd?.(event)
+                    }}
+                    onInput={(event) => {
+                      event.stopPropagation()
+                      onInput?.(event)
+                      if (!onInput && !(event.nativeEvent as InputEvent).isComposing) {
+                        event.currentTarget.value = ''
+                      }
+                    }}
+                  />
+                ) : null}
                 <div className="typstPageSvg" dangerouslySetInnerHTML={{ __html: page.svg }} />
                 {pageSelectionBoxes.map((box, index) => {
                   const overlayBox = createPageOverlaySelectionBox({

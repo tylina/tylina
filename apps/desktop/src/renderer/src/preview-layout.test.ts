@@ -135,7 +135,7 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain("[data-source-lens-vertical='above']")
   })
 
-  test('routes IME composition commits through the document source edit path', () => {
+  test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('applyDocumentCompositionCommit')
@@ -144,14 +144,64 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('inputBridgeRef.current?.focus()')
     expect(appSource).toContain('event.preventDefault()')
     expect(appSource).toContain('isInteractiveDocumentControl')
+    expect(appSource).toContain('handleDocumentCompositionStart')
     expect(appSource).toContain('handleDocumentCompositionEnd')
     expect(appSource).toContain('handleDocumentInputBridgeInput')
+    expect(appSource).toContain('onCompositionStart')
     expect(appSource).toContain('onCompositionEnd')
     expect(appSource).toContain('onInput?.(event)')
     expect(appSource).toContain('extractDocumentInputBridgeText')
+    expect(appSource).toContain('extractDocumentCompositionEndText')
+    expect(appSource).toContain('isNativeCompositionKeyEvent')
+    expect(appSource).toContain('isDocumentInputBridgeTarget')
+    expect(appSource).toContain('isPlainDocumentTextKey')
+    expect(appSource).toContain('keyCode === 229')
     expect(appSource).toContain('nativeEvent.isComposing')
-    expect(appSource).toContain('!onInput && !(event.nativeEvent as InputEvent).isComposing')
     expect(appSource).toContain('event.nativeEvent.isComposing')
+
+    const plainBridgeKeyGuard = appSource.indexOf(
+      'if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))'
+    )
+    const arrowKeyBranch = appSource.indexOf("if (isDocumentArrowKey(event.key))")
+    expect(plainBridgeKeyGuard).toBeGreaterThan(0)
+    expect(arrowKeyBranch).toBeGreaterThan(plainBridgeKeyGuard)
+    expect(appSource.slice(plainBridgeKeyGuard, arrowKeyBranch)).not.toContain(
+      'isDocumentArrowKey'
+    )
+  })
+
+  test('anchors the native document input bridge to the provider-backed caret', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+    const inputBridgeRule = styles.match(/\.documentInputBridge \{[^}]+\}/)?.[0] ?? ''
+
+    expect(appSource).toContain('createDocumentInputBridgeStyle')
+    expect(appSource).toContain('selectedRenderedPositions[0]')
+    expect(appSource).toContain('createPageOverlayCaretBox')
+    expect(appSource).toContain('style={documentInputBridgeStyle}')
+    expect(inputBridgeRule).toContain('position: absolute;')
+    expect(inputBridgeRule).toContain('z-index: 3;')
+    expect(inputBridgeRule).toContain('width: min(18em, 45vw);')
+    expect(inputBridgeRule).not.toContain('position: fixed;')
+    expect(inputBridgeRule).not.toContain('top: 0;')
+    expect(inputBridgeRule).not.toContain('left: 0;')
+    expect(inputBridgeRule).not.toContain('z-index: -1;')
+    expect(inputBridgeRule).not.toContain('\n  width: 1px;')
+  })
+
+  test('keeps composition preedit transient and visible at the caret anchor', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+    const compositionEndHandler =
+      appSource.match(/onCompositionEnd=\{\(event\) => \{[\s\S]+?\n          \}\}/)?.[0] ??
+      ''
+
+    expect(appSource).toContain('isInputBridgeComposing')
+    expect(appSource).toContain("data-composing={isInputBridgeComposing ? 'true' : undefined}")
+    expect(appSource).toContain("setIsInputBridgeComposing(true)")
+    expect(appSource).toContain("setIsInputBridgeComposing(false)")
+    expect(styles).toContain(".documentInputBridge[data-composing='true']")
+    expect(compositionEndHandler).not.toContain("event.currentTarget.value = ''")
   })
 
   test('routes Shift+Arrow through document source selection movement', () => {

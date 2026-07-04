@@ -14,6 +14,8 @@
 - [ ] 测试 provider 只能测 UI contract，不能冒充真实 provider。
 - [ ] 行为功能先写失败测试，再实现。
 - [ ] 旧代码或旧测试如果只是在保护旧设计、scaffold 行为、heuristic fallback 或已经被 docs/agents 否定的体验，应直接删除或改成最新设计的验收；不要为了兼容旧测试而绕开正确路线。
+- [ ] 旧实现如果只是在掩盖真实输入、映射、selection 或渲染问题，应删掉或重构；不能用阻止默认事件、特殊键绕行、假 provider、静态断言等取巧修复替代根因分析。
+- [ ] Tylina 代码组织必须保持清楚边界: provider/source mapping、editor state、Document target/active edit range/editing surface、renderer UI、sidecar/IPC、source editor/LSP bridge 各自有明确职责；如果 App 或测试为了兼容旧 scaffold 变得不可维护，优先重构到这些边界，而不是继续堆条件。
 - [ ] 涉及 UX 的功能必须真实渲染查看，不能只跑单元测试。
 - [ ] Phase 是能力轨道，不是瀑布，也不是强行并行；按自然依赖顺序推进。
 - [ ] 对强相关能力，可以用后续用户功能的最小纵向切片反向暴露前置问题。
@@ -249,7 +251,10 @@
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
 - [x] 第一版真实焦点通道: Document mode 点击可编辑文本后，焦点停在隐藏 input bridge 上，让系统输入法有真实 DOM text control 可以接收 composition；这只解决“没有输入承载控件/点击后失焦”的基础问题，不代表完整平台 IME 全路径完成。
-- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 现在不能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
+- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 必须能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
+- [ ] IME input bridge 的候选窗位置必须跟随 provider-backed caret，而不是固定在左上角或隐藏 1px 控件上；bridge 只能承接 native input/composition，不作为 source truth。
+- [ ] 中文 IME 的首个拼音字母不能通过 `keydown` 污染 source；composition 期间 preedit 是 transient document input state，最终 commit 才能写 source patch。
+- [ ] composition preedit 应在 caret 附近有可见反馈，例如显示正在输入的拼音/字母并可由系统输入法接管；确认后用最终中文替换 transient preedit，不把 preedit 写进 canonical source/history。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
 - [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和 pending draft 的 UI 表达。
@@ -258,6 +263,7 @@
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳；当前只完成 Source/Split 打开时 selected source range 可见，不代表完整双向滚动同步。
 - [x] Document mode 第一版 Shift+Left/Right 扩选/缩选: 只覆盖已有 caret 的左右 source offset 选区，使用 provider-backed selection boxes 和 Source/Split 同步 range。
 - [x] Document mode 第一版 Shift+Up/Down 扩选/缩选: 只覆盖已有 caret/selection 的 source line/column 移动，使用 provider-backed selection boxes 和 Source/Split 同步 range；还不是最终视觉行选择。
+- [ ] Document mode `Cmd+Left/Right` / `Ctrl+Left/Right` 需要按语义边界移动 caret，`Shift+Cmd+Left/Right` / `Shift+Ctrl+Left/Right` 需要按同一边界扩选；中文、英文、数字、Typst identifier、中文标点和全角/半角 punctuation 都要用真实 source context/分词策略验证，不能只用 ASCII 正则。
 - [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
 - [x] Document mode 第一版 Shift+Click 扩选: 只覆盖已有 source-backed caret/selection 后，在同页同文件文本上用 provider focus range 扩选；还不是跨页/跨文件或结构对象 Shift+Click。
 - [x] Document mode 第一版双击文本选词: 只覆盖 provider-backed 文本 hit 后的 identifier-like run 和连续 CJK run；中文还不是词典分词，结构对象双击和三击未完成。

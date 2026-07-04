@@ -28,6 +28,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - Typst `set` rule 和 `show` rule 会影响后续或匹配内容的真实渲染；尤其 `show` rule 可以完全改写元素外观，源码和可见文本不保证是一一对应关系。
 - 当前 Tylina 已有 provider-backed click、caret、selection boxes、selection ladder、source lens live draft 和第一版 Document 输入。Document-only selection 已有第一版 Shift+Left/Right source-backed 文本扩选/缩选、第一版 Shift+Up/Down source line/column 扩选/缩选、第一版 Shift+Click 文本扩选、第一版 double-click 文本选词和第一版 mouse drag selection；鼠标拖选在 pointermove 阶段已有第一版实时 provider-backed 高亮反馈，但还未覆盖跨页/跨文件、拖动自动滚动和结构对象拖选；还缺少三击、真正视觉行 Shift+Up/Down、可发现的扩选入口和完整结构化选择反馈。
 - 当前 Document mode 已接入第一版隐藏 input bridge，让普通页面点击后的键盘、剪贴板和 composition 有真实 DOM textarea 承接；中文 composition commit 和非 composing input/value fallback 已能通过真实 Electron/CDP 写回 source 并重新渲染。它还不是完整平台 IME 方案: preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法仍要继续实测。
+- 真实中文 IME 的候选窗位置取决于当前 focused native input control。input bridge 不能长期固定在左上角或隐藏成 1px 控件；它必须跟随 provider-backed caret/page coordinate。composition preedit 是 transient document input state，可以在 caret 附近可见，但不能进入 canonical source/history。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，但还不是完整 lens 机制；尤其没有 `$` / `#` / `@` 触发的自动 trigger lens。
 - 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
 
@@ -791,7 +792,7 @@ collapsed Document selection has no rendered caret
 - Active edit range 和 editing surface 还没有成为统一状态；SourcePane、Document selection 和 source lens 仍容易各自维护范围。
 - Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
-- 真实平台 IME 还没有完成: 当前已有 `compositionend.data` 和 input bridge value / `InputEvent.data` 两条提交路径，但还不能据此宣称系统中文输入法全路径可用；真实 preedit、候选确认/取消、回车/空格选词和 Backspace 改候选仍要实测。
+- 真实平台 IME 还没有完成: 当前已有 `compositionend.data` 和 input bridge value / `InputEvent.data` 两条提交路径，但还不能据此宣称系统中文输入法全路径可用；候选窗必须跟随 provider-backed caret，首个拼音字母不能通过 keydown 污染 source，真实 preedit、候选确认/取消、回车/空格选词和 Backspace 改候选仍要实测。
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
 - Document drag selection 已有第一版同页同文件文本范围和 pointermove 实时 provider-backed 高亮反馈；跨页/跨文件、拖动自动滚动和结构对象拖选仍未完成。
 - 双击文本选词已有第一版，只覆盖 identifier-like run 和连续 CJK run；中文词典分词、结构对象双击和三击 selection 未完成。
@@ -839,7 +840,7 @@ collapsed Document selection has no rendered caret
 - 首次真实编译完成前显示 loading/progress/skeleton 状态，不显示假文档、假 caret 或可点击的假 source range；首次编译失败显示错误空状态或修正入口。
 - Document-only 空列表 caret 可见且在列表正文列。
 - Document-only strong/emph/raw text run 可直接输入、继续编辑和退出；点击已有加粗/斜体/raw 内容后 caret 继承对应 typing attribute，不打开 lens。
-- Document-only 中文输入法可以真实输入中文，composition start/update/preedit、候选确认/取消、回车/空格选词和 Backspace 改候选不会丢字、乱提交或跳光标。
+- Document-only 中文输入法可以真实输入中文，候选窗跟随当前 provider-backed caret，首个拼音字母不会污染 source，composition start/update/preedit、候选确认/取消、回车/空格选词和 Backspace 改候选不会丢字、乱提交或跳光标。
 - Document-only 普通 fenced code block 可在原位编辑代码正文，语言 tag 用轻量浮动编辑框修改；行号、语言 tab、边框、背景和高亮装饰不当作可编辑正文。
 - Codly/Zebraw 这类 raw block 装饰包如果能保留 raw line/column mapping，应能点击 rendered code 文本并原位编辑；不能稳定映射时显示 raw block selection 并用 Enter 打开 code block lens/Source。
 - Mermaid/mmdr 这类把 raw block 渲染成图的路径不显示假文本 caret；点击图显示 raw block selection，Enter 打开 Mermaid source lens/code block editor，实时预览仍走真实 Typst 编译。

@@ -17,6 +17,7 @@
 - `local/typesetter`: local-first 写作产品和 click-to-jump 参考。
 - `local/tyraria`: 纯 Web Typst IDE 可行性参考，不作为 MVP 主线。
 - `local/TyX`、`local/mathlive`、`local/lexical`、`local/tex2typst`: 局部编辑、数学输入、selection/history、LaTeX 粘贴参考。
+- `local/editor/wangEditor`、`local/editor/prosemirror-view`、`local/editor/tiptap`、`local/editor/slate`、`local/editor/quill`: 富文本编辑器的 IME、composition、selection、transaction 和插件/扩展架构参考；只学事件流和工程边界，不让它们接管 Typst canonical model。
 - `local/tauri`、`local/mantine`、`local/tabler-icons`、`local/vite`: 后置或暂不引用，只在明确需要桌面壳/UI/icon/build 细节时再看。
 
 ## Codex 会话 019f25f8
@@ -277,6 +278,27 @@ Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled 
 - 不采用 `.tyx` 作为 canonical document model。
 - 不让 Lexical 接管整篇 Typst 文档。
 - 数学输入最终仍要回写 Typst source。
+
+## Web 富文本编辑器 / IME 参考
+
+位置: `local/editor/*`
+
+这些项目用于参考浏览器输入、中文 IME、selection 和事务组织，不作为 Tylina 的文档模型。Tylina 仍然只有 Typst source 一份 canonical state，Document mode 通过 provider/source patch 落回 source。
+
+可参考:
+
+- Quill 的 composition 处理会区分 composing 状态，并在 WebKit 场景下等浏览器完成 DOM/input 收尾后再处理 `compositionend` 后续变化。对 Tylina 的含义是: 不能假设最终中文一定只在 `compositionend.data` 或只在 `input.value`；需要同时覆盖 compositionend data、composition input fallback 和去重。
+- ProseMirror view 对 composition 有独立状态、DOM observer 刷新和结束时间窗口，避免在 IME 期间把中间 DOM/selection 当成最终内容。对 Tylina 的含义是: composition preedit 是 transient input state，不能提前写入 canonical source 或 undo history。
+- wangEditor 在 composition 期间标记 composing、暂停普通 beforeinput 取消和 selection 同步，compositionend 后再走插入逻辑；它也有中文输入和浏览器差异处理。对 Tylina 的含义是: 中文输入法期间不要用普通 keydown/input 路径抢写 source，也不要让 selection remap 打断候选。
+- ProseMirror/Tiptap 的插件/transaction 分层可以参考，但 Tylina 的 transaction 必须是 source patch/history/draft promote，不引入第二份富文本 document model。
+- Slate/Quill/Lexical 的 selection/history/nested editor 经验可以用于 source lens、code block surface 和局部编辑器，但不能替代 Tinymist/Typst-aware source mapping。
+
+边界:
+
+- 不采用 contentEditable DOM 作为 canonical source。
+- 不用 DOM text order、visible text 或富文本 editor selection 冒充 Typst source range。
+- 不把 rich text editor 的 toolbar/块级 UI 搬进 Tylina 默认 Document mode。
+- 如果参考实现给出的是 browser workaround，也必须先确认 Tylina 的根因和 provider/editor-state 边界，再决定是否实现。
 
 ## Tauri / Mantine / Tabler Icons / Vite
 
