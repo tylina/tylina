@@ -138,7 +138,9 @@ describe('Typst preview layout CSS', () => {
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
+    expect(appSource).toContain('applyDocumentCompositionCancel')
     expect(appSource).toContain('applyDocumentCompositionCommit')
+    expect(appSource).toContain('applyDocumentCompositionPreview')
     expect(appSource).toContain('documentInputBridge')
     expect(appSource).toContain('data-testid="document-input-bridge"')
     expect(appSource).toContain('inputBridgeRef.current?.focus()')
@@ -189,7 +191,7 @@ describe('Typst preview layout CSS', () => {
     expect(inputBridgeRule).not.toContain('\n  width: 1px;')
   })
 
-  test('keeps composition preedit transient and visible at the caret anchor', () => {
+  test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
     const compositionEndHandler =
@@ -200,7 +202,10 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain("data-composing={isInputBridgeComposing ? 'true' : undefined}")
     expect(appSource).toContain("setIsInputBridgeComposing(true)")
     expect(appSource).toContain("setIsInputBridgeComposing(false)")
-    expect(styles).toContain(".documentInputBridge[data-composing='true']")
+    expect(appSource).toContain('applyDocumentCompositionPreview(currentState, text)')
+    expect(appSource).toContain('applyDocumentCompositionCancel(currentState)')
+    expect(appSource).toContain('nativeEvent.isComposing')
+    expect(styles).not.toContain(".documentInputBridge[data-composing='true']")
     expect(compositionEndHandler).not.toContain("event.currentTarget.value = ''")
   })
 

@@ -1525,8 +1525,9 @@ fn collect_source_range_bounds_in_frame(
                         if range_intersects(source_range, &(glyph_start..glyph_end))
                             || mode.matches_containing_span(&node_range, source_range)
                         {
+                            let bottom_y = text_caret_bottom_y(text, cursor.y);
                             bounds.push(RenderedBounds::from_rect(
-                                Point::new(cursor.x, cursor.y - text.size),
+                                Point::new(cursor.x, bottom_y - text.size),
                                 Size::new(width, text.size),
                             ));
                         }

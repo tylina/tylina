@@ -101,6 +101,7 @@
 - [x] 做一次真实窗口或 CDP 截图检查，确认连续输入 `abc` 后一次 undo 恢复原 source、一次 redo 恢复 `Hello abcworld.`，并在真实重编译后 remap caret。截图: `/tmp/tylina-document-merged-undo-redo.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认中文 composition commit 后 source 变成 `中文输入光标继续。`，composing keydown 不误写入，真实重编译后 caret remap 到页面。截图: `/tmp/tylina-document-ime-composition-cjk.png`。
 - [x] 接入第一版 Document input bridge: Document mode 有真实 focusable textarea 承接键盘、剪贴板和 IME composition；普通页面点击会把焦点留给 input bridge 并避免浏览器默认焦点抢走，source lens/按钮/textarea 等真实控件不受这条逻辑影响。真实 Electron/CDP 已验证中文段落点击后 input bridge 保持 focused，composition commit 写入 `输入法`，真实重编译成功后 caret 节点仍存在。截图: `/tmp/tylina-document-ime-bridge-cjk.png`、`/tmp/tylina-document-ime-bridge-cjk-source.png`。
+- [x] 接入第一版 IME preedit draft 编译路径: composing input 不走 keydown 普通字符提交，而是把 `ni` 这类 preedit 写进 rollback-only document composition preview draft，触发真实 Typst 编译/渲染；committed workspace/source revision/history 不前进，compositionend 最终中文替换原始 range 并丢弃 preedit。截图: `/tmp/tylina-document-ime-preedit-rendered.png`、`/tmp/tylina-document-ime-commit-replaces-preedit.png`。
 
 ## 推荐 goal 描述
 
@@ -207,6 +208,7 @@
 - [x] caret 会闪烁，且高度来自 provider 返回的当前位置 text size，不写死 CSS 高度。
 - [x] caret overlay 以 provider 返回的 insertion x 坐标为中心，不把 2px 光标条左边缘贴到 x；真实 Electron/CDP 已量测英文、中文、中文后英文字符边界，水平差为 0px 或 0.0078px 亚像素误差。截图: `/tmp/tylina-caret-offset-recheck.png`、`/tmp/tylina-caret-cjk-boundaries.png`。
 - [x] 中文 caret 竖直位置按真实 TextItem glyph visual bbox 居中，caret 高度仍跟当前位置 text size 走；`文|混` 局部截图里黑字 bbox 为 `y=92..135`、蓝色 caret 为 `y=90..137`，不再整体偏上。截图: `/tmp/tylina-caret-cjk-vertical-fixed.png`、`/tmp/tylina-caret-cjk-vertical-fixed-crop.png`。
+- [x] 文本 selection box 高度和 bottom 与 caret 使用同一套 provider-backed text metrics；中文拖选和 Shift+Right 选区不再只覆盖字形上半部分。截图: `/tmp/tylina-selection-height-cjk.png`、`/tmp/tylina-document-shift-right-selection-height-cjk.png`。
 - [x] 非折叠 source range 会显示 provider-backed selection overlay，不虚构成细 caret；第一版已用 Source/Split 源码选区和 Tinymist start/end rendered positions 验证。
 - [x] 真实 preview click 中 provider 直接返回粗 range 的第一版 fixture: 点击 rendered `#rect(...)` shape 会选中对应函数调用 source range，并用同一条 overlay 路径覆盖非文本元素。
 - [x] 真实 preview click 中 provider 直接返回 display equation 的粗 range fixture: 点击 block math 内部会选中整个 equation body，并用同一条 overlay 路径覆盖数学块。
@@ -251,10 +253,11 @@
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
 - [x] 第一版真实焦点通道: Document mode 点击可编辑文本后，焦点停在隐藏 input bridge 上，让系统输入法有真实 DOM text control 可以接收 composition；这只解决“没有输入承载控件/点击后失焦”的基础问题，不代表完整平台 IME 全路径完成。
-- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 必须能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
-- [ ] IME input bridge 的候选窗位置必须跟随 provider-backed caret，而不是固定在左上角或隐藏 1px 控件上；bridge 只能承接 native input/composition，不作为 source truth。
-- [ ] 中文 IME 的首个拼音字母不能通过 `keydown` 污染 source；composition 期间 preedit 是 transient document input state，最终 commit 才能写 source patch。
-- [ ] composition preedit 应在 caret 附近有可见反馈，例如显示正在输入的拼音/字母并可由系统输入法接管；确认后用最终中文替换 transient preedit，不把 preedit 写进 canonical source/history。
+- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 必须能可靠用中文输入法输入中文；不能只靠 CDP 手造 composition、`compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
+- [x] 第一版 IME input bridge 已锚定到 provider-backed caret，CDP 验证 bridge 左边界贴近 caret center 且不再固定在左上角 1px 控件；真实系统候选窗位置仍要继续用 macOS/Windows/Linux 输入法实测。
+- [x] 第一版中文 IME keydown 防污染: composing keydown 不写入普通字符，首个拼音字母不会通过 keydown 直接进入 canonical source；后续 stale pinyin input 有去重路径。
+- [x] 第一版 composition preedit 可见反馈走真实 draft compile: preedit 写入 rollback-only document composition preview draft 并触发 Typst 渲染，确认后用最终中文替换原始 source range；preedit 不进入 committed workspace、source revision、undo history 或 Source/Split 用户源码。
+- [ ] 真实系统 IME 的 preedit 下划线/候选窗、取消、Backspace 改候选、空格/回车选词和 focus/selection 恢复仍要实测；如果平台只在 native control 中显示 preedit，也不能退回假 overlay，而要保证 draft compile、native candidate 和 final commit 三者不冲突。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
 - [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和 pending draft 的 UI 表达。
@@ -299,6 +302,7 @@
 - [x] 第一版复制、剪切、粘贴、删除作用于当前 main-file source range；copy/cut/paste 只处理 `text/plain`，不读 SVG/DOM 文本。
 - [ ] 补富剪贴板和复杂选区语义；不要把第一版 plain text copy/cut 冒充完整剪贴板模型。
 - [ ] 建立 Document target / active edit range / editing surface 三层状态: text caret、structure selection、fallback range、Document lens、Split/Source editor 都共享同一当前范围。
+- [ ] Split mode 必须明确当前 active editing surface 是左侧 Source editor 还是右侧 Document preview/input bridge；点击右侧 Document 后，键盘、IME、paste、方向键和 selection intent 应归 Document surface，不能继续被左侧 source textarea 默认 focus 吃掉；点击左侧 source editor 后才归 Source surface。
 - [ ] 点击和方向键移动到普通文本时显示 caret；普通文本 collapsed caret 下 Enter 是换行/新段落/列表续写，不打开 lens。
 - [ ] 点击和方向键移动到 inline math、display math、table/figure 非文本结构、CeTZ/Fletcher、theorem body、包输出等结构对象时显示 selection 高亮，不显示假 caret。
 - [ ] 点击 table cell、figure caption、theorem/showybox/Touying body 内可定位普通文本时显示 text caret 并直接编辑；双击、selection ladder、非 Option 的扩选快捷键或点击非文本装饰区域才扩大到 cell/caption/body/container selection。

@@ -4,7 +4,9 @@ import {
   TYLINA_RENDERED_EVENT,
   SOURCE_LENS_PREVIEW_DEBOUNCE_MS,
   applyDocumentBackspace,
+  applyDocumentCompositionCancel,
   applyDocumentCompositionCommit,
+  applyDocumentCompositionPreview,
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentDragSelection,
@@ -2475,6 +2477,155 @@ Second Touying English slide body.
       }
     })
     expect(committed.history.undoStack[0]).not.toHaveProperty('historyGroup')
+  })
+
+  test('renders IME preedit as a rollback-only document composition preview draft', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 14 }]
+    )
+
+    const preedit = applyDocumentCompositionPreview(selected, 'ni')
+    const preeditSource = '中文ni光标。\n'
+    const compileWorkspace = createEditorCompileWorkspace(preedit)
+
+    expect(preedit.source).toBe(preeditSource)
+    expect(preedit.workspace.files[preedit.workspace.mainFilePath]?.contents).toBe(source)
+    expect(preedit.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(preedit.history.undoStack).toHaveLength(0)
+    expect(preedit.pendingSourcePatch).toMatchObject({
+      kind: 'document-composition-preview',
+      originalSource: source,
+      draftSource: preeditSource,
+      sourceRange: createSourceRangeForOffsets(selected, offset),
+      selectedSourceRange: createSourceRangeForOffsets(preedit, offset + 'ni'.length)
+    })
+    expect(preedit.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(preedit, offset + 'ni'.length)
+    )
+    expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      preeditSource
+    )
+
+    const previewed = applyRenderedSvgPages(preedit, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文ni光标。</text></svg>'
+      }
+    ])
+
+    expect(previewed.source).toBe(preeditSource)
+    expect(previewed.workspace.files[previewed.workspace.mainFilePath]?.contents).toBe(source)
+    expect(previewed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(previewed.history.undoStack).toHaveLength(0)
+    expect(previewed.pendingSourcePatch).toMatchObject({
+      kind: 'document-composition-preview',
+      draftSource: preeditSource
+    })
+    expect(previewed.preview.snapshot.sourceRevision).toBe(
+      rendered.workspace.sourceRevision + 1
+    )
+  })
+
+  test('replaces IME preedit with final composition text before committing source history', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const preedit = applyRenderedSvgPages(
+      applyDocumentCompositionPreview(selected, 'ni'),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文ni光标。</text></svg>'
+        }
+      ]
+    )
+
+    const finalDraft = applyDocumentCompositionCommit(preedit, '你')
+    const committed = commitRenderedDraft(finalDraft)
+
+    expect(finalDraft.source).toBe('中文你光标。\n')
+    expect(finalDraft.pendingSourcePatch).toEqual({
+      selectedSourceRange: createSourceRangeForOffsets(finalDraft, offset + '你'.length)
+    })
+    expect(finalDraft.preview).toBe(rendered.preview)
+    expect(finalDraft.workspace.files[finalDraft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(committed.source).toBe('中文你光标。\n')
+    expect(committed.history.undoStack).toHaveLength(1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      patch: {
+        before: source,
+        after: '中文你光标。\n'
+      },
+      viewState: {
+        mode: 'document',
+        selectedSourceRange: createSourceRangeForOffsets(committed, offset + '你'.length)
+      }
+    })
+    expect(committed.history.undoStack[0]).not.toHaveProperty('historyGroup')
+    expect(committed.history.undoStack[0]).not.toMatchObject({
+      patch: { after: expect.stringContaining('ni') }
+    })
+  })
+
+  test('cancels IME preedit without changing committed source or history', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 14 }]
+    )
+    const preedit = applyRenderedSvgPages(
+      applyDocumentCompositionPreview(selected, 'ni'),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文ni光标。</text></svg>'
+        }
+      ]
+    )
+
+    const cancelled = applyDocumentCompositionCancel(preedit)
+
+    expect(cancelled.source).toBe(source)
+    expect(cancelled.workspace.files[cancelled.workspace.mainFilePath]?.contents).toBe(source)
+    expect(cancelled.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(cancelled.workspace.renderGeneration).toBe(rendered.workspace.renderGeneration)
+    expect(cancelled.pendingSourcePatch).toBeNull()
+    expect(cancelled.preview).toBe(rendered.preview)
+    expect(cancelled.history.undoStack).toHaveLength(0)
+    expect(cancelled.selectedSourceRange).toEqual(createSourceRangeForOffsets(cancelled, offset))
+    expect(cancelled.selectedRenderedPositions).toEqual(selected.selectedRenderedPositions)
   })
 
   test('does not merge an IME composition commit into ordinary typing history', () => {

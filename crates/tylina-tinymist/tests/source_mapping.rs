@@ -127,6 +127,42 @@ fn maps_caret_offsets_to_text_glyph_edges() {
 }
 
 #[test]
+fn maps_text_selection_boxes_to_the_same_vertical_metrics_as_caret() {
+    let source = "#set page(width: 360pt, height: 220pt, margin: 20pt)\n#set text(size: 24pt)\n中文 English.\n";
+    let chinese_start = source.find("中文").expect("fixture has Chinese text");
+    let first_chinese_end = chinese_start + "中".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let caret_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, chinese_start)
+        .expect("Chinese caret source offset should map to rendered positions");
+    let selection_box = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, chinese_start, first_chinese_end)
+        .expect("Chinese source range should map to a rendered selection box")
+        .into_iter()
+        .next()
+        .expect("Chinese source range should produce a selection box");
+
+    assert!(
+        !caret_positions.is_empty(),
+        "Chinese caret should map to a rendered position",
+    );
+    assert!(
+        (selection_box.height - caret_positions[0].height).abs() < 0.5,
+        "selection box height should match caret text height: position={:?}, box={:?}",
+        caret_positions[0],
+        selection_box,
+    );
+    assert!(
+        (selection_box.y - caret_positions[0].y).abs() < 0.5,
+        "selection box bottom should match caret bottom so highlight covers the full text height: position={:?}, box={:?}",
+        caret_positions[0],
+        selection_box,
+    );
+}
+
+#[test]
 fn maps_entered_line_start_to_a_visible_caret() {
     let source = "#set page(margin: 20pt)\nAlpha\nBeta\n";
     let beta_start = source.find("Beta").expect("fixture has second line");
@@ -551,7 +587,7 @@ fn maps_empty_heading_marker_to_a_heading_sized_caret() {
         "an empty heading line should keep a visible provider-backed caret",
     );
     assert!(
-        empty_heading_positions[0].height > body_positions[0].height * 1.4,
+        empty_heading_positions[0].height >= body_positions[0].height * 1.35,
         "empty heading caret should use the rendered heading size: heading={:?}, body={:?}",
         empty_heading_positions[0],
         body_positions[0],

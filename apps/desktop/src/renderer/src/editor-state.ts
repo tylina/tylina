@@ -91,7 +91,23 @@ export interface SourceLensPreviewPatch {
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
 }
 
-export type PendingSourcePatch = PendingDocumentSourcePatch | SourceLensPreviewPatch
+export interface DocumentCompositionPreviewPatch {
+  kind: 'document-composition-preview'
+  originalSource: string
+  draftSource: string
+  sourceRange: SourceRange
+  selectedSourceRange: SourceRange | null
+  originalPreview: PreviewState
+  originalRenderGeneration: number
+  originalCompileStatus: CompileStatus
+  originalSelectedRenderedPositions: RenderedPosition[]
+  originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
+}
+
+export type PendingSourcePatch =
+  | PendingDocumentSourcePatch
+  | SourceLensPreviewPatch
+  | DocumentCompositionPreviewPatch
 
 export interface TestModeSnapshot {
   activeMode: Mode
@@ -411,11 +427,133 @@ export function applyDocumentCompositionCommit(
   state: EditorState,
   text: string
 ): EditorState {
+  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+    return commitDocumentCompositionPreview(state, text)
+  }
+
   if (!text) {
     return state
   }
 
   return applyDocumentSourceReplacement(state, text)
+}
+
+export function applyDocumentCompositionPreview(
+  state: EditorState,
+  text: string
+): EditorState {
+  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    return state
+  }
+
+  if (!text) {
+    return applyDocumentCompositionCancel(state)
+  }
+
+  const activePatch = isDocumentCompositionPreviewPatch(state.pendingSourcePatch)
+    ? state.pendingSourcePatch
+    : null
+  const originalSource = activePatch?.originalSource ?? state.source
+  const editableSelection = activePatch ? null : createEditableDocumentSelection(state)
+  const sourceRange =
+    activePatch?.sourceRange ??
+    (editableSelection
+      ? createSourceRangeForSelection({
+          source: originalSource,
+          mainFilePath: state.workspace.mainFilePath,
+          selection: editableSelection
+        })
+      : null)
+
+  if (!sourceRange) {
+    return state
+  }
+
+  const selection = createSourceSelectionForRange({
+    source: originalSource,
+    mainFilePath: state.workspace.mainFilePath,
+    selectedSourceRange: sourceRange
+  })
+
+  if (!selection) {
+    return state
+  }
+
+  const draftSource =
+    originalSource.slice(0, selection.start) +
+    text +
+    originalSource.slice(selection.end)
+  const selectedSourceRange = createCollapsedSourceRange({
+    source: draftSource,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: selection.start + text.length
+  })
+  const pendingSourcePatch: DocumentCompositionPreviewPatch = activePatch
+    ? {
+        ...activePatch,
+        draftSource,
+        selectedSourceRange
+      }
+    : {
+        kind: 'document-composition-preview',
+        originalSource,
+        draftSource,
+        sourceRange,
+        selectedSourceRange,
+        originalPreview: state.preview,
+        originalRenderGeneration: state.workspace.renderGeneration,
+        originalCompileStatus: state.compileStatus,
+        originalSelectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
+          ...position
+        })),
+        originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes.map(
+          (box) => ({ ...box })
+        )
+      }
+
+  return {
+    ...state,
+    source: draftSource,
+    pendingSourcePatch,
+    compileError: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+export function applyDocumentCompositionCancel(state: EditorState): EditorState {
+  if (!isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+    return state
+  }
+
+  const patch = state.pendingSourcePatch
+
+  return {
+    ...state,
+    source: patch.originalSource,
+    workspace: {
+      ...state.workspace,
+      renderGeneration: patch.originalRenderGeneration
+    },
+    pendingSourcePatch: null,
+    compileStatus: patch.originalCompileStatus,
+    compileError: null,
+    selectedSourceRange: patch.sourceRange,
+    selectionLadderStack: [],
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: patch.originalSelectedRenderedPositions.map((position) => ({
+      ...position
+    })),
+    selectedRenderedSelectionBoxes: patch.originalSelectedRenderedSelectionBoxes.map((box) => ({
+      ...box
+    })),
+    preview: patch.originalPreview
+  }
 }
 
 export function applyDocumentBackspace(state: EditorState): EditorState {
@@ -699,7 +837,10 @@ export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
 ): EditorState {
-  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+  if (
+    isSourceLensPreviewPatch(state.pendingSourcePatch) ||
+    isDocumentCompositionPreviewPatch(state.pendingSourcePatch)
+  ) {
     const compileWorkspace = createEditorCompileWorkspace(state)
     const { workspace, snapshot } = recordSuccessfulRender(compileWorkspace, {
       pages: svgPages.map((page) => ({
@@ -784,6 +925,20 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     }
   }
 
+  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+    return {
+      ...state.workspace,
+      files: {
+        ...state.workspace.files,
+        [state.workspace.mainFilePath]: {
+          path: state.workspace.mainFilePath,
+          contents: state.pendingSourcePatch.draftSource
+        }
+      },
+      sourceRevision: state.workspace.sourceRevision + 1
+    }
+  }
+
   return {
     ...state.workspace,
     files: {
@@ -809,6 +964,15 @@ export function createEditorCompileRequestKey(state: EditorState): string {
       'source-lens-preview',
       state.workspace.sourceRevision,
       state.pendingSourcePatch.filePath,
+      state.pendingSourcePatch.draftSource
+    ])
+  }
+
+  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+    return JSON.stringify([
+      'document-composition-preview',
+      state.workspace.sourceRevision,
+      state.workspace.mainFilePath,
       state.pendingSourcePatch.draftSource
     ])
   }
@@ -1416,10 +1580,13 @@ export function applySelectedRenderedSelectionBoxes(
 export function canResolveSelectedRenderedCaret(
   state: EditorState
 ): state is EditorState & { selectedSourceRange: SourceRange } {
+  const mappingWorkspace = createEditorCompileWorkspace(state)
   return (
-    !state.pendingSourcePatch &&
+    canResolveRenderedMappingForPendingSourcePatch(state.pendingSourcePatch) &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
+    state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
+    state.preview.snapshot.renderGeneration === mappingWorkspace.renderGeneration &&
     state.selectedSourceRange !== null &&
     isCollapsedSourceRange(state.selectedSourceRange)
   )
@@ -1428,16 +1595,28 @@ export function canResolveSelectedRenderedCaret(
 export function canResolveSelectedRenderedSelection(
   state: EditorState
 ): state is EditorState & { selectedSourceRange: SourceRange } {
+  const mappingWorkspace = createEditorCompileWorkspace(state)
   return (
-    !state.pendingSourcePatch &&
+    canResolveRenderedMappingForPendingSourcePatch(state.pendingSourcePatch) &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
+    state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
+    state.preview.snapshot.renderGeneration === mappingWorkspace.renderGeneration &&
     state.selectedSourceRange !== null &&
     !isCollapsedSourceRange(state.selectedSourceRange)
   )
 }
 
 export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
+
+function canResolveRenderedMappingForPendingSourcePatch(
+  pendingSourcePatch: PendingSourcePatch | null
+): boolean {
+  return (
+    !pendingSourcePatch ||
+    isDocumentCompositionPreviewPatch(pendingSourcePatch)
+  )
+}
 
 export function markEditorCompiling(state: EditorState): EditorState {
   if (state.preview.kind === 'loading') {
@@ -1720,7 +1899,10 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
     return state
   }
 
-  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+  if (
+    isSourceLensPreviewPatch(state.pendingSourcePatch) ||
+    isDocumentCompositionPreviewPatch(state.pendingSourcePatch)
+  ) {
     return state
   }
 
@@ -1761,6 +1943,67 @@ function isSourceLensPreviewPatch(
   pendingSourcePatch: PendingSourcePatch | null
 ): pendingSourcePatch is SourceLensPreviewPatch {
   return pendingSourcePatch?.kind === 'source-lens-preview'
+}
+
+function isDocumentCompositionPreviewPatch(
+  pendingSourcePatch: PendingSourcePatch | null
+): pendingSourcePatch is DocumentCompositionPreviewPatch {
+  return pendingSourcePatch?.kind === 'document-composition-preview'
+}
+
+function commitDocumentCompositionPreview(state: EditorState, text: string): EditorState {
+  if (!isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+    return state
+  }
+
+  if (!text) {
+    return applyDocumentCompositionCancel(state)
+  }
+
+  const patch = state.pendingSourcePatch
+  const selection = createSourceSelectionForRange({
+    source: patch.originalSource,
+    mainFilePath: state.workspace.mainFilePath,
+    selectedSourceRange: patch.sourceRange
+  })
+
+  if (!selection) {
+    return applyDocumentCompositionCancel(state)
+  }
+
+  const source =
+    patch.originalSource.slice(0, selection.start) +
+    text +
+    patch.originalSource.slice(selection.end)
+  const selectedSourceRange = createCollapsedSourceRange({
+    source,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: selection.start + text.length
+  })
+
+  return {
+    ...state,
+    source,
+    workspace: {
+      ...state.workspace,
+      renderGeneration: patch.originalRenderGeneration
+    },
+    pendingSourcePatch:
+      source === patch.originalSource
+        ? null
+        : {
+            selectedSourceRange
+          },
+    compileStatus: patch.originalCompileStatus,
+    compileError: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: patch.originalPreview
+  }
 }
 
 function replacePendingSourceDraft(state: EditorState, source: string): EditorState {

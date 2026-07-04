@@ -17,8 +17,10 @@ import {
 import {
   TYLINA_RENDERED_EVENT,
   applyDocumentBackspace,
+  applyDocumentCompositionCancel,
   applyDocumentCaretMove,
   applyDocumentCompositionCommit,
+  applyDocumentCompositionPreview,
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentDragSelection,
@@ -268,7 +270,8 @@ export function App(): JSX.Element {
       return
     }
 
-    const workspace = editorState.workspace
+    const workspace = createEditorCompileWorkspace(editorState)
+    const mappingRequestKey = createEditorCompileRequestKey(editorState)
     const selectedRange = editorState.selectedSourceRange
     let cancelled = false
 
@@ -303,8 +306,11 @@ export function App(): JSX.Element {
 
         setEditorState((currentState) => {
           if (
-            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
+            createEditorCompileRequestKey(currentState) !== mappingRequestKey ||
+            createEditorCompileWorkspace(currentState).renderGeneration !==
+              workspace.renderGeneration ||
+            createEditorCompileWorkspace(currentState).sourceRevision !==
+              workspace.sourceRevision ||
             currentState.compileStatus !== 'success' ||
             currentState.preview.kind !== 'typst' ||
             !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
@@ -329,6 +335,7 @@ export function App(): JSX.Element {
     editorState.compileStatus,
     editorState.preview.kind,
     Boolean(editorState.pendingSourcePatch),
+    createEditorCompileRequestKey(editorState),
     editorState.workspace.renderGeneration,
     editorState.workspace.sourceRevision,
     editorState.selectedSourceRange?.filePath,
@@ -732,8 +739,9 @@ export function App(): JSX.Element {
   ): void {
     const text = extractDocumentCompositionEndText(event)
     documentCompositionJustEndedRef.current = true
-    if (!sourceSelection || !text) {
+    if (!text) {
       documentCompositionCommitTextRef.current = null
+      setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
       return
     }
 
@@ -746,6 +754,8 @@ export function App(): JSX.Element {
   ): void {
     const nativeEvent = event.nativeEvent as InputEvent
     if (nativeEvent.isComposing) {
+      const text = extractDocumentInputBridgeText(event)
+      setEditorState((currentState) => applyDocumentCompositionPreview(currentState, text))
       return
     }
 
@@ -758,7 +768,15 @@ export function App(): JSX.Element {
     })
     event.currentTarget.value = ''
     documentCompositionJustEndedRef.current = false
-    if (!sourceSelection || !text) {
+    if (!text) {
+      documentCompositionCommitTextRef.current = null
+      if (isCompositionInput) {
+        setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
+      }
+      return
+    }
+
+    if (!sourceSelection && !isCompositionInput) {
       documentCompositionCommitTextRef.current = null
       return
     }
