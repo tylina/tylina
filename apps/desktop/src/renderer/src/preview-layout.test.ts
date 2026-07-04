@@ -199,6 +199,28 @@ describe('Typst preview layout CSS', () => {
     expect(sourceUi).not.toContain('diagnosticsStatus')
   })
 
+  test('registers Monaco completion and hover providers against the LSP session', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}`
+
+    expect(appSource).toContain('sourceEditorLanguageServiceSession')
+    expect(sourceUi).toContain('languageServiceSession={sourceEditorLanguageServiceSession}')
+    expect(sourcePaneUiSource).toContain(
+      'languageServiceSession: SourceEditorLanguageServiceSession | null'
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      'languageServiceSession: SourceEditorLanguageServiceSession | null'
+    )
+    expect(monacoSourceEditorUiSource).toContain('registerCompletionItemProvider')
+    expect(monacoSourceEditorUiSource).toContain('registerHoverProvider')
+    expect(monacoSourceEditorUiSource).toContain('requestCompletion')
+    expect(monacoSourceEditorUiSource).toContain('requestHover')
+    expect(sourceUi).not.toContain('fakeCompletion')
+    expect(sourceUi).not.toContain('fakeHover')
+  })
+
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

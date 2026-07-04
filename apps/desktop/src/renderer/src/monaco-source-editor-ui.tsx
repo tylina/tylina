@@ -9,7 +9,12 @@ import {
   createMonacoDiagnosticMarkerData,
   type MonacoDiagnosticMarkerData
 } from './monaco-source-editor-diagnostics'
+import {
+  createMonacoCompletionList,
+  createMonacoHover
+} from './monaco-source-editor-language-features'
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
+import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
 import type { SourceEditorDocument } from './source-editor-model'
 
 export interface MonacoSourceEditorProps {
@@ -17,6 +22,7 @@ export interface MonacoSourceEditorProps {
   source: string
   sourceSelection: SourceSelection | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
+  languageServiceSession: SourceEditorLanguageServiceSession | null
   isActive: boolean
   onActivate: () => void
   onChange: (nextSource: string) => void
@@ -40,6 +46,7 @@ export function MonacoSourceEditor({
   source,
   sourceSelection,
   diagnosticMarkers,
+  languageServiceSession,
   isActive,
   onActivate,
   onChange,
@@ -49,6 +56,10 @@ export function MonacoSourceEditor({
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
   const applyingExternalChangeRef = useRef(false)
+  const sourceDocumentRef = useRef(sourceDocument)
+  const languageServiceSessionRef = useRef(languageServiceSession)
+  sourceDocumentRef.current = sourceDocument
+  languageServiceSessionRef.current = languageServiceSession
 
   useEffect(() => {
     configureMonaco()
@@ -170,6 +181,92 @@ export function MonacoSourceEditor({
     })
   }, [sourceDocument.uri, diagnosticMarkers])
 
+  useEffect(() => {
+    configureMonaco()
+
+    if (!languageServiceSession) {
+      return
+    }
+
+    const disposables = [
+      monaco.languages.registerCompletionItemProvider(sourceDocument.languageId, {
+        triggerCharacters: ['#', '@', '<', '"', '/', ':', '.', '-'],
+        async provideCompletionItems(model, position) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return { suggestions: [] }
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestCompletion({
+              document: request.sourceDocument,
+              offset: request.offset
+            })
+            return createMonacoCompletionList({
+              response,
+              range: createMonacoCompletionRange(model, position),
+              completionItemKinds: {
+                class: monaco.languages.CompletionItemKind.Class,
+                file: monaco.languages.CompletionItemKind.File,
+                function: monaco.languages.CompletionItemKind.Function,
+                keyword: monaco.languages.CompletionItemKind.Keyword,
+                method: monaco.languages.CompletionItemKind.Method,
+                module: monaco.languages.CompletionItemKind.Module,
+                property: monaco.languages.CompletionItemKind.Property,
+                reference: monaco.languages.CompletionItemKind.Reference,
+                snippet: monaco.languages.CompletionItemKind.Snippet,
+                text: monaco.languages.CompletionItemKind.Text,
+                value: monaco.languages.CompletionItemKind.Value,
+                variable: monaco.languages.CompletionItemKind.Variable
+              }
+            })
+          } catch (error) {
+            console.error('Source editor completion failed', error)
+            return { suggestions: [] }
+          }
+        }
+      }),
+      monaco.languages.registerHoverProvider(sourceDocument.languageId, {
+        async provideHover(model, position) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestHover({
+              document: request.sourceDocument,
+              offset: request.offset
+            })
+            return createMonacoHover({
+              response,
+              range: undefined
+            })
+          } catch (error) {
+            console.error('Source editor hover failed', error)
+            return null
+          }
+        }
+      })
+    ]
+
+    return () => {
+      for (const disposable of disposables) {
+        disposable.dispose()
+      }
+    }
+  }, [languageServiceSession, sourceDocument.languageId])
+
   return <div ref={containerRef} className="monacoSourceEditor" data-testid="monaco-source-editor" />
 }
 
@@ -257,6 +354,49 @@ function createMonacoMarkerData(
     ...marker,
     code: marker.code === undefined ? undefined : String(marker.code)
   }
+}
+
+function createMonacoLanguageFeatureRequest({
+  model,
+  position,
+  sourceDocument,
+  languageServiceSession
+}: {
+  model: monaco.editor.ITextModel
+  position: monaco.Position
+  sourceDocument: SourceEditorDocument
+  languageServiceSession: SourceEditorLanguageServiceSession | null
+}): {
+  sourceDocument: SourceEditorDocument
+  languageServiceSession: SourceEditorLanguageServiceSession
+  offset: number
+} | null {
+  if (!languageServiceSession || model.uri.toString() !== sourceDocument.uri) {
+    return null
+  }
+
+  if (!languageServiceSession.client.getState().openDocuments[sourceDocument.uri]) {
+    return null
+  }
+
+  return {
+    sourceDocument,
+    languageServiceSession,
+    offset: model.getOffsetAt(position)
+  }
+}
+
+function createMonacoCompletionRange(
+  model: monaco.editor.ITextModel,
+  position: monaco.Position
+): monaco.Range {
+  const word = model.getWordUntilPosition(position)
+  return new monaco.Range(
+    position.lineNumber,
+    word.startColumn,
+    position.lineNumber,
+    word.endColumn
+  )
 }
 
 function runMonacoExternalSync(

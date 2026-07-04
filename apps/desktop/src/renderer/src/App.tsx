@@ -139,6 +139,8 @@ export function App(): JSX.Element {
   const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
     SourceEditorDiagnosticMarker[]
   >([])
+  const [sourceEditorLanguageServiceSession, setSourceEditorLanguageServiceSession] =
+    useState<SourceEditorLanguageServiceSession | null>(null)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
@@ -212,11 +214,13 @@ export function App(): JSX.Element {
       onDiagnosticMarkers: setSourceEditorDiagnosticMarkers
     })
     sourceEditorLanguageServiceSessionRef.current = session
+    setSourceEditorLanguageServiceSession(session)
 
     return () => {
       syncedSourceEditorDocumentRef.current = null
       if (sourceEditorLanguageServiceSessionRef.current === session) {
         sourceEditorLanguageServiceSessionRef.current = null
+        setSourceEditorLanguageServiceSession(null)
       }
       setSourceEditorDiagnosticMarkers([])
       session.dispose()
@@ -508,6 +512,7 @@ export function App(): JSX.Element {
           source={sourcePaneState.source}
           sourceSelection={sourcePaneState.sourceSelection}
           diagnosticMarkers={sourceEditorDiagnosticMarkers}
+          languageServiceSession={sourceEditorLanguageServiceSession}
           isActive={true}
           onActivate={handleActivateSourceSurface}
           onChange={(source) =>
@@ -526,6 +531,7 @@ export function App(): JSX.Element {
             source={sourcePaneState.source}
             sourceSelection={sourcePaneState.sourceSelection}
             diagnosticMarkers={sourceEditorDiagnosticMarkers}
+            languageServiceSession={sourceEditorLanguageServiceSession}
             isActive={editorState.activeEditingSurface === 'source'}
             onActivate={handleActivateSourceSurface}
             onChange={(source) =>

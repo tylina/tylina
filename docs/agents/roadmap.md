@@ -56,7 +56,7 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 
 后续执行不要按 Phase 编号机械推进，而要按最能保护 Typora-like Typst 体验的顺序收敛:
 
-1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 已从裸 textarea 推进到第一版 Monaco surface，但这只是源码编辑表面；接下来要补 Tinymist LSP / language-service bridge、diagnostics、completion、active range decoration、真实 workspace/untitled/main file/resource/package 模型和 Typora-like workspace UI。Untitled virtual workspace 是近期优先入口；打开项目后的 workspace UI 参考 Typora 的低打扰侧栏: 左侧可收起 workspace 列表，每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。设计要美观、document-first，并贴合 Monaco 的 model/URI/version 生命周期，减少后续 LSP、diagnostics、resource 和 package 接入摩擦。
+1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 已从裸 textarea 推进到第一版 Monaco surface，并有第一版 diagnostics markers 与 completion/hover provider bridge，但这只是源码编辑表面和语言服务接线；接下来要补真实 Tinymist workspace language features、active range decoration、真实 workspace/untitled/main file/resource/package 模型和 Typora-like workspace UI。Untitled virtual workspace 是近期优先入口；打开项目后的 workspace UI 参考 Typora 的低打扰侧栏: 左侧可收起 workspace 列表，每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。设计要美观、document-first，并贴合 Monaco 的 model/URI/version 生命周期，减少后续 LSP、diagnostics、resource 和 package 接入摩擦。
 2. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。
 3. 做实 Document target / caret / selection 状态机。普通可编辑文本显示 caret；非文本可见对象、复杂结构和可扩选块显示 provider-backed selection；方向键、鼠标点击、拖选、Shift 选区、Backspace/Delete 和 Enter 都必须从当前 target 的边界继续，而不是按源码 offset 猜。
 4. 优先解决空结构 placeholder / anchor。`= `、`- `、`+ `、`/ `、空段落、连续 Enter、空 style/raw run 等必须产生真实可编译、可映射的 span/bounds，替代旧 fake caret / heuristic fallback；canonical source 不能被占位符污染。
@@ -901,15 +901,15 @@ Touying 工作流的目标:
 - 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source editor 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
 - 从 Source/Split 返回 Document mode 时保持上下文。
 - 左侧 Source editor 已接入第一版 Monaco code editor surface；下一步是把它推进到真正可复用的 source editor/LSP bridge。Electron/Web 方向继续优先 Monaco；`local/typesetter` 证明源码编辑器应承接 completion、hover、diagnostics、formatting、search、快捷键和 offset 转换职责，但它的 GTK/sourceview UI 技术栈不复用。
-- 已有第一版 language-service bridge 纯模型、renderer client/transport 边界、main 侧 Tinymist LSP stdio transport 底座、Electron IPC/preload 边界和 renderer IPC session，覆盖 workspace root URI、main file URI、memory files/resources、LSP textDocument open/change/close 通知、completion/hover request 参数、publishDiagnostics 到 source marker 的映射、标准 `Content-Length` JSON-RPC framing、`tinymist lsp` 进程管理、renderer request/notification/server notification 的 IPC 通道，以及 Source/Split 当前 document 的标准 initialize/initialized + didOpen/didChange/didClose 纵向切片；diagnostics source markers 已有第一版 Monaco marker 接线，按当前 model URI 过滤并写入独立 owner。下一步是接入真实 completion、hover、diagnostic hover/code action 和更完整 workspace/memory files/resources/package cache lifecycle，再扩展 semantic tokens、document symbols、goto/refs、rename、formatting、selection range 和 source/doc 双向定位。
+- 已有第一版 language-service bridge 纯模型、renderer client/transport 边界、main 侧 Tinymist LSP stdio transport 底座、Electron IPC/preload 边界和 renderer IPC session，覆盖 workspace root URI、main file URI、memory files/resources、LSP textDocument open/change/close 通知、completion/hover request 参数、publishDiagnostics 到 source marker 的映射、标准 `Content-Length` JSON-RPC framing、`tinymist lsp` 进程管理、renderer request/notification/server notification 的 IPC 通道，以及 Source/Split 当前 document 的标准 initialize/initialized + didOpen/didChange/didClose 纵向切片；diagnostics source markers 已有第一版 Monaco marker 接线，completion/hover 已有第一版 Monaco provider bridge，按当前 model URI 和 open document 状态过滤后请求 renderer session client。下一步是验证真实 Tinymist completion/hover 质量，接入 diagnostic hover/code action 和更完整 workspace/memory files/resources/package cache lifecycle，再扩展 semantic tokens、document symbols、goto/refs、rename、formatting、selection range 和 source/doc 双向定位。
 - Source/Split 左侧、source lens、Invisible Parts strip 后续复用同一 source editor/LSP bridge；不能让每个 overlay 各写一套正则补全、高亮和错误展示。
 
 验收:
 
 - Document/Source/Split 自然切换。
 - Source/Split 可以处理长块、复杂宏和编译错误。
-- Source/Split 有最小 completion、hover、diagnostics；lens 后续复用同一 source editor/LSP bridge。
-- Monaco/Tinymist LSP spike 至少证明 main file 和 imported file 的 model URI、open/change/close、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和 completion/hover 请求都能稳定工作；当前完成到 bridge/client 输入模型、main stdio transport 底座、Electron IPC/preload 边界、renderer IPC session 和 diagnostics source marker 映射，不能把它当成真实 Tinymist LSP/Monaco 语言功能完成。
+- Source/Split 有最小 completion、hover、diagnostics provider/marker 接线；lens 后续复用同一 source editor/LSP bridge。
+- Monaco/Tinymist LSP spike 至少证明 main file 和 imported file 的 model URI、open/change/close、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和 completion/hover 请求都能稳定工作；当前完成到 bridge/client 输入模型、main stdio transport 底座、Electron IPC/preload 边界、renderer IPC session、diagnostics source marker 映射和 Monaco completion/hover provider bridge，不能把它当成真实 Tinymist LSP/Monaco 语言功能完成。
 - 没有错误时不显示常驻 diagnostics/status。
 - 错误定位不会自动抢走用户的编辑上下文。
 

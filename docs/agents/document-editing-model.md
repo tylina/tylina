@@ -699,7 +699,7 @@ Monaco/Tinymist LSP spike 的最低验收:
 - Completion、hover、diagnostics 先在 Source/Split 可用；source lens 和 Invisible Parts strip 后续复用同一 bridge，不能各自写正则补全或假 diagnostics。
 - Source editor 获得焦点时遵守普通源码编辑器语义；Document target 的结构 selection、自动 lens 和 placeholder anchor 规则不能反向干扰 Source editor 原生 caret/selection/IME。
 
-当前已有第一版 language-service bridge 纯模型、renderer client/transport 边界、main 侧 Tinymist LSP stdio transport 底座、Electron IPC/preload 边界和 renderer IPC session。bridge 能从 `WorkspaceState` 生成 untitled/project workspace folder、main file URI、memory files/resources，并能从 `SourceEditorDocument` 生成 LSP `didOpen` / `didChange` / `didClose` 通知、completion/hover position params 和 diagnostics range markers。renderer client 只负责把这些通知转发给可替换 transport、把 completion/hover 作为 request 发出、把 publishDiagnostics 映射回已同步文档的 source markers；没有 request transport 时必须失败，不能返回假补全或假 hover。main transport 只负责标准 `Content-Length` JSON-RPC stdio framing、`tinymist lsp` 进程、request/response、server notification 和进程退出清理；IPC/preload 只把 request/notification 和 server notification 安全暴露给 renderer。renderer session 现在能通过 preload bridge 发送标准 `initialize` / `initialized` 和当前 Source/Split document sync，并在收到 `textDocument/publishDiagnostics` 时生成 source markers；Document-only 默认状态不会因此启动 LSP sync。Monaco Source editor 已有第一版 diagnostics marker 接线: markers 会按当前 model URI 过滤，转换为 UTF-16 line/column marker，并写入独立 marker owner。这些仍只是 Monaco/Tinymist LSP 接线的一部分；completion UI、hover UI、diagnostic hover/code action、semantic tokens、Tinymist memory files/resources/package cache lifecycle 和 source lens/Invisible strip 复用仍待实现。
+当前已有第一版 language-service bridge 纯模型、renderer client/transport 边界、main 侧 Tinymist LSP stdio transport 底座、Electron IPC/preload 边界和 renderer IPC session。bridge 能从 `WorkspaceState` 生成 untitled/project workspace folder、main file URI、memory files/resources，并能从 `SourceEditorDocument` 生成 LSP `didOpen` / `didChange` / `didClose` 通知、completion/hover position params 和 diagnostics range markers。renderer client 只负责把这些通知转发给可替换 transport、把 completion/hover 作为 request 发出、把 publishDiagnostics 映射回已同步文档的 source markers；没有 request transport 时必须失败，不能返回假补全或假 hover。main transport 只负责标准 `Content-Length` JSON-RPC stdio framing、`tinymist lsp` 进程、request/response、server notification 和进程退出清理；IPC/preload 只把 request/notification 和 server notification 安全暴露给 renderer。renderer session 现在能通过 preload bridge 发送标准 `initialize` / `initialized` 和当前 Source/Split document sync，并在收到 `textDocument/publishDiagnostics` 时生成 source markers；Document-only 默认状态不会因此启动 LSP sync。Monaco Source editor 已有第一版 diagnostics marker 接线和 completion/hover provider bridge: markers 会按当前 model URI 过滤，转换为 UTF-16 line/column marker，并写入独立 marker owner；completion/hover provider 只对当前 URI 匹配且 session 已 open 的 model 发 request，请求失败时返回空结果，不造假。这些仍只是 Monaco/Tinymist LSP 接线的一部分；真实 Tinymist completion/hover 质量、diagnostic hover/code action、semantic tokens、Tinymist memory files/resources/package cache lifecycle 和 source lens/Invisible strip 复用仍待实现。
 
 ## Invisible Parts Mode
 
@@ -859,7 +859,7 @@ collapsed Document selection has no rendered caret
 - 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 已有第一版路由，但最终 lens UI、结构对象全路径、Split/Source active range 高亮和真实窗口验收仍未完成。
 - Theorion/showybox/Touying body 内普通文本需要优先 direct edit；不能因为外层是包输出或样式容器就默认整块 selection。
 - Editing surface 已有第一版状态，能区分 Document、Source 和 Split 右侧 Document input bridge 的输入归属；但 active edit range 仍未完全统一到同一套状态，SourcePane、Document selection 和 source lens 仍容易各自维护范围。
-- Split/Source 左侧已经进入第一版 Monaco source editor surface，不再是长期 textarea scaffold；第一版 LSP diagnostics markers 已能进入 Monaco marker owner，但它还没有完整 active edit range decoration、Tinymist LSP completion/hover、diagnostic hover/code action、语义高亮、失焦 mirror 视觉等价或真实工作区侧栏。
+- Split/Source 左侧已经进入第一版 Monaco source editor surface，不再是长期 textarea scaffold；第一版 LSP diagnostics markers 和 completion/hover provider bridge 已能进入 Monaco，但它还没有完整 active edit range decoration、真实 Tinymist completion/hover 质量验收、diagnostic hover/code action、语义高亮、失焦 mirror 视觉等价或真实工作区侧栏。
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
 - 真实平台 IME 还没有完成: 当前已有 `compositionend.data`、input bridge value / `InputEvent.data` 提交路径，以及 CDP 可验证的 preedit draft compile 路径，但还不能据此宣称系统中文输入法全路径可用；候选窗必须跟随 provider-backed caret，首个拼音字母不能通过 keydown 污染 source，真实 preedit 下划线/候选窗、确认/取消、回车/空格选词和 Backspace 改候选仍要实测。
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
@@ -930,7 +930,7 @@ collapsed Document selection has no rendered caret
 - Fletcher/CeTZ 等多行 lens 刚好显示需要的行数，超过最大行数才滚动，且默认不遮挡当前 rendered block。
 - Lens 被临时拖动后仍保持 source/rendered 双向同步，且拖动不进入 source/history。
 - Theorion/showybox/Touying body 内可定位普通文本单击后显示 text caret 并可直接编辑；双击、selection ladder 或非 Option 的扩选快捷键才扩大到 body/container selection。
-- Source/Split 或 lens 内有基础源码高亮、completion、hover/diagnostics 的最小可验证路径；Source/Split 已有第一版 diagnostics markers，但 lens 复用、hover、completion 和 diagnostic hover 仍待实现；没有错误时不显示常驻 diagnostics 面板。
+- Source/Split 或 lens 内有基础源码高亮、completion、hover/diagnostics 的最小可验证路径；Source/Split 已有第一版 diagnostics markers 和 completion/hover provider bridge，但 lens 复用、真实 Tinymist response 质量、diagnostic hover 和语义高亮仍待实现；没有错误时不显示常驻 diagnostics 面板。
 - Inline math lens 中输入中文周围文本和英文数学符号时，preview、caret 和提交后的 Document caret 都可见且位置正确。
 - Inline math lens Enter 提交、Escape 取消都有真实窗口验证。
 - 鼠标拖选 rendered 文本、双击/三击 selection、Shift+Arrow 和 Shift+Click 扩选都有可见 provider-backed range；不能用 Source/Split textarea selection 同步冒充 Document selection。
@@ -961,7 +961,7 @@ collapsed Document selection has no rendered caret
 8. 实现 raw/code block surface 的最小纵向切片: 普通 fenced block 原位编辑、语言 tag 浮动编辑框、Codly/Zebraw 装饰映射、Mermaid/mmdr rendered diagram 的 selection -> source lens。
 9. 实现 label chip/lens、普通 `<` 字面输入消歧、带 trailing label 对象 range 和 comment invisible strip 的最小纵向切片。
 10. 把 Source/Split 从 textarea scaffold 推进到可承接 active edit range 的 source editor surface，并验证浅高亮和 selection/caret 同步。
-11. 接入 Tinymist language service 的最小 LSP 能力: diagnostics markers 已有第一版，继续补 completion、hover、diagnostic hover 和 semantic tokens，先覆盖 Source/Split，再让 lens 复用同一能力。
+11. 接入 Tinymist language service 的最小 LSP 能力: diagnostics markers 和 completion/hover provider bridge 已有第一版，继续补真实 Tinymist completion/hover 验收、diagnostic hover 和 semantic tokens，先覆盖 Source/Split，再让 lens 复用同一能力。
 12. 补 Document drag、double click、Shift 扩选、selection ladder 可发现入口，并继续复查缩选在复杂结构里的 provider-backed ladder 历史。
 13. 扩展选区 source lens 的小范围和中等块体验。
 14. 为 `set`/`show` rule 增加明确的 rule lens/fallback 策略和最小 fixture。
