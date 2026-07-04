@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
+  createMonacoDefinitionLinks,
   createMonacoHover
 } from './monaco-source-editor-language-features'
 
@@ -176,5 +177,75 @@ describe('Monaco source editor language features', () => {
       actions: [],
       dispose: expect.any(Function)
     })
+  })
+
+  test('maps LSP definition locations to Monaco links without inventing targets', () => {
+    expect(
+      createMonacoDefinitionLinks({
+        response: [
+          {
+            targetUri: 'untitled:///dep.typ',
+            targetRange: {
+              start: { line: 0, character: 0 },
+              end: { line: 0, character: 18 }
+            },
+            targetSelectionRange: {
+              start: { line: 0, character: 5 },
+              end: { line: 0, character: 10 }
+            },
+            originSelectionRange: {
+              start: { line: 3, character: 1 },
+              end: { line: 3, character: 6 }
+            }
+          },
+          {
+            uri: 'untitled:///main.typ',
+            range: {
+              start: { line: 2, character: 0 },
+              end: { line: 2, character: 5 }
+            }
+          },
+          {
+            targetUri: 123
+          }
+        ],
+        createResource: (uri) => ({ uri })
+      })
+    ).toEqual([
+      {
+        uri: { uri: 'untitled:///dep.typ' },
+        range: {
+          startLineNumber: 1,
+          startColumn: 1,
+          endLineNumber: 1,
+          endColumn: 19
+        },
+        targetSelectionRange: {
+          startLineNumber: 1,
+          startColumn: 6,
+          endLineNumber: 1,
+          endColumn: 11
+        },
+        originSelectionRange: {
+          startLineNumber: 4,
+          startColumn: 2,
+          endLineNumber: 4,
+          endColumn: 7
+        }
+      },
+      {
+        uri: { uri: 'untitled:///main.typ' },
+        range: {
+          startLineNumber: 3,
+          startColumn: 1,
+          endLineNumber: 3,
+          endColumn: 6
+        }
+      }
+    ])
+
+    expect(createMonacoDefinitionLinks({ response: null, createResource: (uri) => uri })).toEqual(
+      []
+    )
   })
 })

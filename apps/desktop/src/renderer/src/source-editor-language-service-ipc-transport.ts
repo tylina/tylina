@@ -28,6 +28,10 @@ export interface SourceEditorLanguageServiceInitializeParams {
     textDocument: {
       codeAction: Record<string, never>
       completion: Record<string, never>
+      definition: {
+        dynamicRegistration: false
+        linkSupport: true
+      }
       hover: Record<string, never>
       publishDiagnostics: Record<string, never>
       semanticTokens: {
@@ -99,6 +103,10 @@ export function createSourceEditorLanguageServiceInitializeParams(
       textDocument: {
         codeAction: {},
         completion: {},
+        definition: {
+          dynamicRegistration: false,
+          linkSupport: true
+        },
         hover: {},
         publishDiagnostics: {},
         semanticTokens: {

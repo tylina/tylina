@@ -22,6 +22,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
   | 'textDocument/codeAction'
   | 'textDocument/completion'
+  | 'textDocument/definition'
   | 'textDocument/hover'
   | 'textDocument/semanticTokens/full'
 
@@ -62,6 +63,13 @@ export interface SourceEditorLanguageServiceClient {
     offset: number
   }): Promise<TResponse>
   requestHover<TResponse = unknown>({
+    document,
+    offset
+  }: {
+    document: SourceEditorDocument
+    offset: number
+  }): Promise<TResponse>
+  requestDefinition<TResponse = unknown>({
     document,
     offset
   }: {
@@ -155,6 +163,15 @@ export function createSourceEditorLanguageServiceClient({
       return requestSourceEditorLanguageService({
         transport,
         method: 'textDocument/hover',
+        document,
+        offset
+      })
+    },
+
+    requestDefinition({ document, offset }) {
+      return requestSourceEditorLanguageService({
+        transport,
+        method: 'textDocument/definition',
         document,
         offset
       })

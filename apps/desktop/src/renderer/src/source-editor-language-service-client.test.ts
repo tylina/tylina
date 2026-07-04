@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion, hover, code action, and semantic tokens requests to transport without inventing responses', async () => {
+  test('routes completion, hover, definition, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -111,6 +111,21 @@ describe('source editor language service client', () => {
         if (method === 'textDocument/codeAction') {
           return [{ title: 'Fix rect' }]
         }
+        if (method === 'textDocument/definition') {
+          return [
+            {
+              targetUri: 'untitled:///dep.typ',
+              targetRange: {
+                start: { line: 0, character: 0 },
+                end: { line: 0, character: 18 }
+              },
+              targetSelectionRange: {
+                start: { line: 0, character: 5 },
+                end: { line: 0, character: 10 }
+              }
+            }
+          ]
+        }
         if (method === 'textDocument/semanticTokens/full') {
           return { data: [0, 0, 1, 2, 0] }
         }
@@ -124,6 +139,10 @@ describe('source editor language service client', () => {
       offset: 'A中😀'.length
     })
     const hover = await client.requestHover({
+      document,
+      offset: document.text.indexOf('rect')
+    })
+    const definition = await client.requestDefinition({
       document,
       offset: document.text.indexOf('rect')
     })
@@ -161,6 +180,19 @@ describe('source editor language service client', () => {
 
     expect(completion).toEqual({ items: [{ label: 'rect' }] })
     expect(hover).toEqual({ contents: 'hover result' })
+    expect(definition).toEqual([
+      {
+        targetUri: 'untitled:///dep.typ',
+        targetRange: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: 18 }
+        },
+        targetSelectionRange: {
+          start: { line: 0, character: 5 },
+          end: { line: 0, character: 10 }
+        }
+      }
+    ])
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
     expect(requests).toEqual([
@@ -173,6 +205,13 @@ describe('source editor language service client', () => {
       },
       {
         method: 'textDocument/hover',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          position: { line: 1, character: 1 }
+        }
+      },
+      {
+        method: 'textDocument/definition',
         params: {
           textDocument: { uri: 'untitled:///main.typ' },
           position: { line: 1, character: 1 }
@@ -211,7 +250,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, definition, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -230,6 +269,9 @@ describe('source editor language service client', () => {
       'does not support request/response'
     )
     await expect(client.requestHover({ document, offset: 1 })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
     await expect(

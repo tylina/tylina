@@ -92,6 +92,10 @@ describe('source editor language service IPC transport', () => {
           textDocument: {
             codeAction: {},
             completion: {},
+            definition: {
+              dynamicRegistration: false,
+              linkSupport: true
+            },
             hover: {},
             publishDiagnostics: {},
             semanticTokens: {

@@ -12,6 +12,7 @@ import {
 import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
+  createMonacoDefinitionLinks,
   createMonacoHover
 } from './monaco-source-editor-language-features'
 import {
@@ -271,6 +272,33 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor hover failed', error)
             return null
+          }
+        }
+      }),
+      monaco.languages.registerDefinitionProvider(sourceDocument.languageId, {
+        async provideDefinition(model, position) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestDefinition({
+              document: request.sourceDocument,
+              offset: request.offset
+            })
+            return createMonacoDefinitionLinks({
+              response,
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source editor definition failed', error)
+            return []
           }
         }
       }),

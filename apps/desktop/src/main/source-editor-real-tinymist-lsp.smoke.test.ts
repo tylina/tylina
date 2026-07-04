@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -94,6 +94,15 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/hover'
         )
         expect(extractHoverText(hover).trim()).not.toHaveLength(0)
+
+        const definition = await requestWithTimeout(
+          transport.request('textDocument/definition', {
+            textDocument: { uri: mainUri },
+            position: { line: 4, character: 2 }
+          }),
+          'textDocument/definition'
+        )
+        expect(extractDefinitionUris(definition)).toContain(depUri)
 
         const codeActions = await requestWithTimeout(
           transport.request('textDocument/codeAction', {
@@ -213,6 +222,10 @@ async function initializeSmokeLanguageServer({
         textDocument: {
           codeAction: {},
           completion: {},
+          definition: {
+            dynamicRegistration: false,
+            linkSupport: true
+          },
           hover: {},
           publishDiagnostics: {},
           semanticTokens: {
@@ -383,6 +396,25 @@ function extractSemanticTokenData(response: unknown): number[] {
   }
 
   return []
+}
+
+function extractDefinitionUris(response: unknown): string[] {
+  const definitions =
+    response === null || response === undefined ? [] : Array.isArray(response) ? response : [response]
+
+  return definitions.flatMap((definition) => {
+    if (typeof definition !== 'object' || definition === null) {
+      return []
+    }
+
+    const targetUri = (definition as { targetUri?: unknown }).targetUri
+    if (typeof targetUri === 'string') {
+      return [targetUri]
+    }
+
+    const uri = (definition as { uri?: unknown }).uri
+    return typeof uri === 'string' ? [uri] : []
+  })
 }
 
 function extractMarkedStringText(value: unknown): string {

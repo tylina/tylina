@@ -41,6 +41,13 @@ export interface MonacoHover {
   range?: MonacoCompletionRange
 }
 
+export interface MonacoDefinitionLink<Resource = string> {
+  uri: Resource
+  range: MonacoCompletionRange
+  originSelectionRange?: MonacoCompletionRange
+  targetSelectionRange?: MonacoCompletionRange
+}
+
 export interface MonacoCodeActionList<Resource = string> {
   actions: MonacoCodeAction<Resource>[]
   dispose(): void
@@ -146,6 +153,19 @@ export function createMonacoHover({
   }
 }
 
+export function createMonacoDefinitionLinks<Resource = string>({
+  response,
+  createResource
+}: {
+  response: unknown
+  createResource: (uri: string) => Resource
+}): MonacoDefinitionLink<Resource>[] {
+  return parseLspDefinitionTargets(response).flatMap((target) => {
+    const definitionLink = createMonacoDefinitionLink({ target, createResource })
+    return definitionLink ? [definitionLink] : []
+  })
+}
+
 export function createMonacoCodeActionList<Resource = string>({
   response,
   createResource
@@ -181,6 +201,50 @@ function parseLspCompletionList(response: unknown): LspCompletionList {
 
 function parseLspCodeActions(response: unknown): Record<string, unknown>[] {
   return Array.isArray(response) ? response.filter(isRecord) : []
+}
+
+function parseLspDefinitionTargets(response: unknown): Record<string, unknown>[] {
+  if (Array.isArray(response)) {
+    return response.filter(isRecord)
+  }
+
+  return isRecord(response) ? [response] : []
+}
+
+function createMonacoDefinitionLink<Resource>({
+  target,
+  createResource
+}: {
+  target: Record<string, unknown>
+  createResource: (uri: string) => Resource
+}): MonacoDefinitionLink<Resource> | null {
+  if (typeof target.targetUri === 'string') {
+    const range = createMonacoRangeFromLspRange(target.targetRange)
+    if (!range) {
+      return null
+    }
+
+    const targetSelectionRange = createMonacoRangeFromLspRange(target.targetSelectionRange)
+    const originSelectionRange = createMonacoRangeFromLspRange(target.originSelectionRange)
+    return {
+      uri: createResource(target.targetUri),
+      range,
+      ...(targetSelectionRange ? { targetSelectionRange } : {}),
+      ...(originSelectionRange ? { originSelectionRange } : {})
+    }
+  }
+
+  if (typeof target.uri !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(target.range)
+  return range
+    ? {
+        uri: createResource(target.uri),
+        range
+      }
+    : null
 }
 
 function createMonacoCodeAction<Resource>({
