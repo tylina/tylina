@@ -28,6 +28,10 @@ export interface MonacoDiagnosticMarkerData {
   code?: string | number
 }
 
+export interface MonacoDiagnosticHoverContent {
+  value: string
+}
+
 export function createMonacoDiagnosticMarkerData({
   model,
   markers,
@@ -60,6 +64,40 @@ export function createMonacoDiagnosticMarkerData({
     })
 }
 
+export function createMonacoDiagnosticHoverContents({
+  markers,
+  offset,
+  uri
+}: {
+  markers: SourceEditorDiagnosticMarker[]
+  offset: number
+  uri?: string
+}): MonacoDiagnosticHoverContent[] {
+  return markers
+    .filter((marker) => !uri || marker.uri === uri)
+    .filter((marker) => diagnosticContainsOffset(marker, offset))
+    .map((marker) => ({
+      value: `**${createDiagnosticHoverTitle(marker)}**: ${marker.message}`
+    }))
+}
+
 function clampOffset(offset: number, model: MonacoDiagnosticModelLike): number {
   return Math.max(0, Math.min(offset, model.getValueLength()))
+}
+
+function diagnosticContainsOffset(marker: SourceEditorDiagnosticMarker, offset: number): boolean {
+  const start = Math.min(marker.sourceSelection.start, marker.sourceSelection.end)
+  const end = Math.max(marker.sourceSelection.start, marker.sourceSelection.end)
+  return start === end ? offset === start : offset >= start && offset < end
+}
+
+function createDiagnosticHoverTitle(marker: SourceEditorDiagnosticMarker): string {
+  const source = marker.source ? `${capitalize(marker.source)} ` : ''
+  const severity = marker.source ? marker.severity : capitalize(marker.severity)
+  const code = marker.code === undefined ? '' : ` ${String(marker.code)}`
+  return `${source}${severity}${code}`.trim()
+}
+
+function capitalize(value: string): string {
+  return value.length === 0 ? value : `${value[0]?.toUpperCase()}${value.slice(1)}`
 }

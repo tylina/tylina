@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import { createMonacoDiagnosticMarkerData } from './monaco-source-editor-diagnostics'
+import {
+  createMonacoDiagnosticHoverContents,
+  createMonacoDiagnosticMarkerData
+} from './monaco-source-editor-diagnostics'
 
 describe('Monaco source editor diagnostics', () => {
   test('maps source diagnostic markers to Monaco marker data with UTF-16 offsets and severity', () => {
@@ -80,6 +83,55 @@ describe('Monaco source editor diagnostics', () => {
           information: 2,
           hint: 1
         },
+        uri: 'untitled:///main.typ'
+      })
+    ).toEqual([])
+  })
+
+  test('creates hover contents only for diagnostics covering the current source offset', () => {
+    const markers: SourceEditorDiagnosticMarker[] = [
+      {
+        uri: 'untitled:///main.typ',
+        sourceSelection: { start: 4, end: 10 },
+        severity: 'error',
+        message: 'expected expression',
+        source: 'tinymist',
+        code: 'syntax'
+      },
+      {
+        uri: 'untitled:///main.typ',
+        sourceSelection: { start: 12, end: 12 },
+        severity: 'warning',
+        message: 'zero-width warning'
+      },
+      {
+        uri: 'file:///other.typ',
+        sourceSelection: { start: 4, end: 10 },
+        severity: 'error',
+        message: 'wrong file'
+      }
+    ]
+
+    expect(
+      createMonacoDiagnosticHoverContents({
+        markers,
+        offset: 5,
+        uri: 'untitled:///main.typ'
+      })
+    ).toEqual([{ value: '**Tinymist error syntax**: expected expression' }])
+
+    expect(
+      createMonacoDiagnosticHoverContents({
+        markers,
+        offset: 12,
+        uri: 'untitled:///main.typ'
+      })
+    ).toEqual([{ value: '**Warning**: zero-width warning' }])
+
+    expect(
+      createMonacoDiagnosticHoverContents({
+        markers,
+        offset: 10,
         uri: 'untitled:///main.typ'
       })
     ).toEqual([])

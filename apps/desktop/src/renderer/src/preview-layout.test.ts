@@ -302,6 +302,7 @@ describe('Typst preview layout CSS', () => {
     )
     expect(monacoSourceEditorUiSource).toContain('registerCompletionItemProvider')
     expect(monacoSourceEditorUiSource).toContain('registerHoverProvider')
+    expect(monacoSourceEditorUiSource).toContain('createMonacoDiagnosticHoverContents')
     expect(monacoSourceEditorUiSource).toContain('registerDefinitionProvider')
     expect(monacoSourceEditorUiSource).toContain('registerReferenceProvider')
     expect(monacoSourceEditorUiSource).toContain('registerDocumentSymbolProvider')

@@ -6,6 +6,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { SourceSelection } from './editor-state'
 import {
+  createMonacoDiagnosticHoverContents,
   createMonacoDiagnosticMarkerData,
   type MonacoDiagnosticMarkerData
 } from './monaco-source-editor-diagnostics'
@@ -72,8 +73,10 @@ export function MonacoSourceEditor({
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
   const sourceDocumentRef = useRef(sourceDocument)
+  const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
   sourceDocumentRef.current = sourceDocument
+  diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
 
   useEffect(() => {
@@ -271,13 +274,20 @@ export function MonacoSourceEditor({
               document: request.sourceDocument,
               offset: request.offset
             })
-            return createMonacoHover({
+            return createSourceEditorHover({
               response,
-              range: undefined
+              diagnosticMarkers: diagnosticMarkersRef.current,
+              offset: request.offset,
+              uri: request.sourceDocument.uri
             })
           } catch (error) {
             console.error('Source editor hover failed', error)
-            return null
+            return createSourceEditorHover({
+              response: null,
+              diagnosticMarkers: diagnosticMarkersRef.current,
+              offset: request.offset,
+              uri: request.sourceDocument.uri
+            })
           }
         }
       }),
@@ -838,6 +848,37 @@ function createSourceEditorFormattingOptions(
   return {
     tabSize: options.tabSize,
     insertSpaces: options.insertSpaces
+  }
+}
+
+function createSourceEditorHover({
+  response,
+  diagnosticMarkers,
+  offset,
+  uri
+}: {
+  response: unknown
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
+  offset: number
+  uri: string
+}): monaco.languages.Hover | null {
+  const diagnosticContents = createMonacoDiagnosticHoverContents({
+    markers: diagnosticMarkers,
+    offset,
+    uri
+  })
+  const lspHover = createMonacoHover({
+    response,
+    range: undefined
+  })
+  const contents = [...diagnosticContents, ...(lspHover?.contents ?? [])]
+  if (contents.length === 0) {
+    return null
+  }
+
+  return {
+    contents,
+    ...(lspHover?.range ? { range: lspHover.range } : {})
   }
 }
 
