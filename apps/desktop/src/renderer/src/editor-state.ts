@@ -82,6 +82,7 @@ const scaffoldPages: RenderedPageMetadata[] = [
   { pageIndex: 0, pageSize: { width: 595, height: 842 }, pageOffset: { x: 0, y: 0 } }
 ]
 const DOCUMENT_TEXT_INPUT_HISTORY_GROUP = 'document-text-input'
+const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
 
 export interface PreviewState {
   kind: PreviewKind
@@ -142,10 +143,23 @@ export interface DocumentCompositionPreviewPatch {
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
 }
 
+export interface DocumentAnchorPreviewPatch {
+  kind: 'document-anchor-preview'
+  selectedSourceRange: SourceRange
+  anchorSource: string
+  historyGroup?: string
+}
+
 export type PendingSourcePatch =
   | PendingDocumentSourcePatch
   | SourceLensPreviewPatch
   | DocumentCompositionPreviewPatch
+  | DocumentAnchorPreviewPatch
+
+type CompileOnlyPreviewPatch =
+  | SourceLensPreviewPatch
+  | DocumentCompositionPreviewPatch
+  | DocumentAnchorPreviewPatch
 
 export interface TestModeSnapshot {
   activeMode: Mode
@@ -915,10 +929,7 @@ export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
 ): EditorState {
-  if (
-    isSourceLensPreviewPatch(state.pendingSourcePatch) ||
-    isDocumentCompositionPreviewPatch(state.pendingSourcePatch)
-  ) {
+  if (isCompileOnlyPreviewPatch(state.pendingSourcePatch)) {
     const compileWorkspace = createEditorCompileWorkspace(state)
     const { workspace, snapshot } = recordSuccessfulRender(compileWorkspace, {
       pages: svgPages.map((page) => ({
@@ -1017,6 +1028,20 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     }
   }
 
+  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
+    return {
+      ...state.workspace,
+      files: {
+        ...state.workspace.files,
+        [state.workspace.mainFilePath]: {
+          path: state.workspace.mainFilePath,
+          contents: state.pendingSourcePatch.anchorSource
+        }
+      },
+      sourceRevision: state.workspace.sourceRevision + 1
+    }
+  }
+
   return {
     ...state.workspace,
     files: {
@@ -1052,6 +1077,15 @@ export function createEditorCompileRequestKey(state: EditorState): string {
       state.workspace.sourceRevision,
       state.workspace.mainFilePath,
       state.pendingSourcePatch.draftSource
+    ])
+  }
+
+  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
+    return JSON.stringify([
+      'document-anchor-preview',
+      state.workspace.sourceRevision,
+      state.workspace.mainFilePath,
+      state.pendingSourcePatch.anchorSource
     ])
   }
 
@@ -2023,7 +2057,8 @@ function canResolveRenderedMappingForPendingSourcePatch(
 ): boolean {
   return (
     !pendingSourcePatch ||
-    isDocumentCompositionPreviewPatch(pendingSourcePatch)
+    isDocumentCompositionPreviewPatch(pendingSourcePatch) ||
+    isDocumentAnchorPreviewPatch(pendingSourcePatch)
   )
 }
 
@@ -2218,14 +2253,51 @@ function applyDocumentSourceReplacement(
     offset: caretOffset
   })
 
+  const anchorSource = createDocumentAnchorPreviewSource(nextSource, selectedSourceRange)
+
   return applyEditorSourcePatch(state, {
     selectedSourceRange,
     source: nextSource,
-    pendingSourcePatch: {
-      selectedSourceRange,
-      ...(historyGroup ? { historyGroup } : {})
-    }
+    pendingSourcePatch: anchorSource
+      ? {
+          kind: 'document-anchor-preview',
+          selectedSourceRange,
+          anchorSource,
+          ...(historyGroup ? { historyGroup } : {})
+        }
+      : {
+          selectedSourceRange,
+          ...(historyGroup ? { historyGroup } : {})
+        }
   })
+}
+
+function createDocumentAnchorPreviewSource(
+  source: string,
+  selectedSourceRange: SourceRange
+): string | null {
+  if (!isCollapsedSourceRange(selectedSourceRange)) {
+    return null
+  }
+
+  const offset = selectedSourceRange.start.offset
+  if (!isEmptyDocumentStructureTextSlot(source, offset)) {
+    return null
+  }
+
+  return source.slice(0, offset) + DOCUMENT_ANCHOR_PLACEHOLDER + source.slice(offset)
+}
+
+function isEmptyDocumentStructureTextSlot(source: string, offset: number): boolean {
+  const lineStart = lineStartOffset(source, offset)
+  const lineEnd = lineEndOffset(source, offset)
+  const lineBeforeCaret = source.slice(lineStart, offset)
+  const lineAfterCaret = source.slice(offset, lineEnd)
+  if (lineAfterCaret.trim().length > 0) {
+    return false
+  }
+
+  return /^(?:[ \t]*=+[ \t]+|[ \t]*[-+][ \t]+)$/u.test(lineBeforeCaret)
 }
 
 function applyEditorSourcePatch(
@@ -2354,7 +2426,8 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
 
   if (
     isSourceLensPreviewPatch(state.pendingSourcePatch) ||
-    isDocumentCompositionPreviewPatch(state.pendingSourcePatch)
+    isDocumentCompositionPreviewPatch(state.pendingSourcePatch) ||
+    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
   ) {
     return state
   }
@@ -2402,6 +2475,22 @@ function isDocumentCompositionPreviewPatch(
   pendingSourcePatch: PendingSourcePatch | null
 ): pendingSourcePatch is DocumentCompositionPreviewPatch {
   return pendingSourcePatch?.kind === 'document-composition-preview'
+}
+
+function isDocumentAnchorPreviewPatch(
+  pendingSourcePatch: PendingSourcePatch | null
+): pendingSourcePatch is DocumentAnchorPreviewPatch {
+  return pendingSourcePatch?.kind === 'document-anchor-preview'
+}
+
+function isCompileOnlyPreviewPatch(
+  pendingSourcePatch: PendingSourcePatch | null
+): pendingSourcePatch is CompileOnlyPreviewPatch {
+  return (
+    isSourceLensPreviewPatch(pendingSourcePatch) ||
+    isDocumentCompositionPreviewPatch(pendingSourcePatch) ||
+    isDocumentAnchorPreviewPatch(pendingSourcePatch)
+  )
 }
 
 function commitDocumentCompositionPreview(state: EditorState, text: string): EditorState {

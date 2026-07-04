@@ -37,7 +37,10 @@
 - [ ] 修复 Document mode 编辑后视口跳到顶部的问题: 普通输入、IME preedit/commit、Enter、Backspace/Delete、paste、source lens commit/cancel 和重编译 remap 都必须保持当前编辑位置可见，不能因为重新渲染 SVG、selection/caret remap、Source/Split scroll sync 或 focus return 把 Document scrollTop 重置到 0。
 - [x] 接入第一版 Document input bridge 防滚动锚定: Document surface 和 input bridge 聚焦都使用 `preventScroll`，provider remap 暂时清空 caret positions 时 input bridge 保留上一版 provider-backed caret placement，避免编辑/重编译期间回到页顶或左上角。
 - [ ] 实现 preview-only 有效字符 placeholder/anchor 机制: 空标题、空列表/枚举/术语项、连续空段落、marker 后空内容、空 style/raw run 和连续 Enter 都必须通过可编译的 draft/mapping anchor 产生真实 span/bounds，从而定位 caret 高度和位置；anchor 不写入 canonical source、history 或用户可见 Source/Split 文本，用户输入后替换/清理。
-- [ ] 用占位锚点重做 `=`, `-`, `+`, `/` 等空结构输入和 Backspace/Delete/方向键验收: marker 自动补空格后必须有准确 caret；空结构退化、继续输入、换行续写、删除 marker 和 IME/composition 都不能依赖旧 fallback。
+- [ ] 用不可见字符占位锚点重做 `=`, `-`, `+`, `/` 等空结构输入和 Backspace/Delete/方向键验收: marker 自动补空格后必须有准确 caret；空结构退化、继续输入、换行续写、删除 marker 和 IME/composition 都不能依赖旧 fallback。占位锚点必须是 Typst 能生成真实 text span/bounds 的非普通空白字符；不能用普通 ASCII space、`zws`、可见符号、`hide` wrapper 或 DOM/fallback 猜测冒充。
+- [x] 接入第一版 `=`, `-`, `+` 空结构 NBSP preview-only anchor: Document 输入 marker 后，canonical `state.source` 和 Source/Split textarea 只包含真实 `= ` / `- ` / `+ `，compile workspace 临时插入不可见 NBSP 字符用于真实 Typst caret mapping；成功预览后仍保持 anchor preview pending，继续输入正文会替换为普通 document draft。Rust/Tinymist mapping 已验证 NBSP 能返回有高度的 text caret；这还没有覆盖 `/` 术语、连续空段落、Backspace/Delete 退化、IME、真实窗口截图和完整方向键矩阵。
+- [ ] 修复 Document 方向键结构 selection 矩阵: Left/Right/Up/Down 都要在 provider-backed DocumentTarget 模型里工作；从 text caret 移到 `#rect()`、display math、figure/table/raw 等非文本 visible structure 时选中完整结构，继续移动必须从 selection 边界继续走，而不是从旧 caret 或结构内部错误 offset 继续；当前不能只有 Left 触发结构 boundary probe。
+- [ ] 修复带 trailing label 的块级结构 selection range: `#figure(... ) <fig:rect>`、display math `$ ... $ <math>`、table/figure/raw/code block 等带 label 的可见结构必须把 trailing label 纳入同一个完整 selection unit，不能只选函数调用或主体。
 - [ ] 找时机重构超过千行的核心文件: `App.tsx`、`editor-state.ts`、大测试文件应按 provider adapter、Document target/navigation、input bridge/IME、source editor surface、source lens、renderer overlay 和 fixture/test helpers 拆分；重构时同步删除保护旧设计的测试和不符合文档预期的代码。
 - [x] 补测试栈，至少能跑 TypeScript 单元测试。
 - [x] 固定当前 scaffold preview 和后续真实 Typst 预览之间的边界。

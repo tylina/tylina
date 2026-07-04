@@ -238,6 +238,27 @@ fn maps_empty_entered_line_to_a_visible_caret() {
 }
 
 #[test]
+fn maps_invisible_spacing_anchor_to_a_text_caret() {
+    let source = "#set page(margin: 20pt)\n- \u{00A0}\n";
+    let anchor_offset = source
+        .find('\u{00A0}')
+        .expect("fixture has an invisible non-breaking-space anchor");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, anchor_offset)
+        .expect("invisible spacing source offset mapping should run");
+
+    assert!(
+        positions
+            .iter()
+            .any(|position| position.kind == RenderedPositionKind::Text && position.height > 0.0),
+        "invisible spacing anchor should provide a usable text caret anchor: {positions:?}",
+    );
+}
+
+#[test]
 fn maps_imported_file_source_offset_back_to_the_imported_file() {
     let main_source = "#import \"dep.typ\": dep_text\n#dep_text\n";
     let dep_file = "/workspace/dep.typ";

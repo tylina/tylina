@@ -1123,6 +1123,109 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('uses a preview-only anchor for empty list marker caret mapping', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+    const listDraft = applyDocumentTextInput(selected, '-')
+    const compileWorkspace = createEditorCompileWorkspace(listDraft)
+
+    expect(listDraft.source).toBe('- ')
+    expect(listDraft.source).not.toContain('\u00A0')
+    expect(listDraft.workspace.files[listDraft.workspace.mainFilePath]?.contents).toBe('')
+    expect(listDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('- \u00A0')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).not.toContain('▯')
+    expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+  })
+
+  test('uses invisible spacing anchors for empty heading, list, and enum text slots', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+
+    const heading = applyDocumentTextInput(selected, '=')
+    const list = applyDocumentTextInput(selected, '-')
+    const enumeration = applyDocumentTextInput(selected, '+')
+
+    expect(
+      createEditorCompileWorkspace(heading).files[heading.workspace.mainFilePath]?.contents
+    ).toBe('= \u00A0')
+    expect(createEditorCompileWorkspace(list).files[list.workspace.mainFilePath]?.contents).toBe(
+      '- \u00A0'
+    )
+    expect(
+      createEditorCompileWorkspace(enumeration).files[enumeration.workspace.mainFilePath]?.contents
+    ).toBe('+ \u00A0')
+    expect(heading.source).toBe('= ')
+    expect(list.source).toBe('- ')
+    expect(enumeration.source).toBe('+ ')
+  })
+
+  test('keeps empty structure anchor previews out of canonical source after render', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+    const listDraft = applyDocumentTextInput(selected, '-')
+
+    const previewed = applyRenderedSvgPages(listDraft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    expect(previewed.source).toBe('- ')
+    expect(previewed.source).not.toContain('\u00A0')
+    expect(previewed.workspace.files[previewed.workspace.mainFilePath]?.contents).toBe('')
+    expect(previewed.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(canResolveSelectedRenderedCaret(previewed)).toBe(true)
+  })
+
+  test('replaces an empty structure anchor preview with a normal text input draft', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+    const listDraft = applyDocumentTextInput(selected, '-')
+    const previewed = applyRenderedSvgPages(listDraft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    const textDraft = applyDocumentTextInput(previewed, 'i')
+    const compileWorkspace = createEditorCompileWorkspace(textDraft)
+
+    expect(textDraft.source).toBe('- i')
+    expect(textDraft.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('- i')
+  })
+
   test('upgrades an existing empty heading marker when typing another heading marker at its text slot', () => {
     const source = '= Title\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
