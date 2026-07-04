@@ -49,6 +49,7 @@
 - Source lens 现在有第一版 live draft: lens 输入生成临时 preview patch，并用 120ms debounce 触发真实编译；编译成功时更新 SVG，但 committed source revision/history 不前进；提交后才写入 source patch history，Document undo 可恢复提交前 source。编译失败时保留上一版成功 preview，并只在 lens 内显示局部错误，不显示全局 compile banner。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的中英混排 source lens live preview、局部错误、提交和 undo: `English` 可预览为 `English live 中文`，坏草稿 `$ broken 中文` 只在 lens 内显示错误，提交 `English committed 中文` 后 source 前进，随后 undo 恢复原文。截图: `/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`。
 - 已通过 Electron remote debugging/CDP 验证 source lens debounce: 快速输入 `English debounce 中文` 期间只出现 1 次 `compiling` 事件和 1 次 renderGeneration 前进，中间草稿不会排队编译。截图: `/tmp/tylina-source-lens-debounce-zh-en.png`。
+- 已通过 Electron remote debugging/CDP 验证第一版 source lens 边缘定位: 中英混排 `右下中文 English lens` 位于页面右下时，lens data placement 为 `left/above`，视觉上保持在页面内，并位于 selection box 左侧和上方。截图: `/tmp/tylina-source-lens-edge-positioning-zh-en.png`。
 - Renderer state 已支持第一版跨文件 source lens draft: imported workspace file 的中英混排 selected source range 可以生成 source lens preview draft；draft compile workspace 只更新对应 imported file，不改写 main source；提交后形成 imported file path 的 source patch history，undo 可还原 imported file。App 的 compile request key 已覆盖非 main file draft 内容，避免 imported file lens 输入不触发重编译或旧 draft 编译结果被接受。这个能力目前由 renderer 单元测试验证，还没有真实窗口多文件入口截图。
 - Renderer state 和 App Source/Split pane 已支持第一版跨文件 fallback: selected source range 属于 imported file 时，source pane 会显示该 file 的源码并定位 selection；在 source pane 中编辑 imported file 会形成该 file path 的 source patch，main source 不被改写，undo 可还原 imported file，pane 不会在编辑后跳回 main file。这个能力目前由 renderer 单元测试验证，还没有真实窗口多文件入口截图。
 - Source/Split textarea selection 现在会写回 selected source range；非折叠 source range 不再被 Document mode 虚构为单点 caret，而是用 Tinymist `renderedPositionsForSourceOffset` 分别解析 start/end，并在真实 SVG preview 上显示半透明 selection box。
@@ -84,7 +85,7 @@
 当前仓库还没有:
 
 - 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes、selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用，以及 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying package 小样例的 source offset/selection boxes fixture；还没有覆盖更多跨元素 range。
-- 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft 和 plain text copy/cut 已有，但 Source/Split 草稿边界、source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
+- 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft、source lens 边缘定位和 plain text copy/cut 已有，但 Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
 - 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource、text/CSV data resource、默认 system `@preview` package cache 的第一版编译/source mapping 已验证。但文件树/打开项目、完整图片/数据/字体资源、可配置包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件/source lens/package selection UX 还没有完成。
@@ -131,7 +132,7 @@
 
 1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body、跨源码行 source range、第一版 figure caption -> figure call selection ladder fixture 和 showybox/CeTZ/cetz-plot/Lilaq/Fletcher/Theorion/Touying package source mapping 已完成，下一步应覆盖更多跨元素 range。
 2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
-3. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
+3. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
 4. 继续整理 packaged sidecar/native、完整多文件 workspace UX、资源/包路径和 diagnostics 流程。
 
 第 1 和第 3 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。

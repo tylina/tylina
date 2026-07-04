@@ -25,6 +25,7 @@ export type PreviewKind = 'scaffold' | 'typst'
 export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
 export const SOURCE_LENS_PREVIEW_DEBOUNCE_MS = 120
+const SOURCE_LENS_EDGE_FLIP_RATIO = 0.75
 
 export const initialSource = `= Tylina
 
@@ -106,6 +107,14 @@ export interface PageRect {
 export interface PageOverlayPoint {
   leftPercent: number
   topPercent: number
+}
+
+export type SourceLensHorizontalPlacement = 'right' | 'left'
+export type SourceLensVerticalPlacement = 'below' | 'above'
+
+export interface SourceLensOverlayAnchor extends PageOverlayPoint {
+  horizontalPlacement: SourceLensHorizontalPlacement
+  verticalPlacement: SourceLensVerticalPlacement
 }
 
 export interface PageOverlayCaretBox {
@@ -772,10 +781,22 @@ export function createSourceLensOverlayAnchor({
     width: number
     height: number
   }
-}): PageOverlayPoint {
+}): SourceLensOverlayAnchor {
+  const selectionLeft = box.x
+  const selectionRight = box.x + box.width
+  const selectionTop = box.y - box.height
+  const horizontalPlacement =
+    selectionRight / pageSize.width > SOURCE_LENS_EDGE_FLIP_RATIO ? 'left' : 'right'
+  const verticalPlacement =
+    box.y / pageSize.height > SOURCE_LENS_EDGE_FLIP_RATIO ? 'above' : 'below'
+
   return {
-    leftPercent: ((box.x + box.width) / pageSize.width) * 100,
-    topPercent: ((box.y - box.height) / pageSize.height) * 100
+    leftPercent:
+      ((horizontalPlacement === 'left' ? selectionLeft : selectionRight) / pageSize.width) *
+      100,
+    topPercent: (selectionTop / pageSize.height) * 100,
+    horizontalPlacement,
+    verticalPlacement
   }
 }
 

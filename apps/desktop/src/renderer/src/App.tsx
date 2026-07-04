@@ -794,6 +794,8 @@ function SourceLensButton({
     <button
       className="sourceLensButton"
       data-testid="source-lens-button"
+      data-source-lens-horizontal={anchor.horizontalPlacement}
+      data-source-lens-vertical={anchor.verticalPlacement}
       type="button"
       title="Edit source range"
       aria-label="Edit selected source range"
@@ -843,6 +845,8 @@ function SourceLensEditor({
     <form
       className="sourceLens"
       data-testid="source-lens"
+      data-source-lens-horizontal={anchor.horizontalPlacement}
+      data-source-lens-vertical={anchor.verticalPlacement}
       style={{
         left: `${anchor.leftPercent}%`,
         top: `${anchor.topPercent}%`

@@ -252,6 +252,10 @@ textarea {
   background: #ffffff;
 }
 
+.sourceLensButton[data-source-lens-horizontal='left'] {
+  transform: translate(calc(-100% - 8px), -100%);
+}
+
 .sourceLens {
   position: absolute;
   z-index: 5;
@@ -266,6 +270,18 @@ textarea {
   box-shadow: 0 10px 30px rgba(20, 35, 65, 0.16);
   line-height: normal;
   transform: translate(10px, 8px);
+}
+
+.sourceLens[data-source-lens-horizontal='left'] {
+  transform: translate(calc(-100% - 10px), 8px);
+}
+
+.sourceLens[data-source-lens-vertical='above'] {
+  transform: translate(10px, calc(-100% - 8px));
+}
+
+.sourceLens[data-source-lens-horizontal='left'][data-source-lens-vertical='above'] {
+  transform: translate(calc(-100% - 10px), calc(-100% - 8px));
 }
 
 .sourceLensTextarea {

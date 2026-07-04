@@ -84,6 +84,8 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('data-testid="source-lens-button"')
     expect(appSource).toContain('data-testid="source-lens"')
     expect(appSource).toContain('data-testid="source-lens-error"')
+    expect(appSource).toContain('data-source-lens-horizontal={anchor.horizontalPlacement}')
+    expect(appSource).toContain('data-source-lens-vertical={anchor.verticalPlacement}')
     expect(appSource).toContain("editorState.pendingSourcePatch?.kind === 'source-lens-preview'")
     expect(appSource).toContain('shouldShowCompileNotice')
     expect(appSource).toContain('!(sourceLensDraft && hasSourceLensPreviewDraft)')
@@ -93,6 +95,8 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('.sourceLens')
     expect(styles).toContain('.sourceLensTextarea')
     expect(styles).toContain('.sourceLensError')
+    expect(styles).toContain("[data-source-lens-horizontal='left']")
+    expect(styles).toContain("[data-source-lens-vertical='above']")
   })
 
   test('routes IME composition commits through the document source edit path', () => {

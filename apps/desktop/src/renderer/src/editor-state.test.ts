@@ -309,14 +309,76 @@ describe('desktop editor state', () => {
     expect(overlayBox.heightPercent).toBeCloseTo(7)
   })
 
-  test('creates a source lens anchor from a rendered selection box', () => {
+  test('creates a source lens anchor from a mixed Chinese and English rendered selection box', () => {
+    const source = '中文段落 English mixed words.\n'
+    const rendered = createInitialEditorState(source)
+    const start = source.indexOf('中文段落')
+    const end = source.indexOf(' words.')
+    const range = createSourceRangeForOffsets(rendered, start, end)
+    const selected = applySelectedSourceRange(rendered, range)
     const anchor = createSourceLensOverlayAnchor({
       box: { pageIndex: 0, x: 20, y: 40, width: 60, height: 12 },
       pageSize: { width: 200, height: 100 }
     })
 
+    expect(
+      createSelectedSourceText({
+        source,
+        mainFilePath: selected.workspace.mainFilePath,
+        selectedSourceRange: selected.selectedSourceRange
+      })
+    ).toBe('中文段落 English mixed')
     expect(anchor.leftPercent).toBe(40)
     expect(anchor.topPercent).toBeCloseTo(28)
+    expect(anchor.horizontalPlacement).toBe('right')
+    expect(anchor.verticalPlacement).toBe('below')
+  })
+
+  test('keeps bilingual source lens anchors inside the page near right and lower edges', () => {
+    const source = '右侧中文 English label.\n底部中文 English label.\n'
+    const rendered = createInitialEditorState(source)
+    const rightStart = source.indexOf('右侧中文')
+    const lowerStart = source.indexOf('底部中文')
+    const rightRange = createSourceRangeForOffsets(
+      rendered,
+      rightStart,
+      source.indexOf(' label.')
+    )
+    const lowerRange = createSourceRangeForOffsets(
+      rendered,
+      lowerStart,
+      source.lastIndexOf(' label.')
+    )
+    const rightEdgeAnchor = createSourceLensOverlayAnchor({
+      box: { pageIndex: 0, x: 170, y: 40, width: 20, height: 12 },
+      pageSize: { width: 200, height: 100 }
+    })
+    const lowerEdgeAnchor = createSourceLensOverlayAnchor({
+      box: { pageIndex: 0, x: 20, y: 96, width: 60, height: 12 },
+      pageSize: { width: 200, height: 100 }
+    })
+
+    expect(
+      createSelectedSourceText({
+        source,
+        mainFilePath: rendered.workspace.mainFilePath,
+        selectedSourceRange: rightRange
+      })
+    ).toBe('右侧中文 English')
+    expect(
+      createSelectedSourceText({
+        source,
+        mainFilePath: rendered.workspace.mainFilePath,
+        selectedSourceRange: lowerRange
+      })
+    ).toBe('底部中文 English')
+    expect(rightEdgeAnchor.leftPercent).toBe(85)
+    expect(rightEdgeAnchor.horizontalPlacement).toBe('left')
+    expect(rightEdgeAnchor.verticalPlacement).toBe('below')
+    expect(lowerEdgeAnchor.leftPercent).toBe(40)
+    expect(lowerEdgeAnchor.topPercent).toBeCloseTo(84)
+    expect(lowerEdgeAnchor.horizontalPlacement).toBe('right')
+    expect(lowerEdgeAnchor.verticalPlacement).toBe('above')
   })
 
   test('creates a source textarea selection from the current main-file range only', () => {
