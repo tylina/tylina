@@ -120,7 +120,7 @@ describe('source editor language service client', () => {
         }
       ],
       removes: ['untitled:///old.png'],
-      isSync: true
+      isSync: false
     }
 
     const result = await client.requestFileSystemChange({ params })
@@ -617,7 +617,7 @@ describe('source editor language service client', () => {
         params: {
           inserts: [],
           removes: [],
-          isSync: true
+          isSync: false
         }
       })
     ).rejects.toThrow('does not support request/response')

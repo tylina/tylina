@@ -140,7 +140,7 @@ async function syncWorkspaceResources({
     params: {
       inserts,
       removes,
-      isSync: true
+      isSync: false
     }
   })
   replaceSyncedResourceContents({
@@ -165,7 +165,7 @@ async function closeAllWorkspaceResources({
     params: {
       inserts: [],
       removes,
-      isSync: true
+      isSync: false
     }
   })
   syncedResourceContentsByUri.clear()

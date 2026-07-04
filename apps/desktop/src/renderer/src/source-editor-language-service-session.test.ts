@@ -150,7 +150,7 @@ describe('source editor language service session', () => {
           }
         ],
         removes: [],
-        isSync: true
+        isSync: false
       }
     })
     expect(vi.mocked(api.notify).mock.calls.map(([message]) => message.method)).toEqual([
@@ -231,7 +231,7 @@ describe('source editor language service session', () => {
             }
           ],
           removes: [],
-          isSync: true
+          isSync: false
         }
       },
       {
@@ -247,7 +247,7 @@ describe('source editor language service session', () => {
             }
           ],
           removes: ['untitled:///data/table.csv'],
-          isSync: true
+          isSync: false
         }
       }
     ])
@@ -327,7 +327,7 @@ describe('source editor language service session', () => {
       params: {
         inserts: [],
         removes: ['untitled:///images/logo.svg'],
-        isSync: true
+        isSync: false
       }
     })
   })
