@@ -2,6 +2,8 @@ import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelli
 
 import {
   createSourceEditorUri,
+  lspRangeToSourceSelection,
+  sourceOffsetToLspPosition,
   sourceSelectionToLspRange,
   type LspRange,
   type SourceEditorDocument,
@@ -39,6 +41,7 @@ export interface SourceEditorMemoryResource {
 
 export interface SourceEditorLanguageServiceState {
   openDocuments: Record<string, SourceEditorOpenDocument>
+  diagnostics?: Record<string, SourceEditorLanguageServiceDiagnostic[]>
 }
 
 export interface SourceEditorOpenDocument {
@@ -87,6 +90,33 @@ export interface SourceEditorTextDocumentContentChange {
   range?: LspRange
   rangeLength?: number
   text: string
+}
+
+export interface SourceEditorTextDocumentPositionParams {
+  textDocument: {
+    uri: string
+  }
+  position: {
+    line: number
+    character: number
+  }
+}
+
+export interface SourceEditorLanguageServiceDiagnostic {
+  range: LspRange
+  severity?: 1 | 2 | 3 | 4
+  message: string
+  source?: string
+  code?: string | number
+}
+
+export interface SourceEditorDiagnosticMarker {
+  uri: string
+  sourceSelection: SourceEditorSelection
+  severity: 'error' | 'warning' | 'information' | 'hint'
+  message: string
+  source?: string
+  code?: string | number
 }
 
 export function createSourceEditorLanguageServiceWorkspace(
@@ -139,6 +169,58 @@ export function createSourceEditorTextDocumentChange({
     range: sourceSelectionToLspRange(textBefore, normalizedRange),
     rangeLength: normalizedRange.end - normalizedRange.start,
     text
+  }
+}
+
+export function createSourceEditorTextDocumentPositionParams({
+  document,
+  offset
+}: {
+  document: SourceEditorDocument
+  offset: number
+}): SourceEditorTextDocumentPositionParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    },
+    position: sourceOffsetToLspPosition(document.text, offset)
+  }
+}
+
+export function createSourceEditorDiagnosticMarkers({
+  document,
+  diagnostics
+}: {
+  document: SourceEditorDocument
+  diagnostics: SourceEditorLanguageServiceDiagnostic[]
+}): SourceEditorDiagnosticMarker[] {
+  return diagnostics.map((diagnostic) => ({
+    uri: document.uri,
+    sourceSelection: lspRangeToSourceSelection(document.text, diagnostic.range),
+    severity: createDiagnosticMarkerSeverity(diagnostic.severity),
+    message: diagnostic.message,
+    source: diagnostic.source,
+    code: diagnostic.code
+  }))
+}
+
+export function publishSourceEditorLanguageServiceDiagnostics({
+  state,
+  uri,
+  diagnostics
+}: {
+  state: SourceEditorLanguageServiceState
+  uri: string
+  diagnostics: SourceEditorLanguageServiceDiagnostic[]
+}): SourceEditorLanguageServiceState {
+  const diagnosticsByUri = {
+    ...(state.diagnostics ?? {}),
+    [uri]: diagnostics
+  }
+
+  return {
+    ...state,
+    diagnostics: diagnosticsByUri
   }
 }
 
@@ -204,9 +286,10 @@ export function closeSourceEditorLanguageServiceDocument({
   }
 
   const { [document.uri]: _closedDocument, ...openDocuments } = state.openDocuments
+  const diagnostics = removeDiagnosticsForUri(state.diagnostics, document.uri)
 
   return {
-    state: { openDocuments },
+    state: diagnostics ? { openDocuments, diagnostics } : { openDocuments },
     notifications: [
       {
         method: 'textDocument/didClose',
@@ -217,6 +300,35 @@ export function closeSourceEditorLanguageServiceDocument({
         }
       }
     ]
+  }
+}
+
+function removeDiagnosticsForUri(
+  diagnostics: SourceEditorLanguageServiceState['diagnostics'],
+  uri: string
+): SourceEditorLanguageServiceState['diagnostics'] {
+  if (!diagnostics?.[uri]) {
+    return diagnostics
+  }
+
+  const { [uri]: _closedDiagnostics, ...remainingDiagnostics } = diagnostics
+  return Object.keys(remainingDiagnostics).length > 0 ? remainingDiagnostics : undefined
+}
+
+function createDiagnosticMarkerSeverity(
+  severity: SourceEditorLanguageServiceDiagnostic['severity']
+): SourceEditorDiagnosticMarker['severity'] {
+  switch (severity) {
+    case 1:
+      return 'error'
+    case 2:
+      return 'warning'
+    case 3:
+      return 'information'
+    case 4:
+      return 'hint'
+    default:
+      return 'information'
   }
 }
 

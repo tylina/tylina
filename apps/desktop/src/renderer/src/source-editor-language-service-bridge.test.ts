@@ -5,8 +5,12 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createSourceEditorDocument } from './source-editor-model'
 import {
   closeSourceEditorLanguageServiceDocument,
+  createSourceEditorDiagnosticMarkers,
   createSourceEditorLanguageServiceWorkspace,
+  createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentChange,
+  publishSourceEditorLanguageServiceDiagnostics,
+  type SourceEditorLanguageServiceDiagnostic,
   syncSourceEditorLanguageServiceDocument,
   type SourceEditorLanguageServiceState
 } from './source-editor-language-service-bridge'
@@ -206,5 +210,117 @@ describe('source editor language service bridge', () => {
         }
       }).notifications
     ).toEqual([])
+  })
+
+  test('creates textDocument position params for completion and hover requests', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': 'A中😀B\n#let value = 1\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+
+    expect(
+      createSourceEditorTextDocumentPositionParams({
+        document,
+        offset: 'A中😀'.length
+      })
+    ).toEqual({
+      textDocument: {
+        uri: 'untitled:///main.typ'
+      },
+      position: {
+        line: 0,
+        character: 4
+      }
+    })
+  })
+
+  test('maps published LSP diagnostics back to source selections and clears them on close', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': 'A中😀B\n#let value = 1\n',
+        '/untitled/dep.typ': '#let dep = 1\n'
+      }
+    })
+    const mainDocument = createSourceEditorDocument({
+      workspace,
+      filePath: workspace.mainFilePath
+    })
+    const depDocument = createSourceEditorDocument({
+      workspace,
+      filePath: '/untitled/dep.typ'
+    })
+    let state: SourceEditorLanguageServiceState = { openDocuments: {} }
+    state = syncSourceEditorLanguageServiceDocument({
+      state,
+      document: mainDocument
+    }).state
+    state = syncSourceEditorLanguageServiceDocument({
+      state,
+      document: depDocument
+    }).state
+
+    const diagnostics: SourceEditorLanguageServiceDiagnostic[] = [
+      {
+        range: {
+          start: { line: 0, character: 1 },
+          end: { line: 0, character: 4 }
+        },
+        severity: 1,
+        message: 'CJK emoji diagnostic',
+        source: 'tinymist'
+      },
+      {
+        range: {
+          start: { line: 1, character: 5 },
+          end: { line: 1, character: 10 }
+        },
+        severity: 2,
+        message: 'warning diagnostic'
+      }
+    ]
+
+    state = publishSourceEditorLanguageServiceDiagnostics({
+      state,
+      uri: mainDocument.uri,
+      diagnostics
+    })
+
+    expect(createSourceEditorDiagnosticMarkers({ document: mainDocument, diagnostics })).toEqual([
+      {
+        uri: 'untitled:///main.typ',
+        sourceSelection: {
+          start: 'A'.length,
+          end: 'A中😀'.length
+        },
+        severity: 'error',
+        message: 'CJK emoji diagnostic',
+        source: 'tinymist'
+      },
+      {
+        uri: 'untitled:///main.typ',
+        sourceSelection: {
+          start: mainDocument.text.indexOf('value'),
+          end: mainDocument.text.indexOf('value') + 'value'.length
+        },
+        severity: 'warning',
+        message: 'warning diagnostic'
+      }
+    ])
+    expect(state.diagnostics?.[mainDocument.uri]).toEqual(diagnostics)
+
+    const closed = closeSourceEditorLanguageServiceDocument({ state, document: mainDocument })
+
+    expect(closed.state.openDocuments[depDocument.uri]).toEqual({
+      version: depDocument.version,
+      text: depDocument.text
+    })
+    expect(closed.state.openDocuments[mainDocument.uri]).toBeUndefined()
+    expect(closed.state.diagnostics?.[mainDocument.uri]).toBeUndefined()
   })
 })
