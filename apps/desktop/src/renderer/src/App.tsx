@@ -126,6 +126,8 @@ export function App(): JSX.Element {
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
+  const editorStateRef = useRef(editorState)
+  editorStateRef.current = editorState
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
@@ -685,6 +687,7 @@ export function App(): JSX.Element {
     if (isDocumentArrowKey(event.key)) {
       event.preventDefault()
       const direction = createDocumentArrowDirection(event.key)
+      const currentEditorState = editorStateRef.current
       if (event.shiftKey) {
         setEditorState((currentState) =>
           applyDocumentSelectionMove(currentState, direction)
@@ -692,8 +695,8 @@ export function App(): JSX.Element {
         return
       }
 
-      if (shouldProbeDocumentArrowStructureBoundary(editorState, direction)) {
-        handleDocumentArrowStructureBoundary(direction)
+      if (shouldProbeDocumentArrowStructureBoundary(currentEditorState, direction)) {
+        handleDocumentArrowStructureBoundary(direction, currentEditorState)
         return
       }
 
@@ -850,15 +853,18 @@ export function App(): JSX.Element {
       })
   }
 
-  function handleDocumentArrowStructureBoundary(direction: DocumentArrowDirection): void {
-    if (!documentIntelligence || !editorState.selectedSourceRange) {
+  function handleDocumentArrowStructureBoundary(
+    direction: DocumentArrowDirection,
+    sourceState = editorStateRef.current
+  ): void {
+    if (!documentIntelligence || !sourceState.selectedSourceRange) {
       setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
       return
     }
 
-    const workspace = createEditorCompileWorkspace(editorState)
-    const selectedRange = editorState.selectedSourceRange
-    const source = editorState.source
+    const workspace = createEditorCompileWorkspace(sourceState)
+    const selectedRange = sourceState.selectedSourceRange
+    const source = sourceState.source
     const probeOffset = createDocumentArrowStructureBoundaryProbeOffset(
       source,
       selectedRange,
@@ -1884,7 +1890,6 @@ function PreviewPane({
         const inputBridge = inputBridgeRef.current
         if (inputBridge) {
           inputBridge.focus({ preventScroll: true })
-          event.preventDefault()
         } else {
           event.currentTarget.focus({ preventScroll: true })
         }

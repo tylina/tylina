@@ -15,6 +15,7 @@
 - `local/github/compiled-typst/generated`: 更小、更清楚的 generated fixture 候选入口，已按 native、cetz、fletcher、touying 等分类。
 - `local/github`: 大型原始语料，只在 `compiled` 不够时再查。
 - `local/typesetter`: local-first 写作产品和 click-to-jump 参考。
+- `local/monaco-editor`: Source/Split 左侧源码编辑器候选和 Monaco LSP bridge 参考。
 - `local/tyraria`: 纯 Web Typst IDE 可行性参考，不作为 MVP 主线。
 - `local/TyX`、`local/mathlive`、`local/lexical`、`local/tex2typst`: 局部编辑、数学输入、selection/history、LaTeX 粘贴参考。
 - `local/editor/wangEditor`、`local/editor/prosemirror-view`、`local/editor/tiptap`、`local/editor/slate`、`local/editor/quill`: 富文本编辑器的 IME、composition、selection、transaction 和插件/扩展架构参考；只学事件流和工程边界，不让它们接管 Typst canonical model。
@@ -234,15 +235,34 @@ Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled 
 可参考:
 
 - 写作产品的 local-first 取向。
+- Source editor 使用 `sourceview5`，不是 Monaco；可参考的是完整源码编辑器职责，而不是 UI 技术栈。
+- 它把 completion、hover、diagnostic hover、diagnostic underline、formatting、search、comment/format shortcuts 和 UTF-8 byte offset 转换都放进 source editor/Typst system 边界。
 - click-to-jump 对 `typst_ide::jump_from_click` 的使用。
 - 编译失败时拒绝把旧 preview 映射到当前坏源码。
 - 清爽 UI 下如何处理预览和错误。
-- 已核对的关键文件: `src/typst_system/ide.rs` 和 `src/preview/compilation.rs`。它的 preview jump 明确检查最后一次编译是否成功，失败时返回 `JumpResult::None`，这支持 Tylina 继续坚持 stale render 不映射。
+- 已核对的关键文件: `src/editor/mod.rs`、`src/editor/view.rs`、`src/editor/completion.rs`、`src/editor/hover.rs`、`src/typst_system/ide.rs` 和 `src/preview/compilation.rs`。它的 preview jump 明确检查最后一次编译是否成功，失败时返回 `JumpResult::None`，这支持 Tylina 继续坚持 stale render 不映射。
 
 边界:
 
 - Typesetter 是 GTK/Rust 应用，UI 技术栈不复用。
+- 它直接调用 `typst_ide` / 本地 Typst system，不是 Tinymist LSP-over-editor 架构；Tylina 可以学习职责边界，但 Source/Split 左侧更适合 Web/Electron editor + Tinymist LSP。
 - 它的 diagnostics bottom sheet 不应变成 Tylina 默认常驻 UI。
+
+## Monaco editor
+
+位置: `local/monaco-editor`
+
+可参考:
+
+- Monaco 作为 Electron/Web source editor 的成熟编辑器候选，适合替换当前裸 textarea scaffold。
+- `monaco-lsp-client` 展示了 Monaco model 和 LSP server 的桥接层: text model open/change/close 同步、LSP position/range 与 Monaco position/range 转换，以及 completion、hover、diagnostics、semantic tokens、definition/references、rename、formatting、selection range 等 feature 注册。
+- Source/Split 左侧、source lens、Invisible Parts strip 后续应尽量共享同一套 source editor/LSP bridge，而不是各自实现补全、高亮和 diagnostics。
+
+边界:
+
+- `monaco-lsp-client` README 标明仍是 alpha；不能未经 spike 就直接当作稳定生产依赖。
+- Monaco 只负责源码编辑表面。它不能替代 Document provider/source mapping，也不能把 Source editor 的自由源码编辑规则反向套到右侧 Document target 状态机。
+- Tinymist LSP 接入前，必须先确认 Electron main/renderer 的进程边界、transport、workspace URI/memory files、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和多文件同步策略。
 
 ## Tyraria
 

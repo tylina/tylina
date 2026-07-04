@@ -35,6 +35,7 @@ import {
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
+  createDocumentArrowStructureBoundaryProbeOffset,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
   createPagePointFromClientPoint,
@@ -2188,6 +2189,40 @@ describe('desktop editor state', () => {
     expect(shouldProbeDocumentArrowStructureBoundary(afterExpressionSelection, 'left')).toBe(true)
     expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'right')).toBe(false)
     expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'left')).toBe(false)
+  })
+
+  test('probes horizontal arrow structure boundaries across invisible whitespace', () => {
+    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = expressionStart + '#rect()'.length
+    const englishLineEnd = source.indexOf('\n\n#rect')
+    const chineseStart = source.indexOf('中文')
+    const caretAfterEnglishLine = createSourceRangeForOffsets(state, englishLineEnd)
+    const caretBeforeChineseLine = createSourceRangeForOffsets(state, chineseStart)
+
+    expect(
+      createDocumentArrowStructureBoundaryProbeOffset(
+        source,
+        caretAfterEnglishLine,
+        'right'
+      )
+    ).toBe(expressionStart + '#'.length)
+    expect(
+      createDocumentArrowStructureBoundaryProbeOffset(
+        source,
+        caretBeforeChineseLine,
+        'left'
+      )
+    ).toBe(expressionEnd - ')'.length)
+    expect(shouldProbeDocumentArrowStructureBoundary(
+      applySelectedSourceRange(state, caretAfterEnglishLine),
+      'right'
+    )).toBe(true)
+    expect(shouldProbeDocumentArrowStructureBoundary(
+      applySelectedSourceRange(state, caretBeforeChineseLine),
+      'left'
+    )).toBe(true)
   })
 
   test('probes arrow structure boundaries when up or down targets a structure line', () => {

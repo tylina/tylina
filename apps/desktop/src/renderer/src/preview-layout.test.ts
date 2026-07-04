@@ -403,6 +403,22 @@ describe('Typst preview layout CSS', () => {
     expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
   })
 
+  test('uses the latest editor state for document arrow structure probes', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('const editorStateRef = useRef(editorState)')
+    expect(appSource).toContain('editorStateRef.current = editorState')
+    expect(appSource).toContain(
+      'const currentEditorState = editorStateRef.current'
+    )
+    expect(appSource).toContain(
+      'shouldProbeDocumentArrowStructureBoundary(currentEditorState, direction)'
+    )
+    expect(appSource).toContain(
+      'handleDocumentArrowStructureBoundary(direction, currentEditorState)'
+    )
+  })
+
   test('does not convert missing text caret positions into structure fallback selections', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const mappingStart = appSource.indexOf(
@@ -446,6 +462,21 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('resolveSourceRangeForPagePoint')
     expect(appSource).not.toContain('window.getSelection()')
     expect(appSource).not.toContain('.textContent')
+  })
+
+  test('keeps document surface focus handling from blocking page point mapping', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const surfacePointerStart = appSource.indexOf(
+      'onPointerDown={(event) => {\n        if (isInteractiveDocumentControl(event.target)) {'
+    )
+    const surfacePointerSource = appSource.slice(
+      surfacePointerStart,
+      appSource.indexOf('      tabIndex={previewKind ===', surfacePointerStart)
+    )
+
+    expect(surfacePointerStart).toBeGreaterThan(0)
+    expect(surfacePointerSource).toContain('inputBridge.focus({ preventScroll: true })')
+    expect(surfacePointerSource).not.toContain('event.preventDefault()')
   })
 
   test('routes document copy and cut through selected source ranges', () => {

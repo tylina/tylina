@@ -1877,7 +1877,18 @@ export function createDocumentArrowStructureBoundaryProbeOffset(
   const endOffset = Math.max(currentRange.start.offset, currentRange.end.offset)
 
   if (direction === 'right') {
-    return source[endOffset] === '#' ? endOffset : null
+    if (source[endOffset] === '#') {
+      return createCodeExpressionInteriorProbeOffset(source, endOffset)
+    }
+
+    if (!isSourceWhitespaceCharacter(source[endOffset] ?? null)) {
+      return null
+    }
+
+    const nextOffset = nextNonWhitespaceSourceOffset(source, endOffset)
+    return nextOffset !== null && source[nextOffset] === '#'
+      ? createCodeExpressionInteriorProbeOffset(source, nextOffset)
+      : null
   }
 
   if (direction === 'left') {
@@ -1886,12 +1897,56 @@ export function createDocumentArrowStructureBoundaryProbeOffset(
     }
 
     const previousCharacter = previousSourceCharacter(source, startOffset)?.character ?? null
-    return isDocumentStructureBoundaryCharacter(previousCharacter)
-      ? previousSourceOffset(source, startOffset)
-      : null
+    if (isDocumentStructureBoundaryCharacter(previousCharacter)) {
+      return previousSourceOffset(source, startOffset)
+    }
+
+    if (!isSourceWhitespaceCharacter(previousCharacter)) {
+      return null
+    }
+
+    return previousNonWhitespaceSourceOffset(source, startOffset)
   }
 
   return createDocumentArrowStructureLineProbeOffset(source, startOffset, direction)
+}
+
+function nextNonWhitespaceSourceOffset(source: string, offset: number): number | null {
+  let cursor = offset
+  while (cursor < source.length) {
+    const character = source[cursor] ?? null
+    if (!isSourceWhitespaceCharacter(character)) {
+      return cursor
+    }
+    cursor = nextSourceOffset(source, cursor)
+  }
+
+  return null
+}
+
+function createCodeExpressionInteriorProbeOffset(source: string, hashOffset: number): number {
+  const nextOffset = nextSourceOffset(source, hashOffset)
+  return nextOffset > hashOffset ? nextOffset : hashOffset
+}
+
+function previousNonWhitespaceSourceOffset(source: string, offset: number): number | null {
+  let cursor = previousSourceOffset(source, offset)
+  while (cursor < offset) {
+    const character = source[cursor] ?? null
+    if (!isSourceWhitespaceCharacter(character)) {
+      return isDocumentStructureBoundaryCharacter(character) ? cursor : null
+    }
+    if (cursor === 0) {
+      return null
+    }
+    cursor = previousSourceOffset(source, cursor)
+  }
+
+  return null
+}
+
+function isSourceWhitespaceCharacter(character: string | null): boolean {
+  return character !== null && character.trim().length === 0
 }
 
 function createDocumentArrowStructureLineProbeOffset(

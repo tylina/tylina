@@ -140,6 +140,8 @@ Editing surface 是真正接收源码输入的地方。同一个 active edit ran
 - Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
 
+Document-only 与 Split 右侧 Document preview/input bridge 必须共享同一套 Document surface 行为。普通文本输入、IME/composition、方向键、Shift 选区、Enter/Shift+Enter/Cmd+Enter、Backspace/Delete、paste、marker 自动补空格、placeholder anchor、结构 selection、自动/Enter-to-edit lens、Invisible Parts Mode 和错误恢复都不应因为左侧 Source editor 是否可见而分叉。Split 的唯一区别是左侧 source editor 同时可见、可聚焦、可浅高亮 active edit range，并能和右侧 Document surface 双向同步 selection/caret；它不是另一套 Document 编辑逻辑。
+
 Source-only 和 Split 左侧 source editor 必须保持普通源码编辑器语义。用户在源码里移动 caret、选择文本、输入、删除、paste、使用补全或修改无效中间态时，不触发 Document target 的“遇结构先 selection”规则，也不因为 caret 经过 `#rect(...)`、`#figure(...)`、`$x$`、`*strong*` 就自动打开 lens 或改成 structure selection。Source selection/caret 同步到右侧 Document preview 只是尽力而为的可视反馈和定位: provider 能映射就显示 caret、selection 或 structure overlay；不能映射也不阻止源码编辑，不把 Document 的自动 selection/lens 规则反向强加给 source editor。
 
 因此 lens 不是唯一编辑机制。它只是没有 Source/Split 编辑表面时，对 active edit range 的局部呈现。
@@ -408,6 +410,8 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 ### `*` 加粗和 `_` 斜体输入
 
 Strong/emph 是 Document 写作结构，默认不打开 lens。它们应该像 heading/list 一样成为自然输入体验，而不是让用户管理一套显式模式。
+
+优先级上，它们应在空标题/空列表 placeholder anchor、Document target/方向键和基础 Backspace/Delete 稳定后推进；可以和 lens UI 美化并行，但不能用 lens 或 Source/Split fallback 掩盖普通写作体验缺口。
 
 要求:
 
@@ -683,35 +687,44 @@ LSP 能力原则:
 - Split/Source 中的 diagnostics 可以显示在 source editor 内或轻量 gutter/underline；Document-only 中的错误仍贴近当前 editing surface。
 - 没有错误时，不显示常驻 diagnostics/status，也不让 LSP chrome 抢走 Typora-like 写作感。
 
-实现选择不在本文档写死。Textarea 只能算第一版 scaffold；后续需要评估 CodeMirror、Monaco 或复用 Tinymist/Vistyp 相关 editor integration。选择标准是: 能接 LSP、能处理中文/IME、能做局部 range editor、能和 Document provider 做 offset 同步。
+实现选择默认按 Monaco 路线推进。Textarea 只能算第一版 scaffold，不能长期承载 Source/Split 或 lens 的源码编辑体验；只有 Monaco spike 证明在 Electron、IME、局部 lens editor 或 Tinymist LSP transport 上有明确硬阻碍时，才回头评估其它 code editor。`local/typesetter` 使用 GTK `sourceview5`，不直接复用 UI 技术栈，但它证明 Source editor 应该把 completion、hover、diagnostics、formatting、search、快捷键、UTF-8 byte offset 转换和 Typst system/LSP 查询作为同一编辑表面的职责来设计。`local/monaco-editor/monaco-lsp-client` 展示了 Monaco model 与 LSP open/change/close、range/position 转换和 language feature 注册的参考形态，但它仍是 alpha 参考，接入前必须做最小 spike。
+
+Monaco/Tinymist LSP spike 的最低验收:
+
+- Source/Split 左侧不再依赖裸 textarea 作为产品源码编辑器入口；它有独立 source editor adapter，能设置 file path、source text、selection/caret、decorations 和 diagnostics。
+- Tinymist LSP 或等价 language-service bridge 必须同时支持两条入口: 新建未保存文档的 untitled virtual workspace，以及打开项目目录后的真实 workspace/project model。Untitled 是 Typora-like 产品的必要能力，可以先作为基础入口；但架构不能长期只围绕 `/untitled/main.typ` 假文件工作。接入前或同步推进的基础工作区能力包括: 新建 untitled 文档、打开/创建项目目录、workspace root、可切换 main file、文件树、真实文件 URI、import/include/resource 文件发现、memory files/resources 同步、package cache 路径和 source revision。打开项目后，双击 workspace 内任意 `.typ` 应能把它切换为当前 main file，并让编译、预览、source mapping、Monaco model 和 diagnostics 都跟随切换。
+- Monaco model 的 UTF-16 position/range 与 Tinymist/Typst UTF-8 byte offset 边界有测试覆盖，尤其是中文、emoji、组合字符和跨行 range。
+- Completion、hover、diagnostics 先在 Source/Split 可用；source lens 和 Invisible Parts strip 后续复用同一 bridge，不能各自写正则补全或假 diagnostics。
+- Source editor 获得焦点时遵守普通源码编辑器语义；Document target 的结构 selection、自动 lens 和 placeholder anchor 规则不能反向干扰 Source editor 原生 caret/selection/IME。
 
 ## Invisible Parts Mode
 
 Document mode 默认只在 visible parts 之间导航和编辑。没有 rendered boxes 的 source range 不参与普通 caret 移动，也不在文档流里伪造幽灵光标。
 
-Invisible Parts Mode 用来临时展开这些不可见源码:
+Invisible Parts Mode 用来临时展开这些不可见源码。Option/Alt 显示所有 invisible parts，但显示形态分层: 页面开头、页面之间和文档末尾直接显示轻量 source code strip；页内 invisible source 显示克制的半透明 affordance、chip 或区域，点击后才打开对应 source lens-like editor。
 
-- `#set`、`#show`、`#let`、`#import` 等 document prefix。
-- page 之间或 block 之间的 `#pagebreak(...)`、comments、metadata、控制脚本。
+- Document/page 开头的 prefix code area，用来编辑 `#set`、`#show`、`#let`、`#import` 等前置脚本；即使第一页前没有 invisible prefix，也显示一个空的 prefix source strip，让用户可以随时写入 `set` / `show` / `let` 等前置脚本。
+- 页面之间的 page-between code area，用来编辑夹在两页 visible content 之间的 `#pagebreak(...)`、comments、metadata、控制脚本或其它 source gap。
+- 文档末尾的 suffix/global code area，用来编辑最后一个 visible range 之后的不可见脚本或全局定义。
 - 没有直接 rendered box、但会影响后续内容或被其它 source 引用的定义。
-- 如果第一页前没有 invisible prefix，也显示一个空的 prefix source strip，让用户可以随时写入 `set` / `show` / `let` 等前置脚本。
+- 页内 `#set text(red)`、局部 `#let x = 1`、局部 `#show` 或 comment 如果能归属到某个 visible block/caret 附近，Option/Alt 展开时显示靠近相关内容的半透明 affordance；点击 affordance 后打开 source lens-like editor，不强行搬到页面之间。
 
 Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered source ranges 判断，不能靠 SVG DOM 或视觉文本猜:
 
 1. provider 收集当前文件中所有可见 rendered source ranges，并按 source order 排序。
 2. 两个相邻 visible ranges 之间的 source gap，如果包含没有 rendered boxes 的语法节点，就形成一个 invisible source segment。
-3. gap 在第一个 visible range 前，归属为 document/page prefix；gap 在最后一个 visible range 后，归属为 document suffix；gap 横跨两个不同 page 的 visible ranges，优先放在这两页之间。
-4. gap 位于同一 page 的两个 visible blocks 之间时，放在这两个 blocks 之间的 source strip slot。
-5. `#pagebreak(...)` 这类会影响分页的 invisible segment，应优先放在对应两页之间。
+3. gap 在第一个 visible range 前，归属为 document/page 开头的 prefix code area；gap 在最后一个 visible range 后，归属为 document suffix/global code area；gap 横跨两个不同 page 的 visible ranges，优先放在这两页之间的 page-between code area。
+4. gap 位于同一 page 的两个 visible blocks 之间时，只有能自然显示为 block 间轻量 strip 才使用 strip；否则使用靠近相关 block/caret 的 source lens-like editor，不把页内源码强行放到页面之间。
+5. `#pagebreak(...)` 这类会影响分页的 invisible segment，应优先放在对应两页之间的 page-between code area。
 6. 无法可靠归属到某个 page/block 的全局定义放在 document prefix 或 global scripts 区域，不能误导成只影响局部内容。
 
 显示规则:
 
-- page 之前显示与该 page 之前 source 区间相关的 invisible scripts。
-- page 之间显示夹在两页 visible content 之间的 invisible scripts。
-- 同页 visible blocks 之间可以显示夹在它们 source range 之间的 invisible scripts。
+- page/document 开头显示 prefix source code area，承载该 page 或 document 之前 source 区间相关的 invisible scripts。
+- page 之间显示 page-between source code area，承载夹在两页 visible content 之间的 invisible scripts。
+- 同页 visible blocks 之间如果确实有自然空位，可以显示轻量 block-between strip；否则先用半透明 affordance 靠近相关内容显示，点击后打开页内 source lens-like editor。
 - `#pagebreak(...)` 这类页间 invisible segment 使用 page-between source strip，位置在相关两页之间，视觉上类似 prefix code strip，而不是把它伪装成任意一页里的普通文本。
-- `#set text(red)`、`#let x = 1`、局部 `#show` 或其它页内 invisible segment 如果能归属到某个 visible block/caret 附近，使用轻量 source lens-like editor 出现在不遮挡内容的位置；它复用 lens 的 live compile、局部错误和 finish 规则。
+- `#set text(red)`、`#let x = 1`、局部 `#show` 或其它页内 invisible segment 如果能归属到某个 visible block/caret 附近，Option/Alt 展开时显示不遮挡内容的半透明 affordance、chip 或区域；点击后才打开轻量 source lens-like editor。这个 editor 复用 lens 的 live compile、局部错误和 finish 规则。
 - source 行号必须显示；不连续行号之间用轻微间隔区分。
 - 视觉上是轻量 source strip，不是常驻 IDE 面板。
 
@@ -723,7 +736,7 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 - Option/Alt 快速双击可以作为 Document / Source / Split 模式切换的 power gesture。
 - 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），缩选键盘入口为 Primary+Shift+ArrowDown（macOS 为 `Cmd+Shift+ArrowDown`，其它平台通常为 `Ctrl+Shift+ArrowDown`），不占用 Option/Alt；后续仍要补可发现入口和可配置组合。
 - 必须有可点击 UI 入口；Option/Alt 不能是唯一发现方式。
-- Option/Alt 展开时应一次性显示当前视图相关的 invisible parts，包括 page prefix、page-between strips、同页 block 间 strip、页内 lens-like invisible editors 和 suffix/global scripts；关闭时回到只显示 visible targets 的 Document surface。
+- Option/Alt 展开时应一次性显示当前视图相关的所有 invisible parts: 不属于正文可见内容的 document/page prefix source strip、page-between source strip、document suffix/global scripts 直接显示为 code area；页内局部 invisible source 显示半透明 affordance、chip 或区域，点击后进入对应 source lens-like editor。关闭时回到只显示 visible targets 的 Document surface。
 
 Invisible source strip 也是 editing surface。它应复用 source editor/LSP bridge，支持 completion、hover、diagnostics、selection/caret 同步和 source patch history。聚焦 invisible strip 时，可以轻量高亮它影响或关联的 rendered range；但普通点击 visible text 仍默认编辑 visible text，不默认跳到 invisible rule。
 

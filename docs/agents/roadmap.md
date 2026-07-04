@@ -49,7 +49,20 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 - 对旧 `typst.ts/projects/tylina` 已经验证过的 UX 细节，例如 SVG 贴边显示、页间 `#fafafa` 分隔、错误时保留成功预览，要先复核旧实现再改，不要重新发明一个相反的界面。
 - 对旧代码和旧测试也按同一原则处理: 如果它们保护的是旧设计、scaffold 行为、heuristic fallback 或已被当前文档否定的体验，就删掉或改成新验收；不要为了让旧测试继续通过而保留错误产品方向。
 - 对代码组织也按同一原则处理: App、editor-state、provider adapter、source lens、Document target、keyboard/navigation 和测试不应长期堆在超过上千行的单文件里。后续实现 lens、target-aware 方向键、Backspace/Delete、IME 和 LSP surface 时，优先拆成有清楚职责的模块和测试文件；不要为了快一点继续把状态机、UI、provider 调用和测试 fixture 混在一起。
+- Phase 0 ~ Phase 6 是基础能力轨道，不是瀑布。测试栈、真实编译/渲染、source mapping、Document caret/input、selection、placeholder anchor、source lens 和错误恢复要用最小纵向切片同步推进；后续行为暴露前置问题时，应回头修正前置能力，而不是等某个 phase “全部完成”才开始，也不是无视依赖强行并行。
 - 如果一个方案只是“更容易实现”或“更容易测试”，但会把最终 Typora-like Typst 编辑器带向错误架构，就必须停下来重查 docs 和参考仓库。
+
+## 当前总体优先级
+
+后续执行不要按 Phase 编号机械推进，而要按最能保护 Typora-like Typst 体验的顺序收敛:
+
+1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 不再长期停留在 textarea scaffold；默认按 Monaco + Tinymist LSP / language-service bridge 做 spike，并同步补真实 workspace/untitled/main file/resource/package 模型。
+2. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。
+3. 做实 Document target / caret / selection 状态机。普通可编辑文本显示 caret；非文本可见对象、复杂结构和可扩选块显示 provider-backed selection；方向键、鼠标点击、拖选、Shift 选区、Backspace/Delete 和 Enter 都必须从当前 target 的边界继续，而不是按源码 offset 猜。
+4. 优先解决空结构 placeholder / anchor。`= `、`- `、`+ `、`/ `、空段落、连续 Enter、空 style/raw run 等必须产生真实可编译、可映射的 span/bounds，替代旧 fake caret / heuristic fallback；canonical source 不能被占位符污染。
+5. 收敛 lens 机制和 UI。`$`、`#`、`@`、`<label>` 和复杂 selection 通过克制 source lens 编辑；lens 要 live draft 编译、成功才提交、失败只局部提示、Enter/check 确认、Esc/x 取消，位置不遮挡当前编辑区块。
+6. 建立 Invisible Parts Mode。Option/Alt 是显示所有 invisible parts 的入口，但显示形态要分层: Document/page 开头的 prefix code area、页面之间的 page-between code area 和文档末尾的 suffix/global code area 直接展开为轻量 source strip；页内 invisible source 显示克制的半透明 affordance/区域，点击后打开对应 source lens-like editor。方向键/Backspace/Delete 从 visible target 边界遇到 invisible segment 时，也可以直接打开对应 strip 或 lens；lens/strip 内部方向键先移动源码光标，到边界后继续方向键应按失焦 finish 规则离开并回到 Document target。
+7. 扩展复杂结构和 package 体验。figure/table/raw/code block/theorem/showybox/CeTZ/Fletcher/Touying 等先保证点击、selection、扩选、source lens 和错误恢复一致，再做专用控件。
 
 ## 产品边界
 
@@ -317,7 +330,7 @@ Tylina 后续需要把“当前编辑区块”和“当前编辑表面”拆开:
 - Split 点击同一个结构: Document 侧显示 selection，Source 侧滚到并浅高亮对应 source range；用户点击左侧 Source 后直接在 Source 侧编辑，若焦点仍在右侧 Document surface，裸 Enter 打开 selection lens。
 - Source-only 中移动 source caret 或 selection: Document preview 同步显示 caret/selection。
 
-Source editor 不应长期停留在 textarea。它需要能承接 active edit range、浅高亮 range、稳定处理中文/IME、把 selection/caret 同步回 Document，并复用 Tinymist language service。CodeMirror、Monaco 或其它 editor integration 的取舍后续用真实体验和 LSP 接入成本决定。
+Source editor 不应长期停留在 textarea。它需要能承接 active edit range、浅高亮 range、稳定处理中文/IME、把 selection/caret 同步回 Document，并复用 Tinymist language service。实现选择默认按 Monaco + Tinymist LSP / language-service bridge 推进；只有 Monaco spike 证明在 Electron、IME、局部 lens editor 或 Tinymist LSP transport 上有明确硬阻碍时，才回头评估其它 code editor。
 
 LSP 能力的目标:
 
@@ -330,22 +343,25 @@ LSP 能力的目标:
 
 Document mode 默认只在 visible parts 之间导航和编辑。`#set`、`#show`、`#let`、imports、comments、metadata、pagebreak 和其它没有 rendered boxes 的 source range，不参与普通 caret 移动，也不在页面里伪造光标。
 
-Invisible Parts Mode 是临时展开这些源码的写作工具层:
+Invisible Parts Mode 是临时展开这些源码的写作工具层。它要能显示所有 invisible parts，但不能把不可见源码伪装成正文，也不能把页内局部脚本一次性铺满成笨重编辑框:
 
 - Option/Alt 单击切换显示/隐藏 invisible parts。
 - Option/Alt 快速双击可以作为 Document / Source / Split 切换的 power gesture。
 - 如果快捷键冲突，迁走其它快捷键。Selection ladder 不占用 Option/Alt；当前扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），缩选键盘入口为 Primary+Shift+ArrowDown（macOS 为 `Cmd+Shift+ArrowDown`，其它平台通常为 `Ctrl+Shift+ArrowDown`）；后续仍要补可发现入口和可配置组合。
 - 需要保留可点击 UI 入口，不能只有 Option/Alt。
+- Left/Right/Up/Down 或 Backspace/Delete 从 visible target 边界遇到 invisible segment 时，也应把该 segment 显示为 page-between strip 或页内 source lens-like editor；这不是 fake caret，而是明确的 source-backed editing target。
+- Option/Alt 展开时，document/page prefix strip、page-between strip、document suffix 或 global scripts strip 直接显示为轻量 source code area。
+- Option/Alt 展开时，页内 `#set`、局部 `#let`、comment 等如果能归属到某个 visible block/caret 附近，显示为克制的半透明 affordance、chip 或区域；点击后才打开靠近相关内容的 source lens-like editor，不强行放到两页之间。
 
 Invisible parts 的位置由 provider 根据 source order 和 visible rendered source ranges 计算:
 
-- 第一个 visible range 前的 invisible gap 显示在 document/page prefix；即使为空，也可显示一个可编辑 prefix strip 用来写 `set` / `show` / `let`。
-- 两个 visible ranges 之间的 invisible gap 显示在对应 blocks 或 pages 之间。
-- `#pagebreak(...)` 这类分页相关 invisible segment 优先显示在两页之间。
+- 第一个 visible range 前的 invisible gap 显示在 document/page 开头的 prefix code area；即使为空，也可显示一个可编辑 prefix strip 用来写 `set` / `show` / `let`。
+- 两个 visible ranges 之间的 invisible gap 如果跨 page，显示在页面之间的 page-between code area；如果仍在同一页正文内部，则优先用靠近相关 block 的 source lens-like editor 或同页 block 间轻量 strip。
+- `#pagebreak(...)` 这类分页相关 invisible segment 优先显示在两页之间的 page-between code area。
 - 最后一个 visible range 后的 invisible gap 显示为 suffix。
 - 无法可靠归属的全局定义进入 document prefix 或 global scripts 区域，不能假装只影响局部内容。
 
-Invisible strip 显示 source 行号；行号不连续时用轻微间隔区分。它是 source editor surface 的轻量形态，应复用 LSP/completion/hover/diagnostics 和 source patch history。聚焦 invisible strip 时可以轻量高亮它影响或关联的 rendered range，但普通点击 visible text 仍默认编辑 visible text。
+Invisible strip 显示 source 行号；行号不连续时用轻微间隔区分。它是 source editor surface 的轻量形态，应复用 LSP/completion/hover/diagnostics 和 source patch history。聚焦 invisible strip 时可以轻量高亮它影响或关联的 rendered range，但普通点击 visible text 仍默认编辑 visible text。页内 invisible affordance 只负责暴露“这里有不可见源码”和打开 lens，不直接承载长源码编辑。Invisible strip / 页内 source lens-like editor 内部的方向键先移动源码 caret/selection；如果 caret/selection 已在边界并继续向外移动，就按 lens 失焦 finish 规则离开: 最新 draft 编译成功则确认并进入相邻 Document target，失败则取消并恢复打开前的 Document 状态，pending 时不能用旧成功结果误提交。
 
 ## Selection ladder
 
@@ -450,7 +466,7 @@ Electron Web UI
 
 - sidecar 直接依赖 Tinymist crates，还是先调用 Tinymist binary/LSP。
 - SVG 由 sidecar 产出，还是前端继续用 typst.ts renderer。
-- source editor 用 textarea、CodeMirror 还是 Monaco。
+- Monaco source editor 与 Tinymist LSP / language-service bridge 的具体 transport、model 生命周期和 workspace URI 细节。
 - WASM provider 是否值得重新评估。
 
 当前最重要的技术边界:
@@ -884,13 +900,16 @@ Touying 工作流的目标:
 - 从 Document mode 进入 Source/Split 时定位当前 source range。
 - 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source textarea 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
 - 从 Source/Split 返回 Document mode 时保持上下文。
-- 评估接入 Tinymist LSP 或 Tinymist-style provider，先提供 completion、hover、diagnostics，再扩展 document symbols、goto/refs 和 source/doc 双向定位。
+- 尽早把左侧 Source editor 从 textarea scaffold 推进到真实 code editor surface。Electron/Web 方向优先评估 Monaco；`local/typesetter` 证明源码编辑器应承接 completion、hover、diagnostics、formatting、search、快捷键和 offset 转换职责，但它的 GTK/sourceview UI 技术栈不复用。
+- 评估接入 Tinymist LSP 或 Tinymist-style provider，先提供 completion、hover、diagnostics，再扩展 semantic tokens、document symbols、goto/refs、rename、formatting、selection range 和 source/doc 双向定位。
+- Source/Split 左侧、source lens、Invisible Parts strip 后续复用同一 source editor/LSP bridge；不能让每个 overlay 各写一套正则补全、高亮和错误展示。
 
 验收:
 
 - Document/Source/Split 自然切换。
 - Source/Split 可以处理长块、复杂宏和编译错误。
 - Source/Split 有最小 completion、hover、diagnostics；lens 后续复用同一 source editor/LSP bridge。
+- Monaco/Tinymist LSP spike 至少证明 main file 和 imported file 的 model URI、open/change/close、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和 completion/hover 请求都能稳定工作。
 - 没有错误时不显示常驻 diagnostics/status。
 - 错误定位不会自动抢走用户的编辑上下文。
 
