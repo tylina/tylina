@@ -652,6 +652,15 @@ textarea {
   height: 100%;
 }
 
+.monacoSourceEditor .tylinaActiveSourceRange {
+  border-radius: 2px;
+  background: rgba(37, 99, 235, 0.11);
+}
+
+.monacoSourceEditor .tylinaActiveSourceRangeLine {
+  background: rgba(37, 99, 235, 0.045);
+}
+
 .splitSurface {
   display: grid;
   grid-template-columns: minmax(0, calc(var(--split-source-ratio) * 100%)) 6px minmax(0, 1fr);

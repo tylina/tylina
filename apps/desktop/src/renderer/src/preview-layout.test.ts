@@ -87,6 +87,21 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('createMonacoSelectionFromSourceSelection')
   })
 
+  test('renders inactive Source/Split active ranges as Monaco decorations, not active editor focus', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).toContain('activeRangeDecorationsRef')
+    expect(monacoSourceEditorUiSource).toContain('createDecorationsCollection')
+    expect(monacoSourceEditorUiSource).toContain('applyMonacoActiveSourceRangeDecoration')
+    expect(monacoSourceEditorUiSource).toContain('createMonacoActiveSourceRangeDecorations')
+    expect(monacoSourceEditorUiSource).toContain("inlineClassName: 'tylinaActiveSourceRange'")
+    expect(monacoSourceEditorUiSource).toContain("className: 'tylinaActiveSourceRangeLine'")
+    expect(monacoSourceEditorUiSource).toContain('activeRangeDecorations.clear()')
+    expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRange')
+    expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRangeLine')
+  })
+
   test('routes document undo and redo shortcuts through shared editor history', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

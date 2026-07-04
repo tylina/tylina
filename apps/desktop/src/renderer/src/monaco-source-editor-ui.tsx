@@ -55,6 +55,8 @@ export function MonacoSourceEditor({
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
+  const activeRangeDecorationsRef =
+    useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
   const sourceDocumentRef = useRef(sourceDocument)
   const languageServiceSessionRef = useRef(languageServiceSession)
@@ -97,6 +99,8 @@ export function MonacoSourceEditor({
       wordWrap: 'off'
     })
     editorRef.current = editor
+    const activeRangeDecorations = editor.createDecorationsCollection()
+    activeRangeDecorationsRef.current = activeRangeDecorations
 
     const disposables = [
       editor.onDidFocusEditorText(onActivate),
@@ -122,6 +126,7 @@ export function MonacoSourceEditor({
       model,
       sourceSelection,
       isActive,
+      activeRangeDecorations,
       applyingExternalChangeRef
     })
 
@@ -130,8 +135,12 @@ export function MonacoSourceEditor({
         disposable.dispose()
       }
       monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
+      activeRangeDecorations.clear()
       editor.dispose()
       editorRef.current = null
+      if (activeRangeDecorationsRef.current === activeRangeDecorations) {
+        activeRangeDecorationsRef.current = null
+      }
       if (!existingModel) {
         model.dispose()
       }
@@ -164,6 +173,7 @@ export function MonacoSourceEditor({
       model,
       sourceSelection,
       isActive,
+      activeRangeDecorations: activeRangeDecorationsRef.current,
       applyingExternalChangeRef
     })
   }, [isActive, sourceSelection?.start, sourceSelection?.end])
@@ -299,14 +309,23 @@ function applyMonacoSourceSelection({
   model,
   sourceSelection,
   isActive,
+  activeRangeDecorations,
   applyingExternalChangeRef
 }: {
   editor: monaco.editor.IStandaloneCodeEditor
   model: monaco.editor.ITextModel
   sourceSelection: SourceSelection | null
   isActive: boolean
+  activeRangeDecorations: monaco.editor.IEditorDecorationsCollection | null
   applyingExternalChangeRef: { current: boolean }
 }): void {
+  applyMonacoActiveSourceRangeDecoration({
+    model,
+    sourceSelection,
+    isActive,
+    activeRangeDecorations
+  })
+
   if (!sourceSelection) {
     return
   }
@@ -319,6 +338,50 @@ function applyMonacoSourceSelection({
       editor.focus()
     }
   })
+}
+
+function applyMonacoActiveSourceRangeDecoration({
+  model,
+  sourceSelection,
+  isActive,
+  activeRangeDecorations
+}: {
+  model: monaco.editor.ITextModel
+  sourceSelection: SourceSelection | null
+  isActive: boolean
+  activeRangeDecorations: monaco.editor.IEditorDecorationsCollection | null
+}): void {
+  if (!activeRangeDecorations || !sourceSelection || isActive) {
+    activeRangeDecorations?.clear()
+    return
+  }
+
+  activeRangeDecorations.set(
+    createMonacoActiveSourceRangeDecorations({
+      model,
+      sourceSelection
+    })
+  )
+}
+
+function createMonacoActiveSourceRangeDecorations({
+  model,
+  sourceSelection
+}: {
+  model: monaco.editor.ITextModel
+  sourceSelection: SourceSelection
+}): monaco.editor.IModelDeltaDecoration[] {
+  const range = createMonacoSelectionFromSourceSelection(model, sourceSelection)
+  return [
+    {
+      range,
+      options: {
+        className: 'tylinaActiveSourceRangeLine',
+        inlineClassName: 'tylinaActiveSourceRange',
+        shouldFillLineOnLineBreak: true
+      }
+    }
+  ]
 }
 
 function applyMonacoDiagnosticMarkers({
