@@ -14,6 +14,7 @@ const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url)
 const mainFilePath = '/workspace/main.typ'
 const greenSvgBase64 =
   'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+'
+const encodeResource = (contents: string): string => Buffer.from(contents, 'utf8').toString('base64')
 
 describe('Tinymist sidecar provider', () => {
   test('maps a rendered hit back to the first repeated source word through the real sidecar', async () => {
@@ -231,6 +232,68 @@ describe('Tinymist sidecar provider', () => {
 
       const pages = await client.compileToSvgPages({ workspace: updatedWorkspace })
       expect(pages).toHaveLength(2)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('passes text and CSV data resources through the real sidecar client and updates them', async () => {
+    const textPath = '/workspace/data.txt'
+    const csvPath = '/workspace/items.csv'
+    const source =
+      '#set page(width: 240pt, height: 120pt, margin: 10pt)\n#let note = read("data.txt")\n#let rows = csv("items.csv", row-type: dictionary)\n#note\n#rows.at(0).Name: #rows.at(0).Value\n#if rows.len() > 1 [#pagebreak() #rows.at(1).Name: #rows.at(1).Value]\n'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      },
+      resources: {
+        [textPath]: {
+          path: textPath,
+          kind: 'data',
+          contentsBase64: encodeResource('数据文件 English first.')
+        },
+        [csvPath]: {
+          path: csvPath,
+          kind: 'data',
+          contentsBase64: encodeResource('Name,Value\n中文键,English value\n')
+        }
+      }
+    })
+    const updatedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      },
+      resources: {
+        [textPath]: {
+          path: textPath,
+          kind: 'data',
+          contentsBase64: encodeResource('数据文件 English updated.')
+        },
+        [csvPath]: {
+          path: csvPath,
+          kind: 'data',
+          contentsBase64: encodeResource(
+            'Name,Value\n中文键,English value\n第二键,English updated value\n'
+          )
+        }
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const firstPages = await client.compileToSvgPages({ workspace })
+      expect(firstPages).toHaveLength(1)
+
+      const secondPages = await client.compileToSvgPages({ workspace: updatedWorkspace })
+      expect(secondPages).toHaveLength(2)
     } finally {
       client.dispose()
     }

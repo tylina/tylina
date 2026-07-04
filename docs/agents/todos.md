@@ -76,6 +76,7 @@
 - [x] 接入第一版跨文件 Source/Split fallback 状态模型: 当 selected source range 属于 imported file 时，Source/Split pane 会显示该 file 的源码并定位 selection；在 pane 中编辑 imported file 会生成该 file path 的 source patch，main source 不被改写，undo 可还原 imported file，pane 不会在编辑后跳回 main file。真实窗口多文件入口仍待文件树/打开项目补齐。
 - [x] 接入第一版 workspace SVG image resource 编译链路: `workspace.resources[].contentsBase64` 会通过 TypeScript sidecar client 传给 Rust sidecar，并写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以编译成 SVG page。当前只验证内存 SVG image resource，不代表图片/数据/字体/包缓存完整 UX 完成。
 - [x] 补齐 workspace SVG image resource 的中英混排 source mapping 回归: `#image("asset.svg")` 的 source range 可以生成真实 selection box，点击 image box 会回到完整 image 调用；Rust 和 TypeScript long-lived sidecar client 都覆盖中文前置文本、English 文本和资源 bytes。
+- [x] 接入第一版 workspace data resource 编译链路: `read("data.txt")` 和 `csv("items.csv", row-type: dictionary)` 可以从内存 data resource bytes 参与真实 Typst 编译；long-lived sidecar session 中更新 CSV data resource 会影响下一次编译结果。当前只验证 text/CSV 内存 data resource，不代表完整数据文件 UX 或 JSON/YAML/TOML 全覆盖。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、source lens positioning 和更完整错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -271,7 +272,8 @@
 - [x] 支持第一版内存 SVG image resource 编译: TS client 和 Rust sidecar 会传递 base64 resource bytes，真实 `#image("asset.svg")` 能编译。
 - [x] 支持第一版内存 SVG image resource source mapping 回归: 中英混排文档里的 image source range 能映射到 rendered selection box，image hit 能回到完整 image 调用。
 - [ ] 支持完整图片文件 UX，包括打开项目、资源发现、保存/更新、删除和真实窗口验证。
-- [ ] 支持数据文件。
+- [x] 支持第一版内存 text/CSV data resource 编译和更新: `read("data.txt")`、`csv("items.csv", row-type: dictionary)` 会读取 workspace resource bytes，serve session 更新 CSV 后下一次编译页数会变化。
+- [ ] 支持完整数据文件 UX，包括打开项目、资源发现、保存/更新、删除、JSON/YAML/TOML 等格式和真实窗口验证。
 - [ ] 支持字体策略。
 - [ ] 支持 `@preview` 包缓存。
 - [x] 参考 Tinymist memory files 语义同步多文件草稿的第一步: serve session 把每次请求的 workspace.files 视作完整内存文件集合，并移除缺失文件。

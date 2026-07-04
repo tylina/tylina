@@ -6,6 +6,7 @@ use std::{
     time::Duration,
 };
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -292,6 +293,44 @@ fn sidecar_compiles_workspace_svg_resources_used_by_image() {
 }
 
 #[test]
+fn sidecar_compiles_workspace_data_resources_used_by_read_and_csv() {
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                {
+                    "path": MAIN_FILE,
+                    "contents": "#set page(width: 240pt, height: 120pt, margin: 10pt)\n#let note = read(\"data.txt\")\n#let rows = csv(\"items.csv\", row-type: dictionary)\n#note\n#rows.at(0).Name: #rows.at(0).Value\n#if rows.len() > 1 [#pagebreak() #rows.at(1).Name: #rows.at(1).Value]\n"
+                }
+            ],
+            "resources": [
+                {
+                    "path": "/workspace/data.txt",
+                    "contentsBase64": encode_resource("数据文件 English note.")
+                },
+                {
+                    "path": "/workspace/items.csv",
+                    "contentsBase64": encode_resource("Name,Value\n中文键,English value\n")
+                }
+            ]
+        },
+        "query": {
+            "kind": "compileToSvgPages"
+        }
+    }));
+
+    assert_eq!(
+        rendered["pages"]
+            .as_array()
+            .expect("sidecar should compile data resources into pages")
+            .len(),
+        1,
+        "single-row CSV data resource should compile into one page: {rendered:?}",
+    );
+}
+
+#[test]
 fn sidecar_serve_reuses_session_across_memory_file_updates() {
     let first = serve_request(
         1,
@@ -403,6 +442,55 @@ fn sidecar_serve_updates_included_memory_files() {
     );
 }
 
+#[test]
+fn sidecar_serve_updates_data_resources() {
+    let first = serve_workspace_request_with_resources(
+        1,
+        vec![(
+            MAIN_FILE,
+            "#set page(width: 240pt, height: 120pt, margin: 10pt)\n#let note = read(\"data.txt\")\n#let rows = csv(\"items.csv\", row-type: dictionary)\n#note\n#rows.at(0).Name: #rows.at(0).Value\n#if rows.len() > 1 [#pagebreak() #rows.at(1).Name: #rows.at(1).Value]\n",
+        )],
+        vec![
+            ("/workspace/data.txt", "数据文件 English first."),
+            ("/workspace/items.csv", "Name,Value\n中文键,English value\n"),
+        ],
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let second = serve_workspace_request_with_resources(
+        2,
+        vec![(
+            MAIN_FILE,
+            "#set page(width: 240pt, height: 120pt, margin: 10pt)\n#let note = read(\"data.txt\")\n#let rows = csv(\"items.csv\", row-type: dictionary)\n#note\n#rows.at(0).Name: #rows.at(0).Value\n#if rows.len() > 1 [#pagebreak() #rows.at(1).Name: #rows.at(1).Value]\n",
+        )],
+        vec![
+            ("/workspace/data.txt", "数据文件 English updated."),
+            (
+                "/workspace/items.csv",
+                "Name,Value\n中文键,English value\n第二键,English updated value\n",
+            ),
+        ],
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let responses = run_sidecar_server(vec![first, second]);
+
+    assert_eq!(
+        responses[0]["result"]["pages"]
+            .as_array()
+            .expect("first response should include pages")
+            .len(),
+        1,
+        "first response should compile the first data resources into one page: {responses:?}",
+    );
+    assert_eq!(
+        responses[1]["result"]["pages"]
+            .as_array()
+            .expect("second response should include pages")
+            .len(),
+        2,
+        "second response should compile the updated CSV data resource into two pages: {responses:?}",
+    );
+}
+
 fn assert_caret_height(response: &Value, expected: f64) {
     let height = response["positions"]
         .as_array()
@@ -421,6 +509,15 @@ fn serve_request(id: u64, source: &str, query: Value) -> Value {
 }
 
 fn serve_workspace_request(id: u64, files: Vec<(&str, &str)>, query: Value) -> Value {
+    serve_workspace_request_with_resources(id, files, Vec::new(), query)
+}
+
+fn serve_workspace_request_with_resources(
+    id: u64,
+    files: Vec<(&str, &str)>,
+    resources: Vec<(&str, &str)>,
+    query: Value,
+) -> Value {
     json!({
         "id": id,
         "workspace": {
@@ -429,10 +526,21 @@ fn serve_workspace_request(id: u64, files: Vec<(&str, &str)>, query: Value) -> V
             "files": files
                 .into_iter()
                 .map(|(path, contents)| json!({ "path": path, "contents": contents }))
+                .collect::<Vec<_>>(),
+            "resources": resources
+                .into_iter()
+                .map(|(path, contents)| json!({
+                    "path": path,
+                    "contentsBase64": encode_resource(contents)
+                }))
                 .collect::<Vec<_>>()
         },
         "query": query
     })
+}
+
+fn encode_resource(contents: &str) -> String {
+    STANDARD.encode(contents.as_bytes())
 }
 
 fn run_sidecar_server(requests: Vec<Value>) -> Vec<Value> {
