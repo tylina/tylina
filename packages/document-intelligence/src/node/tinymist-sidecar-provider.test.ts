@@ -597,6 +597,61 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps cached Touying slide content to distinct pages and selection boxes', async () => {
+    const source =
+      '#import "@preview/touying:0.7.3": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: "16-9",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= 中文 Touying English Deck\n== 中文 First English Slide\n中文 Touying English first slide body.\n== Second Slide\nSecond Touying English slide body.\n'
+    const firstBodyStart = source.indexOf('中文 Touying English first')
+    const firstBodyOffset = source.indexOf('English first')
+    const firstBodyEnd = firstBodyStart + '中文 Touying English first slide body.'.length
+    const secondBodyOffset = source.indexOf('English slide body')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThanOrEqual(2)
+
+      const firstPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: firstBodyOffset
+      })
+      const secondPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: secondBodyOffset
+      })
+      expect(firstPositions.length).toBeGreaterThan(0)
+      expect(secondPositions.length).toBeGreaterThan(0)
+      expect(firstPositions[0].pageIndex).toBeLessThan(secondPositions[0].pageIndex)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: firstBodyStart,
+        endOffset: firstBodyEnd
+      })
+      expect(
+        boxes.some(
+          (box) =>
+            box.pageIndex === firstPositions[0].pageIndex && box.width > 0 && box.height > 0
+        )
+      ).toBe(true)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'

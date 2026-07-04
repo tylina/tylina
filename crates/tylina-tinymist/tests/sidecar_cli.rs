@@ -451,6 +451,117 @@ fn sidecar_maps_cached_theorion_body_to_mixed_text_positions_boxes_and_ladder() 
 }
 
 #[test]
+fn sidecar_maps_cached_touying_slide_content_to_distinct_pages_and_boxes() {
+    let source = "#import \"@preview/touying:0.7.3\": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: \"16-9\",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= 中文 Touying English Deck\n== 中文 First English Slide\n中文 Touying English first slide body.\n== Second Slide\nSecond Touying English slide body.\n";
+    let first_body_start = source
+        .find("中文 Touying English first")
+        .expect("fixture has first slide body");
+    let first_body_offset = source
+        .find("English first")
+        .expect("fixture has first slide English text");
+    let first_body_end = first_body_start + "中文 Touying English first slide body.".len();
+    let second_body_offset = source
+        .find("English slide body")
+        .expect("fixture has second slide English text");
+
+    let pages = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "compileToSvgPages"
+        }
+    }));
+    assert!(
+        pages["pages"]
+            .as_array()
+            .is_some_and(|pages| pages.len() >= 2),
+        "cached Touying fixture should render multiple slide pages: {pages:?}",
+    );
+
+    let first_positions = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceOffsetToRenderedPositions",
+            "filePath": MAIN_FILE,
+            "offset": first_body_offset
+        }
+    }));
+    let first_position = first_positions["positions"]
+        .as_array()
+        .and_then(|positions| positions.first())
+        .expect("cached Touying first slide source offset should map to a rendered position");
+
+    let second_positions = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceOffsetToRenderedPositions",
+            "filePath": MAIN_FILE,
+            "offset": second_body_offset
+        }
+    }));
+    let second_position = second_positions["positions"]
+        .as_array()
+        .and_then(|positions| positions.first())
+        .expect("cached Touying second slide source offset should map to a rendered position");
+
+    let first_page = first_position["pageIndex"]
+        .as_u64()
+        .expect("first Touying position should have a page index");
+    let second_page = second_position["pageIndex"]
+        .as_u64()
+        .expect("second Touying position should have a page index");
+    assert!(
+        first_page < second_page,
+        "different Touying slide bodies should map to increasing page indexes: first={first_positions:?}, second={second_positions:?}",
+    );
+
+    let boxes = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceRangeToRenderedSelectionBoxes",
+            "filePath": MAIN_FILE,
+            "startOffset": first_body_start,
+            "endOffset": first_body_end
+        }
+    }));
+    let rendered_boxes = boxes["boxes"]
+        .as_array()
+        .expect("cached Touying first slide source range should map to rendered selection boxes");
+
+    assert!(
+        rendered_boxes.iter().any(|box_| {
+            box_["pageIndex"].as_u64() == Some(first_page)
+                && box_["width"].as_f64().is_some_and(|width| width > 0.0)
+                && box_["height"].as_f64().is_some_and(|height| height > 0.0)
+        }),
+        "cached Touying first slide range should produce visible selection boxes on its page: {boxes:?}",
+    );
+}
+
+#[test]
 fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n";
     let selection_start = source.find("English").expect("fixture has English text");

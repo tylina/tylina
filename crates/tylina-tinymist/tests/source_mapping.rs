@@ -912,6 +912,82 @@ fn compiles_cached_preview_package_theorion_fixture_with_mixed_body() {
 }
 
 #[test]
+fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
+    let source = "#import \"@preview/touying:0.7.3\": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: \"16-9\",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= 中文 Touying English Deck\n== 中文 First English Slide\n中文 Touying English first slide body.\n== Second Slide\nSecond Touying English slide body.\n";
+    let first_body_start = source
+        .find("中文 Touying English first")
+        .expect("fixture has first slide body");
+    let first_body_offset = source
+        .find("English first")
+        .expect("fixture has first slide English text");
+    let first_body_end = first_body_start + "中文 Touying English first slide body.".len();
+    let second_body_offset = source
+        .find("English slide body")
+        .expect("fixture has second slide English text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached Touying preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled Touying package fixture should render SVG pages");
+
+    assert!(
+        pages.len() >= 2,
+        "Touying heading-based fixture should render multiple slide pages"
+    );
+
+    let first_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, first_body_offset)
+        .expect("Touying first slide source offset should map to rendered positions");
+    let second_positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, second_body_offset)
+        .expect("Touying second slide source offset should map to rendered positions");
+
+    assert!(
+        !first_positions.is_empty() && !second_positions.is_empty(),
+        "Touying slide body offsets should map to rendered positions"
+    );
+    assert!(
+        first_positions[0].page_index < second_positions[0].page_index,
+        "different Touying slide bodies should map to increasing page indexes: first={first_positions:?}, second={second_positions:?}",
+    );
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, first_body_start, first_body_end)
+        .expect("Touying first slide source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.page_index == first_positions[0].page_index
+                && box_.width > 0.0
+                && box_.height > 0.0),
+        "Touying first slide range should produce visible selection boxes on its slide page: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, first_body_offset)
+        .expect("Touying first slide source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("Touying output hit should resolve to a source range")
+        .expect("Touying output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        first_body_start <= resolved.start.offset
+            && resolved.start.offset <= first_body_end
+            && first_body_start <= resolved.end.offset
+            && resolved.end.offset <= first_body_end,
+        "Touying output source range should stay inside the mixed first slide body: {resolved:?}",
+    );
+}
+
+#[test]
 fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_workspace() {
     let temp_dir = TempTestDir::new("tylina-memory-workspace");
     let main_file = temp_dir.path().join("main.typ");
