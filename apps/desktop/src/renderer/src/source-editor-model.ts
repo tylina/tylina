@@ -138,7 +138,7 @@ export function lspRangeToSourceSelection(
   return normalizeSelection(text, { start, end })
 }
 
-function createSourceEditorUri({
+export function createSourceEditorUri({
   workspace,
   filePath
 }: {

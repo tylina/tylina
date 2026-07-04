@@ -699,6 +699,8 @@ Monaco/Tinymist LSP spike 的最低验收:
 - Completion、hover、diagnostics 先在 Source/Split 可用；source lens 和 Invisible Parts strip 后续复用同一 bridge，不能各自写正则补全或假 diagnostics。
 - Source editor 获得焦点时遵守普通源码编辑器语义；Document target 的结构 selection、自动 lens 和 placeholder anchor 规则不能反向干扰 Source editor 原生 caret/selection/IME。
 
+当前已有第一版 language-service bridge 纯模型，能从 `WorkspaceState` 生成 untitled/project workspace folder、main file URI、memory files/resources，并能从 `SourceEditorDocument` 生成 LSP `didOpen` / `didChange` / `didClose` 通知。它只定义 Monaco/Tinymist LSP 接线前的模型边界；真实 Tinymist transport、diagnostics、completion、hover、semantic tokens 和 source lens/Invisible strip 复用仍待实现。
+
 ## Invisible Parts Mode
 
 Document mode 默认只在 visible parts 之间导航和编辑。没有 rendered boxes 的 source range 不参与普通 caret 移动，也不在文档流里伪造幽灵光标。
