@@ -293,15 +293,15 @@
 - [x] 从 `local/github/compiled-typst/generated/fletcher` 参考并压缩出 Fletcher fixture: `@preview/fletcher:0.5.8` 的 `diagram/node/edge` 中英混合节点，覆盖 source offset、click reverse 和 selection boxes；selection boxes 需要在精确 glyph range 缺失时沿 selection ladder 回退到可渲染父范围。
 - [x] 记录已加入的 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying fixture 覆盖的真实 UX 场景。
 - [ ] 不整批复制大语料入库。
-- [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 或 source lens UX 完成。
-- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ/cetz-plot/Lilaq/Fletcher/Theorion/Touying 已有后端/sidecar/client source mapping 小样例，但还没有真实 source lens UI。
+- [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 全部 source lens UX 完成。
+- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ 已有真实桌面 source lens UI 验证，cetz-plot/Lilaq/Fletcher/Theorion/Touying 还只有后端/sidecar/client source mapping 小样例。
 
 ## Phase 8: 第三方包通用体验
 
 - [ ] 定义包输出 Level 0-3 的验收标准。
 - [x] CeTZ 小样例能编译。
 - [x] CeTZ 小样例能点击并显示范围。
-- [ ] CeTZ 小样例能打开 source lens 或 Source/Split。
+- [x] CeTZ 小样例能打开 source lens: 真实 Electron/CDP 中点击 `@preview/cetz:0.4.2` canvas/content 输出后先落 provider-backed caret，再用 selection ladder 扩到 `中文 CeTZ English label`，能显示 selection box 并打开 source lens。截图: `/tmp/tylina-cetz-source-lens-ui-zh-en.png`。
 - [x] cetz-plot 小样例能编译、定位 legend label 并显示范围；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 plot 参数或 label。
 - [x] Lilaq 小样例能编译、定位 legend label 并显示范围；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 diagram/plot 参数或 label。
 - [x] Fletcher 小样例能编译。
