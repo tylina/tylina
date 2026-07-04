@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest'
 
 const stylesPath = join(dirname(fileURLToPath(import.meta.url)), 'styles.css')
 const appPath = join(dirname(fileURLToPath(import.meta.url)), 'App.tsx')
+const sourcePaneUiPath = join(dirname(fileURLToPath(import.meta.url)), 'source-pane-ui.tsx')
 const sourceLensUiPath = join(dirname(fileURLToPath(import.meta.url)), 'source-lens-ui.tsx')
 
 describe('Typst preview layout CSS', () => {
@@ -52,14 +53,16 @@ describe('Typst preview layout CSS', () => {
   test('renders provider-backed coarse source ranges as selection boxes, not fake carets', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}`
 
     expect(appSource).toContain('applySelectedRenderedSelectionBoxes')
     expect(appSource).toContain('renderedSelectionBoxesForSourceRange')
     expect(appSource).not.toContain('createRenderedSelectionBoxes({')
     expect(appSource).toContain('sourceSelectionBox')
-    expect(appSource).toContain('onSelectSourceRange')
-    expect(appSource).toContain('onMouseUp')
-    expect(appSource).toContain('onKeyUp')
+    expect(sourceUi).toContain('onSelectSourceRange')
+    expect(sourceUi).toContain('onMouseUp')
+    expect(sourceUi).toContain('onKeyUp')
     expect(appSource).not.toContain('collapseSourceRangeToStart')
     expect(styles).toContain('.sourceSelectionBox')
     expect(styles).toContain('background: rgba(37, 99, 235, 0.18);')
@@ -67,11 +70,11 @@ describe('Typst preview layout CSS', () => {
 
   test('shows a source pane mirror caret for collapsed Document selections in Split mode', () => {
     const styles = readFileSync(stylesPath, 'utf8')
-    const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
 
-    expect(appSource).toContain('sourcePaneMirrorCaret')
-    expect(appSource).toContain('source.slice(0, start)')
-    expect(appSource).toContain('<span className="sourcePaneMirrorCaret"')
+    expect(sourcePaneUiSource).toContain('sourcePaneMirrorCaret')
+    expect(sourcePaneUiSource).toContain('source.slice(0, start)')
+    expect(sourcePaneUiSource).toContain('<span className="sourcePaneMirrorCaret"')
     expect(styles).toContain('.sourcePaneMirrorCaret')
     expect(styles).toContain('animation: sourceCaretBlink 1.05s ease-in-out infinite;')
   })
@@ -123,33 +126,44 @@ describe('Typst preview layout CSS', () => {
   })
 
   test('keeps selected source ranges visible when Source or Split mode opens', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
 
-    expect(appSource).toContain('createSourcePaneSelectionScrollTop')
-    expect(appSource).toContain('textarea.scrollTop = createSourcePaneSelectionScrollTop')
-    expect(appSource).toContain('window.getComputedStyle(textarea)')
+    expect(sourcePaneUiSource).toContain('createSourcePaneSelectionScrollTop')
+    expect(sourcePaneUiSource).toContain('textarea.scrollTop = createSourcePaneSelectionScrollTop')
+    expect(sourcePaneUiSource).toContain('window.getComputedStyle(textarea)')
   })
 
   test('renders inactive Split source selections with a mirror highlight instead of relying on textarea focus', () => {
     const styles = readFileSync(stylesPath, 'utf8')
-    const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
 
-    expect(appSource).toContain('className="sourcePaneShell"')
-    expect(appSource).toContain('data-active={isActive ?')
-    expect(appSource).toContain('className="sourcePaneMirror"')
-    expect(appSource).toContain('renderSourcePaneMirrorContent')
+    expect(sourcePaneUiSource).toContain('className="sourcePaneShell"')
+    expect(sourcePaneUiSource).toContain('data-active={isActive ?')
+    expect(sourcePaneUiSource).toContain('className="sourcePaneMirror"')
+    expect(sourcePaneUiSource).toContain('renderSourcePaneMirrorContent')
     expect(styles).toContain(".sourcePaneShell[data-active='false'] .sourcePane")
     expect(styles).toContain('.sourcePaneMirror mark')
   })
 
-  test('emits Source pane selection changes during pointer and keyboard selection updates', () => {
+  test('keeps SourcePane UI in an adapter file with source document identity attrs', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
 
-    expect(appSource).toContain('emitSourceSelectionAfterNativeUpdate')
-    expect(appSource).toContain('window.requestAnimationFrame')
-    expect(appSource).toContain('onPointerMove')
-    expect(appSource).toContain('event.buttons & 1')
-    expect(appSource).toContain('onKeyDown')
+    expect(appSource).toContain("from './source-pane-ui'")
+    expect(sourcePaneUiSource).toContain('sourceDocument: SourceEditorDocument')
+    expect(sourcePaneUiSource).toContain('data-source-uri={sourceDocument.uri}')
+    expect(sourcePaneUiSource).toContain('data-source-language={sourceDocument.languageId}')
+    expect(sourcePaneUiSource).toContain('data-source-version={sourceDocument.version}')
+  })
+
+  test('emits Source pane selection changes during pointer and keyboard selection updates', () => {
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
+
+    expect(sourcePaneUiSource).toContain('emitSourceSelectionAfterNativeUpdate')
+    expect(sourcePaneUiSource).toContain('window.requestAnimationFrame')
+    expect(sourcePaneUiSource).toContain('onPointerMove')
+    expect(sourcePaneUiSource).toContain('event.buttons & 1')
+    expect(sourcePaneUiSource).toContain('onKeyDown')
   })
 
   test('renders source lens as an overlay backed by a temporary preview draft', () => {

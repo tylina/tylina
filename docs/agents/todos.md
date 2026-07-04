@@ -473,6 +473,7 @@
 - [ ] 编译错误排查路径可用。
 - [ ] 评估接入 Tinymist LSP 或 Tinymist-style provider 的语言功能。
 - [x] 接入第一版 Source editor model 边界: Source pane state 暴露 `SourceEditorDocument`，包含 file path、Typst language id、workspace-backed URI、version 和当前 pane text；新增纯函数覆盖 untitled URI、UTF-16 LSP position/range、中文/emoji offset、lens-local selection 到 workspace source selection 的映射。这只是 Monaco/LSP 接入前置模型，不代表 Monaco UI 或 Tinymist LSP 已完成。
+- [x] 拆出第一版 SourcePane UI adapter: 现有 textarea/mirror caret/selection scroll 行为移到 `source-pane-ui.tsx`，并在 DOM 上暴露 source document URI/language/version，方便后续 Monaco model/LSP 和真实窗口验证接管；这仍是 textarea scaffold，不代表 Monaco source editor 完成。
 - [ ] 做 Monaco source editor spike: 用独立 adapter 替换 Source/Split 左侧 textarea scaffold，并基于真实 workspace root/main file/URI 证明能设置 file path/source text、selection/caret、mirror decoration、active range highlight、diagnostic decoration 和滚动可见性；Source editor 获得焦点时继续保持普通源码编辑器的 IME/caret/selection 行为。
 - [ ] 做 Tinymist LSP bridge spike: 先覆盖真实项目的 main file 与 imported file URI/model 生命周期、open/change/close、memory files/resources、source revision、UTF-16/UTF-8 offset 转换、diagnostics 生命周期、completion 和 hover；再扩展 semantic tokens、definition/references、rename、formatting、selection range 和 code actions。
 - [ ] 核对 `local/typesetter` 的 source editor 职责边界: completion、hover、diagnostic hover/underline、formatting、search、快捷键、byte offset 转换和 preview jump/stale render 防护；只学习边界，不复用 GTK/sourceview UI。
