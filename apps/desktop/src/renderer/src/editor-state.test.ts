@@ -55,6 +55,7 @@ import {
   hasTextRenderedPositions,
   pickDocumentArrowStructureBoundaryRange,
   pickDocumentBackspaceStructureBoundaryRange,
+  pickDocumentDeleteStructureBoundaryRange,
   pickDocumentStructureFallbackRange,
   createTestModeSnapshot,
   emitRenderedEvent,
@@ -65,6 +66,7 @@ import {
   applySelectionLadderShrink,
   setEditorMode,
   shouldProbeDocumentArrowStructureBoundary,
+  shouldProbeDocumentDeleteStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   updateEditorSource,
@@ -1919,6 +1921,100 @@ describe('desktop editor state', () => {
     ).toBeNull()
   })
 
+  test('picks the outer code expression when delete enters a structure boundary', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = source.indexOf('\nAfter.')
+    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
+    const hashRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#'.length
+    )
+    const functionPrefixRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#rect'.length
+    )
+    const callRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('rect'),
+      expressionEnd
+    )
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentDeleteStructureBoundaryRange(caretBeforeExpression, [
+        hashRange,
+        functionPrefixRange,
+        callRange,
+        expressionRange
+      ], source)
+    ).toEqual(expressionRange)
+  })
+
+  test('picks the outer code expression when delete reaches the structure body end', () => {
+    const source = '#rect[ABC]\n'
+    const state = createInitialEditorState(source)
+    const caretAtBodyEnd = createSourceRangeForOffsets(
+      state,
+      source.indexOf('ABC') + 'ABC'.length
+    )
+    const textRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('ABC'),
+      source.indexOf('ABC') + 'ABC'.length
+    )
+    const contentRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('['),
+      source.indexOf(']') + 1
+    )
+    const expressionRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('#rect'),
+      source.indexOf('\n')
+    )
+
+    expect(
+      pickDocumentDeleteStructureBoundaryRange(caretAtBodyEnd, [
+        textRange,
+        contentRange,
+        expressionRange
+      ], source)
+    ).toEqual(expressionRange)
+  })
+
+  test('does not pick a structure delete range in the middle of editable text', () => {
+    const source = '#rect[ABC]\n'
+    const state = createInitialEditorState(source)
+    const caretAfterA = createSourceRangeForOffsets(state, source.indexOf('ABC') + 'A'.length)
+    const expressionRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('#rect'),
+      source.indexOf('\n')
+    )
+
+    expect(
+      pickDocumentDeleteStructureBoundaryRange(caretAfterA, [expressionRange], source)
+    ).toBeNull()
+  })
+
+  test('does not pick an earlier code expression parent when deleting into a later structure', () => {
+    const source = '#set page(width: 320pt)\nBefore #rect(width: 28pt, height: 14pt) After.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
+    const previousTopLevelRange = createSourceRangeForOffsets(state, 0, source.length)
+
+    expect(
+      pickDocumentDeleteStructureBoundaryRange(caretBeforeExpression, [
+        previousTopLevelRange
+      ], source)
+    ).toBeNull()
+  })
+
   test('picks the outer code expression when arrow right enters a structure boundary', () => {
     const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
     const state = createInitialEditorState(source)
@@ -1979,6 +2075,20 @@ describe('desktop editor state', () => {
     ).toEqual(expressionRange)
   })
 
+  test('does not pick an earlier code expression parent when arrow right enters a later structure', () => {
+    const source = '#set page(width: 320pt)\nBefore #rect(width: 28pt, height: 14pt) After.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
+    const previousTopLevelRange = createSourceRangeForOffsets(state, 0, source.length)
+
+    expect(
+      pickDocumentArrowStructureBoundaryRange(caretBeforeExpression, [
+        previousTopLevelRange
+      ], source, 'right')
+    ).toBeNull()
+  })
+
   test('picks the outer code expression when arrow left starts from an adjacent selection', () => {
     const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
     const state = createInitialEditorState(source)
@@ -2028,6 +2138,32 @@ describe('desktop editor state', () => {
     expect(shouldProbeDocumentArrowStructureBoundary(afterExpressionSelection, 'left')).toBe(true)
     expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'right')).toBe(false)
     expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'left')).toBe(false)
+  })
+
+  test('probes delete structure boundaries only before code expression or structure markers', () => {
+    const source = 'Before #rect[ABC] After.\n'
+    const state = createInitialEditorState(source)
+    const beforeExpression = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('#rect'))
+    )
+    const beforeBodyEnd = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf(']'))
+    )
+    const insideText = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('ABC') + 'A'.length)
+    )
+    const afterExpression = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf(' After.'))
+    )
+
+    expect(shouldProbeDocumentDeleteStructureBoundary(beforeExpression)).toBe(true)
+    expect(shouldProbeDocumentDeleteStructureBoundary(beforeBodyEnd)).toBe(true)
+    expect(shouldProbeDocumentDeleteStructureBoundary(insideText)).toBe(false)
+    expect(shouldProbeDocumentDeleteStructureBoundary(afterExpression)).toBe(false)
   })
 
   test('treats provider element positions as non-text document caret targets', () => {

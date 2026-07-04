@@ -71,9 +71,11 @@ import {
   pickDocumentArrowStructureBoundaryRange,
   pickDocumentStructureFallbackRange,
   pickDocumentBackspaceStructureBoundaryRange,
+  pickDocumentDeleteStructureBoundaryRange,
   setEditorMode,
   shouldProbeDocumentArrowStructureBoundary,
   shouldProbeDocumentBackspaceStructureBoundary,
+  shouldProbeDocumentDeleteStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   updateEditorSourceFile,
@@ -693,6 +695,10 @@ export function App(): JSX.Element {
 
     if (event.key === 'Delete') {
       event.preventDefault()
+      if (shouldProbeDocumentDeleteStructureBoundary(editorState)) {
+        handleDocumentDeleteStructureBoundary()
+        return
+      }
       setEditorState((currentState) => applyDocumentDelete(currentState))
       return
     }
@@ -828,6 +834,59 @@ export function App(): JSX.Element {
           currentState.source === source &&
           isSameSourceRange(currentState.selectedSourceRange, selectedRange)
             ? applyDocumentBackspace(currentState)
+            : currentState
+        )
+      })
+  }
+
+  function handleDocumentDeleteStructureBoundary(): void {
+    if (!documentIntelligence || !editorState.selectedSourceRange) {
+      setEditorState((currentState) => applyDocumentDelete(currentState))
+      return
+    }
+
+    const workspace = createEditorCompileWorkspace(editorState)
+    const selectedRange = editorState.selectedSourceRange
+    const source = editorState.source
+    const probeOffset =
+      source[selectedRange.end.offset] === '#'
+        ? Math.min(source.length, selectedRange.end.offset + '#'.length)
+        : selectedRange.end.offset
+
+    void documentIntelligence
+      .selectionLadderForSourceRange({
+        workspace,
+        filePath: selectedRange.filePath,
+        startOffset: probeOffset,
+        endOffset: probeOffset
+      })
+      .then((ranges) => {
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
+            currentState.source !== source ||
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+          ) {
+            return currentState
+          }
+
+          const structureRange = pickDocumentDeleteStructureBoundaryRange(
+            selectedRange,
+            ranges,
+            source
+          )
+
+          return structureRange
+            ? applySelectedSourceRange(currentState, structureRange)
+            : applyDocumentDelete(currentState)
+        })
+      })
+      .catch(() => {
+        setEditorState((currentState) =>
+          currentState.source === source &&
+          isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+            ? applyDocumentDelete(currentState)
             : currentState
         )
       })

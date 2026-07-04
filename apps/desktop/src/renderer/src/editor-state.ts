@@ -1721,6 +1721,15 @@ export function shouldProbeDocumentBackspaceStructureBoundary(state: EditorState
   )
 }
 
+export function shouldProbeDocumentDeleteStructureBoundary(state: EditorState): boolean {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start !== selection.end || selection.end >= state.source.length) {
+    return false
+  }
+
+  return isDocumentDeleteStructureBoundaryCharacter(state.source[selection.end] ?? null)
+}
+
 export function shouldProbeDocumentArrowStructureBoundary(
   state: EditorState,
   direction: DocumentArrowDirection
@@ -1797,6 +1806,31 @@ export function pickDocumentBackspaceStructureBoundaryRange(
   )
 }
 
+export function pickDocumentDeleteStructureBoundaryRange(
+  currentRange: SourceRange,
+  candidateRanges: SourceRange[],
+  source: string
+): SourceRange | null {
+  if (!isCollapsedSourceRange(currentRange)) {
+    return null
+  }
+
+  const currentOffset = currentRange.start.offset
+  if (
+    currentOffset >= source.length ||
+    !isDocumentDeleteStructureBoundaryCharacter(source[currentOffset] ?? null)
+  ) {
+    return null
+  }
+
+  return pickSmallestContainingCodeExpressionRange(
+    currentRange,
+    candidateRanges,
+    source,
+    currentOffset
+  )
+}
+
 function createDocumentArrowStructureBoundaryProbeOffset(
   source: string,
   currentRange: SourceRange,
@@ -1825,6 +1859,11 @@ function pickSmallestContainingCodeExpressionRange(
   source: string,
   probeOffset: number
 ): SourceRange | null {
+  const codeExpressionStartOffset = createNearestCodeExpressionStartOffset(source, probeOffset)
+  if (codeExpressionStartOffset === null) {
+    return null
+  }
+
   const containingCodeExpressionRanges = candidateRanges.filter((range) => {
     if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
       return false
@@ -1833,7 +1872,7 @@ function pickSmallestContainingCodeExpressionRange(
     const start = Math.min(range.start.offset, range.end.offset)
     const end = Math.max(range.start.offset, range.end.offset)
 
-    return start <= probeOffset && probeOffset < end && source[start] === '#'
+    return start === codeExpressionStartOffset && start <= probeOffset && probeOffset < end
   })
   const completeCodeExpressionRanges = containingCodeExpressionRanges.filter((range) => {
     const start = Math.min(range.start.offset, range.end.offset)
@@ -1864,8 +1903,21 @@ function pickSmallestContainingCodeExpressionRange(
   )
 }
 
+function createNearestCodeExpressionStartOffset(
+  source: string,
+  probeOffset: number
+): number | null {
+  const clampedProbeOffset = Math.max(0, Math.min(probeOffset, source.length - 1))
+  const hashOffset = source.lastIndexOf('#', clampedProbeOffset)
+  return hashOffset >= 0 ? hashOffset : null
+}
+
 function isDocumentBackspaceStructureBoundaryCharacter(character: string | null): boolean {
   return isDocumentStructureBoundaryCharacter(character)
+}
+
+function isDocumentDeleteStructureBoundaryCharacter(character: string | null): boolean {
+  return character === '#' || isDocumentStructureBoundaryCharacter(character)
 }
 
 function isDocumentStructureBoundaryCharacter(character: string | null): boolean {
