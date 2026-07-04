@@ -1648,7 +1648,8 @@ export function applySelectedRenderedSelectionBoxes(
 
 export function pickDocumentStructureFallbackRange(
   currentRange: SourceRange,
-  candidateRanges: SourceRange[]
+  candidateRanges: SourceRange[],
+  source: string
 ): SourceRange | null {
   if (!isCollapsedSourceRange(currentRange)) {
     return null
@@ -1660,14 +1661,53 @@ export function pickDocumentStructureFallbackRange(
       return false
     }
 
+    if (isIncompleteCodeModePrefixRange(range, source)) {
+      return false
+    }
+
+    if (isInvisibleWhitespaceRange(range, source)) {
+      return false
+    }
+
     const start = Math.min(range.start.offset, range.end.offset)
     const end = Math.max(range.start.offset, range.end.offset)
-    return start <= currentOffset && currentOffset <= end
+    return start < currentOffset && currentOffset < end
   })
 
   return (
     containingRanges.find((range) => !isSameStartPrefixRange(range, containingRanges)) ?? null
   )
+}
+
+export function shouldRenderDocumentSourceSelectionRange(
+  range: SourceRange,
+  source: string
+): boolean {
+  if (isCollapsedSourceRange(range)) {
+    return false
+  }
+
+  return (
+    !isIncompleteCodeModePrefixRange(range, source) &&
+    !isInvisibleWhitespaceRange(range, source)
+  )
+}
+
+function isIncompleteCodeModePrefixRange(range: SourceRange, source: string): boolean {
+  const start = Math.min(range.start.offset, range.end.offset)
+  const end = Math.max(range.start.offset, range.end.offset)
+  if (source[start] !== '#') {
+    return false
+  }
+
+  const previousEndCharacter = previousSourceCharacter(source, end)?.character ?? null
+  return !isDocumentStructureBoundaryCharacter(previousEndCharacter)
+}
+
+function isInvisibleWhitespaceRange(range: SourceRange, source: string): boolean {
+  const start = Math.min(range.start.offset, range.end.offset)
+  const end = Math.max(range.start.offset, range.end.offset)
+  return start < end && source.slice(start, end).trim().length === 0
 }
 
 export function shouldProbeDocumentBackspaceStructureBoundary(state: EditorState): boolean {

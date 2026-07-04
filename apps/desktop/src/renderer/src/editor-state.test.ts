@@ -66,6 +66,7 @@ import {
   setEditorMode,
   shouldProbeDocumentArrowStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
+  shouldRenderDocumentSourceSelectionRange,
   updateEditorSource,
   updateEditorSourceFile
 } from './editor-state'
@@ -1751,13 +1752,115 @@ describe('desktop editor state', () => {
     )
 
     expect(
-      pickDocumentStructureFallbackRange(caretInsideRect, [
+      pickDocumentStructureFallbackRange(
         caretInsideRect,
-        rectNameRange,
-        rectRange,
-        wholeLineRange
-      ])
+        [caretInsideRect, rectNameRange, rectRange, wholeLineRange],
+        source
+      )
     ).toEqual(rectRange)
+  })
+
+  test('does not use code mode prefixes as structure fallback selections', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const caretAtExpressionStart = createSourceRangeForOffsets(state, expressionStart)
+    const hashRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#'.length
+    )
+    const functionPrefixRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#rect'.length
+    )
+
+    expect(
+      pickDocumentStructureFallbackRange(caretAtExpressionStart, [hashRange], source)
+    ).toBeNull()
+    expect(
+      pickDocumentStructureFallbackRange(
+        caretAtExpressionStart,
+        [hashRange, functionPrefixRange],
+        source
+      )
+    ).toBeNull()
+  })
+
+  test('does not use invisible whitespace ranges as structure fallback selections', () => {
+    const source = 'Before  After.\n'
+    const state = createInitialEditorState(source)
+    const spaceStart = source.indexOf('  ')
+    const caretAtSpace = createSourceRangeForOffsets(state, spaceStart)
+    const spaceRange = createSourceRangeForOffsets(state, spaceStart, spaceStart + ' '.length)
+    const bothSpacesRange = createSourceRangeForOffsets(
+      state,
+      spaceStart,
+      spaceStart + '  '.length
+    )
+
+    expect(pickDocumentStructureFallbackRange(caretAtSpace, [spaceRange], source)).toBeNull()
+    expect(
+      pickDocumentStructureFallbackRange(caretAtSpace, [spaceRange, bothSpacesRange], source)
+    ).toBeNull()
+  })
+
+  test('does not use structure fallback at exact code expression boundaries', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = source.indexOf(' After.')
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentStructureFallbackRange(
+        createSourceRangeForOffsets(state, expressionStart),
+        [expressionRange],
+        source
+      )
+    ).toBeNull()
+    expect(
+      pickDocumentStructureFallbackRange(
+        createSourceRangeForOffsets(state, expressionEnd),
+        [expressionRange],
+        source
+      )
+    ).toBeNull()
+  })
+
+  test('does not render invisible or incomplete source selections as document selections', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt)  After.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = source.indexOf('  After.')
+    const spaceStart = source.indexOf('  After.')
+    const textStart = source.indexOf('Before')
+
+    expect(
+      shouldRenderDocumentSourceSelectionRange(
+        createSourceRangeForOffsets(state, spaceStart, spaceStart + 1),
+        source
+      )
+    ).toBe(false)
+    expect(
+      shouldRenderDocumentSourceSelectionRange(
+        createSourceRangeForOffsets(state, expressionStart, expressionStart + '#'.length),
+        source
+      )
+    ).toBe(false)
+    expect(
+      shouldRenderDocumentSourceSelectionRange(
+        createSourceRangeForOffsets(state, expressionStart, expressionEnd),
+        source
+      )
+    ).toBe(true)
+    expect(
+      shouldRenderDocumentSourceSelectionRange(
+        createSourceRangeForOffsets(state, textStart, textStart + 'Before'.length),
+        source
+      )
+    ).toBe(true)
   })
 
   test('picks the outer code expression when backspace starts at structure body text', () => {

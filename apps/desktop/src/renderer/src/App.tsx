@@ -75,6 +75,7 @@ import {
   shouldProbeDocumentArrowStructureBoundary,
   shouldProbeDocumentBackspaceStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
+  shouldRenderDocumentSourceSelectionRange,
   updateEditorSourceFile,
   type DocumentArrowDirection,
   type EditorState,
@@ -287,20 +288,27 @@ export function App(): JSX.Element {
     const workspace = createEditorCompileWorkspace(editorState)
     const mappingRequestKey = createEditorCompileRequestKey(editorState)
     const selectedRange = editorState.selectedSourceRange
+    const selectedSource =
+      workspace.files[selectedRange.filePath]?.contents ?? editorState.source
     let cancelled = false
 
     const renderedMappingPromise = shouldResolveSelection
-      ? documentIntelligence
-          .renderedSelectionBoxesForSourceRange({
-            workspace,
-            filePath: selectedRange.filePath,
-            startOffset: selectedRange.start.offset,
-            endOffset: selectedRange.end.offset
-          })
-          .then((boxes) => ({
+      ? shouldRenderDocumentSourceSelectionRange(selectedRange, selectedSource)
+        ? documentIntelligence
+            .renderedSelectionBoxesForSourceRange({
+              workspace,
+              filePath: selectedRange.filePath,
+              startOffset: selectedRange.start.offset,
+              endOffset: selectedRange.end.offset
+            })
+            .then((boxes) => ({
+              kind: 'selection' as const,
+              boxes
+            }))
+        : Promise.resolve({
             kind: 'selection' as const,
-            boxes
-          }))
+            boxes: []
+          })
       : documentIntelligence
           .renderedPositionsForSourceOffset({
             workspace,
@@ -321,7 +329,11 @@ export function App(): JSX.Element {
               startOffset: selectedRange.start.offset,
               endOffset: selectedRange.end.offset
             })
-            const structureRange = pickDocumentStructureFallbackRange(selectedRange, ranges)
+            const structureRange = pickDocumentStructureFallbackRange(
+              selectedRange,
+              ranges,
+              selectedSource
+            )
             if (!structureRange) {
               return {
                 kind: 'caret' as const,
