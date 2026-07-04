@@ -108,8 +108,10 @@
 - [x] 接入 provider position kind: Rust/TS sidecar 的 `renderedPositionsForSourceOffset` 会区分 `text` caret position 和 `element` edge position；renderer 只把 `text` 画成 Document caret，`element` 会走 selection ladder + rendered selection boxes。真实 Electron/CDP 已验证 collapsed source offset 进入 `#rect(...)` 后，Document mode 显示完整 `rect(width: 40pt, height: 20pt)` 的结构 selection，不显示假 caret。截图: `/tmp/tylina-document-rect-structure-selection.png`。
 - [x] 修正 selection ladder 的 code expression caret probe: collapsed caret 在 `#|rect(...)` 这类 code expression 内时，provider 优先从光标后的 leaf 建立 parent chain，能返回 `rect(width: 40pt, height: 20pt)` 调用范围；前端 structure fallback 会跳过同起点的短前缀候选，避免只选中 `rect` 函数名。
 - [x] 接入第一版 Document `$` 自动 inline math source lens trigger: 在 provider-backed text caret 输入 `$` 时打开 lens-local draft `$$`，初始 textarea 选区位于两个 `$` 中间，Document caret 隐藏，preview draft 走真实 Typst 编译；Enter 成功提交为 source patch。真实 Electron/CDP 验证点击真实 glyph bbox 后触发 lens、编译保持 success，并提交到 Source 为 `= T$$ylina`。截图: `/tmp/tylina-inline-math-trigger-lens.png`。
-- [ ] 继续实现 `#` / `@` / 可附着 `<label>` 的自动 trigger lens: 输入这些 marker 时，不先写入主 Document source，也不让主 Document 进入坏编译状态；创建 lens-local draft，主页面保持上一版成功 preview，确认成功才提交 source patch，Escape/取消/失败离开都不污染 source。
+- [x] 接入第一版 Document `#` 自动 code/script source lens trigger: 在 provider-backed text caret 输入 `#` 时打开 lens-local draft `#`，初始 textarea 选区在 `#` 后，Document caret 隐藏；未完成的 code/script draft 编译失败时只在 lens 内显示局部错误、commit disabled、不显示全局错误，Escape 取消后 Source 仍是原始 committed source。截图: `/tmp/tylina-code-trigger-lens-local-error.png`。
+- [ ] 继续实现 `@` / 可附着 `<label>` 的自动 trigger lens: 输入这些 marker 时，不先写入主 Document source，也不让主 Document 进入坏编译状态；创建 lens-local draft，主页面保持上一版成功 preview，确认成功才提交 source patch，Escape/取消/失败离开都不污染 source。
 - [ ] 补齐 `$` 自动 inline math lens 的最终体验: 单行自适应 UI、圆形 check/x icons、Escape 取消截图、blur finish、lens 内 source/rendered caret 双向同步、中文/英文/数学混排和 block math/trailing label。
+- [ ] 补齐 `#` 自动 code/script lens 的最终体验: 单行到多行自适应 UI、Tinymist completion/hover/diagnostics、可输入 function call/变量/`set`/`show`/`let`/`import`，编译成功后 Enter/check 才提交，失败/取消不污染 source。
 - [ ] 重做 Document 方向键、Enter、Backspace/Delete 的 target-aware 行为验收: 普通文本是 caret 和文本编辑；非文本可见对象是 structure selection；Enter 在文本 caret 是换行/续写、在结构 selection 是打开 lens；Backspace/Delete 在文本、文本 selection、结构 selection、空结构上分别执行可见且可编译的删除、合并、退化或 lens/Source fallback，不能删除看不见的 anchor，不能让 caret 消失，也不能只按源码 offset 猜。
 - [x] 第一版拆出 source lens UI: `SourceLensButton` / `SourceLensEditor` 已移到 `source-lens-ui.tsx`，`source-lens.ts` 保留 source lens draft/trigger 状态逻辑，避免继续把 lens UI 追加到 `App.tsx`。
 - [ ] 继续拆分 `apps/desktop/src/renderer/src/App.tsx`: PreviewPane/document overlay、Document input bridge/keyboard routing、SourcePane 仍应分文件；当前 App 仍接近 2000 行，后续 lens UI、DocumentTarget 或 input bridge 大改前不能继续堆条件分支。
@@ -327,7 +329,7 @@
 - [ ] 结构 selection 状态下 Enter 在 Document-only 中打开对应 lens；在 Split/Source 中定位并浅高亮 source editor range，而不是再弹 lens。
 - [ ] 把 source lens 从“选区按钮”扩展为 Document mode 上下文 lens: 自动 trigger lens 和 Enter-to-edit selection lens 共用 draft/commit/cancel/history 语义。
 - [x] 第一版 Document mode 输入 `$` 时自动打开 inline math source lens，draft 初始化为 `$<caret>$`，不把未闭合 `$` 直接写入 committed source；当前仍使用旧 textarea lens UI，不代表最终 lens UI 完成。
-- [ ] Document mode 输入 `#` 时自动打开单行 code/script lens，draft 初始化为 `#<caret>`，可继续输入 function call、变量、`set`、`show`、`let`、`import` 等 source。
+- [x] 第一版 Document mode 输入 `#` 时自动打开 code/script source lens，draft 初始化为 `#<caret>`，不把未完成 code/script 直接写入 committed source；当前只完成 trigger 和局部错误边界，还没有 Tinymist completion/hover/diagnostics 或多行 code/script UX。
 - [ ] Document mode 输入 `@` 时自动打开 reference/citation lens，draft 初始化为 `@<caret>`，复用 Tinymist label/citation completion、hover 和 diagnostics。
 - [ ] 对象或 selection 后输入 `<` 时打开 label chip/lens；普通文本里的裸 `<` 不触发 lens，仍按普通字符输入。
 - [ ] `$` / `#` / `@` 自动 trigger lens 打开时保持触发前最后一次成功 preview；触发字符进入 lens-local draft，不让主 Document preview 进入坏编译状态。Label chip/lens 的 `<...>` draft 同理。

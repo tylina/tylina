@@ -143,11 +143,18 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('commitSourceLensPreviewDraft')
     expect(appSource).toContain('cancelSourceLensPreviewDraft')
     expect(appSource).toContain('createInlineMathTriggerSourceLensDraft')
+    expect(appSource).toContain('createCodeTriggerSourceLensDraft')
     expect(appSource).toContain("from './source-lens-ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
       appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
     )
+    expect(appSource.indexOf("event.key === '#'")).toBeLessThan(
+      appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
+    )
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
+      appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
+    )
+    expect(appSource.indexOf("event.key === '#'")).toBeLessThan(
       appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
     )
     expect(appSource).toContain('initialSelection={sourceLensDraft.initialSelection}')

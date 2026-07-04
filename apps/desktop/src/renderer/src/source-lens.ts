@@ -10,7 +10,7 @@ export interface SourceLensDraft {
   sourceRevision: number
   initialSelection?: SourceLensTextSelection
   commitOnEnter?: boolean
-  triggerKind?: 'inline-math'
+  triggerKind?: 'inline-math' | 'code'
 }
 
 export interface SourceLensTextSelection {
@@ -20,6 +20,33 @@ export interface SourceLensTextSelection {
 
 export function createInlineMathTriggerSourceLensDraft(
   state: EditorState
+): SourceLensDraft | null {
+  return createTextCaretTriggerSourceLensDraft(state, {
+    value: '$$',
+    initialSelection: { start: 1, end: 1 },
+    triggerKind: 'inline-math'
+  })
+}
+
+export function createCodeTriggerSourceLensDraft(state: EditorState): SourceLensDraft | null {
+  return createTextCaretTriggerSourceLensDraft(state, {
+    value: '#',
+    initialSelection: { start: 1, end: 1 },
+    triggerKind: 'code'
+  })
+}
+
+function createTextCaretTriggerSourceLensDraft(
+  state: EditorState,
+  {
+    value,
+    initialSelection,
+    triggerKind
+  }: {
+    value: string
+    initialSelection: SourceLensTextSelection
+    triggerKind: NonNullable<SourceLensDraft['triggerKind']>
+  }
 ): SourceLensDraft | null {
   if (
     state.mode !== 'document' ||
@@ -39,7 +66,7 @@ export function createInlineMathTriggerSourceLensDraft(
 
   return {
     range: state.selectedSourceRange,
-    value: '$$',
+    value,
     originalValue: '',
     anchorBoxes: [
       {
@@ -51,9 +78,9 @@ export function createInlineMathTriggerSourceLensDraft(
       }
     ],
     sourceRevision: state.workspace.sourceRevision,
-    initialSelection: { start: 1, end: 1 },
+    initialSelection,
     commitOnEnter: true,
-    triggerKind: 'inline-math'
+    triggerKind
   }
 }
 

@@ -809,7 +809,7 @@ collapsed Document selection has no rendered caret
 - 空标题、空列表、空行 caret 仍需要 preview anchor 正式机制替换 heuristic fallback。
 - Enter 和连续 Enter 需要 document-level 可见编辑位，不能只检查 source 里有换行。
 - `=`、`-`、`+` 需要结构化输入规则和自动空格。
-- `$` 已有第一版自动 inline math source lens trigger: 在 Document text caret 输入 `$` 会打开 lens-local draft `$$`，不先污染 committed source；但这还不是最终 lens UI，也还没有完成 rendered math caret 双向同步、Escape 全路径截图、中文/数学混排和 block math。`#` / `@` / 可附着 `<label>` 仍需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；其中 `#` 是 code/script，`@` 是 reference/citation。`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
+- `$` 和 `#` 已有第一版自动 source lens trigger: 在 Document text caret 输入 `$` 会打开 lens-local draft `$$`，输入 `#` 会打开 lens-local draft `#`；二者都不先污染 committed source。`#` 初始 draft 可能编译失败，这种错误必须局部显示在 lens 内，不能变成全局错误或提交到 source。但这还不是最终 lens UI，也还没有完成 rendered math/code caret 双向同步、Escape/blur 全路径、中文/数学混排、block math、LSP completion 或长 code/script。`@` / 可附着 `<label>` 仍需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；其中 `@` 是 reference/citation。`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
 - 带 trailing label 的对象 range 需要整体识别，例如 `$ x + y $ <math>` 不能只把 `$ x + y $` 当成完整结构。
 - 首次真实编译/provider ready 前的 loading/progress 已有第一版 first render pending / failed 状态；后续还要细化 provider initializing、资源/字体/包加载和打开项目进度，继续禁止用 scaffold 或假占位文档冒充首屏预览。
 - 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 未完成。
@@ -825,7 +825,7 @@ collapsed Document selection has no rendered caret
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
 - Split selection 已有第一版双向实时同步: 右侧 Document selection 会在左侧 Source editor 失焦时用 mirror highlight 显示，左侧 Source selection 会在拖选过程中实时刷新右侧 Document selection boxes；后续仍要补完整 source editor surface、LSP 高亮、跨页/跨文件、结构对象和拖动自动滚动。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
-- Source lens 已有选区按钮/textarea live draft 和第一版 `$` 自动 inline trigger；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
+- Source lens 已有选区按钮/textarea live draft、第一版 `$` inline trigger 和第一版 `#` code/script trigger；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
 - 第三方包和复杂 lens 体验需要按本文档重新研究。当前 CeTZ/Fletcher/cetz-plot/Lilaq/Theorion/showybox/Touying 的小 fixture 和 source lens 切片只证明部分 mapping/lens 方向成立，不能继承旧 checkbox 视为 Level 3 或完整 UX 完成；后续必须逐类验证普通文本 direct edit、结构 selection、selection ladder、lens/Source fallback、commit/undo 和错误恢复。
 - `set`/`show` rule 还没有清楚的 Document mode 编辑入口和影响范围反馈。
 - Raw/code block surface 还没有设计完成: inline raw 可直接编辑，但块级代码、语言 tag、show-rule/package 装饰、Mermaid/mmdr 图形输出如何定位和编辑仍缺真实 fixture。

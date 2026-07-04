@@ -77,6 +77,7 @@ import {
   type SourceSelection
 } from './editor-state'
 import {
+  createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   type SourceLensDraft
 } from './source-lens'
@@ -621,8 +622,11 @@ export function App(): JSX.Element {
       return
     }
 
-    if (event.key === '$' && !sourceLensDraft) {
-      const triggerDraft = createInlineMathTriggerSourceLensDraft(editorState)
+    if ((event.key === '$' || event.key === '#') && !sourceLensDraft) {
+      const triggerDraft =
+        event.key === '$'
+          ? createInlineMathTriggerSourceLensDraft(editorState)
+          : createCodeTriggerSourceLensDraft(editorState)
       if (triggerDraft) {
         event.preventDefault()
         setSourceLensDraft(triggerDraft)
