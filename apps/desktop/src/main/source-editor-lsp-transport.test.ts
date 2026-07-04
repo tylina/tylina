@@ -168,6 +168,55 @@ describe('source editor LSP transport', () => {
     ])
   })
 
+  test('responds to Tinymist server requests through a registered request handler', async () => {
+    const child = createFakeLspProcess()
+    const transport = createTinymistLspTransport({
+      process: {
+        command: 'tinymist',
+        args: ['lsp']
+      },
+      spawnProcess: () => child.process
+    })
+    const receivedRequests: LspJsonRpcMessage[] = []
+
+    const unsubscribe = transport.onRequest(async (request) => {
+      receivedRequests.push(request)
+      return [{ triggerSuggest: true }]
+    })
+
+    child.stdout.write(
+      encodeLspJsonRpcMessage({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'workspace/configuration',
+        params: {
+          items: [{ section: 'tinymist' }]
+        }
+      })
+    )
+
+    await new Promise((resolve) => setImmediate(resolve))
+    unsubscribe()
+
+    expect(receivedRequests).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'workspace/configuration',
+        params: {
+          items: [{ section: 'tinymist' }]
+        }
+      }
+    ])
+    expect(child.sentMessages()).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 3,
+        result: [{ triggerSuggest: true }]
+      }
+    ])
+  })
+
   test('rejects pending requests when the Tinymist LSP process exits', async () => {
     const child = createFakeLspProcess()
     const transport = createTinymistLspTransport({

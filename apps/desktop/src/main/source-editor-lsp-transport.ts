@@ -47,6 +47,7 @@ export interface TinymistLspTransport {
   notify(method: string, params: unknown): Promise<void>
   request(method: string, params: unknown): Promise<unknown>
   onNotification(handler: (notification: LspJsonRpcMessage) => void): () => void
+  onRequest(handler: (request: LspJsonRpcMessage) => unknown | Promise<unknown>): () => void
   dispose(): void
 }
 
@@ -108,6 +109,9 @@ export function createTinymistLspTransport({
     }
   >()
   const notificationHandlers = new Set<(notification: LspJsonRpcMessage) => void>()
+  const requestHandlers = new Set<
+    (request: LspJsonRpcMessage) => unknown | Promise<unknown>
+  >()
   const child = spawnProcess(process.command, process.args, {
     cwd: process.cwd,
     stdio: ['pipe', 'pipe', 'pipe']
@@ -155,10 +159,48 @@ export function createTinymistLspTransport({
       return
     }
 
+    if (message.id !== undefined && message.method) {
+      void respondToServerRequest(message)
+      return
+    }
+
     if (message.method) {
       for (const handler of notificationHandlers) {
         handler(message)
       }
+    }
+  }
+
+  async function respondToServerRequest(message: LspJsonRpcMessage): Promise<void> {
+    const handler = requestHandlers.values().next().value
+    if (!handler) {
+      await writeMessage({
+        jsonrpc: '2.0',
+        id: message.id,
+        error: {
+          code: -32601,
+          message: `Unhandled Tinymist LSP server request: ${message.method}`
+        }
+      })
+      return
+    }
+
+    try {
+      const result = await handler(message)
+      await writeMessage({
+        jsonrpc: '2.0',
+        id: message.id,
+        result
+      })
+    } catch (error) {
+      await writeMessage({
+        jsonrpc: '2.0',
+        id: message.id,
+        error: {
+          code: -32603,
+          message: error instanceof Error ? error.message : String(error)
+        }
+      })
     }
   }
 
@@ -219,6 +261,13 @@ export function createTinymistLspTransport({
       notificationHandlers.add(handler)
       return () => {
         notificationHandlers.delete(handler)
+      }
+    },
+
+    onRequest(handler) {
+      requestHandlers.add(handler)
+      return () => {
+        requestHandlers.delete(handler)
       }
     },
 

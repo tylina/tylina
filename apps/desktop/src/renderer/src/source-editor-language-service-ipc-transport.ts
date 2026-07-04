@@ -2,6 +2,10 @@ import type {
   SourceEditorLanguageServiceApi,
   SourceEditorLanguageServiceServerNotification
 } from '../../shared/source-editor-language-service'
+import {
+  createTinymistClientConfiguration,
+  type TinymistClientConfiguration
+} from '../../shared/tinymist-client-config'
 import type {
   SourceEditorDiagnosticMarker,
   SourceEditorLanguageServiceDiagnostic,
@@ -24,9 +28,11 @@ export interface SourceEditorLanguageServiceInitializeParams {
       synchronization: Record<string, never>
     }
     workspace: {
+      configuration: true
       workspaceFolders: true
     }
   }
+  initializationOptions: TinymistClientConfiguration
   workspaceFolders: Array<{
     uri: string
     name: string
@@ -80,9 +86,11 @@ export function createSourceEditorLanguageServiceInitializeParams(
         synchronization: {}
       },
       workspace: {
+        configuration: true,
         workspaceFolders: true
       }
     },
+    initializationOptions: createTinymistClientConfiguration(),
     workspaceFolders: workspace.workspaceFolders
   }
 }

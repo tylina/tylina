@@ -16,11 +16,16 @@ describe('source editor language service IPC', () => {
     const transportNotificationHandlers: Array<
       (notification: SourceEditorLanguageServiceServerNotification) => void
     > = []
+    const transportRequestHandlers: Array<(request: unknown) => unknown> = []
     const transport = {
       request: vi.fn(async () => ({ contents: 'hover result' })),
       notify: vi.fn(async () => undefined),
       onNotification: vi.fn((handler) => {
         transportNotificationHandlers.push(handler)
+        return vi.fn()
+      }),
+      onRequest: vi.fn((handler) => {
+        transportRequestHandlers.push(handler)
         return vi.fn()
       }),
       dispose: vi.fn()
@@ -55,6 +60,20 @@ describe('source editor language service IPC', () => {
       method: 'textDocument/publishDiagnostics',
       params: { uri: 'untitled:///main.typ', diagnostics: [] }
     })
+    expect(transportRequestHandlers).toHaveLength(1)
+    expect(
+      transportRequestHandlers[0]({
+        method: 'workspace/configuration',
+        params: {
+          items: [
+            { section: 'tinymist.triggerSuggest' },
+            { section: 'tinymist.supportHtmlInMarkdown' },
+            { section: 'tinymist.delegateFsRequests' },
+            { section: 'unknown.section' }
+          ]
+        }
+      })
+    ).toEqual([true, true, false, null])
 
     unsubscribe()
     service.dispose?.()

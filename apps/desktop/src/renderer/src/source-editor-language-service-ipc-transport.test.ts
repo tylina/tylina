@@ -96,8 +96,19 @@ describe('source editor language service IPC transport', () => {
             synchronization: {}
           },
           workspace: {
+            configuration: true,
             workspaceFolders: true
           }
+        },
+        initializationOptions: {
+          triggerSuggest: true,
+          triggerParameterHints: true,
+          triggerSuggestAndParameterHints: true,
+          supportHtmlInMarkdown: true,
+          supportClientCodelens: true,
+          supportExtendedCodeAction: true,
+          customizedShowDocument: true,
+          delegateFsRequests: false
         },
         workspaceFolders: [
           {

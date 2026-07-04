@@ -4,9 +4,11 @@ import {
   type SourceEditorLanguageServiceRequest,
   type SourceEditorLanguageServiceServerNotification
 } from '../shared/source-editor-language-service'
+import { createTinymistWorkspaceConfigurationResponse } from '../shared/tinymist-client-config'
 import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport,
+  type LspJsonRpcMessage,
   type LspProcessOptions,
   type TinymistLspTransport
 } from './source-editor-lsp-transport'
@@ -41,6 +43,7 @@ export function createSourceEditorLanguageService(
 ): SourceEditorLanguageService {
   let transport: TinymistLspTransport | null = null
   let stopTransportNotifications: (() => void) | null = null
+  let stopTransportRequests: (() => void) | null = null
   const notificationHandlers = new Set<
     (notification: SourceEditorLanguageServiceServerNotification) => void
   >()
@@ -60,6 +63,7 @@ export function createSourceEditorLanguageService(
           })
         }
       })
+      stopTransportRequests = transport.onRequest(handleTinymistServerRequest)
     }
 
     return transport
@@ -81,11 +85,21 @@ export function createSourceEditorLanguageService(
     dispose() {
       stopTransportNotifications?.()
       stopTransportNotifications = null
+      stopTransportRequests?.()
+      stopTransportRequests = null
       transport?.dispose()
       transport = null
       notificationHandlers.clear()
     }
   }
+}
+
+export function handleTinymistServerRequest(request: LspJsonRpcMessage): unknown {
+  if (request.method === 'workspace/configuration') {
+    return createTinymistWorkspaceConfigurationResponse(request.params)
+  }
+
+  return null
 }
 
 export function registerSourceEditorLanguageServiceIpc(
