@@ -127,6 +127,12 @@ export interface SourceEditorTextDocumentReferencesParams {
   }
 }
 
+export interface SourceEditorTextDocumentDocumentSymbolParams {
+  textDocument: {
+    uri: string
+  }
+}
+
 export interface SourceEditorTextDocumentSemanticTokensParams {
   textDocument: {
     uri: string
@@ -257,6 +263,18 @@ export function createSourceEditorTextDocumentReferencesParams({
     ...createSourceEditorTextDocumentPositionParams({ document, offset }),
     context: {
       includeDeclaration
+    }
+  }
+}
+
+export function createSourceEditorTextDocumentDocumentSymbolParams({
+  document
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+}): SourceEditorTextDocumentDocumentSymbolParams {
+  return {
+    textDocument: {
+      uri: document.uri
     }
   }
 }

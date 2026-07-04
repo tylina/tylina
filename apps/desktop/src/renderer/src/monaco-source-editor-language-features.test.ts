@@ -4,6 +4,7 @@ import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
+  createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoReferenceLocations
 } from './monaco-source-editor-language-features'
@@ -298,5 +299,86 @@ describe('Monaco source editor language features', () => {
     expect(createMonacoReferenceLocations({ response: null, createResource: (uri) => uri })).toEqual(
       []
     )
+  })
+
+  test('maps nested LSP document symbols to Monaco document symbols without inventing ranges', () => {
+    expect(
+      createMonacoDocumentSymbols({
+        response: [
+          {
+            name: '中文 Main',
+            detail: 'heading',
+            kind: 5,
+            tags: [1],
+            range: {
+              start: { line: 2, character: 0 },
+              end: { line: 2, character: 20 }
+            },
+            selectionRange: {
+              start: { line: 2, character: 2 },
+              end: { line: 2, character: 9 }
+            },
+            children: [
+              {
+                name: 'alpha',
+                kind: 13,
+                range: {
+                  start: { line: 4, character: 1 },
+                  end: { line: 4, character: 6 }
+                },
+                selectionRange: {
+                  start: { line: 4, character: 1 },
+                  end: { line: 4, character: 6 }
+                }
+              }
+            ]
+          },
+          {
+            name: 123
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        name: '中文 Main',
+        detail: 'heading',
+        kind: 4,
+        tags: [1],
+        range: {
+          startLineNumber: 3,
+          startColumn: 1,
+          endLineNumber: 3,
+          endColumn: 21
+        },
+        selectionRange: {
+          startLineNumber: 3,
+          startColumn: 3,
+          endLineNumber: 3,
+          endColumn: 10
+        },
+        children: [
+          {
+            name: 'alpha',
+            detail: '',
+            kind: 12,
+            tags: [],
+            range: {
+              startLineNumber: 5,
+              startColumn: 2,
+              endLineNumber: 5,
+              endColumn: 7
+            },
+            selectionRange: {
+              startLineNumber: 5,
+              startColumn: 2,
+              endLineNumber: 5,
+              endColumn: 7
+            }
+          }
+        ]
+      }
+    ])
+
+    expect(createMonacoDocumentSymbols({ response: null })).toEqual([])
   })
 })

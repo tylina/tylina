@@ -2,6 +2,7 @@ import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
   createSourceEditorTextDocumentCodeActionParams,
+  createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentReferencesParams,
   createSourceEditorTextDocumentSemanticTokensParams,
@@ -14,6 +15,7 @@ import {
   type SourceEditorLanguageServiceState,
   type SourceEditorTextDocumentCodeActionParams,
   type SourceEditorTextDocumentContentChange,
+  type SourceEditorTextDocumentDocumentSymbolParams,
   type SourceEditorTextDocumentPositionParams,
   type SourceEditorTextDocumentReferencesParams,
   type SourceEditorTextDocumentSemanticTokensParams
@@ -25,6 +27,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/codeAction'
   | 'textDocument/completion'
   | 'textDocument/definition'
+  | 'textDocument/documentSymbol'
   | 'textDocument/hover'
   | 'textDocument/references'
   | 'textDocument/semanticTokens/full'
@@ -38,6 +41,7 @@ export interface SourceEditorLanguageServiceTransport {
     method: SourceEditorLanguageServiceRequestMethod,
     params:
       | SourceEditorTextDocumentCodeActionParams
+      | SourceEditorTextDocumentDocumentSymbolParams
       | SourceEditorTextDocumentPositionParams
       | SourceEditorTextDocumentReferencesParams
       | SourceEditorTextDocumentSemanticTokensParams
@@ -88,6 +92,11 @@ export interface SourceEditorLanguageServiceClient {
     document: SourceEditorDocument
     offset: number
     includeDeclaration?: boolean
+  }): Promise<TResponse>
+  requestDocumentSymbols<TResponse = unknown>({
+    document
+  }: {
+    document: Pick<SourceEditorDocument, 'uri'>
   }): Promise<TResponse>
   requestCodeActions<TResponse = unknown>({
     document,
@@ -200,6 +209,14 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    requestDocumentSymbols({ document }) {
+      return requestSourceEditorLanguageServiceDocumentSymbols({
+        transport,
+        method: 'textDocument/documentSymbol',
+        document
+      })
+    },
+
     requestCodeActions({ document, range, only, triggerKind }) {
       return requestSourceEditorLanguageServiceCodeActions({
         transport,
@@ -281,6 +298,28 @@ async function requestSourceEditorLanguageServiceCodeActions<TResponse>({
       only,
       triggerKind
     })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceDocumentSymbols<TResponse>({
+  transport,
+  method,
+  document
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/documentSymbol'
+  document: Pick<SourceEditorDocument, 'uri'>
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentDocumentSymbolParams({ document })
   )
   return response as TResponse
 }

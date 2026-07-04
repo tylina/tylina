@@ -13,6 +13,7 @@ import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
+  createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoReferenceLocations
 } from './monaco-source-editor-language-features'
@@ -327,6 +328,29 @@ export function MonacoSourceEditor({
             })
           } catch (error) {
             console.error('Source editor references failed', error)
+            return []
+          }
+        }
+      }),
+      monaco.languages.registerDocumentSymbolProvider(sourceDocument.languageId, {
+        displayName: 'Tinymist',
+        async provideDocumentSymbols(model) {
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestDocumentSymbols({
+              document: request.sourceDocument
+            })
+            return createMonacoDocumentSymbols({ response })
+          } catch (error) {
+            console.error('Source editor document symbols failed', error)
             return []
           }
         }

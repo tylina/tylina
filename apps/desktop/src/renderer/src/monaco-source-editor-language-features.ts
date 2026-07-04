@@ -53,6 +53,16 @@ export interface MonacoReferenceLocation<Resource = string> {
   range: MonacoCompletionRange
 }
 
+export interface MonacoDocumentSymbol {
+  name: string
+  detail: string
+  kind: number
+  tags: number[]
+  range: MonacoCompletionRange
+  selectionRange: MonacoCompletionRange
+  children?: MonacoDocumentSymbol[]
+}
+
 export interface MonacoCodeActionList<Resource = string> {
   actions: MonacoCodeAction<Resource>[]
   dispose(): void
@@ -184,6 +194,17 @@ export function createMonacoReferenceLocations<Resource = string>({
   })
 }
 
+export function createMonacoDocumentSymbols({
+  response
+}: {
+  response: unknown
+}): MonacoDocumentSymbol[] {
+  return parseLspDocumentSymbols(response).flatMap((symbol) => {
+    const documentSymbol = createMonacoDocumentSymbol(symbol)
+    return documentSymbol ? [documentSymbol] : []
+  })
+}
+
 export function createMonacoCodeActionList<Resource = string>({
   response,
   createResource
@@ -233,6 +254,10 @@ function parseLspReferenceLocations(response: unknown): Record<string, unknown>[
   return Array.isArray(response) ? response.filter(isRecord) : []
 }
 
+function parseLspDocumentSymbols(response: unknown): Record<string, unknown>[] {
+  return Array.isArray(response) ? response.filter(isRecord) : []
+}
+
 function createMonacoDefinitionLink<Resource>({
   target,
   createResource
@@ -267,6 +292,47 @@ function createMonacoDefinitionLink<Resource>({
         range
       }
     : null
+}
+
+function createMonacoDocumentSymbol(symbol: Record<string, unknown>): MonacoDocumentSymbol | null {
+  if (typeof symbol.name !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(symbol.range)
+  const selectionRange = createMonacoRangeFromLspRange(symbol.selectionRange)
+  if (!range || !selectionRange) {
+    return null
+  }
+
+  const children = Array.isArray(symbol.children)
+    ? symbol.children
+        .filter(isRecord)
+        .flatMap((child) => {
+          const documentSymbol = createMonacoDocumentSymbol(child)
+          return documentSymbol ? [documentSymbol] : []
+        })
+    : []
+
+  return {
+    name: symbol.name,
+    detail: typeof symbol.detail === 'string' ? symbol.detail : '',
+    kind: createMonacoDocumentSymbolKind(symbol.kind),
+    tags: Array.isArray(symbol.tags)
+      ? symbol.tags.filter((tag): tag is number => Number.isInteger(tag))
+      : [],
+    range,
+    selectionRange,
+    ...(children.length > 0 ? { children } : {})
+  }
+}
+
+function createMonacoDocumentSymbolKind(lspKind: unknown): number {
+  if (Number.isInteger(lspKind) && typeof lspKind === 'number' && lspKind >= 1 && lspKind <= 26) {
+    return lspKind - 1
+  }
+
+  return 12
 }
 
 function createMonacoReferenceLocation<Resource>({

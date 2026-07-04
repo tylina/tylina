@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -117,6 +117,22 @@ smoke('real Tinymist LSP smoke', () => {
         expect(extractReferenceUris(references)).toEqual(
           expect.arrayContaining([mainUri, depUri])
         )
+
+        const mainSymbols = await requestWithTimeout(
+          transport.request('textDocument/documentSymbol', {
+            textDocument: { uri: mainUri }
+          }),
+          'textDocument/documentSymbol main'
+        )
+        expect(extractDocumentSymbolNames(mainSymbols)).toContain('中文 Main')
+
+        const depSymbols = await requestWithTimeout(
+          transport.request('textDocument/documentSymbol', {
+            textDocument: { uri: depUri }
+          }),
+          'textDocument/documentSymbol dep'
+        )
+        expect(extractDocumentSymbolNames(depSymbols)).toContain('alpha')
 
         const codeActions = await requestWithTimeout(
           transport.request('textDocument/codeAction', {
@@ -239,6 +255,20 @@ async function initializeSmokeLanguageServer({
           definition: {
             dynamicRegistration: false,
             linkSupport: true
+          },
+          documentSymbol: {
+            dynamicRegistration: false,
+            hierarchicalDocumentSymbolSupport: true,
+            labelSupport: true,
+            symbolKind: {
+              valueSet: [
+                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+                18, 19, 20, 21, 22, 23, 24, 25, 26
+              ]
+            },
+            tagSupport: {
+              valueSet: [1]
+            }
           },
           hover: {},
           publishDiagnostics: {},
@@ -447,6 +477,27 @@ function extractReferenceUris(response: unknown): string[] {
     const uri = (reference as { uri?: unknown }).uri
     return typeof uri === 'string' ? [uri] : []
   })
+}
+
+function extractDocumentSymbolNames(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap(extractDocumentSymbolName)
+}
+
+function extractDocumentSymbolName(symbol: unknown): string[] {
+  if (typeof symbol !== 'object' || symbol === null) {
+    return []
+  }
+
+  const name = (symbol as { name?: unknown }).name
+  const children = (symbol as { children?: unknown }).children
+  return [
+    ...(typeof name === 'string' ? [name] : []),
+    ...(Array.isArray(children) ? children.flatMap(extractDocumentSymbolName) : [])
+  ]
 }
 
 function extractMarkedStringText(value: unknown): string {
