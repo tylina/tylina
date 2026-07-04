@@ -45,6 +45,8 @@
 - [ ] 修复带 trailing label 的块级结构 selection range: `#figure(... ) <fig:rect>`、display math `$ ... $ <math>`、table/figure/raw/code block 等带 label 的可见结构必须把 trailing label 纳入同一个完整 selection unit，不能只选函数调用或主体。
 - [ ] 找时机重构超过千行的核心文件: `App.tsx`、`editor-state.ts`、大测试文件应按 provider adapter、Document target/navigation、input bridge/IME、source editor surface、source lens、renderer overlay 和 fixture/test helpers 拆分；重构时同步删除保护旧设计的测试和不符合文档预期的代码。
 - [ ] 继续推进左侧 Source editor 架构，不要停在“换成 Monaco UI”这一步: Source/Split 左侧已经有第一版 Monaco surface，但 Tinymist LSP / language-service bridge、diagnostics、completion、active range decoration、workspace sidebar 和 lens/Invisible Parts 复用仍未完成；后续仍参考 `local/monaco-editor` 的 model/LSP 同步和 `local/typesetter` 的 source editor 职责边界，Source/Split 左侧、source lens、Invisible Parts strip 后续应共享同一套 source editor/LSP bridge。
+- [x] 接入第一版 Source editor LSP client/transport 边界: Monaco/source document lifecycle 可以通过 bridge 生成 LSP `didOpen` / `didChange` / `didClose` 并转发给可替换 transport；completion/hover 只作为 transport request 发出；publishDiagnostics 只映射到已同步文档的 source markers；没有 request transport 时必须失败，不能返回假 completion/hover。
+- [ ] 接入真实 Tinymist LSP 或 Tinymist-style language-service transport: 启动/连接长期服务，传入真实 workspace/untitled/project/memory files/resources/package cache，上报 diagnostics，并把 completion/hover 接到 Monaco UI；source lens 和 Invisible Parts strip 后续复用同一 client，不各自写正则补全或假 diagnostics。
 - [x] 补测试栈，至少能跑 TypeScript 单元测试。
 - [x] 固定当前 scaffold preview 和后续真实 Typst 预览之间的边界。
 - [x] 建立最小 Document Intelligence Provider contract。
