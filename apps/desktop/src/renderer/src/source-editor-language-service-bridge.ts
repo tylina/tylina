@@ -114,6 +114,19 @@ export interface SourceEditorTextDocumentCodeActionParams {
   }
 }
 
+export interface SourceEditorTextDocumentReferencesParams {
+  textDocument: {
+    uri: string
+  }
+  position: {
+    line: number
+    character: number
+  }
+  context: {
+    includeDeclaration: boolean
+  }
+}
+
 export interface SourceEditorTextDocumentSemanticTokensParams {
   textDocument: {
     uri: string
@@ -227,6 +240,23 @@ export function createSourceEditorTextDocumentCodeActionParams({
       diagnostics,
       ...(only && only.length > 0 ? { only } : {}),
       ...(triggerKind ? { triggerKind } : {})
+    }
+  }
+}
+
+export function createSourceEditorTextDocumentReferencesParams({
+  document,
+  offset,
+  includeDeclaration = false
+}: {
+  document: SourceEditorDocument
+  offset: number
+  includeDeclaration?: boolean
+}): SourceEditorTextDocumentReferencesParams {
+  return {
+    ...createSourceEditorTextDocumentPositionParams({ document, offset }),
+    context: {
+      includeDeclaration
     }
   }
 }

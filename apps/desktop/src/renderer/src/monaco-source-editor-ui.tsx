@@ -13,7 +13,8 @@ import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
-  createMonacoHover
+  createMonacoHover,
+  createMonacoReferenceLocations
 } from './monaco-source-editor-language-features'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
@@ -298,6 +299,34 @@ export function MonacoSourceEditor({
             })
           } catch (error) {
             console.error('Source editor definition failed', error)
+            return []
+          }
+        }
+      }),
+      monaco.languages.registerReferenceProvider(sourceDocument.languageId, {
+        async provideReferences(model, position, context) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestReferences({
+              document: request.sourceDocument,
+              offset: request.offset,
+              includeDeclaration: context.includeDeclaration
+            })
+            return createMonacoReferenceLocations({
+              response,
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source editor references failed', error)
             return []
           }
         }

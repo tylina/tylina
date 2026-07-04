@@ -48,6 +48,11 @@ export interface MonacoDefinitionLink<Resource = string> {
   targetSelectionRange?: MonacoCompletionRange
 }
 
+export interface MonacoReferenceLocation<Resource = string> {
+  uri: Resource
+  range: MonacoCompletionRange
+}
+
 export interface MonacoCodeActionList<Resource = string> {
   actions: MonacoCodeAction<Resource>[]
   dispose(): void
@@ -166,6 +171,19 @@ export function createMonacoDefinitionLinks<Resource = string>({
   })
 }
 
+export function createMonacoReferenceLocations<Resource = string>({
+  response,
+  createResource
+}: {
+  response: unknown
+  createResource: (uri: string) => Resource
+}): MonacoReferenceLocation<Resource>[] {
+  return parseLspReferenceLocations(response).flatMap((location) => {
+    const referenceLocation = createMonacoReferenceLocation({ location, createResource })
+    return referenceLocation ? [referenceLocation] : []
+  })
+}
+
 export function createMonacoCodeActionList<Resource = string>({
   response,
   createResource
@@ -211,6 +229,10 @@ function parseLspDefinitionTargets(response: unknown): Record<string, unknown>[]
   return isRecord(response) ? [response] : []
 }
 
+function parseLspReferenceLocations(response: unknown): Record<string, unknown>[] {
+  return Array.isArray(response) ? response.filter(isRecord) : []
+}
+
 function createMonacoDefinitionLink<Resource>({
   target,
   createResource
@@ -242,6 +264,26 @@ function createMonacoDefinitionLink<Resource>({
   return range
     ? {
         uri: createResource(target.uri),
+        range
+      }
+    : null
+}
+
+function createMonacoReferenceLocation<Resource>({
+  location,
+  createResource
+}: {
+  location: Record<string, unknown>
+  createResource: (uri: string) => Resource
+}): MonacoReferenceLocation<Resource> | null {
+  if (typeof location.uri !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(location.range)
+  return range
+    ? {
+        uri: createResource(location.uri),
         range
       }
     : null

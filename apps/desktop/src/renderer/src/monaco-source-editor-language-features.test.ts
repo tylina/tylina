@@ -4,7 +4,8 @@ import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
-  createMonacoHover
+  createMonacoHover,
+  createMonacoReferenceLocations
 } from './monaco-source-editor-language-features'
 
 describe('Monaco source editor language features', () => {
@@ -245,6 +246,56 @@ describe('Monaco source editor language features', () => {
     ])
 
     expect(createMonacoDefinitionLinks({ response: null, createResource: (uri) => uri })).toEqual(
+      []
+    )
+  })
+
+  test('maps LSP references to Monaco locations without inventing targets', () => {
+    expect(
+      createMonacoReferenceLocations({
+        response: [
+          {
+            uri: 'untitled:///main.typ',
+            range: {
+              start: { line: 4, character: 1 },
+              end: { line: 4, character: 6 }
+            }
+          },
+          {
+            uri: 'untitled:///dep.typ',
+            range: {
+              start: { line: 1, character: 1 },
+              end: { line: 1, character: 6 }
+            }
+          },
+          {
+            uri: 123
+          }
+        ],
+        createResource: (uri) => ({ uri })
+      })
+    ).toEqual([
+      {
+        uri: { uri: 'untitled:///main.typ' },
+        range: {
+          startLineNumber: 5,
+          startColumn: 2,
+          endLineNumber: 5,
+          endColumn: 7
+        }
+      },
+      {
+        uri: { uri: 'untitled:///dep.typ' },
+        range: {
+          startLineNumber: 2,
+          startColumn: 2,
+          endLineNumber: 2,
+          endColumn: 7
+        }
+      }
+    ])
+
+    expect(createMonacoReferenceLocations({ response: null, createResource: (uri) => uri })).toEqual(
       []
     )
   })

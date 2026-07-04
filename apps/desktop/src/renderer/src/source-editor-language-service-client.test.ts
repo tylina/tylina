@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion, hover, definition, code action, and semantic tokens requests to transport without inventing responses', async () => {
+  test('routes completion, hover, definition, references, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -126,6 +126,17 @@ describe('source editor language service client', () => {
             }
           ]
         }
+        if (method === 'textDocument/references') {
+          return [
+            {
+              uri: 'untitled:///main.typ',
+              range: {
+                start: { line: 1, character: 1 },
+                end: { line: 1, character: 5 }
+              }
+            }
+          ]
+        }
         if (method === 'textDocument/semanticTokens/full') {
           return { data: [0, 0, 1, 2, 0] }
         }
@@ -145,6 +156,11 @@ describe('source editor language service client', () => {
     const definition = await client.requestDefinition({
       document,
       offset: document.text.indexOf('rect')
+    })
+    const references = await client.requestReferences({
+      document,
+      offset: document.text.indexOf('rect'),
+      includeDeclaration: true
     })
     client.publishDiagnostics({
       uri: document.uri,
@@ -193,6 +209,15 @@ describe('source editor language service client', () => {
         }
       }
     ])
+    expect(references).toEqual([
+      {
+        uri: 'untitled:///main.typ',
+        range: {
+          start: { line: 1, character: 1 },
+          end: { line: 1, character: 5 }
+        }
+      }
+    ])
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
     expect(requests).toEqual([
@@ -215,6 +240,16 @@ describe('source editor language service client', () => {
         params: {
           textDocument: { uri: 'untitled:///main.typ' },
           position: { line: 1, character: 1 }
+        }
+      },
+      {
+        method: 'textDocument/references',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          position: { line: 1, character: 1 },
+          context: {
+            includeDeclaration: true
+          }
         }
       },
       {
@@ -250,7 +285,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, definition, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, definition, references, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -272,6 +307,9 @@ describe('source editor language service client', () => {
       'does not support request/response'
     )
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(client.requestReferences({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
     await expect(

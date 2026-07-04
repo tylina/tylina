@@ -3,6 +3,7 @@ import {
   createSourceEditorDiagnosticMarkers,
   createSourceEditorTextDocumentCodeActionParams,
   createSourceEditorTextDocumentPositionParams,
+  createSourceEditorTextDocumentReferencesParams,
   createSourceEditorTextDocumentSemanticTokensParams,
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
@@ -14,6 +15,7 @@ import {
   type SourceEditorTextDocumentCodeActionParams,
   type SourceEditorTextDocumentContentChange,
   type SourceEditorTextDocumentPositionParams,
+  type SourceEditorTextDocumentReferencesParams,
   type SourceEditorTextDocumentSemanticTokensParams
 } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
@@ -24,6 +26,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/completion'
   | 'textDocument/definition'
   | 'textDocument/hover'
+  | 'textDocument/references'
   | 'textDocument/semanticTokens/full'
 
 export interface SourceEditorLanguageServiceTransport {
@@ -36,6 +39,7 @@ export interface SourceEditorLanguageServiceTransport {
     params:
       | SourceEditorTextDocumentCodeActionParams
       | SourceEditorTextDocumentPositionParams
+      | SourceEditorTextDocumentReferencesParams
       | SourceEditorTextDocumentSemanticTokensParams
       | unknown
   ): Promise<unknown>
@@ -75,6 +79,15 @@ export interface SourceEditorLanguageServiceClient {
   }: {
     document: SourceEditorDocument
     offset: number
+  }): Promise<TResponse>
+  requestReferences<TResponse = unknown>({
+    document,
+    offset,
+    includeDeclaration
+  }: {
+    document: SourceEditorDocument
+    offset: number
+    includeDeclaration?: boolean
   }): Promise<TResponse>
   requestCodeActions<TResponse = unknown>({
     document,
@@ -177,6 +190,16 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    requestReferences({ document, offset, includeDeclaration }) {
+      return requestSourceEditorLanguageServiceReferences({
+        transport,
+        method: 'textDocument/references',
+        document,
+        offset,
+        includeDeclaration
+      })
+    },
+
     requestCodeActions({ document, range, only, triggerKind }) {
       return requestSourceEditorLanguageServiceCodeActions({
         transport,
@@ -258,6 +281,32 @@ async function requestSourceEditorLanguageServiceCodeActions<TResponse>({
       only,
       triggerKind
     })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceReferences<TResponse>({
+  transport,
+  method,
+  document,
+  offset,
+  includeDeclaration
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/references'
+  document: SourceEditorDocument
+  offset: number
+  includeDeclaration?: boolean
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentReferencesParams({ document, offset, includeDeclaration })
   )
   return response as TResponse
 }

@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -103,6 +103,20 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/definition'
         )
         expect(extractDefinitionUris(definition)).toContain(depUri)
+
+        const references = await requestWithTimeout(
+          transport.request('textDocument/references', {
+            textDocument: { uri: mainUri },
+            position: { line: 4, character: 2 },
+            context: {
+              includeDeclaration: true
+            }
+          }),
+          'textDocument/references'
+        )
+        expect(extractReferenceUris(references)).toEqual(
+          expect.arrayContaining([mainUri, depUri])
+        )
 
         const codeActions = await requestWithTimeout(
           transport.request('textDocument/codeAction', {
@@ -228,6 +242,9 @@ async function initializeSmokeLanguageServer({
           },
           hover: {},
           publishDiagnostics: {},
+          references: {
+            dynamicRegistration: false
+          },
           semanticTokens: {
             dynamicRegistration: false,
             tokenTypes: [
@@ -413,6 +430,21 @@ function extractDefinitionUris(response: unknown): string[] {
     }
 
     const uri = (definition as { uri?: unknown }).uri
+    return typeof uri === 'string' ? [uri] : []
+  })
+}
+
+function extractReferenceUris(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((reference) => {
+    if (typeof reference !== 'object' || reference === null) {
+      return []
+    }
+
+    const uri = (reference as { uri?: unknown }).uri
     return typeof uri === 'string' ? [uri] : []
   })
 }
