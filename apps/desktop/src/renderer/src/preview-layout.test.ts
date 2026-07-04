@@ -232,6 +232,18 @@ describe('Typst preview layout CSS', () => {
     )
   })
 
+  test('restores the source lens anchor selection when cancelling without a preview draft', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('restoreSourceLensAnchorSelection')
+    expect(appSource).toContain(
+      'const restoredRangeState = applySelectedSourceRange(cancelledState, sourceLensDraft.range)'
+    )
+    expect(appSource).toContain(
+      'applySelectedRenderedSelectionBoxes(restoredRangeState, sourceLensDraft.anchorBoxes)'
+    )
+  })
+
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

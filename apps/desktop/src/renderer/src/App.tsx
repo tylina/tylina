@@ -939,7 +939,7 @@ export function App(): JSX.Element {
     }
 
     if (sourceLensDraft.value === sourceLensDraft.originalValue) {
-      setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
+      setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
       setSourceLensDraft(null)
       requestSourceLensFocusReturn()
       return
@@ -962,13 +962,23 @@ export function App(): JSX.Element {
   }
 
   function handleCancelSourceLens(): void {
-    setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
+    setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
     setSourceLensDraft(null)
     requestSourceLensFocusReturn()
   }
 
   function requestSourceLensFocusReturn(): void {
     setSourceLensFocusReturnRequest((request) => request + 1)
+  }
+
+  function restoreSourceLensAnchorSelection(currentState: EditorState): EditorState {
+    const cancelledState = cancelSourceLensPreviewDraft(currentState)
+    if (!sourceLensDraft || sourceLensDraft.triggerKind) {
+      return cancelledState
+    }
+
+    const restoredRangeState = applySelectedSourceRange(cancelledState, sourceLensDraft.range)
+    return applySelectedRenderedSelectionBoxes(restoredRangeState, sourceLensDraft.anchorBoxes)
   }
 
   function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
