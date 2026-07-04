@@ -1491,6 +1491,61 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('source lens preview and commit edit a Theorion theorem body with mixed Chinese and English text', () => {
+    const source = `#import "@preview/theorion:0.4.0": *
+#show: show-theorion
+#set page(width: 280pt, height: 180pt, margin: 16pt)
+#theorem(title: "中文 English theorem title")[
+  中文 theorem body with English text.
+]
+After theorem.
+`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 280, height: 180 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 theorem body with English text.</text></svg>'
+      }
+    ])
+    const bodyStart = source.indexOf('中文 theorem body')
+    const bodyEnd = bodyStart + '中文 theorem body with English text.'.length
+    const range = createSourceRangeForOffsets(rendered, bodyStart, bodyEnd)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 20, y: 68, width: 218, height: 18 }
+    ])
+
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: '中文 theorem body with Edited English text.'
+    })
+    const previewed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 280, height: 180 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 theorem body with Edited English text.</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(previewed)
+
+    expect(draft.source).toContain('中文 theorem body with Edited English text.')
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(previewed.history.undoStack).toHaveLength(0)
+    expect(committed.source).toContain('中文 theorem body with Edited English text.')
+    expect(committed.source).not.toContain('中文 theorem body with English text.')
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      committed.source
+    )
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: committed.source
+      }
+    })
+  })
+
   test('source lens cancel restores original Chinese and English preview after a failed draft', () => {
     const source = '中文段落 English mixed words.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

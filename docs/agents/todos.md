@@ -251,7 +251,7 @@
 - [x] 第一版复制、剪切、粘贴、删除作用于当前 main-file source range；copy/cut/paste 只处理 `text/plain`，不读 SVG/DOM 文本。
 - [ ] 补富剪贴板和复杂选区语义；不要把第一版 plain text copy/cut 冒充完整剪贴板模型。
 - [ ] 小范围 source lens 可编辑数字、颜色、短字符串、inline math、函数参数。
-- [ ] 中等范围 source lens 可编辑 display math、短 figure、theorem body、较小 CeTZ/Fletcher 调用。
+- [ ] 中等范围 source lens 可编辑 display math、短 figure、theorem body、较小 CeTZ/Fletcher 调用；Theorion theorem body 已有真实窗口中英 source lens 实时预览和提交回写验证，其它中等块还未完成。
 - [ ] 大范围复杂结构引导到 Source/Split 或简化 source panel，不强塞进浮层。
 - [x] 第一版 source lens 打开时保留当前渲染选区高亮。
 - [x] source lens 输入时生成临时 preview patch；成功预览不会写 undo history。
@@ -294,7 +294,7 @@
 - [x] 记录已加入的 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying fixture 覆盖的真实 UX 场景。
 - [ ] 不整批复制大语料入库。
 - [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 全部 source lens UX 完成。
-- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ/Fletcher 已有真实桌面 source lens UI 验证，cetz-plot 已用真实桌面 source lens 验证中英 legend label 的实时预览和提交回写，Lilaq/Theorion/Touying 还只有后端/sidecar/client source mapping 小样例。
+- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ/Fletcher 已有真实桌面 source lens UI 验证，cetz-plot 已用真实桌面 source lens 验证中英 legend label 的实时预览和提交回写，Theorion 已用真实桌面 source lens 验证中英 theorem body 的实时预览和提交回写，Lilaq/Touying 还只有后端/sidecar/client source mapping 小样例。
 
 ## Phase 8: 第三方包通用体验
 
@@ -307,7 +307,7 @@
 - [x] Fletcher 小样例能编译。
 - [x] Fletcher 小样例能点击并显示范围。
 - [x] Fletcher 小样例能打开 source lens: 真实 Electron/CDP 中点击 `@preview/fletcher:0.5.8` diagram node 输出后先落 provider-backed caret，再用 selection ladder 扩到 `中文 Fletcher English node`，能显示 selection box 并打开 source lens。截图: `/tmp/tylina-fletcher-source-lens-ui-zh-en.png`。
-- [x] theorem/theorion 样例能选择 theorem body 或 theorem block；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 theorem body。
+- [x] theorem/theorion 样例能选择 theorem body 或 theorem block；provider、JSON sidecar CLI 和 TypeScript long-lived client 已覆盖 theorem body source mapping 与 body -> theorem call/block selection ladder，真实 Electron/CDP 已验证中英 theorem body 从 rendered package 输出打开 source lens、实时预览 `中文 theorem body with Edited English text.`，并在提交后回写 source。截图: `/tmp/tylina-theorion-source-lens-edit-zh-en.png`、`/tmp/tylina-theorion-source-lens-committed-source-zh-en.png`。
 - [x] Touying 小样例能编译并定位 slide 内容；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，可区分不同 slide 的 pageIndex，尚未证明真实 slide navigator UI。
 - [ ] Touying 小样例能切换当前 slide/page。
 - [ ] Touying slide navigator 是按需 UI，不破坏默认 Document mode 清爽界面。
@@ -318,7 +318,7 @@
 - [x] CeTZ/Fletcher 中英混合小样例能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position 与 selection boxes；Fletcher 的 selection boxes 当前是合理父级 fallback，不代表完整 inline 编辑。
 - [x] cetz-plot 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；不代表 plot 参数专用 UI 或 source lens 编辑完成。
 - [x] Lilaq 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；不代表 diagram/plot 参数专用 UI 或 source lens 编辑完成。
-- [x] Theorion 中英混合 theorem body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并通过 selection ladder 扩到 theorem call/block；不代表 source lens 编辑完成。
+- [x] Theorion 中英混合 theorem body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并通过 selection ladder 扩到 theorem call/block；真实 Electron/CDP 已验证 theorem body 的 source lens 实时预览和提交回写，但不代表 theorem title/参数专用 UI 或完整 theorem 编辑器完成。
 - [x] Touying `simple-theme` 中英混合 slide body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并把不同 slide body 映射到递增 pageIndex；不代表 slide navigator 或 Source/Split UI 完成。
 - [x] Lilaq 最小 diagram/plot fixture 能显示合理 source range 和 selection boxes；不代表所有 Lilaq 块结构或 source lens 编辑完成。
 - [x] source lens 修改 package literal 后能实时预览: 第一版用 `@preview/cetz-plot:0.1.3` legend label 验证中英混合 `中文 Plot English curve` -> `中文 Plot Edited English curve`，预览编译成功但提交前不推进 committed source revision。
