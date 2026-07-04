@@ -39,6 +39,7 @@ export interface MonacoCompletionSuggestion {
   sortText?: string
   filterText?: string
   insertTextRules?: number
+  additionalTextEdits?: MonacoTextEdit[]
 }
 
 export interface MonacoHover {
@@ -134,6 +135,7 @@ interface LspCompletionItem {
   filterText?: unknown
   insertTextFormat?: unknown
   textEdit?: unknown
+  additionalTextEdits?: unknown
 }
 
 export function createMonacoCompletionList({
@@ -153,6 +155,9 @@ export function createMonacoCompletionList({
       return []
     }
     const textEdit = createMonacoTextEdit({ textEdit: item.textEdit })
+    const additionalTextEdits = createMonacoTextEdits({
+      response: item.additionalTextEdits
+    })
 
     return [
       {
@@ -168,6 +173,7 @@ export function createMonacoCompletionList({
         ...(item.insertTextFormat === 2 && completionItemInsertTextRules
           ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
           : {}),
+        ...(additionalTextEdits.length > 0 ? { additionalTextEdits } : {}),
         ...createOptionalDocumentation(item.documentation)
       }
     ]

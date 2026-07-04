@@ -198,6 +198,82 @@ describe('Monaco source editor language features', () => {
     ).not.toHaveProperty('insertTextRules')
   })
 
+  test('maps LSP completion additionalTextEdits to Monaco text edits', () => {
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'imported-symbol',
+              kind: 6,
+              insertText: 'imported-symbol',
+              additionalTextEdits: [
+                {
+                  range: {
+                    start: { line: 0, character: 0 },
+                    end: { line: 0, character: 0 }
+                  },
+                  newText: '#import "dep.typ": imported-symbol\n'
+                },
+                {
+                  range: {
+                    start: { line: 2, character: 0 },
+                    end: { line: 2, character: 1 }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        range: {
+          startLineNumber: 4,
+          startColumn: 2,
+          endLineNumber: 4,
+          endColumn: 7
+        },
+        completionItemKinds: {
+          class: 12,
+          file: 7,
+          function: 2,
+          keyword: 5,
+          method: 3,
+          module: 9,
+          property: 10,
+          reference: 8,
+          snippet: 6,
+          text: 1,
+          value: 11,
+          variable: 4
+        }
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'imported-symbol',
+          kind: 4,
+          insertText: 'imported-symbol',
+          range: {
+            startLineNumber: 4,
+            startColumn: 2,
+            endLineNumber: 4,
+            endColumn: 7
+          },
+          additionalTextEdits: [
+            {
+              range: {
+                startLineNumber: 1,
+                startColumn: 1,
+                endLineNumber: 1,
+                endColumn: 1
+              },
+              text: '#import "dep.typ": imported-symbol\n'
+            }
+          ]
+        }
+      ]
+    })
+  })
+
   test('maps LSP hover content to Monaco markdown strings', () => {
     expect(
       createMonacoHover({
