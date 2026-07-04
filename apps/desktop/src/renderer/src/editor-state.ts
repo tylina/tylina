@@ -1246,6 +1246,49 @@ export function applyDocumentDragSelection(
   }
 }
 
+export function applyDocumentShiftClickSelection(
+  state: EditorState,
+  focusRange: SourceRange
+): EditorState {
+  const currentRange = state.selectedSourceRange
+  if (!currentRange || currentRange.filePath !== focusRange.filePath) {
+    return state
+  }
+
+  const source = state.workspace.files[focusRange.filePath]?.contents
+  if (source === undefined) {
+    return state
+  }
+
+  const anchorOffset =
+    focusRange.filePath === state.workspace.mainFilePath &&
+    state.documentSelectionAnchorOffset !== null
+      ? state.documentSelectionAnchorOffset
+      : currentRange.start.offset
+  const anchorRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection: { start: anchorOffset, end: anchorOffset }
+  })
+  if (!anchorRange) {
+    return state
+  }
+
+  const selectedRange = createSourceRangeBetweenSourceRanges({
+    source,
+    anchorRange,
+    focusRange
+  })
+
+  return selectedRange
+    ? applyDocumentDragSelection(state, {
+        selectedSourceRange: selectedRange,
+        anchorRange,
+        focusRange
+      })
+    : state
+}
+
 export function applySelectedRenderedPositions(
   state: EditorState,
   selectedRenderedPositions: RenderedPosition[]

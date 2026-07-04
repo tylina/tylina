@@ -8,6 +8,7 @@ import {
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentDragSelection,
+  applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentSelectionMove,
   applyDocumentPaste,
@@ -325,6 +326,41 @@ describe('desktop editor state', () => {
     expect(selectedState.documentSelectionFocusOffset).toBe(focusRange.end.offset)
     expect(reversedState.documentSelectionAnchorOffset).toBe(focusRange.start.offset)
     expect(reversedState.documentSelectionFocusOffset).toBe(anchorRange.end.offset)
+  })
+
+  test('extends document selection from the existing anchor on Shift+Click', () => {
+    const source = 'Hello 中文 English.\n'
+    const state = createInitialEditorState(source)
+    const initialCaret = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('中文'))
+    )
+    const forwardFocusRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf(' English'),
+      source.indexOf(' English') + 1
+    )
+    const reverseFocusRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('Hello'),
+      source.indexOf('Hello') + 1
+    )
+    const selectedState = applyDocumentShiftClickSelection(
+      initialCaret,
+      forwardFocusRange
+    )
+    const reversedState = applyDocumentShiftClickSelection(selectedState, reverseFocusRange)
+
+    expect(selectedState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, source.indexOf('中文'), source.indexOf(' English') + 1)
+    )
+    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文'))
+    expect(selectedState.documentSelectionFocusOffset).toBe(source.indexOf(' English') + 1)
+    expect(reversedState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(state, source.indexOf('Hello'), source.indexOf('中文'))
+    )
+    expect(reversedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文'))
+    expect(reversedState.documentSelectionFocusOffset).toBe(source.indexOf('Hello') + 1)
   })
 
   test('clears stale rendered positions when a new source range is selected', () => {

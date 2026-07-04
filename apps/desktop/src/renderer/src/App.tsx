@@ -21,6 +21,7 @@ import {
   applyDocumentDragSelection,
   applyDocumentPaste,
   applyDocumentSelectionMove,
+  applyDocumentShiftClickSelection,
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
@@ -89,6 +90,7 @@ interface PreviewPagePoint {
 
 interface PreviewPagePointerPoint extends PreviewPagePoint {
   clientPoint: { x: number; y: number }
+  shiftKey: boolean
 }
 
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
@@ -733,13 +735,15 @@ export function App(): JSX.Element {
   function handlePreviewPageDragStart({
     pageIndex,
     pagePoint,
-    clientPoint
+    clientPoint,
+    shiftKey
   }: PreviewPagePointerPoint): void {
     documentDragRequestIdRef.current += 1
     documentDragAnchorRef.current = {
       pageIndex,
       pagePoint,
       clientPoint,
+      shiftKey,
       renderGeneration: editorState.workspace.renderGeneration,
       sourceRevision: editorState.workspace.sourceRevision
     }
@@ -799,7 +803,11 @@ export function App(): JSX.Element {
     }
 
     if (!isDocumentDragPastClickTolerance(anchor, point)) {
-      handlePreviewPagePoint(point)
+      if (point.shiftKey && editorState.selectedSourceRange) {
+        handlePreviewPageShiftClick(point)
+      } else {
+        handlePreviewPagePoint(point)
+      }
       return
     }
 
@@ -867,6 +875,30 @@ export function App(): JSX.Element {
                 focusRange
               })
             : currentState
+        })
+      })
+      .catch(() => undefined)
+  }
+
+  function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
+    const sourceState = editorState
+
+    void resolveSourceRangeForPagePoint(sourceState, point)
+      .then((focusRange) => {
+        if (!focusRange) {
+          return
+        }
+
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
+            !currentState.selectedSourceRange
+          ) {
+            return currentState
+          }
+
+          return applyDocumentShiftClickSelection(currentState, focusRange)
         })
       })
       .catch(() => undefined)
@@ -1353,7 +1385,8 @@ function PreviewPane({
                   onPageDragStart({
                     pageIndex: page.pageIndex,
                     pagePoint,
-                    clientPoint: { x: event.clientX, y: event.clientY }
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    shiftKey: event.shiftKey
                   })
                 }}
                 onPointerMove={(event) => {
@@ -1371,7 +1404,8 @@ function PreviewPane({
                   onPageDragMove({
                     pageIndex: page.pageIndex,
                     pagePoint,
-                    clientPoint: { x: event.clientX, y: event.clientY }
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    shiftKey: event.shiftKey
                   })
                 }}
                 onPointerUp={(event) => {
@@ -1401,7 +1435,8 @@ function PreviewPane({
                   onPageDragEnd({
                     pageIndex: page.pageIndex,
                     pagePoint,
-                    clientPoint: { x: event.clientX, y: event.clientY }
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    shiftKey: event.shiftKey
                   })
                 }}
               >
