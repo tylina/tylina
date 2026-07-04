@@ -699,7 +699,7 @@ Monaco/Tinymist LSP spike 的最低验收:
 - Completion、hover、diagnostics 先在 Source/Split 可用；source lens 和 Invisible Parts strip 后续复用同一 bridge，不能各自写正则补全或假 diagnostics。
 - Source editor 获得焦点时遵守普通源码编辑器语义；Document target 的结构 selection、自动 lens 和 placeholder anchor 规则不能反向干扰 Source editor 原生 caret/selection/IME。
 
-当前已有第一版 language-service bridge 纯模型和 client/transport 边界，能从 `WorkspaceState` 生成 untitled/project workspace folder、main file URI、memory files/resources，并能从 `SourceEditorDocument` 生成 LSP `didOpen` / `didChange` / `didClose` 通知、completion/hover position params 和 diagnostics range markers。client 只负责把这些通知转发给可替换 transport、把 completion/hover 作为 request 发出、把 publishDiagnostics 映射回已同步文档的 source markers；没有 request transport 时必须失败，不能返回假补全或假 hover。它仍只是 Monaco/Tinymist LSP 接线前的边界；真实 Tinymist 进程/transport、Monaco diagnostics marker、completion UI、hover UI、semantic tokens 和 source lens/Invisible strip 复用仍待实现。
+当前已有第一版 language-service bridge 纯模型、renderer client/transport 边界和 main 侧 Tinymist LSP stdio transport 底座。bridge 能从 `WorkspaceState` 生成 untitled/project workspace folder、main file URI、memory files/resources，并能从 `SourceEditorDocument` 生成 LSP `didOpen` / `didChange` / `didClose` 通知、completion/hover position params 和 diagnostics range markers。renderer client 只负责把这些通知转发给可替换 transport、把 completion/hover 作为 request 发出、把 publishDiagnostics 映射回已同步文档的 source markers；没有 request transport 时必须失败，不能返回假补全或假 hover。main transport 只负责标准 `Content-Length` JSON-RPC stdio framing、`tinymist lsp` 进程、request/response、server notification 和进程退出清理。它们仍只是 Monaco/Tinymist LSP 接线前的边界；renderer IPC、LSP initialize/workspace lifecycle、Monaco diagnostics marker、completion UI、hover UI、semantic tokens 和 source lens/Invisible strip 复用仍待实现。
 
 ## Invisible Parts Mode
 
