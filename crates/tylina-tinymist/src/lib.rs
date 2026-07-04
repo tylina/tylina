@@ -16,12 +16,18 @@ use tinymist_world::{
     args::CompileFontArgs,
     debug_loc::SourceSpanOffset,
     font::FontResolverImpl,
-    mock::{MockCompilerFeat, MockUniverse, MockWorkspaceWorldExt, MockWorldChangeExt},
+    mock::{MockWorkspaceWorldExt, MockWorldChangeExt},
+    package::{RegistryPathMapper, registry::HttpRegistry},
     system::SystemUniverseBuilder,
-    vfs::mock::MockWorkspace,
+    vfs::{
+        Vfs,
+        mock::{MockPathAccess, MockWorkspace},
+        system::SystemAccessModel,
+    },
 };
 use typst::{
     World,
+    diag::FileResult,
     foundations::Bytes,
     layout::{Abs, Frame, FrameItem, Point, Size},
     syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
@@ -160,12 +166,12 @@ pub struct TinymistSourceMapper;
 
 pub struct TinymistSourceSession {
     workspace: MockWorkspace,
-    universe: MockUniverse,
+    universe: TylinaUniverse,
     latest_success_doc: Option<TypstDocument>,
 }
 
 pub struct CompiledMappingSnapshot {
-    artifact: CompiledArtifact<MockCompilerFeat>,
+    artifact: CompiledArtifact<TylinaCompilerFeat>,
 }
 
 #[derive(Debug)]
@@ -175,6 +181,36 @@ struct SpanResolution {
     element_start_offset: usize,
     element_end_offset: usize,
     is_text_like: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct TylinaCompilerFeat;
+
+impl tinymist_world::CompilerFeat for TylinaCompilerFeat {
+    type FontResolver = FontResolverImpl;
+    type AccessModel = TylinaPathAccess;
+    type Registry = HttpRegistry;
+}
+
+type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompilerFeat>;
+
+#[derive(Debug, Clone)]
+pub struct TylinaPathAccess {
+    workspace_root: PathBuf,
+    memory: MockPathAccess,
+    system: SystemAccessModel,
+}
+
+impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
+    fn content(&self, src: &Path) -> FileResult<Bytes> {
+        if src.starts_with(&self.workspace_root) {
+            return self.memory.content(src);
+        }
+
+        self.memory
+            .content(src)
+            .or_else(|_| self.system.content(src))
+    }
 }
 
 impl TinymistSourceMapper {
@@ -197,11 +233,24 @@ impl TinymistSourceSession {
         }
 
         let mock_workspace = builder.build();
-        let universe = mock_workspace
-            .world(main_file)
-            .with_font_resolver(system_font_resolver()?)
-            .build_universe()
-            .map_err(|err| SourceMappingError::new(format!("failed to build world: {err}")))?;
+        let registry = Arc::new(HttpRegistry::default());
+        let resolver = Arc::new(RegistryPathMapper::new(registry.clone()));
+        let access_model = TylinaPathAccess {
+            workspace_root: mock_workspace.root().to_path_buf(),
+            memory: mock_workspace.access_model(),
+            system: SystemAccessModel,
+        };
+        let universe = TylinaUniverse::new_raw(
+            mock_workspace
+                .entry_state(&main_file)
+                .map_err(|err| SourceMappingError::new(format!("failed to build entry: {err}")))?,
+            typst::Features::default(),
+            None,
+            Vfs::new(resolver, access_model),
+            registry,
+            system_font_resolver()?,
+            None,
+        );
 
         Ok(Self {
             workspace: mock_workspace,
@@ -573,8 +622,8 @@ fn is_figure_call(node: &LinkedNode) -> bool {
     matches!(call.callee(), ast::Expr::Ident(ident) if ident.get().as_str() == "figure")
 }
 
-fn path_for_id(
-    world: &tinymist_world::CompilerWorld<MockCompilerFeat>,
+fn path_for_id<F: tinymist_world::CompilerFeat>(
+    world: &tinymist_world::CompilerWorld<F>,
     file_id: FileId,
 ) -> Result<String, SourceMappingError> {
     let path = world

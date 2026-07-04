@@ -276,7 +276,8 @@
 - [x] 支持第一版内存 text/CSV data resource 编译和更新: `read("data.txt")`、`csv("items.csv", row-type: dictionary)` 会读取 workspace resource bytes，serve session 更新 CSV 后下一次编译页数会变化。
 - [ ] 支持完整数据文件 UX，包括打开项目、资源发现、保存/更新、删除、JSON/YAML/TOML 等格式和真实窗口验证。
 - [ ] 支持字体策略。
-- [ ] 支持 `@preview` 包缓存。
+- [x] 支持第一版默认 system `@preview` package cache: sidecar world 保持 workspace/source/resource 为内存 truth，workspace root 内缺失文件不会回落到磁盘；package root 通过 Tinymist `HttpRegistry`/system cache 解析。已用缓存中的 `@preview/showybox:2.0.4` 验证 package 输出能编译、body source offset 能映射到 rendered position，body range 能生成 provider-backed selection boxes。
+- [ ] 支持完整 package cache UX，包括 package path/cache path 配置、离线/下载错误提示、持久化、packaged sidecar 路径和真实窗口验证。
 - [x] 参考 Tinymist memory files 语义同步多文件草稿的第一步: serve session 把每次请求的 workspace.files 视作完整内存文件集合，并移除缺失文件。
 - [ ] 继续评估 `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles` 对 Tylina UI/IPC 的完整映射。
 - [ ] 从 `local/github/compiled-typst/generated/native` 选择最小原生语法 fixture。
@@ -287,7 +288,8 @@
 - [ ] 从 `local/github/compiled` 或 `local/github/compiled-typst/generated` 选择 Fletcher fixture。
 - [ ] 记录每个 fixture 覆盖的真实 UX 场景。
 - [ ] 不整批复制大语料入库。
-- [ ] 包输出至少能定位源码或打开合理 source lens。
+- [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 或 source lens UX 完成。
+- [ ] 包输出继续覆盖 CeTZ/Fletcher/theorem/Touying，并能打开合理 source lens 或 Source/Split。
 
 ## Phase 8: 第三方包通用体验
 
@@ -305,7 +307,8 @@
 - [ ] Touying slide 内容点击后能定位源码或打开合理 source lens。
 - [ ] Touying title slide、theme config、slide block 等复杂结构优先进入 Source/Split 或 source lens。
 - [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
-- [ ] showybox/Lilaq 这类块结构能显示合理 source range 或 fallback。
+- [x] showybox 小样例能编译并显示合理 source range/selection boxes；当前只覆盖 `@preview/showybox:2.0.4` 的中英混合 body。
+- [ ] Lilaq 这类块结构能显示合理 source range 或 fallback。
 - [ ] source lens 修改 package 调用或 literal 后能实时预览。
 - [ ] source lens 提交后正确回写 source。
 - [ ] 不为每个包做专用基础编辑器。

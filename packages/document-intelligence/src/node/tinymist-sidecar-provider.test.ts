@@ -398,6 +398,51 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps cached preview package output back to source positions and selection boxes', async () => {
+    const source =
+      '#import "@preview/showybox:2.0.4": showybox\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#showybox(title: [INFO])[\n  中文 package body with English text.\n]\n'
+    const bodyStart = source.indexOf('中文')
+    const bodyOffset = source.indexOf('English')
+    const bodyEnd = source.indexOf('\n]\n')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: bodyOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: bodyStart,
+        endOffset: bodyEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'

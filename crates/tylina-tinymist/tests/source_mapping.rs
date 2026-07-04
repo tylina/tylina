@@ -1,3 +1,9 @@
+use std::{
+    fs,
+    path::PathBuf,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
 use tylina_tinymist::{MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -685,6 +691,77 @@ fn suggests_selection_ladder_from_figure_caption_text_to_figure_call() {
 }
 
 #[test]
+fn compiles_cached_preview_package_showybox_fixture() {
+    let source = "#import \"@preview/showybox:2.0.4\": showybox\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#showybox(title: [INFO])[\n  中文 package body with English text.\n]\n";
+    let body_start = source.find("中文").expect("fixture has Chinese body text");
+    let body_offset = source.find("English").expect("fixture has English text");
+    let body_end = source
+        .find("\n]\n")
+        .expect("fixture has package body closing bracket");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached @preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled package fixture should render SVG pages");
+
+    assert_eq!(pages.len(), 1);
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, body_start, body_end)
+        .expect("package body source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "package body range should produce visible selection boxes: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, body_offset)
+        .expect("package body source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("package output hit should resolve to a source range")
+        .expect("package output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        body_start <= resolved.start.offset
+            && resolved.start.offset <= body_end
+            && body_start <= resolved.end.offset
+            && resolved.end.offset <= body_end,
+        "package output source range should stay inside the package body text: {resolved:?}",
+    );
+}
+
+#[test]
+fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_workspace() {
+    let temp_dir = TempTestDir::new("tylina-memory-workspace");
+    let main_file = temp_dir.path().join("main.typ");
+    let disk_dep = temp_dir.path().join("dep.typ");
+    fs::write(&disk_dep, "#let value = [disk fallback]\n")
+        .expect("disk fixture should be writable");
+
+    let workspace = MemoryWorkspace::new(temp_dir.path(), &main_file)
+        .with_file(&main_file, "#import \"dep.typ\": value\n#value\n");
+    let err = match TinymistSourceMapper::compile(workspace) {
+        Ok(_) => panic!("missing memory file inside workspace root must not fall back to disk"),
+        Err(err) => err,
+    };
+
+    assert!(
+        err.to_string().contains("dep.typ"),
+        "error should mention the missing imported file: {err}",
+    );
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";
@@ -714,6 +791,32 @@ fn session_reuses_tinymist_universe_across_source_updates() {
         !positions.is_empty(),
         "updated source should map through the same Tinymist session",
     );
+}
+
+struct TempTestDir {
+    path: PathBuf,
+}
+
+impl TempTestDir {
+    fn new(prefix: &str) -> Self {
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock should be after Unix epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!("{prefix}-{}-{unique}", std::process::id()));
+        fs::create_dir_all(&path).expect("temporary test directory should be creatable");
+        Self { path }
+    }
+
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+impl Drop for TempTestDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.path);
+    }
 }
 
 #[test]

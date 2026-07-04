@@ -70,7 +70,8 @@
 - 真实 Typst SVG preview 的 page/SVG 宽度按当前 preview pane 的剩余可用宽度铺满；click 坐标按实际 DOM rect 反算回 Typst page-space。
 - 多文件后端第一步已验证: `workspace.files` 中的 imported Typst file 会进入真实 Tinymist sidecar；最小 `#import "dep.typ"` fixture 覆盖 imported file 内中英混排 source offset -> rendered positions，并从 rendered point 反查回 `dep.typ` 的 source range。
 - long-lived sidecar serve session 现在会把每次请求里的 `workspace.files` 视作完整 memory file set；如果上一轮存在的 imported memory file 在下一轮请求中消失，session 会从 Tinymist universe 中移除它，不能继续用 stale import 编译。
-- workspace resource 后端第一步已验证: TypeScript sidecar client 会把带 `contentsBase64` 的 workspace resources 发给 Rust sidecar，Rust sidecar 解码后写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以从内存 SVG resource 编译成 SVG page。中英混排文档里的 image source range 已能生成 provider-backed selection box，并从 image hit 回到完整 image 调用。`read("data.txt")` 和 `csv("items.csv", row-type: dictionary)` 也已验证可以读取内存 data resource bytes；long-lived serve session 更新 CSV data resource 后下一次编译结果会变化。当前只验证内存 SVG image resource 和 text/CSV data resource，不代表完整图片/数据/字体/包缓存 UX。
+- workspace resource 后端第一步已验证: TypeScript sidecar client 会把带 `contentsBase64` 的 workspace resources 发给 Rust sidecar，Rust sidecar 解码后写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以从内存 SVG resource 编译成 SVG page。中英混排文档里的 image source range 已能生成 provider-backed selection box，并从 image hit 回到完整 image 调用。`read("data.txt")` 和 `csv("items.csv", row-type: dictionary)` 也已验证可以读取内存 data resource bytes；long-lived serve session 更新 CSV data resource 后下一次编译结果会变化。当前只验证内存 SVG image resource 和 text/CSV data resource，不代表完整图片/数据/字体 UX。
+- package 后端第一步已验证: sidecar world 使用内存 workspace 作为 source/resource truth，workspace root 内缺失文件不会回落到磁盘；`@preview` package root 通过 Tinymist `HttpRegistry` 和 system package cache 解析，包文件由 system access 读取。缓存中的 `@preview/showybox:2.0.4` 可以真实编译，showybox body 的中英混合 source offset 可以映射到 rendered position，body source range 可以生成 provider-backed selection boxes。当前还没有 package path/cache path UI、离线/下载错误 UX、packaged sidecar 路径验证，也没有覆盖 CeTZ/Fletcher/Touying。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
@@ -82,11 +83,11 @@
 
 当前仓库还没有:
 
-- 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes，以及 selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用的最小 fixture，还没有覆盖 package 输出、theorem body、CeTZ/Fletcher 调用和更多跨元素 range。
+- 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes、selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用，以及 showybox package body 的 source offset/selection boxes 最小 fixture，还没有覆盖 theorem body、CeTZ/Fletcher/Touying 调用和更多跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft 和 plain text copy/cut 已有，但 Source/Split 草稿边界、source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
-- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource 编译和 text/CSV data resource 编译/更新已验证。但文件树/打开项目、完整图片/数据/字体资源、包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件 source lens/selection 还没有完成。
+- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource、text/CSV data resource、默认 system `@preview` package cache 的第一版编译/source mapping 已验证。但文件树/打开项目、完整图片/数据/字体资源、可配置包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件/source lens/package selection UX 还没有完成。
 - diagnostics 流程。
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。
@@ -128,7 +129,7 @@
 
 按优先级:
 
-1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body、跨源码行 source range 和第一版 figure caption -> figure call selection ladder fixture 已完成，下一步应覆盖 package 输出、theorem body 或 CeTZ/Fletcher 这类跨元素 range。
+1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body、跨源码行 source range、第一版 figure caption -> figure call selection ladder fixture 和 showybox package body source mapping 已完成，下一步应覆盖 theorem body、CeTZ/Fletcher/Touying 这类跨元素 range。
 2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
 3. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
 4. 继续整理 packaged sidecar/native、完整多文件 workspace UX、资源/包路径和 diagnostics 流程。
