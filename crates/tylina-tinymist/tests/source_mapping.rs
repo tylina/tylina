@@ -1050,6 +1050,68 @@ fn compiles_cached_preview_package_cetz_plot_fixture_with_mixed_labels() {
 }
 
 #[test]
+fn compiles_cached_preview_package_lilaq_fixture_with_mixed_labels() {
+    let source = "#import \"@preview/lilaq:0.6.0\" as lq\n#set page(width: 300pt, height: 220pt, margin: 14pt)\n#lq.diagram(\n  width: 7cm,\n  height: 4.2cm,\n  title: [中文 Lilaq English Chart],\n  xlabel: [English X 中文 axis],\n  ylabel: [中文 Y English axis],\n  legend: (position: top),\n  xlim: (0, 3),\n  ylim: (0, 9),\n  lq.plot(\n    (0, 1, 2, 3),\n    (0, 1, 4, 9),\n    mark: \"o\",\n    color: blue,\n    label: [中文 Lilaq English series],\n  ),\n)\n";
+    let label_start = source
+        .find("中文 Lilaq English series")
+        .expect("fixture has mixed Lilaq legend label");
+    let label_offset = source
+        .find("English series")
+        .expect("fixture has English text after Chinese in Lilaq label");
+    let label_end = label_start + "中文 Lilaq English series".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached Lilaq preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled Lilaq package fixture should render SVG pages");
+
+    assert!(!pages.is_empty(), "Lilaq fixture should render a page");
+
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, label_offset)
+        .expect("Lilaq mixed legend label source offset should map to rendered positions");
+    assert!(
+        !positions.is_empty(),
+        "Lilaq mixed legend label offset should map to rendered positions",
+    );
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, label_start, label_end)
+        .expect("Lilaq mixed legend label source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.page_index == positions[0].page_index
+                && box_.width > 0.0
+                && box_.height > 0.0),
+        "Lilaq mixed legend label range should produce visible selection boxes: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, label_offset)
+        .expect("Lilaq mixed legend label source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("Lilaq output hit should resolve to a source range")
+        .expect("Lilaq output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        label_start <= resolved.start.offset
+            && resolved.start.offset <= label_end
+            && label_start <= resolved.end.offset
+            && resolved.end.offset <= label_end,
+        "Lilaq output source range should stay inside the mixed legend label: {resolved:?}",
+    );
+}
+
+#[test]
 fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_workspace() {
     let temp_dir = TempTestDir::new("tylina-memory-workspace");
     let main_file = temp_dir.path().join("main.typ");

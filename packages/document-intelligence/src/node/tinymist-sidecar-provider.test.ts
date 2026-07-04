@@ -720,6 +720,74 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps cached Lilaq legend labels with mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/lilaq:0.6.0" as lq\n#set page(width: 300pt, height: 220pt, margin: 14pt)\n#lq.diagram(\n  width: 7cm,\n  height: 4.2cm,\n  title: [中文 Lilaq English Chart],\n  xlabel: [English X 中文 axis],\n  ylabel: [中文 Y English axis],\n  legend: (position: top),\n  xlim: (0, 3),\n  ylim: (0, 9),\n  lq.plot(\n    (0, 1, 2, 3),\n    (0, 1, 4, 9),\n    mark: "o",\n    color: blue,\n    label: [中文 Lilaq English series],\n  ),\n)\n'
+    const labelStart = source.indexOf('中文 Lilaq English series')
+    const labelOffset = source.indexOf('English series')
+    const labelEnd = labelStart + '中文 Lilaq English series'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThan(0)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(
+        boxes.some(
+          (box) => box.pageIndex === positions[0].pageIndex && box.width > 0 && box.height > 0
+        )
+      ).toBe(true)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pageSize: { width: 300, height: 220 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.start.offset).toBeLessThanOrEqual(labelEnd)
+      expect(range.end.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.end.offset).toBeLessThanOrEqual(labelEnd)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'
