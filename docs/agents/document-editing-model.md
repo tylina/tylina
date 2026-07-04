@@ -26,7 +26,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - Typst 的 `jump_from_cursor` 只在源码 offset 附近存在 Text/MathText leaf 时自然返回 rendered position；空行、空标题、空列表 marker 不保证存在可布局文本，因此不能靠原始 offset 映射保证 caret 出现。
 - Tinymist preview 通过 page-space coordinate 发送 `src-point`，后端在当前成功编译结果上解析 source 位置；memory files 和长期 session 是实时体验的基础。
 - Typst `set` rule 和 `show` rule 会影响后续或匹配内容的真实渲染；尤其 `show` rule 可以完全改写元素外观，源码和可见文本不保证是一一对应关系。
-- 当前 Tylina 已有 provider-backed click、caret、selection boxes、selection ladder、source lens live draft 和第一版 Document 输入。Document-only selection 已有第一版 Shift+Left/Right source-backed 文本扩选/缩选和第一版 mouse drag selection，但还不完整: 鼠标拖选还不是实时预览，也未覆盖跨页/跨文件；还缺少双击/三击、Shift+Click、Shift+Up/Down/视觉行选择、可发现的扩选入口和完整结构化选择反馈。
+- 当前 Tylina 已有 provider-backed click、caret、selection boxes、selection ladder、source lens live draft 和第一版 Document 输入。Document-only selection 已有第一版 Shift+Left/Right source-backed 文本扩选/缩选和第一版 mouse drag selection；鼠标拖选在 pointermove 阶段已有第一版实时 provider-backed 高亮反馈，但还未覆盖跨页/跨文件、拖动自动滚动和结构对象拖选；还缺少双击/三击、Shift+Click、Shift+Up/Down/视觉行选择、可发现的扩选入口和完整结构化选择反馈。
 - 当前 Document mode 已接入第一版隐藏 input bridge，让普通页面点击后的键盘、剪贴板和 composition 有真实 DOM textarea 承接；中文 composition commit 已能通过真实 Electron/CDP 写回 source 并重新渲染。它还不是完整平台 IME 方案: preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法仍要继续实测。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，但还不是完整 lens 机制；尤其没有 `$` / `#` / `@` 触发的自动 trigger lens。
 - 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
@@ -793,7 +793,7 @@ collapsed Document selection has no rendered caret
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
 - 真实平台 IME 还没有完成: 当前不能可靠用中文输入法在 Document mode 输入中文，第一版 `compositionend` commit 单测不能代表真实输入法路径。
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
-- Document drag selection 已有第一版同页同文件文本范围；实时拖动反馈、跨页/跨文件和结构对象拖选仍未完成。
+- Document drag selection 已有第一版同页同文件文本范围和 pointermove 实时 provider-backed 高亮反馈；跨页/跨文件、拖动自动滚动和结构对象拖选仍未完成。
 - 双击/三击 selection 未完成。
 - Shift+Left/Right 已有第一版 source-backed 文本扩选；Shift+Up/Down/视觉行和 Shift+Click 扩选未完成。
 - selection ladder 需要可发现入口和缩选。

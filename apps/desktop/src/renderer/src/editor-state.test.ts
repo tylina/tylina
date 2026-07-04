@@ -7,6 +7,7 @@ import {
   applyDocumentCompositionCommit,
   applyDocumentCut,
   applyDocumentDelete,
+  applyDocumentDragSelection,
   applyDocumentCaretMove,
   applyDocumentSelectionMove,
   applyDocumentPaste,
@@ -291,6 +292,39 @@ describe('desktop editor state', () => {
     expect(reversedRange).toEqual(
       createSourceRangeForOffsets(state, anchorRange.start.offset, focusRange.end.offset)
     )
+  })
+
+  test('records document drag selection anchor and focus for main-file ranges', () => {
+    const source = 'Hello 中文 English.\n'
+    const state = createInitialEditorState(source)
+    const anchorRange = createSourceRangeForOffsets(state, source.indexOf('中文'))
+    const focusRange = createSourceRangeForOffsets(state, source.indexOf(' English'))
+    const selectedSourceRange = createSourceRangeBetweenSourceRanges({
+      source,
+      anchorRange,
+      focusRange
+    })
+
+    if (!selectedSourceRange) {
+      throw new Error('expected a same-file drag selection range')
+    }
+
+    const selectedState = applyDocumentDragSelection(state, {
+      selectedSourceRange,
+      anchorRange,
+      focusRange
+    })
+    const reversedState = applyDocumentDragSelection(state, {
+      selectedSourceRange,
+      anchorRange: focusRange,
+      focusRange: anchorRange
+    })
+
+    expect(selectedState.selectedSourceRange).toEqual(selectedSourceRange)
+    expect(selectedState.documentSelectionAnchorOffset).toBe(anchorRange.start.offset)
+    expect(selectedState.documentSelectionFocusOffset).toBe(focusRange.end.offset)
+    expect(reversedState.documentSelectionAnchorOffset).toBe(focusRange.start.offset)
+    expect(reversedState.documentSelectionFocusOffset).toBe(anchorRange.end.offset)
   })
 
   test('clears stale rendered positions when a new source range is selected', () => {

@@ -85,6 +85,7 @@
 - [x] 接入第一版 workspace data resource 编译链路: `read("data.txt")` 和 `csv("items.csv", row-type: dictionary)` 可以从内存 data resource bytes 参与真实 Typst 编译；long-lived sidecar session 中更新 CSV data resource 会影响下一次编译结果。当前只验证 text/CSV 内存 data resource，不代表完整数据文件 UX 或 JSON/YAML/TOML 全覆盖。
 - [x] 接入第一版 Document Shift+Left/Right selection: 已有 caret 的 Document 文本位置按 Shift+Left/Right 生成 source-backed 非折叠 range，保留 anchor/focus 以支持连续扩选和反向缩选，渲染高亮仍走 provider source range -> rendered selection boxes，不读 SVG/DOM 文本。真实 Electron/CDP 已验证中文段落点击后 Shift+Right 选中 source 字符 `览`，Document 显示 selection box，Source mode 同步选中同一 source range。截图: `/tmp/tylina-document-shift-arrow-selection-cjk.png`、`/tmp/tylina-document-shift-arrow-selection-cjk-source.png`。
 - [x] 接入第一版 Document mouse drag selection: pointer down/up 两端各走 provider rendered page point -> source range，再合成同文件 source-backed range，渲染高亮继续走 provider source range -> rendered selection boxes，不读 SVG/DOM 文本。真实 Electron/CDP 已验证中文段落拖选后 Document 显示 selection box，Source mode 同步选中 `样例，用来验证中英`。截图: `/tmp/tylina-document-drag-selection-cjk.png`、`/tmp/tylina-document-drag-selection-cjk-source.png`。
+- [x] 接入第一版 Document mouse drag 实时反馈: pointer move 超过点击阈值后会继续用 provider rendered page point -> source range 更新同文件 source-backed range，并用 request id 避免异步 move 结果乱序覆盖；释放鼠标前已经能看到 provider-backed selection box。真实 Electron/CDP 已验证中文段落拖动中高亮，截图: `/tmp/tylina-document-drag-live-selection-cjk.png`、`/tmp/tylina-document-drag-live-selection-cjk-released.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、更完整 selection/scroll 同步、更完整 source lens positioning 和错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -250,8 +251,8 @@
 - [x] 第一版 Source/Split 源码选区滚动可见: 切回 source textarea 时会把当前 source range 滚入可见区域，长文档中英混排目标已真实截图验证。
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳；当前只完成 Source/Split 打开时 selected source range 可见，不代表完整双向滚动同步。
 - [x] Document mode 第一版 Shift+Left/Right 扩选/缩选: 只覆盖已有 caret 的左右 source offset 选区，使用 provider-backed selection boxes 和 Source/Split 同步 range。
-- [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，drag 结束后生成 source-backed range；还不是实时拖动预览，也不是跨页/跨文件完整 selection。
-- [ ] Document mode 仍必须支持 Shift+Click、Shift+Up/Down/视觉行扩选、双击/三击、实时拖动反馈、跨页拖选和更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
+- [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
+- [ ] Document mode 仍必须支持 Shift+Click、Shift+Up/Down/视觉行扩选、双击/三击、跨页/跨文件拖选、拖动自动滚动和更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。
 - [x] 连续普通 Document 文本输入会合并为一个 undo step；Enter、paste、Delete/Backspace 和移动光标后的输入不并入普通输入事务。

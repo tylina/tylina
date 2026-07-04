@@ -18,6 +18,7 @@ import {
   applyDocumentCompositionCommit,
   applyDocumentCut,
   applyDocumentDelete,
+  applyDocumentDragSelection,
   applyDocumentPaste,
   applyDocumentSelectionMove,
   applyDocumentTextInput,
@@ -104,6 +105,7 @@ export function App(): JSX.Element {
   )
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
+  const documentDragRequestIdRef = useRef(0)
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -414,6 +416,11 @@ export function App(): JSX.Element {
                 ? handlePreviewPageDragStart
                 : undefined
             }
+            onPageDragMove={
+              documentIntelligence && editorState.preview.kind === 'typst'
+                ? handlePreviewPageDragMove
+                : undefined
+            }
             onPageDragEnd={
               documentIntelligence && editorState.preview.kind === 'typst'
                 ? handlePreviewPageDragEnd
@@ -442,6 +449,11 @@ export function App(): JSX.Element {
           onPageDragStart={
             documentIntelligence && editorState.preview.kind === 'typst'
               ? handlePreviewPageDragStart
+              : undefined
+          }
+          onPageDragMove={
+            documentIntelligence && editorState.preview.kind === 'typst'
+              ? handlePreviewPageDragMove
               : undefined
           }
           onPageDragEnd={
@@ -723,6 +735,7 @@ export function App(): JSX.Element {
     pagePoint,
     clientPoint
   }: PreviewPagePointerPoint): void {
+    documentDragRequestIdRef.current += 1
     documentDragAnchorRef.current = {
       pageIndex,
       pagePoint,
@@ -732,12 +745,45 @@ export function App(): JSX.Element {
     }
   }
 
+  function handlePreviewPageDragMove(point: PreviewPagePointerPoint): void {
+    if (!documentIntelligence) {
+      return
+    }
+
+    const anchor = documentDragAnchorRef.current
+    if (!anchor) {
+      return
+    }
+
+    const sourceState = editorState
+    if (
+      sourceState.workspace.renderGeneration !== anchor.renderGeneration ||
+      sourceState.workspace.sourceRevision !== anchor.sourceRevision
+    ) {
+      return
+    }
+
+    if (!isDocumentDragPastClickTolerance(anchor, point)) {
+      return
+    }
+
+    const requestId = ++documentDragRequestIdRef.current
+    applyResolvedDocumentDragSelection({
+      sourceState,
+      anchor,
+      point,
+      requestId,
+      requireActiveDrag: true
+    })
+  }
+
   function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void {
     if (!documentIntelligence) {
       return
     }
 
     const anchor = documentDragAnchorRef.current
+    const requestId = ++documentDragRequestIdRef.current
     documentDragAnchorRef.current = null
     if (!anchor) {
       handlePreviewPagePoint(point)
@@ -752,21 +798,46 @@ export function App(): JSX.Element {
       return
     }
 
-    const dragDistance = Math.hypot(
-      point.clientPoint.x - anchor.clientPoint.x,
-      point.clientPoint.y - anchor.clientPoint.y
-    )
-    if (dragDistance <= DOCUMENT_DRAG_CLICK_TOLERANCE_PX) {
+    if (!isDocumentDragPastClickTolerance(anchor, point)) {
       handlePreviewPagePoint(point)
       return
     }
 
+    applyResolvedDocumentDragSelection({
+      sourceState,
+      anchor,
+      point,
+      requestId,
+      requireActiveDrag: false
+    })
+  }
+
+  function applyResolvedDocumentDragSelection({
+    sourceState,
+    anchor,
+    point,
+    requestId,
+    requireActiveDrag
+  }: {
+    sourceState: EditorState
+    anchor: DocumentDragAnchor
+    point: PreviewPagePointerPoint
+    requestId: number
+    requireActiveDrag: boolean
+  }): void {
     void Promise.all([
       resolveSourceRangeForPagePoint(sourceState, anchor),
       resolveSourceRangeForPagePoint(sourceState, point)
     ])
       .then(([anchorRange, focusRange]) => {
         if (!anchorRange || !focusRange) {
+          return
+        }
+
+        if (
+          documentDragRequestIdRef.current !== requestId ||
+          (requireActiveDrag && !documentDragAnchorRef.current)
+        ) {
           return
         }
 
@@ -790,7 +861,11 @@ export function App(): JSX.Element {
           })
 
           return selectedRange
-            ? applySelectedSourceRange(currentState, selectedRange)
+            ? applyDocumentDragSelection(currentState, {
+                selectedSourceRange: selectedRange,
+                anchorRange,
+                focusRange
+              })
             : currentState
         })
       })
@@ -853,6 +928,18 @@ function isSameSourceRange(
     left?.filePath === right.filePath &&
     left.start.offset === right.start.offset &&
     left.end.offset === right.end.offset
+  )
+}
+
+function isDocumentDragPastClickTolerance(
+  anchor: PreviewPagePointerPoint,
+  point: PreviewPagePointerPoint
+): boolean {
+  return (
+    Math.hypot(
+      point.clientPoint.x - anchor.clientPoint.x,
+      point.clientPoint.y - anchor.clientPoint.y
+    ) > DOCUMENT_DRAG_CLICK_TOLERANCE_PX
   )
 }
 
@@ -1125,6 +1212,7 @@ function PreviewPane({
   compileError,
   onPagePoint,
   onPageDragStart,
+  onPageDragMove,
   onPageDragEnd,
   onKeyDown,
   onCopy,
@@ -1149,6 +1237,7 @@ function PreviewPane({
   compileError: string | null
   onPagePoint?: (hit: PreviewPagePoint) => void
   onPageDragStart?: (hit: PreviewPagePointerPoint) => void
+  onPageDragMove?: (hit: PreviewPagePointerPoint) => void
   onPageDragEnd?: (hit: PreviewPagePointerPoint) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -1262,6 +1351,24 @@ function PreviewPane({
                   }
 
                   onPageDragStart({
+                    pageIndex: page.pageIndex,
+                    pagePoint,
+                    clientPoint: { x: event.clientX, y: event.clientY }
+                  })
+                }}
+                onPointerMove={(event) => {
+                  if ((event.buttons & 1) !== 1 || !onPageDragMove) {
+                    return
+                  }
+
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pagePoint = createPagePointFromClientPoint({
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    pageRect: rect,
+                    pageSize: page.pageSize
+                  })
+
+                  onPageDragMove({
                     pageIndex: page.pageIndex,
                     pagePoint,
                     clientPoint: { x: event.clientX, y: event.clientY }

@@ -1201,6 +1201,51 @@ export function applySelectedSourceRange(
   }
 }
 
+export function applyDocumentDragSelection(
+  state: EditorState,
+  {
+    selectedSourceRange,
+    anchorRange,
+    focusRange
+  }: {
+    selectedSourceRange: SourceRange
+    anchorRange: SourceRange
+    focusRange: SourceRange
+  }
+): EditorState {
+  const canContinueMainFileSelection =
+    selectedSourceRange.filePath === state.workspace.mainFilePath &&
+    anchorRange.filePath === state.workspace.mainFilePath &&
+    focusRange.filePath === state.workspace.mainFilePath
+  const documentSelectionAnchorOffset = canContinueMainFileSelection
+    ? anchorRange.start.offset
+    : null
+  const documentSelectionFocusOffset = canContinueMainFileSelection
+    ? focusRange.end.offset
+    : null
+
+  if (
+    isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
+    state.documentSelectionAnchorOffset === documentSelectionAnchorOffset &&
+    state.documentSelectionFocusOffset === documentSelectionFocusOffset
+  ) {
+    return state
+  }
+
+  return {
+    ...state,
+    activeSourceFilePath:
+      state.workspace.files[selectedSourceRange.filePath]
+        ? selectedSourceRange.filePath
+        : state.activeSourceFilePath,
+    selectedSourceRange,
+    documentSelectionAnchorOffset,
+    documentSelectionFocusOffset,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
 export function applySelectedRenderedPositions(
   state: EditorState,
   selectedRenderedPositions: RenderedPosition[]
