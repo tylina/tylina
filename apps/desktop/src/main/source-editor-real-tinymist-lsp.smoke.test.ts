@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/selectionRange/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/selectionRange/rename/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -146,6 +146,25 @@ smoke('real Tinymist LSP smoke', () => {
         )
         expect(extractSelectionRangeDepths(selectionRanges).length).toBe(2)
         expect(extractSelectionRangeDepths(selectionRanges).some((depth) => depth > 1)).toBe(true)
+
+        const prepareRename = await requestWithTimeout(
+          transport.request('textDocument/prepareRename', {
+            textDocument: { uri: mainUri },
+            position: { line: 4, character: 2 }
+          }),
+          'textDocument/prepareRename'
+        )
+        expect(extractPrepareRenamePlaceholder(prepareRename)).toBe('alpha')
+
+        const rename = await requestWithTimeout(
+          transport.request('textDocument/rename', {
+            textDocument: { uri: mainUri },
+            position: { line: 4, character: 2 },
+            newName: 'beta'
+          }),
+          'textDocument/rename'
+        )
+        expect(extractWorkspaceEditNewTexts(rename)).toContain('beta')
 
         const codeActions = await requestWithTimeout(
           transport.request('textDocument/codeAction', {
@@ -287,6 +306,10 @@ async function initializeSmokeLanguageServer({
           publishDiagnostics: {},
           references: {
             dynamicRegistration: false
+          },
+          rename: {
+            dynamicRegistration: false,
+            prepareSupport: true
           },
           selectionRange: {
             dynamicRegistration: false
@@ -532,6 +555,55 @@ function extractSelectionRangeDepth(range: unknown): number {
     current = (current as { parent?: unknown }).parent
   }
   return depth
+}
+
+function extractPrepareRenamePlaceholder(response: unknown): string {
+  if (typeof response !== 'object' || response === null) {
+    return ''
+  }
+
+  const placeholder = (response as { placeholder?: unknown }).placeholder
+  return typeof placeholder === 'string' ? placeholder : ''
+}
+
+function extractWorkspaceEditNewTexts(response: unknown): string[] {
+  if (typeof response !== 'object' || response === null) {
+    return []
+  }
+
+  const edit = response as {
+    changes?: unknown
+    documentChanges?: unknown
+  }
+  const changedTexts =
+    typeof edit.changes === 'object' && edit.changes !== null
+      ? Object.values(edit.changes as Record<string, unknown>).flatMap(extractTextEditNewTexts)
+      : []
+  const documentChangedTexts = Array.isArray(edit.documentChanges)
+    ? edit.documentChanges.flatMap((documentChange) => {
+        if (typeof documentChange !== 'object' || documentChange === null) {
+          return []
+        }
+        return extractTextEditNewTexts((documentChange as { edits?: unknown }).edits)
+      })
+    : []
+
+  return [...changedTexts, ...documentChangedTexts]
+}
+
+function extractTextEditNewTexts(edits: unknown): string[] {
+  if (!Array.isArray(edits)) {
+    return []
+  }
+
+  return edits.flatMap((edit) => {
+    if (typeof edit !== 'object' || edit === null) {
+      return []
+    }
+
+    const newText = (edit as { newText?: unknown }).newText
+    return typeof newText === 'string' ? [newText] : []
+  })
 }
 
 function extractMarkedStringText(value: unknown): string {

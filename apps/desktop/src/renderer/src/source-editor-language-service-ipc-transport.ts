@@ -48,6 +48,10 @@ export interface SourceEditorLanguageServiceInitializeParams {
       references: {
         dynamicRegistration: false
       }
+      rename: {
+        dynamicRegistration: false
+        prepareSupport: true
+      }
       selectionRange: {
         dynamicRegistration: false
       }
@@ -142,6 +146,10 @@ export function createSourceEditorLanguageServiceInitializeParams(
         publishDiagnostics: {},
         references: {
           dynamicRegistration: false
+        },
+        rename: {
+          dynamicRegistration: false,
+          prepareSupport: true
         },
         selectionRange: {
           dynamicRegistration: false

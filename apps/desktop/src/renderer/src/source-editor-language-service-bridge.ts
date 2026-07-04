@@ -127,6 +127,11 @@ export interface SourceEditorTextDocumentReferencesParams {
   }
 }
 
+export interface SourceEditorTextDocumentRenameParams
+  extends SourceEditorTextDocumentPositionParams {
+  newName: string
+}
+
 export interface SourceEditorTextDocumentDocumentSymbolParams {
   textDocument: {
     uri: string
@@ -274,6 +279,21 @@ export function createSourceEditorTextDocumentReferencesParams({
     context: {
       includeDeclaration
     }
+  }
+}
+
+export function createSourceEditorTextDocumentRenameParams({
+  document,
+  offset,
+  newName
+}: {
+  document: SourceEditorDocument
+  offset: number
+  newName: string
+}): SourceEditorTextDocumentRenameParams {
+  return {
+    ...createSourceEditorTextDocumentPositionParams({ document, offset }),
+    newName
   }
 }
 

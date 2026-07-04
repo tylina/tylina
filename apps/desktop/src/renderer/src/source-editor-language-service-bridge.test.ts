@@ -8,6 +8,7 @@ import {
   createSourceEditorDiagnosticMarkers,
   createSourceEditorLanguageServiceWorkspace,
   createSourceEditorTextDocumentPositionParams,
+  createSourceEditorTextDocumentRenameParams,
   createSourceEditorTextDocumentSelectionRangeParams,
   createSourceEditorTextDocumentChange,
   publishSourceEditorLanguageServiceDiagnostics,
@@ -268,6 +269,34 @@ describe('source editor language service bridge', () => {
           character: 5
         }
       ]
+    })
+  })
+
+  test('creates textDocument rename params from UTF-16 source offsets', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': 'A中😀B\n#let alpha = 1\n#alpha\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+
+    expect(
+      createSourceEditorTextDocumentRenameParams({
+        document,
+        offset: document.text.lastIndexOf('alpha'),
+        newName: 'beta'
+      })
+    ).toEqual({
+      textDocument: {
+        uri: 'untitled:///main.typ'
+      },
+      position: {
+        line: 2,
+        character: 1
+      },
+      newName: 'beta'
     })
   })
 

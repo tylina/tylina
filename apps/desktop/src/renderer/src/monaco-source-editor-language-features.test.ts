@@ -6,8 +6,10 @@ import {
   createMonacoDefinitionLinks,
   createMonacoDocumentSymbols,
   createMonacoHover,
+  createMonacoPrepareRename,
   createMonacoReferenceLocations,
-  createMonacoSelectionRanges
+  createMonacoSelectionRanges,
+  createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
 
 describe('Monaco source editor language features', () => {
@@ -180,6 +182,133 @@ describe('Monaco source editor language features', () => {
       actions: [],
       dispose: expect.any(Function)
     })
+  })
+
+  test('maps LSP workspace edits from changes and text document changes without resource operations', () => {
+    expect(
+      createMonacoWorkspaceEdit({
+        edit: {
+          changes: {
+            'untitled:///main.typ': [
+              {
+                range: {
+                  start: { line: 1, character: 1 },
+                  end: { line: 1, character: 6 }
+                },
+                newText: 'beta'
+              }
+            ]
+          },
+          documentChanges: [
+            {
+              textDocument: {
+                uri: 'untitled:///dep.typ',
+                version: 3
+              },
+              edits: [
+                {
+                  range: {
+                    start: { line: 0, character: 5 },
+                    end: { line: 0, character: 10 }
+                  },
+                  newText: 'beta'
+                }
+              ]
+            },
+            {
+              kind: 'rename',
+              oldUri: 'untitled:///dep.typ',
+              newUri: 'untitled:///renamed.typ'
+            }
+          ]
+        },
+        createResource: (uri) => ({ uri })
+      })
+    ).toEqual({
+      edits: [
+        {
+          resource: { uri: 'untitled:///main.typ' },
+          textEdit: {
+            range: {
+              startLineNumber: 2,
+              startColumn: 2,
+              endLineNumber: 2,
+              endColumn: 7
+            },
+            text: 'beta'
+          },
+          versionId: undefined
+        },
+        {
+          resource: { uri: 'untitled:///dep.typ' },
+          textEdit: {
+            range: {
+              startLineNumber: 1,
+              startColumn: 6,
+              endLineNumber: 1,
+              endColumn: 11
+            },
+            text: 'beta'
+          },
+          versionId: undefined
+        }
+      ]
+    })
+
+    expect(
+      createMonacoWorkspaceEdit({
+        edit: {
+          documentChanges: [
+            {
+              kind: 'rename',
+              oldUri: 'untitled:///dep.typ',
+              newUri: 'untitled:///renamed.typ'
+            }
+          ]
+        },
+        createResource: (uri) => uri
+      })
+    ).toBeNull()
+  })
+
+  test('maps LSP prepareRename ranges to Monaco rename locations', () => {
+    expect(
+      createMonacoPrepareRename({
+        response: {
+          range: {
+            start: { line: 1, character: 1 },
+            end: { line: 1, character: 6 }
+          },
+          placeholder: 'alpha'
+        }
+      })
+    ).toEqual({
+      range: {
+        startLineNumber: 2,
+        startColumn: 2,
+        endLineNumber: 2,
+        endColumn: 7
+      },
+      placeholder: 'alpha'
+    })
+
+    expect(
+      createMonacoPrepareRename({
+        response: {
+          start: { line: 0, character: 5 },
+          end: { line: 0, character: 9 }
+        }
+      })
+    ).toEqual({
+      range: {
+        startLineNumber: 1,
+        startColumn: 6,
+        endLineNumber: 1,
+        endColumn: 10
+      }
+    })
+
+    expect(createMonacoPrepareRename({ response: { defaultBehavior: true } })).toBeNull()
   })
 
   test('maps LSP definition locations to Monaco links without inventing targets', () => {

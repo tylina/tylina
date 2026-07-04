@@ -67,6 +67,11 @@ export interface MonacoSelectionRange {
   range: MonacoCompletionRange
 }
 
+export interface MonacoPrepareRename {
+  range: MonacoCompletionRange
+  placeholder?: string
+}
+
 export interface MonacoCodeActionList<Resource = string> {
   actions: MonacoCodeAction<Resource>[]
   dispose(): void
@@ -221,6 +226,25 @@ export function createMonacoSelectionRanges({
   return response.map(createMonacoSelectionRangeChain)
 }
 
+export function createMonacoPrepareRename({
+  response
+}: {
+  response: unknown
+}): MonacoPrepareRename | null {
+  const responseRecord = isRecord(response) ? response : null
+  const range = createMonacoRangeFromLspRange(responseRecord?.range ?? response)
+  if (!range) {
+    return null
+  }
+
+  return {
+    range,
+    ...(typeof responseRecord?.placeholder === 'string'
+      ? { placeholder: responseRecord.placeholder }
+      : {})
+  }
+}
+
 export function createMonacoCodeActionList<Resource = string>({
   response,
   createResource
@@ -237,6 +261,31 @@ export function createMonacoCodeActionList<Resource = string>({
     actions,
     dispose() {}
   }
+}
+
+export function createMonacoWorkspaceEdit<Resource>({
+  edit,
+  createResource
+}: {
+  edit: unknown
+  createResource: (uri: string) => Resource
+}): MonacoWorkspaceEdit<Resource> | null {
+  if (!isRecord(edit)) {
+    return null
+  }
+
+  const edits = [
+    ...createMonacoWorkspaceTextEditsFromChanges({
+      changes: edit.changes,
+      createResource
+    }),
+    ...createMonacoWorkspaceTextEditsFromDocumentChanges({
+      documentChanges: edit.documentChanges,
+      createResource
+    })
+  ]
+
+  return edits.length > 0 ? { edits } : null
 }
 
 function parseLspCompletionList(response: unknown): LspCompletionList {
@@ -446,18 +495,18 @@ function createMonacoCodeActionCommand(
   }
 }
 
-function createMonacoWorkspaceEdit<Resource>({
-  edit,
+function createMonacoWorkspaceTextEditsFromChanges<Resource>({
+  changes,
   createResource
 }: {
-  edit: unknown
+  changes: unknown
   createResource: (uri: string) => Resource
-}): MonacoWorkspaceEdit<Resource> | null {
-  if (!isRecord(edit) || !isRecord(edit.changes)) {
-    return null
+}): MonacoWorkspaceTextEdit<Resource>[] {
+  if (!isRecord(changes)) {
+    return []
   }
 
-  const edits = Object.entries(edit.changes).flatMap(([uri, textEdits]) => {
+  return Object.entries(changes).flatMap(([uri, textEdits]) => {
     if (!Array.isArray(textEdits)) {
       return []
     }
@@ -470,8 +519,37 @@ function createMonacoWorkspaceEdit<Resource>({
       return monacoTextEdit ? [monacoTextEdit] : []
     })
   })
+}
 
-  return edits.length > 0 ? { edits } : null
+function createMonacoWorkspaceTextEditsFromDocumentChanges<Resource>({
+  documentChanges,
+  createResource
+}: {
+  documentChanges: unknown
+  createResource: (uri: string) => Resource
+}): MonacoWorkspaceTextEdit<Resource>[] {
+  if (!Array.isArray(documentChanges)) {
+    return []
+  }
+
+  return documentChanges.flatMap((documentChange) => {
+    if (!isRecord(documentChange) || !isRecord(documentChange.textDocument)) {
+      return []
+    }
+
+    const uri = documentChange.textDocument.uri
+    if (typeof uri !== 'string' || !Array.isArray(documentChange.edits)) {
+      return []
+    }
+
+    return documentChange.edits.flatMap((textEdit) => {
+      const monacoTextEdit = createMonacoWorkspaceTextEdit({
+        resource: createResource(uri),
+        textEdit
+      })
+      return monacoTextEdit ? [monacoTextEdit] : []
+    })
+  })
 }
 
 function createMonacoWorkspaceTextEdit<Resource>({

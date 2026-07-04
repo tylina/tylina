@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion, hover, definition, references, document symbols, selection ranges, code action, and semantic tokens requests to transport without inventing responses', async () => {
+  test('routes completion, hover, definition, references, document symbols, selection ranges, rename, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -169,6 +169,30 @@ describe('source editor language service client', () => {
             }
           ]
         }
+        if (method === 'textDocument/prepareRename') {
+          return {
+            range: {
+              start: { line: 1, character: 1 },
+              end: { line: 1, character: 5 }
+            },
+            placeholder: 'rect'
+          }
+        }
+        if (method === 'textDocument/rename') {
+          return {
+            changes: {
+              'untitled:///main.typ': [
+                {
+                  range: {
+                    start: { line: 1, character: 1 },
+                    end: { line: 1, character: 5 }
+                  },
+                  newText: 'box'
+                }
+              ]
+            }
+          }
+        }
         if (method === 'textDocument/semanticTokens/full') {
           return { data: [0, 0, 1, 2, 0] }
         }
@@ -198,6 +222,15 @@ describe('source editor language service client', () => {
     const selectionRanges = await client.requestSelectionRanges({
       document,
       offsets: [document.text.indexOf('rect')]
+    })
+    const prepareRename = await client.requestPrepareRename({
+      document,
+      offset: document.text.indexOf('rect')
+    })
+    const rename = await client.requestRename({
+      document,
+      offset: document.text.indexOf('rect'),
+      newName: 'box'
     })
     client.publishDiagnostics({
       uri: document.uri,
@@ -283,6 +316,26 @@ describe('source editor language service client', () => {
         }
       }
     ])
+    expect(prepareRename).toEqual({
+      range: {
+        start: { line: 1, character: 1 },
+        end: { line: 1, character: 5 }
+      },
+      placeholder: 'rect'
+    })
+    expect(rename).toEqual({
+      changes: {
+        'untitled:///main.typ': [
+          {
+            range: {
+              start: { line: 1, character: 1 },
+              end: { line: 1, character: 5 }
+            },
+            newText: 'box'
+          }
+        ]
+      }
+    })
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
     expect(requests).toEqual([
@@ -331,6 +384,21 @@ describe('source editor language service client', () => {
         }
       },
       {
+        method: 'textDocument/prepareRename',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          position: { line: 1, character: 1 }
+        }
+      },
+      {
+        method: 'textDocument/rename',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          position: { line: 1, character: 1 },
+          newName: 'box'
+        }
+      },
+      {
         method: 'textDocument/codeAction',
         params: {
           textDocument: { uri: 'untitled:///main.typ' },
@@ -363,7 +431,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, definition, references, document symbols, selection ranges, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, definition, references, document symbols, selection ranges, rename, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -395,6 +463,12 @@ describe('source editor language service client', () => {
     )
     await expect(
       client.requestSelectionRanges({ document, offsets: [1] })
+    ).rejects.toThrow('does not support request/response')
+    await expect(client.requestPrepareRename({ document, offset: 1 })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(
+      client.requestRename({ document, offset: 1, newName: 'box' })
     ).rejects.toThrow('does not support request/response')
     await expect(
       client.requestCodeActions({ document, range: { start: 1, end: 5 } })

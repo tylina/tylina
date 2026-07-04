@@ -15,8 +15,10 @@ import {
   createMonacoDefinitionLinks,
   createMonacoDocumentSymbols,
   createMonacoHover,
+  createMonacoPrepareRename,
   createMonacoReferenceLocations,
-  createMonacoSelectionRanges
+  createMonacoSelectionRanges,
+  createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
@@ -376,6 +378,64 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor selection ranges failed', error)
             return []
+          }
+        }
+      }),
+      monaco.languages.registerRenameProvider(sourceDocument.languageId, {
+        async resolveRenameLocation(model, position) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestPrepareRename({
+              document: request.sourceDocument,
+              offset: request.offset
+            })
+            const renameLocation = createMonacoPrepareRename({ response })
+            if (!renameLocation) {
+              return null
+            }
+
+            return {
+              range: renameLocation.range,
+              text: renameLocation.placeholder ?? model.getValueInRange(renameLocation.range)
+            }
+          } catch (error) {
+            console.error('Source editor prepare rename failed', error)
+            return null
+          }
+        },
+        async provideRenameEdits(model, position, newName) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestRename({
+              document: request.sourceDocument,
+              offset: request.offset,
+              newName
+            })
+            return createMonacoWorkspaceEdit({
+              edit: response,
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source editor rename failed', error)
+            return null
           }
         }
       }),

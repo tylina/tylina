@@ -115,6 +115,10 @@ describe('source editor language service IPC transport', () => {
             references: {
               dynamicRegistration: false
             },
+            rename: {
+              dynamicRegistration: false,
+              prepareSupport: true
+            },
             selectionRange: {
               dynamicRegistration: false
             },

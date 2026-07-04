@@ -5,6 +5,7 @@ import {
   createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentReferencesParams,
+  createSourceEditorTextDocumentRenameParams,
   createSourceEditorTextDocumentSelectionRangeParams,
   createSourceEditorTextDocumentSemanticTokensParams,
   filterSourceEditorDiagnosticsForSelection,
@@ -19,6 +20,7 @@ import {
   type SourceEditorTextDocumentDocumentSymbolParams,
   type SourceEditorTextDocumentPositionParams,
   type SourceEditorTextDocumentReferencesParams,
+  type SourceEditorTextDocumentRenameParams,
   type SourceEditorTextDocumentSelectionRangeParams,
   type SourceEditorTextDocumentSemanticTokensParams
 } from './source-editor-language-service-bridge'
@@ -31,7 +33,9 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/definition'
   | 'textDocument/documentSymbol'
   | 'textDocument/hover'
+  | 'textDocument/prepareRename'
   | 'textDocument/references'
+  | 'textDocument/rename'
   | 'textDocument/selectionRange'
   | 'textDocument/semanticTokens/full'
 
@@ -47,6 +51,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentDocumentSymbolParams
       | SourceEditorTextDocumentPositionParams
       | SourceEditorTextDocumentReferencesParams
+      | SourceEditorTextDocumentRenameParams
       | SourceEditorTextDocumentSelectionRangeParams
       | SourceEditorTextDocumentSemanticTokensParams
       | unknown
@@ -108,6 +113,22 @@ export interface SourceEditorLanguageServiceClient {
   }: {
     document: SourceEditorDocument
     offsets: number[]
+  }): Promise<TResponse>
+  requestPrepareRename<TResponse = unknown>({
+    document,
+    offset
+  }: {
+    document: SourceEditorDocument
+    offset: number
+  }): Promise<TResponse>
+  requestRename<TResponse = unknown>({
+    document,
+    offset,
+    newName
+  }: {
+    document: SourceEditorDocument
+    offset: number
+    newName: string
   }): Promise<TResponse>
   requestCodeActions<TResponse = unknown>({
     document,
@@ -234,6 +255,25 @@ export function createSourceEditorLanguageServiceClient({
         method: 'textDocument/selectionRange',
         document,
         offsets
+      })
+    },
+
+    requestPrepareRename({ document, offset }) {
+      return requestSourceEditorLanguageService({
+        transport,
+        method: 'textDocument/prepareRename',
+        document,
+        offset
+      })
+    },
+
+    requestRename({ document, offset, newName }) {
+      return requestSourceEditorLanguageServiceRename({
+        transport,
+        method: 'textDocument/rename',
+        document,
+        offset,
+        newName
       })
     },
 
@@ -412,6 +452,32 @@ async function requestSourceEditorLanguageServiceSemanticTokens<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentSemanticTokensParams({ document })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceRename<TResponse>({
+  transport,
+  method,
+  document,
+  offset,
+  newName
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/rename'
+  document: SourceEditorDocument
+  offset: number
+  newName: string
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentRenameParams({ document, offset, newName })
   )
   return response as TResponse
 }
