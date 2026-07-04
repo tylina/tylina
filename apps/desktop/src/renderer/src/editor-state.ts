@@ -63,6 +63,8 @@ export interface EditorState {
   compileStatus: CompileStatus
   compileError: string | null
   selectedSourceRange: SourceRange | null
+  documentSelectionAnchorOffset: number | null
+  documentSelectionFocusOffset: number | null
   selectedRenderedPositions: RenderedPosition[]
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
   preview: PreviewState
@@ -185,6 +187,8 @@ export function createInitialEditorState(source = initialSource): EditorState {
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: rendered.preview
@@ -210,6 +214,8 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     compileStatus: 'first-render-pending',
     compileError: null,
     selectedSourceRange: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: createLoadingPreview(workspace)
@@ -308,6 +314,46 @@ export function applyDocumentCaretMove(
   return {
     ...state,
     selectedSourceRange,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+export function applyDocumentSelectionMove(
+  state: EditorState,
+  direction: 'left' | 'right'
+): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return state
+  }
+
+  const anchorOffset =
+    state.documentSelectionAnchorOffset ??
+    (direction === 'left' ? selection.end : selection.start)
+  const focusOffset =
+    state.documentSelectionFocusOffset ??
+    (direction === 'left' ? selection.start : selection.end)
+  const nextFocusOffset =
+    direction === 'left'
+      ? previousSourceOffset(state.source, focusOffset)
+      : nextSourceOffset(state.source, focusOffset)
+  const selectedSourceRange = createSourceRangeForSelection({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    selection: {
+      start: Math.min(anchorOffset, nextFocusOffset),
+      end: Math.max(anchorOffset, nextFocusOffset)
+    }
+  })
+
+  return {
+    ...state,
+    selectedSourceRange,
+    documentSelectionAnchorOffset: anchorOffset,
+    documentSelectionFocusOffset: nextFocusOffset,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
@@ -1115,6 +1161,8 @@ export function applySelectedSourceRange(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     selectedSourceRange,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
@@ -1344,6 +1392,8 @@ function applyEditorSourcePatch(
       pendingSourcePatch,
       compileError: null,
       selectedSourceRange,
+      documentSelectionAnchorOffset: null,
+      documentSelectionFocusOffset: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     }
@@ -1394,6 +1444,8 @@ function applyEditorSourceResult(
       pendingSourcePatch: null,
       compileError: null,
       selectedSourceRange,
+      documentSelectionAnchorOffset: null,
+      documentSelectionFocusOffset: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     }
@@ -1409,6 +1461,8 @@ function applyEditorSourceResult(
       compileStatus: 'first-render-pending',
       compileError: null,
       selectedSourceRange,
+      documentSelectionAnchorOffset: null,
+      documentSelectionFocusOffset: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: [],
       preview: createLoadingPreview(workspace)
@@ -1426,6 +1480,8 @@ function applyEditorSourceResult(
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: rendered.preview
@@ -1467,7 +1523,9 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
     workspace,
     history,
     pendingSourcePatch: null,
-    selectedSourceRange: state.pendingSourcePatch.selectedSourceRange
+    selectedSourceRange: state.pendingSourcePatch.selectedSourceRange,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null
   }
 }
 
@@ -1491,6 +1549,8 @@ function replacePendingSourceDraft(state: EditorState, source: string): EditorSt
             selectedSourceRange: null
           },
     selectedSourceRange: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }

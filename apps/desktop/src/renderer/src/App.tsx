@@ -19,6 +19,7 @@ import {
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentPaste,
+  applyDocumentSelectionMove,
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
@@ -481,6 +482,16 @@ export function App(): JSX.Element {
       event.key === 'ArrowDown'
     ) {
       event.preventDefault()
+      if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        setEditorState((currentState) =>
+          applyDocumentSelectionMove(
+            currentState,
+            event.key === 'ArrowLeft' ? 'left' : 'right'
+          )
+        )
+        return
+      }
+
       setEditorState((currentState) =>
         applyDocumentCaretMove(
           currentState,

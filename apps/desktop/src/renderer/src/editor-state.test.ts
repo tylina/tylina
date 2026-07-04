@@ -8,6 +8,7 @@ import {
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentCaretMove,
+  applyDocumentSelectionMove,
   applyDocumentPaste,
   applyDocumentTextInput,
   applyRenderedSvgPages,
@@ -892,6 +893,64 @@ describe('desktop editor state', () => {
       createSourceRangeForOffsets(selected, end)
     )
     expect(applyDocumentCaretMove(selected, 'right').selectedRenderedSelectionBoxes).toEqual([])
+  })
+
+  test('extends and shrinks a document text selection with Shift+Arrow by source offsets', () => {
+    const source = 'Hello world.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('world')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 100, y: 96, height: 16 }]
+    )
+
+    const first = applyDocumentSelectionMove(selected, 'right')
+    const second = applyDocumentSelectionMove(first, 'right')
+    const shrunk = applyDocumentSelectionMove(second, 'left')
+
+    expect(first.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(first, offset, offset + 'w'.length)
+    )
+    expect(first.selectedRenderedPositions).toEqual([])
+    expect(first.selectedRenderedSelectionBoxes).toEqual([])
+    expect(second.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(second, offset, offset + 'wo'.length)
+    )
+    expect(shrunk.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(shrunk, offset, offset + 'w'.length)
+    )
+  })
+
+  test('extends a document text selection left through one Chinese character', () => {
+    const source = 'Hello 中文 English.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 English.</text></svg>'
+      }
+    ])
+    const chineseEndOffset = source.indexOf(' English')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, chineseEndOffset)
+    )
+
+    const nextState = applyDocumentSelectionMove(selected, 'left')
+
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(
+        nextState,
+        chineseEndOffset - '文'.length,
+        chineseEndOffset
+      )
+    )
   })
 
   test('backspace deletes the previous English source character from document mode', () => {
