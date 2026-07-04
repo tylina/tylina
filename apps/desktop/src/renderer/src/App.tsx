@@ -1006,7 +1006,7 @@ function isRedoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
 }
 
 function isExpandSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
-  return event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowUp'
+  return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'
 }
 
 function isDocumentArrowKey(

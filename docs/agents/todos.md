@@ -72,7 +72,7 @@
 - [x] 修正真实 block math click 的粗 range 映射: 点击 display equation 内部会返回整个 equation body 的非折叠 source range，Document preview 显示 selection overlay，Source mode 同步选中 `x^2 + y^2 = z^2`。截图: `/tmp/tylina-block-math-source-range.png`。
 - [x] 修正真实 figure body click 的粗 range 映射: 点击 `#figure(...)` 内部非文本主体会返回整个 figure 调用的非折叠 source range；Rust provider 和真实 sidecar 测试覆盖中英文混排 figure caption 与 JS/UTF-8 offset 转换。截图: `/tmp/tylina-figure-source-range.png`。
 - [x] 接入 provider-backed source range -> rendered selection boxes: Source/Split 中跨源码行的中英文混排选区会由 Tinymist/Typst frame spans 生成多个 Document selection boxes，不再只用 range 起止点拼一个大矩形。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
-- [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，第一版曾用 `Alt+ArrowUp` 从当前选区扩到下一层；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`。后续 Option/Alt 保留给 Invisible Parts Mode，selection ladder 快捷键需要迁到非 Option 组合。截图: `/tmp/tylina-selection-ladder-mixed-text.png`。
+- [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，当前键盘入口已从旧的 `Alt+ArrowUp` 迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`）；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`。Option/Alt 保留给 Invisible Parts Mode。截图: `/tmp/tylina-selection-ladder-mixed-text.png`。
 - [x] 接入第一版 source lens live draft: 选区旁 `{}` 按钮打开局部 source textarea，输入会生成 source lens preview draft 并触发真实 Tinymist 编译；成功时更新 SVG 但不推进 committed source revision/history，失败时保留上一版成功 preview 且只在 lens 内显示局部错误；提交后才写入 source patch history，Escape 取消会恢复原 source 和 preview。source lens 输入已有 120ms debounce，快速输入中英文时只触发最终草稿编译。截图: `/tmp/tylina-source-lens-live-open-zh-en.png`、`/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`、`/tmp/tylina-source-lens-debounce-zh-en.png`。
 - [x] 接入第一版 source lens 边缘定位: anchor 根据 provider selection box 在页面右边缘/下边缘翻转，真实 Electron/CDP 用 `右下中文 English lens` 验证 lens 保持在页面内，并位于选区左侧和上方。截图: `/tmp/tylina-source-lens-edge-positioning-zh-en.png`。
 - [x] 接入第一版多文件 `#import` 后端能力: workspace.files 中的 imported Typst file 会进入真实 Tinymist sidecar，imported file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 imported file；long-lived serve session 会移除本次 workspace 中消失的 memory file，不继续使用 stale import。
@@ -406,7 +406,8 @@
 - [ ] 没有错误时不显示常驻 diagnostics/status。
 - [ ] 错误定位不自动抢走用户编辑上下文。
 - [ ] 设计并实现 Invisible Parts Mode: Option/Alt 单击切换显示/隐藏 invisible parts，Option/Alt 快速双击作为 Document/Source/Split 切换的 power gesture，同时保留可点击 UI 入口。
-- [ ] Selection ladder 快捷键不得占用 Option/Alt；改用 `Cmd+Shift+Up/Down`、`Shift+Cmd+Up/Down` 或可配置组合，并保留鼠标/菜单可发现入口。
+- [x] Selection ladder 扩选快捷键不再占用 Option/Alt；当前使用 Primary+Shift+ArrowUp 扩到下一层。
+- [ ] Selection ladder 仍需要缩选快捷键和鼠标/菜单可发现入口；不能只有键盘入口。
 - [ ] Provider 能根据 visible rendered source ranges 的 source order 计算 invisible source gaps，并归属到 page prefix、同页 block 间、page 间、document suffix 或 global scripts 区域。
 - [ ] 第一页前没有 invisible prefix 时，也显示可编辑空 prefix strip，用于写入 `set` / `show` / `let` 等前置脚本。
 - [ ] `#pagebreak(...)` 等分页相关 invisible segment 优先显示在两页之间。

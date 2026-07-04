@@ -79,8 +79,14 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('selectionLadderForSourceRange')
     expect(appSource).toContain('handleExpandSelection')
     expect(appSource).toContain('isExpandSelectionShortcut')
+    expect(appSource).toContain(
+      "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'"
+    )
     expect(appSource).toContain('pickNextSelectionLadderRange')
     expect(appSource).not.toContain('source.indexOf(')
+    expect(appSource).not.toContain(
+      "event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowUp'"
+    )
   })
 
   test('keeps selected source ranges visible when Source or Split mode opens', () => {

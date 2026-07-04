@@ -669,7 +669,7 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 
 - Option/Alt 单击保留给 Invisible Parts Mode 显示/隐藏切换。
 - Option/Alt 快速双击可以作为 Document / Source / Split 模式切换的 power gesture。
-- 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。Selection ladder 的键盘入口优先使用 `Cmd+Shift+Up/Down`、`Shift+Cmd+Up/Down` 或后续可配置组合，不占用 Option/Alt。
+- 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），不占用 Option/Alt；后续缩选和可配置组合仍待设计。
 - 必须有可点击 UI 入口；Option/Alt 不能是唯一发现方式。
 
 Invisible source strip 也是 editing surface。它应复用 source editor/LSP bridge，支持 completion、hover、diagnostics、selection/caret 同步和 source patch history。聚焦 invisible strip 时，可以轻量高亮它影响或关联的 rendered range；但普通点击 visible text 仍默认编辑 visible text，不默认跳到 invisible rule。
