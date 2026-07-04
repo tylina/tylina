@@ -466,6 +466,7 @@
 - [ ] Split mode 左右分隔线可以拖动调整 Source editor 与 Document preview 宽度；拖动过程不抢走当前编辑 surface 的输入状态，布局比例应进入 view state/history 或用户偏好，重渲染和模式切换后不乱跳。
 - [ ] 设计并实现 Typora-like workspace 侧栏: 默认可收起、低打扰，不是 IDE explorer 常驻主界面；支持当前 untitled workspace、打开/创建真实 workspace/project、每个 workspace 下的轻量文件树、双击 `.typ` 切换当前 main file、资源/依赖可见但不抢 Document 默认体验。
 - [ ] Workspace UI 必须对齐 Monaco/Tinymist model，而不是只做视觉文件树: workspace root、main file、file URI、memory files/resources、package cache/source revision 和 diagnostics 归属都要能被 Source editor、Document provider、lens 和 Invisible strip 复用。
+- [x] 接入第一版 workspace sidebar 纯模型: 从真实 `WorkspaceState` 派生 untitled/project workspace 列表、main file、active file、文件树条目和 resource 条目；`setWorkspaceMainFile` 可以切换 `.typ` main file 且不伪造 source revision。这只是 UI/LSP 前置状态模型，不代表 workspace 侧栏 UI 完成。
 - [ ] 从 Document mode 进入 Source/Split 时定位当前 source range。
 - [ ] 从 Source/Split 返回 Document mode 时保持上下文。
 - [ ] 长块编辑路径可用。
