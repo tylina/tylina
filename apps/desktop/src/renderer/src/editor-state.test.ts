@@ -53,6 +53,7 @@ import {
   createSourcePaneSelectionScrollTop,
   createSourceRangeBetweenSourceRanges,
   hasTextRenderedPositions,
+  pickDocumentBackspaceStructureBoundaryRange,
   pickDocumentStructureFallbackRange,
   createTestModeSnapshot,
   emitRenderedEvent,
@@ -1755,6 +1756,62 @@ describe('desktop editor state', () => {
         wholeLineRange
       ])
     ).toEqual(rectRange)
+  })
+
+  test('picks the outer code expression when backspace starts at structure body text', () => {
+    const source = '#rect[ABC]\n'
+    const state = createInitialEditorState(source)
+    const caretAtBodyStart = createSourceRangeForOffsets(state, source.indexOf('ABC'))
+    const textRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('ABC'),
+      source.indexOf('ABC') + 'ABC'.length
+    )
+    const contentRange = createSourceRangeForOffsets(state, source.indexOf('['), source.indexOf(']') + 1)
+    const expressionRange = createSourceRangeForOffsets(state, source.indexOf('#rect'), source.indexOf('\n'))
+
+    expect(
+      pickDocumentBackspaceStructureBoundaryRange(caretAtBodyStart, [
+        textRange,
+        contentRange,
+        expressionRange
+      ], source)
+    ).toEqual(expressionRange)
+  })
+
+  test('picks the outer code expression when backspace reaches the structure end', () => {
+    const source = '#rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const state = createInitialEditorState(source)
+    const expressionEnd = source.indexOf('\nAfter.')
+    const caretAfterExpression = createSourceRangeForOffsets(state, expressionEnd)
+    const callRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('rect'),
+      expressionEnd
+    )
+    const expressionRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('#rect'),
+      expressionEnd
+    )
+
+    expect(
+      pickDocumentBackspaceStructureBoundaryRange(caretAfterExpression, [
+        callRange,
+        expressionRange
+      ], source)
+    ).toEqual(expressionRange)
+  })
+
+  test('does not pick a structure backspace range in the middle of editable text', () => {
+    const source = '#rect[ABC]\n'
+    const state = createInitialEditorState(source)
+    const caretAfterA = createSourceRangeForOffsets(state, source.indexOf('ABC') + 'A'.length)
+    const expressionRange = createSourceRangeForOffsets(state, source.indexOf('#rect'), source.indexOf('\n'))
+
+    expect(
+      pickDocumentBackspaceStructureBoundaryRange(caretAfterA, [expressionRange], source)
+    ).toBeNull()
   })
 
   test('treats provider element positions as non-text document caret targets', () => {

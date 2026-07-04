@@ -604,6 +604,7 @@ Lens 的出现应由当前输入上下文自然触发，而不是只靠鼠标点
 - Lens 默认位于当前 rendered formula 或 caret 上方，并且不能遮挡正在编辑的公式。
 - 实时预览和局部错误都在 lens 附近。
 - Enter 或 check icon 确认，Escape 或 x icon 取消；离开 lens 时按最新 draft 编译结果确认或取消。
+- Lens 内普通方向键先在 lens source editor 中移动 caret/selection；当 caret/selection 已经处于 lens 边界并继续向外移动时，Left/Right/Up/Down 可以切回相邻 Document target。这个离开动作等价于 lens 失焦 finish: 最新 draft 编译成功则确认并回到相邻 caret/selection，编译失败则按 Escape 取消并恢复打开 lens 前的 Document 状态；pending 时不能用旧成功结果误提交。
 - Lens 内 Cmd+Enter 不提交，而是在 lens draft 中向下插入新行并把 lens caret 跳到新行；Shift+Enter 也插入换行，因为普通 Enter 在 lens 中保留给确认。旧的 Cmd/Ctrl+Enter 提交行为不符合最新设计，后续要用测试保护为换行行为。
 - 提交前不推进 committed source revision/history。
 - Source caret/selection 与 rendered preview caret/selection 的同步必须通过 provider/draft mapping 验证。
@@ -705,8 +706,12 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 - page 之前显示与该 page 之前 source 区间相关的 invisible scripts。
 - page 之间显示夹在两页 visible content 之间的 invisible scripts。
 - 同页 visible blocks 之间可以显示夹在它们 source range 之间的 invisible scripts。
+- `#pagebreak(...)` 这类页间 invisible segment 使用 page-between source strip，位置在相关两页之间，视觉上类似 prefix code strip，而不是把它伪装成任意一页里的普通文本。
+- `#set text(red)`、`#let x = 1`、局部 `#show` 或其它页内 invisible segment 如果能归属到某个 visible block/caret 附近，使用轻量 source lens-like editor 出现在不遮挡内容的位置；它复用 lens 的 live compile、局部错误和 finish 规则。
 - source 行号必须显示；不连续行号之间用轻微间隔区分。
 - 视觉上是轻量 source strip，不是常驻 IDE 面板。
+
+普通 Document 导航默认跳过 invisible source，不在不可见源码处画假 caret。Left/Right/Up/Down 或 Backspace/Delete 如果从 visible target 的边界遇到 invisible segment，必须先把它变成明确可见的 editing target: 页间 segment 打开对应 page-between strip，页内 segment 打开对应 source lens-like editor。用户进入这些 invisible editing targets 后，方向键在内部移动；到达边界后继续向外移动、点击其它位置或失焦时按 lens finish 规则关闭: 编译成功则确认，编译失败则取消。Backspace/Delete 不允许静默删除 invisible source，必须先让用户看到将要作用的 source-backed range。
 
 快捷键原则:
 
@@ -714,6 +719,7 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 - Option/Alt 快速双击可以作为 Document / Source / Split 模式切换的 power gesture。
 - 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），缩选键盘入口为 Primary+Shift+ArrowDown（macOS 为 `Cmd+Shift+ArrowDown`，其它平台通常为 `Ctrl+Shift+ArrowDown`），不占用 Option/Alt；后续仍要补可发现入口和可配置组合。
 - 必须有可点击 UI 入口；Option/Alt 不能是唯一发现方式。
+- Option/Alt 展开时应一次性显示当前视图相关的 invisible parts，包括 page prefix、page-between strips、同页 block 间 strip、页内 lens-like invisible editors 和 suffix/global scripts；关闭时回到只显示 visible targets 的 Document surface。
 
 Invisible source strip 也是 editing surface。它应复用 source editor/LSP bridge，支持 completion、hover、diagnostics、selection/caret 同步和 source patch history。聚焦 invisible strip 时，可以轻量高亮它影响或关联的 rendered range；但普通点击 visible text 仍默认编辑 visible text，不默认跳到 invisible rule。
 

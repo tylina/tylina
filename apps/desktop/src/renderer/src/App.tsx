@@ -69,7 +69,9 @@ import {
   markEditorCompileFailed,
   markEditorCompiling,
   pickDocumentStructureFallbackRange,
+  pickDocumentBackspaceStructureBoundaryRange,
   setEditorMode,
+  shouldProbeDocumentBackspaceStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   updateEditorSourceFile,
   type DocumentArrowDirection,
@@ -664,6 +666,10 @@ export function App(): JSX.Element {
 
     if (event.key === 'Backspace') {
       event.preventDefault()
+      if (shouldProbeDocumentBackspaceStructureBoundary(editorState)) {
+        handleDocumentBackspaceStructureBoundary()
+        return
+      }
       setEditorState((currentState) => applyDocumentBackspace(currentState))
       return
     }
@@ -753,6 +759,56 @@ export function App(): JSX.Element {
         })
       })
       .catch(() => undefined)
+  }
+
+  function handleDocumentBackspaceStructureBoundary(): void {
+    if (!documentIntelligence || !editorState.selectedSourceRange) {
+      setEditorState((currentState) => applyDocumentBackspace(currentState))
+      return
+    }
+
+    const workspace = createEditorCompileWorkspace(editorState)
+    const selectedRange = editorState.selectedSourceRange
+    const source = editorState.source
+    const probeOffset = Math.max(0, selectedRange.start.offset - 1)
+
+    void documentIntelligence
+      .selectionLadderForSourceRange({
+        workspace,
+        filePath: selectedRange.filePath,
+        startOffset: probeOffset,
+        endOffset: probeOffset
+      })
+      .then((ranges) => {
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
+            currentState.source !== source ||
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+          ) {
+            return currentState
+          }
+
+          const structureRange = pickDocumentBackspaceStructureBoundaryRange(
+            selectedRange,
+            ranges,
+            source
+          )
+
+          return structureRange
+            ? applySelectedSourceRange(currentState, structureRange)
+            : applyDocumentBackspace(currentState)
+        })
+      })
+      .catch(() => {
+        setEditorState((currentState) =>
+          currentState.source === source &&
+          isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+            ? applyDocumentBackspace(currentState)
+            : currentState
+        )
+      })
   }
 
   function handleShrinkSelection(): void {

@@ -253,6 +253,7 @@
 - [ ] Preview anchor 只能存在于 preview draft 或 mapping query；不得写入 canonical source、undo history 或 Source/Split 用户源码；anchor span 不能被当作用户 source range。
 - [ ] `=`, `-`, `+` 空结构必须通过 preview-only 占位符号/anchor 产生真实文本 span 或等价 bounds，让 provider 返回准确 caret；旧的 marker/相邻行 fallback 只能算第一版过渡，不能作为最终完成。
 - [ ] 建立 DocumentTarget 导航模型: 点击或方向键落在可编辑文本时显示 text caret；落在非文本但可见的对象/块/图形/公式块/figure/table/CeTZ/Fletcher 等 visible part 时显示 structure selection；普通 Document caret 移动只在 visible editable/selection targets 之间移动，默认跳过 invisible source。
+- [ ] DocumentTarget 导航模型必须覆盖 invisible source: Left/Right/Up/Down 或 Backspace/Delete 从 visible target 边界遇到 `#pagebreak(...)`、`#set text(red)`、`#let x = 1`、局部 `#show`、comment 或 metadata 时，不能画假 caret 或静默删除；必须先打开明确可见的 page-between strip 或页内 source lens-like editor。
 - [ ] Backspace/Delete/方向键覆盖空结构: 空标题退化普通段落，空列表/枚举退化普通段落，空术语项在 term/description slot 间有可见退化路径，连续空段落可达且 caret 不消失。
 - [x] 第一版 `=`, `-`, `+` Document structure intent: collapsed caret 在行首/空编辑位输入 marker 时自动生成可编译的 `= `、`- `、`+ ` source patch，caret 落在正文 slot；在已有 heading 正文 slot 继续输入 `=` 会升级为 `== `。这只是 source intent，空结构准确 caret 仍必须接 preview anchor。
 - [ ] 输入 `== Title` 可形成二级标题或对应 Typst 标题结构，并通过真实 preview anchor 显示空标题 caret。
@@ -334,6 +335,7 @@
 - [ ] 点击和方向键移动到 inline math、display math、table/figure 非文本结构、CeTZ/Fletcher、theorem body、包输出等结构对象时显示 selection 高亮，不显示假 caret。
 - [ ] 实现结构 selection 与内部文本 caret 的方向键进出规则: `#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])` 等结构从外侧移动进入时先选中完整外层 expression；继续沿同方向移动时进入可定位内部文本的末尾/开头；穿过内部文本后回到外层 structure selection；再继续移动才从包含 `#` 的外层 range 边界离开。所有 selection 后续方向键都必须从 selection 自己的方向边界和可见子 target 出发，不能沿用进入 selection 前的旧 caret/focus。
 - [ ] 实现结构边界 Backspace/Delete 保护选择: 例如 `A #rect() B` 中 caret 在 `B` 前时，第一次 Backspace 只选中完整 `#rect()` structure range 并显示 selection，不直接删除；已有 structure selection 且 draft 编译/错误恢复可用时，再次 Backspace/Delete 才删除或退化该完整 active range。`#rect[<caret>ABC]`、`#rect()[<caret>ABC]`、`#rect(.., [<caret>ABC])`、`#figure(.., caption: [<caret>xxxx])` 这类含内部文本的结构，在内部 caret 位于文本开头时 Backspace 也应先提升到外层 structure selection，不能删除不可见/结构 marker 或污染 source。
+- [x] 接入第一版 Document Backspace 结构边界保护选择: collapsed caret 前一个 source 字符是结构边界字符时，Document Backspace 先用真实 provider selection ladder 查找最小完整 `#...` code expression range，命中后只选中结构、不改 source；已有结构 selection 下再次 Backspace 才删除。Renderer 单测覆盖 `#rect[<caret>ABC]`、`#rect(...)<caret>` 和 `#rect[A<caret>BC]` 不误触发；真实 Electron/CDP 验证 `#rect[<caret>ABC]` 第一次 Backspace 选中完整 `#rect[ABC]` 且 source 不变，第二次 Backspace 删除结构。截图: `/tmp/tylina-backspace-rect-body-start-selects-structure.png`、`/tmp/tylina-backspace-rect-body-start-deletes-structure.png`。
 - [ ] 点击 table cell、figure caption、theorem/showybox/Touying body 内可定位普通文本时显示 text caret 并直接编辑；双击、selection ladder、非 Option 的扩选快捷键或点击非文本装饰区域才扩大到 cell/caption/body/container selection。
 - [ ] Table/figure selection ladder 覆盖 cell/caption text -> cell/caption content -> row/column/body -> table/figure call；删除/copy/paste 按当前层级作用于 source range。
 - [ ] 非折叠 Document selection 状态下裸 Enter 统一打开对应 selection lens，包括普通文本 selection 和结构 selection；Split/Source 仍要定位并浅高亮 source editor range，但右侧 Document surface 的 Enter 不能回退成换行替换选区。
@@ -449,6 +451,9 @@
 - [ ] Provider 能根据 visible rendered source ranges 的 source order 计算 invisible source gaps，并归属到 page prefix、同页 block 间、page 间、document suffix 或 global scripts 区域。
 - [ ] 第一页前没有 invisible prefix 时，也显示可编辑空 prefix strip，用于写入 `set` / `show` / `let` 等前置脚本。
 - [ ] `#pagebreak(...)` 等分页相关 invisible segment 优先显示在两页之间。
+- [ ] 页间 invisible segment 使用 page-between source strip，例如 `#pagebreak(...)` 显示在相关两页之间；页内 invisible segment 使用轻量 source lens-like editor，例如 `Some text\n#set text(red)\nSome text` 中的 `#set text(red)` 在不遮挡内容的位置出现。
+- [ ] Invisible strip / 页内 invisible lens-like editor 复用 source lens finish 规则: 内部方向键先移动 source caret/selection，Left/Right/Up/Down 到边界后继续向外移动或失焦时关闭；最新 draft 编译成功则确认，编译失败则按 Escape 取消，pending 时不能用旧成功结果误提交。
+- [ ] Option/Alt 展开时一次性显示当前视图相关的 invisible parts: page prefix、page-between strips、同页 block 间 strip、页内 lens-like invisible editors 和 suffix/global scripts；关闭后回到只显示 visible targets 的 Document surface。
 - [ ] Invisible source strip 显示源码行号；行号不连续时用轻微间隔分组。
 - [ ] Invisible source strip 复用 source editor/LSP bridge、source patch history 和 diagnostics；聚焦时可轻量高亮关联 rendered range。
 

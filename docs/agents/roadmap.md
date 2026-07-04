@@ -276,6 +276,7 @@ Source lens 的基本行为:
 - 有错误时保留上一次成功渲染结果，lens 留在原处显示局部错误，不把用户带到全局错误面板。
 - 无错误时实时更新 SVG。
 - 单行 inline lens 中 Enter 或极轻 check icon 确认，Escape 或 x icon 取消。Focus 离开 lens 或点击其它位置时执行 finish: 最新 draft 编译成功则确认，失败则取消；pending 时不能用旧成功结果误提交。Lens 内 Cmd+Enter 不是确认，而是向下插入新行并把 lens caret 跳到新行；Shift+Enter 也输入换行，因为普通 Enter 已经保留给确认。
+- Lens 内普通方向键先在 lens source editor 中移动 caret/selection；当 caret/selection 已经处于 lens 边界并继续向外移动时，Left/Right/Up/Down 可以切回相邻 Document target。这个离开动作等价于 lens 失焦 finish: 最新 draft 编译成功则确认并回到相邻 caret/selection，编译失败则按 Escape 取消并恢复打开 lens 前的 Document 状态；pending 时不能用旧成功结果误提交。
 - Inline math lens 应像一行贴近公式的 source 输入，例如 `$x + y$`，视觉上克制，不带多余 chrome。Check/x 只作为两个小圆形浮动 icon，不形成重 toolbar。
 - Code/script trigger lens 应像一行轻量 source 输入，例如 `#<caret>`；若输入扩展为多行 `set`、`show`、`let`、`import` 或函数调用，再自然变成多行 lens。
 - 普通 raw/code block 不应默认弹 lens；它有自己的 Document code block surface。语言 tag 是独立 chip/浮动编辑框，代码正文是块内可编辑文本。

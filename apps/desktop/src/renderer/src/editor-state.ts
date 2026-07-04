@@ -1667,6 +1667,66 @@ export function pickDocumentStructureFallbackRange(
   )
 }
 
+export function shouldProbeDocumentBackspaceStructureBoundary(state: EditorState): boolean {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start !== selection.end || selection.start === 0) {
+    return false
+  }
+
+  return isDocumentBackspaceStructureBoundaryCharacter(
+    previousSourceCharacter(state.source, selection.start)?.character ?? null
+  )
+}
+
+export function pickDocumentBackspaceStructureBoundaryRange(
+  currentRange: SourceRange,
+  candidateRanges: SourceRange[],
+  source: string
+): SourceRange | null {
+  if (!isCollapsedSourceRange(currentRange)) {
+    return null
+  }
+
+  const currentOffset = currentRange.start.offset
+  if (
+    currentOffset === 0 ||
+    !isDocumentBackspaceStructureBoundaryCharacter(
+      previousSourceCharacter(source, currentOffset)?.character ?? null
+    )
+  ) {
+    return null
+  }
+
+  const previousOffset = previousSourceOffset(source, currentOffset)
+  const containingCodeExpressionRanges = candidateRanges
+    .filter((range) => {
+      if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
+        return false
+      }
+
+      const start = Math.min(range.start.offset, range.end.offset)
+      const end = Math.max(range.start.offset, range.end.offset)
+
+      return (
+        start <= previousOffset &&
+        previousOffset < end &&
+        currentOffset <= end &&
+        source[start] === '#'
+      )
+    })
+    .sort((left, right) => {
+      const leftLength = Math.abs(left.end.offset - left.start.offset)
+      const rightLength = Math.abs(right.end.offset - right.start.offset)
+      return leftLength - rightLength
+    })
+
+  return containingCodeExpressionRanges[0] ?? null
+}
+
+function isDocumentBackspaceStructureBoundaryCharacter(character: string | null): boolean {
+  return character === '[' || character === ']' || character === ')' || character === '}'
+}
+
 function isSameStartPrefixRange(range: SourceRange, ranges: SourceRange[]): boolean {
   const start = Math.min(range.start.offset, range.end.offset)
   const end = Math.max(range.start.offset, range.end.offset)
