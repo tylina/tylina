@@ -60,6 +60,7 @@ import {
   markEditorCompiling,
   setEditorMode,
   updateEditorSourceFile,
+  type DocumentArrowDirection,
   type EditorState,
   type Mode,
   type SourceSelection
@@ -539,35 +540,17 @@ export function App(): JSX.Element {
       return
     }
 
-    if (
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight' ||
-      event.key === 'ArrowUp' ||
-      event.key === 'ArrowDown'
-    ) {
+    if (isDocumentArrowKey(event.key)) {
       event.preventDefault()
-      if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      const direction = createDocumentArrowDirection(event.key)
+      if (event.shiftKey) {
         setEditorState((currentState) =>
-          applyDocumentSelectionMove(
-            currentState,
-            event.key === 'ArrowLeft' ? 'left' : 'right'
-          )
+          applyDocumentSelectionMove(currentState, direction)
         )
         return
       }
 
-      setEditorState((currentState) =>
-        applyDocumentCaretMove(
-          currentState,
-          event.key === 'ArrowLeft'
-            ? 'left'
-            : event.key === 'ArrowRight'
-              ? 'right'
-              : event.key === 'ArrowUp'
-                ? 'up'
-                : 'down'
-        )
-      )
+      setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
       return
     }
 
@@ -1024,6 +1007,24 @@ function isRedoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
 
 function isExpandSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
   return event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowUp'
+}
+
+function isDocumentArrowKey(
+  key: string
+): key is 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' {
+  return key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown'
+}
+
+function createDocumentArrowDirection(
+  key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
+): DocumentArrowDirection {
+  return key === 'ArrowLeft'
+    ? 'left'
+    : key === 'ArrowRight'
+      ? 'right'
+      : key === 'ArrowUp'
+        ? 'up'
+        : 'down'
 }
 
 function isPrimaryModifier(event: KeyboardEvent<HTMLElement>): boolean {

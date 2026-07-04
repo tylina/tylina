@@ -295,9 +295,11 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
   })
 }
 
+export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
+
 export function applyDocumentCaretMove(
   state: EditorState,
-  direction: 'left' | 'right' | 'up' | 'down'
+  direction: DocumentArrowDirection
 ): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
@@ -323,7 +325,7 @@ export function applyDocumentCaretMove(
 
 export function applyDocumentSelectionMove(
   state: EditorState,
-  direction: 'left' | 'right'
+  direction: DocumentArrowDirection
 ): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
@@ -332,14 +334,15 @@ export function applyDocumentSelectionMove(
 
   const anchorOffset =
     state.documentSelectionAnchorOffset ??
-    (direction === 'left' ? selection.end : selection.start)
+    (isBackwardDocumentArrowDirection(direction) ? selection.end : selection.start)
   const focusOffset =
     state.documentSelectionFocusOffset ??
-    (direction === 'left' ? selection.start : selection.end)
-  const nextFocusOffset =
-    direction === 'left'
-      ? previousSourceOffset(state.source, focusOffset)
-      : nextSourceOffset(state.source, focusOffset)
+    (isBackwardDocumentArrowDirection(direction) ? selection.start : selection.end)
+  const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
+    state.source,
+    focusOffset,
+    direction
+  )
   const selectedSourceRange = createSourceRangeForSelection({
     source: state.source,
     mainFilePath: state.workspace.mainFilePath,
@@ -359,10 +362,30 @@ export function applyDocumentSelectionMove(
   }
 }
 
+function isBackwardDocumentArrowDirection(direction: DocumentArrowDirection): boolean {
+  return direction === 'left' || direction === 'up'
+}
+
+function createDocumentSelectionMoveFocusOffset(
+  source: string,
+  focusOffset: number,
+  direction: DocumentArrowDirection
+): number {
+  if (direction === 'left') {
+    return previousSourceOffset(source, focusOffset)
+  }
+
+  if (direction === 'right') {
+    return nextSourceOffset(source, focusOffset)
+  }
+
+  return sourceOffsetOnAdjacentLine(source, focusOffset, direction)
+}
+
 function createDocumentCaretMoveOffset(
   source: string,
   selection: SourceSelection,
-  direction: 'left' | 'right' | 'up' | 'down'
+  direction: DocumentArrowDirection
 ): number {
   if (selection.start !== selection.end) {
     return direction === 'left' || direction === 'up' ? selection.start : selection.end

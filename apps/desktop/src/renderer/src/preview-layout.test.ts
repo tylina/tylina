@@ -135,12 +135,14 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('event.nativeEvent.isComposing')
   })
 
-  test('routes Shift+Left and Shift+Right through document source selection movement', () => {
+  test('routes Shift+Arrow through document source selection movement', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('applyDocumentSelectionMove')
+    expect(appSource).toContain('if (isDocumentArrowKey(event.key))')
     expect(appSource).toContain('event.shiftKey')
-    expect(appSource).toContain("event.key === 'ArrowLeft' || event.key === 'ArrowRight'")
+    expect(appSource).toContain("key === 'ArrowUp'")
+    expect(appSource).toContain("? 'up'")
   })
 
   test('routes document pointer drags through provider-backed source ranges', () => {

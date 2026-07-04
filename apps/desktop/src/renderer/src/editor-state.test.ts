@@ -1090,6 +1090,44 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('extends and shrinks a document text selection with Shift+Up/Down by source line columns', () => {
+    const source = 'First English line.\n中文 second line.\nThird line.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>First English line.</text><text>中文 second line.</text><text>Third line.</text></svg>'
+      }
+    ])
+    const caretOffset = source.indexOf('second') + 'sec'.length
+    const previousLineOffset = source.indexOf('English')
+    const nextLineOffset = source.indexOf('line.', source.indexOf('Third'))
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, caretOffset)
+    )
+
+    const extendedUp = applyDocumentSelectionMove(selected, 'up')
+    const shrunkDown = applyDocumentSelectionMove(extendedUp, 'down')
+    const extendedDown = applyDocumentSelectionMove(selected, 'down')
+
+    expect(extendedUp.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(extendedUp, previousLineOffset, caretOffset)
+    )
+    expect(extendedUp.documentSelectionAnchorOffset).toBe(caretOffset)
+    expect(extendedUp.documentSelectionFocusOffset).toBe(previousLineOffset)
+    expect(extendedUp.selectedRenderedPositions).toEqual([])
+    expect(extendedUp.selectedRenderedSelectionBoxes).toEqual([])
+    expect(shrunkDown.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(shrunkDown, caretOffset)
+    )
+    expect(shrunkDown.documentSelectionAnchorOffset).toBe(caretOffset)
+    expect(shrunkDown.documentSelectionFocusOffset).toBe(caretOffset)
+    expect(extendedDown.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(extendedDown, caretOffset, nextLineOffset)
+    )
+  })
+
   test('backspace deletes the previous English source character from document mode', () => {
     const source = 'Hello world.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
