@@ -1,0 +1,206 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import { createWorkspaceState } from '@tylina/document-intelligence'
+
+import type {
+  SourceEditorLanguageServiceApi,
+  SourceEditorLanguageServiceServerNotification
+} from '../../shared/source-editor-language-service'
+import { createSourceEditorLanguageServiceWorkspace } from './source-editor-language-service-bridge'
+import { createSourceEditorLanguageServiceClient } from './source-editor-language-service-client'
+import {
+  connectSourceEditorLanguageServiceDiagnostics,
+  createSourceEditorLanguageServiceIpcTransport,
+  initializeSourceEditorLanguageService
+} from './source-editor-language-service-ipc-transport'
+import { createSourceEditorDocument } from './source-editor-model'
+
+describe('source editor language service IPC transport', () => {
+  test('lets the renderer client send document lifecycle and request traffic through preload API', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ contents: 'hover result' })
+    const transport = createSourceEditorLanguageServiceIpcTransport(api)
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '= 中文\n#rect()\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const client = createSourceEditorLanguageServiceClient({ transport })
+
+    await client.syncDocument({ document })
+    await expect(client.requestHover({ document, offset: document.text.indexOf('rect') })).resolves.toEqual(
+      { contents: 'hover result' }
+    )
+
+    expect(api.notify).toHaveBeenCalledWith({
+      method: 'textDocument/didOpen',
+      params: {
+        textDocument: {
+          uri: 'untitled:///main.typ',
+          languageId: 'typst',
+          version: 1,
+          text: '= 中文\n#rect()\n'
+        }
+      }
+    })
+    expect(api.request).toHaveBeenCalledWith({
+      method: 'textDocument/hover',
+      params: {
+        textDocument: { uri: 'untitled:///main.typ' },
+        position: { line: 1, character: 1 }
+      }
+    })
+  })
+
+  test('sends standard initialize and initialized before syncing source documents', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({
+      capabilities: {
+        hoverProvider: true
+      }
+    })
+    const transport = createSourceEditorLanguageServiceIpcTransport(api)
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '= Tylina\n'
+      }
+    })
+
+    await expect(
+      initializeSourceEditorLanguageService({
+        transport,
+        workspace: createSourceEditorLanguageServiceWorkspace(workspace)
+      })
+    ).resolves.toEqual({
+      capabilities: {
+        hoverProvider: true
+      }
+    })
+
+    expect(api.request).toHaveBeenCalledWith({
+      method: 'initialize',
+      params: {
+        processId: null,
+        rootPath: '/untitled',
+        rootUri: 'untitled:///',
+        capabilities: {
+          textDocument: {
+            completion: {},
+            hover: {},
+            publishDiagnostics: {},
+            synchronization: {}
+          },
+          workspace: {
+            workspaceFolders: true
+          }
+        },
+        workspaceFolders: [
+          {
+            uri: 'untitled:///',
+            name: 'Untitled'
+          }
+        ]
+      }
+    })
+    expect(api.notify).toHaveBeenCalledWith({
+      method: 'initialized',
+      params: {}
+    })
+  })
+
+  test('maps Tinymist publishDiagnostics notifications into synced source document markers', async () => {
+    const api = createLanguageServiceApi()
+    const transport = createSourceEditorLanguageServiceIpcTransport(api)
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': 'A中😀B\n#let value = 1\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const onDiagnosticMarkers = vi.fn()
+
+    await client.syncDocument({ document })
+    const disconnect = connectSourceEditorLanguageServiceDiagnostics({
+      api,
+      client,
+      onDiagnosticMarkers
+    })
+
+    emitNotification(api, {
+      method: 'textDocument/publishDiagnostics',
+      params: {
+        uri: document.uri,
+        diagnostics: [
+          {
+            range: {
+              start: { line: 0, character: 1 },
+              end: { line: 0, character: 4 }
+            },
+            severity: 1,
+            message: '中文 diagnostic',
+            source: 'tinymist'
+          }
+        ]
+      }
+    })
+
+    expect(onDiagnosticMarkers).toHaveBeenCalledWith([
+      {
+        uri: 'untitled:///main.typ',
+        sourceSelection: {
+          start: 'A'.length,
+          end: 'A中😀'.length
+        },
+        severity: 'error',
+        message: '中文 diagnostic',
+        source: 'tinymist'
+      }
+    ])
+
+    disconnect()
+  })
+})
+
+type TestLanguageServiceApi = SourceEditorLanguageServiceApi & {
+  _notificationHandlers: Array<
+    (notification: SourceEditorLanguageServiceServerNotification) => void
+  >
+}
+
+function createLanguageServiceApi(): TestLanguageServiceApi {
+  const notificationHandlers: Array<
+    (notification: SourceEditorLanguageServiceServerNotification) => void
+  > = []
+
+  return {
+    request: vi.fn<SourceEditorLanguageServiceApi['request']>(),
+    notify: vi.fn<SourceEditorLanguageServiceApi['notify']>(async () => undefined),
+    onNotification: vi.fn<SourceEditorLanguageServiceApi['onNotification']>((handler) => {
+      notificationHandlers.push(handler)
+      return () => {
+        const index = notificationHandlers.indexOf(handler)
+        if (index !== -1) {
+          notificationHandlers.splice(index, 1)
+        }
+      }
+    }),
+    _notificationHandlers: notificationHandlers
+  }
+}
+
+function emitNotification(
+  api: TestLanguageServiceApi,
+  notification: SourceEditorLanguageServiceServerNotification
+): void {
+  for (const handler of api._notificationHandlers) {
+    handler(notification)
+  }
+}

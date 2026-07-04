@@ -14,17 +14,18 @@ import {
 import type { SourceEditorDocument } from './source-editor-model'
 
 export type SourceEditorLanguageServiceRequestMethod =
+  | 'initialize'
   | 'textDocument/completion'
   | 'textDocument/hover'
 
 export interface SourceEditorLanguageServiceTransport {
   notify(
-    method: SourceEditorLanguageServiceNotification['method'],
-    params: SourceEditorLanguageServiceNotification['params']
+    method: SourceEditorLanguageServiceNotification['method'] | 'initialized',
+    params: SourceEditorLanguageServiceNotification['params'] | Record<string, never>
   ): void | Promise<void>
   request?(
     method: SourceEditorLanguageServiceRequestMethod,
-    params: SourceEditorTextDocumentPositionParams
+    params: SourceEditorTextDocumentPositionParams | unknown
   ): Promise<unknown>
 }
 

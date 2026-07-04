@@ -89,6 +89,10 @@ import {
   createReferenceTriggerSourceLensDraft,
   type SourceLensDraft
 } from './source-lens'
+import {
+  createSourceEditorLanguageServiceSession,
+  type SourceEditorLanguageServiceSession
+} from './source-editor-language-service-session'
 import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 
@@ -123,6 +127,7 @@ const DOCUMENT_DRAG_CLICK_TOLERANCE_PX = 4
 
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
+  const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
@@ -135,6 +140,9 @@ export function App(): JSX.Element {
   const documentDragLastAppliedRequestIdRef = useRef(0)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
+  const sourceEditorLanguageServiceSessionRef =
+    useRef<SourceEditorLanguageServiceSession | null>(null)
+  const syncedSourceEditorDocumentRef = useRef<{ uri: string } | null>(null)
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -189,6 +197,81 @@ export function App(): JSX.Element {
     editorState.compileStatus === 'failed' &&
     editorState.compileError &&
     !(sourceLensDraft && hasSourceLensPreviewDraft)
+
+  useEffect(() => {
+    if (!sourceEditorLanguageService) {
+      return
+    }
+
+    const session = createSourceEditorLanguageServiceSession({
+      api: sourceEditorLanguageService
+    })
+    sourceEditorLanguageServiceSessionRef.current = session
+
+    return () => {
+      syncedSourceEditorDocumentRef.current = null
+      if (sourceEditorLanguageServiceSessionRef.current === session) {
+        sourceEditorLanguageServiceSessionRef.current = null
+      }
+      session.dispose()
+    }
+  }, [sourceEditorLanguageService])
+
+  useEffect(() => {
+    const session = sourceEditorLanguageServiceSessionRef.current
+    if (!session) {
+      return
+    }
+
+    if (editorState.mode === 'document') {
+      const syncedDocument = syncedSourceEditorDocumentRef.current
+      if (syncedDocument) {
+        syncedSourceEditorDocumentRef.current = null
+        void sourceEditorLanguageServiceSessionRef.current
+          ?.closeDocument({ document: syncedDocument })
+          .catch(() => undefined)
+      }
+      return
+    }
+
+    const document = sourcePaneState.document
+    const previousSyncedDocument = syncedSourceEditorDocumentRef.current
+    let cancelled = false
+
+    const syncSourceEditorDocument = async (): Promise<void> => {
+      try {
+        if (previousSyncedDocument && previousSyncedDocument.uri !== document.uri) {
+          await session.closeDocument({ document: previousSyncedDocument })
+        }
+        if (cancelled) {
+          return
+        }
+
+        await session.syncDocument({
+          workspace: editorState.workspace,
+          document: sourcePaneState.document
+        })
+        if (!cancelled) {
+          syncedSourceEditorDocumentRef.current = { uri: document.uri }
+        }
+      } catch (error) {
+        console.error('Source editor LSP sync failed', error)
+      }
+    }
+
+    void syncSourceEditorDocument()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    editorState.mode,
+    editorState.workspace,
+    sourceEditorLanguageService,
+    sourcePaneState.document.uri,
+    sourcePaneState.document.version,
+    sourcePaneState.document.text
+  ])
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))

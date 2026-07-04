@@ -182,6 +182,19 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getOffsetAt')
   })
 
+  test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain("from './source-editor-language-service-session'")
+    expect(appSource).toContain('window.tylina?.sourceEditorLanguageService')
+    expect(appSource).toContain('createSourceEditorLanguageServiceSession')
+    expect(appSource).toContain("editorState.mode === 'document'")
+    expect(appSource).toContain('closeDocument({ document: syncedDocument })')
+    expect(appSource).toContain('session.syncDocument')
+    expect(appSource).toContain('workspace: editorState.workspace')
+    expect(appSource).toContain('document: sourcePaneState.document')
+  })
+
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')

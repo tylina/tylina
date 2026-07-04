@@ -1,0 +1,129 @@
+import type {
+  SourceEditorLanguageServiceApi,
+  SourceEditorLanguageServiceServerNotification
+} from '../../shared/source-editor-language-service'
+import type {
+  SourceEditorDiagnosticMarker,
+  SourceEditorLanguageServiceDiagnostic,
+  SourceEditorLanguageServiceWorkspace
+} from './source-editor-language-service-bridge'
+import type {
+  SourceEditorLanguageServiceClient,
+  SourceEditorLanguageServiceTransport
+} from './source-editor-language-service-client'
+
+export interface SourceEditorLanguageServiceInitializeParams {
+  processId: null
+  rootPath: string
+  rootUri: string
+  capabilities: {
+    textDocument: {
+      completion: Record<string, never>
+      hover: Record<string, never>
+      publishDiagnostics: Record<string, never>
+      synchronization: Record<string, never>
+    }
+    workspace: {
+      workspaceFolders: true
+    }
+  }
+  workspaceFolders: Array<{
+    uri: string
+    name: string
+  }>
+}
+
+export function createSourceEditorLanguageServiceIpcTransport(
+  api: SourceEditorLanguageServiceApi
+): SourceEditorLanguageServiceTransport {
+  return {
+    notify(method, params) {
+      return api.notify({ method, params })
+    },
+    request(method, params) {
+      return api.request({ method, params })
+    }
+  }
+}
+
+export async function initializeSourceEditorLanguageService({
+  transport,
+  workspace
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  workspace: SourceEditorLanguageServiceWorkspace
+}): Promise<unknown> {
+  if (!transport.request) {
+    throw new Error('Source editor language service transport does not support initialize')
+  }
+
+  const result = await transport.request(
+    'initialize',
+    createSourceEditorLanguageServiceInitializeParams(workspace)
+  )
+  await transport.notify('initialized', {})
+  return result
+}
+
+export function createSourceEditorLanguageServiceInitializeParams(
+  workspace: SourceEditorLanguageServiceWorkspace
+): SourceEditorLanguageServiceInitializeParams {
+  return {
+    processId: null,
+    rootPath: workspace.rootPath,
+    rootUri: workspace.rootUri,
+    capabilities: {
+      textDocument: {
+        completion: {},
+        hover: {},
+        publishDiagnostics: {},
+        synchronization: {}
+      },
+      workspace: {
+        workspaceFolders: true
+      }
+    },
+    workspaceFolders: workspace.workspaceFolders
+  }
+}
+
+export function connectSourceEditorLanguageServiceDiagnostics({
+  api,
+  client,
+  onDiagnosticMarkers
+}: {
+  api: SourceEditorLanguageServiceApi
+  client: SourceEditorLanguageServiceClient
+  onDiagnosticMarkers?: (markers: SourceEditorDiagnosticMarker[]) => void
+}): () => void {
+  return api.onNotification((notification) => {
+    const params = parsePublishDiagnosticsNotification(notification)
+    if (!params) {
+      return
+    }
+
+    const markers = client.publishDiagnostics(params)
+    onDiagnosticMarkers?.(markers)
+  })
+}
+
+function parsePublishDiagnosticsNotification(
+  notification: SourceEditorLanguageServiceServerNotification
+): { uri: string; diagnostics: SourceEditorLanguageServiceDiagnostic[] } | null {
+  if (notification.method !== 'textDocument/publishDiagnostics') {
+    return null
+  }
+
+  const params = notification.params as {
+    uri?: unknown
+    diagnostics?: unknown
+  }
+  if (typeof params?.uri !== 'string' || !Array.isArray(params.diagnostics)) {
+    return null
+  }
+
+  return {
+    uri: params.uri,
+    diagnostics: params.diagnostics as SourceEditorLanguageServiceDiagnostic[]
+  }
+}

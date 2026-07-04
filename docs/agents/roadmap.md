@@ -901,7 +901,7 @@ Touying 工作流的目标:
 - 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source editor 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
 - 从 Source/Split 返回 Document mode 时保持上下文。
 - 左侧 Source editor 已接入第一版 Monaco code editor surface；下一步是把它推进到真正可复用的 source editor/LSP bridge。Electron/Web 方向继续优先 Monaco；`local/typesetter` 证明源码编辑器应承接 completion、hover、diagnostics、formatting、search、快捷键和 offset 转换职责，但它的 GTK/sourceview UI 技术栈不复用。
-- 已有第一版 language-service bridge 纯模型、renderer client/transport 边界、main 侧 Tinymist LSP stdio transport 底座和 Electron IPC/preload 边界，覆盖 workspace root URI、main file URI、memory files/resources、LSP textDocument open/change/close 通知、completion/hover request 参数、publishDiagnostics 到 source marker 的映射、标准 `Content-Length` JSON-RPC framing、`tinymist lsp` 进程管理，以及 renderer request/notification/server notification 的 IPC 通道；下一步才是让 renderer client 走 IPC transport 并接入真实 Tinymist LSP lifecycle，先提供 completion、hover、diagnostics，再扩展 semantic tokens、document symbols、goto/refs、rename、formatting、selection range 和 source/doc 双向定位。
+- 已有第一版 language-service bridge 纯模型、renderer client/transport 边界、main 侧 Tinymist LSP stdio transport 底座、Electron IPC/preload 边界和 renderer IPC session，覆盖 workspace root URI、main file URI、memory files/resources、LSP textDocument open/change/close 通知、completion/hover request 参数、publishDiagnostics 到 source marker 的映射、标准 `Content-Length` JSON-RPC framing、`tinymist lsp` 进程管理、renderer request/notification/server notification 的 IPC 通道，以及 Source/Split 当前 document 的标准 initialize/initialized + didOpen/didChange/didClose 纵向切片；下一步才是把 diagnostics markers 接到 Monaco UI，并接入真实 completion、hover，再扩展 semantic tokens、document symbols、goto/refs、rename、formatting、selection range 和 source/doc 双向定位。
 - Source/Split 左侧、source lens、Invisible Parts strip 后续复用同一 source editor/LSP bridge；不能让每个 overlay 各写一套正则补全、高亮和错误展示。
 
 验收:
@@ -909,7 +909,7 @@ Touying 工作流的目标:
 - Document/Source/Split 自然切换。
 - Source/Split 可以处理长块、复杂宏和编译错误。
 - Source/Split 有最小 completion、hover、diagnostics；lens 后续复用同一 source editor/LSP bridge。
-- Monaco/Tinymist LSP spike 至少证明 main file 和 imported file 的 model URI、open/change/close、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和 completion/hover 请求都能稳定工作；当前完成到 bridge/client 输入模型、main stdio transport 底座、Electron IPC/preload 边界和 diagnostics marker 映射，不能把它当成真实 Tinymist LSP/Monaco 语言功能完成。
+- Monaco/Tinymist LSP spike 至少证明 main file 和 imported file 的 model URI、open/change/close、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和 completion/hover 请求都能稳定工作；当前完成到 bridge/client 输入模型、main stdio transport 底座、Electron IPC/preload 边界、renderer IPC session 和 diagnostics source marker 映射，不能把它当成真实 Tinymist LSP/Monaco 语言功能完成。
 - 没有错误时不显示常驻 diagnostics/status。
 - 错误定位不会自动抢走用户的编辑上下文。
 
