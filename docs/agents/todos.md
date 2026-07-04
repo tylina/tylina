@@ -111,7 +111,8 @@
 - [ ] 继续实现 `#` / `@` / 可附着 `<label>` 的自动 trigger lens: 输入这些 marker 时，不先写入主 Document source，也不让主 Document 进入坏编译状态；创建 lens-local draft，主页面保持上一版成功 preview，确认成功才提交 source patch，Escape/取消/失败离开都不污染 source。
 - [ ] 补齐 `$` 自动 inline math lens 的最终体验: 单行自适应 UI、圆形 check/x icons、Escape 取消截图、blur finish、lens 内 source/rendered caret 双向同步、中文/英文/数学混排和 block math/trailing label。
 - [ ] 重做 Document 方向键、Enter、Backspace/Delete 的 target-aware 行为验收: 普通文本是 caret 和文本编辑；非文本可见对象是 structure selection；Enter 在文本 caret 是换行/续写、在结构 selection 是打开 lens；Backspace/Delete 在文本、文本 selection、结构 selection、空结构上分别执行可见且可编译的删除、合并、退化或 lens/Source fallback，不能删除看不见的 anchor，不能让 caret 消失，也不能只按源码 offset 猜。
-- [ ] 在继续做 lens UI、DocumentTarget 或 input bridge 前，先拆分 `apps/desktop/src/renderer/src/App.tsx` 的边界: 至少把 source lens UI、PreviewPane/document overlay、Document input bridge/keyboard routing、SourcePane 分文件，避免继续在 2000 行级别组件里追加行为。
+- [x] 第一版拆出 source lens UI: `SourceLensButton` / `SourceLensEditor` 已移到 `source-lens-ui.tsx`，`source-lens.ts` 保留 source lens draft/trigger 状态逻辑，避免继续把 lens UI 追加到 `App.tsx`。
+- [ ] 继续拆分 `apps/desktop/src/renderer/src/App.tsx`: PreviewPane/document overlay、Document input bridge/keyboard routing、SourcePane 仍应分文件；当前 App 仍接近 2000 行，后续 lens UI、DocumentTarget 或 input bridge 大改前不能继续堆条件分支。
 
 ## 推荐 goal 描述
 

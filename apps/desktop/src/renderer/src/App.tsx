@@ -48,7 +48,6 @@ import {
   createPageOverlayCaretBox,
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
-  createSourceLensOverlayAnchor,
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -79,9 +78,9 @@ import {
 } from './editor-state'
 import {
   createInlineMathTriggerSourceLensDraft,
-  type SourceLensDraft,
-  type SourceLensTextSelection
+  type SourceLensDraft
 } from './source-lens'
+import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 
 const nextMode: Record<Mode, Mode> = {
   document: 'source',
@@ -1475,161 +1474,6 @@ function createSourcePaneScrollMetrics(textarea: HTMLTextAreaElement): {
 function parseCssPixels(value: string, fallback: number): number {
   const parsed = Number.parseFloat(value)
   return Number.isFinite(parsed) ? parsed : fallback
-}
-
-function SourceLensButton({
-  anchorBox,
-  pageSize,
-  onOpenSourceLens
-}: {
-  anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
-  pageSize: { width: number; height: number }
-  onOpenSourceLens: () => void
-}): JSX.Element {
-  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
-
-  return (
-    <button
-      className="sourceLensButton"
-      data-testid="source-lens-button"
-      data-source-lens-horizontal={anchor.horizontalPlacement}
-      data-source-lens-vertical={anchor.verticalPlacement}
-      type="button"
-      title="Edit source range"
-      aria-label="Edit selected source range"
-      style={{
-        left: `${anchor.leftPercent}%`,
-        top: `${anchor.topPercent}%`
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation()
-        onOpenSourceLens()
-      }}
-    >
-      {'{}'}
-    </button>
-  )
-}
-
-function SourceLensEditor({
-  anchorBox,
-  pageSize,
-  value,
-  initialSelection,
-  commitOnEnter,
-  compileError,
-  canCommit,
-  onChange,
-  onCommit,
-  onCancel
-}: {
-  anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
-  pageSize: { width: number; height: number }
-  value: string
-  initialSelection?: SourceLensTextSelection
-  commitOnEnter?: boolean
-  compileError: string | null
-  canCommit: boolean
-  onChange: (value: string) => void
-  onCommit: () => void
-  onCancel: () => void
-}): JSX.Element {
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
-
-  useEffect(() => {
-    const textarea = textareaRef.current
-    if (!textarea) {
-      return
-    }
-
-    textarea.focus()
-    if (initialSelection) {
-      textarea.setSelectionRange(initialSelection.start, initialSelection.end)
-      return
-    }
-
-    textarea.select()
-  }, [initialSelection])
-
-  return (
-    <form
-      className="sourceLens"
-      data-testid="source-lens"
-      data-source-lens-horizontal={anchor.horizontalPlacement}
-      data-source-lens-vertical={anchor.verticalPlacement}
-      style={{
-        left: `${anchor.leftPercent}%`,
-        top: `${anchor.topPercent}%`
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
-      onSubmit={(event) => {
-        event.preventDefault()
-        event.stopPropagation()
-        if (canCommit) {
-          onCommit()
-        }
-      }}
-    >
-      <textarea
-        className="sourceLensTextarea"
-        data-testid="source-lens-textarea"
-        ref={textareaRef}
-        spellCheck={false}
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          event.stopPropagation()
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            onCancel()
-            return
-          }
-
-          if (event.key === 'Enter' && commitOnEnter) {
-            event.preventDefault()
-            if (canCommit) {
-              onCommit()
-            }
-            return
-          }
-
-          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
-            event.preventDefault()
-            if (canCommit) {
-              onCommit()
-            }
-          }
-        }}
-      />
-      {compileError ? (
-        <p className="sourceLensError" data-testid="source-lens-error">
-          {compileError}
-        </p>
-      ) : null}
-      <div className="sourceLensActions">
-        <button
-          className="sourceLensAction"
-          disabled={!canCommit}
-          type="submit"
-          title="Commit"
-          aria-label="Commit source lens edit"
-        >
-          &gt;
-        </button>
-        <button
-          className="sourceLensAction"
-          type="button"
-          title="Cancel"
-          aria-label="Cancel source lens edit"
-          onClick={onCancel}
-        >
-          x
-        </button>
-      </div>
-    </form>
-  )
 }
 
 function createDocumentInputBridgeStyle({

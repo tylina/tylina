@@ -6,6 +6,7 @@ import { describe, expect, test } from 'vitest'
 
 const stylesPath = join(dirname(fileURLToPath(import.meta.url)), 'styles.css')
 const appPath = join(dirname(fileURLToPath(import.meta.url)), 'App.tsx')
+const sourceLensUiPath = join(dirname(fileURLToPath(import.meta.url)), 'source-lens-ui.tsx')
 
 describe('Typst preview layout CSS', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
@@ -130,6 +131,8 @@ describe('Typst preview layout CSS', () => {
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
+    const lensSource = `${appSource}\n${sourceLensUiSource}`
 
     expect(appSource).toContain('sourceLensDraft')
     expect(appSource).toContain('handleOpenSourceLens')
@@ -140,6 +143,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('commitSourceLensPreviewDraft')
     expect(appSource).toContain('cancelSourceLensPreviewDraft')
     expect(appSource).toContain('createInlineMathTriggerSourceLensDraft')
+    expect(appSource).toContain("from './source-lens-ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
       appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
     )
@@ -148,18 +152,18 @@ describe('Typst preview layout CSS', () => {
     )
     expect(appSource).toContain('initialSelection={sourceLensDraft.initialSelection}')
     expect(appSource).toContain('commitOnEnter={sourceLensDraft.commitOnEnter}')
-    expect(appSource).toContain("event.key === 'Enter' && commitOnEnter")
+    expect(sourceLensUiSource).toContain("event.key === 'Enter' && commitOnEnter")
     expect(appSource).toContain('sourceLensDraft ? [] : selectedRenderedPositions')
-    expect(appSource).toContain('data-testid="source-lens-button"')
-    expect(appSource).toContain('data-testid="source-lens"')
-    expect(appSource).toContain('data-testid="source-lens-error"')
-    expect(appSource).toContain('data-source-lens-horizontal={anchor.horizontalPlacement}')
-    expect(appSource).toContain('data-source-lens-vertical={anchor.verticalPlacement}')
+    expect(lensSource).toContain('data-testid="source-lens-button"')
+    expect(lensSource).toContain('data-testid="source-lens"')
+    expect(lensSource).toContain('data-testid="source-lens-error"')
+    expect(lensSource).toContain('data-source-lens-horizontal={anchor.horizontalPlacement}')
+    expect(lensSource).toContain('data-source-lens-vertical={anchor.verticalPlacement}')
     expect(appSource).toContain("editorState.pendingSourcePatch?.kind === 'source-lens-preview'")
     expect(appSource).toContain('shouldShowCompileNotice')
     expect(appSource).toContain('!(sourceLensDraft && hasSourceLensPreviewDraft)')
-    expect(appSource).toContain("event.key === 'Escape'")
-    expect(appSource).not.toContain('dangerouslySetInnerHTML={{ __html: sourceLensDraft')
+    expect(sourceLensUiSource).toContain("event.key === 'Escape'")
+    expect(lensSource).not.toContain('dangerouslySetInnerHTML={{ __html: sourceLensDraft')
     expect(styles).toContain('.sourceLensButton')
     expect(styles).toContain('.sourceLens')
     expect(styles).toContain('.sourceLensTextarea')
