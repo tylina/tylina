@@ -90,6 +90,7 @@ import {
   createReferenceTriggerSourceLensDraft,
   type SourceLensDraft
 } from './source-lens'
+import { SplitSurface } from './split-surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
   type SourceEditorLanguageServiceSession
@@ -518,76 +519,80 @@ export function App(): JSX.Element {
         ) : null}
 
         {shouldShowSplitSurface ? (
-          <div className="splitSurface">
-            <SourcePane
-              sourceDocument={sourcePaneState.document}
-              source={sourcePaneState.source}
-              sourceSelection={sourcePaneState.sourceSelection}
-              diagnosticMarkers={sourceEditorDiagnosticMarkers}
-              languageServiceSession={sourceEditorLanguageServiceSession}
-              isActive={editorState.activeEditingSurface === 'source'}
-              onActivate={handleActivateSourceSurface}
-              onChange={(source) =>
-                setEditorState((currentState) =>
-                  updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
-                )
-              }
-              onSelectSourceRange={(selection) =>
-                handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
-              }
-            />
-            <PreviewPane
-              lines={editorState.preview.lines}
-              svgPages={editorState.preview.svgPages}
-              selectedRenderedPositions={editorState.selectedRenderedPositions}
-              selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
-              sourceLensDraft={sourceLensDraft}
-              documentFocusRequest={sourceLensFocusReturnRequest}
-              sourceLensError={sourceLensError}
-              canCommitSourceLensDraft={canCommitSourceLensDraft}
-              canOpenSourceLens={canOpenSourceLens}
-              previewKind={editorState.preview.kind}
-              compileStatus={editorState.compileStatus}
-              compileError={editorState.compileError}
-              onPagePoint={
-                documentIntelligence && editorState.preview.kind === 'typst'
-                  ? handlePreviewPagePoint
-                  : undefined
-              }
-              onPageDragStart={
-                documentIntelligence && editorState.preview.kind === 'typst'
-                  ? handlePreviewPageDragStart
-                  : undefined
-              }
-              onPageDragMove={
-                documentIntelligence && editorState.preview.kind === 'typst'
-                  ? handlePreviewPageDragMove
-                  : undefined
-              }
-              onPageDragEnd={
-                documentIntelligence && editorState.preview.kind === 'typst'
-                  ? handlePreviewPageDragEnd
-                  : undefined
-              }
-              onPageDoubleClick={
-                documentIntelligence && editorState.preview.kind === 'typst'
-                  ? handlePreviewPageDoubleClick
-                  : undefined
-              }
-              onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
-              onCopy={canCopyDocument ? handleDocumentCopy : undefined}
-              onCut={canCutDocument ? handleDocumentCut : undefined}
-              onPaste={canEditDocument ? handleDocumentPaste : undefined}
-              onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
-              onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
-              onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
-              onActivateDocumentSurface={handleActivateDocumentSurface}
-              onOpenSourceLens={handleOpenSourceLens}
-              onChangeSourceLensDraft={handleChangeSourceLensDraft}
-              onCommitSourceLens={handleCommitSourceLens}
-              onCancelSourceLens={handleCancelSourceLens}
-            />
-          </div>
+          <SplitSurface
+            sourcePane={
+              <SourcePane
+                sourceDocument={sourcePaneState.document}
+                source={sourcePaneState.source}
+                sourceSelection={sourcePaneState.sourceSelection}
+                diagnosticMarkers={sourceEditorDiagnosticMarkers}
+                languageServiceSession={sourceEditorLanguageServiceSession}
+                isActive={editorState.activeEditingSurface === 'source'}
+                onActivate={handleActivateSourceSurface}
+                onChange={(source) =>
+                  setEditorState((currentState) =>
+                    updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
+                  )
+                }
+                onSelectSourceRange={(selection) =>
+                  handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
+                }
+              />
+            }
+            documentPane={
+              <PreviewPane
+                lines={editorState.preview.lines}
+                svgPages={editorState.preview.svgPages}
+                selectedRenderedPositions={editorState.selectedRenderedPositions}
+                selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
+                sourceLensDraft={sourceLensDraft}
+                documentFocusRequest={sourceLensFocusReturnRequest}
+                sourceLensError={sourceLensError}
+                canCommitSourceLensDraft={canCommitSourceLensDraft}
+                canOpenSourceLens={canOpenSourceLens}
+                previewKind={editorState.preview.kind}
+                compileStatus={editorState.compileStatus}
+                compileError={editorState.compileError}
+                onPagePoint={
+                  documentIntelligence && editorState.preview.kind === 'typst'
+                    ? handlePreviewPagePoint
+                    : undefined
+                }
+                onPageDragStart={
+                  documentIntelligence && editorState.preview.kind === 'typst'
+                    ? handlePreviewPageDragStart
+                    : undefined
+                }
+                onPageDragMove={
+                  documentIntelligence && editorState.preview.kind === 'typst'
+                    ? handlePreviewPageDragMove
+                    : undefined
+                }
+                onPageDragEnd={
+                  documentIntelligence && editorState.preview.kind === 'typst'
+                    ? handlePreviewPageDragEnd
+                    : undefined
+                }
+                onPageDoubleClick={
+                  documentIntelligence && editorState.preview.kind === 'typst'
+                    ? handlePreviewPageDoubleClick
+                    : undefined
+                }
+                onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
+                onCopy={canCopyDocument ? handleDocumentCopy : undefined}
+                onCut={canCutDocument ? handleDocumentCut : undefined}
+                onPaste={canEditDocument ? handleDocumentPaste : undefined}
+                onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
+                onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
+                onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
+                onActivateDocumentSurface={handleActivateDocumentSurface}
+                onOpenSourceLens={handleOpenSourceLens}
+                onChangeSourceLensDraft={handleChangeSourceLensDraft}
+                onCommitSourceLens={handleCommitSourceLens}
+                onCancelSourceLens={handleCancelSourceLens}
+              />
+            }
+          />
         ) : (
           <PreviewPane
             lines={editorState.preview.lines}

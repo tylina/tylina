@@ -16,6 +16,8 @@ const workspaceSidebarUiPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'workspace-sidebar-ui.tsx'
 )
+const splitLayoutPath = join(dirname(fileURLToPath(import.meta.url)), 'split-layout.ts')
+const splitSurfaceUiPath = join(dirname(fileURLToPath(import.meta.url)), 'split-surface-ui.tsx')
 const desktopPackagePath = join(dirname(fileURLToPath(import.meta.url)), '../../../package.json')
 
 describe('Typst preview layout CSS', () => {
@@ -139,6 +141,35 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('.workspaceSidebar')
     expect(styles).toContain('.workspaceSidebar[data-collapsed=\'true\']')
     expect(styles).toContain('.editorShell')
+  })
+
+  test('renders Split with a draggable separator backed by persisted split view state', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const styles = readFileSync(stylesPath, 'utf8')
+    const splitLayoutSource = readFileSync(splitLayoutPath, 'utf8')
+    const splitSurfaceUiSource = readFileSync(splitSurfaceUiPath, 'utf8')
+
+    expect(appSource).toContain("from './split-surface-ui'")
+    expect(appSource).toContain('<SplitSurface')
+    expect(appSource).toContain('sourcePane={')
+    expect(appSource).toContain('documentPane={')
+    expect(splitSurfaceUiSource).toContain("from './split-layout'")
+    expect(splitSurfaceUiSource).toContain('SPLIT_SOURCE_RATIO_STORAGE_KEY')
+    expect(splitSurfaceUiSource).toContain('createSplitSourceRatioFromPointer')
+    expect(splitSurfaceUiSource).toContain('parseStoredSplitSourceRatio')
+    expect(splitSurfaceUiSource).toContain('serializeSplitSourceRatio')
+    expect(splitSurfaceUiSource).toContain('splitSurfaceRef')
+    expect(splitSurfaceUiSource).toContain('handleSplitResizePointerDown')
+    expect(splitSurfaceUiSource).toContain('handleSplitResizeHandleKeyDown')
+    expect(splitSurfaceUiSource).toContain('className="splitResizeHandle"')
+    expect(splitSurfaceUiSource).toContain('role="separator"')
+    expect(splitSurfaceUiSource).toContain('aria-orientation="vertical"')
+    expect(splitSurfaceUiSource).toContain("'--split-source-ratio'")
+    expect(splitSurfaceUiSource).toContain('localStorage.setItem')
+    expect(splitLayoutSource).toContain('tylina.split.sourceRatio')
+    expect(styles).toContain('grid-template-columns: minmax(0, calc(var(--split-source-ratio) * 100%)) 6px minmax(0, 1fr);')
+    expect(styles).toContain('.splitResizeHandle')
+    expect(styles).toContain('cursor: col-resize;')
   })
 
   test('routes document expand and shrink selection through provider-backed selection ladder ranges', () => {

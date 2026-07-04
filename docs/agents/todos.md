@@ -474,7 +474,7 @@
 - [ ] Split mode 同步 selection。
 - [ ] Split mode 同步 scroll。
 - [ ] Split mode 同步 errors。
-- [ ] Split mode 左右分隔线可以拖动调整 Source editor 与 Document preview 宽度；拖动过程不抢走当前编辑 surface 的输入状态，布局比例应进入 view state/history 或用户偏好，重渲染和模式切换后不乱跳。
+- [x] 接入第一版 Split mode 左右分隔线拖拽: Source editor 与 Document preview 之间有可拖拽、可键盘调整的 separator，宽度 ratio 存入 `localStorage` view preference；拖拽只更新 split view state，不切换 Document/Source active editing surface，也不写入 Typst source/history。真实 Electron/CDP 已验证 Source 宽度从 440px 调到 650px、Document preview 仍可见、ratio 持久化为 `0.6200`，截图: `/tmp/tylina-split-resizer-dragged.png`。这还不是完整 Split scroll sync 或 active range decoration。
 - [ ] 设计并实现 Typora-like workspace 侧栏: 默认可收起、低打扰，不是 IDE explorer 常驻主界面；支持当前 untitled workspace、打开/创建真实 workspace/project、每个 workspace 下的轻量文件树、双击 `.typ` 切换当前 main file、资源/依赖可见但不抢 Document 默认体验。
 - [ ] Workspace UI 必须对齐 Monaco/Tinymist model，而不是只做视觉文件树: workspace root、main file、file URI、memory files/resources、package cache/source revision 和 diagnostics 归属都要能被 Source editor、Document provider、lens 和 Invisible strip 复用。
 - [x] 接入第一版 workspace sidebar 纯模型: 从真实 `WorkspaceState` 派生 untitled/project workspace 列表、main file、active file、文件树条目和 resource 条目；`setWorkspaceMainFile` 可以切换 `.typ` main file 且不伪造 source revision。这只是 UI/LSP 前置状态模型，不代表 workspace 侧栏 UI 完成。

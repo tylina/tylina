@@ -654,13 +654,52 @@ textarea {
 
 .splitSurface {
   display: grid;
-  grid-template-columns: minmax(280px, 42%) minmax(0, 1fr);
+  grid-template-columns: minmax(0, calc(var(--split-source-ratio) * 100%)) 6px minmax(0, 1fr);
   width: 100%;
   height: 100%;
 }
 
 .splitSurface .sourcePaneShell {
-  border-right: 1px solid #ededed;
+  border-right: 0;
+}
+
+.splitResizeHandle {
+  position: relative;
+  z-index: 4;
+  width: 6px;
+  min-width: 6px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid #eceff3;
+  border-right: 1px solid #eceff3;
+  background: #fafafa;
+  cursor: col-resize;
+  outline: none;
+  touch-action: none;
+}
+
+.splitResizeHandle::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 36px;
+  border-radius: 1px;
+  background: #c9d0da;
+  content: '';
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+
+.splitResizeHandle:hover::before,
+.splitResizeHandle:focus-visible::before,
+.splitSurface[data-resizing='true'] .splitResizeHandle::before {
+  opacity: 1;
+}
+
+.splitSurface[data-resizing='true'] .splitResizeHandle {
+  background: #f2f5f9;
 }
 
 .splitSurface .page {
@@ -672,7 +711,11 @@ textarea {
 @media (max-width: 760px) {
   .splitSurface {
     grid-template-columns: 1fr;
-    grid-template-rows: 45% 55%;
+    grid-template-rows: 45% 0 55%;
+  }
+
+  .splitResizeHandle {
+    display: none;
   }
 
   .splitSurface .sourcePaneShell {
