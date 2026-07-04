@@ -48,6 +48,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
       references: {
         dynamicRegistration: false
       }
+      selectionRange: {
+        dynamicRegistration: false
+      }
       semanticTokens: {
         dynamicRegistration: false
         formats: ['relative']
@@ -138,6 +141,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
         hover: {},
         publishDiagnostics: {},
         references: {
+          dynamicRegistration: false
+        },
+        selectionRange: {
           dynamicRegistration: false
         },
         semanticTokens: {

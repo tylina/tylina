@@ -133,6 +133,16 @@ export interface SourceEditorTextDocumentDocumentSymbolParams {
   }
 }
 
+export interface SourceEditorTextDocumentSelectionRangeParams {
+  textDocument: {
+    uri: string
+  }
+  positions: Array<{
+    line: number
+    character: number
+  }>
+}
+
 export interface SourceEditorTextDocumentSemanticTokensParams {
   textDocument: {
     uri: string
@@ -276,6 +286,21 @@ export function createSourceEditorTextDocumentDocumentSymbolParams({
     textDocument: {
       uri: document.uri
     }
+  }
+}
+
+export function createSourceEditorTextDocumentSelectionRangeParams({
+  document,
+  offsets
+}: {
+  document: SourceEditorDocument
+  offsets: number[]
+}): SourceEditorTextDocumentSelectionRangeParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    },
+    positions: offsets.map((offset) => sourceOffsetToLspPosition(document.text, offset))
   }
 }
 

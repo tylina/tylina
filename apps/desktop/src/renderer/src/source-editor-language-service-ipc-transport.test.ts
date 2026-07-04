@@ -115,6 +115,9 @@ describe('source editor language service IPC transport', () => {
             references: {
               dynamicRegistration: false
             },
+            selectionRange: {
+              dynamicRegistration: false
+            },
             semanticTokens: {
               dynamicRegistration: false,
               formats: ['relative'],

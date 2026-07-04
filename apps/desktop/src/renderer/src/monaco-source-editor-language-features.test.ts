@@ -6,7 +6,8 @@ import {
   createMonacoDefinitionLinks,
   createMonacoDocumentSymbols,
   createMonacoHover,
-  createMonacoReferenceLocations
+  createMonacoReferenceLocations,
+  createMonacoSelectionRanges
 } from './monaco-source-editor-language-features'
 
 describe('Monaco source editor language features', () => {
@@ -380,5 +381,75 @@ describe('Monaco source editor language features', () => {
     ])
 
     expect(createMonacoDocumentSymbols({ response: null })).toEqual([])
+  })
+
+  test('maps LSP selection ranges to Monaco selection range chains without inventing ranges', () => {
+    expect(
+      createMonacoSelectionRanges({
+        response: [
+          {
+            range: {
+              start: { line: 2, character: 5 },
+              end: { line: 2, character: 9 }
+            },
+            parent: {
+              range: {
+                start: { line: 2, character: 2 },
+                end: { line: 2, character: 18 }
+              }
+            }
+          },
+          {
+            range: {
+              start: { line: 4, character: 1 },
+              end: { line: 4, character: 6 }
+            },
+            parent: {
+              missingRange: true
+            }
+          },
+          {
+            parent: {
+              range: {
+                start: { line: 6, character: 0 },
+                end: { line: 6, character: 8 }
+              }
+            }
+          }
+        ]
+      })
+    ).toEqual([
+      [
+        {
+          range: {
+            startLineNumber: 3,
+            startColumn: 6,
+            endLineNumber: 3,
+            endColumn: 10
+          }
+        },
+        {
+          range: {
+            startLineNumber: 3,
+            startColumn: 3,
+            endLineNumber: 3,
+            endColumn: 19
+          }
+        }
+      ],
+      [
+        {
+          range: {
+            startLineNumber: 5,
+            startColumn: 2,
+            endLineNumber: 5,
+            endColumn: 7
+          }
+        }
+      ],
+      []
+    ])
+
+    expect(createMonacoSelectionRanges({ response: null })).toEqual([])
   })
 })

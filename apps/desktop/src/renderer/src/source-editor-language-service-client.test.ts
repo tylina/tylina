@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion, hover, definition, references, document symbols, code action, and semantic tokens requests to transport without inventing responses', async () => {
+  test('routes completion, hover, definition, references, document symbols, selection ranges, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -153,6 +153,22 @@ describe('source editor language service client', () => {
             }
           ]
         }
+        if (method === 'textDocument/selectionRange') {
+          return [
+            {
+              range: {
+                start: { line: 1, character: 1 },
+                end: { line: 1, character: 5 }
+              },
+              parent: {
+                range: {
+                  start: { line: 1, character: 0 },
+                  end: { line: 1, character: '#rect()'.length }
+                }
+              }
+            }
+          ]
+        }
         if (method === 'textDocument/semanticTokens/full') {
           return { data: [0, 0, 1, 2, 0] }
         }
@@ -179,6 +195,10 @@ describe('source editor language service client', () => {
       includeDeclaration: true
     })
     const documentSymbols = await client.requestDocumentSymbols({ document })
+    const selectionRanges = await client.requestSelectionRanges({
+      document,
+      offsets: [document.text.indexOf('rect')]
+    })
     client.publishDiagnostics({
       uri: document.uri,
       diagnostics: [
@@ -249,6 +269,20 @@ describe('source editor language service client', () => {
         }
       }
     ])
+    expect(selectionRanges).toEqual([
+      {
+        range: {
+          start: { line: 1, character: 1 },
+          end: { line: 1, character: 5 }
+        },
+        parent: {
+          range: {
+            start: { line: 1, character: 0 },
+            end: { line: 1, character: '#rect()'.length }
+          }
+        }
+      }
+    ])
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
     expect(requests).toEqual([
@@ -290,6 +324,13 @@ describe('source editor language service client', () => {
         }
       },
       {
+        method: 'textDocument/selectionRange',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          positions: [{ line: 1, character: 1 }]
+        }
+      },
+      {
         method: 'textDocument/codeAction',
         params: {
           textDocument: { uri: 'untitled:///main.typ' },
@@ -322,7 +363,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, definition, references, document symbols, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, definition, references, document symbols, selection ranges, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -352,6 +393,9 @@ describe('source editor language service client', () => {
     await expect(client.requestDocumentSymbols({ document })).rejects.toThrow(
       'does not support request/response'
     )
+    await expect(
+      client.requestSelectionRanges({ document, offsets: [1] })
+    ).rejects.toThrow('does not support request/response')
     await expect(
       client.requestCodeActions({ document, range: { start: 1, end: 5 } })
     ).rejects.toThrow('does not support request/response')

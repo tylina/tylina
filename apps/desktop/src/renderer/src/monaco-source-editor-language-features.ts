@@ -63,6 +63,10 @@ export interface MonacoDocumentSymbol {
   children?: MonacoDocumentSymbol[]
 }
 
+export interface MonacoSelectionRange {
+  range: MonacoCompletionRange
+}
+
 export interface MonacoCodeActionList<Resource = string> {
   actions: MonacoCodeAction<Resource>[]
   dispose(): void
@@ -205,6 +209,18 @@ export function createMonacoDocumentSymbols({
   })
 }
 
+export function createMonacoSelectionRanges({
+  response
+}: {
+  response: unknown
+}): MonacoSelectionRange[][] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.map(createMonacoSelectionRangeChain)
+}
+
 export function createMonacoCodeActionList<Resource = string>({
   response,
   createResource
@@ -333,6 +349,31 @@ function createMonacoDocumentSymbolKind(lspKind: unknown): number {
   }
 
   return 12
+}
+
+function createMonacoSelectionRangeChain(selectionRange: unknown): MonacoSelectionRange[] {
+  if (!isRecord(selectionRange)) {
+    return []
+  }
+
+  const firstRange = createMonacoRangeFromLspRange(selectionRange.range)
+  if (!firstRange) {
+    return []
+  }
+
+  const chain: MonacoSelectionRange[] = [{ range: firstRange }]
+  let current = selectionRange.parent
+  while (isRecord(current)) {
+    const range = createMonacoRangeFromLspRange(current.range)
+    if (!range) {
+      break
+    }
+
+    chain.push({ range })
+    current = current.parent
+  }
+
+  return chain
 }
 
 function createMonacoReferenceLocation<Resource>({

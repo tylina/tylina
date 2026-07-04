@@ -5,6 +5,7 @@ import {
   createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentReferencesParams,
+  createSourceEditorTextDocumentSelectionRangeParams,
   createSourceEditorTextDocumentSemanticTokensParams,
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
@@ -18,6 +19,7 @@ import {
   type SourceEditorTextDocumentDocumentSymbolParams,
   type SourceEditorTextDocumentPositionParams,
   type SourceEditorTextDocumentReferencesParams,
+  type SourceEditorTextDocumentSelectionRangeParams,
   type SourceEditorTextDocumentSemanticTokensParams
 } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
@@ -30,6 +32,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/documentSymbol'
   | 'textDocument/hover'
   | 'textDocument/references'
+  | 'textDocument/selectionRange'
   | 'textDocument/semanticTokens/full'
 
 export interface SourceEditorLanguageServiceTransport {
@@ -44,6 +47,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentDocumentSymbolParams
       | SourceEditorTextDocumentPositionParams
       | SourceEditorTextDocumentReferencesParams
+      | SourceEditorTextDocumentSelectionRangeParams
       | SourceEditorTextDocumentSemanticTokensParams
       | unknown
   ): Promise<unknown>
@@ -97,6 +101,13 @@ export interface SourceEditorLanguageServiceClient {
     document
   }: {
     document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestSelectionRanges<TResponse = unknown>({
+    document,
+    offsets
+  }: {
+    document: SourceEditorDocument
+    offsets: number[]
   }): Promise<TResponse>
   requestCodeActions<TResponse = unknown>({
     document,
@@ -214,6 +225,15 @@ export function createSourceEditorLanguageServiceClient({
         transport,
         method: 'textDocument/documentSymbol',
         document
+      })
+    },
+
+    requestSelectionRanges({ document, offsets }) {
+      return requestSourceEditorLanguageServiceSelectionRanges({
+        transport,
+        method: 'textDocument/selectionRange',
+        document,
+        offsets
       })
     },
 
@@ -346,6 +366,30 @@ async function requestSourceEditorLanguageServiceReferences<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentReferencesParams({ document, offset, includeDeclaration })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceSelectionRanges<TResponse>({
+  transport,
+  method,
+  document,
+  offsets
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/selectionRange'
+  document: SourceEditorDocument
+  offsets: number[]
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentSelectionRangeParams({ document, offsets })
   )
   return response as TResponse
 }

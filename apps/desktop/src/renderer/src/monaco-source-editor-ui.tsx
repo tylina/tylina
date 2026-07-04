@@ -15,7 +15,8 @@ import {
   createMonacoDefinitionLinks,
   createMonacoDocumentSymbols,
   createMonacoHover,
-  createMonacoReferenceLocations
+  createMonacoReferenceLocations,
+  createMonacoSelectionRanges
 } from './monaco-source-editor-language-features'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
@@ -351,6 +352,29 @@ export function MonacoSourceEditor({
             return createMonacoDocumentSymbols({ response })
           } catch (error) {
             console.error('Source editor document symbols failed', error)
+            return []
+          }
+        }
+      }),
+      monaco.languages.registerSelectionRangeProvider(sourceDocument.languageId, {
+        async provideSelectionRanges(model, positions) {
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestSelectionRanges({
+              document: request.sourceDocument,
+              offsets: positions.map((position) => model.getOffsetAt(position))
+            })
+            return createMonacoSelectionRanges({ response })
+          } catch (error) {
+            console.error('Source editor selection ranges failed', error)
             return []
           }
         }

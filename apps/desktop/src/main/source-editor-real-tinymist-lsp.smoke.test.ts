@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/selectionRange/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -133,6 +133,19 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/documentSymbol dep'
         )
         expect(extractDocumentSymbolNames(depSymbols)).toContain('alpha')
+
+        const selectionRanges = await requestWithTimeout(
+          transport.request('textDocument/selectionRange', {
+            textDocument: { uri: mainUri },
+            positions: [
+              { line: 2, character: 4 },
+              { line: 4, character: 2 }
+            ]
+          }),
+          'textDocument/selectionRange'
+        )
+        expect(extractSelectionRangeDepths(selectionRanges).length).toBe(2)
+        expect(extractSelectionRangeDepths(selectionRanges).some((depth) => depth > 1)).toBe(true)
 
         const codeActions = await requestWithTimeout(
           transport.request('textDocument/codeAction', {
@@ -273,6 +286,9 @@ async function initializeSmokeLanguageServer({
           hover: {},
           publishDiagnostics: {},
           references: {
+            dynamicRegistration: false
+          },
+          selectionRange: {
             dynamicRegistration: false
           },
           semanticTokens: {
@@ -498,6 +514,24 @@ function extractDocumentSymbolName(symbol: unknown): string[] {
     ...(typeof name === 'string' ? [name] : []),
     ...(Array.isArray(children) ? children.flatMap(extractDocumentSymbolName) : [])
   ]
+}
+
+function extractSelectionRangeDepths(response: unknown): number[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.map(extractSelectionRangeDepth)
+}
+
+function extractSelectionRangeDepth(range: unknown): number {
+  let depth = 0
+  let current = range
+  while (typeof current === 'object' && current !== null && 'range' in current) {
+    depth += 1
+    current = (current as { parent?: unknown }).parent
+  }
+  return depth
 }
 
 function extractMarkedStringText(value: unknown): string {

@@ -8,6 +8,7 @@ import {
   createSourceEditorDiagnosticMarkers,
   createSourceEditorLanguageServiceWorkspace,
   createSourceEditorTextDocumentPositionParams,
+  createSourceEditorTextDocumentSelectionRangeParams,
   createSourceEditorTextDocumentChange,
   publishSourceEditorLanguageServiceDiagnostics,
   type SourceEditorLanguageServiceDiagnostic,
@@ -235,6 +236,38 @@ describe('source editor language service bridge', () => {
         line: 0,
         character: 4
       }
+    })
+  })
+
+  test('creates textDocument selectionRange params for multiple UTF-16 source offsets', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': 'A中😀B\n#let value = 1\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+
+    expect(
+      createSourceEditorTextDocumentSelectionRangeParams({
+        document,
+        offsets: ['A中😀'.length, document.text.indexOf('value')]
+      })
+    ).toEqual({
+      textDocument: {
+        uri: 'untitled:///main.typ'
+      },
+      positions: [
+        {
+          line: 0,
+          character: 4
+        },
+        {
+          line: 1,
+          character: 5
+        }
+      ]
     })
   })
 
