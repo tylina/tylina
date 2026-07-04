@@ -706,7 +706,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - long-lived serve session 把每次请求的 `workspace.files` 当作完整 memory file set，同步移除缺失文件，不能继续使用 stale import。
 - imported file 的 source lens draft/commit/undo 在 editor state 中按 file path 工作，compile workspace 不能把 imported file patch 写到 main file。
 - Source/Split fallback 能跟随 imported file range，显示对应 file 源码，编辑和 undo 不能改写 main file。
-- 内存 SVG image resource 可以通过 sidecar 参与真实 Typst 编译，但不能把这扩大成完整资源 UX。
+- 内存 SVG image resource 可以通过 sidecar 参与真实 Typst 编译；中英混排文档里的 image source range 可以生成 selection box，并从 image hit 回到完整 image 调用。但不能把这扩大成完整资源 UX。
 - `#include` 的文件修改能触发合理更新。
 - 图片、数据文件和包缓存路径有明确规则。
 - Tinymist memory files 语义已经评估并记录。

@@ -70,7 +70,7 @@
 - 真实 Typst SVG preview 的 page/SVG 宽度按当前 preview pane 的剩余可用宽度铺满；click 坐标按实际 DOM rect 反算回 Typst page-space。
 - 多文件后端第一步已验证: `workspace.files` 中的 imported Typst file 会进入真实 Tinymist sidecar；最小 `#import "dep.typ"` fixture 覆盖 imported file 内中英混排 source offset -> rendered positions，并从 rendered point 反查回 `dep.typ` 的 source range。
 - long-lived sidecar serve session 现在会把每次请求里的 `workspace.files` 视作完整 memory file set；如果上一轮存在的 imported memory file 在下一轮请求中消失，session 会从 Tinymist universe 中移除它，不能继续用 stale import 编译。
-- workspace resource 后端第一步已验证: TypeScript sidecar client 会把带 `contentsBase64` 的 workspace resources 发给 Rust sidecar，Rust sidecar 解码后写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以从内存 SVG resource 编译成 SVG page。当前只验证内存 SVG image resource，不代表完整图片/数据/字体/包缓存 UX。
+- workspace resource 后端第一步已验证: TypeScript sidecar client 会把带 `contentsBase64` 的 workspace resources 发给 Rust sidecar，Rust sidecar 解码后写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以从内存 SVG resource 编译成 SVG page。中英混排文档里的 image source range 已能生成 provider-backed selection box，并从 image hit 回到完整 image 调用。当前只验证内存 SVG image resource，不代表完整图片/数据/字体/包缓存 UX。
 - rendered hit contract，限制 hit 只包含 page coordinate、page size/page offset、render generation、source revision。
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。

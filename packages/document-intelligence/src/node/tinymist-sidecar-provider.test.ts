@@ -203,6 +203,73 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps SVG resource image ranges after mixed Chinese and English text through the real sidecar client', async () => {
+    const assetPath = '/workspace/asset.svg'
+    const source =
+      '#set page(width: 180pt, height: 140pt, margin: 10pt)\n#set text(size: 12pt)\n中文说明 English before.\n#image("asset.svg", width: 20pt)\n后续中文 English after.\n'
+    const imageStart = source.indexOf('image')
+    const imageEnd = source.indexOf('\n后续中文')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      },
+      resources: {
+        [assetPath]: {
+          path: assetPath,
+          kind: 'image',
+          contentsBase64: greenSvgBase64
+        }
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: imageStart,
+        endOffset: imageEnd
+      })
+      expect(boxes).toHaveLength(1)
+      expect(boxes[0].width).toBeGreaterThanOrEqual(19)
+      expect(boxes[0].height).toBeGreaterThanOrEqual(19)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: boxes[0].pageIndex,
+          pagePoint: {
+            x: boxes[0].x + boxes[0].width / 2,
+            y: boxes[0].y - boxes[0].height / 2
+          },
+          pageSize: { width: 180, height: 140 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeLessThanOrEqual(imageStart)
+      expect(range.end.offset).toBeGreaterThanOrEqual(imageEnd)
+      expect(source.slice(range.start.offset, range.end.offset).trim()).toBe(
+        'image("asset.svg", width: 20pt)'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'

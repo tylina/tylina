@@ -1,6 +1,7 @@
 use tylina_tinymist::{MemoryWorkspace, PageHit, TinymistSourceMapper, TinymistSourceSession};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
+const GREEN_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#00ff00"/></svg>"##;
 
 #[test]
 fn maps_page_point_inside_repeated_text_back_to_the_clicked_source_instance() {
@@ -112,6 +113,53 @@ fn maps_imported_file_source_offset_back_to_the_imported_file() {
     assert!(
         resolved.start.offset <= imported_offset && imported_offset <= resolved.end.offset,
         "resolved imported range should include the imported English text: {resolved:?}",
+    );
+}
+
+#[test]
+fn maps_svg_resource_image_source_range_in_mixed_chinese_english_document() {
+    let asset_file = "/workspace/asset.svg";
+    let source = "#set page(width: 180pt, height: 140pt, margin: 10pt)\n#set text(size: 12pt)\n中文说明 English before.\n#image(\"asset.svg\", width: 20pt)\n后续中文 English after.\n";
+    let image_start = source.find("image").expect("fixture has image call");
+    let image_end = source
+        .find("\n后续中文")
+        .expect("fixture has trailing Chinese text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE)
+        .with_file(MAIN_FILE, source)
+        .with_resource_bytes(asset_file, GREEN_SVG.to_vec());
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, image_start, image_end)
+        .expect("image source range should map to rendered selection boxes");
+
+    assert_eq!(
+        boxes.len(),
+        1,
+        "image source range should produce one visible image box: {boxes:?}",
+    );
+    assert!(
+        boxes[0].width >= 19.0 && boxes[0].height >= 19.0,
+        "image box should cover the rendered 20pt SVG resource: {boxes:?}",
+    );
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: boxes[0].page_index,
+            x: boxes[0].x + boxes[0].width / 2.0,
+            y: boxes[0].y - boxes[0].height / 2.0,
+        })
+        .expect("image hit mapping should run")
+        .expect("image hit should map back to source");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        resolved.start.offset <= image_start && image_end <= resolved.end.offset,
+        "resolved image range should include the full image call after Chinese and English text: {resolved:?}",
+    );
+    assert_eq!(
+        source[resolved.start.offset..resolved.end.offset].trim(),
+        "image(\"asset.svg\", width: 20pt)",
     );
 }
 
