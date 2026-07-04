@@ -72,6 +72,132 @@ describe('Monaco source editor language features', () => {
     })
   })
 
+  test('uses LSP completion textEdit range and newText when Tinymist provides an exact edit', () => {
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'align',
+              kind: 3,
+              textEdit: {
+                range: {
+                  start: { line: 4, character: 1 },
+                  end: { line: 4, character: 4 }
+                },
+                newText: 'align(center)[$0]'
+              }
+            }
+          ]
+        },
+        range: {
+          startLineNumber: 5,
+          startColumn: 8,
+          endLineNumber: 5,
+          endColumn: 11
+        },
+        completionItemKinds: {
+          class: 12,
+          file: 7,
+          function: 2,
+          keyword: 5,
+          method: 3,
+          module: 9,
+          property: 10,
+          reference: 8,
+          snippet: 6,
+          text: 1,
+          value: 11,
+          variable: 4
+        }
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'align',
+          kind: 2,
+          insertText: 'align(center)[$0]',
+          range: {
+            startLineNumber: 5,
+            startColumn: 2,
+            endLineNumber: 5,
+            endColumn: 5
+          }
+        }
+      ]
+    })
+  })
+
+  test('maps LSP snippet completion items only when Monaco snippet rules are provided', () => {
+    const range = {
+      startLineNumber: 1,
+      startColumn: 2,
+      endLineNumber: 1,
+      endColumn: 5
+    }
+    const completionItemKinds = {
+      class: 12,
+      file: 7,
+      function: 2,
+      keyword: 5,
+      method: 3,
+      module: 9,
+      property: 10,
+      reference: 8,
+      snippet: 6,
+      text: 1,
+      value: 11,
+      variable: 4
+    }
+
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'figure',
+              kind: 15,
+              insertText: 'figure($1, caption: [$2])',
+              insertTextFormat: 2
+            }
+          ]
+        },
+        range,
+        completionItemKinds,
+        completionItemInsertTextRules: {
+          insertAsSnippet: 4
+        }
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'figure',
+          kind: 6,
+          insertText: 'figure($1, caption: [$2])',
+          insertTextRules: 4,
+          range
+        }
+      ]
+    })
+
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'figure',
+              kind: 15,
+              insertText: 'figure($1, caption: [$2])',
+              insertTextFormat: 2
+            }
+          ]
+        },
+        range,
+        completionItemKinds
+      }).suggestions[0]
+    ).not.toHaveProperty('insertTextRules')
+  })
+
   test('maps LSP hover content to Monaco markdown strings', () => {
     expect(
       createMonacoHover({

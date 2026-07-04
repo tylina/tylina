@@ -20,6 +20,10 @@ export interface MonacoCompletionItemKinds {
   variable: number
 }
 
+export interface MonacoCompletionItemInsertTextRules {
+  insertAsSnippet: number
+}
+
 export interface MonacoCompletionList {
   suggestions: MonacoCompletionSuggestion[]
   incomplete?: boolean
@@ -34,6 +38,7 @@ export interface MonacoCompletionSuggestion {
   documentation?: MonacoMarkdownString
   sortText?: string
   filterText?: string
+  insertTextRules?: number
 }
 
 export interface MonacoHover {
@@ -127,32 +132,42 @@ interface LspCompletionItem {
   insertText?: unknown
   sortText?: unknown
   filterText?: unknown
+  insertTextFormat?: unknown
+  textEdit?: unknown
 }
 
 export function createMonacoCompletionList({
   response,
   range,
-  completionItemKinds
+  completionItemKinds,
+  completionItemInsertTextRules
 }: {
   response: unknown
   range: MonacoCompletionRange
   completionItemKinds: MonacoCompletionItemKinds
+  completionItemInsertTextRules?: MonacoCompletionItemInsertTextRules
 }): MonacoCompletionList {
   const lspList = parseLspCompletionList(response)
   const suggestions = lspList.items.flatMap((item) => {
     if (typeof item.label !== 'string') {
       return []
     }
+    const textEdit = createMonacoTextEdit({ textEdit: item.textEdit })
 
     return [
       {
         label: item.label,
         kind: createMonacoCompletionItemKind(item.kind, completionItemKinds),
-        insertText: typeof item.insertText === 'string' ? item.insertText : item.label,
-        range,
+        insertText:
+          textEdit?.text ??
+          (typeof item.insertText === 'string' ? item.insertText : item.label),
+        range: textEdit?.range ?? range,
         ...(typeof item.detail === 'string' ? { detail: item.detail } : {}),
         ...(typeof item.sortText === 'string' ? { sortText: item.sortText } : {}),
         ...(typeof item.filterText === 'string' ? { filterText: item.filterText } : {}),
+        ...(item.insertTextFormat === 2 && completionItemInsertTextRules
+          ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
+          : {}),
         ...createOptionalDocumentation(item.documentation)
       }
     ]

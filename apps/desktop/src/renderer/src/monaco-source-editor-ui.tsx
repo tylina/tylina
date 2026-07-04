@@ -249,6 +249,10 @@ export function MonacoSourceEditor({
                 text: monaco.languages.CompletionItemKind.Text,
                 value: monaco.languages.CompletionItemKind.Value,
                 variable: monaco.languages.CompletionItemKind.Variable
+              },
+              completionItemInsertTextRules: {
+                insertAsSnippet:
+                  monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
               }
             })
           } catch (error) {

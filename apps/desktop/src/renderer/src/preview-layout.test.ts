@@ -329,6 +329,8 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('requestRangeFormatting')
     expect(monacoSourceEditorUiSource).toContain('requestCodeActions')
     expect(monacoSourceEditorUiSource).toContain('requestSemanticTokens')
+    expect(monacoSourceEditorUiSource).toContain('completionItemInsertTextRules')
+    expect(monacoSourceEditorUiSource).toContain('CompletionItemInsertTextRule.InsertAsSnippet')
     expect(sourceUi).not.toContain('fakeCompletion')
     expect(sourceUi).not.toContain('fakeHover')
     expect(sourceUi).not.toContain('fakeCodeAction')
