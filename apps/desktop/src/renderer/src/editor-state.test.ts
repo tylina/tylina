@@ -22,6 +22,7 @@ import {
   commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileDelayMs,
+  createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
@@ -35,6 +36,7 @@ import {
   createInitialEditorState,
   createRenderedEventDetail,
   createSelectedSourceText,
+  createSelectedWorkspaceSourceText,
   createTestModeSnapshot,
   emitRenderedEvent,
   initialSource,
@@ -939,6 +941,156 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(nextSource)
   })
 
+  test('source lens preview draft can edit an imported workspace file without rewriting the main source', () => {
+    const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
+    const depFilePath = '/untitled/dep.typ'
+    const depSource = '#let dep_text = [Imported 中文 English]\n'
+    const rendered = applyRenderedSvgPages(
+      withWorkspaceFile(createInitialEditorState(mainSource), depFilePath, depSource),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported 中文 English</text></svg>'
+        }
+      ]
+    )
+    const start = depSource.indexOf('English')
+    const end = start + 'English'.length
+    const range = createSourceRangeForFileOffsets(depSource, depFilePath, start, end)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 104, y: 120, width: 56, height: 16 }
+    ])
+
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: 'English edited 中文'
+    })
+    const nextDepSource = '#let dep_text = [Imported 中文 English edited 中文]\n'
+    const compileWorkspace = createEditorCompileWorkspace(draft)
+
+    expect(draft.source).toBe(mainSource)
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(mainSource)
+    expect(draft.workspace.files[depFilePath]?.contents).toBe(depSource)
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(draft.history.undoStack).toHaveLength(0)
+    expect(draft.pendingSourcePatch).toMatchObject({
+      kind: 'source-lens-preview',
+      filePath: depFilePath,
+      originalSource: depSource,
+      draftSource: nextDepSource,
+      selectedSourceRange: createSourceRangeForFileOffsets(
+        nextDepSource,
+        depFilePath,
+        start + 'English edited 中文'.length
+      )
+    })
+    expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(mainSource)
+    expect(compileWorkspace.files[depFilePath]?.contents).toBe(nextDepSource)
+
+    const previewed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported 中文 English edited 中文</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(previewed)
+
+    expect(committed.source).toBe(mainSource)
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(mainSource)
+    expect(committed.workspace.files[depFilePath]?.contents).toBe(nextDepSource)
+    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        path: depFilePath,
+        before: depSource,
+        after: nextDepSource
+      }
+    })
+
+    const undone = applyEditorHistoryUndo(committed)
+    expect(undone.source).toBe(mainSource)
+    expect(undone.workspace.files[undone.workspace.mainFilePath]?.contents).toBe(mainSource)
+    expect(undone.workspace.files[depFilePath]?.contents).toBe(depSource)
+    expect(undone.workspace.sourceRevision).toBe(committed.workspace.sourceRevision + 1)
+  })
+
+  test('reads selected source text from an imported workspace file for source lens editing', () => {
+    const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
+    const depFilePath = '/untitled/dep.typ'
+    const depSource = '#let dep_text = [Imported 中文 English]\n'
+    const rendered = applyRenderedSvgPages(
+      withWorkspaceFile(createInitialEditorState(mainSource), depFilePath, depSource),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported 中文 English</text></svg>'
+        }
+      ]
+    )
+    const start = depSource.indexOf('中文')
+    const end = depSource.indexOf(']')
+    const range = createSourceRangeForFileOffsets(depSource, depFilePath, start, end)
+
+    expect(
+      createSelectedSourceText({
+        source: rendered.source,
+        mainFilePath: rendered.workspace.mainFilePath,
+        selectedSourceRange: range
+      })
+    ).toBeNull()
+    expect(
+      createSelectedWorkspaceSourceText({
+        workspace: rendered.workspace,
+        selectedSourceRange: range
+      })
+    ).toBe('中文 English')
+  })
+
+  test('changes the compile request key for imported source lens drafts without changing the main source', () => {
+    const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
+    const depFilePath = '/untitled/dep.typ'
+    const depSource = '#let dep_text = [Imported 中文 English]\n'
+    const rendered = applyRenderedSvgPages(
+      withWorkspaceFile(createInitialEditorState(mainSource), depFilePath, depSource),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported 中文 English</text></svg>'
+        }
+      ]
+    )
+    const start = depSource.indexOf('English')
+    const end = start + 'English'.length
+    const range = createSourceRangeForFileOffsets(depSource, depFilePath, start, end)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 104, y: 120, width: 56, height: 16 }
+    ])
+
+    const firstDraft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: 'English one 中文'
+    })
+    const secondDraft = applySourceLensPreviewDraft(firstDraft, {
+      range,
+      replacement: 'English two 中文'
+    })
+
+    expect(firstDraft.source).toBe(mainSource)
+    expect(secondDraft.source).toBe(mainSource)
+    expect(createEditorCompileRequestKey(firstDraft)).not.toBe(
+      createEditorCompileRequestKey(secondDraft)
+    )
+    expect(createEditorCompileWorkspace(secondDraft).files[depFilePath]?.contents).toBe(
+      '#let dep_text = [Imported 中文 English two 中文]\n'
+    )
+  })
+
   test('debounces compile scheduling only for source lens preview drafts', () => {
     const source = '中文段落 English mixed words.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -1637,6 +1789,36 @@ function createSourceRangeForOffsets(
   }
 }
 
+function createSourceRangeForFileOffsets(
+  source: string,
+  filePath: string,
+  startOffset: number,
+  endOffset = startOffset
+): NonNullable<EditorState['selectedSourceRange']> {
+  return {
+    filePath,
+    start: createSourcePositionForFileOffset(source, filePath, startOffset),
+    end: createSourcePositionForFileOffset(source, filePath, endOffset)
+  }
+}
+
+function withWorkspaceFile(
+  state: EditorState,
+  filePath: string,
+  contents: string
+): EditorState {
+  return {
+    ...state,
+    workspace: {
+      ...state.workspace,
+      files: {
+        ...state.workspace.files,
+        [filePath]: { path: filePath, contents }
+      }
+    }
+  }
+}
+
 function commitRenderedDraft(state: EditorState): EditorState {
   return applyRenderedSvgPages(state, [
     {
@@ -1656,6 +1838,22 @@ function createSourcePositionForOffset(
 
   return {
     path: state.workspace.mainFilePath,
+    line: prefix.split('\n').length - 1,
+    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1,
+    offset
+  }
+}
+
+function createSourcePositionForFileOffset(
+  source: string,
+  path: string,
+  offset: number
+): NonNullable<EditorState['selectedSourceRange']>['start'] {
+  const prefix = source.slice(0, offset)
+  const lastLineBreak = prefix.lastIndexOf('\n')
+
+  return {
+    path,
     line: prefix.split('\n').length - 1,
     column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1,
     offset

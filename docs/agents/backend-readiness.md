@@ -49,6 +49,7 @@
 - Source lens 现在有第一版 live draft: lens 输入生成临时 preview patch，并用 120ms debounce 触发真实编译；编译成功时更新 SVG，但 committed source revision/history 不前进；提交后才写入 source patch history，Document undo 可恢复提交前 source。编译失败时保留上一版成功 preview，并只在 lens 内显示局部错误，不显示全局 compile banner。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的中英混排 source lens live preview、局部错误、提交和 undo: `English` 可预览为 `English live 中文`，坏草稿 `$ broken 中文` 只在 lens 内显示错误，提交 `English committed 中文` 后 source 前进，随后 undo 恢复原文。截图: `/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`。
 - 已通过 Electron remote debugging/CDP 验证 source lens debounce: 快速输入 `English debounce 中文` 期间只出现 1 次 `compiling` 事件和 1 次 renderGeneration 前进，中间草稿不会排队编译。截图: `/tmp/tylina-source-lens-debounce-zh-en.png`。
+- Renderer state 已支持第一版跨文件 source lens draft: imported workspace file 的中英混排 selected source range 可以生成 source lens preview draft；draft compile workspace 只更新对应 imported file，不改写 main source；提交后形成 imported file path 的 source patch history，undo 可还原 imported file。App 的 compile request key 已覆盖非 main file draft 内容，避免 imported file lens 输入不触发重编译或旧 draft 编译结果被接受。这个能力目前由 renderer 单元测试验证，还没有真实窗口多文件入口截图。
 - Source/Split textarea selection 现在会写回 selected source range；非折叠 source range 不再被 Document mode 虚构为单点 caret，而是用 Tinymist `renderedPositionsForSourceOffset` 分别解析 start/end，并在真实 SVG preview 上显示半透明 selection box。
 - 已通过 Electron remote debugging/CDP 验证真实窗口里的 Source -> Document selection overlay: 在 Source mode 选中 inline math 源码 `x + y` 后，Document preview 显示 provider-backed selection box 且不显示 caret；随后点击普通文本 `continues` 会清除 selection box 并恢复 provider-backed caret。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
 - Source/Split 的非折叠 source range overlay 现在优先走 Tinymist sidecar 的 `sourceRangeToRenderedSelectionBoxes`，由 Typst frame/glyph/shape/image spans 收集 source range 内真实可见内容并按视觉行分组；renderer 不再只用 range start/end 两个 caret 点合成单个 selection box。
@@ -83,7 +84,7 @@
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft 和 plain text copy/cut 已有，但 Source/Split 草稿边界、source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
-- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，但文件树/打开项目、`#include`、资源文件、包缓存路径、UI/IPC 层完整 memory files 同步和跨文件 source lens/selection 还没有完成。
+- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo；但文件树/打开项目、`#include`、资源文件、包缓存路径、UI/IPC 层完整 memory files 同步和真实窗口跨文件 source lens/selection 还没有完成。
 - diagnostics 流程。
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。

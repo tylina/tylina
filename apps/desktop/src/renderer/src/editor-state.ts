@@ -67,7 +67,9 @@ export interface PendingDocumentSourcePatch {
 
 export interface SourceLensPreviewPatch {
   kind: 'source-lens-preview'
+  filePath: string
   originalSource: string
+  draftSource: string
   sourceRange: SourceRange
   selectedSourceRange: SourceRange | null
   originalPreview: PreviewState
@@ -265,13 +267,18 @@ export function applySourceLensPreviewDraft(
   const activePatch = isSourceLensPreviewPatch(state.pendingSourcePatch)
     ? state.pendingSourcePatch
     : null
+  const filePath = activePatch?.filePath ?? range.filePath
   const originalSource =
     activePatch?.originalSource ??
-    state.workspace.files[state.workspace.mainFilePath]?.contents ??
-    state.source
+    state.workspace.files[filePath]?.contents ??
+    (filePath === state.workspace.mainFilePath ? state.source : null)
+  if (originalSource === null) {
+    return state
+  }
+
   const selection = createSourceSelectionForRange({
     source: originalSource,
-    mainFilePath: state.workspace.mainFilePath,
+    mainFilePath: filePath,
     selectedSourceRange: range
   })
 
@@ -283,23 +290,26 @@ export function applySourceLensPreviewDraft(
     originalSource.slice(0, selection.start) +
     replacement +
     originalSource.slice(selection.end)
-  if (!activePatch && nextSource === state.source) {
+  if (!activePatch && nextSource === originalSource) {
     return state
   }
 
   const selectedSourceRange = createCollapsedSourceRange({
     source: nextSource,
-    mainFilePath: state.workspace.mainFilePath,
+    mainFilePath: filePath,
     offset: selection.start + replacement.length
   })
   const pendingSourcePatch: SourceLensPreviewPatch = activePatch
     ? {
         ...activePatch,
+        draftSource: nextSource,
         selectedSourceRange
       }
     : {
         kind: 'source-lens-preview',
+        filePath,
         originalSource,
+        draftSource: nextSource,
         sourceRange: range,
         selectedSourceRange,
         originalPreview: state.preview,
@@ -315,7 +325,7 @@ export function applySourceLensPreviewDraft(
 
   return {
     ...state,
-    source: nextSource,
+    source: filePath === state.workspace.mainFilePath ? nextSource : state.source,
     pendingSourcePatch,
     compileError: null,
     selectedSourceRange: range,
@@ -337,7 +347,8 @@ export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
 
   return {
     ...state,
-    source: patch.originalSource,
+    source:
+      patch.filePath === state.workspace.mainFilePath ? patch.originalSource : state.source,
     workspace: {
       ...state.workspace,
       renderGeneration: patch.originalRenderGeneration
@@ -375,7 +386,7 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
   }
 
   const committedSource =
-    state.workspace.files[state.workspace.mainFilePath]?.contents ?? patch.originalSource
+    state.workspace.files[patch.filePath]?.contents ?? patch.originalSource
   if (committedSource !== patch.originalSource) {
     return state
   }
@@ -384,9 +395,9 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
     workspace: state.workspace,
     history: state.history,
     patch: {
-      path: state.workspace.mainFilePath,
+      path: patch.filePath,
       before: patch.originalSource,
-      after: state.source
+      after: patch.draftSource
     },
     viewState: {
       mode: state.mode,
@@ -396,6 +407,10 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
 
   return {
     ...state,
+    source:
+      patch.filePath === state.workspace.mainFilePath
+        ? patch.draftSource
+        : workspace.files[workspace.mainFilePath]?.contents ?? state.source,
     workspace,
     history,
     pendingSourcePatch: null,
@@ -531,6 +546,20 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     return state.workspace
   }
 
+  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    return {
+      ...state.workspace,
+      files: {
+        ...state.workspace.files,
+        [state.pendingSourcePatch.filePath]: {
+          path: state.pendingSourcePatch.filePath,
+          contents: state.pendingSourcePatch.draftSource
+        }
+      },
+      sourceRevision: state.workspace.sourceRevision + 1
+    }
+  }
+
   return {
     ...state.workspace,
     files: {
@@ -548,6 +577,24 @@ export function createEditorCompileDelayMs(state: EditorState): number {
   return isSourceLensPreviewPatch(state.pendingSourcePatch)
     ? SOURCE_LENS_PREVIEW_DEBOUNCE_MS
     : 0
+}
+
+export function createEditorCompileRequestKey(state: EditorState): string {
+  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+    return JSON.stringify([
+      'source-lens-preview',
+      state.workspace.sourceRevision,
+      state.pendingSourcePatch.filePath,
+      state.pendingSourcePatch.draftSource
+    ])
+  }
+
+  return JSON.stringify([
+    state.pendingSourcePatch ? 'document-draft' : 'workspace',
+    state.workspace.sourceRevision,
+    state.workspace.mainFilePath,
+    state.source
+  ])
 }
 
 export function createRenderedHitForPagePoint(
@@ -724,6 +771,34 @@ export function createSelectedSourceText({
   selectedSourceRange: SourceRange | null
 }): string | null {
   const selection = createSourceSelectionForRange({ source, mainFilePath, selectedSourceRange })
+  if (!selection || selection.start === selection.end) {
+    return null
+  }
+
+  return source.slice(selection.start, selection.end)
+}
+
+export function createSelectedWorkspaceSourceText({
+  workspace,
+  selectedSourceRange
+}: {
+  workspace: WorkspaceState
+  selectedSourceRange: SourceRange | null
+}): string | null {
+  if (!selectedSourceRange) {
+    return null
+  }
+
+  const source = workspace.files[selectedSourceRange.filePath]?.contents
+  if (source === undefined) {
+    return null
+  }
+
+  const selection = createSourceSelectionForRange({
+    source,
+    mainFilePath: selectedSourceRange.filePath,
+    selectedSourceRange
+  })
   if (!selection || selection.start === selection.end) {
     return null
   }

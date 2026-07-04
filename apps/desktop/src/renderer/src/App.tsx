@@ -35,11 +35,13 @@ import {
   createPagePointFromClientPoint,
   createSourceLensOverlayAnchor,
   createEditorCompileDelayMs,
+  createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
   createSelectedSourceText,
+  createSelectedWorkspaceSourceText,
   createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -91,13 +93,17 @@ export function App(): JSX.Element {
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const selectedWorkspaceSourceText = createSelectedWorkspaceSourceText({
+    workspace: editorState.workspace,
+    selectedSourceRange: editorState.selectedSourceRange
+  })
   const canCopyDocument = editorState.mode === 'document' && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
     editorState.mode === 'document' &&
     Boolean(
       documentIntelligence &&
-        selectedSourceText &&
+        selectedWorkspaceSourceText &&
         editorState.selectedRenderedSelectionBoxes.length > 0
     )
   const hasSourceLensPreviewDraft =
@@ -113,6 +119,7 @@ export function App(): JSX.Element {
     sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
       ? editorState.compileError
       : null
+  const compileRequestKey = createEditorCompileRequestKey(editorState)
   const shouldShowCompileNotice =
     editorState.compileStatus === 'failed' &&
     editorState.compileError &&
@@ -151,14 +158,14 @@ export function App(): JSX.Element {
 
     const workspace = createEditorCompileWorkspace(editorState)
     const sourceRevision = workspace.sourceRevision
-    const source = editorState.source
+    const requestKey = createEditorCompileRequestKey(editorState)
     const compileDelayMs = createEditorCompileDelayMs(editorState)
     let cancelled = false
     let compileTimeoutId: number | null = null
 
     const compile = (): void => {
       setEditorState((currentState) =>
-        currentState.source === source &&
+        createEditorCompileRequestKey(currentState) === requestKey &&
         createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
           ? markEditorCompiling(currentState)
           : currentState
@@ -172,7 +179,7 @@ export function App(): JSX.Element {
           }
 
           setEditorState((currentState) =>
-            currentState.source === source &&
+            createEditorCompileRequestKey(currentState) === requestKey &&
             createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
               ? applyRenderedSvgPages(currentState, pages)
               : currentState
@@ -184,7 +191,7 @@ export function App(): JSX.Element {
           }
 
           setEditorState((currentState) =>
-            currentState.source === source &&
+            createEditorCompileRequestKey(currentState) === requestKey &&
             createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
               ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
               : currentState
@@ -204,7 +211,7 @@ export function App(): JSX.Element {
         window.clearTimeout(compileTimeoutId)
       }
     }
-  }, [documentIntelligence, editorState.source])
+  }, [documentIntelligence, compileRequestKey])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -476,7 +483,7 @@ export function App(): JSX.Element {
   function handleOpenSourceLens(): void {
     if (
       !editorState.selectedSourceRange ||
-      !selectedSourceText ||
+      !selectedWorkspaceSourceText ||
       editorState.selectedRenderedSelectionBoxes.length === 0
     ) {
       return
@@ -484,8 +491,8 @@ export function App(): JSX.Element {
 
     setSourceLensDraft({
       range: editorState.selectedSourceRange,
-      value: selectedSourceText,
-      originalValue: selectedSourceText,
+      value: selectedWorkspaceSourceText,
+      originalValue: selectedWorkspaceSourceText,
       anchorBoxes: editorState.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
       sourceRevision: editorState.workspace.sourceRevision
     })
