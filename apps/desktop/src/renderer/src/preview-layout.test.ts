@@ -73,16 +73,24 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('isRedoShortcut')
   })
 
-  test('routes document expand selection through provider-backed selection ladder ranges', () => {
+  test('routes document expand and shrink selection through provider-backed selection ladder ranges', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('selectionLadderForSourceRange')
     expect(appSource).toContain('handleExpandSelection')
+    expect(appSource).toContain('handleShrinkSelection')
+    expect(appSource).toContain('applySelectionLadderExpansion')
+    expect(appSource).toContain('applySelectionLadderShrink')
     expect(appSource).toContain('isExpandSelectionShortcut')
+    expect(appSource).toContain('isShrinkSelectionShortcut')
     expect(appSource).toContain(
       "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'"
     )
+    expect(appSource).toContain(
+      "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'"
+    )
     expect(appSource).toContain('pickNextSelectionLadderRange')
+    expect(appSource).not.toContain('pickPreviousSelectionLadderRange')
     expect(appSource).not.toContain('source.indexOf(')
     expect(appSource).not.toContain(
       "event.altKey && !event.ctrlKey && !event.metaKey && event.key === 'ArrowUp'"

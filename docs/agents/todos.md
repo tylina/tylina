@@ -72,7 +72,7 @@
 - [x] 修正真实 block math click 的粗 range 映射: 点击 display equation 内部会返回整个 equation body 的非折叠 source range，Document preview 显示 selection overlay，Source mode 同步选中 `x^2 + y^2 = z^2`。截图: `/tmp/tylina-block-math-source-range.png`。
 - [x] 修正真实 figure body click 的粗 range 映射: 点击 `#figure(...)` 内部非文本主体会返回整个 figure 调用的非折叠 source range；Rust provider 和真实 sidecar 测试覆盖中英文混排 figure caption 与 JS/UTF-8 offset 转换。截图: `/tmp/tylina-figure-source-range.png`。
 - [x] 接入 provider-backed source range -> rendered selection boxes: Source/Split 中跨源码行的中英文混排选区会由 Tinymist/Typst frame spans 生成多个 Document selection boxes，不再只用 range 起止点拼一个大矩形。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
-- [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，当前键盘入口已从旧的 `Alt+ArrowUp` 迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`）；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`。Option/Alt 保留给 Invisible Parts Mode。截图: `/tmp/tylina-selection-ladder-mixed-text.png`。
+- [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，当前扩选键盘入口已从旧的 `Alt+ArrowUp` 迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），缩选键盘入口为 Primary+Shift+ArrowDown（macOS 为 `Cmd+Shift+ArrowDown`，其它平台通常为 `Ctrl+Shift+ArrowDown`）；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`，`Typst` caret 扩到整行后可以缩回原 caret。Option/Alt 保留给 Invisible Parts Mode。截图: `/tmp/tylina-selection-ladder-mixed-text.png`、`/tmp/tylina-selection-ladder-primary-shift-down.png`。
 - [x] 接入第一版 source lens live draft: 选区旁 `{}` 按钮打开局部 source textarea，输入会生成 source lens preview draft 并触发真实 Tinymist 编译；成功时更新 SVG 但不推进 committed source revision/history，失败时保留上一版成功 preview 且只在 lens 内显示局部错误；提交后才写入 source patch history，Escape 取消会恢复原 source 和 preview。source lens 输入已有 120ms debounce，快速输入中英文时只触发最终草稿编译。截图: `/tmp/tylina-source-lens-live-open-zh-en.png`、`/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`、`/tmp/tylina-source-lens-debounce-zh-en.png`。
 - [x] 接入第一版 source lens 边缘定位: anchor 根据 provider selection box 在页面右边缘/下边缘翻转，真实 Electron/CDP 用 `右下中文 English lens` 验证 lens 保持在页面内，并位于选区左侧和上方。截图: `/tmp/tylina-source-lens-edge-positioning-zh-en.png`。
 - [x] 接入第一版多文件 `#import` 后端能力: workspace.files 中的 imported Typst file 会进入真实 Tinymist sidecar，imported file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 imported file；long-lived serve session 会移除本次 workspace 中消失的 memory file，不继续使用 stale import。
@@ -89,6 +89,8 @@
 - [x] 接入第一版 Document Shift+Click selection: 已有 source-backed caret/selection 时，Shift+Click 会用点击处 provider rendered page point -> source range 作为 focus，从原 anchor 扩选出同文件 range；没有现有 selection 时退回普通 click，不伪造 anchor。真实 Electron/CDP 已验证中文段落 Shift+Click 后 Document 高亮并同步 Source mode 选中 `样例，用来验证中英文混排。`。截图: `/tmp/tylina-document-shift-click-selection-cjk.png`、`/tmp/tylina-document-shift-click-selection-cjk-source.png`。
 - [x] 接入第一版 Document double-click 文本选词: 双击仍先走 provider rendered page point -> source range，然后只在对应 source file 里选择 identifier-like run 或连续 CJK run；不读 SVG/DOM 文本，不把结构对象双击冒充完成。真实 Electron/CDP 已验证英文 `Typst` 和中文 `中文预览样例` 双击选中，并同步 Source mode。截图: `/tmp/tylina-document-double-click-word-english.png`、`/tmp/tylina-document-double-click-word-cjk.png`、`/tmp/tylina-document-double-click-word-cjk-source.png`。
 - [x] 接入第一版 Document Shift+Up/Down selection: 已有 caret/selection 时按当前 source line/column 移动 focus，保留 anchor/focus 以支持向上扩选、向下缩回或继续向下扩选；渲染高亮仍走 provider source range -> rendered selection boxes，不读 SVG/DOM 文本。这只是 source 行列版，不是最终视觉行扩选。真实 Electron/CDP 已验证中英混排三行文本 Shift+Up 后 Document 高亮并同步 Source mode。截图: `/tmp/tylina-document-shift-up-selection-cjk.png`、`/tmp/tylina-document-shift-up-selection-cjk-source.png`。
+- [ ] 用真实 macOS/系统中文输入法复现并修复 Document mode 不能输入中文的问题；`compositionend` 单测和 CDP 手造 composition 事件只能证明事件路径，不能作为候选条、preedit、确认/取消、回车/空格选词和 Backspace 改候选的最终验收。
+- [ ] 用真实鼠标和键盘复查 Document mode 鼠标拖选、拖动中反馈、Shift+Left/Right 选区和反向缩回；旧 CDP 截图证明第一版 provider-backed 路径存在，但不能掩盖真实用户路径里事件被截留、焦点丢失或 input bridge 干扰的问题。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、更完整 selection/scroll 同步、更完整 source lens positioning 和错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -258,7 +260,7 @@
 - [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
 - [x] Document mode 第一版 Shift+Click 扩选: 只覆盖已有 source-backed caret/selection 后，在同页同文件文本上用 provider focus range 扩选；还不是跨页/跨文件或结构对象 Shift+Click。
 - [x] Document mode 第一版双击文本选词: 只覆盖 provider-backed 文本 hit 后的 identifier-like run 和连续 CJK run；中文还不是词典分词，结构对象双击和三击未完成。
-- [ ] Document mode 仍必须支持真正视觉行 Shift+Up/Down、三击、跨页/跨文件拖选、拖动自动滚动、结构对象拖选/Shift+Click/double-click、中文词典分词和更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
+- [ ] Document mode 仍必须支持真正视觉行 Shift+Up/Down、三击、跨页/跨文件拖选、拖动自动滚动、结构对象拖选/Shift+Click/double-click、中文词典分词和复杂结构里的更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。
 - [x] 连续普通 Document 文本输入会合并为一个 undo step；Enter、paste、Delete/Backspace 和移动光标后的输入不并入普通输入事务。
@@ -281,7 +283,7 @@
 - [x] 实现第一版 selected source range state，并让 Source/Split textarea selection 回写该 state。
 - [x] 实现第一版文本 selection ladder candidates，并通过 provider/sidecar/TS/Electron 链路扩选到中英混排段落。
 - [ ] 实现 selection ladder candidates。
-- [ ] 单击、双击、扩选、缩选共用同一套选区逻辑。
+- [ ] 单击、双击、扩选、缩选共用同一套选区逻辑；当前缩选第一版回退 provider-backed ladder 历史，复杂结构和可发现入口仍要补。
 - [ ] 键盘扩选接入同一套逻辑，但不作为唯一入口。
 - [ ] 每次扩选只扩大一层。
 - [ ] 每次扩选都有可见范围变化。
@@ -407,7 +409,8 @@
 - [ ] 错误定位不自动抢走用户编辑上下文。
 - [ ] 设计并实现 Invisible Parts Mode: Option/Alt 单击切换显示/隐藏 invisible parts，Option/Alt 快速双击作为 Document/Source/Split 切换的 power gesture，同时保留可点击 UI 入口。
 - [x] Selection ladder 扩选快捷键不再占用 Option/Alt；当前使用 Primary+Shift+ArrowUp 扩到下一层。
-- [ ] Selection ladder 仍需要缩选快捷键和鼠标/菜单可发现入口；不能只有键盘入口。
+- [x] Selection ladder 第一版缩选快捷键不占用 Option/Alt；当前使用 Primary+Shift+ArrowDown 回到上一层 provider-backed ladder 历史。
+- [ ] Selection ladder 仍需要鼠标/菜单可发现入口；不能只有键盘入口。
 - [ ] Provider 能根据 visible rendered source ranges 的 source order 计算 invisible source gaps，并归属到 page prefix、同页 block 间、page 间、document suffix 或 global scripts 区域。
 - [ ] 第一页前没有 invisible prefix 时，也显示可编辑空 prefix strip，用于写入 `set` / `show` / `let` 等前置脚本。
 - [ ] `#pagebreak(...)` 等分页相关 invisible segment 优先显示在两页之间。

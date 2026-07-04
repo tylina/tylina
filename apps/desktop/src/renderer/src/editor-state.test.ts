@@ -51,6 +51,8 @@ import {
   initialSource,
   markEditorCompileFailed,
   markEditorCompiling,
+  applySelectionLadderExpansion,
+  applySelectionLadderShrink,
   setEditorMode,
   updateEditorSource,
   updateEditorSourceFile
@@ -271,6 +273,50 @@ describe('desktop editor state', () => {
 
     expect(nextState.selectedSourceRange).toEqual(range)
     expect(createTestModeSnapshot(nextState).selectedSourceRange).toEqual(range)
+  })
+
+  test('shrinks selection ladder back through provider-backed expansion history', () => {
+    const source = '中文段落 English mixed words.\n'
+    const state = createInitialEditorState(source)
+    const wordRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('English'),
+      source.indexOf('English') + 'English'.length
+    )
+    const paragraphRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('中文段落'),
+      source.indexOf('words.') + 'words.'.length
+    )
+    const selected = applySelectedSourceRange(state, wordRange)
+    const expanded = applySelectionLadderExpansion(selected, paragraphRange)
+    const shrunk = applySelectionLadderShrink(expanded)
+
+    expect(expanded.selectedSourceRange).toEqual(paragraphRange)
+    expect(expanded.selectionLadderStack).toEqual([wordRange])
+    expect(shrunk.selectedSourceRange).toEqual(wordRange)
+    expect(shrunk.selectionLadderStack).toEqual([])
+  })
+
+  test('clears selection ladder history when selection changes outside ladder navigation', () => {
+    const source = 'Alpha English beta.\n'
+    const state = createInitialEditorState(source)
+    const wordRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('English'),
+      source.indexOf('English') + 'English'.length
+    )
+    const paragraphRange = createSourceRangeForOffsets(state, 0, source.indexOf('\n'))
+    const otherCaret = createSourceRangeForOffsets(state, source.indexOf('beta'))
+    const expanded = applySelectionLadderExpansion(
+      applySelectedSourceRange(state, wordRange),
+      paragraphRange
+    )
+
+    const moved = applySelectedSourceRange(expanded, otherCaret)
+
+    expect(moved.selectedSourceRange).toEqual(otherCaret)
+    expect(moved.selectionLadderStack).toEqual([])
   })
 
   test('creates a source-backed document drag selection from provider anchor and focus ranges', () => {

@@ -669,7 +669,7 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 
 - Option/Alt 单击保留给 Invisible Parts Mode 显示/隐藏切换。
 - Option/Alt 快速双击可以作为 Document / Source / Split 模式切换的 power gesture。
-- 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），不占用 Option/Alt；后续缩选和可配置组合仍待设计。
+- 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），缩选键盘入口为 Primary+Shift+ArrowDown（macOS 为 `Cmd+Shift+ArrowDown`，其它平台通常为 `Ctrl+Shift+ArrowDown`），不占用 Option/Alt；后续仍要补可发现入口和可配置组合。
 - 必须有可点击 UI 入口；Option/Alt 不能是唯一发现方式。
 
 Invisible source strip 也是 editing surface。它应复用 source editor/LSP bridge，支持 completion、hover、diagnostics、selection/caret 同步和 source patch history。聚焦 invisible strip 时，可以轻量高亮它影响或关联的 rendered range；但普通点击 visible text 仍默认编辑 visible text，不默认跳到 invisible rule。
@@ -796,7 +796,7 @@ collapsed Document selection has no rendered caret
 - Document drag selection 已有第一版同页同文件文本范围和 pointermove 实时 provider-backed 高亮反馈；跨页/跨文件、拖动自动滚动和结构对象拖选仍未完成。
 - 双击文本选词已有第一版，只覆盖 identifier-like run 和连续 CJK run；中文词典分词、结构对象双击和三击 selection 未完成。
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
-- selection ladder 需要可发现入口和缩选。
+- selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
 - Source lens 仍停留在选区按钮和 textarea 形态，需要补自动触发、单行 inline lens、rendered preview、Enter/Escape 事务边界和双向同步。
 - `set`/`show` rule 还没有清楚的 Document mode 编辑入口和影响范围反馈。
 - Raw/code block surface 还没有设计完成: inline raw 可直接编辑，但块级代码、语言 tag、show-rule/package 装饰、Mermaid/mmdr 图形输出如何定位和编辑仍缺真实 fixture。
@@ -877,7 +877,7 @@ collapsed Document selection has no rendered caret
 9. 实现 label chip/lens、普通 `<` 字面输入消歧、带 trailing label 对象 range 和 comment invisible strip 的最小纵向切片。
 10. 把 Source/Split 从 textarea scaffold 推进到可承接 active edit range 的 source editor surface，并验证浅高亮和 selection/caret 同步。
 11. 接入 Tinymist language service 的最小 LSP 能力: completion、hover、diagnostics，先覆盖 Source/Split，再让 lens 复用同一能力。
-12. 补 Document drag、double click、Shift 扩选、selection ladder 缩选和可发现入口。
+12. 补 Document drag、double click、Shift 扩选、selection ladder 可发现入口，并继续复查缩选在复杂结构里的 provider-backed ladder 历史。
 13. 扩展选区 source lens 的小范围和中等块体验。
 14. 为 `set`/`show` rule 增加明确的 rule lens/fallback 策略和最小 fixture。
 15. 每一步都做真实渲染截图，不只跑单元测试。

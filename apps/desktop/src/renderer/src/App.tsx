@@ -31,6 +31,8 @@ import {
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
+  applySelectionLadderExpansion,
+  applySelectionLadderShrink,
   applySourceLensPreviewDraft,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
@@ -513,6 +515,12 @@ export function App(): JSX.Element {
       return
     }
 
+    if (isShrinkSelectionShortcut(event)) {
+      event.preventDefault()
+      handleShrinkSelection()
+      return
+    }
+
     if (
       event.altKey ||
       event.ctrlKey ||
@@ -586,10 +594,14 @@ export function App(): JSX.Element {
           }
 
           const nextRange = pickNextSelectionLadderRange(selectedRange, ranges)
-          return nextRange ? applySelectedSourceRange(currentState, nextRange) : currentState
+          return nextRange ? applySelectionLadderExpansion(currentState, nextRange) : currentState
         })
       })
       .catch(() => undefined)
+  }
+
+  function handleShrinkSelection(): void {
+    setEditorState((currentState) => applySelectionLadderShrink(currentState))
   }
 
   function handleOpenSourceLens(): void {
@@ -1007,6 +1019,10 @@ function isRedoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
 
 function isExpandSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
   return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'
+}
+
+function isShrinkSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'
 }
 
 function isDocumentArrowKey(

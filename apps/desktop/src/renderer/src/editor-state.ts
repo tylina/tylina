@@ -63,6 +63,7 @@ export interface EditorState {
   compileStatus: CompileStatus
   compileError: string | null
   selectedSourceRange: SourceRange | null
+  selectionLadderStack: SourceRange[]
   documentSelectionAnchorOffset: number | null
   documentSelectionFocusOffset: number | null
   selectedRenderedPositions: RenderedPosition[]
@@ -187,6 +188,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange: null,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -214,6 +216,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     compileStatus: 'first-render-pending',
     compileError: null,
     selectedSourceRange: null,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -316,6 +319,7 @@ export function applyDocumentCaretMove(
   return {
     ...state,
     selectedSourceRange,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -355,6 +359,7 @@ export function applyDocumentSelectionMove(
   return {
     ...state,
     selectedSourceRange,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: anchorOffset,
     documentSelectionFocusOffset: nextFocusOffset,
     selectedRenderedPositions: [],
@@ -545,6 +550,7 @@ export function applySourceLensPreviewDraft(
     pendingSourcePatch,
     compileError: null,
     selectedSourceRange: range,
+    selectionLadderStack: [],
     selectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
       ...position
     })),
@@ -573,6 +579,7 @@ export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
     compileStatus: patch.originalCompileStatus,
     compileError: null,
     selectedSourceRange: patch.sourceRange,
+    selectionLadderStack: [],
     selectedRenderedPositions: patch.originalSelectedRenderedPositions.map((position) => ({
       ...position
     })),
@@ -632,6 +639,7 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
     pendingSourcePatch: null,
     compileError: null,
     selectedSourceRange: patch.selectedSourceRange,
+    selectionLadderStack: [],
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
@@ -1217,10 +1225,38 @@ export function applySelectedSourceRange(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     selectedSourceRange,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
+  }
+}
+
+export function applySelectionLadderExpansion(
+  state: EditorState,
+  expandedSourceRange: SourceRange
+): EditorState {
+  const currentRange = state.selectedSourceRange
+  if (!currentRange || isSameSourceRange(currentRange, expandedSourceRange)) {
+    return state
+  }
+
+  return {
+    ...applySelectedSourceRange(state, expandedSourceRange),
+    selectionLadderStack: [...state.selectionLadderStack, currentRange]
+  }
+}
+
+export function applySelectionLadderShrink(state: EditorState): EditorState {
+  const previousRange = state.selectionLadderStack.at(-1)
+  if (!previousRange) {
+    return state
+  }
+
+  return {
+    ...applySelectedSourceRange(state, previousRange),
+    selectionLadderStack: state.selectionLadderStack.slice(0, -1)
   }
 }
 
@@ -1262,6 +1298,7 @@ export function applyDocumentDragSelection(
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
     selectedSourceRange,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset,
     documentSelectionFocusOffset,
     selectedRenderedPositions: [],
@@ -1578,6 +1615,7 @@ function applyEditorSourcePatch(
       pendingSourcePatch,
       compileError: null,
       selectedSourceRange,
+      selectionLadderStack: [],
       documentSelectionAnchorOffset: null,
       documentSelectionFocusOffset: null,
       selectedRenderedPositions: [],
@@ -1630,6 +1668,7 @@ function applyEditorSourceResult(
       pendingSourcePatch: null,
       compileError: null,
       selectedSourceRange,
+      selectionLadderStack: [],
       documentSelectionAnchorOffset: null,
       documentSelectionFocusOffset: null,
       selectedRenderedPositions: [],
@@ -1647,6 +1686,7 @@ function applyEditorSourceResult(
       compileStatus: 'first-render-pending',
       compileError: null,
       selectedSourceRange,
+      selectionLadderStack: [],
       documentSelectionAnchorOffset: null,
       documentSelectionFocusOffset: null,
       selectedRenderedPositions: [],
@@ -1666,6 +1706,7 @@ function applyEditorSourceResult(
     compileStatus: 'scaffold',
     compileError: null,
     selectedSourceRange,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -1710,6 +1751,7 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
     history,
     pendingSourcePatch: null,
     selectedSourceRange: state.pendingSourcePatch.selectedSourceRange,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null
   }
@@ -1735,6 +1777,7 @@ function replacePendingSourceDraft(state: EditorState, source: string): EditorSt
             selectedSourceRange: null
           },
     selectedSourceRange: null,
+    selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
