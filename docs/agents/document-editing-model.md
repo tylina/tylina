@@ -677,7 +677,7 @@ Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一�
 - Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外 lens 按钮；如果当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens。
 - Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
 - Source editor 的同步是弱约束: 它可以把普通 source selection/caret 映射到右侧 preview，但不能要求左侧源码用户遵守 Document target 状态机。源码中允许出现暂时不可编译、未闭合 marker、跨结构 selection 和任意文本编辑；右侧 preview 在失败或无法映射时应保留上一版成功预览、显示轻量反馈或清除无法证明的 overlay。
-- 第一版 Monaco active range decoration 只在 Source editor 失焦时显示 Document/其它 surface 的 provider-backed source range 浅高亮；当 Source editor 获得焦点时，必须清除 decoration，让 Monaco 原生 caret、selection 和 IME 接管。这个 decoration 不是 source mapping provider，也不能用 DOM/文本匹配生成 range。
+- 第一版 Monaco active range decoration 只在 Source editor 失焦时显示 Document/其它 surface 的 provider-backed source range: 非折叠 range 浅高亮，collapsed range 显示非交互 mirror caret；当 Source editor 获得焦点时，必须清除 decoration，让 Monaco 原生 caret、selection 和 IME 接管。这个 decoration 不是 source mapping provider，也不能用 DOM/文本匹配生成 range。
 
 Split 左右布局也是 view state，而不是 source state。第一版 Source/Document 分隔线已经可以用 pointer 或键盘调整 source pane ratio，并持久化为本地 view preference；拖拽不应写入 Typst source/history，也不应切换当前 active editing surface。后续 active range decoration、scroll sync、lens/Invisible strip 与 Source/Split 的联动仍要复用同一套 source editor primitives。
 

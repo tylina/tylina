@@ -898,7 +898,7 @@ Touying 工作流的目标:
 - Split mode 同步 selection、scroll 和 errors。
 - Source/Split source editor 能承接 active edit range，浅高亮并滚入当前 range。
 - Split 左右分隔线已有第一版 pointer/keyboard resizer，并把 source pane ratio 存入 view preference；这只是布局控制，不代表 scroll sync 或 active range decoration 完成。
-- Monaco active range decoration 已有第一版: 失焦 Source editor 会浅高亮右侧 Document/其它 surface 产生的 provider-backed source range；聚焦 Source editor 时仍使用 Monaco 原生 caret/selection。
+- Monaco active range decoration 和 collapsed mirror caret 已有第一版: 失焦 Source editor 会浅高亮右侧 Document/其它 surface 产生的 provider-backed 非折叠 source range，collapsed range 会显示非交互 mirror caret；聚焦 Source editor 时仍使用 Monaco 原生 caret/selection。
 - 从 Document mode 进入 Source/Split 时定位当前 source range。
 - 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source editor 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
 - 从 Source/Split 返回 Document mode 时保持上下文。

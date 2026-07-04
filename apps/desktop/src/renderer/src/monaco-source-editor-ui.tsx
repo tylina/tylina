@@ -372,6 +372,19 @@ function createMonacoActiveSourceRangeDecorations({
   sourceSelection: SourceSelection
 }): monaco.editor.IModelDeltaDecoration[] {
   const range = createMonacoSelectionFromSourceSelection(model, sourceSelection)
+  if (sourceSelection.start === sourceSelection.end) {
+    return [
+      {
+        range,
+        options: {
+          className: 'tylinaInactiveSourceCaret',
+          showIfCollapsed: true,
+          zIndex: 10
+        }
+      }
+    ]
+  }
+
   return [
     {
       range,

@@ -97,9 +97,12 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('createMonacoActiveSourceRangeDecorations')
     expect(monacoSourceEditorUiSource).toContain("inlineClassName: 'tylinaActiveSourceRange'")
     expect(monacoSourceEditorUiSource).toContain("className: 'tylinaActiveSourceRangeLine'")
+    expect(monacoSourceEditorUiSource).toContain("className: 'tylinaInactiveSourceCaret'")
+    expect(monacoSourceEditorUiSource).toContain('showIfCollapsed: true')
     expect(monacoSourceEditorUiSource).toContain('activeRangeDecorations.clear()')
     expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRange')
     expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRangeLine')
+    expect(styles).toContain('.monacoSourceEditor .tylinaInactiveSourceCaret')
   })
 
   test('routes document undo and redo shortcuts through shared editor history', () => {
