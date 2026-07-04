@@ -39,6 +39,27 @@ export interface SourceEditorMemoryResource {
   contentsBase64?: string
 }
 
+export interface SourceEditorFileSystemChangeParams {
+  inserts: SourceEditorFileChange[]
+  removes: string[]
+  isSync: boolean
+}
+
+export interface SourceEditorFileChange {
+  uri: string
+  content: SourceEditorFileChangeContent
+}
+
+export type SourceEditorFileChangeContent =
+  | {
+      type: 'ok'
+      content: string
+    }
+  | {
+      type: 'err'
+      error: string
+    }
+
 export interface SourceEditorLanguageServiceState {
   openDocuments: Record<string, SourceEditorOpenDocument>
   diagnostics?: Record<string, SourceEditorLanguageServiceDiagnostic[]>

@@ -14,6 +14,7 @@ import {
   publishSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
   type SourceEditorDiagnosticMarker,
+  type SourceEditorFileSystemChangeParams,
   type SourceEditorFormattingOptions,
   type SourceEditorLanguageServiceDiagnostic,
   type SourceEditorLanguageServiceNotification,
@@ -33,6 +34,7 @@ import type { SourceEditorDocument, SourceEditorSelection } from './source-edito
 
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
+  | 'tinymist/fsChange'
   | 'textDocument/codeAction'
   | 'textDocument/completion'
   | 'textDocument/definition'
@@ -63,6 +65,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentRenameParams
       | SourceEditorTextDocumentSelectionRangeParams
       | SourceEditorTextDocumentSemanticTokensParams
+      | SourceEditorFileSystemChangeParams
       | unknown
   ): Promise<unknown>
 }
@@ -170,6 +173,11 @@ export interface SourceEditorLanguageServiceClient {
     document
   }: {
     document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestFileSystemChange<TResponse = unknown>({
+    params
+  }: {
+    params: SourceEditorFileSystemChangeParams
   }): Promise<TResponse>
   publishDiagnostics({
     uri,
@@ -345,6 +353,14 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    requestFileSystemChange({ params }) {
+      return requestSourceEditorLanguageServiceFileSystemChange({
+        transport,
+        method: 'tinymist/fsChange',
+        params
+      })
+    },
+
     publishDiagnostics({ uri, diagnostics }) {
       state = publishSourceEditorLanguageServiceDiagnostics({
         state,
@@ -356,6 +372,25 @@ export function createSourceEditorLanguageServiceClient({
       return document ? createSourceEditorDiagnosticMarkers({ document, diagnostics }) : []
     }
   }
+}
+
+async function requestSourceEditorLanguageServiceFileSystemChange<TResponse>({
+  transport,
+  method,
+  params
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'tinymist/fsChange'
+  params: SourceEditorFileSystemChangeParams
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(method, params)
+  return response as TResponse
 }
 
 export async function forwardSourceEditorLanguageServiceNotifications({

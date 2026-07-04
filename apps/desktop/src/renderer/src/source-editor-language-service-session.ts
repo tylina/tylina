@@ -4,6 +4,8 @@ import type { SourceEditorLanguageServiceApi } from '../../shared/source-editor-
 import {
   createSourceEditorLanguageServiceWorkspace,
   type SourceEditorDiagnosticMarker,
+  type SourceEditorFileChange,
+  type SourceEditorMemoryResource,
   type SourceEditorTextDocumentContentChange
 } from './source-editor-language-service-bridge'
 import {
@@ -48,6 +50,7 @@ export function createSourceEditorLanguageServiceSession({
     onDiagnosticMarkers
   })
   let initializePromise: Promise<unknown> | null = null
+  const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
 
   async function ensureInitialized(workspace: WorkspaceState): Promise<void> {
     if (!initializePromise) {
@@ -65,6 +68,11 @@ export function createSourceEditorLanguageServiceSession({
 
     async syncDocument({ workspace, document, contentChanges }) {
       await ensureInitialized(workspace)
+      await syncWorkspaceResources({
+        client,
+        workspace,
+        syncedResourceContentsByUri
+      })
       await closeStaleWorkspaceDocuments({
         client,
         documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document })
@@ -83,11 +91,146 @@ export function createSourceEditorLanguageServiceSession({
 
     async closeWorkspaceDocuments() {
       await closeAllWorkspaceDocuments(client)
+      await closeAllWorkspaceResources({
+        client,
+        syncedResourceContentsByUri
+      })
     },
 
     dispose() {
       disconnectDiagnostics()
     }
+  }
+}
+
+type ResourceContentsFingerprint = string | null
+type SyncedResourceContentsByUri = Map<string, ResourceContentsFingerprint>
+
+const RESOURCE_CONTENT_UNAVAILABLE_ERROR = 'resource content unavailable'
+
+async function syncWorkspaceResources({
+  client,
+  workspace,
+  syncedResourceContentsByUri
+}: {
+  client: SourceEditorLanguageServiceClient
+  workspace: WorkspaceState
+  syncedResourceContentsByUri: SyncedResourceContentsByUri
+}): Promise<void> {
+  const resources = createSourceEditorLanguageServiceWorkspace(workspace).resources
+  const nextResourceContentsByUri = createResourceContentsByUri(resources)
+  const inserts = resources
+    .filter((resource) =>
+      shouldInsertResourceChange({
+        resource,
+        nextResourceContentsByUri,
+        syncedResourceContentsByUri
+      })
+    )
+    .map(createResourceFileChange)
+  const removes = Array.from(syncedResourceContentsByUri.keys())
+    .filter((uri) => !nextResourceContentsByUri.has(uri))
+    .sort(compareUris)
+
+  if (inserts.length === 0 && removes.length === 0) {
+    return
+  }
+
+  await client.requestFileSystemChange({
+    params: {
+      inserts,
+      removes,
+      isSync: true
+    }
+  })
+  replaceSyncedResourceContents({
+    syncedResourceContentsByUri,
+    nextResourceContentsByUri
+  })
+}
+
+async function closeAllWorkspaceResources({
+  client,
+  syncedResourceContentsByUri
+}: {
+  client: SourceEditorLanguageServiceClient
+  syncedResourceContentsByUri: SyncedResourceContentsByUri
+}): Promise<void> {
+  const removes = Array.from(syncedResourceContentsByUri.keys()).sort(compareUris)
+  if (removes.length === 0) {
+    return
+  }
+
+  await client.requestFileSystemChange({
+    params: {
+      inserts: [],
+      removes,
+      isSync: true
+    }
+  })
+  syncedResourceContentsByUri.clear()
+}
+
+function shouldInsertResourceChange({
+  resource,
+  nextResourceContentsByUri,
+  syncedResourceContentsByUri
+}: {
+  resource: SourceEditorMemoryResource
+  nextResourceContentsByUri: ReadonlyMap<string, ResourceContentsFingerprint>
+  syncedResourceContentsByUri: ReadonlyMap<string, ResourceContentsFingerprint>
+}): boolean {
+  if (!syncedResourceContentsByUri.has(resource.uri)) {
+    return true
+  }
+
+  return syncedResourceContentsByUri.get(resource.uri) !== nextResourceContentsByUri.get(resource.uri)
+}
+
+function createResourceContentsByUri(
+  resources: SourceEditorMemoryResource[]
+): SyncedResourceContentsByUri {
+  return new Map(
+    resources.map((resource) => [resource.uri, createResourceContentsFingerprint(resource)])
+  )
+}
+
+function createResourceContentsFingerprint(
+  resource: SourceEditorMemoryResource
+): ResourceContentsFingerprint {
+  return typeof resource.contentsBase64 === 'string' ? resource.contentsBase64 : null
+}
+
+function createResourceFileChange(resource: SourceEditorMemoryResource): SourceEditorFileChange {
+  if (typeof resource.contentsBase64 === 'string') {
+    return {
+      uri: resource.uri,
+      content: {
+        type: 'ok',
+        content: resource.contentsBase64
+      }
+    }
+  }
+
+  return {
+    uri: resource.uri,
+    content: {
+      type: 'err',
+      error: RESOURCE_CONTENT_UNAVAILABLE_ERROR
+    }
+  }
+}
+
+function replaceSyncedResourceContents({
+  syncedResourceContentsByUri,
+  nextResourceContentsByUri
+}: {
+  syncedResourceContentsByUri: SyncedResourceContentsByUri
+  nextResourceContentsByUri: ReadonlyMap<string, ResourceContentsFingerprint>
+}): void {
+  syncedResourceContentsByUri.clear()
+  for (const [uri, contents] of nextResourceContentsByUri) {
+    syncedResourceContentsByUri.set(uri, contents)
   }
 }
 
@@ -151,4 +294,8 @@ function createWorkspaceSyncDocuments({
     .filter((document) => document.uri !== activeUri)
 
   return [activeDocument, ...passiveDocuments]
+}
+
+function compareUris(left: string, right: string): number {
+  return left.localeCompare(right, 'en')
 }

@@ -100,6 +100,159 @@ describe('source editor language service session', () => {
     })
   })
 
+  test('syncs workspace resources through Tinymist fsChange after initialize', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#image("images/logo.svg")\n#csv("data/table.csv")\n'
+      },
+      resources: {
+        '/untitled/images/logo.svg': {
+          path: '/untitled/images/logo.svg',
+          kind: 'image',
+          contentsBase64: 'PHN2ZyAvPg=='
+        },
+        '/untitled/data/table.csv': {
+          path: '/untitled/data/table.csv',
+          kind: 'data'
+        }
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({ workspace, document })
+
+    expect(vi.mocked(api.request).mock.calls.map(([message]) => message.method)).toEqual([
+      'initialize',
+      'tinymist/fsChange'
+    ])
+    expect(vi.mocked(api.request).mock.calls[1]?.[0]).toEqual({
+      method: 'tinymist/fsChange',
+      params: {
+        inserts: [
+          {
+            uri: 'untitled:///data/table.csv',
+            content: {
+              type: 'err',
+              error: 'resource content unavailable'
+            }
+          },
+          {
+            uri: 'untitled:///images/logo.svg',
+            content: {
+              type: 'ok',
+              content: 'PHN2ZyAvPg=='
+            }
+          }
+        ],
+        removes: [],
+        isSync: true
+      }
+    })
+    expect(vi.mocked(api.notify).mock.calls.map(([message]) => message.method)).toEqual([
+      'initialized',
+      'textDocument/didOpen'
+    ])
+  })
+
+  test('syncs changed and removed workspace resources incrementally', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#image("images/logo.svg")\n#csv("data/table.csv")\n'
+      },
+      resources: {
+        '/untitled/images/logo.svg': {
+          path: '/untitled/images/logo.svg',
+          kind: 'image',
+          contentsBase64: 'b2xk'
+        },
+        '/untitled/data/table.csv': {
+          path: '/untitled/data/table.csv',
+          kind: 'data',
+          contentsBase64: 'MSwyCg=='
+        }
+      }
+    })
+    const updatedWorkspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#image("images/logo.svg")\n#csv("data/table.csv")\n'
+      },
+      resources: {
+        '/untitled/images/logo.svg': {
+          path: '/untitled/images/logo.svg',
+          kind: 'image',
+          contentsBase64: 'bmV3'
+        }
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const updatedDocument = createSourceEditorDocument({
+      workspace: updatedWorkspace,
+      filePath: updatedWorkspace.mainFilePath
+    })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({ workspace, document })
+    await session.syncDocument({ workspace, document })
+    await session.syncDocument({ workspace: updatedWorkspace, document: updatedDocument })
+
+    const fsChangeRequests = vi
+      .mocked(api.request)
+      .mock.calls.map(([message]) => message)
+      .filter((message) => message.method === 'tinymist/fsChange')
+    expect(fsChangeRequests).toEqual([
+      {
+        method: 'tinymist/fsChange',
+        params: {
+          inserts: [
+            {
+              uri: 'untitled:///data/table.csv',
+              content: {
+                type: 'ok',
+                content: 'MSwyCg=='
+              }
+            },
+            {
+              uri: 'untitled:///images/logo.svg',
+              content: {
+                type: 'ok',
+                content: 'b2xk'
+              }
+            }
+          ],
+          removes: [],
+          isSync: true
+        }
+      },
+      {
+        method: 'tinymist/fsChange',
+        params: {
+          inserts: [
+            {
+              uri: 'untitled:///images/logo.svg',
+              content: {
+                type: 'ok',
+                content: 'bmV3'
+              }
+            }
+          ],
+          removes: ['untitled:///data/table.csv'],
+          isSync: true
+        }
+      }
+    ])
+  })
+
   test('closes all synced workspace documents when the source editor surface is closed', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
@@ -138,6 +291,43 @@ describe('source editor language service session', () => {
         textDocument: {
           uri: 'untitled:///dep.typ'
         }
+      }
+    })
+  })
+
+  test('removes synced workspace resources when the source editor surface is closed', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#image("images/logo.svg")\n'
+      },
+      resources: {
+        '/untitled/images/logo.svg': {
+          path: '/untitled/images/logo.svg',
+          kind: 'image',
+          contentsBase64: 'PHN2ZyAvPg=='
+        }
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({ workspace, document })
+    await session.closeWorkspaceDocuments()
+
+    const fsChangeRequests = vi
+      .mocked(api.request)
+      .mock.calls.map(([message]) => message)
+      .filter((message) => message.method === 'tinymist/fsChange')
+    expect(fsChangeRequests.at(-1)).toEqual({
+      method: 'tinymist/fsChange',
+      params: {
+        inserts: [],
+        removes: ['untitled:///images/logo.svg'],
+        isSync: true
       }
     })
   })

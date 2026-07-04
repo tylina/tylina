@@ -8,6 +8,7 @@ import {
 } from './source-editor-language-service-client'
 import {
   createSourceEditorTextDocumentChange,
+  type SourceEditorFileSystemChangeParams,
   type SourceEditorLanguageServiceDiagnostic
 } from './source-editor-language-service-bridge'
 import { createSourceEditorDocument } from './source-editor-model'
@@ -89,6 +90,48 @@ describe('source editor language service client', () => {
       }
     ])
     expect(client.getState()).toEqual({ openDocuments: {} })
+  })
+
+  test('routes Tinymist file system change requests to transport without inventing responses', async () => {
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return undefined
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const params: SourceEditorFileSystemChangeParams = {
+      inserts: [
+        {
+          uri: 'untitled:///images/logo.svg',
+          content: {
+            type: 'ok',
+            content: 'PHN2ZyAvPg=='
+          }
+        },
+        {
+          uri: 'untitled:///missing.png',
+          content: {
+            type: 'err',
+            error: 'resource content unavailable'
+          }
+        }
+      ],
+      removes: ['untitled:///old.png'],
+      isSync: true
+    }
+
+    const result = await client.requestFileSystemChange({ params })
+
+    expect(result).toBeUndefined()
+    expect(requests).toEqual([
+      {
+        method: 'tinymist/fsChange',
+        params
+      }
+    ])
   })
 
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
@@ -569,6 +612,15 @@ describe('source editor language service client', () => {
     await expect(client.requestSemanticTokens({ document })).rejects.toThrow(
       'does not support request/response'
     )
+    await expect(
+      client.requestFileSystemChange({
+        params: {
+          inserts: [],
+          removes: [],
+          isSync: true
+        }
+      })
+    ).rejects.toThrow('does not support request/response')
   })
 
   test('maps published diagnostics to source markers only for synced documents', async () => {

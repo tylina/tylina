@@ -32,6 +32,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - 本地 `local/editor` 里的 ProseMirror、Slate、wangEditor、Tiptap 等富文本实现都把 composition 当作独立输入状态处理: keydown 普通命令在 composing 时暂停，`insertCompositionText`/`deleteCompositionText` 不当最终内容抢写，compositionend 或后续 input 才提交最终文本。Tylina 可以参考这个事件边界，但不能引入 contentEditable DOM 作为 canonical model；我们的中间态必须落到 Typst draft compile，而不是 DOM 文本。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，并已有 `$` / `#` / `@` 的第一版自动 trigger lens；但这还不是完整 lens 机制，最终单行/多行 UI、completion、rendered preview 双向同步和 `<label>` chip/lens 仍未完成。
 - collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。空标题、空列表、空行等无 glyph 编辑位仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置或把空白 range 伪装成 selection。
+- Source/Split 左侧 Source editor 已进入 Monaco + Tinymist LSP bridge 路线，并已有第一版 `.typ` memory documents、Monaco providers、diagnostics markers/hover 和 workspace resources `tinymist/fsChange` 同步。后续 source lens 和 Invisible Parts strip 应复用同一套 source editor/LSP bridge；但完整 workspace 文件树、资源保存/重命名、字体、package cache、真实 language feature 质量和 lens 内 LSP 复用仍未完成。
 
 ## 最高优先级原则
 
