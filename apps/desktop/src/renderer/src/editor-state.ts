@@ -1538,6 +1538,30 @@ export function applyDocumentShiftClickSelection(
     : state
 }
 
+export function canApplyResolvedDocumentDragSelection({
+  currentRequestId,
+  lastAppliedRequestId,
+  requestId,
+  requireActiveDrag,
+  hasActiveDrag
+}: {
+  currentRequestId: number
+  lastAppliedRequestId: number
+  requestId: number
+  requireActiveDrag: boolean
+  hasActiveDrag: boolean
+}): boolean {
+  if (requestId <= lastAppliedRequestId) {
+    return false
+  }
+
+  if (requireActiveDrag) {
+    return hasActiveDrag
+  }
+
+  return requestId === currentRequestId
+}
+
 export function applyDocumentDoubleClickSelection(
   state: EditorState,
   focusRange: SourceRange

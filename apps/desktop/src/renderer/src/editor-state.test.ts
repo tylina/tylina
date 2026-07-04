@@ -26,6 +26,7 @@ import {
   cancelSourceLensPreviewDraft,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
+  canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   commitSourceLensPreviewDraft,
@@ -379,6 +380,45 @@ describe('desktop editor state', () => {
     expect(selectedState.documentSelectionFocusOffset).toBe(focusRange.end.offset)
     expect(reversedState.documentSelectionAnchorOffset).toBe(focusRange.start.offset)
     expect(reversedState.documentSelectionFocusOffset).toBe(anchorRange.end.offset)
+  })
+
+  test('allows active drag selection results to paint before pointerup even when newer pointer moves are pending', () => {
+    expect(
+      canApplyResolvedDocumentDragSelection({
+        currentRequestId: 4,
+        lastAppliedRequestId: 0,
+        requestId: 2,
+        requireActiveDrag: true,
+        hasActiveDrag: true
+      })
+    ).toBe(true)
+    expect(
+      canApplyResolvedDocumentDragSelection({
+        currentRequestId: 4,
+        lastAppliedRequestId: 3,
+        requestId: 2,
+        requireActiveDrag: true,
+        hasActiveDrag: true
+      })
+    ).toBe(false)
+    expect(
+      canApplyResolvedDocumentDragSelection({
+        currentRequestId: 5,
+        lastAppliedRequestId: 3,
+        requestId: 4,
+        requireActiveDrag: false,
+        hasActiveDrag: false
+      })
+    ).toBe(false)
+    expect(
+      canApplyResolvedDocumentDragSelection({
+        currentRequestId: 5,
+        lastAppliedRequestId: 3,
+        requestId: 5,
+        requireActiveDrag: false,
+        hasActiveDrag: false
+      })
+    ).toBe(true)
   })
 
   test('extends document selection from the existing anchor on Shift+Click', () => {

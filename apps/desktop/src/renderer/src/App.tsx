@@ -40,6 +40,7 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   applySourceLensPreviewDraft,
+  canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   cancelSourceLensPreviewDraft,
@@ -119,6 +120,7 @@ export function App(): JSX.Element {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
+  const documentDragLastAppliedRequestIdRef = useRef(0)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
   const isProviderUnavailable = !documentIntelligence
@@ -860,6 +862,7 @@ export function App(): JSX.Element {
     shiftKey
   }: PreviewPagePointerPoint): void {
     documentDragRequestIdRef.current += 1
+    documentDragLastAppliedRequestIdRef.current = 0
     documentDragAnchorRef.current = {
       pageIndex,
       pagePoint,
@@ -964,12 +967,18 @@ export function App(): JSX.Element {
         }
 
         if (
-          documentDragRequestIdRef.current !== requestId ||
-          (requireActiveDrag && !documentDragAnchorRef.current)
+          !canApplyResolvedDocumentDragSelection({
+            currentRequestId: documentDragRequestIdRef.current,
+            lastAppliedRequestId: documentDragLastAppliedRequestIdRef.current,
+            requestId,
+            requireActiveDrag,
+            hasActiveDrag: Boolean(documentDragAnchorRef.current)
+          })
         ) {
           return
         }
 
+        documentDragLastAppliedRequestIdRef.current = requestId
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
