@@ -1,9 +1,11 @@
 import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
+  createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentCodeActionParams,
   createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentPositionParams,
+  createSourceEditorTextDocumentRangeFormattingParams,
   createSourceEditorTextDocumentReferencesParams,
   createSourceEditorTextDocumentRenameParams,
   createSourceEditorTextDocumentSelectionRangeParams,
@@ -12,13 +14,16 @@ import {
   publishSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
   type SourceEditorDiagnosticMarker,
+  type SourceEditorFormattingOptions,
   type SourceEditorLanguageServiceDiagnostic,
   type SourceEditorLanguageServiceNotification,
   type SourceEditorLanguageServiceState,
   type SourceEditorTextDocumentCodeActionParams,
   type SourceEditorTextDocumentContentChange,
   type SourceEditorTextDocumentDocumentSymbolParams,
+  type SourceEditorTextDocumentFormattingParams,
   type SourceEditorTextDocumentPositionParams,
+  type SourceEditorTextDocumentRangeFormattingParams,
   type SourceEditorTextDocumentReferencesParams,
   type SourceEditorTextDocumentRenameParams,
   type SourceEditorTextDocumentSelectionRangeParams,
@@ -32,8 +37,10 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/completion'
   | 'textDocument/definition'
   | 'textDocument/documentSymbol'
+  | 'textDocument/formatting'
   | 'textDocument/hover'
   | 'textDocument/prepareRename'
+  | 'textDocument/rangeFormatting'
   | 'textDocument/references'
   | 'textDocument/rename'
   | 'textDocument/selectionRange'
@@ -49,7 +56,9 @@ export interface SourceEditorLanguageServiceTransport {
     params:
       | SourceEditorTextDocumentCodeActionParams
       | SourceEditorTextDocumentDocumentSymbolParams
+      | SourceEditorTextDocumentFormattingParams
       | SourceEditorTextDocumentPositionParams
+      | SourceEditorTextDocumentRangeFormattingParams
       | SourceEditorTextDocumentReferencesParams
       | SourceEditorTextDocumentRenameParams
       | SourceEditorTextDocumentSelectionRangeParams
@@ -129,6 +138,22 @@ export interface SourceEditorLanguageServiceClient {
     document: SourceEditorDocument
     offset: number
     newName: string
+  }): Promise<TResponse>
+  requestFormatting<TResponse = unknown>({
+    document,
+    options
+  }: {
+    document: Pick<SourceEditorDocument, 'uri'>
+    options: SourceEditorFormattingOptions
+  }): Promise<TResponse>
+  requestRangeFormatting<TResponse = unknown>({
+    document,
+    range,
+    options
+  }: {
+    document: SourceEditorDocument
+    range: SourceEditorSelection
+    options: SourceEditorFormattingOptions
   }): Promise<TResponse>
   requestCodeActions<TResponse = unknown>({
     document,
@@ -274,6 +299,25 @@ export function createSourceEditorLanguageServiceClient({
         document,
         offset,
         newName
+      })
+    },
+
+    requestFormatting({ document, options }) {
+      return requestSourceEditorLanguageServiceFormatting({
+        transport,
+        method: 'textDocument/formatting',
+        document,
+        options
+      })
+    },
+
+    requestRangeFormatting({ document, range, options }) {
+      return requestSourceEditorLanguageServiceRangeFormatting({
+        transport,
+        method: 'textDocument/rangeFormatting',
+        document,
+        range,
+        options
       })
     },
 
@@ -452,6 +496,56 @@ async function requestSourceEditorLanguageServiceSemanticTokens<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentSemanticTokensParams({ document })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceFormatting<TResponse>({
+  transport,
+  method,
+  document,
+  options
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/formatting'
+  document: Pick<SourceEditorDocument, 'uri'>
+  options: SourceEditorFormattingOptions
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentFormattingParams({ document, options })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceRangeFormatting<TResponse>({
+  transport,
+  method,
+  document,
+  range,
+  options
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/rangeFormatting'
+  document: SourceEditorDocument
+  range: SourceEditorSelection
+  options: SourceEditorFormattingOptions
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentRangeFormattingParams({ document, range, options })
   )
   return response as TResponse
 }

@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion, hover, definition, references, document symbols, selection ranges, rename, code action, and semantic tokens requests to transport without inventing responses', async () => {
+  test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -193,6 +193,28 @@ describe('source editor language service client', () => {
             }
           }
         }
+        if (method === 'textDocument/formatting') {
+          return [
+            {
+              range: {
+                start: { line: 1, character: 5 },
+                end: { line: 1, character: 5 }
+              },
+              newText: ' '
+            }
+          ]
+        }
+        if (method === 'textDocument/rangeFormatting') {
+          return [
+            {
+              range: {
+                start: { line: 1, character: 1 },
+                end: { line: 1, character: 5 }
+              },
+              newText: 'box'
+            }
+          ]
+        }
         if (method === 'textDocument/semanticTokens/full') {
           return { data: [0, 0, 1, 2, 0] }
         }
@@ -231,6 +253,22 @@ describe('source editor language service client', () => {
       document,
       offset: document.text.indexOf('rect'),
       newName: 'box'
+    })
+    const formattingOptions = {
+      tabSize: 2,
+      insertSpaces: true
+    }
+    const formatting = await client.requestFormatting({
+      document,
+      options: formattingOptions
+    })
+    const rangeFormatting = await client.requestRangeFormatting({
+      document,
+      range: {
+        start: document.text.indexOf('rect'),
+        end: document.text.indexOf('rect') + 'rect'.length
+      },
+      options: formattingOptions
     })
     client.publishDiagnostics({
       uri: document.uri,
@@ -336,6 +374,24 @@ describe('source editor language service client', () => {
         ]
       }
     })
+    expect(formatting).toEqual([
+      {
+        range: {
+          start: { line: 1, character: 5 },
+          end: { line: 1, character: 5 }
+        },
+        newText: ' '
+      }
+    ])
+    expect(rangeFormatting).toEqual([
+      {
+        range: {
+          start: { line: 1, character: 1 },
+          end: { line: 1, character: 5 }
+        },
+        newText: 'box'
+      }
+    ])
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
     expect(requests).toEqual([
@@ -399,6 +455,24 @@ describe('source editor language service client', () => {
         }
       },
       {
+        method: 'textDocument/formatting',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          options: formattingOptions
+        }
+      },
+      {
+        method: 'textDocument/rangeFormatting',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          range: {
+            start: { line: 1, character: 1 },
+            end: { line: 1, character: 5 }
+          },
+          options: formattingOptions
+        }
+      },
+      {
         method: 'textDocument/codeAction',
         params: {
           textDocument: { uri: 'untitled:///main.typ' },
@@ -431,7 +505,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, definition, references, document symbols, selection ranges, rename, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -469,6 +543,25 @@ describe('source editor language service client', () => {
     )
     await expect(
       client.requestRename({ document, offset: 1, newName: 'box' })
+    ).rejects.toThrow('does not support request/response')
+    await expect(
+      client.requestFormatting({
+        document,
+        options: {
+          tabSize: 2,
+          insertSpaces: true
+        }
+      })
+    ).rejects.toThrow('does not support request/response')
+    await expect(
+      client.requestRangeFormatting({
+        document,
+        range: { start: 1, end: 5 },
+        options: {
+          tabSize: 2,
+          insertSpaces: true
+        }
+      })
     ).rejects.toThrow('does not support request/response')
     await expect(
       client.requestCodeActions({ document, range: { start: 1, end: 5 } })

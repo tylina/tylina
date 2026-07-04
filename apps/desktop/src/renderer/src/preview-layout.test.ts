@@ -286,7 +286,7 @@ describe('Typst preview layout CSS', () => {
     expect(sourceUi).not.toContain('diagnosticsStatus')
   })
 
-  test('registers Monaco completion, hover, rename, code action, selection range, and semantic token providers against the LSP session', () => {
+  test('registers Monaco completion, hover, rename, formatting, code action, selection range, and semantic token providers against the LSP session', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
@@ -308,6 +308,8 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('registerSelectionRangeProvider')
     expect(monacoSourceEditorUiSource).toContain('registerRenameProvider')
     expect(monacoSourceEditorUiSource).toContain('resolveRenameLocation')
+    expect(monacoSourceEditorUiSource).toContain('registerDocumentFormattingEditProvider')
+    expect(monacoSourceEditorUiSource).toContain('registerDocumentRangeFormattingEditProvider')
     expect(monacoSourceEditorUiSource).toContain('registerCodeActionProvider')
     expect(monacoSourceEditorUiSource).toContain('registerDocumentSemanticTokensProvider')
     expect(monacoSourceEditorUiSource).toContain('requestCompletion')
@@ -318,6 +320,8 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('requestSelectionRanges')
     expect(monacoSourceEditorUiSource).toContain('requestPrepareRename')
     expect(monacoSourceEditorUiSource).toContain('requestRename')
+    expect(monacoSourceEditorUiSource).toContain('requestFormatting')
+    expect(monacoSourceEditorUiSource).toContain('requestRangeFormatting')
     expect(monacoSourceEditorUiSource).toContain('requestCodeActions')
     expect(monacoSourceEditorUiSource).toContain('requestSemanticTokens')
     expect(sourceUi).not.toContain('fakeCompletion')

@@ -9,6 +9,7 @@ import {
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
+  createMonacoTextEdits,
   createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
 
@@ -309,6 +310,56 @@ describe('Monaco source editor language features', () => {
     })
 
     expect(createMonacoPrepareRename({ response: { defaultBehavior: true } })).toBeNull()
+  })
+
+  test('maps LSP text edits to Monaco formatting edits without inventing edits', () => {
+    expect(
+      createMonacoTextEdits({
+        response: [
+          {
+            range: {
+              start: { line: 0, character: 10 },
+              end: { line: 0, character: 10 }
+            },
+            newText: ' '
+          },
+          {
+            range: {
+              start: { line: 1, character: 0 },
+              end: { line: 1, character: 5 }
+            },
+            newText: '#beta'
+          },
+          {
+            range: {
+              start: { line: 2, character: 0 },
+              end: { line: 2, character: 5 }
+            }
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          startLineNumber: 1,
+          startColumn: 11,
+          endLineNumber: 1,
+          endColumn: 11
+        },
+        text: ' '
+      },
+      {
+        range: {
+          startLineNumber: 2,
+          startColumn: 1,
+          endLineNumber: 2,
+          endColumn: 6
+        },
+        text: '#beta'
+      }
+    ])
+
+    expect(createMonacoTextEdits({ response: null })).toEqual([])
   })
 
   test('maps LSP definition locations to Monaco links without inventing targets', () => {

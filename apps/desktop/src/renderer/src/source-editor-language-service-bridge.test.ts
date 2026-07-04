@@ -7,7 +7,9 @@ import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
   createSourceEditorLanguageServiceWorkspace,
+  createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentPositionParams,
+  createSourceEditorTextDocumentRangeFormattingParams,
   createSourceEditorTextDocumentRenameParams,
   createSourceEditorTextDocumentSelectionRangeParams,
   createSourceEditorTextDocumentChange,
@@ -297,6 +299,54 @@ describe('source editor language service bridge', () => {
         character: 1
       },
       newName: 'beta'
+    })
+  })
+
+  test('creates textDocument formatting params for whole document and UTF-16 ranges', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': 'A中😀B\n#let alpha=1\n#alpha\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const options = {
+      tabSize: 2,
+      insertSpaces: true
+    }
+
+    expect(createSourceEditorTextDocumentFormattingParams({ document, options })).toEqual({
+      textDocument: {
+        uri: 'untitled:///main.typ'
+      },
+      options
+    })
+
+    expect(
+      createSourceEditorTextDocumentRangeFormattingParams({
+        document,
+        range: {
+          start: document.text.indexOf('alpha'),
+          end: document.text.indexOf('#alpha') + '#alpha'.length
+        },
+        options
+      })
+    ).toEqual({
+      textDocument: {
+        uri: 'untitled:///main.typ'
+      },
+      range: {
+        start: {
+          line: 1,
+          character: 5
+        },
+        end: {
+          line: 2,
+          character: '#alpha'.length
+        }
+      },
+      options
     })
   })
 

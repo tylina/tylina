@@ -102,6 +102,23 @@ export interface SourceEditorTextDocumentPositionParams {
   }
 }
 
+export interface SourceEditorFormattingOptions {
+  tabSize: number
+  insertSpaces: boolean
+}
+
+export interface SourceEditorTextDocumentFormattingParams {
+  textDocument: {
+    uri: string
+  }
+  options: SourceEditorFormattingOptions
+}
+
+export interface SourceEditorTextDocumentRangeFormattingParams
+  extends SourceEditorTextDocumentFormattingParams {
+  range: LspRange
+}
+
 export interface SourceEditorTextDocumentCodeActionParams {
   textDocument: {
     uri: string
@@ -236,6 +253,36 @@ export function createSourceEditorTextDocumentPositionParams({
       uri: document.uri
     },
     position: sourceOffsetToLspPosition(document.text, offset)
+  }
+}
+
+export function createSourceEditorTextDocumentFormattingParams({
+  document,
+  options
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+  options: SourceEditorFormattingOptions
+}): SourceEditorTextDocumentFormattingParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    },
+    options
+  }
+}
+
+export function createSourceEditorTextDocumentRangeFormattingParams({
+  document,
+  range,
+  options
+}: {
+  document: SourceEditorDocument
+  range: SourceEditorSelection
+  options: SourceEditorFormattingOptions
+}): SourceEditorTextDocumentRangeFormattingParams {
+  return {
+    ...createSourceEditorTextDocumentFormattingParams({ document, options }),
+    range: sourceSelectionToLspRange(document.text, normalizeSelection(document.text, range))
   }
 }
 

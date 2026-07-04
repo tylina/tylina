@@ -67,6 +67,11 @@ export interface MonacoSelectionRange {
   range: MonacoCompletionRange
 }
 
+export interface MonacoTextEdit {
+  range: MonacoCompletionRange
+  text: string
+}
+
 export interface MonacoPrepareRename {
   range: MonacoCompletionRange
   placeholder?: string
@@ -243,6 +248,17 @@ export function createMonacoPrepareRename({
       ? { placeholder: responseRecord.placeholder }
       : {})
   }
+}
+
+export function createMonacoTextEdits({ response }: { response: unknown }): MonacoTextEdit[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((textEdit) => {
+    const monacoTextEdit = createMonacoTextEdit({ textEdit })
+    return monacoTextEdit ? [monacoTextEdit] : []
+  })
 }
 
 export function createMonacoCodeActionList<Resource = string>({
@@ -570,11 +586,34 @@ function createMonacoWorkspaceTextEdit<Resource>({
 
   return {
     resource,
-    textEdit: {
-      range,
-      text: textEdit.newText
-    },
+    textEdit: createMonacoTextEditFromRange({ range, text: textEdit.newText }),
     versionId: undefined
+  }
+}
+
+function createMonacoTextEdit({
+  textEdit
+}: {
+  textEdit: unknown
+}): MonacoTextEdit | null {
+  if (!isRecord(textEdit) || typeof textEdit.newText !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(textEdit.range)
+  return range ? createMonacoTextEditFromRange({ range, text: textEdit.newText }) : null
+}
+
+function createMonacoTextEditFromRange({
+  range,
+  text
+}: {
+  range: MonacoCompletionRange
+  text: string
+}): MonacoTextEdit {
+  return {
+    range,
+    text
   }
 }
 

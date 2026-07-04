@@ -43,8 +43,14 @@ export interface SourceEditorLanguageServiceInitializeParams {
           valueSet: [1]
         }
       }
+      formatting: {
+        dynamicRegistration: false
+      }
       hover: Record<string, never>
       publishDiagnostics: Record<string, never>
+      rangeFormatting: {
+        dynamicRegistration: false
+      }
       references: {
         dynamicRegistration: false
       }
@@ -142,8 +148,14 @@ export function createSourceEditorLanguageServiceInitializeParams(
             valueSet: [1]
           }
         },
+        formatting: {
+          dynamicRegistration: false
+        },
         hover: {},
         publishDiagnostics: {},
+        rangeFormatting: {
+          dynamicRegistration: false
+        },
         references: {
           dynamicRegistration: false
         },

@@ -110,8 +110,14 @@ describe('source editor language service IPC transport', () => {
                 valueSet: [1]
               }
             },
+            formatting: {
+              dynamicRegistration: false
+            },
             hover: {},
             publishDiagnostics: {},
+            rangeFormatting: {
+              dynamicRegistration: false
+            },
             references: {
               dynamicRegistration: false
             },

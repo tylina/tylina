@@ -18,6 +18,7 @@ import {
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
+  createMonacoTextEdits,
   createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
 import {
@@ -439,6 +440,55 @@ export function MonacoSourceEditor({
           }
         }
       }),
+      monaco.languages.registerDocumentFormattingEditProvider(sourceDocument.languageId, {
+        async provideDocumentFormattingEdits(_model, options) {
+          const model = _model
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestFormatting({
+              document: request.sourceDocument,
+              options: createSourceEditorFormattingOptions(options)
+            })
+            return createMonacoTextEdits({ response })
+          } catch (error) {
+            console.error('Source editor formatting failed', error)
+            return []
+          }
+        }
+      }),
+      monaco.languages.registerDocumentRangeFormattingEditProvider(sourceDocument.languageId, {
+        async provideDocumentRangeFormattingEdits(model, range, options) {
+          const request = createMonacoLanguageFeatureRangeRequest({
+            model,
+            range,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestRangeFormatting({
+              document: request.sourceDocument,
+              range: request.sourceRange,
+              options: createSourceEditorFormattingOptions(options)
+            })
+            return createMonacoTextEdits({ response })
+          } catch (error) {
+            console.error('Source editor range formatting failed', error)
+            return []
+          }
+        }
+      }),
       monaco.languages.registerCodeActionProvider(sourceDocument.languageId, {
         async provideCodeActions(model, range, context) {
           const request = createMonacoLanguageFeatureRangeRequest({
@@ -776,6 +826,18 @@ function emptyMonacoCodeActionList(): monaco.languages.CodeActionList {
   return {
     actions: [],
     dispose() {}
+  }
+}
+
+function createSourceEditorFormattingOptions(
+  options: monaco.languages.FormattingOptions
+): {
+  tabSize: number
+  insertSpaces: boolean
+} {
+  return {
+    tabSize: options.tabSize,
+    insertSpaces: options.insertSpaces
   }
 }
 

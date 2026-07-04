@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/selectionRange/rename/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -32,7 +32,7 @@ smoke('real Tinymist LSP smoke', () => {
         '= 中文 Main <main-label>\n' +
         '@main-label\n' +
         '#alpha\n'
-      const depSource = '#let alpha = 1\n#alpha\n'
+      const depSource = '#let alpha=1\n#alpha\n'
       writeFileSync(mainFilePath, mainSource)
       writeFileSync(depFilePath, depSource)
 
@@ -165,6 +165,34 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/rename'
         )
         expect(extractWorkspaceEditNewTexts(rename)).toContain('beta')
+
+        const formatting = await requestWithTimeout(
+          transport.request('textDocument/formatting', {
+            textDocument: { uri: depUri },
+            options: {
+              tabSize: 2,
+              insertSpaces: true
+            }
+          }),
+          'textDocument/formatting'
+        )
+        expect(applyLspTextEdits(depSource, formatting)).toContain('#let alpha = 1')
+
+        const rangeFormatting = await requestWithTimeout(
+          transport.request('textDocument/rangeFormatting', {
+            textDocument: { uri: depUri },
+            range: {
+              start: { line: 0, character: 0 },
+              end: { line: 0, character: '#let alpha=1'.length }
+            },
+            options: {
+              tabSize: 2,
+              insertSpaces: true
+            }
+          }),
+          'textDocument/rangeFormatting'
+        )
+        expect(rangeFormatting === null || Array.isArray(rangeFormatting)).toBe(true)
 
         const codeActions = await requestWithTimeout(
           transport.request('textDocument/codeAction', {
@@ -302,8 +330,14 @@ async function initializeSmokeLanguageServer({
               valueSet: [1]
             }
           },
+          formatting: {
+            dynamicRegistration: false
+          },
           hover: {},
           publishDiagnostics: {},
+          rangeFormatting: {
+            dynamicRegistration: false
+          },
           references: {
             dynamicRegistration: false
           },
@@ -604,6 +638,63 @@ function extractTextEditNewTexts(edits: unknown): string[] {
     const newText = (edit as { newText?: unknown }).newText
     return typeof newText === 'string' ? [newText] : []
   })
+}
+
+function applyLspTextEdits(source: string, edits: unknown): string {
+  if (!Array.isArray(edits)) {
+    return source
+  }
+
+  return edits
+    .flatMap((edit) => {
+      if (typeof edit !== 'object' || edit === null) {
+        return []
+      }
+      const textEdit = edit as { newText?: unknown; range?: unknown }
+      const range = textEdit.range
+      if (typeof textEdit.newText !== 'string' || typeof range !== 'object' || range === null) {
+        return []
+      }
+      const typedRange = range as { start?: unknown; end?: unknown }
+      const start = lspPositionToStringIndex(source, typedRange.start)
+      const end = lspPositionToStringIndex(source, typedRange.end)
+      return start <= end ? [{ start, end, newText: textEdit.newText }] : []
+    })
+    .sort((left, right) => right.start - left.start || right.end - left.end)
+    .reduce(
+      (currentSource, edit) =>
+        currentSource.slice(0, edit.start) + edit.newText + currentSource.slice(edit.end),
+      source
+    )
+}
+
+function lspPositionToStringIndex(source: string, position: unknown): number {
+  if (typeof position !== 'object' || position === null) {
+    return source.length
+  }
+
+  const line = (position as { line?: unknown }).line
+  const character = (position as { character?: unknown }).character
+  if (
+    typeof line !== 'number' ||
+    typeof character !== 'number' ||
+    !Number.isInteger(line) ||
+    !Number.isInteger(character)
+  ) {
+    return source.length
+  }
+
+  let lineStart = 0
+  for (let currentLine = 0; currentLine < line; currentLine += 1) {
+    const nextLineBreak = source.indexOf('\n', lineStart)
+    if (nextLineBreak === -1) {
+      return source.length
+    }
+    lineStart = nextLineBreak + 1
+  }
+
+  const lineEnd = source.indexOf('\n', lineStart)
+  return Math.min(lineStart + character, lineEnd === -1 ? source.length : lineEnd)
 }
 
 function extractMarkedStringText(value: unknown): string {
