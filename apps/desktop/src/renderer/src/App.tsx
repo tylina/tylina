@@ -68,9 +68,11 @@ import {
   hasTextRenderedPositions,
   markEditorCompileFailed,
   markEditorCompiling,
+  pickDocumentArrowStructureBoundaryRange,
   pickDocumentStructureFallbackRange,
   pickDocumentBackspaceStructureBoundaryRange,
   setEditorMode,
+  shouldProbeDocumentArrowStructureBoundary,
   shouldProbeDocumentBackspaceStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   updateEditorSourceFile,
@@ -711,6 +713,11 @@ export function App(): JSX.Element {
         return
       }
 
+      if (shouldProbeDocumentArrowStructureBoundary(editorState, direction)) {
+        handleDocumentArrowStructureBoundary(direction)
+        return
+      }
+
       setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
       return
     }
@@ -806,6 +813,68 @@ export function App(): JSX.Element {
           currentState.source === source &&
           isSameSourceRange(currentState.selectedSourceRange, selectedRange)
             ? applyDocumentBackspace(currentState)
+            : currentState
+        )
+      })
+  }
+
+  function handleDocumentArrowStructureBoundary(direction: DocumentArrowDirection): void {
+    if (!documentIntelligence || !editorState.selectedSourceRange) {
+      setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
+      return
+    }
+
+    const workspace = createEditorCompileWorkspace(editorState)
+    const selectedRange = editorState.selectedSourceRange
+    const source = editorState.source
+    const selectedStartOffset = Math.min(
+      selectedRange.start.offset,
+      selectedRange.end.offset
+    )
+    const selectedEndOffset = Math.max(
+      selectedRange.start.offset,
+      selectedRange.end.offset
+    )
+    const probeOffset =
+      direction === 'right'
+        ? selectedEndOffset
+        : Math.max(0, selectedStartOffset - 1)
+
+    void documentIntelligence
+      .selectionLadderForSourceRange({
+        workspace,
+        filePath: selectedRange.filePath,
+        startOffset: probeOffset,
+        endOffset: probeOffset
+      })
+      .then((ranges) => {
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
+            currentState.source !== source ||
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+          ) {
+            return currentState
+          }
+
+          const structureRange = pickDocumentArrowStructureBoundaryRange(
+            selectedRange,
+            ranges,
+            source,
+            direction
+          )
+
+          return structureRange
+            ? applySelectedSourceRange(currentState, structureRange)
+            : applyDocumentCaretMove(currentState, direction)
+        })
+      })
+      .catch(() => {
+        setEditorState((currentState) =>
+          currentState.source === source &&
+          isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+            ? applyDocumentCaretMove(currentState, direction)
             : currentState
         )
       })

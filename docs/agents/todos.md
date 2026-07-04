@@ -1,6 +1,6 @@
 # Tylina Todos
 
-这是当前执行队列和阶段任务地图。`roadmap.md` 解释为什么做；这里记录要做什么、先后顺序和完成标准。开新 goal 时，优先从“当前第一优先级”取任务；不要跳到后面做漂亮 UI，除非前置 provider 能力已经成立。
+这是当前执行队列和阶段任务地图。`roadmap.md` 解释为什么做；这里记录要做什么、先后顺序和完成标准。开新 goal 时，优先从“当前第一优先级”取任务；不要跳到后面做纯视觉 UI，除非前置 provider 能力已经成立。当前 `$` / `#` / `@` trigger lens、selection lens live draft、局部错误和 commit/cancel 已有第一版真实路径，因此通用 lens UI 的克制化、美化和边界交互可以作为近期优先纵向切片推进，但不能脱离真实 draft/compile/source mapping。
 
 ## 执行纪律
 
@@ -334,6 +334,7 @@
 - [ ] 点击和方向键移动到普通文本时显示 caret；普通文本 collapsed caret 下 Enter 是换行/新段落/列表续写，不打开 lens。
 - [ ] 点击和方向键移动到 inline math、display math、table/figure 非文本结构、CeTZ/Fletcher、theorem body、包输出等结构对象时显示 selection 高亮，不显示假 caret。
 - [ ] 实现结构 selection 与内部文本 caret 的方向键进出规则: `#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])` 等结构从外侧移动进入时先选中完整外层 expression；继续沿同方向移动时进入可定位内部文本的末尾/开头；穿过内部文本后回到外层 structure selection；再继续移动才从包含 `#` 的外层 range 边界离开。所有 selection 后续方向键都必须从 selection 自己的方向边界和可见子 target 出发，不能沿用进入 selection 前的旧 caret/focus。
+- [x] 接入第一版 Document ArrowLeft/ArrowRight 结构边界选择: collapsed caret 或相邻 selection 从左右边界进入 `#rect(...)` 这类 code expression 时，先通过真实 provider selection ladder 选中包含 `#` 的完整 expression，跳过短 `#` / `#rect` 前缀候选；Source mode 仍保持普通源码编辑语义。Renderer 单测覆盖右边界、左边界和相邻 selection；真实 Electron/CDP 验证 `Before #rect(width: 28pt, height: 14pt) After` 中 ArrowRight/ArrowLeft 都选中完整 `#rect(width: 28pt, height: 14pt)` 并显示 rendered selection box。截图: `/tmp/tylina-arrow-right-rect-structure-selection.png`、`/tmp/tylina-arrow-left-rect-structure-selection.png`。
 - [ ] 实现结构边界 Backspace/Delete 保护选择: 例如 `A #rect() B` 中 caret 在 `B` 前时，第一次 Backspace 只选中完整 `#rect()` structure range 并显示 selection，不直接删除；已有 structure selection 且 draft 编译/错误恢复可用时，再次 Backspace/Delete 才删除或退化该完整 active range。`#rect[<caret>ABC]`、`#rect()[<caret>ABC]`、`#rect(.., [<caret>ABC])`、`#figure(.., caption: [<caret>xxxx])` 这类含内部文本的结构，在内部 caret 位于文本开头时 Backspace 也应先提升到外层 structure selection，不能删除不可见/结构 marker 或污染 source。
 - [x] 接入第一版 Document Backspace 结构边界保护选择: collapsed caret 前一个 source 字符是结构边界字符时，Document Backspace 先用真实 provider selection ladder 查找最小完整 `#...` code expression range，命中后只选中结构、不改 source；已有结构 selection 下再次 Backspace 才删除。Renderer 单测覆盖 `#rect[<caret>ABC]`、`#rect(...)<caret>` 和 `#rect[A<caret>BC]` 不误触发；真实 Electron/CDP 验证 `#rect[<caret>ABC]` 第一次 Backspace 选中完整 `#rect[ABC]` 且 source 不变，第二次 Backspace 删除结构。截图: `/tmp/tylina-backspace-rect-body-start-selects-structure.png`、`/tmp/tylina-backspace-rect-body-start-deletes-structure.png`。
 - [ ] 点击 table cell、figure caption、theorem/showybox/Touying body 内可定位普通文本时显示 text caret 并直接编辑；双击、selection ladder、非 Option 的扩选快捷键或点击非文本装饰区域才扩大到 cell/caption/body/container selection。
@@ -349,6 +350,7 @@
 - [ ] Inline math lens 可输入数学内容并实时渲染附近 preview；默认显示一行 `$...$` source，位于公式或 caret 上方，空间不足时翻转到最近不遮挡位置；不能切开 SVG 页面或遮挡当前公式/文字。
 - [ ] Code/script trigger lens 从一行轻量 source 输入开始；输入扩展为多行 `set`、`show`、`let`、`import` 或函数调用时，再自然扩展为多行 lens。
 - [ ] Lens UI 必须简洁、美观、克制: 不做 IDE 面板、属性检查器、大 modal、常驻标题栏、说明文字、重 toolbar 或文字按钮堆叠。
+- [ ] 提前推进一版通用 lens UI 克制化纵向切片: 在现有真实 source lens draft/compile/commit/cancel 路径上重做视觉外观、单行自适应宽度、轻量边框/阴影、圆形 check/x icons、局部错误展示和不遮挡 active edit range；必须用真实窗口截图验证，不做脱离 provider 的静态 mock。
 - [ ] Lens 旁只显示两个克制的小圆形浮动 icon: check 确认、x 取消；通常悬浮在 lens 右侧，空间不足可翻转，但必须贴近 lens 且不成为独立工具栏。
 - [ ] Enter 或 check icon 确认；只有最新 draft 真实编译成功时才能提交 source patch。编译失败时 check 不可用或点击无效，Enter 不提交，只显示 lens-local error。
 - [ ] Escape 或 x icon 取消，恢复打开 lens 前的 source、preview、selection/caret 和 history。

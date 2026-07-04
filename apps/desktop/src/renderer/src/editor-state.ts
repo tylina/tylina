@@ -1678,6 +1678,54 @@ export function shouldProbeDocumentBackspaceStructureBoundary(state: EditorState
   )
 }
 
+export function shouldProbeDocumentArrowStructureBoundary(
+  state: EditorState,
+  direction: DocumentArrowDirection
+): boolean {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection) {
+    return false
+  }
+
+  if (direction === 'right') {
+    return state.source[selection.end] === '#'
+  }
+
+  if (direction === 'left') {
+    return (
+      selection.start > 0 &&
+      isDocumentStructureBoundaryCharacter(
+        previousSourceCharacter(state.source, selection.start)?.character ?? null
+      )
+    )
+  }
+
+  return false
+}
+
+export function pickDocumentArrowStructureBoundaryRange(
+  currentRange: SourceRange,
+  candidateRanges: SourceRange[],
+  source: string,
+  direction: DocumentArrowDirection
+): SourceRange | null {
+  const probeOffset = createDocumentArrowStructureBoundaryProbeOffset(
+    source,
+    currentRange,
+    direction
+  )
+  if (probeOffset === null) {
+    return null
+  }
+
+  return pickSmallestContainingCodeExpressionRange(
+    currentRange,
+    candidateRanges,
+    source,
+    probeOffset
+  )
+}
+
 export function pickDocumentBackspaceStructureBoundaryRange(
   currentRange: SourceRange,
   candidateRanges: SourceRange[],
@@ -1698,32 +1746,86 @@ export function pickDocumentBackspaceStructureBoundaryRange(
   }
 
   const previousOffset = previousSourceOffset(source, currentOffset)
-  const containingCodeExpressionRanges = candidateRanges
-    .filter((range) => {
-      if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
-        return false
-      }
+  return pickSmallestContainingCodeExpressionRange(
+    currentRange,
+    candidateRanges,
+    source,
+    previousOffset
+  )
+}
 
-      const start = Math.min(range.start.offset, range.end.offset)
-      const end = Math.max(range.start.offset, range.end.offset)
+function createDocumentArrowStructureBoundaryProbeOffset(
+  source: string,
+  currentRange: SourceRange,
+  direction: DocumentArrowDirection
+): number | null {
+  const startOffset = Math.min(currentRange.start.offset, currentRange.end.offset)
+  const endOffset = Math.max(currentRange.start.offset, currentRange.end.offset)
 
-      return (
-        start <= previousOffset &&
-        previousOffset < end &&
-        currentOffset <= end &&
-        source[start] === '#'
+  if (direction === 'right') {
+    return source[endOffset] === '#' ? endOffset : null
+  }
+
+  if (direction !== 'left' || startOffset === 0) {
+    return null
+  }
+
+  const previousCharacter = previousSourceCharacter(source, startOffset)?.character ?? null
+  return isDocumentStructureBoundaryCharacter(previousCharacter)
+    ? previousSourceOffset(source, startOffset)
+    : null
+}
+
+function pickSmallestContainingCodeExpressionRange(
+  currentRange: SourceRange,
+  candidateRanges: SourceRange[],
+  source: string,
+  probeOffset: number
+): SourceRange | null {
+  const containingCodeExpressionRanges = candidateRanges.filter((range) => {
+    if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
+      return false
+    }
+
+    const start = Math.min(range.start.offset, range.end.offset)
+    const end = Math.max(range.start.offset, range.end.offset)
+
+    return start <= probeOffset && probeOffset < end && source[start] === '#'
+  })
+  const completeCodeExpressionRanges = containingCodeExpressionRanges.filter((range) => {
+    const start = Math.min(range.start.offset, range.end.offset)
+    const end = Math.max(range.start.offset, range.end.offset)
+    return (
+      end > start + '#'.length &&
+      isDocumentStructureBoundaryCharacter(
+        previousSourceCharacter(source, end)?.character ?? null
       )
-    })
+    )
+  })
+  const candidateRangesToRank =
+    completeCodeExpressionRanges.length > 0
+      ? completeCodeExpressionRanges
+      : containingCodeExpressionRanges.filter((range) => {
+          const start = Math.min(range.start.offset, range.end.offset)
+          const end = Math.max(range.start.offset, range.end.offset)
+          return end > start + '#'.length
+        })
+
+  return (
+    candidateRangesToRank
     .sort((left, right) => {
       const leftLength = Math.abs(left.end.offset - left.start.offset)
       const rightLength = Math.abs(right.end.offset - right.start.offset)
       return leftLength - rightLength
-    })
-
-  return containingCodeExpressionRanges[0] ?? null
+    })[0] ?? null
+  )
 }
 
 function isDocumentBackspaceStructureBoundaryCharacter(character: string | null): boolean {
+  return isDocumentStructureBoundaryCharacter(character)
+}
+
+function isDocumentStructureBoundaryCharacter(character: string | null): boolean {
   return character === '[' || character === ']' || character === ')' || character === '}'
 }
 

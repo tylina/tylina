@@ -53,6 +53,7 @@ import {
   createSourcePaneSelectionScrollTop,
   createSourceRangeBetweenSourceRanges,
   hasTextRenderedPositions,
+  pickDocumentArrowStructureBoundaryRange,
   pickDocumentBackspaceStructureBoundaryRange,
   pickDocumentStructureFallbackRange,
   createTestModeSnapshot,
@@ -63,6 +64,7 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
+  shouldProbeDocumentArrowStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   updateEditorSource,
   updateEditorSourceFile
@@ -1812,6 +1814,117 @@ describe('desktop editor state', () => {
     expect(
       pickDocumentBackspaceStructureBoundaryRange(caretAfterA, [expressionRange], source)
     ).toBeNull()
+  })
+
+  test('picks the outer code expression when arrow right enters a structure boundary', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = source.indexOf('\nAfter.')
+    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
+    const hashRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#'.length
+    )
+    const functionPrefixRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#rect'.length
+    )
+    const callRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('rect'),
+      expressionEnd
+    )
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentArrowStructureBoundaryRange(caretBeforeExpression, [
+        hashRange,
+        functionPrefixRange,
+        callRange,
+        expressionRange
+      ], source, 'right')
+    ).toEqual(expressionRange)
+  })
+
+  test('picks the outer code expression when arrow left enters a structure boundary', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = source.indexOf('\nAfter.')
+    const caretAfterExpression = createSourceRangeForOffsets(state, expressionEnd)
+    const hashRange = createSourceRangeForOffsets(
+      state,
+      expressionStart,
+      expressionStart + '#'.length
+    )
+    const callRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('rect'),
+      expressionEnd
+    )
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentArrowStructureBoundaryRange(caretAfterExpression, [
+        hashRange,
+        callRange,
+        expressionRange
+      ], source, 'left')
+    ).toEqual(expressionRange)
+  })
+
+  test('picks the outer code expression when arrow left starts from an adjacent selection', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
+    const state = createInitialEditorState(source)
+    const expressionStart = source.indexOf('#rect')
+    const expressionEnd = source.indexOf(' After.')
+    const adjacentSpaceSelection = createSourceRangeForOffsets(
+      state,
+      expressionEnd,
+      expressionEnd + ' '.length
+    )
+    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
+
+    expect(
+      pickDocumentArrowStructureBoundaryRange(adjacentSpaceSelection, [
+        adjacentSpaceSelection,
+        expressionRange
+      ], source, 'left')
+    ).toEqual(expressionRange)
+  })
+
+  test('probes arrow structure boundaries only at code expression edges', () => {
+    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const state = createInitialEditorState(source)
+    const beforeExpression = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('#rect'))
+    )
+    const afterExpression = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('\nAfter.'))
+    )
+    const afterExpressionSelection = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(
+        state,
+        source.indexOf('\nAfter.'),
+        source.indexOf('\nAfter.') + '\n'.length
+      )
+    )
+    const insideText = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('Before') + 'B'.length)
+    )
+
+    expect(shouldProbeDocumentArrowStructureBoundary(beforeExpression, 'right')).toBe(true)
+    expect(shouldProbeDocumentArrowStructureBoundary(afterExpression, 'left')).toBe(true)
+    expect(shouldProbeDocumentArrowStructureBoundary(afterExpressionSelection, 'left')).toBe(true)
+    expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'right')).toBe(false)
+    expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'left')).toBe(false)
   })
 
   test('treats provider element positions as non-text document caret targets', () => {
