@@ -5,11 +5,15 @@ import { pathToFileURL } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
-import { createTinymistWorkspaceConfigurationResponse } from '../shared/tinymist-client-config'
+import {
+  createTinymistClientConfiguration,
+  createTinymistWorkspaceConfigurationResponse
+} from '../shared/tinymist-client-config'
 import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport,
-  type LspJsonRpcMessage
+  type LspJsonRpcMessage,
+  type TinymistLspTransport
 } from './source-editor-lsp-transport'
 
 const shouldRunRealSmoke = process.env.TYLINA_REAL_TINYMIST_LSP_SMOKE === '1'
@@ -42,44 +46,17 @@ smoke('real Tinymist LSP smoke', () => {
         const mainUri = pathToFileURL(mainFilePath).href
         const depUri = pathToFileURL(depFilePath).href
 
-        const initializeResult = await requestWithTimeout(
-          transport.request('initialize', {
-            processId: null,
-            rootPath,
-            rootUri,
-            capabilities: {
-              textDocument: {
-                completion: {},
-                hover: {},
-                publishDiagnostics: {},
-                synchronization: {}
-              },
-              workspace: {
-                configuration: true,
-                workspaceFolders: true
-              }
-            },
-            initializationOptions: {
-              triggerSuggest: true,
-              triggerParameterHints: true,
-              triggerSuggestAndParameterHints: true,
-              supportHtmlInMarkdown: true,
-              supportClientCodelens: true,
-              supportExtendedCodeAction: true,
-              customizedShowDocument: true,
-              delegateFsRequests: false
-            },
-            workspaceFolders: [{ uri: rootUri, name: 'tylina-real-tinymist-lsp' }]
-          }),
-          'initialize'
-        )
+        const initializeResult = await initializeSmokeLanguageServer({
+          transport,
+          rootPath,
+          rootUri
+        })
         expect(initializeResult).toMatchObject({
           serverInfo: {
             name: 'tinymist'
           }
         })
 
-        await transport.notify('initialized', {})
         await transport.notify('textDocument/didOpen', {
           textDocument: {
             uri: mainUri,
@@ -125,7 +102,109 @@ smoke('real Tinymist LSP smoke', () => {
     },
     60_000
   )
+
+  test(
+    'publishes and clears diagnostics for real Typst source changes',
+    async () => {
+      const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-diag-'))
+      const mainFilePath = join(rootPath, 'main.typ')
+      const brokenSource = '= Diagnostics\n#let broken = (\n'
+      const fixedSource = '= Diagnostics\n#let fixed = 1\n#fixed\n'
+      writeFileSync(mainFilePath, brokenSource)
+
+      const transport = createTinymistLspTransport({
+        process: createDefaultTinymistLspProcessOptions()
+      })
+      const stopRequests = transport.onRequest(handleTinymistSmokeServerRequest)
+
+      try {
+        const rootUri = pathToFileURL(`${rootPath}/`).href
+        const mainUri = pathToFileURL(mainFilePath).href
+        await initializeSmokeLanguageServer({ transport, rootPath, rootUri })
+        const brokenDiagnosticsPromise = waitForPublishedDiagnostics({
+          transport,
+          uri: mainUri,
+          predicate: (diagnostics) => diagnostics.length > 0,
+          label: 'broken source diagnostics'
+        })
+        await transport.notify('textDocument/didOpen', {
+          textDocument: {
+            uri: mainUri,
+            languageId: 'typst',
+            version: 1,
+            text: brokenSource
+          }
+        })
+        const brokenDiagnostics = await brokenDiagnosticsPromise
+        expect(brokenDiagnostics.map((diagnostic) => diagnostic.message).join('\n')).toMatch(
+          /delimiter|expected|invalid|syntax|unclosed/iu
+        )
+
+        const fixedDiagnosticsPromise = waitForPublishedDiagnostics({
+          transport,
+          uri: mainUri,
+          predicate: (diagnostics) => diagnostics.length === 0,
+          label: 'fixed source diagnostics'
+        })
+        await transport.notify('textDocument/didChange', {
+          textDocument: {
+            uri: mainUri,
+            version: 2
+          },
+          contentChanges: [{ text: fixedSource }]
+        })
+        const fixedDiagnostics = await fixedDiagnosticsPromise
+        expect(fixedDiagnostics).toEqual([])
+      } finally {
+        stopRequests()
+        transport.dispose()
+        rmSync(rootPath, { recursive: true, force: true })
+      }
+    },
+    60_000
+  )
 })
+
+interface SmokeDiagnostic {
+  message: string
+  severity?: number
+  range?: unknown
+}
+
+async function initializeSmokeLanguageServer({
+  transport,
+  rootPath,
+  rootUri
+}: {
+  transport: TinymistLspTransport
+  rootPath: string
+  rootUri: string
+}): Promise<unknown> {
+  const result = await requestWithTimeout(
+    transport.request('initialize', {
+      processId: null,
+      rootPath,
+      rootUri,
+      capabilities: {
+        textDocument: {
+          completion: {},
+          hover: {},
+          publishDiagnostics: {},
+          synchronization: {}
+        },
+        workspace: {
+          configuration: true,
+          workspaceFolders: true
+        }
+      },
+      initializationOptions: createTinymistClientConfiguration(),
+      workspaceFolders: [{ uri: rootUri, name: 'tylina-real-tinymist-lsp' }]
+    }),
+    'initialize'
+  )
+  await transport.notify('initialized', {})
+  return result
+}
 
 function handleTinymistSmokeServerRequest(request: LspJsonRpcMessage): unknown {
   if (request.method === 'workspace/configuration') {
@@ -151,6 +230,51 @@ async function requestWithTimeout<T>(request: Promise<T>, label: string): Promis
       clearTimeout(timeoutId)
     }
   }
+}
+
+function waitForPublishedDiagnostics({
+  transport,
+  uri,
+  predicate,
+  label
+}: {
+  transport: TinymistLspTransport
+  uri: string
+  predicate: (diagnostics: SmokeDiagnostic[]) => boolean
+  label: string
+}): Promise<SmokeDiagnostic[]> {
+  return new Promise((resolve, reject) => {
+    let lastDiagnostics: SmokeDiagnostic[] | null = null
+    let unsubscribe = (): void => {}
+    const timeoutId = setTimeout(() => {
+      unsubscribe()
+      reject(
+        new Error(
+          `Timed out waiting for real Tinymist LSP ${label}; last diagnostics: ${JSON.stringify(
+            lastDiagnostics
+          )}`
+        )
+      )
+    }, 30_000)
+    unsubscribe = transport.onNotification((notification) => {
+      if (notification.method !== 'textDocument/publishDiagnostics') {
+        return
+      }
+      const params = notification.params as { uri?: unknown; diagnostics?: unknown }
+      if (params.uri !== uri || !Array.isArray(params.diagnostics)) {
+        return
+      }
+
+      lastDiagnostics = params.diagnostics as SmokeDiagnostic[]
+      if (!predicate(lastDiagnostics)) {
+        return
+      }
+
+      clearTimeout(timeoutId)
+      unsubscribe()
+      resolve(lastDiagnostics)
+    })
+  })
 }
 
 function extractCompletionLabels(response: unknown): string[] {
