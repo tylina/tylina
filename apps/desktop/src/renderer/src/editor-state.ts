@@ -149,6 +149,14 @@ export interface SourcePaneState {
   sourceSelection: SourceSelection | null
 }
 
+export interface SourcePaneSelectionScrollMetrics {
+  currentScrollTop: number
+  clientHeight: number
+  lineHeight: number
+  paddingTop: number
+  paddingBottom: number
+}
+
 export function createInitialEditorState(source = initialSource): EditorState {
   const workspace = createWorkspaceState({
     rootPath: '/untitled',
@@ -907,6 +915,58 @@ export function createSourcePaneState(state: EditorState): SourcePaneState {
   }
 }
 
+export function createSourcePaneSelectionScrollTop({
+  source,
+  selection,
+  currentScrollTop,
+  clientHeight,
+  lineHeight,
+  paddingTop,
+  paddingBottom
+}: {
+  source: string
+  selection: SourceSelection
+} & SourcePaneSelectionScrollMetrics): number {
+  if (
+    !Number.isFinite(currentScrollTop) ||
+    !Number.isFinite(clientHeight) ||
+    !Number.isFinite(lineHeight) ||
+    !Number.isFinite(paddingTop) ||
+    !Number.isFinite(paddingBottom) ||
+    clientHeight <= 0 ||
+    lineHeight <= 0
+  ) {
+    return currentScrollTop
+  }
+
+  const sourceLength = source.length
+  const selectionStart = Math.min(
+    Math.max(Math.min(selection.start, selection.end), 0),
+    sourceLength
+  )
+  const lineIndex = countSourceLinesBeforeOffset(source, selectionStart)
+  const lineCount = countSourceLinesBeforeOffset(source, sourceLength) + 1
+  const lineTop = paddingTop + lineIndex * lineHeight
+  const lineBottom = lineTop + lineHeight
+  const viewportMargin = Math.max(lineHeight * 2, paddingTop, paddingBottom)
+  const visibleTop = currentScrollTop + viewportMargin
+  const visibleBottom = currentScrollTop + clientHeight - viewportMargin
+  const maxScrollTop = Math.max(
+    0,
+    paddingTop + lineCount * lineHeight + paddingBottom - clientHeight
+  )
+
+  if (lineTop < visibleTop) {
+    return Math.max(0, Math.min(maxScrollTop, lineTop - viewportMargin))
+  }
+
+  if (lineBottom > visibleBottom) {
+    return Math.max(0, Math.min(maxScrollTop, lineBottom - clientHeight + viewportMargin))
+  }
+
+  return currentScrollTop
+}
+
 export function createSourceRangeForSelection({
   source,
   mainFilePath,
@@ -932,6 +992,17 @@ export function createSourceRangeForSelection({
     start: createSourcePositionForOffset({ source, path: mainFilePath, offset: start }),
     end: createSourcePositionForOffset({ source, path: mainFilePath, offset: end })
   }
+}
+
+function countSourceLinesBeforeOffset(source: string, offset: number): number {
+  let lineCount = 0
+  const boundedOffset = Math.min(Math.max(offset, 0), source.length)
+  for (let index = 0; index < boundedOffset; index += 1) {
+    if (source.charCodeAt(index) === 10) {
+      lineCount += 1
+    }
+  }
+  return lineCount
 }
 
 export function createCompileErrorSummary(error: unknown): string {

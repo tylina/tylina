@@ -69,6 +69,14 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).not.toContain('source.indexOf(')
   })
 
+  test('keeps selected source ranges visible when Source or Split mode opens', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('createSourcePaneSelectionScrollTop')
+    expect(appSource).toContain('textarea.scrollTop = createSourcePaneSelectionScrollTop')
+    expect(appSource).toContain('window.getComputedStyle(textarea)')
+  })
+
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')

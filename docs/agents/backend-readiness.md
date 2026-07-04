@@ -29,7 +29,7 @@
 - 标题和 inline math 的 source offset -> rendered positions 已有 Rust 集成测试覆盖，修正了 cursor 位于文本叶子起点时只看前侧 leaf 而无法定位的问题。
 - 标题和 inline math 的真实 SVG preview 点击已通过 Electron remote debugging 验证: 使用 provider-confirmed page-space hit point 点击窗口后，UI 写入 `selectedSourceRange` 并显示 provider-backed caret。截图: `/tmp/tylina-heading-math.png`。
 - SVG preview wrapper 只作为视觉层，不接管 pointer events；点击坐标由页面 article 计算为 page-space coordinate，再交给 Tinymist sidecar，不读取 SVG 文本。
-- Source mode 和 Split mode 左侧源码 textarea 已能消费当前 `selectedSourceRange`，在从 Document 点击切换后把 selection/caret 定位到同一 main-file source offset。截图: `/tmp/tylina-source-sync.png`。
+- Source mode 和 Split mode 左侧源码 textarea 已能消费当前 `selectedSourceRange`，在从 Document 点击切换后把 selection/caret 定位到同一 main-file source offset。长源码切回 Source/Split 时会按当前 selected source range 计算 textarea scrollTop，让远处选区进入可视区域；`远处中文 English target` 已通过 Electron/CDP 验证。截图: `/tmp/tylina-source-sync.png`、`/tmp/tylina-source-pane-selection-scroll-zh-en.png`。
 - Document mode 已有第一版 source-backed 文本输入切片: 点击真实 SVG preview 后，Tinymist hit range 在 Document mode 折叠为 caret；普通字符、Enter 和 Backspace 都回写 main source，并推进 source revision。
 - Document mode 的 Delete 和 paste 已接入同一条 source-backed replacement 路径；Delete 按 JS source offset 删除光标后的一个字符，paste 读取 `text/plain` 并插入或替换当前 source range。
 - Document mode 的 copy/cut 已接入当前 selected source range: copy 只从 main-file source range 写入 `text/plain`，cut 通过 pending draft 删除非折叠 range；collapsed caret 上的 cut 不会像 Delete 一样删除下一个字符。
@@ -86,7 +86,7 @@
 
 - 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes、selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用，以及 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying package 小样例的 source offset/selection boxes fixture；还没有覆盖更多跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft、source lens 边缘定位和 plain text copy/cut 已有，但 Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
-- Source/Split 的滚动同步和完整源码编辑体验。
+- Source/Split 的完整双向滚动同步和完整源码编辑体验；当前只完成 selected source range 打开时滚入可见区域。
 - native sidecar。
 - 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource、text/CSV data resource、默认 system `@preview` package cache 的第一版编译/source mapping 已验证。但文件树/打开项目、完整图片/数据/字体资源、可配置包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件/source lens/package selection UX 还没有完成。
 - diagnostics 流程。

@@ -38,6 +38,7 @@ import {
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
+  createSourcePaneSelectionScrollTop,
   createTestModeSnapshot,
   emitRenderedEvent,
   initialSource,
@@ -1255,6 +1256,51 @@ describe('desktop editor state', () => {
       filePath: depFilePath,
       source: nextDepSource
     })
+  })
+
+  test('scrolls long bilingual source selections into the source pane viewport', () => {
+    const source = Array.from(
+      { length: 80 },
+      (_, index) => `第 ${index + 1} 行中文 English source line.`
+    ).join('\n')
+    const selectionStart = source.indexOf('第 64 行中文')
+    const selection = {
+      start: selectionStart,
+      end: selectionStart + '第 64 行中文 English'.length
+    }
+
+    const scrolledTop = createSourcePaneSelectionScrollTop({
+      source,
+      selection,
+      currentScrollTop: 0,
+      clientHeight: 240,
+      lineHeight: 20,
+      paddingTop: 64,
+      paddingBottom: 64
+    })
+    const unchangedTop = createSourcePaneSelectionScrollTop({
+      source,
+      selection,
+      currentScrollTop: scrolledTop,
+      clientHeight: 240,
+      lineHeight: 20,
+      paddingTop: 64,
+      paddingBottom: 64
+    })
+    const firstLineTop = createSourcePaneSelectionScrollTop({
+      source,
+      selection: { start: 0, end: '第 1 行中文 English'.length },
+      currentScrollTop: 200,
+      clientHeight: 240,
+      lineHeight: 20,
+      paddingTop: 64,
+      paddingBottom: 64
+    })
+
+    expect(scrolledTop).toBeGreaterThan(900)
+    expect(scrolledTop).toBeLessThan(1200)
+    expect(unchangedTop).toBe(scrolledTop)
+    expect(firstLineTop).toBe(0)
   })
 
   test('debounces compile scheduling only for source lens preview drafts', () => {

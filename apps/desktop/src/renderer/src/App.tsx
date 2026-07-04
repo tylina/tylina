@@ -43,6 +43,7 @@ import {
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
+  createSourcePaneSelectionScrollTop,
   createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -763,7 +764,12 @@ function SourcePane({
 
     textarea.focus()
     textarea.setSelectionRange(sourceSelection.start, sourceSelection.end)
-  }, [sourceSelection?.start, sourceSelection?.end])
+    textarea.scrollTop = createSourcePaneSelectionScrollTop({
+      source,
+      selection: sourceSelection,
+      ...createSourcePaneScrollMetrics(textarea)
+    })
+  }, [source, sourceSelection?.start, sourceSelection?.end])
 
   return (
     <textarea
@@ -777,6 +783,31 @@ function SourcePane({
       onSelect={(event) => emitSourceSelection(event.currentTarget)}
     />
   )
+}
+
+function createSourcePaneScrollMetrics(textarea: HTMLTextAreaElement): {
+  currentScrollTop: number
+  clientHeight: number
+  lineHeight: number
+  paddingTop: number
+  paddingBottom: number
+} {
+  const styles = window.getComputedStyle(textarea)
+  const fontSize = parseCssPixels(styles.fontSize, 14)
+  const lineHeight = parseCssPixels(styles.lineHeight, fontSize * 1.62)
+
+  return {
+    currentScrollTop: textarea.scrollTop,
+    clientHeight: textarea.clientHeight,
+    lineHeight,
+    paddingTop: parseCssPixels(styles.paddingTop, 0),
+    paddingBottom: parseCssPixels(styles.paddingBottom, 0)
+  }
+}
+
+function parseCssPixels(value: string, fallback: number): number {
+  const parsed = Number.parseFloat(value)
+  return Number.isFinite(parsed) ? parsed : fallback
 }
 
 function SourceLensButton({

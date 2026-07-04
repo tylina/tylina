@@ -75,10 +75,11 @@
 - [x] 接入第一版 `#include` 后端能力: workspace.files 中的 included Typst file 会进入真实 Tinymist sidecar，included file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 included file；long-lived serve session 中更新 included memory file 会影响下一次真实编译。
 - [x] 接入第一版跨文件 source lens 状态模型: imported workspace file 的中英混排 selected source range 可以打开 source lens 草稿，草稿只更新对应 imported file 的 compile workspace，不改写 main source；提交后形成 `dep.typ` 的 source patch history，undo 可还原 imported file。App compile request key 已覆盖非 main file draft 内容，避免 imported file lens 输入不触发重编译或接收旧 draft 编译结果。真实窗口多文件入口仍待文件树/打开项目补齐。
 - [x] 接入第一版跨文件 Source/Split fallback 状态模型: 当 selected source range 属于 imported file 时，Source/Split pane 会显示该 file 的源码并定位 selection；在 pane 中编辑 imported file 会生成该 file path 的 source patch，main source 不被改写，undo 可还原 imported file，pane 不会在编辑后跳回 main file。真实窗口多文件入口仍待文件树/打开项目补齐。
+- [x] 接入第一版 Source/Split 源码选区滚动可见性: 长源码里切回 Source/Split 时会按当前 selected source range 计算 textarea scrollTop，避免选区停在不可见区域；真实 Electron/CDP 用 `远处中文 English target` 验证。截图: `/tmp/tylina-source-pane-selection-scroll-zh-en.png`。
 - [x] 接入第一版 workspace SVG image resource 编译链路: `workspace.resources[].contentsBase64` 会通过 TypeScript sidecar client 传给 Rust sidecar，并写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以编译成 SVG page。当前只验证内存 SVG image resource，不代表图片/数据/字体/包缓存完整 UX 完成。
 - [x] 补齐 workspace SVG image resource 的中英混排 source mapping 回归: `#image("asset.svg")` 的 source range 可以生成真实 selection box，点击 image box 会回到完整 image 调用；Rust 和 TypeScript long-lived sidecar client 都覆盖中文前置文本、English 文本和资源 bytes。
 - [x] 接入第一版 workspace data resource 编译链路: `read("data.txt")` 和 `csv("items.csv", row-type: dictionary)` 可以从内存 data resource bytes 参与真实 Typst 编译；long-lived sidecar session 中更新 CSV data resource 会影响下一次编译结果。当前只验证 text/CSV 内存 data resource，不代表完整数据文件 UX 或 JSON/YAML/TOML 全覆盖。
-- [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、selection、scroll、更完整 source lens positioning 和错误恢复缺口。
+- [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、更完整 selection/scroll 同步、更完整 source lens positioning 和错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document 输入后 undo/redo 会恢复/重做 source、等待真实重编译，并把 caret remap 到页面。截图: `/tmp/tylina-document-undo-redo.png`。
@@ -217,7 +218,8 @@
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
 - [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和 pending draft 的 UI 表达。
 - [x] 输入后 caret 先清除旧 rendered position，真实重编译成功后通过 Tinymist source offset -> rendered positions 重新映射。
-- [ ] 输入后 selection、scroll 在所有路径下不乱跳。
+- [x] 第一版 Source/Split 源码选区滚动可见: 切回 source textarea 时会把当前 source range 滚入可见区域，长文档中英混排目标已真实截图验证。
+- [ ] 输入后 selection、scroll 在所有路径下不乱跳；当前只完成 Source/Split 打开时 selected source range 可见，不代表完整双向滚动同步。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。
 - [x] 连续普通 Document 文本输入会合并为一个 undo step；Enter、paste、Delete/Backspace 和移动光标后的输入不并入普通输入事务。

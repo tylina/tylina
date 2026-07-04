@@ -750,6 +750,7 @@ Touying 工作流的目标:
 - Source mode 具备可靠编辑体验。
 - Split mode 同步 selection、scroll 和 errors。
 - 从 Document mode 进入 Source/Split 时定位当前 source range。
+- 长源码里从 Document/Split/Source 切换时，当前 selected source range 必须滚入 source textarea 可见区域；第一版已覆盖 Source/Split 打开时选区可见，完整双向 scroll sync 仍未完成。
 - 从 Source/Split 返回 Document mode 时保持上下文。
 - 评估接入 Tinymist LSP 或 Tinymist-style provider，提供 diagnostics、document symbols、goto/refs 和 source/doc 双向定位。
 
