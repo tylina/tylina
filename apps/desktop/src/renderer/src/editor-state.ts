@@ -17,6 +17,10 @@ import {
   type WorkspaceState
 } from '@tylina/document-intelligence'
 import type { RenderedPosition, RenderedSvgPage } from '../../shared/document-intelligence'
+import {
+  createSourceEditorDocument,
+  type SourceEditorDocument
+} from './source-editor-model'
 
 export type Mode = 'document' | 'source' | 'split'
 export type EditingSurface = 'document' | 'source'
@@ -224,6 +228,7 @@ export interface SourceSelection {
 
 export interface SourcePaneState {
   filePath: string
+  document: SourceEditorDocument
   source: string
   sourceSelection: SourceSelection | null
 }
@@ -1335,9 +1340,17 @@ export function createSourcePaneState(state: EditorState): SourcePaneState {
       : state.workspace.files[filePath]?.contents ?? ''
   const selectedSourceRange =
     state.selectedSourceRange?.filePath === filePath ? state.selectedSourceRange : null
+  const document = {
+    ...createSourceEditorDocument({
+      workspace: state.workspace,
+      filePath
+    }),
+    text: source
+  }
 
   return {
     filePath,
+    document,
     source,
     sourceSelection: createSourceSelectionForRange({
       source,

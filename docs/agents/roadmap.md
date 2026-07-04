@@ -56,7 +56,7 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 
 后续执行不要按 Phase 编号机械推进，而要按最能保护 Typora-like Typst 体验的顺序收敛:
 
-1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 不再长期停留在 textarea scaffold；默认按 Monaco + Tinymist LSP / language-service bridge 做 spike，并同步补真实 workspace/untitled/main file/resource/package 模型。
+1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 不再长期停留在 textarea scaffold；默认按 Monaco + Tinymist LSP / language-service bridge 做 spike，并同步补真实 workspace/untitled/main file/resource/package 模型。Untitled virtual workspace 是近期优先入口；打开项目后的 workspace UI 参考 Typora 的低打扰侧栏: 左侧可收起 workspace 列表，每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。设计要美观、document-first，并贴合 Monaco 的 model/URI/version 生命周期，减少后续 LSP、diagnostics、resource 和 package 接入摩擦。
 2. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。
 3. 做实 Document target / caret / selection 状态机。普通可编辑文本显示 caret；非文本可见对象、复杂结构和可扩选块显示 provider-backed selection；方向键、鼠标点击、拖选、Shift 选区、Backspace/Delete 和 Enter 都必须从当前 target 的边界继续，而不是按源码 offset 猜。
 4. 优先解决空结构 placeholder / anchor。`= `、`- `、`+ `、`/ `、空段落、连续 Enter、空 style/raw run 等必须产生真实可编译、可映射的 span/bounds，替代旧 fake caret / heuristic fallback；canonical source 不能被占位符污染。

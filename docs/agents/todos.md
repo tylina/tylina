@@ -464,12 +464,15 @@
 - [ ] Split mode 同步 scroll。
 - [ ] Split mode 同步 errors。
 - [ ] Split mode 左右分隔线可以拖动调整 Source editor 与 Document preview 宽度；拖动过程不抢走当前编辑 surface 的输入状态，布局比例应进入 view state/history 或用户偏好，重渲染和模式切换后不乱跳。
+- [ ] 设计并实现 Typora-like workspace 侧栏: 默认可收起、低打扰，不是 IDE explorer 常驻主界面；支持当前 untitled workspace、打开/创建真实 workspace/project、每个 workspace 下的轻量文件树、双击 `.typ` 切换当前 main file、资源/依赖可见但不抢 Document 默认体验。
+- [ ] Workspace UI 必须对齐 Monaco/Tinymist model，而不是只做视觉文件树: workspace root、main file、file URI、memory files/resources、package cache/source revision 和 diagnostics 归属都要能被 Source editor、Document provider、lens 和 Invisible strip 复用。
 - [ ] 从 Document mode 进入 Source/Split 时定位当前 source range。
 - [ ] 从 Source/Split 返回 Document mode 时保持上下文。
 - [ ] 长块编辑路径可用。
 - [ ] 复杂宏编辑路径可用。
 - [ ] 编译错误排查路径可用。
 - [ ] 评估接入 Tinymist LSP 或 Tinymist-style provider 的语言功能。
+- [x] 接入第一版 Source editor model 边界: Source pane state 暴露 `SourceEditorDocument`，包含 file path、Typst language id、workspace-backed URI、version 和当前 pane text；新增纯函数覆盖 untitled URI、UTF-16 LSP position/range、中文/emoji offset、lens-local selection 到 workspace source selection 的映射。这只是 Monaco/LSP 接入前置模型，不代表 Monaco UI 或 Tinymist LSP 已完成。
 - [ ] 做 Monaco source editor spike: 用独立 adapter 替换 Source/Split 左侧 textarea scaffold，并基于真实 workspace root/main file/URI 证明能设置 file path/source text、selection/caret、mirror decoration、active range highlight、diagnostic decoration 和滚动可见性；Source editor 获得焦点时继续保持普通源码编辑器的 IME/caret/selection 行为。
 - [ ] 做 Tinymist LSP bridge spike: 先覆盖真实项目的 main file 与 imported file URI/model 生命周期、open/change/close、memory files/resources、source revision、UTF-16/UTF-8 offset 转换、diagnostics 生命周期、completion 和 hover；再扩展 semantic tokens、definition/references、rename、formatting、selection range 和 code actions。
 - [ ] 核对 `local/typesetter` 的 source editor 职责边界: completion、hover、diagnostic hover/underline、formatting、search、快捷键、byte offset 转换和 preview jump/stale render 防护；只学习边界，不复用 GTK/sourceview UI。

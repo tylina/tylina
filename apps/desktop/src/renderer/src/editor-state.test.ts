@@ -2448,6 +2448,13 @@ describe('desktop editor state', () => {
 
     expect(createSourcePaneState(selected)).toEqual({
       filePath: depFilePath,
+      document: {
+        filePath: depFilePath,
+        uri: 'untitled:///dep.typ',
+        languageId: 'typst',
+        version: selected.workspace.sourceRevision + 1,
+        text: depSource
+      },
       source: depSource,
       sourceSelection: { start, end }
     })

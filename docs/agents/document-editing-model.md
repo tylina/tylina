@@ -678,6 +678,8 @@ Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一�
 - Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
 - Source editor 的同步是弱约束: 它可以把普通 source selection/caret 映射到右侧 preview，但不能要求左侧源码用户遵守 Document target 状态机。源码中允许出现暂时不可编译、未闭合 marker、跨结构 selection 和任意文本编辑；右侧 preview 在失败或无法映射时应保留上一版成功预览、显示轻量反馈或清除无法证明的 overlay。
 
+Workspace UI 也要按 document-first 设计，而不是做成 IDE 左侧 explorer 的复制品。默认写作界面仍以 Document 为主；左侧 workspace 区域是可收起的低打扰侧栏，形态接近 Typora 的文件/工作区列表: 可以显示当前 untitled 工作区，也可以显示已打开 workspace/project；每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。打开项目后文件树帮助切换 main file、资源和依赖；未保存文档则先作为 untitled virtual workspace 工作，后续再保存或放入项目。这个 UI 必须服务 Monaco/Tinymist model: workspace root、file path、URI、main file、memory files/resources、package cache 和 source revision 都要有清晰状态，不要只为视觉上像文件树而维护另一套不可编译的 UI model。
+
 LSP 能力原则:
 
 - 优先复用 Tinymist 的 language service 能力，包括 diagnostics、completion、hover、semantic tokens、references/definition 等。
