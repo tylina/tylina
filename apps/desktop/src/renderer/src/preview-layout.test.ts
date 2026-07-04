@@ -199,6 +199,26 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain("[data-source-lens-vertical='above']")
   })
 
+  test('keeps source lens UI compact with adjacent circular icon actions', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
+
+    expect(sourceLensUiSource).toContain('data-source-lens-size={sourceLensSize}')
+    expect(sourceLensUiSource).toContain('data-testid="source-lens-commit"')
+    expect(sourceLensUiSource).toContain('data-testid="source-lens-cancel"')
+    expect(sourceLensUiSource).toContain('sourceLensActionCommit')
+    expect(sourceLensUiSource).toContain('sourceLensActionCancel')
+    expect(sourceLensUiSource).toContain('sourceLensActionIcon')
+    expect(sourceLensUiSource).not.toContain('&gt;')
+    expect(styles).toContain('.sourceLensActions {\n  position: absolute;')
+    expect(styles).toContain('.sourceLensAction {\n  display: grid;')
+    expect(styles).toContain('border-radius: 999px;')
+    expect(styles).toContain('.sourceLens[data-source-lens-horizontal=\'left\'] .sourceLensActions')
+    expect(styles).toContain('.sourceLensTextarea {\n  display: block;')
+    expect(styles).toContain('resize: none;')
+    expect(styles).toContain('width: min(')
+  })
+
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

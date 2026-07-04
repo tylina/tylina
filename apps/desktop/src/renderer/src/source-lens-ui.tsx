@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { JSX } from 'react'
+import type { CSSProperties, JSX } from 'react'
 
 import { createSourceLensOverlayAnchor, type EditorState } from './editor-state'
 import { applySourceLensTextInput, type SourceLensTextSelection } from './source-lens'
@@ -65,6 +65,19 @@ export function SourceLensEditor({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
+  const sourceLensLines = value.split('\n')
+  const sourceLensRowCount = Math.min(8, Math.max(1, sourceLensLines.length))
+  const sourceLensLongestLineLength = Math.max(
+    1,
+    ...sourceLensLines.map((line) => line.length)
+  )
+  const sourceLensWidthCh = Math.min(58, Math.max(12, sourceLensLongestLineLength + 2))
+  const sourceLensSize = sourceLensRowCount === 1 && !compileError ? 'inline' : 'block'
+  const sourceLensStyle: CSSProperties & { '--source-lens-width-ch': string } = {
+    left: `${anchor.leftPercent}%`,
+    top: `${anchor.topPercent}%`,
+    '--source-lens-width-ch': `${sourceLensWidthCh}ch`
+  }
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -97,11 +110,9 @@ export function SourceLensEditor({
       className="sourceLens"
       data-testid="source-lens"
       data-source-lens-horizontal={anchor.horizontalPlacement}
+      data-source-lens-size={sourceLensSize}
       data-source-lens-vertical={anchor.verticalPlacement}
-      style={{
-        left: `${anchor.leftPercent}%`,
-        top: `${anchor.topPercent}%`
-      }}
+      style={sourceLensStyle}
       onPointerDown={(event) => event.stopPropagation()}
       onSubmit={(event) => {
         event.preventDefault()
@@ -115,6 +126,7 @@ export function SourceLensEditor({
         className="sourceLensTextarea"
         data-testid="source-lens-textarea"
         ref={textareaRef}
+        rows={sourceLensRowCount}
         spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
@@ -167,22 +179,28 @@ export function SourceLensEditor({
       ) : null}
       <div className="sourceLensActions">
         <button
-          className="sourceLensAction"
+          className="sourceLensAction sourceLensActionCommit"
+          data-testid="source-lens-commit"
           disabled={!canCommit}
           type="submit"
           title="Commit"
           aria-label="Commit source lens edit"
         >
-          &gt;
+          <span className="sourceLensActionIcon" aria-hidden="true">
+            {'✓'}
+          </span>
         </button>
         <button
-          className="sourceLensAction"
+          className="sourceLensAction sourceLensActionCancel"
+          data-testid="source-lens-cancel"
           type="button"
           title="Cancel"
           aria-label="Cancel source lens edit"
           onClick={onCancel}
         >
-          x
+          <span className="sourceLensActionIcon" aria-hidden="true">
+            {'×'}
+          </span>
         </button>
       </div>
     </form>

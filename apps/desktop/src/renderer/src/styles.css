@@ -341,14 +341,15 @@ textarea {
   position: absolute;
   z-index: 5;
   display: grid;
-  width: min(360px, calc(100% - 24px));
-  min-width: 260px;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid #d4dbe8;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 10px 30px rgba(20, 35, 65, 0.16);
+  width: min(calc(var(--source-lens-width-ch, 24ch) + 34px), min(520px, calc(100% - 28px)));
+  min-width: min(180px, calc(100% - 28px));
+  max-width: min(520px, calc(100% - 28px));
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid rgba(117, 131, 155, 0.38);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 8px 24px rgba(20, 35, 65, 0.14);
   line-height: normal;
   transform: translate(10px, 8px);
 }
@@ -368,15 +369,15 @@ textarea {
 .sourceLensTextarea {
   display: block;
   width: 100%;
-  min-height: 78px;
-  max-height: 180px;
-  resize: vertical;
-  border: 1px solid #d8deea;
-  border-radius: 4px;
+  min-height: 28px;
+  max-height: 164px;
+  resize: none;
+  border: 0;
+  border-radius: 5px;
   outline: 0;
-  padding: 8px 9px;
-  color: #172033;
-  background: #ffffff;
+  padding: 5px 7px;
+  color: #151923;
+  background: rgba(248, 250, 252, 0.92);
   font-family:
     ui-monospace,
     SFMono-Regular,
@@ -386,12 +387,13 @@ textarea {
     'Liberation Mono',
     monospace;
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.42;
+  overflow: auto;
 }
 
 .sourceLensTextarea:focus {
-  border-color: #8aa2cc;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(93, 112, 143, 0.34);
 }
 
 .sourceLensError {
@@ -402,19 +404,29 @@ textarea {
 }
 
 .sourceLensActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
+  position: absolute;
+  top: 0;
+  left: calc(100% + 6px);
+  display: grid;
+  gap: 5px;
+}
+
+.sourceLens[data-source-lens-horizontal='left'] .sourceLensActions {
+  right: calc(100% + 6px);
+  left: auto;
 }
 
 .sourceLensAction {
-  width: 26px;
+  display: grid;
+  width: 24px;
   height: 24px;
+  place-items: center;
   padding: 0;
-  border: 1px solid #d4dbe8;
-  border-radius: 4px;
-  color: #243247;
-  background: #ffffff;
+  border: 1px solid rgba(117, 131, 155, 0.42);
+  border-radius: 999px;
+  color: #182130;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 3px 10px rgba(20, 35, 65, 0.12);
   font-family:
     ui-monospace,
     SFMono-Regular,
@@ -428,15 +440,21 @@ textarea {
   cursor: default;
 }
 
+.sourceLensActionIcon {
+  display: block;
+  transform: translateY(-0.5px);
+}
+
 .sourceLensAction:hover {
-  border-color: #9fb1d1;
-  background: #f8fafc;
+  border-color: rgba(76, 91, 121, 0.56);
+  background: #ffffff;
 }
 
 .sourceLensAction:disabled {
   color: #9aa4b2;
-  background: #f4f6fa;
-  border-color: #e2e7f0;
+  background: rgba(245, 247, 250, 0.92);
+  border-color: rgba(170, 181, 197, 0.36);
+  box-shadow: none;
 }
 
 @keyframes sourceCaretBlink {

@@ -1152,6 +1152,7 @@ export function createSourceLensOverlayAnchor({
   const selectionLeft = box.x
   const selectionRight = box.x + box.width
   const selectionTop = box.y - box.height
+  const selectionBottom = box.y
   const horizontalPlacement =
     selectionRight / pageSize.width > SOURCE_LENS_EDGE_FLIP_RATIO ? 'left' : 'right'
   const verticalPlacement =
@@ -1161,7 +1162,9 @@ export function createSourceLensOverlayAnchor({
     leftPercent:
       ((horizontalPlacement === 'left' ? selectionLeft : selectionRight) / pageSize.width) *
       100,
-    topPercent: (selectionTop / pageSize.height) * 100,
+    topPercent:
+      ((verticalPlacement === 'above' ? selectionTop : selectionBottom) / pageSize.height) *
+      100,
     horizontalPlacement,
     verticalPlacement
   }

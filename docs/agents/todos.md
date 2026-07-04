@@ -351,6 +351,7 @@
 - [ ] Code/script trigger lens 从一行轻量 source 输入开始；输入扩展为多行 `set`、`show`、`let`、`import` 或函数调用时，再自然扩展为多行 lens。
 - [ ] Lens UI 必须简洁、美观、克制: 不做 IDE 面板、属性检查器、大 modal、常驻标题栏、说明文字、重 toolbar 或文字按钮堆叠。
 - [ ] 提前推进一版通用 lens UI 克制化纵向切片: 在现有真实 source lens draft/compile/commit/cancel 路径上重做视觉外观、单行自适应宽度、轻量边框/阴影、圆形 check/x icons、局部错误展示和不遮挡 active edit range；必须用真实窗口截图验证，不做脱离 provider 的静态 mock。
+- [x] 接入第一版通用 source lens UI 克制化: SourceLensEditor 暴露 inline/block size，短 trigger lens 用单行自适应宽度 textarea，操作按钮改为 lens 旁边的圆形 check/x icons，textarea 禁止拖拽 resize；Renderer layout 测试固定 icon-only 圆形 actions 和 compact sizing。真实 Electron/CDP 已验证 `$` 自动 inline lens 仍走真实 draft 路径，显示 `$$`、rows=1、圆形 check/x、textarea resize=none，且 lens rect 不与当前 provider-backed selection box 重叠；截图 `/tmp/tylina-source-lens-compact-inline.png`。这只证明自动 trigger lens 的第一版 UI，不代表 selection lens 入口、drag reposition、rendered preview 双向同步或完整 finish 全路径完成。
 - [ ] Lens 旁只显示两个克制的小圆形浮动 icon: check 确认、x 取消；通常悬浮在 lens 右侧，空间不足可翻转，但必须贴近 lens 且不成为独立工具栏。
 - [ ] Enter 或 check icon 确认；只有最新 draft 真实编译成功时才能提交 source patch。编译失败时 check 不可用或点击无效，Enter 不提交，只显示 lens-local error。
 - [ ] Escape 或 x icon 取消，恢复打开 lens 前的 source、preview、selection/caret 和 history。
@@ -376,6 +377,7 @@
 - [x] 第一版 source lens 边缘定位会根据 selection box 左右/上下翻转，避免靠右下选区打开后溢出页面；真实窗口 fixture 同时包含中文和英文。截图: `/tmp/tylina-source-lens-edge-positioning-zh-en.png`。
 - [ ] 明确不做 document-flow embedded lens，也不切开同一页 SVG 插入 lens。
 - [x] 真实 Electron/CDP 验证 source lens 实时预览、局部错误、提交和 undo；fixture 同时包含中文和英文。
+- [ ] 复查 selection lens 按钮入口: Source/Split selection 已经映射出 rendered selection boxes 后，点击轻量 lens button 必须稳定打开 SourceLensEditor；真实窗口脚本已暴露一次未打开的路径，后续需要单独调试事件/active range/source text guard，而不能用自动 trigger lens 截图冒充 selection lens 完成。
 - [ ] Playwright/真实窗口继续覆盖点击、扩选、复制、删除、undo、更完整 source lens positioning 和错误恢复。
 
 ## Phase 7: Workspace、多文件、资源和包

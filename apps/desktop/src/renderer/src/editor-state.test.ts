@@ -619,7 +619,7 @@ describe('desktop editor state', () => {
       })
     ).toBe('中文段落 English mixed')
     expect(anchor.leftPercent).toBe(40)
-    expect(anchor.topPercent).toBeCloseTo(28)
+    expect(anchor.topPercent).toBeCloseTo(40)
     expect(anchor.horizontalPlacement).toBe('right')
     expect(anchor.verticalPlacement).toBe('below')
   })
