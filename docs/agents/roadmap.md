@@ -47,6 +47,7 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 - 对 Tinymist 相关能力，优先问“这个实现有没有保留 compiler/world/compiled artifact 的生命周期”。如果每次 query 都重新启动进程、重新构建 workspace、重新完整编译，它只能是 spike 或诊断工具，不能算实时编辑能力。
 - 优化一次性进程启动、改成直接运行二进制、缓存单个函数结果，都不能冒充增量编译。正确方向必须接近 Tinymist 的 memory files、compile server、compile view 和当前成功 artifact 复用。
 - 对旧 `typst.ts/projects/tylina` 已经验证过的 UX 细节，例如 SVG 贴边显示、页间 `#fafafa` 分隔、错误时保留成功预览，要先复核旧实现再改，不要重新发明一个相反的界面。
+- 对旧代码和旧测试也按同一原则处理: 如果它们保护的是旧设计、scaffold 行为、heuristic fallback 或已被当前文档否定的体验，就删掉或改成新验收；不要为了让旧测试继续通过而保留错误产品方向。
 - 如果一个方案只是“更容易实现”或“更容易测试”，但会把最终 Typora-like Typst 编辑器带向错误架构，就必须停下来重查 docs 和参考仓库。
 
 ## 产品边界
@@ -734,7 +735,7 @@ Phase 4 可以和 Phase 3/5 同步推进。早期可以先做 caret overlay、se
 
 Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源码、Phase 2/3 的真实后端还在推进中，就可以先做最小 Document mode 文本编辑循环，并用测试或 scaffold provider 验证交互形态。这个循环不能宣称真实 source mapping 已完成，但它必须尽早暴露光标、输入、换行、组合输入和撤销体验的问题。
 
-当前第一版已经不再只是 scaffold 交互: 普通字符、Enter、Backspace、Delete、paste、单步 undo/redo、连续普通输入合并和第一版 compositionend commit 已经接到真实 Tinymist-backed preview，source 是唯一写入对象，输入后 caret 通过重新编译后的 source offset -> rendered positions 回到页面。当前也已经有第一版 Document draft/committed source 分层: draft 编译成功才 promote，失败保留上一版成功 preview/source revision/history。这个切片仍然缺真实平台 IME/composition 全路径、Typst 内置 marker 写作结构、selection/scroll 全路径稳定性和完整错误恢复，所以不能把它当成完整 Document mode 基础输入完成。
+当前第一版已经不再只是 scaffold 交互: 普通字符、Enter、Backspace、Delete、paste、单步 undo/redo、连续普通输入合并和第一版 compositionend commit 已经接到真实 Tinymist-backed preview，source 是唯一写入对象，输入后 caret 通过重新编译后的 source offset -> rendered positions 回到页面。当前也已经有第一版 Document draft/committed source 分层: draft 编译成功才 promote，失败保留上一版成功 preview/source revision/history。这个切片仍然缺真实平台 IME/composition 全路径、Typst 内置 marker 写作结构、selection/scroll 全路径稳定性和完整错误恢复，所以不能把它当成完整 Document mode 基础输入完成。尤其要优先修复真实中文输入法不能在 Document mode 可靠输入中文的问题；`compositionend` 单测只能证明一个事件路径，不代表真实输入法候选、preedit 和确认/取消流程可用。
 
 重点:
 
@@ -748,6 +749,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - Enter 创建新行，并让光标留在可继续输入的位置。
 - Backspace、Delete、paste。
 - IME/composition。
+- 真实中文输入法路径，包含 preedit、候选确认/取消、回车/空格选词和 Backspace 改候选。
 - draft 成功编译后才提交。
 - 输入后 caret、selection、scroll 不乱跳。
 
@@ -774,6 +776,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - Document target / active edit range / editing surface state。
 - selection ladder candidates。
 - 单击、双击、扩选、缩选共用同一套选区逻辑。
+- 鼠标拖选 rendered 文本、Shift+Arrow 和 Shift+Click 选区。
 - 每次扩选只扩大一层。
 - 每次扩选都有可见范围变化。
 - 复制、剪切、粘贴、删除当前 source range。
@@ -787,6 +790,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 验收:
 
 - 普通文本、数学、简单 block/call 至少有可见扩选路径。
+- 鼠标拖选和 Shift+Left/Right 能在 Document mode 中形成 provider-backed 文本 selection；不能只依赖 Source/Split textarea selection。
 - 点击或方向键移动到普通文本显示 caret；移动到结构对象显示 selection，不显示假 caret。
 - 结构 selection 状态下 Enter 在 Document-only 中打开 lens；普通文本 caret 下 Enter 仍是换行/新段落/列表续写。
 - source lens 打开时保留当前渲染选区高亮。

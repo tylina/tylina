@@ -154,11 +154,25 @@ describe('Typst preview layout CSS', () => {
     )
     expect(appSource).toContain('Typst engine unavailable.')
     expect(appSource).toContain('!documentIntelligence')
-    expect(appSource).toContain('onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}')
+    expect(appSource).toContain("editorState.preview.kind === 'typst'")
     expect(appSource).toContain(
-      "const canHandleDocumentKeys = editorState.mode === 'document' && Boolean(documentIntelligence)"
+      "Boolean(documentIntelligence) &&\n    editorState.preview.kind === 'typst'"
     )
     expect(styles).toContain('.providerNotice')
     expect(styles).toContain('.providerNotice span')
+  })
+
+  test('uses a real first-render loading surface instead of source-derived scaffold text', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('createInitialLoadingEditorState')
+    expect(appSource).toContain("data-testid=\"preview-loading\"")
+    expect(appSource).toContain("data-testid=\"preview-first-render-error\"")
+    expect(appSource).toContain("role=\"progressbar\"")
+    expect(appSource).toContain("editorState.preview.kind === 'typst'")
+    expect(styles).toContain('.previewLoading')
+    expect(styles).toContain('.previewProgress')
+    expect(styles).toContain('.previewFirstRenderError')
   })
 })

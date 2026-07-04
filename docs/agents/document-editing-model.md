@@ -784,12 +784,13 @@ collapsed Document selection has no rendered caret
 - `=`、`-`、`+` 需要结构化输入规则和自动空格。
 - `$` / `#` / `@` 需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；其中 `$` 是 inline/block math，`#` 是 code/script，`@` 是 reference/citation。`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
 - 带 trailing label 的对象 range 需要整体识别，例如 `$ x + y $ <math>` 不能只把 `$ x + y $` 当成完整结构。
-- 首次真实编译/provider ready 前的 loading/progress 状态需要正式化；不能用 scaffold 或假占位文档冒充首屏预览。
+- 首次真实编译/provider ready 前的 loading/progress 已有第一版 first render pending / failed 状态；后续还要细化 provider initializing、资源/字体/包加载和打开项目进度，继续禁止用 scaffold 或假占位文档冒充首屏预览。
 - 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 未完成。
 - Theorion/showybox/Touying body 内普通文本需要优先 direct edit；不能因为外层是包输出或样式容器就默认整块 selection。
 - Active edit range 和 editing surface 还没有成为统一状态；SourcePane、Document selection 和 source lens 仍容易各自维护范围。
 - Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
+- 真实平台 IME 还没有完成: 当前不能可靠用中文输入法在 Document mode 输入中文，第一版 `compositionend` commit 单测不能代表真实输入法路径。
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
 - Document drag selection 未完成。
 - 双击/三击 selection 未完成。
@@ -837,6 +838,7 @@ collapsed Document selection has no rendered caret
 - 首次真实编译完成前显示 loading/progress/skeleton 状态，不显示假文档、假 caret 或可点击的假 source range；首次编译失败显示错误空状态或修正入口。
 - Document-only 空列表 caret 可见且在列表正文列。
 - Document-only strong/emph/raw text run 可直接输入、继续编辑和退出；点击已有加粗/斜体/raw 内容后 caret 继承对应 typing attribute，不打开 lens。
+- Document-only 中文输入法可以真实输入中文，composition start/update/preedit、候选确认/取消、回车/空格选词和 Backspace 改候选不会丢字、乱提交或跳光标。
 - Document-only 普通 fenced code block 可在原位编辑代码正文，语言 tag 用轻量浮动编辑框修改；行号、语言 tab、边框、背景和高亮装饰不当作可编辑正文。
 - Codly/Zebraw 这类 raw block 装饰包如果能保留 raw line/column mapping，应能点击 rendered code 文本并原位编辑；不能稳定映射时显示 raw block selection 并用 Enter 打开 code block lens/Source。
 - Mermaid/mmdr 这类把 raw block 渲染成图的路径不显示假文本 caret；点击图显示 raw block selection，Enter 打开 Mermaid source lens/code block editor，实时预览仍走真实 Typst 编译。
@@ -856,7 +858,7 @@ collapsed Document selection has no rendered caret
 - Source/Split 或 lens 内有基础源码高亮、completion、hover/diagnostics 的最小可验证路径；没有错误时不显示常驻 diagnostics 面板。
 - Inline math lens 中输入中文周围文本和英文数学符号时，preview、caret 和提交后的 Document caret 都可见且位置正确。
 - Inline math lens Enter 提交、Escape 取消都有真实窗口验证。
-- 拖拽 selection、双击 selection、Shift 扩选都有可见 range。
+- 鼠标拖选 rendered 文本、双击/三击 selection、Shift+Arrow 和 Shift+Click 扩选都有可见 provider-backed range；不能用 Source/Split textarea selection 同步冒充 Document selection。
 - Source lens 不遮挡选区，不出现双光标。
 - show/set rule 相关 fallback 不误导用户。
 - 编译失败保留成功预览，并把错误显示在当前编辑入口附近。

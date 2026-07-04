@@ -35,6 +35,7 @@ import {
   createRenderedSelectionBoxes,
   createRenderedHitForPagePoint,
   createInitialEditorState,
+  createInitialLoadingEditorState,
   createRenderedEventDetail,
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
@@ -84,6 +85,56 @@ describe('desktop editor state', () => {
     expect(initialSource).toContain('Typst')
     expect(initialSource).toContain('中文')
     expect(initialSource).toContain('English')
+  })
+
+  test('starts runtime provider-backed sessions in first render pending without a fake document', () => {
+    const state = createInitialLoadingEditorState()
+
+    expect(state.compileStatus).toBe('first-render-pending')
+    expect(state.preview.kind).toBe('loading')
+    expect(state.preview.lines).toEqual([])
+    expect(state.preview.svgPages).toEqual([])
+    expect(createTestModeSnapshot(state)).toEqual({
+      activeMode: 'document',
+      compileStatus: 'first-render-pending',
+      compileError: null,
+      previewKind: 'loading',
+      renderGeneration: 0,
+      sourceRevision: 0,
+      selectedSourceRange: null,
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: [],
+      mainFilePath: '/untitled/main.typ',
+      pageMetadata: []
+    })
+  })
+
+  test('keeps first render compile requests in the first render pending state', () => {
+    const state = createInitialLoadingEditorState()
+    const compiling = markEditorCompiling(state)
+
+    expect(compiling.compileStatus).toBe('first-render-pending')
+    expect(compiling.compileError).toBeNull()
+    expect(compiling.preview.kind).toBe('loading')
+    expect(compiling.preview.lines).toEqual([])
+    expect(compiling.preview.svgPages).toEqual([])
+  })
+
+  test('marks first render failures as an empty error state without scaffold fallback', () => {
+    const state = createInitialLoadingEditorState()
+    const failed = markEditorCompileFailed(state, 'missing package')
+
+    expect(failed.compileStatus).toBe('first-render-failed')
+    expect(failed.compileError).toBe('missing package')
+    expect(failed.preview.kind).toBe('loading')
+    expect(failed.preview.lines).toEqual([])
+    expect(failed.preview.svgPages).toEqual([])
+    expect(createTestModeSnapshot(failed)).toMatchObject({
+      compileStatus: 'first-render-failed',
+      compileError: 'missing package',
+      previewKind: 'loading',
+      pageMetadata: []
+    })
   })
 
   test('source edits advance source revision and scaffold render generation', () => {

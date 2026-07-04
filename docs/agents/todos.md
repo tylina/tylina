@@ -13,6 +13,7 @@
 - [ ] 没有真实 click-to-source 前，不要宣称普通文本 caret/input 完成。
 - [ ] 测试 provider 只能测 UI contract，不能冒充真实 provider。
 - [ ] 行为功能先写失败测试，再实现。
+- [ ] 旧代码或旧测试如果只是在保护旧设计、scaffold 行为、heuristic fallback 或已经被 docs/agents 否定的体验，应直接删除或改成最新设计的验收；不要为了兼容旧测试而绕开正确路线。
 - [ ] 涉及 UX 的功能必须真实渲染查看，不能只跑单元测试。
 - [ ] Phase 是能力轨道，不是瀑布，也不是强行并行；按自然依赖顺序推进。
 - [ ] 对强相关能力，可以用后续用户功能的最小纵向切片反向暴露前置问题。
@@ -32,7 +33,7 @@
 - [x] rendered hit 只发送 page coordinate、page size/page offset、render generation、source revision。
 - [x] 设计稳定渲染完成事件，例如 `tylina:rendered` 或等价事件。
 - [x] test mode 暴露 active mode、compile status、render generation、source revision、main file、page metadata。
-- [ ] test mode 暴露 loading / provider initializing / first render pending / first render failed 等首屏状态，方便验证首屏不会显示假文档。
+- [x] test mode 暴露 first render pending / first render failed 首屏状态，方便验证首屏不会显示假文档；provider/resource/font/package 更细粒度进度后续再拆。
 - [x] 写测试固定 rendered hit 不能包含 visible text、`textContent`、DOM text index。
 - [x] 写 stale render 测试: 当前源码已变化但预览是旧版本时，点击不能调用 source mapping。
 - [x] provider 缺失时只显示轻量 fallback，不伪造 source range。
@@ -67,7 +68,7 @@
 - [x] 接入第一版 Document selected source copy/cut: copy 只从当前 main-file selected source range 写入 `text/plain`，不读 SVG/DOM 文本；cut 通过 pending draft 删除 range，真实编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
 - [x] 修正真实 shape click 的粗 range 映射: 点击 `#rect(...)` 渲染出的矩形会返回 `rect(width: 40pt, height: 20pt)` 的非折叠 source range，并用 shape bbox 的左右边界生成 Document selection overlay；不是把非文本元素坍缩成空 caret。截图: `/tmp/tylina-shape-click-source-range.png`。
 - [x] 接入 provider unavailable 的用户可见轻量状态: 没有 preload/provider 时 root 标记为 `unavailable`，显示底部轻量 notice，不启用 Document 点击/键盘编辑；provider 可用时不显示 notice。默认 Typst fixture 覆盖中文和英文。截图: `/tmp/tylina-provider-unavailable.png`、`/tmp/tylina-provider-available.png`。
-- [ ] 接入首屏加载/进度状态: provider、workspace、资源/字体/包或 first render 未 ready 时不显示假 document placeholder，不启用 Document 点击/键盘编辑/source lens；first render 失败时显示错误空状态或修正入口。
+- [x] 接入第一版首屏加载/进度状态: provider-backed runtime 在 first render pending 时显示真实 loading/progress，不显示假 document placeholder，不启用 Document 点击/键盘编辑/source lens；first render 失败时显示错误空状态。真实截图: `/tmp/tylina-first-render-loading.png`、`/tmp/tylina-first-render-success.png`。
 - [x] 修正真实 block math click 的粗 range 映射: 点击 display equation 内部会返回整个 equation body 的非折叠 source range，Document preview 显示 selection overlay，Source mode 同步选中 `x^2 + y^2 = z^2`。截图: `/tmp/tylina-block-math-source-range.png`。
 - [x] 修正真实 figure body click 的粗 range 映射: 点击 `#figure(...)` 内部非文本主体会返回整个 figure 调用的非折叠 source range；Rust provider 和真实 sidecar 测试覆盖中英文混排 figure caption 与 JS/UTF-8 offset 转换。截图: `/tmp/tylina-figure-source-range.png`。
 - [x] 接入 provider-backed source range -> rendered selection boxes: Source/Split 中跨源码行的中英文混排选区会由 Tinymist/Typst frame spans 生成多个 Document selection boxes，不再只用 range 起止点拼一个大矩形。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
@@ -122,7 +123,7 @@
 - [x] 定义 rendered hit 类型。
 - [x] 定义 source range 类型，只能由 provider 返回。
 - [x] 定义 provider unavailable 的轻量 UI 状态。
-- [ ] 定义初始 loading / provider initializing / first render pending / first render failed 的 UI 状态；这些状态不能显示假文档、假 caret 或可点击假 range。
+- [x] 定义初始 first render pending / first render failed 的 UI 状态；这些状态不能显示假文档、假 caret 或可点击假 range。
 - [x] 定义 stale render 防护状态。
 - [x] 定义 compile failed 的轻量 UI 状态。
 - [x] 定义最小 workspace 状态: root、main file、files/resources、source revision、render generation。
@@ -134,7 +135,7 @@
 - [x] 添加 stale render 测试。
 - [x] 添加测试，防止 SVG visible text 路径回归。
 - [x] 当前 preview 文案或代码命名要明确是 scaffold，不是真实 Typst preview。
-- [ ] 添加首屏状态测试: first render pending 时显示加载/进度状态，Document 点击/键盘编辑/source mapping 都不可用；first render failed 时不回退到 scaffold preview。
+- [x] 添加首屏状态测试: first render pending 时显示加载/进度状态，Document 点击/键盘编辑/source mapping 都不可用；first render failed 时不回退到 scaffold preview。
 - [x] `backend-readiness.md` 更新 Phase 1 完成后当前仓库真实具备的能力。
 - [ ] 运行 `pnpm typecheck`、`pnpm build`、测试命令。
 
@@ -151,14 +152,14 @@
 - [x] 记录 source revision。
 - [x] 记录 render generation。
 - [x] 编译失败时保留上一版成功 SVG。
-- [ ] 第一次成功渲染前显示真实 loading/progress/skeleton；没有任何成功预览时的编译失败显示错误空状态、Source/Split 修正入口或重试入口。
+- [x] 第一次成功渲染前显示真实 loading/progress；没有任何成功预览时的编译失败显示错误空状态，不回退 scaffold。
 - [x] 编译失败时显示轻量错误，不自动切模式。
 - [x] 无错误时不显示常驻 diagnostics/status。
 - [ ] render result 暴露 page index、page size、page offset。
 - [ ] 记录 renderer session、element path、visual bound 只能辅助 UI，不能替代 source mapping。
 - [x] 真实窗口或 Playwright 截图检查页面外部没有明显边框、阴影、大留白。
 - [x] 多页之间使用窄浅灰分隔，优先接近 `#fafafa`。
-- [ ] 启动或打开项目时真实截图/测试确认: first render 完成前不显示假 document placeholder；first render 失败不回退 scaffold preview。
+- [x] 启动时真实截图和测试确认: first render 完成前不显示假 document placeholder；first render 失败不回退 scaffold preview。截图: `/tmp/tylina-first-render-loading.png`、`/tmp/tylina-first-render-success.png`。
 - [ ] 文档记录本阶段路线和限制，不把旧 Web 原型能力写成当前能力。
 
 ## Phase 3: Tinymist/Typst 风格 provider spike
@@ -237,13 +238,14 @@
 - [x] Delete 行为可预测，英文和中文都按 JS source offset 删除后一个字符，不按 UTF-8 byte slice 删除。
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
-- [ ] 真实平台 IME/composition 全路径继续验证，包括 composition update/preedit、候选确认/取消和跨平台输入法差异。
+- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 现在不能可靠用中文输入法输入中文；不能只靠 `compositionend.data` 单元测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
 - [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和 pending draft 的 UI 表达。
 - [x] 输入后 caret 先清除旧 rendered position，真实重编译成功后通过 Tinymist source offset -> rendered positions 重新映射。
 - [x] 第一版 Source/Split 源码选区滚动可见: 切回 source textarea 时会把当前 source range 滚入可见区域，长文档中英混排目标已真实截图验证。
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳；当前只完成 Source/Split 打开时 selected source range 可见，不代表完整双向滚动同步。
+- [ ] Document mode 必须支持鼠标拖选 rendered 文本和 Shift+Arrow 扩选/缩选；当前不能用鼠标滑动或 Shift+Left/Right 选择文本，不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。
 - [x] 连续普通 Document 文本输入会合并为一个 undo step；Enter、paste、Delete/Backspace 和移动光标后的输入不并入普通输入事务。

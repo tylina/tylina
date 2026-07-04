@@ -177,6 +177,61 @@ textarea {
   line-height: 1.65;
 }
 
+.previewLoading,
+.previewFirstRenderError {
+  display: grid;
+  min-height: 100%;
+  place-content: center;
+  gap: 14px;
+  padding: 40px;
+  color: #20242a;
+}
+
+.previewLoading strong,
+.previewFirstRenderError strong {
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.previewFirstRenderError span {
+  max-width: min(560px, calc(100vw - 80px));
+  overflow: hidden;
+  color: #7a2431;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+
+.previewProgress {
+  position: relative;
+  width: min(320px, calc(100vw - 80px));
+  height: 3px;
+  overflow: hidden;
+  background: #e6e8eb;
+}
+
+.previewProgress span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -35%;
+  width: 35%;
+  background: #111111;
+  animation: previewProgress 1.1s ease-in-out infinite;
+}
+
+@keyframes previewProgress {
+  0% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(390%);
+  }
+}
+
 .typstPage {
   position: relative;
   width: 100%;

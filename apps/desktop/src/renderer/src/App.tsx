@@ -39,6 +39,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
+  createInitialLoadingEditorState,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
   createSelectedSourceText,
@@ -79,18 +80,25 @@ interface SourceLensDraft {
 }
 
 export function App(): JSX.Element {
-  const [editorState, setEditorState] = useState<EditorState>(() => createInitialEditorState())
-  const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const documentIntelligence = window.tylina?.documentIntelligence
+  const [editorState, setEditorState] = useState<EditorState>(() =>
+    documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
+  )
+  const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
-  const canHandleDocumentKeys = editorState.mode === 'document' && Boolean(documentIntelligence)
+  const canHandleDocumentKeys =
+    editorState.mode === 'document' &&
+    Boolean(documentIntelligence) &&
+    editorState.preview.kind === 'typst'
   const canEditDocument =
-    editorState.mode === 'document' && Boolean(documentIntelligence && sourceSelection)
+    editorState.mode === 'document' &&
+    Boolean(documentIntelligence && sourceSelection) &&
+    editorState.preview.kind === 'typst'
   const selectedSourceText = createSelectedSourceText({
     source: editorState.source,
     mainFilePath: editorState.workspace.mainFilePath,
@@ -375,7 +383,13 @@ export function App(): JSX.Element {
             canCommitSourceLensDraft={false}
             canOpenSourceLens={false}
             previewKind={editorState.preview.kind}
-            onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
+            compileStatus={editorState.compileStatus}
+            compileError={editorState.compileError}
+            onPagePoint={
+              documentIntelligence && editorState.preview.kind === 'typst'
+                ? handlePreviewPagePoint
+                : undefined
+            }
           />
         </div>
       ) : (
@@ -389,7 +403,13 @@ export function App(): JSX.Element {
           canCommitSourceLensDraft={canCommitSourceLensDraft}
           canOpenSourceLens={canOpenSourceLens}
           previewKind={editorState.preview.kind}
-          onPagePoint={documentIntelligence ? handlePreviewPagePoint : undefined}
+          compileStatus={editorState.compileStatus}
+          compileError={editorState.compileError}
+          onPagePoint={
+            documentIntelligence && editorState.preview.kind === 'typst'
+              ? handlePreviewPagePoint
+              : undefined
+          }
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
           onCopy={canCopyDocument ? handleDocumentCopy : undefined}
           onCut={canCutDocument ? handleDocumentCut : undefined}
@@ -976,6 +996,8 @@ function PreviewPane({
   canCommitSourceLensDraft,
   canOpenSourceLens,
   previewKind,
+  compileStatus,
+  compileError,
   onPagePoint,
   onKeyDown,
   onCopy,
@@ -995,7 +1017,9 @@ function PreviewPane({
   sourceLensError: string | null
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
-  previewKind: 'scaffold' | 'typst'
+  previewKind: EditorState['preview']['kind']
+  compileStatus: EditorState['compileStatus']
+  compileError: string | null
   onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -1023,8 +1047,8 @@ function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
-      {previewKind === 'typst'
-        ? svgPages.map((page) => {
+      {previewKind === 'typst' ? (
+        svgPages.map((page) => {
             const overlaySelectionBoxes =
               sourceLensDraft?.anchorBoxes ?? selectedRenderedSelectionBoxes
             const pageSelectionBoxes = overlaySelectionBoxes.filter(
@@ -1129,24 +1153,42 @@ function PreviewPane({
               </article>
             )
           })
-        : (
-            <article className="page">
-              {lines.map((line, index) => {
-                if (line.startsWith('=')) {
-                  const depth = line.match(/^=+/)?.[0].length ?? 1
-                  const text = line.replace(/^=+\s*/, '')
-                  const Heading = depth > 1 ? 'h2' : 'h1'
-                  return <Heading key={`${index}-${line}`}>{text}</Heading>
-                }
+      ) : previewKind === 'loading' ? (
+        compileStatus === 'first-render-failed' ? (
+          <article
+            className="previewFirstRenderError"
+            data-testid="preview-first-render-error"
+            role="status"
+          >
+            <strong>Preview failed</strong>
+            <span>{compileError ?? 'Typst could not render this document.'}</span>
+          </article>
+        ) : (
+          <article className="previewLoading" data-testid="preview-loading" role="status">
+            <div className="previewProgress" role="progressbar" aria-label="Loading Typst preview">
+              <span />
+            </div>
+            <strong>Loading Typst preview</strong>
+          </article>
+        )
+      ) : (
+        <article className="page">
+          {lines.map((line, index) => {
+            if (line.startsWith('=')) {
+              const depth = line.match(/^=+/)?.[0].length ?? 1
+              const text = line.replace(/^=+\s*/, '')
+              const Heading = depth > 1 ? 'h2' : 'h1'
+              return <Heading key={`${index}-${line}`}>{text}</Heading>
+            }
 
-                if (line.startsWith('- ')) {
-                  return <p key={`${index}-${line}`}>• {line.slice(2)}</p>
-                }
+            if (line.startsWith('- ')) {
+              return <p key={`${index}-${line}`}>• {line.slice(2)}</p>
+            }
 
-                return <p key={`${index}-${line}`}>{line}</p>
-              })}
-            </article>
-          )}
+            return <p key={`${index}-${line}`}>{line}</p>
+          })}
+        </article>
+      )}
     </section>
   )
 }

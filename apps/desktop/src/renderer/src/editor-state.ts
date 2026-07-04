@@ -19,8 +19,15 @@ import {
 import type { RenderedPosition, RenderedSvgPage } from '../../shared/document-intelligence'
 
 export type Mode = 'document' | 'source' | 'split'
-export type CompileStatus = 'scaffold' | 'idle' | 'compiling' | 'success' | 'failed'
-export type PreviewKind = 'scaffold' | 'typst'
+export type CompileStatus =
+  | 'scaffold'
+  | 'first-render-pending'
+  | 'first-render-failed'
+  | 'idle'
+  | 'compiling'
+  | 'success'
+  | 'failed'
+export type PreviewKind = 'scaffold' | 'loading' | 'typst'
 
 export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
@@ -181,6 +188,31 @@ export function createInitialEditorState(source = initialSource): EditorState {
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: rendered.preview
+  }
+}
+
+export function createInitialLoadingEditorState(source = initialSource): EditorState {
+  const workspace = createWorkspaceState({
+    rootPath: '/untitled',
+    mainFilePath: DEFAULT_MAIN_FILE_PATH,
+    files: {
+      [DEFAULT_MAIN_FILE_PATH]: source
+    }
+  })
+
+  return {
+    mode: 'document',
+    source,
+    activeSourceFilePath: workspace.mainFilePath,
+    workspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'first-render-pending',
+    compileError: null,
+    selectedSourceRange: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: createLoadingPreview(workspace)
   }
 }
 
@@ -1137,6 +1169,14 @@ export function canResolveSelectedRenderedSelection(
 export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
 
 export function markEditorCompiling(state: EditorState): EditorState {
+  if (state.preview.kind === 'loading') {
+    if (state.compileStatus === 'first-render-pending' && state.compileError === null) {
+      return state
+    }
+
+    return { ...state, compileStatus: 'first-render-pending', compileError: null }
+  }
+
   if (state.compileStatus === 'compiling' && state.compileError === null) {
     return state
   }
@@ -1145,11 +1185,14 @@ export function markEditorCompiling(state: EditorState): EditorState {
 }
 
 export function markEditorCompileFailed(state: EditorState, compileError: string): EditorState {
-  if (state.compileStatus === 'failed' && state.compileError === compileError) {
+  const compileStatus: CompileStatus =
+    state.preview.kind === 'loading' ? 'first-render-failed' : 'failed'
+
+  if (state.compileStatus === compileStatus && state.compileError === compileError) {
     return state
   }
 
-  return { ...state, compileStatus: 'failed', compileError }
+  return { ...state, compileStatus, compileError }
 }
 
 export function setEditorMode(state: EditorState, mode: Mode): EditorState {
@@ -1210,6 +1253,19 @@ function createScaffoldPreview(
       lines: extractPreviewLines(source),
       svgPages: [],
       snapshot
+    }
+  }
+}
+
+function createLoadingPreview(workspace: WorkspaceState): PreviewState {
+  return {
+    kind: 'loading',
+    lines: [],
+    svgPages: [],
+    snapshot: {
+      renderGeneration: workspace.renderGeneration,
+      sourceRevision: workspace.sourceRevision,
+      pages: []
     }
   }
 }
@@ -1340,6 +1396,22 @@ function applyEditorSourceResult(
       selectedSourceRange,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
+    }
+  }
+
+  if (state.preview.kind === 'loading') {
+    return {
+      ...state,
+      source,
+      workspace,
+      history,
+      pendingSourcePatch: null,
+      compileStatus: 'first-render-pending',
+      compileError: null,
+      selectedSourceRange,
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: [],
+      preview: createLoadingPreview(workspace)
     }
   }
 

@@ -80,6 +80,7 @@
 - 最小 workspace 状态类型和测试，覆盖 root、main file、files/resources、source revision、render generation。
 - stale render / source revision 防护测试，旧预览不会调用 source mapping。
 - provider unavailable fallback 和 renderer 状态测试，provider 缺失时不伪造 source range。
+- 第一版首屏 loading/progress runtime 状态: preload/provider 可用时不再先显示 source-derived scaffold preview，而是以 `previewKind: "loading"`、`compileStatus: "first-render-pending"` 启动；first render pending 没有 page metadata、没有假 caret、没有 Document 点击/键盘编辑/source lens；first render failed 显示错误空状态且不回退 scaffold。已用 Vitest 和真实 Electron/CDP 验证，截图: `/tmp/tylina-first-render-loading.png`、`/tmp/tylina-first-render-success.png`。
 - Desktop renderer 的 scaffold editor state，明确 `previewKind: "scaffold"` 和 `compileStatus: "scaffold"`。
 - `tylina:rendered` scaffold 事件和 test-mode snapshot，暴露 active mode、compile status、render generation、source revision、main file、selected source range 和 page metadata。
 - 最小 source patch history，覆盖 source patch transaction、undo、redo 和 source revision 单调递增。
@@ -89,7 +90,7 @@
 
 - 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes、selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用，以及 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying package 小样例的 source offset/selection boxes fixture；还没有覆盖更多跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft、source lens 边缘定位和 plain text copy/cut 已有，但 Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
-- 首屏加载/进度状态还没有作为正式产品路径验收。first render pending、provider initializing、资源/字体/包加载和 first render failed 需要明确 UI/test-mode 状态，不能继续依赖 scaffold fallback 或假文档占位。
+- 首屏加载/进度状态已经有第一版 first render pending / first render failed 产品路径，但还没有拆出 provider initializing、资源/字体/包加载、package 下载/cache 和打开项目的大粒度进度步骤。
 - 空结构 caret 的正式 preview anchor / 占位 span 机制还没有完成。空标题、空列表、空枚举、空术语项、连续空段落和空样式 run 仍需要用真实 Typst fixture 验证 anchor span/bounds、source offset map、Backspace/Delete 和方向键行为，不能长期靠相邻内容 heuristic。
 - Typst 内置 marker 的完整 Document 写作语义还没有完成。`=`, `-`, `+`, `/`, `*`, `_` 应默认走 Document 直接反馈；`$`, `#`, `@` 可自动打开 trigger lens；mode/context、identifier 边界、reference completion 和 on-enter 行为应尽量参考 Tinymist/Typst source context/LSP，而不是前端正则。
 - Raw/code block 的正式路径还没有完成。需要验证 inline raw 直接编辑、fenced code block 原位编辑、语言 tag 浮动编辑框、Codly/Zebraw 装饰输出的 raw line/column mapping，以及 mmdr/Mermaid rendered diagram -> raw block source lens。
@@ -100,7 +101,7 @@
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。
 
-`apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。这个 fallback 只能用于测试 UI contract，不能作为产品运行时的首屏加载占位。真实启动、打开项目、provider 初始化、资源/字体/包加载和 first render pending 应显示明确 loading/progress/skeleton 状态，并禁用 Document 点击/键盘编辑/source lens，直到第一版真实编译结果或明确错误状态出现。
+`apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时先显示第一版真实 loading/progress，然后显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。这个 fallback 只能用于测试 UI contract，不能作为产品运行时的首屏加载占位。真实启动、打开项目、provider 初始化、资源/字体/包加载和 first render pending 应显示明确 loading/progress/skeleton 状态，并禁用 Document 点击/键盘编辑/source lens，直到第一版真实编译结果或明确错误状态出现。
 
 当前 docs 已经吸收了 Codex 会话 `019f25f8-78d4-7342-b575-6a27b8532e24` 的详细记录。该会话中的重要结论是: Tylina 最终要靠 Tinymist/Typst-style source/doc provider，而不是 SVG 文本或测试 provider。
 
