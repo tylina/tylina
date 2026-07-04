@@ -552,6 +552,22 @@ export function App(): JSX.Element {
       return
     }
 
+    if (isDocumentBoundaryMoveShortcut(event) && sourceSelection) {
+      event.preventDefault()
+      const direction = createDocumentArrowDirection(event.key)
+      if (event.shiftKey) {
+        setEditorState((currentState) =>
+          applyDocumentSelectionMove(currentState, direction, 'word')
+        )
+        return
+      }
+
+      setEditorState((currentState) =>
+        applyDocumentCaretMove(currentState, direction, 'word')
+      )
+      return
+    }
+
     if (
       event.altKey ||
       event.ctrlKey ||
@@ -1163,6 +1179,15 @@ function isExpandSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
 
 function isShrinkSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
   return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'
+}
+
+function isDocumentBoundaryMoveShortcut(
+  event: KeyboardEvent<HTMLElement>
+): event is KeyboardEvent<HTMLElement> & { key: 'ArrowLeft' | 'ArrowRight' } {
+  return (
+    isPrimaryModifier(event) &&
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  )
 }
 
 function isDocumentArrowKey(

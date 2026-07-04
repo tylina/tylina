@@ -797,7 +797,9 @@ collapsed Document selection has no rendered caret
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
 - Document drag selection 已有第一版同页同文件文本范围和 pointermove 实时 provider-backed 高亮反馈；跨页/跨文件、拖动自动滚动和结构对象拖选仍未完成。
 - 双击文本选词已有第一版，只覆盖 identifier-like run 和连续 CJK run；中文词典分词、结构对象双击和三击 selection 未完成。
+- Primary+Left/Right 和 Shift+Primary+Left/Right 已有第一版 source-local semantic boundary 移动/扩选，覆盖英文、连续 CJK、identifier-like token、中文标点和空白跳过；它还不是完整 Tinymist/Typst source context，也不是中文词典分词。
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
+- Split selection 双向实时同步仍要复查: 右侧 Document selection 应同步左侧 Source editor selection，左侧 Source selection 应实时刷新右侧 Document selection boxes，而不是只在结束后更新。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
 - Source lens 仍停留在选区按钮和 textarea 形态，需要补自动触发、单行 inline lens、rendered preview、Enter/Escape 事务边界和双向同步。
 - 第三方包和复杂 lens 体验需要按本文档重新研究。当前 CeTZ/Fletcher/cetz-plot/Lilaq/Theorion/showybox/Touying 的小 fixture 和 source lens 切片只证明部分 mapping/lens 方向成立，不能继承旧 checkbox 视为 Level 3 或完整 UX 完成；后续必须逐类验证普通文本 direct edit、结构 selection、selection ladder、lens/Source fallback、commit/undo 和错误恢复。

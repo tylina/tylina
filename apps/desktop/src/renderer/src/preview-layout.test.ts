@@ -219,6 +219,22 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain("? 'up'")
   })
 
+  test('routes primary left and right arrows through semantic document boundary movement', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('isDocumentBoundaryMoveShortcut')
+    expect(appSource).toContain("applyDocumentSelectionMove(currentState, direction, 'word')")
+    expect(appSource).toContain("applyDocumentCaretMove(currentState, direction, 'word')")
+
+    const boundaryShortcut = appSource.indexOf('if (isDocumentBoundaryMoveShortcut(event)')
+    const modifierEarlyReturn = appSource.indexOf(
+      'event.altKey ||\n      event.ctrlKey ||\n      event.metaKey'
+    )
+
+    expect(boundaryShortcut).toBeGreaterThan(0)
+    expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
+  })
+
   test('routes document pointer drags through provider-backed source ranges', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

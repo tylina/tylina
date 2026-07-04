@@ -269,9 +269,11 @@
 - [x] Document mode 第一版 Shift+Left/Right 扩选/缩选: 只覆盖已有 caret 的左右 source offset 选区，使用 provider-backed selection boxes 和 Source/Split 同步 range。
 - [x] Document mode 第一版 Shift+Up/Down 扩选/缩选: 只覆盖已有 caret/selection 的 source line/column 移动，使用 provider-backed selection boxes 和 Source/Split 同步 range；还不是最终视觉行选择。
 - [ ] Document mode `Cmd+Left/Right` / `Ctrl+Left/Right` 需要按语义边界移动 caret，`Shift+Cmd+Left/Right` / `Shift+Ctrl+Left/Right` 需要按同一边界扩选；中文、英文、数字、Typst identifier、中文标点和全角/半角 punctuation 都要用真实 source context/分词策略验证，不能只用 ASCII 正则。
+- [x] Document mode 第一版 `Cmd+Left/Right` / `Ctrl+Left/Right` source-local 边界移动和 `Shift+Cmd/Ctrl+Left/Right` 边界扩选: 覆盖英文、连续 CJK、数字/identifier-like token、`test_name`、`foo-bar`、中文标点和空白跳过；真实 Electron/CDP 已验证 `English` 起点 `Cmd+Right` 到词尾，随后 `Shift+Cmd+Right` 扩选到 `Typst` 词尾。截图: `/tmp/tylina-document-primary-word-boundary.png`。这仍不是完整 Tinymist/Typst source context 或中文词典分词。
 - [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
 - [x] Document mode 第一版 Shift+Click 扩选: 只覆盖已有 source-backed caret/selection 后，在同页同文件文本上用 provider focus range 扩选；还不是跨页/跨文件或结构对象 Shift+Click。
 - [x] Document mode 第一版双击文本选词: 只覆盖 provider-backed 文本 hit 后的 identifier-like run 和连续 CJK run；中文还不是词典分词，结构对象双击和三击未完成。
+- [ ] 复查 Split selection 双向实时同步: 右侧 Document preview 拖选/Shift 扩选后，左侧 Source editor 应同步显示同一 selected source range；左侧 Source editor 鼠标拖选或 Shift 扩选时，右侧 Document preview 应在 selection 过程中实时更新 provider-backed selection boxes，而不是只在 mouseup/keyup 结束后更新。
 - [ ] Document mode 仍必须支持真正视觉行 Shift+Up/Down、三击、跨页/跨文件拖选、拖动自动滚动、结构对象拖选/Shift+Click/double-click、中文词典分词和复杂结构里的更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。

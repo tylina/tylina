@@ -321,17 +321,24 @@ export function applyDocumentTextInput(state: EditorState, text: string): Editor
 }
 
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
+export type DocumentMoveGranularity = 'character' | 'word'
 
 export function applyDocumentCaretMove(
   state: EditorState,
-  direction: DocumentArrowDirection
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity = 'character'
 ): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
     return state
   }
 
-  const offset = createDocumentCaretMoveOffset(state.source, selection, direction)
+  const offset = createDocumentCaretMoveOffset(
+    state.source,
+    selection,
+    direction,
+    granularity
+  )
   const selectedSourceRange = createCollapsedSourceRange({
     source: state.source,
     mainFilePath: state.workspace.mainFilePath,
@@ -351,7 +358,8 @@ export function applyDocumentCaretMove(
 
 export function applyDocumentSelectionMove(
   state: EditorState,
-  direction: DocumentArrowDirection
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity = 'character'
 ): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
@@ -367,7 +375,8 @@ export function applyDocumentSelectionMove(
   const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
     state.source,
     focusOffset,
-    direction
+    direction,
+    granularity
   )
   const selectedSourceRange = createSourceRangeForSelection({
     source: state.source,
@@ -396,14 +405,19 @@ function isBackwardDocumentArrowDirection(direction: DocumentArrowDirection): bo
 function createDocumentSelectionMoveFocusOffset(
   source: string,
   focusOffset: number,
-  direction: DocumentArrowDirection
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity
 ): number {
   if (direction === 'left') {
-    return previousSourceOffset(source, focusOffset)
+    return granularity === 'word'
+      ? previousDocumentWordBoundaryOffset(source, focusOffset)
+      : previousSourceOffset(source, focusOffset)
   }
 
   if (direction === 'right') {
-    return nextSourceOffset(source, focusOffset)
+    return granularity === 'word'
+      ? nextDocumentWordBoundaryOffset(source, focusOffset)
+      : nextSourceOffset(source, focusOffset)
   }
 
   return sourceOffsetOnAdjacentLine(source, focusOffset, direction)
@@ -412,18 +426,23 @@ function createDocumentSelectionMoveFocusOffset(
 function createDocumentCaretMoveOffset(
   source: string,
   selection: SourceSelection,
-  direction: DocumentArrowDirection
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity
 ): number {
   if (selection.start !== selection.end) {
     return direction === 'left' || direction === 'up' ? selection.start : selection.end
   }
 
   if (direction === 'left') {
-    return previousSourceOffset(source, selection.start)
+    return granularity === 'word'
+      ? previousDocumentWordBoundaryOffset(source, selection.start)
+      : previousSourceOffset(source, selection.start)
   }
 
   if (direction === 'right') {
-    return nextSourceOffset(source, selection.end)
+    return granularity === 'word'
+      ? nextDocumentWordBoundaryOffset(source, selection.end)
+      : nextSourceOffset(source, selection.end)
   }
 
   return sourceOffsetOnAdjacentLine(source, selection.start, direction)
@@ -2308,6 +2327,166 @@ function previousSourceOffset(source: string, offset: number): number {
 function nextSourceOffset(source: string, offset: number): number {
   const next = Array.from(source.slice(offset)).at(0)
   return next ? offset + next.length : offset
+}
+
+interface IndexedSourceCharacter {
+  character: string
+  start: number
+  end: number
+}
+
+type SourceBoundaryKind = 'whitespace' | 'identifier' | 'cjk' | 'punctuation'
+
+function previousDocumentWordBoundaryOffset(source: string, offset: number): number {
+  const characters = createIndexedSourceCharacters(source)
+  let index = findCharacterIndexBeforeOffset(characters, offset)
+  if (index === -1) {
+    return offset
+  }
+
+  if (createSourceBoundaryKind(characters, index) === 'whitespace') {
+    index = skipSourceBoundaryKindLeft(characters, index, 'whitespace')
+    if (index === -1) {
+      return 0
+    }
+  }
+
+  const kind = createSourceBoundaryKind(characters, index)
+  return characters[skipSourceBoundaryKindLeft(characters, index, kind) + 1]?.start ?? 0
+}
+
+function nextDocumentWordBoundaryOffset(source: string, offset: number): number {
+  const characters = createIndexedSourceCharacters(source)
+  let index = findCharacterIndexAtOrAfterOffset(characters, offset)
+  if (index === -1) {
+    return offset
+  }
+
+  if (createSourceBoundaryKind(characters, index) === 'whitespace') {
+    index = skipSourceBoundaryKindRight(characters, index, 'whitespace')
+    if (index >= characters.length) {
+      return source.length
+    }
+  }
+
+  const kind = createSourceBoundaryKind(characters, index)
+  return characters[skipSourceBoundaryKindRight(characters, index, kind) - 1]?.end ?? source.length
+}
+
+function createIndexedSourceCharacters(source: string): IndexedSourceCharacter[] {
+  const characters: IndexedSourceCharacter[] = []
+  let offset = 0
+  for (const character of source) {
+    const end = offset + character.length
+    characters.push({ character, start: offset, end })
+    offset = end
+  }
+  return characters
+}
+
+function findCharacterIndexBeforeOffset(
+  characters: IndexedSourceCharacter[],
+  offset: number
+): number {
+  for (let index = characters.length - 1; index >= 0; index -= 1) {
+    if (characters[index].start < offset) {
+      return index
+    }
+  }
+  return -1
+}
+
+function findCharacterIndexAtOrAfterOffset(
+  characters: IndexedSourceCharacter[],
+  offset: number
+): number {
+  const index = characters.findIndex((character) => character.start >= offset)
+  return index === -1 ? -1 : index
+}
+
+function skipSourceBoundaryKindLeft(
+  characters: IndexedSourceCharacter[],
+  index: number,
+  kind: SourceBoundaryKind
+): number {
+  let current = index
+  while (current >= 0 && createSourceBoundaryKind(characters, current) === kind) {
+    current -= 1
+  }
+  return current
+}
+
+function skipSourceBoundaryKindRight(
+  characters: IndexedSourceCharacter[],
+  index: number,
+  kind: SourceBoundaryKind
+): number {
+  let current = index
+  while (
+    current < characters.length &&
+    createSourceBoundaryKind(characters, current) === kind
+  ) {
+    current += 1
+  }
+  return current
+}
+
+function createSourceBoundaryKind(
+  characters: IndexedSourceCharacter[],
+  index: number
+): SourceBoundaryKind {
+  const character = characters[index].character
+
+  if (isSourceWhitespace(character)) {
+    return 'whitespace'
+  }
+
+  if (isCjkSourceCharacter(character)) {
+    return 'cjk'
+  }
+
+  if (isIdentifierSourceCharacter(characters, index)) {
+    return 'identifier'
+  }
+
+  return 'punctuation'
+}
+
+function isSourceWhitespace(character: string): boolean {
+  return /\s/u.test(character)
+}
+
+function isCjkSourceCharacter(character: string): boolean {
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+    character
+  )
+}
+
+function isIdentifierSourceCharacter(
+  characters: IndexedSourceCharacter[],
+  index: number
+): boolean {
+  const character = characters[index].character
+  if (/[\p{L}\p{N}_]/u.test(character)) {
+    return true
+  }
+
+  if (character !== '-') {
+    return false
+  }
+
+  const previous = characters[index - 1]?.character
+  const next = characters[index + 1]?.character
+  return Boolean(
+    previous &&
+      next &&
+      isIdentifierNeighborSourceCharacter(previous) &&
+      isIdentifierNeighborSourceCharacter(next)
+  )
+}
+
+function isIdentifierNeighborSourceCharacter(character: string): boolean {
+  return /[\p{L}\p{N}_]/u.test(character) && !isCjkSourceCharacter(character)
 }
 
 function sourceOffsetOnAdjacentLine(

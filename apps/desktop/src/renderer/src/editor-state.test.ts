@@ -1116,6 +1116,105 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('moves the document caret by semantic word boundaries', () => {
+    const source = 'Hello, 世界 test_name foo-bar。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello, 世界 test_name foo-bar。</text></svg>'
+      }
+    ])
+    const helloEnd = source.indexOf(',')
+    const cjkStart = source.indexOf('世界')
+    const cjkEnd = cjkStart + '世界'.length
+    const snakeStart = source.indexOf('test_name')
+    const snakeEnd = snakeStart + 'test_name'.length
+    const kebabStart = source.indexOf('foo-bar')
+    const kebabEnd = kebabStart + 'foo-bar'.length
+    const punctuationEnd = source.indexOf('\n')
+
+    expect(
+      applyDocumentCaretMove(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0)),
+        'right',
+        'word'
+      ).selectedSourceRange
+    ).toEqual(createSourceRangeForOffsets(rendered, helloEnd))
+    expect(
+      applyDocumentCaretMove(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, cjkStart)),
+        'right',
+        'word'
+      ).selectedSourceRange
+    ).toEqual(createSourceRangeForOffsets(rendered, cjkEnd))
+    expect(
+      applyDocumentCaretMove(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, snakeStart)),
+        'right',
+        'word'
+      ).selectedSourceRange
+    ).toEqual(createSourceRangeForOffsets(rendered, snakeEnd))
+    expect(
+      applyDocumentCaretMove(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, kebabStart)),
+        'right',
+        'word'
+      ).selectedSourceRange
+    ).toEqual(createSourceRangeForOffsets(rendered, kebabEnd))
+    expect(
+      applyDocumentCaretMove(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, punctuationEnd)),
+        'left',
+        'word'
+      ).selectedSourceRange
+    ).toEqual(createSourceRangeForOffsets(rendered, kebabEnd))
+    expect(
+      applyDocumentCaretMove(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, kebabEnd)),
+        'left',
+        'word'
+      ).selectedSourceRange
+    ).toEqual(createSourceRangeForOffsets(rendered, kebabStart))
+  })
+
+  test('extends document selections by the same semantic word boundaries', () => {
+    const source = 'Hello, 世界 test_name foo-bar。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello, 世界 test_name foo-bar。</text></svg>'
+      }
+    ])
+    const snakeStart = source.indexOf('test_name')
+    const snakeEnd = snakeStart + 'test_name'.length
+    const selectedStart = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, snakeStart)
+    )
+    const selectedEnd = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, snakeEnd)
+    )
+
+    const extendedRight = applyDocumentSelectionMove(selectedStart, 'right', 'word')
+    const extendedLeft = applyDocumentSelectionMove(selectedEnd, 'left', 'word')
+
+    expect(extendedRight.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(extendedRight, snakeStart, snakeEnd)
+    )
+    expect(extendedRight.documentSelectionAnchorOffset).toBe(snakeStart)
+    expect(extendedRight.documentSelectionFocusOffset).toBe(snakeEnd)
+    expect(extendedRight.selectedRenderedPositions).toEqual([])
+    expect(extendedRight.selectedRenderedSelectionBoxes).toEqual([])
+    expect(extendedLeft.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(extendedLeft, snakeStart, snakeEnd)
+    )
+    expect(extendedLeft.documentSelectionAnchorOffset).toBe(snakeEnd)
+    expect(extendedLeft.documentSelectionFocusOffset).toBe(snakeStart)
+  })
+
   test('extends a document text selection left through one Chinese character', () => {
     const source = 'Hello 中文 English.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
