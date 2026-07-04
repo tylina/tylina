@@ -65,11 +65,9 @@ import {
   createSourceRangeForSelection,
   createSourceSelectionForRange,
   emitRenderedEvent,
-  hasTextRenderedPositions,
   markEditorCompileFailed,
   markEditorCompiling,
   pickDocumentArrowStructureBoundaryRange,
-  pickDocumentStructureFallbackRange,
   pickDocumentBackspaceStructureBoundaryRange,
   pickDocumentDeleteStructureBoundaryRange,
   setEditorMode,
@@ -93,8 +91,8 @@ import {
 } from './source-lens'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 
-const nextMode: Record<Mode, Mode> = {
-  document: 'source',
+const nextProductMode: Record<Mode, Mode> = {
+  document: 'split',
   source: 'split',
   split: 'document'
 }
@@ -319,50 +317,10 @@ export function App(): JSX.Element {
             filePath: selectedRange.filePath,
             offset: selectedRange.start.offset
           })
-          .then(async (positions) => {
-            if (hasTextRenderedPositions(positions)) {
-              return {
-                kind: 'caret' as const,
-                positions: positions.filter((position) => position.kind === 'text')
-              }
-            }
-
-            const ranges = await documentIntelligence.selectionLadderForSourceRange({
-              workspace,
-              filePath: selectedRange.filePath,
-              startOffset: selectedRange.start.offset,
-              endOffset: selectedRange.end.offset
-            })
-            const structureRange = pickDocumentStructureFallbackRange(
-              selectedRange,
-              ranges,
-              selectedSource
-            )
-            if (!structureRange) {
-              return {
-                kind: 'caret' as const,
-                positions
-              }
-            }
-
-            const boxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
-              workspace,
-              filePath: structureRange.filePath,
-              startOffset: structureRange.start.offset,
-              endOffset: structureRange.end.offset
-            })
-
-            return boxes.length > 0
-              ? {
-                  kind: 'structure-selection' as const,
-                  range: structureRange,
-                  boxes
-                }
-              : {
-                  kind: 'caret' as const,
-                  positions
-                }
-          })
+          .then((positions) => ({
+            kind: 'caret' as const,
+            positions: positions.filter((position) => position.kind === 'text')
+          }))
 
     void renderedMappingPromise
       .then((result) => {
@@ -386,13 +344,6 @@ export function App(): JSX.Element {
 
           if (result.kind === 'selection') {
             return applySelectedRenderedSelectionBoxes(currentState, result.boxes)
-          }
-
-          if (result.kind === 'structure-selection') {
-            return applySelectedRenderedSelectionBoxes(
-              applySelectedSourceRange(currentState, result.range),
-              result.boxes
-            )
           }
 
           return applySelectedRenderedPositions(currentState, result.positions)
@@ -432,7 +383,7 @@ export function App(): JSX.Element {
         aria-label={`Switch editor mode. Current mode: ${editorState.mode}.`}
         onClick={() =>
           setEditorState((currentState) =>
-            setEditorMode(currentState, nextMode[currentState.mode])
+            setEditorMode(currentState, nextProductMode[currentState.mode])
           )
         }
       >

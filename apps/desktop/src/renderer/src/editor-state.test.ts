@@ -52,11 +52,9 @@ import {
   createSourcePaneState,
   createSourcePaneSelectionScrollTop,
   createSourceRangeBetweenSourceRanges,
-  hasTextRenderedPositions,
   pickDocumentArrowStructureBoundaryRange,
   pickDocumentBackspaceStructureBoundaryRange,
   pickDocumentDeleteStructureBoundaryRange,
-  pickDocumentStructureFallbackRange,
   createTestModeSnapshot,
   emitRenderedEvent,
   initialSource,
@@ -1738,99 +1736,6 @@ describe('desktop editor state', () => {
     expect(shouldOpenDocumentSelectionLensOnEnter(structureSelection)).toBe(true)
   })
 
-  test('picks a provider-backed structure fallback when a collapsed document caret has no rendered text position', () => {
-    const source = 'Shape before.\n#rect(width: 40pt, height: 20pt)\nShape after.\n'
-    const state = createInitialEditorState(source)
-    const rectStart = source.indexOf('rect')
-    const rectNameEnd = rectStart + 'rect'.length
-    const rectEnd = source.indexOf(')\n') + 1
-    const caretInsideRect = createSourceRangeForOffsets(state, rectStart + 'rect'.length)
-    const rectNameRange = createSourceRangeForOffsets(state, rectStart, rectNameEnd)
-    const rectRange = createSourceRangeForOffsets(state, rectStart, rectEnd)
-    const wholeLineRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('#rect'),
-      rectEnd
-    )
-
-    expect(
-      pickDocumentStructureFallbackRange(
-        caretInsideRect,
-        [caretInsideRect, rectNameRange, rectRange, wholeLineRange],
-        source
-      )
-    ).toEqual(rectRange)
-  })
-
-  test('does not use code mode prefixes as structure fallback selections', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const caretAtExpressionStart = createSourceRangeForOffsets(state, expressionStart)
-    const hashRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#'.length
-    )
-    const functionPrefixRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#rect'.length
-    )
-
-    expect(
-      pickDocumentStructureFallbackRange(caretAtExpressionStart, [hashRange], source)
-    ).toBeNull()
-    expect(
-      pickDocumentStructureFallbackRange(
-        caretAtExpressionStart,
-        [hashRange, functionPrefixRange],
-        source
-      )
-    ).toBeNull()
-  })
-
-  test('does not use invisible whitespace ranges as structure fallback selections', () => {
-    const source = 'Before  After.\n'
-    const state = createInitialEditorState(source)
-    const spaceStart = source.indexOf('  ')
-    const caretAtSpace = createSourceRangeForOffsets(state, spaceStart)
-    const spaceRange = createSourceRangeForOffsets(state, spaceStart, spaceStart + ' '.length)
-    const bothSpacesRange = createSourceRangeForOffsets(
-      state,
-      spaceStart,
-      spaceStart + '  '.length
-    )
-
-    expect(pickDocumentStructureFallbackRange(caretAtSpace, [spaceRange], source)).toBeNull()
-    expect(
-      pickDocumentStructureFallbackRange(caretAtSpace, [spaceRange, bothSpacesRange], source)
-    ).toBeNull()
-  })
-
-  test('does not use structure fallback at exact code expression boundaries', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = source.indexOf(' After.')
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentStructureFallbackRange(
-        createSourceRangeForOffsets(state, expressionStart),
-        [expressionRange],
-        source
-      )
-    ).toBeNull()
-    expect(
-      pickDocumentStructureFallbackRange(
-        createSourceRangeForOffsets(state, expressionEnd),
-        [expressionRange],
-        source
-      )
-    ).toBeNull()
-  })
-
   test('does not render invisible or incomplete source selections as document selections', () => {
     const source = 'Before #rect(width: 40pt, height: 20pt)  After.\n'
     const state = createInitialEditorState(source)
@@ -2164,15 +2069,6 @@ describe('desktop editor state', () => {
     expect(shouldProbeDocumentDeleteStructureBoundary(beforeBodyEnd)).toBe(true)
     expect(shouldProbeDocumentDeleteStructureBoundary(insideText)).toBe(false)
     expect(shouldProbeDocumentDeleteStructureBoundary(afterExpression)).toBe(false)
-  })
-
-  test('treats provider element positions as non-text document caret targets', () => {
-    expect(
-      hasTextRenderedPositions([{ pageIndex: 0, x: 72, y: 120, height: 20, kind: 'element' }])
-    ).toBe(false)
-    expect(
-      hasTextRenderedPositions([{ pageIndex: 0, x: 72, y: 90, height: 16, kind: 'text' }])
-    ).toBe(true)
   })
 
   test('source lens preview draft can edit an imported workspace file without rewriting the main source', () => {

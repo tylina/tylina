@@ -1646,39 +1646,6 @@ export function applySelectedRenderedSelectionBoxes(
   }
 }
 
-export function pickDocumentStructureFallbackRange(
-  currentRange: SourceRange,
-  candidateRanges: SourceRange[],
-  source: string
-): SourceRange | null {
-  if (!isCollapsedSourceRange(currentRange)) {
-    return null
-  }
-
-  const currentOffset = currentRange.start.offset
-  const containingRanges = candidateRanges.filter((range) => {
-    if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
-      return false
-    }
-
-    if (isIncompleteCodeModePrefixRange(range, source)) {
-      return false
-    }
-
-    if (isInvisibleWhitespaceRange(range, source)) {
-      return false
-    }
-
-    const start = Math.min(range.start.offset, range.end.offset)
-    const end = Math.max(range.start.offset, range.end.offset)
-    return start < currentOffset && currentOffset < end
-  })
-
-  return (
-    containingRanges.find((range) => !isSameStartPrefixRange(range, containingRanges)) ?? null
-  )
-}
-
 export function shouldRenderDocumentSourceSelectionRange(
   range: SourceRange,
   source: string
@@ -1924,21 +1891,6 @@ function isDocumentStructureBoundaryCharacter(character: string | null): boolean
   return character === '[' || character === ']' || character === ')' || character === '}'
 }
 
-function isSameStartPrefixRange(range: SourceRange, ranges: SourceRange[]): boolean {
-  const start = Math.min(range.start.offset, range.end.offset)
-  const end = Math.max(range.start.offset, range.end.offset)
-
-  return ranges.some((candidate) => {
-    if (candidate === range) {
-      return false
-    }
-
-    const candidateStart = Math.min(candidate.start.offset, candidate.end.offset)
-    const candidateEnd = Math.max(candidate.start.offset, candidate.end.offset)
-    return candidateStart === start && end < candidateEnd
-  })
-}
-
 export function shouldOpenDocumentSelectionLensOnEnter(state: EditorState): boolean {
   if (!state.selectedSourceRange || isCollapsedSourceRange(state.selectedSourceRange)) {
     return false
@@ -1978,10 +1930,6 @@ export function canResolveSelectedRenderedSelection(
 }
 
 export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
-
-export function hasTextRenderedPositions(positions: RenderedPosition[]): boolean {
-  return positions.some((position) => position.kind === 'text')
-}
 
 function canResolveRenderedMappingForPendingSourcePatch(
   pendingSourcePatch: PendingSourcePatch | null

@@ -74,6 +74,19 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('isRedoShortcut')
   })
 
+  test('exposes only Document and Split as user-facing mode toggle targets', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const productModeCycle = appSource.match(
+      /const nextProductMode: Record<Mode, Mode> = \{[\s\S]+?\n\}/
+    )?.[0] ?? ''
+
+    expect(productModeCycle).toContain("document: 'split'")
+    expect(productModeCycle).toContain("split: 'document'")
+    expect(productModeCycle).toContain("source: 'split'")
+    expect(productModeCycle).not.toContain("document: 'source'")
+    expect(appSource).not.toContain('nextMode[currentState.mode]')
+  })
+
   test('routes document expand and shrink selection through provider-backed selection ladder ranges', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -374,7 +387,7 @@ describe('Typst preview layout CSS', () => {
     expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
   })
 
-  test('falls back from provider element positions to structure selection boxes', () => {
+  test('does not convert missing text caret positions into structure fallback selections', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const mappingStart = appSource.indexOf(
       'const renderedMappingPromise = shouldResolveSelection'
@@ -389,11 +402,9 @@ describe('Typst preview layout CSS', () => {
 
     expect(mappingStart).toBeGreaterThan(0)
     expect(mappingSource).toContain('renderedPositionsForSourceOffset')
-    expect(mappingSource).toContain('hasTextRenderedPositions')
-    expect(mappingSource).toContain('pickDocumentStructureFallbackRange')
-    expect(mappingSource).toContain('selectionLadderForSourceRange')
-    expect(mappingSource).toContain('renderedSelectionBoxesForSourceRange')
-    expect(mappingSource).toContain("kind: 'structure-selection'")
+    expect(mappingSource).not.toContain('pickDocumentStructureFallbackRange')
+    expect(mappingSource).not.toContain('selectionLadderForSourceRange')
+    expect(mappingSource).not.toContain("kind: 'structure-selection'")
   })
 
   test('routes document pointer drags through provider-backed source ranges', () => {

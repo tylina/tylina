@@ -31,7 +31,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - 真实中文 IME 的候选窗位置取决于当前 focused native input control。input bridge 不能长期固定在左上角或隐藏成 1px 控件；它必须跟随 provider-backed caret/page coordinate。composition preedit 是 transient document input state，但 Tylina 的可见文档反馈应来自 rollback-only compile workspace: preedit 进入 document composition preview draft 并触发真实 Typst 渲染，最终 commit 用 compositionend/input fallback 的中文替换原始 source range；preedit 不进入 canonical source、workspace source revision、undo history 或 Source/Split 用户源码。
 - 本地 `local/editor` 里的 ProseMirror、Slate、wangEditor、Tiptap 等富文本实现都把 composition 当作独立输入状态处理: keydown 普通命令在 composing 时暂停，`insertCompositionText`/`deleteCompositionText` 不当最终内容抢写，compositionend 或后续 input 才提交最终文本。Tylina 可以参考这个事件边界，但不能引入 contentEditable DOM 作为 canonical model；我们的中间态必须落到 Typst draft compile，而不是 DOM 文本。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，并已有 `$` / `#` / `@` 的第一版自动 trigger lens；但这还不是完整 lens 机制，最终单行/多行 UI、completion、rendered preview 双向同步和 `<label>` chip/lens 仍未完成。
-- 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
+- collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。空标题、空列表、空行等无 glyph 编辑位仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置或把空白 range 伪装成 selection。
 
 ## 最高优先级原则
 
@@ -113,7 +113,7 @@ Document target 是点击、方向键移动或 provider hit-test 后得到的交
 
 `#` 只是进入 code mode 的前缀，不是 Document mode 里的可见结构对象。`#`、`#rect` 这类未闭合 code prefix range 不能成为 structure selection；如果 provider/selection ladder 返回这些短前缀，前端必须忽略它们或升级到包含 `#` 且覆盖完整 expression 的 source range，不能出现 source 只选中 `#`、视觉却像选中整个对象的状态。纯空白 source range 同理不是可导航的结构 selection；Split/Source 可以自由选择空格，但右侧 Document preview 只能尽力显示，不应把空白 range 提升成会卡住方向键的 Document target。
 
-长期上，空标题、空列表项、空段落、连续回车和其它没有真实 glyph 的可编辑位置要靠“有效字符占位符锚点”解决: 在 Typst source/draft 中插入能正常编译并产生真实 source span 的占位内容，用 provider 返回的真实 rendered position 放置 caret/selection；确认用户输入后再按规则替换或删除占位符。占位符不能是 SVG/DOM debug span，也不能是前端猜测坐标。旧的相邻行/空白 caret fallback 应逐步删除，不能继续扩大。
+长期上，空标题、空列表项、空段落、连续回车和其它没有真实 glyph 的可编辑位置要靠“有效字符占位符锚点”解决: 在 Typst source/draft 中插入能正常编译并产生真实 source span 的占位内容，用 provider 返回的真实 rendered position 放置 caret/selection；确认用户输入后再按规则替换或删除占位符。占位符不能是 SVG/DOM debug span，也不能是前端猜测坐标。旧的相邻行/空白 caret fallback 不应继续保留或扩大。
 
 删除键也必须遵守同一套 target 边界。例如 `A #rect() B` 中 caret 位于 `B` 前面时，Backspace 不能直接把 `#rect()` 从源码里删掉；第一次 Backspace 应把相邻的结构对象选中并显示 structure selection，让用户看到即将删除的是完整 `#rect()` active range。只有在已有 structure selection、并且 provider 能给出明确 source range、draft 编译和错误恢复路径时，下一次 Backspace/Delete 才能删除或退化该结构。包含内部文本的结构同理: `#rect[<caret>ABC]` 或 `#rect()[<caret>ABC]` 里 caret 位于内部文本开头时，Backspace 不能静默删除 `[`、`)`、`#` 之类结构 marker；第一步应提升为完整 `#rect[ABC]` / `#rect()[ABC]` structure selection，再次 Backspace/Delete 才删除或退化外层结构。删除前应先根据当前 target 决定是删除内部 text caret 左侧字符、选中外层结构，还是删除已经选中的外层结构。
 
@@ -833,7 +833,7 @@ collapsed Document selection has no rendered caret
 
 下面这些不能再被已完成项掩盖:
 
-- 空标题、空列表、空行 caret 仍需要 preview anchor 正式机制替换 heuristic fallback。
+- 空标题、空列表、空行 caret 仍需要 preview-only placeholder/anchor 正式机制；旧 collapsed-caret 自动结构 fallback 已删除，不能再用 heuristic fallback 掩盖这个缺口。
 - Enter 和连续 Enter 需要 document-level 可见编辑位，不能只检查 source 里有换行。
 - `=`、`-`、`+` 需要结构化输入规则和自动空格。
 - `$`、`#` 和 `@` 已有第一版自动 source lens trigger: 在 Document text caret 输入 `$` 会打开 lens-local draft `$$`，输入 `#` 会打开 lens-local draft `#`，输入 `@` 会打开 lens-local draft `@`；三者都不先污染 committed source。`#` / `@` 初始 draft 可能编译失败，这种错误必须局部显示在 lens 内，不能变成全局错误或提交到 source。但这还不是最终 lens UI，也还没有完成 rendered math/code/reference caret 双向同步、Escape/blur 全路径、中文/数学混排、block math、Tinymist reference/citation completion 或长 code/script。可附着 `<label>` 仍需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
