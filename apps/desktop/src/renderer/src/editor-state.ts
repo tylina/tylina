@@ -363,6 +363,35 @@ export function updateEditorSourceFile(
   }
 }
 
+export function switchEditorWorkspaceMainFile(
+  state: EditorState,
+  filePath: string
+): EditorState {
+  const file = state.workspace.files[filePath]
+  if (!file || !filePath.endsWith('.typ') || filePath === state.workspace.mainFilePath) {
+    return state
+  }
+
+  if (state.pendingSourcePatch) {
+    return state
+  }
+
+  const workspace: WorkspaceState = {
+    ...state.workspace,
+    mainFilePath: filePath
+  }
+
+  return {
+    ...applyEditorSourceResult(state, {
+      source: file.contents,
+      workspace,
+      history: state.history,
+      selectedSourceRange: null
+    }),
+    activeSourceFilePath: filePath
+  }
+}
+
 export function applyDocumentTextInput(state: EditorState, text: string): EditorState {
   if (!text) {
     return state

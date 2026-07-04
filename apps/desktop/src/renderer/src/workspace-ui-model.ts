@@ -3,6 +3,7 @@ import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelli
 export type WorkspaceSidebarKind = 'untitled' | 'project'
 
 export interface WorkspaceSidebarModel {
+  isCollapsed: boolean
   workspaces: WorkspaceSidebarWorkspace[]
 }
 
@@ -24,6 +25,7 @@ export interface WorkspaceSidebarFile {
   depth: number
   isMain: boolean
   isActive: boolean
+  canOpenAsMain: boolean
 }
 
 export interface WorkspaceSidebarResource {
@@ -36,15 +38,18 @@ export interface WorkspaceSidebarResource {
 export function createWorkspaceSidebarModel({
   workspaces,
   activeWorkspaceRootPath,
-  activeFilePath
+  activeFilePath,
+  isCollapsed = false
 }: {
   workspaces: WorkspaceState[]
   activeWorkspaceRootPath?: string
   activeFilePath?: string
+  isCollapsed?: boolean
 }): WorkspaceSidebarModel {
   const activeRootPath = activeWorkspaceRootPath ?? workspaces[0]?.rootPath
 
   return {
+    isCollapsed,
     workspaces: workspaces.map((workspace) =>
       createWorkspaceSidebarWorkspace({
         workspace,
@@ -123,7 +128,8 @@ function createWorkspaceSidebarFile({
     relativePath,
     depth: pathDepth(relativePath),
     isMain: path === workspace.mainFilePath,
-    isActive: path === activePath
+    isActive: path === activePath,
+    canOpenAsMain: path.endsWith('.typ')
   }
 }
 

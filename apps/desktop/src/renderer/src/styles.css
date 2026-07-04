@@ -33,10 +33,178 @@ textarea {
 
 .app {
   position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   width: 100%;
   height: 100%;
   overflow: hidden;
   background: #ffffff;
+}
+
+.editorShell {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.workspaceSidebar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  width: 232px;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid #e5e7eb;
+  color: #20242a;
+  background: #fbfbfc;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.workspaceSidebar[data-collapsed='true'] {
+  width: 42px;
+}
+
+.workspaceSidebarToggle {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  margin: 10px auto 8px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #4b5563;
+  background: transparent;
+}
+
+.workspaceSidebarToggle:hover {
+  border-color: #d8dee8;
+  background: #ffffff;
+}
+
+.workspaceSidebarToggleIcon {
+  width: 8px;
+  height: 8px;
+  border-top: 1.6px solid currentColor;
+  border-right: 1.6px solid currentColor;
+  transform: rotate(225deg);
+}
+
+.workspaceSidebarToggleIcon[data-direction='right'] {
+  transform: rotate(45deg);
+}
+
+.workspaceSidebarBody {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 14px;
+}
+
+.workspaceGroup {
+  padding: 7px 0 10px;
+}
+
+.workspaceGroup + .workspaceGroup {
+  border-top: 1px solid #eceff3;
+}
+
+.workspaceGroupHeader {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 8px;
+}
+
+.workspaceGroupLabel {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceGroupKind {
+  color: #6b7280;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.workspaceFileTree,
+.workspaceResourceTree {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceFileButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 27px;
+  padding: 4px 7px 4px calc(8px + var(--workspace-file-indent, 0px));
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #2d333b;
+  background: transparent;
+  text-align: left;
+}
+
+.workspaceFileButton[data-active='true'] {
+  background: #eef2f7;
+}
+
+.workspaceFileButton[data-main='true'] {
+  color: #111827;
+  font-weight: 600;
+}
+
+.workspaceFileButton[data-can-open-main='false'] {
+  color: #7c8594;
+}
+
+.workspaceFileButton:hover {
+  border-color: #dde3ec;
+  background: #ffffff;
+}
+
+.workspaceFileName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceFileMain {
+  color: #596579;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.workspaceResourceTree {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed #dde3ec;
+}
+
+.workspaceResourceItem {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 3px 7px;
+  color: #697386;
+  font-size: 11px;
 }
 
 .modeButton {

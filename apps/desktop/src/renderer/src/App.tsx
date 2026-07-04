@@ -76,6 +76,7 @@ import {
   shouldProbeDocumentDeleteStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
+  switchEditorWorkspaceMainFile,
   updateEditorSourceFile,
   type DocumentArrowDirection,
   type EditorState,
@@ -96,6 +97,8 @@ import {
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
+import { WorkspaceSidebar } from './workspace-sidebar-ui'
+import { createWorkspaceSidebarModel } from './workspace-ui-model'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',
@@ -136,6 +139,7 @@ export function App(): JSX.Element {
   editorStateRef.current = editorState
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
+  const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(false)
   const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
     SourceEditorDiagnosticMarker[]
   >([])
@@ -176,6 +180,13 @@ export function App(): JSX.Element {
     selectedSourceRange: editorState.selectedSourceRange
   })
   const sourcePaneState = createSourcePaneState(editorState)
+  const workspaceSidebarModel = createWorkspaceSidebarModel({
+    workspaces: [editorState.workspace],
+    activeWorkspaceRootPath: editorState.workspace.rootPath,
+    activeFilePath: sourcePaneState.filePath,
+    isCollapsed: isWorkspaceSidebarCollapsed
+  })
+  const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
@@ -465,76 +476,119 @@ export function App(): JSX.Element {
       data-provider-status={isProviderUnavailable ? 'unavailable' : 'available'}
       data-rendered-event={TYLINA_RENDERED_EVENT}
     >
-      <button
-        className="modeButton"
-        type="button"
-        title={`Current mode: ${editorState.mode}. Click to switch.`}
-        aria-label={`Switch editor mode. Current mode: ${editorState.mode}.`}
-        onClick={() =>
-          setEditorState((currentState) =>
-            setEditorMode(currentState, nextProductMode[currentState.mode])
-          )
+      <WorkspaceSidebar
+        model={workspaceSidebarModel}
+        onToggleCollapsed={() =>
+          setIsWorkspaceSidebarCollapsed((isCollapsed) => !isCollapsed)
         }
-      >
-        {modeIcon[editorState.mode]}
-      </button>
-
-      {shouldShowCompileNotice ? (
-        <div className="compileNotice" data-testid="compile-notice" role="status">
-          <strong>Compile failed</strong>
-          <span>{editorState.compileError}</span>
-        </div>
-      ) : null}
-
-      {isProviderUnavailable ? (
-        <div
-          className="providerNotice"
-          data-testid="provider-notice"
-          role="status"
-          aria-label="Typst engine unavailable. Real preview and source mapping are disabled."
-        >
-          <strong>Typst engine unavailable.</strong>
-          <span>Real preview and source mapping are disabled.</span>
-        </div>
-      ) : null}
-
-      {editorState.mode === 'source' ? (
-        <SourcePane
-          sourceDocument={sourcePaneState.document}
-          source={sourcePaneState.source}
-          sourceSelection={sourcePaneState.sourceSelection}
-          diagnosticMarkers={sourceEditorDiagnosticMarkers}
-          languageServiceSession={sourceEditorLanguageServiceSession}
-          isActive={true}
-          onActivate={handleActivateSourceSurface}
-          onChange={(source) =>
+        onSwitchMainFile={handleSwitchWorkspaceMainFile}
+      />
+      <div className="editorShell">
+        <button
+          className="modeButton"
+          type="button"
+          title={`Current mode: ${editorState.mode}. Click to switch.`}
+          aria-label={`Switch editor mode. Current mode: ${editorState.mode}.`}
+          onClick={() =>
             setEditorState((currentState) =>
-              updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
+              setEditorMode(currentState, nextProductMode[currentState.mode])
             )
           }
-          onSelectSourceRange={(selection) =>
-            handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
-          }
-        />
-      ) : editorState.mode === 'split' ? (
-        <div className="splitSurface">
-          <SourcePane
-            sourceDocument={sourcePaneState.document}
-            source={sourcePaneState.source}
-            sourceSelection={sourcePaneState.sourceSelection}
-            diagnosticMarkers={sourceEditorDiagnosticMarkers}
-            languageServiceSession={sourceEditorLanguageServiceSession}
-            isActive={editorState.activeEditingSurface === 'source'}
-            onActivate={handleActivateSourceSurface}
-            onChange={(source) =>
-              setEditorState((currentState) =>
-                updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
-              )
-            }
-            onSelectSourceRange={(selection) =>
-              handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
-            }
-          />
+        >
+          {modeIcon[editorState.mode]}
+        </button>
+
+        {shouldShowCompileNotice ? (
+          <div className="compileNotice" data-testid="compile-notice" role="status">
+            <strong>Compile failed</strong>
+            <span>{editorState.compileError}</span>
+          </div>
+        ) : null}
+
+        {isProviderUnavailable ? (
+          <div
+            className="providerNotice"
+            data-testid="provider-notice"
+            role="status"
+            aria-label="Typst engine unavailable. Real preview and source mapping are disabled."
+          >
+            <strong>Typst engine unavailable.</strong>
+            <span>Real preview and source mapping are disabled.</span>
+          </div>
+        ) : null}
+
+        {shouldShowSplitSurface ? (
+          <div className="splitSurface">
+            <SourcePane
+              sourceDocument={sourcePaneState.document}
+              source={sourcePaneState.source}
+              sourceSelection={sourcePaneState.sourceSelection}
+              diagnosticMarkers={sourceEditorDiagnosticMarkers}
+              languageServiceSession={sourceEditorLanguageServiceSession}
+              isActive={editorState.activeEditingSurface === 'source'}
+              onActivate={handleActivateSourceSurface}
+              onChange={(source) =>
+                setEditorState((currentState) =>
+                  updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
+                )
+              }
+              onSelectSourceRange={(selection) =>
+                handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
+              }
+            />
+            <PreviewPane
+              lines={editorState.preview.lines}
+              svgPages={editorState.preview.svgPages}
+              selectedRenderedPositions={editorState.selectedRenderedPositions}
+              selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
+              sourceLensDraft={sourceLensDraft}
+              documentFocusRequest={sourceLensFocusReturnRequest}
+              sourceLensError={sourceLensError}
+              canCommitSourceLensDraft={canCommitSourceLensDraft}
+              canOpenSourceLens={canOpenSourceLens}
+              previewKind={editorState.preview.kind}
+              compileStatus={editorState.compileStatus}
+              compileError={editorState.compileError}
+              onPagePoint={
+                documentIntelligence && editorState.preview.kind === 'typst'
+                  ? handlePreviewPagePoint
+                  : undefined
+              }
+              onPageDragStart={
+                documentIntelligence && editorState.preview.kind === 'typst'
+                  ? handlePreviewPageDragStart
+                  : undefined
+              }
+              onPageDragMove={
+                documentIntelligence && editorState.preview.kind === 'typst'
+                  ? handlePreviewPageDragMove
+                  : undefined
+              }
+              onPageDragEnd={
+                documentIntelligence && editorState.preview.kind === 'typst'
+                  ? handlePreviewPageDragEnd
+                  : undefined
+              }
+              onPageDoubleClick={
+                documentIntelligence && editorState.preview.kind === 'typst'
+                  ? handlePreviewPageDoubleClick
+                  : undefined
+              }
+              onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
+              onCopy={canCopyDocument ? handleDocumentCopy : undefined}
+              onCut={canCutDocument ? handleDocumentCut : undefined}
+              onPaste={canEditDocument ? handleDocumentPaste : undefined}
+              onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
+              onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
+              onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
+              onActivateDocumentSurface={handleActivateDocumentSurface}
+              onOpenSourceLens={handleOpenSourceLens}
+              onChangeSourceLensDraft={handleChangeSourceLensDraft}
+              onCommitSourceLens={handleCommitSourceLens}
+              onCancelSourceLens={handleCancelSourceLens}
+            />
+          </div>
+        ) : (
           <PreviewPane
             lines={editorState.preview.lines}
             svgPages={editorState.preview.svgPages}
@@ -586,60 +640,8 @@ export function App(): JSX.Element {
             onCommitSourceLens={handleCommitSourceLens}
             onCancelSourceLens={handleCancelSourceLens}
           />
-        </div>
-      ) : (
-        <PreviewPane
-          lines={editorState.preview.lines}
-          svgPages={editorState.preview.svgPages}
-          selectedRenderedPositions={editorState.selectedRenderedPositions}
-          selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
-          sourceLensDraft={sourceLensDraft}
-          documentFocusRequest={sourceLensFocusReturnRequest}
-          sourceLensError={sourceLensError}
-          canCommitSourceLensDraft={canCommitSourceLensDraft}
-          canOpenSourceLens={canOpenSourceLens}
-          previewKind={editorState.preview.kind}
-          compileStatus={editorState.compileStatus}
-          compileError={editorState.compileError}
-          onPagePoint={
-            documentIntelligence && editorState.preview.kind === 'typst'
-              ? handlePreviewPagePoint
-              : undefined
-          }
-          onPageDragStart={
-            documentIntelligence && editorState.preview.kind === 'typst'
-              ? handlePreviewPageDragStart
-              : undefined
-          }
-          onPageDragMove={
-            documentIntelligence && editorState.preview.kind === 'typst'
-              ? handlePreviewPageDragMove
-              : undefined
-          }
-          onPageDragEnd={
-            documentIntelligence && editorState.preview.kind === 'typst'
-              ? handlePreviewPageDragEnd
-              : undefined
-          }
-          onPageDoubleClick={
-            documentIntelligence && editorState.preview.kind === 'typst'
-              ? handlePreviewPageDoubleClick
-              : undefined
-          }
-          onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
-          onCopy={canCopyDocument ? handleDocumentCopy : undefined}
-          onCut={canCutDocument ? handleDocumentCut : undefined}
-          onPaste={canEditDocument ? handleDocumentPaste : undefined}
-          onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
-          onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
-          onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
-          onActivateDocumentSurface={handleActivateDocumentSurface}
-          onOpenSourceLens={handleOpenSourceLens}
-          onChangeSourceLensDraft={handleChangeSourceLensDraft}
-          onCommitSourceLens={handleCommitSourceLens}
-          onCancelSourceLens={handleCancelSourceLens}
-        />
-      )}
+        )}
+      </div>
     </main>
   )
 
@@ -808,6 +810,10 @@ export function App(): JSX.Element {
 
   function handleActivateSourceSurface(): void {
     setEditorState((currentState) => activateSourceEditingSurface(currentState))
+  }
+
+  function handleSwitchWorkspaceMainFile(filePath: string): void {
+    setEditorState((currentState) => switchEditorWorkspaceMainFile(currentState, filePath))
   }
 
   function handleExpandSelection(): void {

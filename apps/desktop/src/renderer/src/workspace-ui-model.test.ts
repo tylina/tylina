@@ -41,9 +41,11 @@ describe('workspace UI model', () => {
       createWorkspaceSidebarModel({
         workspaces: [untitled, project],
         activeWorkspaceRootPath: project.rootPath,
-        activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ'
+        activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+        isCollapsed: false
       })
     ).toEqual({
+      isCollapsed: false,
       workspaces: [
         {
           id: '/untitled',
@@ -59,7 +61,8 @@ describe('workspace UI model', () => {
               relativePath: 'main.typ',
               depth: 0,
               isMain: true,
-              isActive: true
+              isActive: true,
+              canOpenAsMain: true
             },
             {
               path: '/untitled/notes.typ',
@@ -67,7 +70,8 @@ describe('workspace UI model', () => {
               relativePath: 'notes.typ',
               depth: 0,
               isMain: false,
-              isActive: false
+              isActive: false,
+              canOpenAsMain: true
             }
           ],
           resources: [
@@ -93,7 +97,8 @@ describe('workspace UI model', () => {
               relativePath: 'chapters/intro.typ',
               depth: 1,
               isMain: false,
-              isActive: true
+              isActive: true,
+              canOpenAsMain: true
             },
             {
               path: '/Users/orangex4/workspace/paper/main.typ',
@@ -101,7 +106,8 @@ describe('workspace UI model', () => {
               relativePath: 'main.typ',
               depth: 0,
               isMain: true,
-              isActive: false
+              isActive: false,
+              canOpenAsMain: true
             }
           ],
           resources: [
@@ -138,5 +144,41 @@ describe('workspace UI model', () => {
     })
     expect(switched.sourceRevision).toBe(workspace.sourceRevision)
     expect(switched.renderGeneration).toBe(workspace.renderGeneration)
+  })
+
+  test('marks collapsed state and non-Typst files so the UI does not guess main-file actions', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '= Main\n',
+        '/untitled/notes.typ': '= Notes\n',
+        '/untitled/readme.md': '# Notes\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      isCollapsed: true
+    })
+
+    expect(model.isCollapsed).toBe(true)
+    expect(model.workspaces[0]?.files).toEqual([
+      expect.objectContaining({
+        path: '/untitled/main.typ',
+        canOpenAsMain: true,
+        isMain: true
+      }),
+      expect.objectContaining({
+        path: '/untitled/notes.typ',
+        canOpenAsMain: true,
+        isMain: false
+      }),
+      expect.objectContaining({
+        path: '/untitled/readme.md',
+        canOpenAsMain: false,
+        isMain: false
+      })
+    ])
   })
 })

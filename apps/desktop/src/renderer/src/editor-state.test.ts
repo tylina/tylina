@@ -68,6 +68,7 @@ import {
   shouldProbeDocumentDeleteStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
+  switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
 } from './editor-state'
@@ -2529,6 +2530,47 @@ describe('desktop editor state', () => {
       filePath: depFilePath,
       source: nextDepSource
     })
+  })
+
+  test('switches the workspace main Typst file without inventing source history', () => {
+    const mainSource = '= Main\n'
+    const chapterPath = '/untitled/chapter.typ'
+    const chapterSource = '= Chapter\n中文正文。\n'
+    const rendered = applySelectedRenderedPositions(
+      applySelectedSourceRange(
+        withWorkspaceFile(createInitialEditorState(mainSource), chapterPath, chapterSource),
+        createSourceRangeForOffsets(createInitialEditorState(mainSource), mainSource.indexOf('Main'))
+      ),
+      [{ pageIndex: 0, x: 20, y: 30, height: 12, kind: 'text' }]
+    )
+
+    const switched = switchEditorWorkspaceMainFile(rendered, chapterPath)
+
+    expect(switched.workspace.mainFilePath).toBe(chapterPath)
+    expect(switched.source).toBe(chapterSource)
+    expect(switched.workspace.files[chapterPath]?.contents).toBe(chapterSource)
+    expect(switched.activeSourceFilePath).toBe(chapterPath)
+    expect(switched.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(switched.history).toBe(rendered.history)
+    expect(switched.pendingSourcePatch).toBeNull()
+    expect(switched.selectedSourceRange).toBeNull()
+    expect(switched.selectedRenderedPositions).toEqual([])
+    expect(switched.selectedRenderedSelectionBoxes).toEqual([])
+    expect(createSourcePaneState(switched)).toMatchObject({
+      filePath: chapterPath,
+      source: chapterSource
+    })
+  })
+
+  test('does not switch the workspace main file to missing or non-Typst entries', () => {
+    const state = withWorkspaceFile(
+      createInitialEditorState('= Main\n'),
+      '/untitled/readme.md',
+      '# Not Typst\n'
+    )
+
+    expect(switchEditorWorkspaceMainFile(state, '/untitled/missing.typ')).toBe(state)
+    expect(switchEditorWorkspaceMainFile(state, '/untitled/readme.md')).toBe(state)
   })
 
   test('scrolls long bilingual source selections into the source pane viewport', () => {

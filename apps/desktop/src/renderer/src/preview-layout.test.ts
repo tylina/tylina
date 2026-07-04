@@ -12,6 +12,10 @@ const monacoSourceEditorUiPath = join(
   'monaco-source-editor-ui.tsx'
 )
 const sourceLensUiPath = join(dirname(fileURLToPath(import.meta.url)), 'source-lens-ui.tsx')
+const workspaceSidebarUiPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'workspace-sidebar-ui.tsx'
+)
 const desktopPackagePath = join(dirname(fileURLToPath(import.meta.url)), '../../../package.json')
 
 describe('Typst preview layout CSS', () => {
@@ -101,6 +105,40 @@ describe('Typst preview layout CSS', () => {
     expect(productModeCycle).toContain("source: 'split'")
     expect(productModeCycle).not.toContain("document: 'source'")
     expect(appSource).not.toContain('nextMode[currentState.mode]')
+    expect(appSource).not.toContain("editorState.mode === 'source' ?")
+    expect(appSource).toContain('shouldShowSplitSurface')
+    expect(appSource).toContain(
+      "const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'"
+    )
+  })
+
+  test('renders a collapsible Typora-like workspace sidebar from the workspace model', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const styles = readFileSync(stylesPath, 'utf8')
+    const workspaceSidebarUiSource = readFileSync(workspaceSidebarUiPath, 'utf8')
+
+    expect(appSource).toContain("from './workspace-sidebar-ui'")
+    expect(appSource).toContain("from './workspace-ui-model'")
+    expect(appSource).toContain('createWorkspaceSidebarModel')
+    expect(appSource).toContain('switchEditorWorkspaceMainFile')
+    expect(appSource).toContain('workspaceSidebarModel')
+    expect(appSource).toContain('<WorkspaceSidebar')
+    expect(appSource).toContain('onSwitchMainFile')
+    expect(workspaceSidebarUiSource).toContain('data-testid="workspace-sidebar"')
+    expect(workspaceSidebarUiSource).toContain('data-collapsed={model.isCollapsed ?')
+    expect(workspaceSidebarUiSource).toContain('workspaceSidebarToggleIcon')
+    expect(workspaceSidebarUiSource).toContain("data-direction={model.isCollapsed ? 'right' : 'left'}")
+    expect(workspaceSidebarUiSource).toContain('data-workspace-kind={workspace.kind}')
+    expect(workspaceSidebarUiSource).toContain('data-active={workspace.isActive ?')
+    expect(workspaceSidebarUiSource).toContain('data-main={file.isMain ?')
+    expect(workspaceSidebarUiSource).toContain('data-can-open-main={file.canOpenAsMain ?')
+    expect(workspaceSidebarUiSource).toContain('onDoubleClick')
+    expect(workspaceSidebarUiSource).toContain('file.canOpenAsMain')
+    expect(workspaceSidebarUiSource).toContain('onSwitchMainFile(file.path)')
+    expect(workspaceSidebarUiSource).not.toContain('setWorkspaceMainFile(')
+    expect(styles).toContain('.workspaceSidebar')
+    expect(styles).toContain('.workspaceSidebar[data-collapsed=\'true\']')
+    expect(styles).toContain('.editorShell')
   })
 
   test('routes document expand and shrink selection through provider-backed selection ladder ranges', () => {
