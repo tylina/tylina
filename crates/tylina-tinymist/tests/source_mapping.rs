@@ -988,6 +988,68 @@ fn compiles_cached_preview_package_touying_fixture_with_mixed_slide_content() {
 }
 
 #[test]
+fn compiles_cached_preview_package_cetz_plot_fixture_with_mixed_labels() {
+    let source = "#import \"@preview/cetz:0.4.2\": canvas\n#import \"@preview/cetz-plot:0.1.3\": plot\n#set page(width: 280pt, height: 200pt, margin: 14pt)\n#canvas({\n  plot.plot(\n    size: (4.5, 2.6),\n    x-min: 0,\n    x-max: 3,\n    y-min: 0,\n    y-max: 9,\n    x-tick-step: 1,\n    y-tick-step: 3,\n    x-label: [中文 X English axis],\n    y-label: [English Y 中文 axis],\n    legend: \"north-west\",\n    {\n      plot.add(\n        ((0, 0), (1, 1), (2, 4), (3, 9)),\n        style: (stroke: blue + 1pt),\n        mark: \"o\",\n        label: [中文 Plot English curve],\n      )\n    },\n  )\n})\n";
+    let label_start = source
+        .find("中文 Plot English curve")
+        .expect("fixture has mixed cetz-plot legend label");
+    let label_offset = source
+        .find("English curve")
+        .expect("fixture has English text after Chinese in cetz-plot label");
+    let label_end = label_start + "中文 Plot English curve".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached cetz-plot preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled cetz-plot package fixture should render SVG pages");
+
+    assert!(!pages.is_empty(), "cetz-plot fixture should render a page");
+
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, label_offset)
+        .expect("cetz-plot mixed legend label source offset should map to rendered positions");
+    assert!(
+        !positions.is_empty(),
+        "cetz-plot mixed legend label offset should map to rendered positions",
+    );
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, label_start, label_end)
+        .expect("cetz-plot mixed legend label source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.page_index == positions[0].page_index
+                && box_.width > 0.0
+                && box_.height > 0.0),
+        "cetz-plot mixed legend label range should produce visible selection boxes: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, label_offset)
+        .expect("cetz-plot mixed legend label source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("cetz-plot output hit should resolve to a source range")
+        .expect("cetz-plot output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        label_start <= resolved.start.offset
+            && resolved.start.offset <= label_end
+            && label_start <= resolved.end.offset
+            && resolved.end.offset <= label_end,
+        "cetz-plot output source range should stay inside the mixed legend label: {resolved:?}",
+    );
+}
+
+#[test]
 fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_workspace() {
     let temp_dir = TempTestDir::new("tylina-memory-workspace");
     let main_file = temp_dir.path().join("main.typ");

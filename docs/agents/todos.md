@@ -284,12 +284,12 @@
 - [x] 从 `local/github/compiled-typst/generated/theorems` 和缓存 `@preview/theorion:0.4.0` 参考并压缩出最小 theorem fixture: `#theorem(title: "中文 English theorem title")[中文 theorem body with English text.]`，覆盖 theorem body source offset、selection boxes 和 body -> theorem call/block selection ladder。
 - [x] 从 `local/github/compiled-typst/generated/touying` 和缓存 `@preview/touying:0.7.3` 参考并压缩出最小 Touying fixture: `simple-theme` heading-based slides，覆盖两张 slide 的中英混合正文 source offset -> 不同 pageIndex、selection boxes 和 provider reverse mapping。
 - [x] 从 `local/github/compiled-typst/generated/cetz` 参考并压缩出 CeTZ fixture: `@preview/cetz:0.4.2` 的 `canvas/content` 中英混合 label，覆盖 package 输出里的 source offset、click reverse 和 selection boxes。
-- [ ] 从 `local/github/compiled` 或 `local/github/compiled-typst/generated` 选择 `cetz-plot` fixture。
+- [x] 从 `local/github/compiled-typst/generated/cetz-plot` 和缓存 `@preview/cetz-plot:0.1.3` 参考并压缩出最小 cetz-plot fixture: `plot.plot` + `plot.add` legend 中英混合 label，覆盖 source offset、selection boxes 和 provider reverse mapping。
 - [x] 从 `local/github/compiled-typst/generated/fletcher` 参考并压缩出 Fletcher fixture: `@preview/fletcher:0.5.8` 的 `diagram/node/edge` 中英混合节点，覆盖 source offset、click reverse 和 selection boxes；selection boxes 需要在精确 glyph range 缺失时沿 selection ladder 回退到可渲染父范围。
-- [x] 记录已加入的 showybox、CeTZ、Fletcher、Theorion、Touying fixture 覆盖的真实 UX 场景；Lilaq/cetz-plot 仍待记录。
+- [x] 记录已加入的 showybox、CeTZ、cetz-plot、Fletcher、Theorion、Touying fixture 覆盖的真实 UX 场景；Lilaq 仍待记录。
 - [ ] 不整批复制大语料入库。
 - [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 或 source lens UX 完成。
-- [ ] 包输出继续覆盖 cetz-plot/Lilaq，并能打开合理 source lens 或 Source/Split；CeTZ/Fletcher/Theorion/Touying 已有后端/sidecar/client source mapping 小样例，但还没有真实 source lens UI。
+- [ ] 包输出继续覆盖 Lilaq，并能打开合理 source lens 或 Source/Split；CeTZ/cetz-plot/Fletcher/Theorion/Touying 已有后端/sidecar/client source mapping 小样例，但还没有真实 source lens UI。
 
 ## Phase 8: 第三方包通用体验
 
@@ -297,6 +297,7 @@
 - [x] CeTZ 小样例能编译。
 - [x] CeTZ 小样例能点击并显示范围。
 - [ ] CeTZ 小样例能打开 source lens 或 Source/Split。
+- [x] cetz-plot 小样例能编译、定位 legend label 并显示范围；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 plot 参数或 label。
 - [x] Fletcher 小样例能编译。
 - [x] Fletcher 小样例能点击并显示范围。
 - [ ] Fletcher 小样例能打开 source lens 或 Source/Split。
@@ -309,6 +310,7 @@
 - [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
 - [x] showybox 小样例能编译并显示合理 source range/selection boxes；当前只覆盖 `@preview/showybox:2.0.4` 的中英混合 body。
 - [x] CeTZ/Fletcher 中英混合小样例能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position 与 selection boxes；Fletcher 的 selection boxes 当前是合理父级 fallback，不代表完整 inline 编辑。
+- [x] cetz-plot 中英混合 legend label 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并从 rendered point 反查回 label source range；不代表 plot 参数专用 UI 或 source lens 编辑完成。
 - [x] Theorion 中英混合 theorem body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并通过 selection ladder 扩到 theorem call/block；不代表 source lens 编辑完成。
 - [x] Touying `simple-theme` 中英混合 slide body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并把不同 slide body 映射到递增 pageIndex；不代表 slide navigator 或 Source/Split UI 完成。
 - [ ] Lilaq 这类块结构能显示合理 source range 或 fallback。

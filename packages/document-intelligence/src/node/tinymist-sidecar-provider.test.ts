@@ -652,6 +652,74 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps cached cetz-plot legend labels with mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/cetz:0.4.2": canvas\n#import "@preview/cetz-plot:0.1.3": plot\n#set page(width: 280pt, height: 200pt, margin: 14pt)\n#canvas({\n  plot.plot(\n    size: (4.5, 2.6),\n    x-min: 0,\n    x-max: 3,\n    y-min: 0,\n    y-max: 9,\n    x-tick-step: 1,\n    y-tick-step: 3,\n    x-label: [中文 X English axis],\n    y-label: [English Y 中文 axis],\n    legend: "north-west",\n    {\n      plot.add(\n        ((0, 0), (1, 1), (2, 4), (3, 9)),\n        style: (stroke: blue + 1pt),\n        mark: "o",\n        label: [中文 Plot English curve],\n      )\n    },\n  )\n})\n'
+    const labelStart = source.indexOf('中文 Plot English curve')
+    const labelOffset = source.indexOf('English curve')
+    const labelEnd = labelStart + '中文 Plot English curve'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThan(0)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(
+        boxes.some(
+          (box) => box.pageIndex === positions[0].pageIndex && box.width > 0 && box.height > 0
+        )
+      ).toBe(true)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pageSize: { width: 280, height: 200 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.start.offset).toBeLessThanOrEqual(labelEnd)
+      expect(range.end.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.end.offset).toBeLessThanOrEqual(labelEnd)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'
