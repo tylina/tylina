@@ -241,6 +241,22 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain("? 'up'")
   })
 
+  test('routes Enter on structure selections to source lens instead of document newline insertion', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('shouldOpenDocumentSelectionLensOnEnter')
+    expect(appSource).toContain('handleOpenSourceLens()')
+
+    const enterBranch = appSource.indexOf("if (event.key === 'Enter')")
+    const enterBranchSource = appSource.slice(enterBranch, appSource.indexOf("if (isDocumentArrowKey(event.key))"))
+    const lensBranch = enterBranchSource.indexOf('shouldOpenDocumentSelectionLensOnEnter')
+    const newlineBranch = enterBranchSource.indexOf("applyDocumentTextInput(currentState, '\\n')")
+
+    expect(enterBranch).toBeGreaterThan(0)
+    expect(lensBranch).toBeGreaterThan(0)
+    expect(newlineBranch).toBeGreaterThan(lensBranch)
+  })
+
   test('routes primary left and right arrows through semantic document boundary movement', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -255,6 +271,28 @@ describe('Typst preview layout CSS', () => {
 
     expect(boundaryShortcut).toBeGreaterThan(0)
     expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
+  })
+
+  test('falls back from provider element positions to structure selection boxes', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const mappingStart = appSource.indexOf(
+      'const renderedMappingPromise = shouldResolveSelection'
+    )
+    const mappingSource = appSource.slice(
+      mappingStart,
+      appSource.indexOf(
+        'return () => {\n      cancelled = true',
+        mappingStart
+      )
+    )
+
+    expect(mappingStart).toBeGreaterThan(0)
+    expect(mappingSource).toContain('renderedPositionsForSourceOffset')
+    expect(mappingSource).toContain('hasTextRenderedPositions')
+    expect(mappingSource).toContain('pickDocumentStructureFallbackRange')
+    expect(mappingSource).toContain('selectionLadderForSourceRange')
+    expect(mappingSource).toContain('renderedSelectionBoxesForSourceRange')
+    expect(mappingSource).toContain("kind: 'structure-selection'")
   })
 
   test('routes document pointer drags through provider-backed source ranges', () => {

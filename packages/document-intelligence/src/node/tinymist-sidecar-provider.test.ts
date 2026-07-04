@@ -45,6 +45,7 @@ describe('Tinymist sidecar provider', () => {
       offset: firstRepeatOffset + 2
     })
     expect(positions.length).toBeGreaterThan(0)
+    expect(positions[0].kind).toBe('text')
     expect(positions[0].height).toBeGreaterThan(0)
 
     const hit = createRenderedHit({
@@ -942,6 +943,8 @@ describe('Tinymist sidecar provider', () => {
       })
       expect(rectStartPositions).toHaveLength(1)
       expect(rectEndPositions).toHaveLength(1)
+      expect(rectStartPositions[0].kind).toBe('element')
+      expect(rectEndPositions[0].kind).toBe('element')
 
       const range = await client.resolveSourceRangeForHit({
         workspace,

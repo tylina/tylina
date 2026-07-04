@@ -177,20 +177,34 @@ Lens 打开后:
 - 离开 lens 时触发 finish: 最新 draft 能编译通过就 commit，不能编译通过就 cancel。不能用旧的成功预览去提交当前 pending 或失败 draft。
 - 自动 trigger lens 打开时，触发字符不先写入 committed source，也不让 Document 进入坏编译状态。当前页面保持触发前的最后成功 preview，触发字符进入 lens-local draft。
 
-UX 约束:
+自动 trigger lens 的关键边界是“不要先污染 source 再靠编译失败回滚”。在普通 Document caret 下输入 `$`、`#`、`@` 或在可附着对象/selection 后输入 `<` 时，Tylina 应先根据 provider/source context 判断是否进入 math、code/script、reference/citation 或 label 入口；一旦确认需要 lens，就创建 lens-local draft，例如 `$<caret>$`、`#<caret>`、`@<caret>` 或 label chip/lens，而不是把半截 marker 写进主 Document source。主 Document 继续显示触发前最后一次成功渲染；只有 lens draft 编译成功并被确认后，才形成 committed source patch 和 history。Escape、取消按钮、失败后离开 lens 都必须恢复到触发前状态，不留下 `$`、`#`、`@` 或 `<` 的半截源码。
 
-- Inline 场景优先使用单行 lens。它应该贴近 caret 或 selection，通常在当前位置上方，必要时翻转到不遮挡文字的位置。
-- Inline math lens 的默认形态是一行 source 输入，例如当前公式是 `$x + y$` 时，lens 在公式上方显示这一行 source，并保持下面 rendered formula 可见。
-- Inline lens 可以在下方或旁边显示实时渲染结果，但不能把同一页 SVG 切开，也不能制造 document-flow 空洞。
-- Lens 不能遮挡当前 active edit range 的 rendered boxes。定位时优先找当前范围上方的最近可用空间；不够时再尝试下方、左右或视口内最近空位。
-- 多行 lens 根据内容自然增高，只显示实际需要的行数；达到最大行数后才出现内部滚动条。
-- 用户可以临时拖动 lens 位置以避开内容。拖动只影响当前 editing session，不写入 source，不进入 history，也不改变 provider anchor。
-- Lens chrome 必须克制: 不做大面板，不做常驻 inspector，不用重按钮堆叠压住正文。
-- Lens 旁边可以有两个极轻的浮动圆形 icon 按钮: check 表示确认，x 表示取消。它们是 Enter/Escape 的可发现补充，不是主要视觉中心。
-- Enter 或 check icon 表示确认；Escape 或 x icon 表示取消。
-- Focus 离开 lens、鼠标点击其它位置或用户明确把输入焦点移出 lens 时，执行 finish: 最新 draft 编译成功则确认，最新 draft 编译失败则取消；若编译仍在 pending，必须等待当前 draft 的结果或保持 pending，不能提交上一版成功结果。
-- Lens 内的 source caret/selection 和 rendered preview 的 caret/selection 必须尽量双向同步: lens caret 移动时预览中的位置可被定位；在 rendered preview 中点击或拖选时，也能回到 lens source offset 或 source range。同步必须来自 provider/draft mapping，不能从 SVG DOM 文本猜。
-- Inline lens、completion、hover 和局部 error 都应保持小而轻，不出现多余按钮、标题栏、常驻说明或像 IDE 面板一样的 chrome。
+### Lens UI 规格
+
+Lens UI 是写作体验的一部分，必须简洁、美观、克制。它不是 IDE 面板、属性检查器或大块 modal，也不应该靠标题栏、说明文字、重 toolbar 或一排文字按钮解释自己。用户应感觉它只是当前文档位置旁边临时出现的一个轻量输入槽。
+
+Inline lens 优先是一行。例如用户在 Document mode 中输入或编辑 `$x$`，lens 默认在当前公式、caret 或 selection 上方出现一行 `$x$` source 输入；如果上方没有足够空间，再翻转到下方、左右或视口内最近的不遮挡位置。Inline lens 不能切开同一页 SVG，不能制造 document-flow 空洞，也不能挡住正在编辑的 rendered formula/text/object。
+
+多行 lens 按内容自然增高。默认只显示实际需要的行数；超过最大行数后才出现内部滚动条。宽度也应随内容和上下文自适应，短内容保持短而轻；超过最大宽度或可用空间时才自动折行或使用内部滚动。最大行数、最大宽度和折行阈值需要后续用真实 Fletcher/CeTZ/math/code 样例截图确定，不能先写死成未经验证的协议。
+
+Lens 的确认/取消控件固定为两个很轻的浮动圆形 icon 按钮，通常悬浮在 lens 右侧: check 表示确认，x 表示取消。右侧空间不足时可以翻转到左侧或其它贴近位置，但仍应紧贴 lens，不成为独立工具栏。按钮本体只显示 icon；可有 tooltip 和 aria label，但不显示常驻文字说明。
+
+确认规则:
+
+- Enter 或 check icon 表示确认。
+- 只有最新 draft 已经真实编译成功时，确认才会提交 source patch 并写入 history。
+- 最新 draft 编译失败时，check 处于不可用状态或点击无效，Enter 不应提交；错误只在 lens 附近轻量显示。
+- 最新 draft 仍在 pending 时，不能用上一版成功 preview 提交；要么保持 pending，要么等当前 draft 结果再允许确认。
+
+取消和离开规则:
+
+- Escape 或 x icon 表示取消，恢复打开 lens 前的 source、preview、selection/caret 和 history 状态。
+- 光标移出 lens、鼠标点击其它位置、输入焦点离开 lens 或用户明确开始别的编辑时，执行 finish: 最新 draft 编译成功则确认，最新 draft 编译失败则像 Escape 一样取消。
+- finish 不能把用户困在失败 lens 里，也不能提交当前失败或 pending draft。
+
+Lens 打开时，lens 内的 source caret/selection 是唯一输入焦点；Document caret 隐藏或降级为当前 selection highlight，不能出现双光标。Lens 内 source caret/selection 和 rendered preview 的 caret/selection 必须尽量双向同步: lens caret 移动时预览中的位置可被定位；在 rendered preview 中点击或拖选时，也能回到 lens source offset 或 source range。同步必须来自 provider/draft mapping，不能从 SVG DOM 文本猜。
+
+用户可以临时拖动 lens 避开内容。拖动只影响当前 editing session，不写入 source，不进入 history，也不改变 provider anchor。拖动后仍要保持 source/rendered 双向同步。
 
 按钮入口的地位:
 
@@ -243,6 +257,14 @@ Enter 的含义由当前 Document target 决定:
 - text caret target: Enter 是换行、创建新段落、创建下一条列表项等普通文档输入动作，不能打开 lens。
 - structure selection target: Enter 是编辑当前 active edit range，在 Document-only 中打开 lens，在 Split/Source 中定位 source editor range。
 - fallback target: Enter 只在有明确 active edit range 和 editing surface 时可用；否则给轻 fallback，不写入猜测 source。
+
+方向键、Backspace 和 Delete 也必须由 Document target 决定，而不是简单移动或删除源码字符:
+
+- text caret target: 左右键按当前文本语义移动，Primary+Left/Right 按词或中英文/标点边界移动，Shift 版本扩选；上下键最终应按视觉行和 provider hit-test 移动，当前 source line/column 只能算过渡。Backspace/Delete 删除相邻可见文本或合并可编辑位。
+- text selection target: 方向键通常折叠到选区边界，Shift 方向键继续调整 anchor/focus；Backspace/Delete 删除当前 source-backed 文本 range，并在成功编译后显示新 caret。
+- structure selection target: 左右/上下键在结构对象和相邻文本 target 之间移动；Enter 打开 lens；Backspace/Delete 删除或退化当前结构对象，但必须先有明确 source-backed range、draft 和错误恢复，不允许只删一个看不见的 marker。
+- empty structure target: `= `、`- `、`+ `、空段落、空样式 run 等必须有 preview anchor 或等价 provider-backed 可见编辑位。Backspace/Delete 执行结构退化、合并或删除相邻可编辑位，不删除 anchor 本身，也不能让 caret 消失。
+- fallback target: 如果 provider 只能给粗 range，优先显示 selection 并允许 Enter/lens 或 Source/Split fallback；不能画假 caret，也不能用 Backspace/Delete 猜测删除范围。
 
 ## Document-level 输入规则
 

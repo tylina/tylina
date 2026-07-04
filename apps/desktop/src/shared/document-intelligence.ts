@@ -20,6 +20,7 @@ export interface RenderedPosition {
   x: number
   y: number
   height: number
+  kind: 'text' | 'element'
 }
 
 export interface RenderedSvgPage {

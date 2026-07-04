@@ -13,6 +13,7 @@ import type {
 export interface RenderedPosition extends PagePoint {
   pageIndex: number
   height: number
+  kind: 'text' | 'element'
 }
 
 export interface RenderedSelectionBox {

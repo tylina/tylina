@@ -1630,6 +1630,59 @@ export function applySelectedRenderedSelectionBoxes(
   }
 }
 
+export function pickDocumentStructureFallbackRange(
+  currentRange: SourceRange,
+  candidateRanges: SourceRange[]
+): SourceRange | null {
+  if (!isCollapsedSourceRange(currentRange)) {
+    return null
+  }
+
+  const currentOffset = currentRange.start.offset
+  const containingRanges = candidateRanges.filter((range) => {
+    if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
+      return false
+    }
+
+    const start = Math.min(range.start.offset, range.end.offset)
+    const end = Math.max(range.start.offset, range.end.offset)
+    return start <= currentOffset && currentOffset <= end
+  })
+
+  return (
+    containingRanges.find((range) => !isSameStartPrefixRange(range, containingRanges)) ?? null
+  )
+}
+
+function isSameStartPrefixRange(range: SourceRange, ranges: SourceRange[]): boolean {
+  const start = Math.min(range.start.offset, range.end.offset)
+  const end = Math.max(range.start.offset, range.end.offset)
+
+  return ranges.some((candidate) => {
+    if (candidate === range) {
+      return false
+    }
+
+    const candidateStart = Math.min(candidate.start.offset, candidate.end.offset)
+    const candidateEnd = Math.max(candidate.start.offset, candidate.end.offset)
+    return candidateStart === start && end < candidateEnd
+  })
+}
+
+export function shouldOpenDocumentSelectionLensOnEnter(state: EditorState): boolean {
+  if (!state.selectedSourceRange || isCollapsedSourceRange(state.selectedSourceRange)) {
+    return false
+  }
+
+  if (state.selectedRenderedSelectionBoxes.length === 0) {
+    return false
+  }
+
+  // Until DocumentTarget is a first-class state, drag/Shift text selections keep Enter as
+  // document text input. Coarse provider ranges and ladder/fallback ranges enter source lens.
+  return state.documentSelectionAnchorOffset === null && state.documentSelectionFocusOffset === null
+}
+
 export function canResolveSelectedRenderedCaret(
   state: EditorState
 ): state is EditorState & { selectedSourceRange: SourceRange } {
@@ -1661,6 +1714,10 @@ export function canResolveSelectedRenderedSelection(
 }
 
 export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
+
+export function hasTextRenderedPositions(positions: RenderedPosition[]): boolean {
+  return positions.some((position) => position.kind === 'text')
+}
 
 function canResolveRenderedMappingForPendingSourcePatch(
   pendingSourcePatch: PendingSourcePatch | null

@@ -5,7 +5,8 @@ use std::{
 };
 
 use tylina_tinymist::{
-    MemoryWorkspace, PageHit, PagePoint, TinymistSourceMapper, TinymistSourceSession,
+    MemoryWorkspace, PageHit, PagePoint, RenderedPositionKind, TinymistSourceMapper,
+    TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -63,6 +64,7 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
         !positions.is_empty(),
         "source offset should map to at least one rendered position",
     );
+    assert_eq!(positions[0].kind, RenderedPositionKind::Text);
 
     let resolved = snapshot
         .resolve_source_range_at_point(PageHit {
@@ -957,6 +959,8 @@ fn maps_non_text_source_range_endpoints_to_rendered_shape_edges() {
     assert_eq!(end_positions.len(), 1);
     assert_eq!(start_positions[0].page_index, 0);
     assert_eq!(end_positions[0].page_index, 0);
+    assert_eq!(start_positions[0].kind, RenderedPositionKind::Element);
+    assert_eq!(end_positions[0].kind, RenderedPositionKind::Element);
     assert!(
         start_positions[0].x < end_positions[0].x,
         "shape start/end offsets should map to distinct horizontal edges: start={:?}, end={:?}",
@@ -965,6 +969,30 @@ fn maps_non_text_source_range_endpoints_to_rendered_shape_edges() {
     );
     assert_caret_height_close_to(start_positions[0].height, 20.0);
     assert_caret_height_close_to(end_positions[0].height, 20.0);
+}
+
+#[test]
+fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
+    let source = "A\n#rect(width: 40pt, height: 20pt)\nB\n";
+    let rect_start = source.find("rect").expect("fixture has rect call");
+    let rect_end = source.find("\nB").expect("fixture has text after rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, rect_start, rect_start)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges.iter().any(|range| {
+            range.file_path == MAIN_FILE
+                && range.start.offset <= rect_start
+                && rect_end <= range.end.offset
+                && &source[range.start.offset..range.end.offset]
+                    == "rect(width: 40pt, height: 20pt)"
+        }),
+        "selection ladder should include the visible rect call range, not only the leading hash or whole document: {ranges:?}",
+    );
 }
 
 #[test]

@@ -51,6 +51,8 @@ import {
   createSourcePaneState,
   createSourcePaneSelectionScrollTop,
   createSourceRangeBetweenSourceRanges,
+  hasTextRenderedPositions,
+  pickDocumentStructureFallbackRange,
   createTestModeSnapshot,
   emitRenderedEvent,
   initialSource,
@@ -59,6 +61,7 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
+  shouldOpenDocumentSelectionLensOnEnter,
   updateEditorSource,
   updateEditorSourceFile
 } from './editor-state'
@@ -501,7 +504,7 @@ describe('desktop editor state', () => {
   test('clears stale rendered positions when a new source range is selected', () => {
     const state = applySelectedRenderedSelectionBoxes(
       applySelectedRenderedPositions(createInitialEditorState(), [
-        { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
+        { pageIndex: 0, x: 129.5, y: 96.25, height: 13, kind: 'text' }
       ]),
       [{ pageIndex: 0, x: 129.5, y: 96.25, width: 48, height: 13 }]
     )
@@ -521,14 +524,14 @@ describe('desktop editor state', () => {
   test('records provider rendered positions for the selected caret overlay', () => {
     const state = createInitialEditorState()
     const nextState = applySelectedRenderedPositions(state, [
-      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13, kind: 'text' }
     ])
 
     expect(nextState.selectedRenderedPositions).toEqual([
-      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13, kind: 'text' }
     ])
     expect(createTestModeSnapshot(nextState).selectedRenderedPositions).toEqual([
-      { pageIndex: 0, x: 129.5, y: 96.25, height: 13 }
+      { pageIndex: 0, x: 129.5, y: 96.25, height: 13, kind: 'text' }
     ])
   })
 
@@ -577,8 +580,8 @@ describe('desktop editor state', () => {
 
   test('creates a same-line rendered selection box from provider-backed start and end positions', () => {
     const boxes = createRenderedSelectionBoxes({
-      startPositions: [{ pageIndex: 0, x: 96, y: 120, height: 14 }],
-      endPositions: [{ pageIndex: 0, x: 156, y: 120, height: 14 }]
+      startPositions: [{ pageIndex: 0, x: 96, y: 120, height: 14, kind: 'text' }],
+      endPositions: [{ pageIndex: 0, x: 156, y: 120, height: 14, kind: 'text' }]
     })
 
     expect(boxes).toEqual([{ pageIndex: 0, x: 96, y: 120, width: 60, height: 14 }])
@@ -805,7 +808,7 @@ describe('desktop editor state', () => {
     const offset = source.indexOf(' world.')
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 82, y: 96, height: 12 }]
+      [{ pageIndex: 0, x: 82, y: 96, height: 12, kind: 'text' }]
     )
 
     const nextState = applyDocumentTextInput(selected, ' typed')
@@ -1131,7 +1134,7 @@ describe('desktop editor state', () => {
     const chineseEndOffset = source.indexOf(' English')
     const selectedEnglish = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, englishOffset)),
-      [{ pageIndex: 0, x: 118, y: 96, height: 16 }]
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
     )
 
     const movedRight = applyDocumentCaretMove(selectedEnglish, 'right')
@@ -1163,7 +1166,7 @@ describe('desktop editor state', () => {
     const betaColumnTwo = source.indexOf('Beta') + 'Be'.length
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, betaColumnTwo)),
-      [{ pageIndex: 0, x: 122, y: 120, height: 16 }]
+      [{ pageIndex: 0, x: 122, y: 120, height: 16, kind: 'text' }]
     )
 
     const movedUp = applyDocumentCaretMove(selected, 'up')
@@ -1221,7 +1224,7 @@ describe('desktop editor state', () => {
     const offset = source.indexOf('world')
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 100, y: 96, height: 16 }]
+      [{ pageIndex: 0, x: 100, y: 96, height: 16, kind: 'text' }]
     )
 
     const first = applyDocumentSelectionMove(selected, 'right')
@@ -1657,6 +1660,75 @@ describe('desktop editor state', () => {
     expect(draft.selectedRenderedSelectionBoxes).toEqual(selected.selectedRenderedSelectionBoxes)
     expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(nextSource)
+  })
+
+  test('opens a source lens on Enter only for structure-like document selections, not text carets or text drag selections', () => {
+    const source = 'Text before.\n#rect(width: 40pt, height: 20pt)\nText after.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text before.</text><rect width="20" height="20" /><text>Text after.</text></svg>'
+      }
+    ])
+    const textStart = source.indexOf('Text before')
+    const textEnd = textStart + 'Text before'.length
+    const rectStart = source.indexOf('rect')
+    const rectEnd = source.indexOf(')\n') + 1
+    const textCaret = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, textStart)),
+      [{ pageIndex: 0, x: 72, y: 90, height: 16, kind: 'text' }]
+    )
+    const textDragSelection = applySelectedRenderedSelectionBoxes(
+      applyDocumentDragSelection(rendered, {
+        selectedSourceRange: createSourceRangeForOffsets(rendered, textStart, textEnd),
+        anchorRange: createSourceRangeForOffsets(rendered, textStart),
+        focusRange: createSourceRangeForOffsets(rendered, textEnd)
+      }),
+      [{ pageIndex: 0, x: 72, y: 90, width: 90, height: 16 }]
+    )
+    const structureSelection = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, rectStart, rectEnd)),
+      [{ pageIndex: 0, x: 72, y: 120, width: 40, height: 20 }]
+    )
+
+    expect(shouldOpenDocumentSelectionLensOnEnter(textCaret)).toBe(false)
+    expect(shouldOpenDocumentSelectionLensOnEnter(textDragSelection)).toBe(false)
+    expect(shouldOpenDocumentSelectionLensOnEnter(structureSelection)).toBe(true)
+  })
+
+  test('picks a provider-backed structure fallback when a collapsed document caret has no rendered text position', () => {
+    const source = 'Shape before.\n#rect(width: 40pt, height: 20pt)\nShape after.\n'
+    const state = createInitialEditorState(source)
+    const rectStart = source.indexOf('rect')
+    const rectNameEnd = rectStart + 'rect'.length
+    const rectEnd = source.indexOf(')\n') + 1
+    const caretInsideRect = createSourceRangeForOffsets(state, rectStart + 'rect'.length)
+    const rectNameRange = createSourceRangeForOffsets(state, rectStart, rectNameEnd)
+    const rectRange = createSourceRangeForOffsets(state, rectStart, rectEnd)
+    const wholeLineRange = createSourceRangeForOffsets(
+      state,
+      source.indexOf('#rect'),
+      rectEnd
+    )
+
+    expect(
+      pickDocumentStructureFallbackRange(caretInsideRect, [
+        caretInsideRect,
+        rectNameRange,
+        rectRange,
+        wholeLineRange
+      ])
+    ).toEqual(rectRange)
+  })
+
+  test('treats provider element positions as non-text document caret targets', () => {
+    expect(
+      hasTextRenderedPositions([{ pageIndex: 0, x: 72, y: 120, height: 20, kind: 'element' }])
+    ).toBe(false)
+    expect(
+      hasTextRenderedPositions([{ pageIndex: 0, x: 72, y: 90, height: 16, kind: 'text' }])
+    ).toBe(true)
   })
 
   test('source lens preview draft can edit an imported workspace file without rewriting the main source', () => {
@@ -2484,7 +2556,7 @@ Second Touying English slide body.
     const offset = source.indexOf('world')
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 80, y: 96, height: 12 }]
+      [{ pageIndex: 0, x: 80, y: 96, height: 12, kind: 'text' }]
     )
     const edited = commitRenderedDraft(applyDocumentTextInput(selected, 'typed '))
 
@@ -2719,7 +2791,7 @@ Second Touying English slide body.
     const offset = source.indexOf('光标')
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 90, y: 96, height: 14 }]
+      [{ pageIndex: 0, x: 90, y: 96, height: 14, kind: 'text' }]
     )
 
     const preedit = applyDocumentCompositionPreview(selected, 'ni')
@@ -2830,7 +2902,7 @@ Second Touying English slide body.
     const offset = source.indexOf('光标')
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 90, y: 96, height: 14 }]
+      [{ pageIndex: 0, x: 90, y: 96, height: 14, kind: 'text' }]
     )
     const preedit = applyRenderedSvgPages(
       applyDocumentCompositionPreview(selected, 'ni'),
@@ -2978,7 +3050,7 @@ Second Touying English slide body.
   test('maps a provider caret baseline and font height to overlay box percentages', () => {
     expect(
       createPageOverlayCaretBox({
-        position: { pageIndex: 0, x: 129.5, y: 96.25, height: 13 },
+        position: { pageIndex: 0, x: 129.5, y: 96.25, height: 13, kind: 'text' },
         pageSize: { width: 595, height: 842 }
       })
     ).toEqual({

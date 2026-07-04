@@ -91,6 +91,13 @@ pub struct PageHit {
     pub y: f64,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RenderedPositionKind {
+    Text,
+    Element,
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PagePoint {
@@ -98,6 +105,7 @@ pub struct PagePoint {
     pub x: f64,
     pub y: f64,
     pub height: f64,
+    pub kind: RenderedPositionKind,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -438,6 +446,7 @@ impl CompiledMappingSnapshot {
                     x,
                     y,
                     height,
+                    kind: RenderedPositionKind::Text,
                 });
             }
         }
@@ -737,6 +746,7 @@ fn rendered_caret_positions_for_source_offset(
                 x: point.x.to_pt(),
                 y: point.y.to_pt(),
                 height: height.to_pt(),
+                kind: RenderedPositionKind::Text,
             });
         }
 
@@ -754,6 +764,7 @@ fn rendered_caret_positions_for_source_offset(
             x: closest_point.x.to_pt(),
             y: closest_point.y.to_pt(),
             height: closest_height.to_pt(),
+            kind: RenderedPositionKind::Text,
         });
     }
 
@@ -895,6 +906,7 @@ fn rendered_empty_markup_marker_positions(
         x: reference_position.x,
         y,
         height: reference_position.height,
+        kind: RenderedPositionKind::Text,
     }]
 }
 
@@ -966,6 +978,7 @@ fn rendered_empty_line_positions_for_source_offset(
         x: reference_position.x,
         y,
         height: reference_position.height,
+        kind: RenderedPositionKind::Text,
     }]
 }
 
@@ -983,6 +996,7 @@ fn rendered_line_start_position(
             x: box_.x,
             y: box_.y,
             height: box_.height,
+            kind: RenderedPositionKind::Text,
         })
 }
 
@@ -1059,6 +1073,7 @@ fn rendered_element_positions_for_source_offset(
                 x,
                 y,
                 height,
+                kind: RenderedPositionKind::Element,
             });
         }
     }
@@ -1104,6 +1119,7 @@ fn rendered_figure_edge_positions_for_source_offset(
                 },
                 y: bounds.max_y,
                 height: bounds.height(),
+                kind: RenderedPositionKind::Element,
             });
         }
     }
@@ -1266,9 +1282,7 @@ fn selection_ladder_ranges_for_source_range(
     let selection = normalize_source_range(start_offset, end_offset, source_len);
     let root = LinkedNode::new(source.root());
     let probe_offset = selection_probe_offset(source.text(), &selection);
-    let Some(node) = root
-        .leaf_at(probe_offset, Side::Before)
-        .or_else(|| root.leaf_at(probe_offset, Side::After))
+    let Some(node) = selection_ladder_leaf_at(&root, probe_offset, selection.start == selection.end)
     else {
         return Vec::new();
     };
@@ -1291,6 +1305,21 @@ fn selection_ladder_ranges_for_source_range(
     });
     ranges.dedup_by(|left, right| left.start == right.start && left.end == right.end);
     ranges
+}
+
+fn selection_ladder_leaf_at<'a>(
+    root: &'a LinkedNode<'a>,
+    probe_offset: usize,
+    is_collapsed: bool,
+) -> Option<LinkedNode<'a>> {
+    if is_collapsed {
+        return root
+            .leaf_at(probe_offset, Side::After)
+            .or_else(|| root.leaf_at(probe_offset, Side::Before));
+    }
+
+    root.leaf_at(probe_offset, Side::Before)
+        .or_else(|| root.leaf_at(probe_offset, Side::After))
 }
 
 fn normalize_source_range(

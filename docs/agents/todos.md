@@ -15,7 +15,7 @@
 - [ ] 行为功能先写失败测试，再实现。
 - [ ] 旧代码或旧测试如果只是在保护旧设计、scaffold 行为、heuristic fallback 或已经被 docs/agents 否定的体验，应直接删除或改成最新设计的验收；不要为了兼容旧测试而绕开正确路线。
 - [ ] 旧实现如果只是在掩盖真实输入、映射、selection 或渲染问题，应删掉或重构；不能用阻止默认事件、特殊键绕行、假 provider、静态断言等取巧修复替代根因分析。
-- [ ] Tylina 代码组织必须保持清楚边界: provider/source mapping、editor state、Document target/active edit range/editing surface、renderer UI、sidecar/IPC、source editor/LSP bridge 各自有明确职责；如果 App 或测试为了兼容旧 scaffold 变得不可维护，优先重构到这些边界，而不是继续堆条件。
+- [ ] Tylina 代码组织必须保持清楚边界: provider/source mapping、editor state、Document target/active edit range/editing surface、renderer UI、sidecar/IPC、source editor/LSP bridge 各自有明确职责；如果 App、editor-state 或测试文件继续膨胀到上千行、为了兼容旧 scaffold 堆条件，优先按边界拆模块和测试文件，而不是继续在大文件里追加逻辑。
 - [ ] 涉及 UX 的功能必须真实渲染查看，不能只跑单元测试。
 - [ ] Phase 是能力轨道，不是瀑布，也不是强行并行；按自然依赖顺序推进。
 - [ ] 对强相关能力，可以用后续用户功能的最小纵向切片反向暴露前置问题。
@@ -67,7 +67,7 @@
 - [x] 合并连续普通 Document 文本输入事务: 多个单 code point 普通字符会进入同一个 source patch history group，一次 undo/redo 可以恢复或重做整段连续输入；Enter、paste、删除和移动光标后的输入不会并入这组连续输入。
 - [x] 接入第一版 Document IME composition commit: composition 期间 keydown 不写入普通字符，`compositionend.data` 会作为一次 source patch 写回 main source，并在真实重编译后 remap caret。
 - [x] 接入第一版 Document draft/committed source 分层: Document 输入先进入 draft，真实 Typst 编译成功后才 promote 到主 workspace/history；编译失败保留上一版成功 preview、source revision 和 history。
-- [x] 用真实 Electron/CDP 验证中英文混合 draft: `$` 编译失败不会推进 source revision，旧 preview 仍可 click-to-source；中文+英文 composition commit 编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。
+- [x] 用真实 Electron/CDP 验证中英文混合 draft: `$` 编译失败不会推进 source revision，旧 preview 仍可 click-to-source；中文+英文 composition commit 编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-draft-failed-retains-committed.png`、`/tmp/tylina-document-draft-success-promotes-mixed-zh-en.png`。这只是 draft/committed source 分层证据；最终 `$` / `#` / `@` / `<label>` 不应通过“先写坏 source 再失败回滚”完成，而应走自动 trigger lens-local draft。
 - [x] 接入第一版非折叠 source range overlay: Source/Split 中的源码选区会写回 selected source range，并用 Tinymist source offset -> rendered positions 生成 Document preview 选择框；普通 Document 点击 collapsed range 仍显示 caret，不会留下假 selection。截图: `/tmp/tylina-source-selection-overlay-math.png`、`/tmp/tylina-document-click-caret-after-selection.png`。
 - [x] 接入第一版 Document selected source copy/cut: copy 只从当前 main-file selected source range 写入 `text/plain`，不读 SVG/DOM 文本；cut 通过 pending draft 删除 range，真实编译成功后 promote 并 remap caret。截图: `/tmp/tylina-document-copy-selection.png`、`/tmp/tylina-document-cut-selection.png`。
 - [x] 修正真实 shape click 的粗 range 映射: 点击 `#rect(...)` 渲染出的矩形会返回 `rect(width: 40pt, height: 20pt)` 的非折叠 source range，并用 shape bbox 的左右边界生成 Document selection overlay；不是把非文本元素坍缩成空 caret。截图: `/tmp/tylina-shape-click-source-range.png`。
@@ -104,6 +104,10 @@
 - [x] 做一次真实窗口或 CDP 截图检查，确认中文 composition commit 后 source 变成 `中文输入光标继续。`，composing keydown 不误写入，真实重编译后 caret remap 到页面。截图: `/tmp/tylina-document-ime-composition-cjk.png`。
 - [x] 接入第一版 Document input bridge: Document mode 有真实 focusable textarea 承接键盘、剪贴板和 IME composition；普通页面点击会把焦点留给 input bridge 并避免浏览器默认焦点抢走，source lens/按钮/textarea 等真实控件不受这条逻辑影响。真实 Electron/CDP 已验证中文段落点击后 input bridge 保持 focused，composition commit 写入 `输入法`，真实重编译成功后 caret 节点仍存在。截图: `/tmp/tylina-document-ime-bridge-cjk.png`、`/tmp/tylina-document-ime-bridge-cjk-source.png`。
 - [x] 接入第一版 IME preedit draft 编译路径: composing input 不走 keydown 普通字符提交，而是把 `ni` 这类 preedit 写进 rollback-only document composition preview draft，触发真实 Typst 编译/渲染；committed workspace/source revision/history 不前进，compositionend 最终中文替换原始 range 并丢弃 preedit。截图: `/tmp/tylina-document-ime-preedit-rendered.png`、`/tmp/tylina-document-ime-commit-replaces-preedit.png`。
+- [x] 接入 provider position kind: Rust/TS sidecar 的 `renderedPositionsForSourceOffset` 会区分 `text` caret position 和 `element` edge position；renderer 只把 `text` 画成 Document caret，`element` 会走 selection ladder + rendered selection boxes。真实 Electron/CDP 已验证 collapsed source offset 进入 `#rect(...)` 后，Document mode 显示完整 `rect(width: 40pt, height: 20pt)` 的结构 selection，不显示假 caret。截图: `/tmp/tylina-document-rect-structure-selection.png`。
+- [x] 修正 selection ladder 的 code expression caret probe: collapsed caret 在 `#|rect(...)` 这类 code expression 内时，provider 优先从光标后的 leaf 建立 parent chain，能返回 `rect(width: 40pt, height: 20pt)` 调用范围；前端 structure fallback 会跳过同起点的短前缀候选，避免只选中 `rect` 函数名。
+- [ ] 实现 `$` / `#` / `@` / 可附着 `<label>` 的自动 trigger lens: 输入这些 marker 时，不先写入主 Document source，也不让主 Document 进入坏编译状态；创建 lens-local draft，主页面保持上一版成功 preview，确认成功才提交 source patch，Escape/取消/失败离开都不污染 source。
+- [ ] 重做 Document 方向键、Enter、Backspace/Delete 的 target-aware 行为验收: 普通文本是 caret 和文本编辑；非文本可见对象是 structure selection；Enter 在文本 caret 是换行/续写、在结构 selection 是打开 lens；Backspace/Delete 在文本、文本 selection、结构 selection、空结构上分别执行可见且可编译的删除、合并、退化或 lens/Source fallback，不能删除看不见的 anchor，不能让 caret 消失，也不能只按源码 offset 猜。
 
 ## 推荐 goal 描述
 
@@ -271,6 +275,7 @@
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳；当前只完成 Source/Split 打开时 selected source range 可见，不代表完整双向滚动同步。
 - [x] Document mode 第一版 Shift+Left/Right 扩选/缩选: 只覆盖已有 caret 的左右 source offset 选区，使用 provider-backed selection boxes 和 Source/Split 同步 range。
 - [x] Document mode 第一版 Shift+Up/Down 扩选/缩选: 只覆盖已有 caret/selection 的 source line/column 移动，使用 provider-backed selection boxes 和 Source/Split 同步 range；还不是最终视觉行选择。
+- [x] 第一版 provider element fallback: 当前过渡期方向键仍可能先产生 collapsed source offset；如果 provider 明确返回 `element` position 而不是 `text` caret position，renderer 会请求 provider-backed selection ladder，并把合适的可见非折叠父范围渲染成 structure selection boxes。这样移动进 `#rect(...)` 这类无文本可见对象时不会继续显示假 caret 或直接消失。它只是兜底，不代表最终 DocumentTarget 视觉导航完成。
 - [ ] Document mode `Cmd+Left/Right` / `Ctrl+Left/Right` 需要按语义边界移动 caret，`Shift+Cmd+Left/Right` / `Shift+Ctrl+Left/Right` 需要按同一边界扩选；中文、英文、数字、Typst identifier、中文标点和全角/半角 punctuation 都要用真实 source context/分词策略验证，不能只用 ASCII 正则。
 - [x] Document mode 第一版 `Cmd+Left/Right` / `Ctrl+Left/Right` source-local 边界移动和 `Shift+Cmd/Ctrl+Left/Right` 边界扩选: 覆盖英文、连续 CJK、数字/identifier-like token、`test_name`、`foo-bar`、中文标点和空白跳过；真实 Electron/CDP 已验证 `English` 起点 `Cmd+Right` 到词尾，随后 `Shift+Cmd+Right` 扩选到 `Typst` 词尾。截图: `/tmp/tylina-document-primary-word-boundary.png`。这仍不是完整 Tinymist/Typst source context 或中文词典分词。
 - [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
@@ -322,13 +327,17 @@
 - [ ] 对象或 selection 后输入 `<` 时打开 label chip/lens；普通文本里的裸 `<` 不触发 lens，仍按普通字符输入。
 - [ ] `$` / `#` / `@` 自动 trigger lens 打开时保持触发前最后一次成功 preview；触发字符进入 lens-local draft，不让主 Document preview 进入坏编译状态。Label chip/lens 的 `<...>` draft 同理。
 - [ ] 数学对象 range 覆盖 trailing label: `$ x + y $ <math>` 这类公式在 Document selection、Source/Split 高亮、copy/delete 和结构 lens 中作为公式加 label 的整体 source-backed object 处理，而不是只截取 `$ x + y $`。
-- [ ] Inline math lens 可输入数学内容并实时渲染附近 preview；默认显示一行 `$...$` source，位于公式上方或最近不遮挡位置；Enter 或 check icon 确认，Escape 或 x icon 取消，失败时保留上一版成功 preview 并只显示局部错误。
+- [ ] Inline math lens 可输入数学内容并实时渲染附近 preview；默认显示一行 `$...$` source，位于公式或 caret 上方，空间不足时翻转到最近不遮挡位置；不能切开 SVG 页面或遮挡当前公式/文字。
 - [ ] Code/script trigger lens 从一行轻量 source 输入开始；输入扩展为多行 `set`、`show`、`let`、`import` 或函数调用时，再自然扩展为多行 lens。
-- [ ] Lens 旁只显示两个克制的小圆形浮动 icon: check 确认、x 取消；不出现重 toolbar、文字按钮或多余说明。
-- [ ] Focus 离开 lens、鼠标点击其它位置或输入焦点移出 lens 时执行 finish: 最新 draft 编译成功就确认，最新 draft 编译失败就取消。
+- [ ] Lens UI 必须简洁、美观、克制: 不做 IDE 面板、属性检查器、大 modal、常驻标题栏、说明文字、重 toolbar 或文字按钮堆叠。
+- [ ] Lens 旁只显示两个克制的小圆形浮动 icon: check 确认、x 取消；通常悬浮在 lens 右侧，空间不足可翻转，但必须贴近 lens 且不成为独立工具栏。
+- [ ] Enter 或 check icon 确认；只有最新 draft 真实编译成功时才能提交 source patch。编译失败时 check 不可用或点击无效，Enter 不提交，只显示 lens-local error。
+- [ ] Escape 或 x icon 取消，恢复打开 lens 前的 source、preview、selection/caret 和 history。
+- [ ] Focus 离开 lens、鼠标点击其它位置或输入焦点移出 lens 时执行 finish: 最新 draft 编译成功就确认，最新 draft 编译失败就像 Escape 一样取消，允许用户离开失败 lens。
 - [ ] Lens finish 不能用旧成功 preview 提交当前 pending 或失败 draft；pending 时必须等待当前 draft 结果或保持 pending。
 - [ ] Inline math lens 的 source caret/selection 与 rendered preview caret/selection 通过 provider/draft mapping 双向同步；点击或拖选 rendered math preview 能回到 lens 内 source offset/range。
 - [ ] Lens 定位必须避开当前 active edit range；不能遮挡正在编辑的文字、公式、图形或块。
+- [ ] Lens 宽度按内容和上下文自适应；短内容保持短而轻，超过最大宽度或可用空间时才折行或内部滚动。
 - [ ] 多行 lens 按内容行数自适应高度，超过最大行数后才显示内部滚动条。
 - [ ] Lens 可以被用户临时拖动避开内容；拖动只影响当前 editing session，不进入 source/history。
 - [ ] 小范围 source lens 可编辑数字、颜色、短字符串、inline math、函数参数；其中 inline math 优先走自动 lens，而不是只靠选区按钮。

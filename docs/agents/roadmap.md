@@ -48,6 +48,7 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 - 优化一次性进程启动、改成直接运行二进制、缓存单个函数结果，都不能冒充增量编译。正确方向必须接近 Tinymist 的 memory files、compile server、compile view 和当前成功 artifact 复用。
 - 对旧 `typst.ts/projects/tylina` 已经验证过的 UX 细节，例如 SVG 贴边显示、页间 `#fafafa` 分隔、错误时保留成功预览，要先复核旧实现再改，不要重新发明一个相反的界面。
 - 对旧代码和旧测试也按同一原则处理: 如果它们保护的是旧设计、scaffold 行为、heuristic fallback 或已被当前文档否定的体验，就删掉或改成新验收；不要为了让旧测试继续通过而保留错误产品方向。
+- 对代码组织也按同一原则处理: App、editor-state、provider adapter、source lens、Document target、keyboard/navigation 和测试不应长期堆在超过上千行的单文件里。后续实现 lens、target-aware 方向键、Backspace/Delete、IME 和 LSP surface 时，优先拆成有清楚职责的模块和测试文件；不要为了快一点继续把状态机、UI、provider 调用和测试 fixture 混在一起。
 - 如果一个方案只是“更容易实现”或“更容易测试”，但会把最终 Typora-like Typst 编辑器带向错误架构，就必须停下来重查 docs 和参考仓库。
 
 ## 产品边界
@@ -761,7 +762,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - 普通文本 collapsed caret 下 Enter 是换行、新段落或列表续写，不打开 lens。
 - 空标题使用标题大小 caret，空列表/枚举使用列表正文列 caret，空术语项/连续空段落也都有可见编辑位；这些位置必须通过真实 preview anchor/span fixture 验证，不靠相邻内容长期猜坐标。
 - Backspace/Delete 在空结构上执行可见结构退化或合并，不删除看不见的 anchor 字符，也不让 caret 消失。
-- 标题、列表有最小可用路径；Document mode 输入 `$` 能自动进入 `$<caret>$` inline math lens，输入 `#` 能自动进入 `#<caret>` code/script lens，输入 `@` 能自动进入 `@<caret>` reference/citation lens，三者都不污染 committed source，也不让主 Document preview 进入坏编译状态；对象或 selection 后的 `<label>` 有轻量 chip/lens，普通 `<` 不误触发。
+- 标题、列表有最小可用路径；Document mode 输入 `$` 能自动进入 `$<caret>$` inline math lens，输入 `#` 能自动进入 `#<caret>` code/script lens，输入 `@` 能自动进入 `@<caret>` reference/citation lens，三者都不污染 committed source，也不让主 Document preview 进入坏编译状态；这不是“先把 marker 写进 Document source、等编译失败再回滚”，而是 lens-local draft。对象或 selection 后的 `<label>` 有轻量 chip/lens，普通 `<` 不误触发。
 - Inline raw 能像加粗/斜体一样直接编辑；普通 fenced code block 能在 Document 原位编辑代码正文，语言 tag 通过轻量浮动编辑框修改。
 - 中文输入法和组合输入不会丢字、乱提交或跳光标。
 - 编译失败时保留上一版成功预览，并显示局部错误。
@@ -796,8 +797,9 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - 点击或方向键移动到普通文本显示 caret；移动到结构对象显示 selection，不显示假 caret。
 - 结构 selection 状态下 Enter 在 Document-only 中打开 lens；普通文本 caret 下 Enter 仍是换行/新段落/列表续写。
 - source lens 打开时保留当前渲染选区高亮。
-- Inline math lens 是一行克制输入槽，默认不遮挡公式；source caret/selection 与 rendered formula caret/selection 双向同步。
-- Fletcher/CeTZ 等多行 lens 根据内容自适应高度，超过最大行数才滚动，且可以临时拖动避开内容。
+- Inline math lens 是一行克制输入槽，例如 `$x$` 默认在公式或 caret 上方显示一行 `$x$` source；空间不足时翻转到最近不遮挡位置，不能切开 SVG 页面或遮挡当前公式。
+- Fletcher/CeTZ 等多行 lens 根据内容自适应高度，超过最大行数才滚动；宽度随内容和可用空间自适应，超过最大宽度才折行或内部滚动，且可以临时拖动避开内容。
+- Lens 旁只有两个轻量圆形 icon 按钮: check 确认、x 取消；Enter/check 只在最新 draft 编译成功时提交，Escape/x 取消，focus 离开时成功则确认、失败则取消。
 - Theorion/showybox/Touying body 内普通文本可以直接点击编辑，不因为外层容器存在就默认整块 selection。
 - Document mode 输入 `$` 能自动打开单行 inline math lens，Enter 确认，Escape 取消。
 - source lens 输入时生成临时 patch，并 debounce 编译和渲染。
