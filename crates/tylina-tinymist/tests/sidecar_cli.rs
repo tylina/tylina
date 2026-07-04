@@ -360,6 +360,49 @@ fn sidecar_serve_removes_memory_files_missing_from_workspace_updates() {
     );
 }
 
+#[test]
+fn sidecar_serve_updates_included_memory_files() {
+    let chapter_file = "/workspace/chapter.typ";
+    let first = serve_workspace_request(
+        1,
+        vec![
+            (MAIN_FILE, "#include \"chapter.typ\"\n"),
+            (chapter_file, "Included 中文 English page.\n"),
+        ],
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let second = serve_workspace_request(
+        2,
+        vec![
+            (MAIN_FILE, "#include \"chapter.typ\"\n"),
+            (
+                chapter_file,
+                "Included 中文 English first page.\n#pagebreak()\nIncluded 中文 English second page.\n",
+            ),
+        ],
+        json!({ "kind": "compileToSvgPages" }),
+    );
+    let responses = run_sidecar_server(vec![first, second]);
+
+    assert_eq!(responses[0]["id"], 1);
+    assert_eq!(
+        responses[0]["result"]["pages"]
+            .as_array()
+            .expect("first response should include pages")
+            .len(),
+        1
+    );
+    assert_eq!(responses[1]["id"], 2);
+    assert_eq!(
+        responses[1]["result"]["pages"]
+            .as_array()
+            .expect("second response should include pages")
+            .len(),
+        2,
+        "serve mode should update included memory files inside the same long-lived sidecar process",
+    );
+}
+
 fn assert_caret_height(response: &Value, expected: f64) {
     let height = response["positions"]
         .as_array()

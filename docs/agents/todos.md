@@ -71,6 +71,7 @@
 - [x] 接入第一版 provider-backed selection ladder: Rust provider 复用 Typst `LinkedNode` parent range 返回候选范围，sidecar/TS/Electron 保持中英文 UTF-16/UTF-8 offset 转换，Document mode 可用 `Alt+ArrowUp` 从当前选区扩到下一层；中英混排文本从 `English` 扩到 `中文段落 English mixed words.`。截图: `/tmp/tylina-selection-ladder-mixed-text.png`。
 - [x] 接入第一版 source lens live draft: 选区旁 `{}` 按钮打开局部 source textarea，输入会生成 source lens preview draft 并触发真实 Tinymist 编译；成功时更新 SVG 但不推进 committed source revision/history，失败时保留上一版成功 preview 且只在 lens 内显示局部错误；提交后才写入 source patch history，Escape 取消会恢复原 source 和 preview。source lens 输入已有 120ms debounce，快速输入中英文时只触发最终草稿编译。截图: `/tmp/tylina-source-lens-live-open-zh-en.png`、`/tmp/tylina-source-lens-live-preview-zh-en.png`、`/tmp/tylina-source-lens-live-error-local-only-zh-en.png`、`/tmp/tylina-source-lens-live-commit-zh-en.png`、`/tmp/tylina-source-lens-live-undo-zh-en.png`、`/tmp/tylina-source-lens-debounce-zh-en.png`。
 - [x] 接入第一版多文件 `#import` 后端能力: workspace.files 中的 imported Typst file 会进入真实 Tinymist sidecar，imported file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 imported file；long-lived serve session 会移除本次 workspace 中消失的 memory file，不继续使用 stale import。
+- [x] 接入第一版 `#include` 后端能力: workspace.files 中的 included Typst file 会进入真实 Tinymist sidecar，included file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 included file；long-lived serve session 中更新 included memory file 会影响下一次真实编译。
 - [x] 接入第一版跨文件 source lens 状态模型: imported workspace file 的中英混排 selected source range 可以打开 source lens 草稿，草稿只更新对应 imported file 的 compile workspace，不改写 main source；提交后形成 `dep.typ` 的 source patch history，undo 可还原 imported file。App compile request key 已覆盖非 main file draft 内容，避免 imported file lens 输入不触发重编译或接收旧 draft 编译结果。真实窗口多文件入口仍待文件树/打开项目补齐。
 - [x] 接入第一版跨文件 Source/Split fallback 状态模型: 当 selected source range 属于 imported file 时，Source/Split pane 会显示该 file 的源码并定位 selection；在 pane 中编辑 imported file 会生成该 file path 的 source patch，main source 不被改写，undo 可还原 imported file，pane 不会在编辑后跳回 main file。真实窗口多文件入口仍待文件树/打开项目补齐。
 - [x] 接入第一版 workspace SVG image resource 编译链路: `workspace.resources[].contentsBase64` 会通过 TypeScript sidecar client 传给 Rust sidecar，并写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以编译成 SVG page。当前只验证内存 SVG image resource，不代表图片/数据/字体/包缓存完整 UX 完成。
@@ -266,7 +267,7 @@
 - [x] 支持第一版 `#import` 后端编译和 source mapping；已验证 main file import `dep.typ` 后，`dep.typ` 的 source offset 能映射到 rendered position，反向 hit 回到 `dep.typ` source range。
 - [x] 支持第一版 imported file source lens 状态和编译触发: non-main file draft 会进入 compile workspace 并改变 compile request key；提交/undo 作用于 imported file path。
 - [x] 支持第一版 imported file Source/Split fallback 状态: source pane 跟随 selected source range file path，编辑/undo 作用于 imported file，不改写 main file。
-- [ ] 支持 `#include`。
+- [x] 支持第一版 `#include` 后端编译和 source mapping；已验证 main file include `chapter.typ` 后，`chapter.typ` 的 source offset 能映射到 rendered position，反向 hit 回到 `chapter.typ` source range，serve session 更新 included memory file 后下一次编译会更新页数。
 - [x] 支持第一版内存 SVG image resource 编译: TS client 和 Rust sidecar 会传递 base64 resource bytes，真实 `#image("asset.svg")` 能编译。
 - [x] 支持第一版内存 SVG image resource source mapping 回归: 中英混排文档里的 image source range 能映射到 rendered selection box，image hit 能回到完整 image 调用。
 - [ ] 支持完整图片文件 UX，包括打开项目、资源发现、保存/更新、删除和真实窗口验证。

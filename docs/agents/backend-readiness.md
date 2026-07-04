@@ -86,7 +86,7 @@
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft 和 plain text copy/cut 已有，但 Source/Split 草稿边界、source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
-- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；内存 SVG image resource 编译已验证。但文件树/打开项目、`#include`、完整图片/数据/字体资源、包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件 source lens/selection 还没有完成。
+- 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource 编译已验证。但文件树/打开项目、完整图片/数据/字体资源、包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件 source lens/selection 还没有完成。
 - diagnostics 流程。
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。

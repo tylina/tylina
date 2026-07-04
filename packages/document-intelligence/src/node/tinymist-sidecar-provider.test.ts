@@ -171,6 +171,71 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps included file offsets and updates included files through the real sidecar client', async () => {
+    const chapterFilePath = '/workspace/chapter.typ'
+    const mainSource = '#include "chapter.typ"\n'
+    const chapterSource = '#set text(size: 14pt)\nIncluded 中文 English from include.\n'
+    const includedOffset = chapterSource.indexOf('English')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: mainSource,
+        [chapterFilePath]: chapterSource
+      }
+    })
+    const updatedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: mainSource,
+        [chapterFilePath]:
+          'Included 中文 English first page.\n#pagebreak()\nIncluded 中文 English second page.\n'
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: chapterFilePath,
+        offset: includedOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: { x: positions[0].x, y: positions[0].y },
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(chapterFilePath)
+      expect(range.start.path).toBe(chapterFilePath)
+      expect(range.end.path).toBe(chapterFilePath)
+      expect(range.start.offset).toBeLessThanOrEqual(includedOffset)
+      expect(range.end.offset).toBeGreaterThanOrEqual(includedOffset)
+
+      const pages = await client.compileToSvgPages({ workspace: updatedWorkspace })
+      expect(pages).toHaveLength(2)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('passes SVG workspace resources to the real sidecar client', async () => {
     const assetPath = '/workspace/asset.svg'
     const workspace = createWorkspaceState({

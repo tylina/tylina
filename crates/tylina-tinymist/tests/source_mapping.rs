@@ -117,6 +117,46 @@ fn maps_imported_file_source_offset_back_to_the_imported_file() {
 }
 
 #[test]
+fn maps_included_file_source_offset_back_to_the_included_file() {
+    let main_source = "#include \"chapter.typ\"\n";
+    let chapter_file = "/workspace/chapter.typ";
+    let chapter_source = "#set text(size: 14pt)\nIncluded 中文 English from include.\n";
+    let included_offset = chapter_source
+        .find("English")
+        .expect("fixture has English text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE)
+        .with_file(MAIN_FILE, main_source)
+        .with_file(chapter_file, chapter_source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(chapter_file, included_offset)
+        .expect("included source offset should map to rendered positions");
+
+    assert!(
+        !positions.is_empty(),
+        "included file text should map to rendered caret positions",
+    );
+
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: positions[0].page_index,
+            x: positions[0].x,
+            y: positions[0].y,
+        })
+        .expect("reverse mapping should run")
+        .expect("included rendered point should resolve to source");
+
+    assert_eq!(resolved.file_path, chapter_file);
+    assert_eq!(resolved.start.path, chapter_file);
+    assert_eq!(resolved.end.path, chapter_file);
+    assert!(
+        resolved.start.offset <= included_offset && included_offset <= resolved.end.offset,
+        "resolved included range should include the included English text: {resolved:?}",
+    );
+}
+
+#[test]
 fn maps_svg_resource_image_source_range_in_mixed_chinese_english_document() {
     let asset_file = "/workspace/asset.svg";
     let source = "#set page(width: 180pt, height: 140pt, margin: 10pt)\n#set text(size: 12pt)\n中文说明 English before.\n#image(\"asset.svg\", width: 20pt)\n后续中文 English after.\n";
