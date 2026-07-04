@@ -1,0 +1,909 @@
+# Document-level 编辑模型
+
+本文档定义 Tylina 后续实现光标、占位锚点、selection、source lens、`set`/`show` rule 编辑时必须遵守的原则。目标是让 Document mode 真正成为默认写作界面，而不是把源码编辑藏在渲染页后面。
+
+## 核心目标
+
+Tylina 要做的是 Typora-like Typst 编辑器。用户主要面对渲染后的文档，所有基础写作动作都必须在 Document-only 界面里有可见反馈:
+
+- 点击后能看到 caret 或 selection。
+- 输入后能看到文档层面的变化，不能只改了 source 但页面没有反馈。
+- Enter、连续 Enter、Backspace、Delete、paste、IME、方向键和扩选都要保持可理解的文档状态。
+- 空标题、空列表项、空段落这类还没有真实 glyph 的位置也必须能显示 caret。
+- 点击或方向键移动到可直接编辑文本时显示 caret；移动到数学公式、图形、包输出或其它结构对象时显示 selection，高亮当前可编辑区块。
+- selection 高亮的结构对象按 Enter 进入编辑；在 Document-only 里通常是 lens，在 Split/Source 里通常是源码编辑器定位并浅高亮对应 range。
+- 当 Document mode 遇到不适合直接 WYSIWYG 输入的上下文时，应自动打开克制的 lens，而不是要求用户先切 Source/Split 或先手动点按钮。
+- lens 打开时，lens 是当前编辑焦点；Document caret 不能和 lens caret 同时抢焦点。
+- 普通用户不能靠切到 Source/Split 才知道发生了什么。
+
+Typst source 仍然是唯一真实数据源。这里的重点不是引入另一份富文本模型，而是把用户操作提升为 document-level intent，再由 provider 和 source patch 落回 Typst source。
+
+## 当前证据
+
+本设计基于当前仓库和本地参考的已确认事实:
+
+- Typst/Tinymist 的 click-to-source 依赖 compiled document/frame、glyph span 和 source span，不是 SVG visible text。
+- Typst 的 `jump_from_cursor` 只在源码 offset 附近存在 Text/MathText leaf 时自然返回 rendered position；空行、空标题、空列表 marker 不保证存在可布局文本，因此不能靠原始 offset 映射保证 caret 出现。
+- Tinymist preview 通过 page-space coordinate 发送 `src-point`，后端在当前成功编译结果上解析 source 位置；memory files 和长期 session 是实时体验的基础。
+- Typst `set` rule 和 `show` rule 会影响后续或匹配内容的真实渲染；尤其 `show` rule 可以完全改写元素外观，源码和可见文本不保证是一一对应关系。
+- 当前 Tylina 已有 provider-backed click、caret、selection boxes、selection ladder、source lens live draft 和第一版 Document 输入，但 Document-only selection 还不完整: 缺少拖拽选区、双击/三击、Shift 扩选、视觉行选择、可发现的扩选入口和完整结构化选择反馈。
+- 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，但还不是完整 lens 机制；尤其没有 `$` / `#` / `@` 触发的自动 trigger lens。
+- 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
+
+## 最高优先级原则
+
+### 1. Source canonical, Document interactive
+
+Source 是 canonical state，但用户的基础操作不是“源码 offset 操作”。Document mode 接收的是文档意图:
+
+- 在这个视觉位置放置 caret。
+- 在这个文本附近继续输入。
+- 创建新段落、新标题、新列表项。
+- 选择这段可见内容、这个数学块、这个图形、这个 theorem body。
+- 对当前选区打开局部编辑。
+
+内部可以把这些意图翻译成 source patch，但 UX 验收必须看 Document-only 是否有反馈。
+
+### 2. 没有真实映射就不要假装完成
+
+Document caret、selection、lens anchor 必须来自 Typst/Tinymist-aware provider 或经过真实 Typst 编译验证的 preview anchor。禁止用以下信息冒充:
+
+- SVG `textContent`。
+- SVG DOM 顺序。
+- 可见文本匹配 source。
+- renderer debug span 的未验证猜测。
+- 相邻行或同类结构推断出的长期坐标。
+- test provider 返回的假 range。
+
+临时 fallback 可以存在，但必须被标记为待替换，不能成为路线图中的完成状态。
+
+### 3. Document-only 事事有反馈
+
+如果用户在 Document mode 做了一个基础编辑动作，界面必须立即进入一个可解释状态:
+
+- 成功: 预览更新，caret/selection 显示在新位置。
+- 正在编译: 保留上一版成功预览，显示 pending caret/selection 或 anchor 状态，不显示旧位置误导用户。
+- 编译失败: 保留上一版成功预览，在当前编辑入口附近显示局部错误；不把用户强制丢进 Source/Split。
+- 无法直接表达: 给出贴近当前位置的 lens 或 Source/Split fallback，并定位到对应范围。
+
+“source 已经变了但 Document 看不出来”不算完成。
+
+### 4. 首屏加载不能伪装成可编辑文档
+
+应用启动、打开项目、加载字体/资源/包、启动 provider 或等待第一次真实编译时，Document mode 不能显示假的页面内容、假的 caret 或假的 source mapping。首屏只允许出现明确的 loading/progress/skeleton 状态:
+
+- provider、workspace 或 first render 尚未 ready 时，Document 点击、键盘编辑、selection 和 source lens 都不可用。
+- loading UI 可以显示进度条、步骤状态或页面骨架，但不能出现会被误认为真实 source-backed 文档的占位正文。
+- 如果还没有任何成功渲染，第一次编译失败应显示错误空状态、Source/Split 修正入口或重试入口，不能显示旧 scaffold 预览。
+- 如果已经有上一版成功渲染，后续 pending compile 可以保留上一版成功预览，但必须标记 pending，并清除或降级不再可靠的 caret/selection。
+- 普通测试环境需要 scaffold 时，scaffold 只能用于 UI contract 测试，并必须在状态和命名上显式标注；运行时产品路径不能把 scaffold 当作 loading placeholder。
+
+## 关键概念
+
+### Document selection
+
+Document selection 是当前用户在文档上的编辑状态，不只是一个 source range。它至少包含:
+
+- 所属 file path。
+- anchor/focus source range 或 collapsed source offset。
+- provider 返回的 rendered caret/selection boxes。
+- selection kind: caret、text range、structure range、block range、lens range、fallback range。
+- 当前是否有 draft、是否等待编译、是否由 lens 接管焦点。
+
+Collapsed selection 显示 caret。非 collapsed selection 显示 provider-backed selection boxes。粗结构 range 不能被虚构成细 caret。
+
+### Document target
+
+Document target 是点击、方向键移动或 provider hit-test 后得到的交互目标。它决定 Document 面上显示 caret 还是 selection:
+
+- text caret target: 当前位置是可直接编辑文本，显示 provider-backed caret。
+- inline object target: 当前位置是 inline math、短 raw/code、link 等原子 inline 结构，优先显示对象 selection。
+- block object target: 当前位置是 display math、table、figure、CeTZ/Fletcher、theorem、Touying slide body 等块结构，显示结构 selection。
+- text inside styled container target: 当前位置是 table cell、figure caption、theorem、showybox、slide body 等容器里的普通文本，并且 provider 能定位到真实文本 source range 时，优先显示 text caret；只有双击、selection ladder 或非 Option 的扩选快捷键才扩大到 cell/caption/body/container。
+- fallback target: provider 只能证明粗 range 或无法稳定定位时，显示粗 selection 或轻 fallback，不画假 caret。
+
+方向键和鼠标点击都应走同一套 target 解析。比如右箭头从普通文本走到 inline math 时，先选中整个 math；再按右箭头可以离开该对象到后面的文本 caret。这样数学、图形和包输出像富文本里的原子对象一样可导航，而不是被虚构成普通 glyph caret。
+
+### Active edit range
+
+Active edit range 是当前准备编辑的 source-backed 语义范围。它可以来自 caret、selection ladder、双击、非 Option 的扩选快捷键、自动 lens 触发或 Source/Split selection。
+
+它至少包含:
+
+- 所属 file path。
+- source range 或 logical insertion range。
+- semantic kind，例如 text、inline math、display math、function argument、package output、theorem body、fallback block。
+- provider-backed rendered boxes 或 caret anchor。
+- 当前 editing surface。
+
+Active edit range 是 source lens、Source/Split 浅高亮、Document selection overlay、复制/删除和 undo 事务分组的共同对象。不要让 lens、SourcePane 和 Document selection 各自维护互相不一致的“当前范围”。
+
+### Editing surface
+
+Editing surface 是真正接收源码输入的地方。同一个 active edit range 在不同模式下有不同 surface:
+
+- Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；结构 selection 按 Enter 打开 lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
+- Split: 左侧 source editor 是主要 surface。Document selection 变化时，source editor 应定位并浅高亮 active edit range；用户可以直接在 source editor 里编辑，不需要再弹 lens。
+- Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
+- Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
+
+因此 lens 不是唯一编辑机制。它只是没有 Source/Split 编辑表面时，对 active edit range 的局部呈现。
+
+### Preview anchor
+
+Preview anchor 是只用于预览和 mapping 的临时内容。它解决“当前 source offset 没有可见 glyph，但用户需要在这里编辑”的问题。
+
+Preview anchor 的原则:
+
+- 不写入 canonical source。
+- 不进入 undo history。
+- 不出现在 Source/Split 的用户源码里。
+- 只存在于 preview draft workspace 或单次 mapping query 中。
+- 必须经过真实 Typst 编译和 provider 映射。
+- 必须能映射回原 source 的 collapsed caret offset。
+- 必须保持当前结构的真实样式，例如标题大小、列表缩进、当前 `set text` 后的字号。
+- 必须有稳定 source offset map: anchor 自己产生的临时 span/bounds 只能用于定位 caret，不能把临时 span 当成用户源码 range。
+- 必须可清除: 用户输入真实内容、退化结构、取消 draft 或编译失败恢复时，anchor 不能残留到 committed source、history 或 Source/Split。
+- 可以使用占位符号、零宽/极轻 content、临时 show rule 或其它 Typst 表达式，但必须通过 fixture 验证视觉影响、span 稳定性、字体高度、列表缩进和中文/英文混排。
+
+本文档不指定 anchor 的 Typst 表达式。实现时必须用最小 fixture 实测哪种表达式既能产生稳定 span/bounds，又不污染布局。验收标准是行为，不是某个字符串。
+
+### Source lens
+
+Source lens 是 Document-only 下的一种 editing surface。它不是 Source mode 的替代壳，也不是 document-flow 内容。它的职责是: 当 Tylina 无法可靠地让用户只在渲染文档上完成输入、且当前没有 Split/Source 编辑表面可直接承接时，用贴近当前位置的轻量编辑面接住这个动作。
+
+Source lens 至少有两类入口:
+
+- 自动 trigger lens: 由当前 caret、输入字符和 source context 触发。例如 Document mode 输入 `$` 创建 inline math，输入 `#` 创建 code/script 输入，输入 `@` 创建 reference 输入，在可附着对象或 selection 后输入 `<` 创建 label chip/lens，或 caret 已在 math/source range 内继续编辑。
+- selection lens: Document-only 中 active edit range 已经是结构 selection，用户按 Enter 后打开。例如数字、颜色、短字符串、inline math、函数参数、包输出文本、theorem body、被 show rule/package 渲染成非代码文本形态的 raw block。
+
+自动 trigger lens 和 Enter-to-edit selection lens 是一等体验，不是 `{}` 按钮的附属功能。按钮式选区 lens 只能算第一版局部编辑入口，不能覆盖 `$` / `#` / `@` 和可附着 `<label>` 这类自然输入流程，也不能成为 Split/Source 里多余的二次入口。
+
+Lens 打开后:
+
+- lens 输入框或局部编辑控件拥有输入焦点。
+- Document caret 隐藏或降级为 selection highlight，避免双光标。
+- 原 selection 保持高亮。
+- lens draft 可以实时编译预览。
+- 编译成功只更新 preview，不立即推进 committed source revision/history。
+- commit 才形成 source patch history。
+- Escape 取消 draft 并恢复原 preview。
+- 编译失败只在 lens 附近显示局部错误。
+- 离开 lens 时触发 finish: 最新 draft 能编译通过就 commit，不能编译通过就 cancel。不能用旧的成功预览去提交当前 pending 或失败 draft。
+- 自动 trigger lens 打开时，触发字符不先写入 committed source，也不让 Document 进入坏编译状态。当前页面保持触发前的最后成功 preview，触发字符进入 lens-local draft。
+
+UX 约束:
+
+- Inline 场景优先使用单行 lens。它应该贴近 caret 或 selection，通常在当前位置上方，必要时翻转到不遮挡文字的位置。
+- Inline math lens 的默认形态是一行 source 输入，例如当前公式是 `$x + y$` 时，lens 在公式上方显示这一行 source，并保持下面 rendered formula 可见。
+- Inline lens 可以在下方或旁边显示实时渲染结果，但不能把同一页 SVG 切开，也不能制造 document-flow 空洞。
+- Lens 不能遮挡当前 active edit range 的 rendered boxes。定位时优先找当前范围上方的最近可用空间；不够时再尝试下方、左右或视口内最近空位。
+- 多行 lens 根据内容自然增高，只显示实际需要的行数；达到最大行数后才出现内部滚动条。
+- 用户可以临时拖动 lens 位置以避开内容。拖动只影响当前 editing session，不写入 source，不进入 history，也不改变 provider anchor。
+- Lens chrome 必须克制: 不做大面板，不做常驻 inspector，不用重按钮堆叠压住正文。
+- Lens 旁边可以有两个极轻的浮动圆形 icon 按钮: check 表示确认，x 表示取消。它们是 Enter/Escape 的可发现补充，不是主要视觉中心。
+- Enter 或 check icon 表示确认；Escape 或 x icon 表示取消。
+- Focus 离开 lens、鼠标点击其它位置或用户明确把输入焦点移出 lens 时，执行 finish: 最新 draft 编译成功则确认，最新 draft 编译失败则取消；若编译仍在 pending，必须等待当前 draft 的结果或保持 pending，不能提交上一版成功结果。
+- Lens 内的 source caret/selection 和 rendered preview 的 caret/selection 必须尽量双向同步: lens caret 移动时预览中的位置可被定位；在 rendered preview 中点击或拖选时，也能回到 lens source offset 或 source range。同步必须来自 provider/draft mapping，不能从 SVG DOM 文本猜。
+- Inline lens、completion、hover 和局部 error 都应保持小而轻，不出现多余按钮、标题栏、常驻说明或像 IDE 面板一样的 chrome。
+
+按钮入口的地位:
+
+- 不作为主路径。主路径是点击/方向键得到 caret 或 selection，selection 状态下 Enter 进入编辑。
+- 可以作为临时调试入口或弱 affordance，但不能要求用户必须点击按钮才知道能编辑。
+- 如果最终保留，必须只在 active edit range 稳定、且当前没有更自然 editing surface 时低调显示。
+- Split/Source 中不需要 lens 按钮；source editor 自身就是 editing surface。
+
+## 光标策略
+
+### 正常文本 caret
+
+普通文本、中文、英文、数学文本里的 caret 继续使用 provider 的 source offset -> rendered positions。Caret 高度来自当前位置文本尺寸，位置来自真实 frame/glyph bounds。
+
+### 空结构 caret
+
+以下位置不能靠相邻内容猜:
+
+- 空段落。
+- 连续空段落。
+- `= `、`== ` 等空标题。
+- `- ` 空列表项。
+- `+ ` 空枚举项。
+- `/ Term: ` 的空 term 或空 description 位置。
+- 空 strong/emph/raw text run。
+- 结构 marker 后尚未输入正文的位置。
+- 输入中暂时没有可见 glyph 的 composition/draft 位置。
+
+正式机制是 preview anchor:
+
+1. 发现当前 collapsed selection 在真实 compiled source 中无法得到 rendered caret。
+2. 在 preview-only source 中向对应 logical offset 插入一个可布局 anchor。
+3. 用长期 Tinymist/Typst session 编译 preview draft。
+4. 通过 anchor span 或映射表得到真实 page position 和 height。
+5. 前端显示 provider-backed caret。
+6. 用户继续输入时，输入仍回写 canonical source 的原 offset。
+
+这样空标题 caret 会自然拥有标题字号，空列表 caret 会自然落在列表文本列，连续空段落也能有连续可见编辑位置。若某个 anchor 表达式会改变页面布局、污染 source range、造成 span 不稳定或影响 selection ladder，它就不能作为正式方案。
+
+### Lens 与 caret 的关系
+
+Lens 打开时不显示普通 document caret。原因是用户的真实输入点已经在 lens 内，Document 页面只需要显示被 lens 编辑的范围。
+
+只有 lens 收起或提交/取消后，Document caret 才回到 provider 映射出的 collapsed selection。
+
+结构 selection 没有打开 lens 时也不显示普通 caret。它表示当前 target 是一个原子或块对象；按 Enter、双击或合适的显式命令进入 editing surface。
+
+Enter 的含义由当前 Document target 决定:
+
+- text caret target: Enter 是换行、创建新段落、创建下一条列表项等普通文档输入动作，不能打开 lens。
+- structure selection target: Enter 是编辑当前 active edit range，在 Document-only 中打开 lens，在 Split/Source 中定位 source editor range。
+- fallback target: Enter 只在有明确 active edit range 和 editing surface 时可用；否则给轻 fallback，不写入猜测 source。
+
+## Document-level 输入规则
+
+### Typst syntax modes 和内置 marker
+
+Tylina 的 Document mode 默认处在 Typst Markup mode。用户输入的字符要先解释成写作意图，再决定是直接 Document 编辑、打开 lens、进入 Source/Split，还是作为普通字符插入。
+
+核心规则:
+
+- 只在当前 source context 确认为 Markup mode 时，才把 `=`, `-`, `+`, `/`, `*`, `_`, `` ` ``, `$`, `#`, `@`, `<`, `\` 等解释为 Markup marker。
+- 在 math lens 中，`_`, `^`, `/`, `\`, `&`, `#`, 字符串、注释等都按 Typst Math mode/source editor 语义处理，不复用 Markup mode 的列表、强调或标题规则。
+- 在 code lens、Source mode、Split source editor 中，Typst Code mode 由 source editor/LSP 承接；进入 `#` code mode 后不再要求每个表达式都有新的 `#`。
+- 前端按键处理只能产生候选 intent，不能充当 Typst parser。Mode 判断、identifier 边界、label/reference context、completion trigger 和 on-enter 行为要优先参考 Tinymist/Typst source context。
+- 实现时优先调研 Tinymist 的 `tinymist-query/src/code_context.rs`、completion fixtures/snippets、`on_enter.rs`、semantic tokens、diagnostics 和 hover/completion 查询；只有 Tinymist 当前拿不到的 UX 状态，才在 Tylina 侧补最小状态。
+- 如果 provider 不能确认当前 mode 或 source context，Document mode 应保守处理: 不猜测改写 source；必要时进入 lens 或 Source/Split fallback。
+- `\` escape 会抑制下一个特殊字符的 marker 触发。例如 `\#`, `\$`, `\*`, `\_`, `\@`, `\<` 应优先产生字面字符，而不是打开 code/math/reference/label lens 或样式输入。
+- 标识符语法允许 `_` 和 `-` 作为 identifier continuation，因此 `snake_case`, `foo_bar`, `kebab-case`, `_name` 这类上下文里的 `_` / `-` 默认是普通字符，不触发 emph 或列表。
+
+内置 marker 的 Document mode 分层:
+
+这里的分层是强 UX 约束: 常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 默认不开 lens；`$`, `#`, `@` 这类 mode switch、code/script、reference/citation 输入可以自动开 lens；`<label>` 在可附着对象或 selection 上走轻量 label chip/lens，普通 `<` 仍按字面文本处理；comment/invisible source 通过 chip、invisible strip、source lens 或 Source/Split 找回。
+
+| Typst syntax | Document mode 入口 | 默认 editing surface |
+| --- | --- | --- |
+| Paragraph break / blank line | Enter、连续 Enter | Document direct edit + preview anchor |
+| Strong `*strong*` | `*`, selection + `*`, Cmd+B | Document text style run，不开 lens |
+| Emphasis `_emphasis_` | selection + `_`, Cmd+I，或明确边界处 `_` | Document text style run，不开 lens |
+| Inline raw `` `print(1)` `` | `` ` `` | Inline raw text run，不开 lens |
+| Raw/code block | 行首/空编辑位输入三连 backtick，paste 多行 fenced block，或 source 中已有 raw block | Document code block surface；语言 tag 用轻量浮动编辑框；show-rule/package 输出必要时进入 source lens |
+| Link `https://...` | 普通 URL 输入 | 普通文本输入，成功编译后由 Typst 渲染为 link |
+| Label `<intro>` | 已有对象后输入 `<`、selection 上加 label，或 provider 判断可附着 label | 轻量 label chip/lens；属于不可见语义 token |
+| Reference `@intro` | `@` | Reference lens，带 completion/diagnostics |
+| Heading `= Heading` | 行首/空编辑位 `=` | Document heading 输入 |
+| Bullet list `- item` | 行首/空编辑位 `-` | Document list 输入 |
+| Numbered list `+ item` | 行首/空编辑位 `+` | Document enum 输入 |
+| Term list `/ Term: description` | 行首/空编辑位 `/` | Document term-list 输入，必要时 preview anchor |
+| Math `$x^2$` | `$` | Inline/block math lens |
+| Line break `\` | `\` + Enter/space 或明确 linebreak 意图 | Document direct line break |
+| Smart quote `'` / `"` | 普通输入 | 普通文本输入，不开 lens |
+| Symbol shorthand `~`, `---`, `->` | 普通输入 | 普通文本输入，由 Typst 渲染符号 |
+| Code expression `#rect(..)` | `#` | Code/script lens |
+| Escape `\#`, `\$`, `\*` | `\` 后接特殊字符 | 普通字面字符输入 |
+| Comment `//`, `/* */` | line/block comment trigger | Invisible source strip 或 source lens |
+
+这个表是 UX 分类，不是 parser 替代品。最终识别仍要依赖 source context、Tinymist/Typst 语法信息、LSP 查询结果和真实 fixture。
+
+### 普通文本
+
+普通字符输入是 document-level insert text:
+
+- 以当前 Document selection 为替换范围。
+- 写入 source patch draft。
+- 成功编译后 promote 到 committed source。
+- 重新用 provider 映射 caret。
+- 编译期间不显示旧 caret 误导用户。
+
+### Enter 和连续 Enter
+
+Enter 不是简单“插入一个源码换行符”。它的用户意图是创建下一个可编辑的文档位置。
+
+要求:
+
+- 按 Enter 后 Document-only 必须出现可见 caret。
+- 如果单个 `\n` 在 Typst 里不形成用户预期的段落间隔，状态层也必须给出一个可见编辑位。
+- 多次 Enter 必须产生多个可达编辑位；用户不能因为 Typst 空白折叠而失去反馈。
+- 这些编辑位优先用 preview anchor 表达，直到用户输入真实内容。
+- 持久化多个空编辑位需要单独设计和验证；当前文档不假定具体语法。
+- 这些规则只适用于 text caret target。当前是结构 selection 时，Enter 不表示换行，而是进入该结构的 editing surface。
+
+### 空结构的 Backspace/Delete 和方向键
+
+空标题、空列表项、空术语项、空段落、空样式 run 都是 Document target，不是用户看不见的一串源码字符。
+
+要求:
+
+- Backspace 在空结构正文开始处执行结构退化，而不是删除一个不可见 anchor 字符。
+- 空标题退化为普通段落编辑位；如果用户连续 Backspace，可以继续按普通文本规则合并到前一个可编辑位。
+- 空列表/枚举项退化为普通段落编辑位；嵌套列表后续需要保留缩进退级路径，但第一阶段不能让 caret 消失。
+- 空 term-list item 在 term slot 开头 Backspace 退化为普通段落；在 description slot 开头 Backspace 回到 term slot 或退化，具体规则用 fixture 决定，但必须可见。
+- Delete 在空结构位置优先合并或删除后一个可编辑位；不能因为当前没有 glyph 就无反馈。
+- 左右移动跨过空结构时，provider/anchor 应返回可解释的前后 caret target；上下移动应按 rendered visual position 重新解析，当前第一版 source line/column 移动只能算临时实现。
+- 任何结构退化都必须产生 source patch draft，并在真实编译成功后 promote；失败时恢复上一版成功 preview 和原 caret/anchor。
+
+### `=` 标题输入
+
+在 Document mode 行首或空编辑位输入 `=` 时，用户意图通常是创建标题层级，而不是普通字符。
+
+要求:
+
+- `=`、`==`、`===` 等 marker 应自动维护后续空格。
+- caret 位于标题正文开始处。
+- 空标题通过 preview anchor 显示标题大小 caret。
+- 用户继续输入后，anchor 消失，真实标题文本接管 mapping。
+- 左右/上下移动进入空标题时，caret 使用标题 anchor 高度；不是普通正文高度。
+- Backspace/Delete 能在 marker、空格和正文之间给出可理解的结构退化行为。
+
+### `-` 和 `+` 列表输入
+
+在行首或空编辑位输入 `-` / `+` 时，用户意图通常是创建列表项或枚举项。
+
+要求:
+
+- 自动补出 `- ` / `+ `。
+- caret 位于列表正文开始处。
+- 空列表项通过 preview anchor 显示在列表文本列。
+- Enter 在列表项内应优先创建下一条同类列表项；退出列表的行为后续单独定义，但不能让 caret 消失。
+- Backspace 在空列表项开头应退化为普通段落编辑位。
+- 左右/上下移动进入空列表项时，caret 使用列表正文列 anchor，不落在 bullet/number marker 上，除非用户显式选择 marker/source range。
+
+### `/` 术语列表输入
+
+在行首或空编辑位输入 `/` 时，用户意图可能是 Typst term list，而不是普通 slash。
+
+要求:
+
+- 只在行首、空编辑位、或明确 selection 上触发 term-list 输入；普通文本中输入 `/` 是普通字符。
+- 第一阶段可以把 `/` 解释为 term-list preview anchor，caret 位于 term slot；用户输入 `:` 后进入 description slot。
+- 空 term 或缺少 `:` 的中间态不能污染 committed source；它应该像空标题/空列表一样保持可见编辑位。
+- Enter 在 description slot 中创建下一条 term-list item；在空 term item 开头按 Backspace 退化为普通段落编辑位。
+- 如果 provider 不能稳定区分 term slot 和 description slot，先 fallback 到 Source/Split 或小 lens，不要猜测替换可见文本。
+
+### `*` 加粗和 `_` 斜体输入
+
+Strong/emph 是 Document 写作结构，默认不打开 lens。它们应该像 heading/list 一样成为自然输入体验，而不是让用户管理一套显式模式。
+
+要求:
+
+- 选中文本后按 `*` 或 Cmd+B，切换 strong；选中文本后按 `_` 或 Cmd+I，切换 emph。
+- 光标在普通文本边界处输入 `*`，进入 strong typing attribute；继续输入的文字直接以加粗显示。
+- 光标在普通文本边界处输入 `_` 时可以进入 emph typing attribute，但必须更保守: 词内、identifier 内、`snake_case` / `_name` / `foo_bar` 等位置的 `_` 是普通字符。
+- 已在 strong/emph 文本 run 内点击或用方向键移动进去时，Document caret 直接继承该 run 的样式；继续输入就是继续编辑该加粗/斜体文本，不打开 lens。
+- 再次按对应 marker 或快捷键时，退出或切换当前 typing attribute；这只是文本样式 run 边界变化，不是 source lens。
+- 空 strong/emph typing attribute 像空标题/空列表项一样是临时编辑位: Backspace 或 Escape 取消它并回到原普通 caret；点击别处时如果没有输入内容则取消。
+- 非空 strong/emph run 中 Backspace/Delete 先删除文本；删空后再按 Backspace 才退化样式 run，不能留下单独未闭合 `*` / `_` 破坏编译。
+- 左右移动跨过 strong/emph 边界时，caret 的 current typing attribute 跟随当前位置变化；上下移动按 rendered visual target 重新解析，不用 source offset 猜样式。
+- Typst source 最终仍是 canonical；具体是用成对 marker、函数调用还是其它 source patch 形式，必须由 fixture 验证后决定。
+
+### Raw / code 输入
+
+Raw 是 Typst 的代码/字面文本基础。Tylina 需要把 inline raw、普通 raw block、以及被 `show raw` / package 改写后的 raw block 分开处理。
+
+要求:
+
+- 在普通 text caret 下输入 `` ` ``，进入 inline raw typing attribute；继续输入显示为 monospace/raw 风格。
+- 再次输入 `` ` `` 或确认当前 raw run 时结束 raw；空 raw run 取消时不污染 committed source。
+- Backspace 在空 raw run 开头取消 raw；非空时先删除 raw 内容。
+- 单行 inline raw 默认不打开 lens，体验应接近 strong/emph typing attribute，只是 caret 继承 monospace/raw 样式。
+- Inline raw 中输入 backtick、换行或 paste 复杂内容时，不能留下无法闭合的 raw；应升级为 raw/code source lens、Source/Split，或由 source patch 选择更长 delimiter，具体规则用 fixture 验证。
+- 在行首、空编辑位或 paste 中出现三连 backtick 时，进入 raw/code block surface。它是 Document 中的块级编辑区，不是默认弹大型 lens。
+- Raw/code block 的代码正文优先在原 Document 区域直接编辑: monospace caret、行内 selection、多行 selection、Tab/缩进、paste、Backspace/Delete、undo/redo 都作用于 raw text source。
+- 语言 tag 不是正文。它应显示为贴近 code block 顶部或左上角的轻量浮动语言编辑框/小 chip，可点击编辑、completion、清空；不占据源码正文 caret。
+- 语言 tag 必须按 Typst raw 规则处理: 三连 backtick 后到第一个 whitespace 的文本是语言 tag，当前 Typst 对 tag 字符集有限制；`C++` 等不能被当前语法直接当完整 tag 时，应使用 `#raw(..., lang: "C++")`、`#set raw(lang: ...)` 或后续 fixture 确认的 source patch，而不是猜测写坏 fence。
+- 普通 raw/code block 的 rendered code 文本如果 provider 能给 raw text line/column mapping，点击和方向键应显示 code caret 并直接编辑；line numbers、语言 tab、边框、背景和高亮装饰不是可编辑文本。
+- 如果 `show raw`、Codly、Zebraw 等 package 仍能保留可解释的 raw line/column mapping，Tylina 可以允许在 rendered code text 上原位编辑；装饰参数、行号、highlight 配置通过 source lens/Source/Split 编辑。
+- 如果 show rule 或 package 把 raw block 转成不再像代码文本的输出，例如 Mermaid 图、DSL 渲染结果、复杂 figure，点击时默认显示整个 raw block 或最小可解释 source range 的 selection；Enter 打开 raw block lens 或 Source/Split，而不是在图上硬画假 caret。
+- Mermaid 体验应接近 Markdown fenced code: 通过 `show raw.where(block: true, lang: "mermaid"): it => mermaid(it.text)` 或等价 package pattern，用户写 `mermaid` raw block，Document 显示图；需要编辑时打开同一个 raw source 的 Mermaid lens/code block editor。
+- Existing raw content 被点击时，若 provider 能定位到 raw 内容内部，就显示 raw/code caret 并直接编辑；否则显示 selection 并按 Enter 打开 lens。
+
+### Link、label 和 reference 输入
+
+URL、label、reference 都是轻量 markup，但用户意图不同:
+
+- URL 输入默认按普通文本处理。Typst 能识别的 link 由编译结果呈现，Document caret 继续按普通文本移动。
+- `@` reference 适合自动打开 reference lens，提供 label/citation completion、hover 和 diagnostics；draft 未能解析时不污染 committed source。
+- `<label>` 通常不产生可见正文，属于语义 token。用户在已选对象后输入 `<`，或在对象尾部输入 label 时，应显示轻量 label chip/lens；提交后它进入 source，但 Document mode 默认不显示常驻文本。
+- 普通文本里的 `<` 不应被过度拦截。裸 `<` 在 Typst markup 中可以作为字面文本正常编译，所以默认按普通字符输入；只有 provider/source context 能证明当前位置适合 label，才触发 label chip/lens。
+- 如果用户在可附着 label 的上下文明确想输入字面 `<...>`，编辑层可以通过 `\<` 或等价 source patch 表达字面文本；这应是消歧手段，不是所有 `<` 的默认行为。
+- Label 是被附着对象的一部分。比如 `$ x + y $ <math>` 的 active edit range、copy/delete/source highlight 和 Source/Split 定位应能覆盖公式加 label 的整体对象；只编辑公式内容时可以聚焦 math body，但不能在语义范围上丢掉 `<math>`。
+- Backspace 位于 label/reference chip 之后时，第一次可选中该 chip，第二次删除；方向键经过 chip 时显示短暂高亮，让用户知道这是一个 source-backed token。
+
+### `\` linebreak 和 escape
+
+Backslash 同时服务于 linebreak 和 escape。它必须先用于避免误触发 marker。
+
+要求:
+
+- `\#`, `\$`, `\*`, `\_`, `\@`, `\<`, `` \` `` 等应插入对应字面字符，不触发 code/math/style/reference/label/raw。
+- 用户显式输入 linebreak 时，Document mode 插入一个可见换行位置，caret 位于换行之后。
+- Backspace 删除 escaped literal 时，应按用户感知删除一个字面字符；内部是否删除两个 source 字符由 source patch 层处理。
+- Backspace 位于 linebreak 之后时，应删除该 linebreak 并把前后内容自然合并或回到上一可编辑位。
+- 如果 `\` 后续字符还没确定，pending draft 必须保留上一版成功 preview，不把不可解释的半截 escape 提交到主 source。
+
+### Comment 输入
+
+Typst comment 不渲染正文，所以它不属于普通 visible text 编辑。
+
+要求:
+
+- 在 Document mode 输入 `//` 或 `/*` 时，如果上下文确认是 comment 意图，打开 invisible source strip 或 source lens，而不是把 comment 当作可见正文。
+- line comment 提交后应归入 invisible parts；用户按 Option/Alt 显示 invisible parts 时可以重新编辑。
+- block comment 可以多行，默认用 source lens 或 invisible strip；过长时进入 Source/Split。
+- Backspace/删除 comment chip 或 invisible strip 时必须是 source-backed 操作，不从 rendered text 反推。
+- 普通文本中的 `/` 或 `*` 不应因为 comment 规则被误拦截；只有连续触发且 source context 合理时才进入 comment 输入。
+
+### Inline math
+
+Inline math 第一阶段不要求完整公式 WYSIWYG，但必须有自然的 Document-only 输入体验。用户在 Document mode 输入 `$` 时，期望是在当前位置开始数学输入，而不是把一个可能破坏编译的 `$` 直接塞进 committed source。
+
+要求:
+
+- 在合适的文本位置输入 `$` 应自动打开单行 inline math lens。
+- 自动打开时，canonical source 暂时不变；lens draft 初始化为 `$<caret>$`，页面保持输入 `$` 之前的成功 preview。
+- 如果 caret 已经位于可识别的 inline math source range 内，点击或继续输入应优先进入该 math range 的 lens，而不是把它当普通文本乱改。
+- 数学对象的 source range 不能只看可见公式本体。`$ x + y $ <math>` 这类带 label 的公式应作为一个 source-backed math object 识别；Document selection、Source/Split 高亮、copy/delete 和结构 lens 都要知道 trailing label 属于该对象。
+- Lens 锚定在当前 caret 或 math range 附近，默认克制地出现在上方；实时渲染结果贴近 lens 显示，但不改变 SVG 页面布局。
+- 用户可以继续输入成对 `$` 或数学内容；具体 canonical source 形式必须由 Typst fixture 验证后确定，文档不提前承诺某个字符串规则。
+- Math lens 内按 Typst Math mode 处理 `_`, `^`, `/`, `\`, `&`, `#`, 字符串、注释、symbol shorthand 等，不复用 Markup mode 的 strong/emph/list 规则。
+- Draft 可以暂时不可编译。不可编译时保留上一版成功预览，并只在 lens 附近显示局部错误。
+- Lens source caret 与 rendered math preview 尽量保持双向同步；点击 preview 中的数学内容应能定位回 lens 内的 source offset 或最小可解释 range。
+- Enter 确认并把本次数学输入作为一个 source patch 写入 history；Escape 取消并恢复原 caret/preview。
+- 提交或取消后，Document caret 重新通过真实 provider 落位到数学内容之后或原位置。
+
+### `#` code/script trigger
+
+在 Document mode 的普通 text caret 位置输入 `#` 时，用户通常是在创建 Typst code/script，而不是想让页面进入不可编译状态。
+
+要求:
+
+- 输入 `#` 应自动打开单行 source lens，draft 初始化为 `#<caret>`。
+- `#` 不先写入 committed source；Document 保持输入前的成功 preview。
+- 用户继续输入函数调用、变量、`set` / `show` / `let` / `import` 等 source 内容时，lens 用 draft 编译提供实时反馈。
+- Lens 内进入 Typst Code mode 后，不要求每个后续表达式再写 `#`；`[ ... ]` content block 可以回到 Markup mode，`$...$` 可以进入 Math mode，这些由 lens/source editor 的语法高亮、completion 和 diagnostics 表达。
+- 如果 draft 编译成功，Enter、check icon 或成功 finish 才把它作为 source patch 提交。
+- 如果 draft 编译失败，错误留在 lens 附近；Escape、x icon 或失败 finish 取消并恢复输入前 caret/preview。
+- 如果 source 内容变成长块或多行结构，lens 从单行自然扩展为多行 lens，遵守最大行数和不遮挡规则。
+
+### Table、figure 和容器块
+
+Table、figure、theorem/showybox/Touying body 这类结构都应按“容器 + 可编辑内容 + 结构参数”处理。用户不应该因为内容在容器里，就失去普通文本编辑体验；也不应该在非文本结构上看到假 caret。
+
+要求:
+
+- Table cell、figure caption、theorem/showybox/Touying body 内的普通文本，如果 provider 能定位到真实 source range，单击后显示 text caret 并直接编辑。
+- 点击 table 边框、行列分隔、空白装饰、figure 图片主体、figure/table 外框、caption 之外的非文本区域时，显示结构 selection，不硬画文本 caret。
+- Selection ladder 应能从 cell text -> cell content -> row/column 或 table body -> table call，figure caption text -> caption content -> figure body/caption -> figure call 逐层扩展；每层都要有可见范围变化。
+- 简单文本修改走 Document direct edit；caption 短文本、单个 cell 内容、数字/颜色/短参数可以用小范围 lens；列数、行结构、cell span、align、stroke、image path/width、figure placement 等结构参数优先用 source lens 或 Source/Split。
+- 如果 table/figure 被 show rule 或 package 改写，不能从可见排版反推 source；能定位普通文本就编辑文本，不能定位时显示最近可靠结构 selection 并进入 lens/Source。
+- Copy/delete 作用于当前 selected source range。删除一个 table cell 文本、删除一行/列、删除整个 figure/table 是不同 selection 层级，不能混成一个动作。
+
+### Paste
+
+Paste 是 document-level replacement:
+
+- collapsed caret 时插入文本。
+- range selection 时替换选区。
+- 第一阶段只要求 `text/plain`。
+- 富剪贴板、Markdown/LaTeX/Typst 转换另行设计。
+- 不能从 SVG DOM 读取文本来决定剪贴板内容。
+
+## Selection 策略
+
+当前 selection 不能只停留在 Source/Split selection 回写和快捷键扩选。Document mode 需要自己的 selection 交互。
+
+### 必须支持的 document selection
+
+- 单击: collapsed caret 或结构 range。
+- 拖拽: 从 anchor page point 到 focus page point，解析为 source range，再显示 provider-backed selection boxes。
+- Shift+点击: 从当前 anchor 扩展到新 page point。
+- Shift+方向键: 扩展 selection，而不是只移动 collapsed caret。
+- 双击: 选择词、中文连续文本片段、数学 token 或最小可编辑文本片段。
+- 三击或等价操作: 选择段落、列表项、标题正文或块。
+- 扩选: 通过 provider-backed selection ladder 每次扩大一层。
+- 缩选: 回到上一层 selection，不能只有扩大没有撤回。
+
+这些入口都应共用同一个 Document selection state。快捷键可以存在，但不能是唯一入口。
+
+### Selection ladder
+
+Selection ladder 的用户语义是“选择更大的自然结构”。它不是 AST 调试功能。
+
+每次扩选都必须有可见范围变化。候选范围按从小到大的自然结构排序:
+
+- 当前词或 CJK 片段。
+- 当前 inline 内容。
+- 当前句子或段落。
+- 当前标题正文、列表项正文、数学块正文。
+- 当前函数参数、content block、table cell、figure caption。
+- 当前 table/figure/theorem/showybox/CeTZ/Fletcher/Touying 等可定位结构。
+- 必要时到完整函数调用或 Source/Split fallback range。
+
+如果 provider 只能给粗 range，也要用 selection boxes 清楚显示粗范围，不能画成细 caret。
+
+### Selection 与 clipboard/delete
+
+Copy/cut/delete/paste 都作用于当前 Document selection:
+
+- 文本 selection 第一阶段复制 `text/plain`。
+- 结构 selection 第一阶段复制 source-backed plain text；富剪贴板另行扩展。
+- Cut/delete 通过 source patch draft 执行。
+- 成功编译后清空或 remap selection。
+- 失败时保留旧 preview 和 selection，并显示局部错误。
+
+## Source lens 策略
+
+### 自动触发原则
+
+Lens 的出现应由当前输入上下文自然触发，而不是只靠鼠标点击按钮。
+
+优先级:
+
+- 能确定是普通文本、标题 marker、列表 marker、Enter 新编辑位时，走 document-level direct edit 和 preview anchor。
+- 能确定是结构化小范围输入，但直接 WYSIWYG 不可靠时，自动打开 trigger lens。
+- 已有非 collapsed selection 且 source range 稳定时，提供选区 lens。
+- Provider 不能证明 source range 或 draft mapping 时，不假装直接编辑，进入粗 selection、lens 或 Source/Split fallback。
+
+### 自动 trigger lens
+
+适合:
+
+- inline math。
+- `#` 开头的短 Typst code/script 输入。
+- `@` 开头的 reference/citation 输入，需要 Tinymist label/citation completion、hover 和 diagnostics。
+- 对象或 selection 后的 `<label>` 创建；普通文本里的裸 `<` 不触发 lens。
+- 短 raw/code 或后续确认需要局部 source 输入的 inline 结构；块级 raw/code 默认先走 Document code block surface，除非 show rule/package 输出无法原位编辑。
+- 暂时不可编译但用户明显正在创建的短结构。
+
+自动 trigger lens 的验收重点:
+
+- 输入触发后立即可见，不要求用户先手动打开。
+- 触发字符进入 lens-local draft，不先写入 committed source，不让 Document preview 进入坏编译状态。
+- 单行输入优先，视觉上像写作中的临时输入槽，而不是 IDE 面板；例如 inline math 初始化为 `$<caret>$`，code/script 初始化为 `#<caret>`，reference 初始化为 `@<caret>`。
+- Lens 默认位于当前 rendered formula 或 caret 上方，并且不能遮挡正在编辑的公式。
+- 实时预览和局部错误都在 lens 附近。
+- Enter 或 check icon 确认，Escape 或 x icon 取消；离开 lens 时按最新 draft 编译结果确认或取消。
+- 提交前不推进 committed source revision/history。
+- Source caret/selection 与 rendered preview caret/selection 的同步必须通过 provider/draft mapping 验证。
+
+### 选区小范围 lens
+
+适合:
+
+- 短文本。
+- 数字。
+- 颜色。
+- 字符串。
+- 短 inline math。
+- 单个函数参数。
+
+选区小范围 lens 应贴近 selection，不遮挡正在编辑的字词。当前 `{}` 按钮打开 textarea 的实现属于这一类的第一版，不代表自动 lens 或 Enter-to-edit selection 完成。
+
+### 中等块 lens
+
+适合:
+
+- display math。
+- raw/code block 被 show rule 或 package 转换后的输出，例如 Mermaid/mmdr diagram、Codly/Zebraw 高度装饰 code block。
+- table cell/caption 短文本、短 table/figure 结构参数。
+- theorem body。
+- figure caption。
+- 短 figure。
+- 较小 CeTZ/Fletcher/Lilaq/cetz-plot/Touying 文本参数。
+
+中等块 lens 可以放在页面 overlay 的空余区域。文档内容不被切开，selection 保持高亮。
+
+中等块 lens 的尺寸规则:
+
+- 初始高度按内容行数自适应，刚好容纳当前短块。
+- 超过最大行数才出现内部滚动条。
+- 默认位置必须避开 active edit range；用户可以临时拖动。
+- 拖动后仍要保持 source caret/selection 与 rendered preview 的同步，不因为 overlay 位置变化而改变 mapping。
+
+Theorion、showybox、Touying slide body 这类带样式容器要优先区分“容器”和“容器内文本”。如果用户单击的是容器内普通正文，并且 provider 能定位文字 source，就应该显示普通 text caret 并允许直接编辑；只有用户双击、selection ladder、非 Option 的扩选快捷键、点击非文本装饰区域或 provider 只能给粗范围时，才进入 body/container selection 或 lens。
+
+### 大块 fallback
+
+适合:
+
+- 长 CeTZ canvas。
+- 长 Fletcher diagram。
+- 长 theorem。
+- 长 table 或复杂 figure/table 结构。
+- 长 Touying slide。
+- 长脚本或复杂宏。
+- 跨页、跨文件、大范围 selection。
+- provider 无法给出稳定局部范围的输出。
+
+这类情况进入 Source/Split 或简化 source panel，但必须定位到当前 range，并保留返回 Document mode 的上下文。
+
+## Source editor 和 LSP 策略
+
+Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一套语言服务。目标是一个共享 source editor surface:
+
+- Source-only 和 Split 左侧使用完整 source editor。
+- Lens 使用同一 source editor 能力的轻量实例或嵌入形态，只加载当前 active edit range。
+- Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外弹 lens。
+- Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
+
+LSP 能力原则:
+
+- 优先复用 Tinymist 的 language service 能力，包括 diagnostics、completion、hover、semantic tokens、references/definition 等。
+- 第一阶段可只接 completion、diagnostics 和 hover；语义高亮、rename、code action 等可以后续分层进入。
+- Lens 内也应能拿到合适的补全和 diagnostics，但 diagnostics 必须局部显示，不变成常驻全局面板。
+- Completion/hover 的位置必须基于当前 file path 和 source offset。Lens 如果只编辑局部 range，也要能映射 lens-local offset 到 workspace source offset。
+- Split/Source 中的 diagnostics 可以显示在 source editor 内或轻量 gutter/underline；Document-only 中的错误仍贴近当前 editing surface。
+- 没有错误时，不显示常驻 diagnostics/status，也不让 LSP chrome 抢走 Typora-like 写作感。
+
+实现选择不在本文档写死。Textarea 只能算第一版 scaffold；后续需要评估 CodeMirror、Monaco 或复用 Tinymist/Vistyp 相关 editor integration。选择标准是: 能接 LSP、能处理中文/IME、能做局部 range editor、能和 Document provider 做 offset 同步。
+
+## Invisible Parts Mode
+
+Document mode 默认只在 visible parts 之间导航和编辑。没有 rendered boxes 的 source range 不参与普通 caret 移动，也不在文档流里伪造幽灵光标。
+
+Invisible Parts Mode 用来临时展开这些不可见源码:
+
+- `#set`、`#show`、`#let`、`#import` 等 document prefix。
+- page 之间或 block 之间的 `#pagebreak(...)`、comments、metadata、控制脚本。
+- 没有直接 rendered box、但会影响后续内容或被其它 source 引用的定义。
+- 如果第一页前没有 invisible prefix，也显示一个空的 prefix source strip，让用户可以随时写入 `set` / `show` / `let` 等前置脚本。
+
+Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered source ranges 判断，不能靠 SVG DOM 或视觉文本猜:
+
+1. provider 收集当前文件中所有可见 rendered source ranges，并按 source order 排序。
+2. 两个相邻 visible ranges 之间的 source gap，如果包含没有 rendered boxes 的语法节点，就形成一个 invisible source segment。
+3. gap 在第一个 visible range 前，归属为 document/page prefix；gap 在最后一个 visible range 后，归属为 document suffix；gap 横跨两个不同 page 的 visible ranges，优先放在这两页之间。
+4. gap 位于同一 page 的两个 visible blocks 之间时，放在这两个 blocks 之间的 source strip slot。
+5. `#pagebreak(...)` 这类会影响分页的 invisible segment，应优先放在对应两页之间。
+6. 无法可靠归属到某个 page/block 的全局定义放在 document prefix 或 global scripts 区域，不能误导成只影响局部内容。
+
+显示规则:
+
+- page 之前显示与该 page 之前 source 区间相关的 invisible scripts。
+- page 之间显示夹在两页 visible content 之间的 invisible scripts。
+- 同页 visible blocks 之间可以显示夹在它们 source range 之间的 invisible scripts。
+- source 行号必须显示；不连续行号之间用轻微间隔区分。
+- 视觉上是轻量 source strip，不是常驻 IDE 面板。
+
+快捷键原则:
+
+- Option/Alt 单击保留给 Invisible Parts Mode 显示/隐藏切换。
+- Option/Alt 快速双击可以作为 Document / Source / Split 模式切换的 power gesture。
+- 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。Selection ladder 的键盘入口优先使用 `Cmd+Shift+Up/Down`、`Shift+Cmd+Up/Down` 或后续可配置组合，不占用 Option/Alt。
+- 必须有可点击 UI 入口；Option/Alt 不能是唯一发现方式。
+
+Invisible source strip 也是 editing surface。它应复用 source editor/LSP bridge，支持 completion、hover、diagnostics、selection/caret 同步和 source patch history。聚焦 invisible strip 时，可以轻量高亮它影响或关联的 rendered range；但普通点击 visible text 仍默认编辑 visible text，不默认跳到 invisible rule。
+
+## `set` / `show` rule 策略
+
+`set` 和 `show` rule 是 Document mode 最容易误导用户的地方，因为它们影响的是渲染语义，不一定对应当前可见文字。
+
+原则:
+
+- 直接编辑可见文字时，默认编辑内容本身，不默认改上游 rule。
+- 当用户明确选中 rule source range，或通过专门的 style/lens 入口进入时，才编辑 rule。
+- 改 rule 的 UI 必须显示影响范围或至少说明它是规则编辑，不是局部文本编辑。
+- `show` rule 可以把可见文本替换成完全不同的内容；这类输出不能假设可见文字等于 source。
+- 若 provider 不能证明当前可见内容和 source range 的关系，必须用粗 selection、lens 或 Source/Split fallback。
+
+### `set` rule
+
+`set` rule 常用于字体、字号、标题编号、列表 marker、页面等样式。它会影响后续内容或当前 block 内内容。
+
+Document mode 的第一阶段不做常驻 inspector。可接受路径是:
+
+- 用户选中规则本身或其可定位 source range: 打开 source lens 编辑。
+- 用户选中受影响内容并尝试改样式: 后续可以给 style popover，但必须生成明确 source patch，并展示影响范围。
+- 若影响范围无法确定: 引导到 Source/Split。
+
+### `show` rule
+
+`show` rule 可以是 show-set，也可以是 transformational show rule。它会重写 heading、raw、math、link、regex 文本或整个文档。
+
+Document mode 的第一阶段策略:
+
+- 可见文本的普通输入仍优先编辑原始内容 source range。
+- 点击 `show` rule 生成的装饰、替换文本、自动编号或模板外壳时，provider 应优先返回可解释的结构 range。
+- 复杂 transformational show rule 不进入直接 WYSIWYG 编辑；优先 source lens 或 Source/Split fallback。
+- 对 `show: rest => ...` 这类全局模板，不做局部假编辑；需要明确进入模板/rule 编辑路径。
+
+## Provider 能力要求
+
+本文档不固定具体协议字段，但后续 provider 必须朝这些能力收敛:
+
+- page point -> source range / structure range。
+- source offset -> rendered caret positions。
+- source range -> rendered selection boxes。
+- selection ladder candidates。
+- preview anchor mapping: 给定 source offset 和 anchor kind，返回真实 caret position。
+- source context: 当前 offset 的语法模式、附近结构、是否处于 heading/list/math/block、所属文件。
+- source edit range context: 当前 active edit range 的语义类型、可直接编辑性、推荐 editing surface。
+- text-inside-container context: 能区分 theorem/showybox/Touying body 内的可直接编辑文本、容器 body range 和完整容器调用 range。
+- LSP bridge 或 Tinymist language service 查询: completion、hover、diagnostics、semantic tokens 的最小路径。
+- style/rule context: 当前 range 是否由 `set`/`show` rule 影响，相关 rule source range 是否可定位。
+- workspace memory files/resources/packages 的长期 session 更新。
+
+所有能力必须查询当前成功编译视图或 preview draft 视图。不能每次 spawn 进程、冷启动 compiler、重新构建完整 workspace 后再把耗时解释成实时体验。
+
+## 状态流
+
+Document edit 的标准流:
+
+```text
+user event in Document
+  -> page point / current Document selection
+  -> provider resolves source range or document intent
+  -> state creates source patch draft or preview anchor draft
+  -> long-lived Typst/Tinymist session compiles
+  -> success: update SVG, remap caret/selection, optionally promote history
+  -> failure: keep last success preview, keep local draft, show local error
+```
+
+自动 lens edit 的标准流:
+
+```text
+Document caret + user input/context
+  -> provider resolves source context and anchor
+  -> open inline lens without manual button
+  -> lens owns caret and creates preview patch only
+  -> success updates preview without committing history
+  -> rendered preview click/caret mapping stays tied to lens draft
+  -> Enter commits as one source patch transaction
+  -> Escape cancels and restores original preview/caret
+```
+
+选区 lens edit 的标准流:
+
+```text
+current Document selection
+  -> open source lens with selected source text
+  -> lens owns caret
+  -> edit creates preview patch only
+  -> success updates preview without committing history
+  -> commit promotes source patch into history
+  -> cancel restores original preview and selection
+```
+
+Preview anchor 的标准流:
+
+```text
+collapsed Document selection has no rendered caret
+  -> choose anchor kind from source context
+  -> build preview-only source with anchor and offset map
+  -> compile preview draft in long-lived session
+  -> resolve anchor rendered position
+  -> draw caret at real Typst layout position
+  -> next user input writes canonical source at original offset
+```
+
+## 当前实现缺口
+
+下面这些不能再被已完成项掩盖:
+
+- 空标题、空列表、空行 caret 仍需要 preview anchor 正式机制替换 heuristic fallback。
+- Enter 和连续 Enter 需要 document-level 可见编辑位，不能只检查 source 里有换行。
+- `=`、`-`、`+` 需要结构化输入规则和自动空格。
+- `$` / `#` / `@` 需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；其中 `$` 是 inline/block math，`#` 是 code/script，`@` 是 reference/citation。`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
+- 带 trailing label 的对象 range 需要整体识别，例如 `$ x + y $ <math>` 不能只把 `$ x + y $` 当成完整结构。
+- 首次真实编译/provider ready 前的 loading/progress 状态需要正式化；不能用 scaffold 或假占位文档冒充首屏预览。
+- 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 未完成。
+- Theorion/showybox/Touying body 内普通文本需要优先 direct edit；不能因为外层是包输出或样式容器就默认整块 selection。
+- Active edit range 和 editing surface 还没有成为统一状态；SourcePane、Document selection 和 source lens 仍容易各自维护范围。
+- Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
+- Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
+- Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
+- Document drag selection 未完成。
+- 双击/三击 selection 未完成。
+- Shift+Arrow / Shift+Click 扩选未完成。
+- selection ladder 需要可发现入口和缩选。
+- Source lens 仍停留在选区按钮和 textarea 形态，需要补自动触发、单行 inline lens、rendered preview、Enter/Escape 事务边界和双向同步。
+- `set`/`show` rule 还没有清楚的 Document mode 编辑入口和影响范围反馈。
+- Raw/code block surface 还没有设计完成: inline raw 可直接编辑，但块级代码、语言 tag、show-rule/package 装饰、Mermaid/mmdr 图形输出如何定位和编辑仍缺真实 fixture。
+- 富剪贴板未完成。
+- 多文件 UI 和跨文件 Document selection/lens 真实窗口路径未完成。
+
+## 验收标准
+
+每个相关功能完成时至少需要以下证据。
+
+### Rust/provider
+
+- 空段落、连续空段落、空标题、空列表、空枚举的 preview anchor mapping 测试。
+- 中英文混排 offset 测试，覆盖中文前后英文。
+- show rule 改写文本后，不从 visible text 反推 source。
+- raw/code block provider 测试覆盖 inline raw、普通 fenced block、带语言 tag 的 block、Codly/Zebraw 装饰输出和 `show raw.where(block: true, lang: "mermaid")` / mmdr 渲染输出。
+- set rule 改字号后，caret height 来自真实渲染。
+- source range -> rendered selection boxes 覆盖跨行、跨页、粗结构和 package 输出。
+- selection ladder 覆盖文本、标题、列表、数学、figure、theorem、CeTZ/Fletcher/Touying 小样例。
+- source context 能识别 caret 附近是否处于或正在创建 inline math 等 lens 触发范围。
+- lens draft 中的 source cursor/range 可以映射到 rendered preview，rendered preview 点击可以回到 lens draft source offset 或最小可解释 range。
+
+### Renderer state
+
+- Document selection 是一等状态，caret/range/lens/fallback 都能表达。
+- Active edit range 是一等状态，Document selection、Source/Split 高亮、lens draft、copy/delete/undo 共享同一范围。
+- Editing surface 是一等状态，能区分 Document direct edit、Document lens、Split source editor、Source-only editor。
+- 输入、删除、paste、Enter、结构 marker、IME、undo/redo 都走同一套 draft/promote/history 边界。
+- Document mode 输入 `$` 能自动进入 inline math lens 状态，不污染 committed source。
+- Inline lens 的 Enter 确认和 Escape 取消都形成清楚的状态转移。
+- Lens draft 不推进 committed history。
+- Provider unavailable 时不启用假编辑。
+- First render pending 时显示真实加载/进度状态，不显示假 document placeholder，也不启用 Document 编辑。
+- Pending compile 时不显示旧 caret 坐标。
+- Source editor surface 能接收 active edit range，同步 selection/caret，并保留 LSP 查询所需的 file path/source offset。
+
+### 真实窗口或等价截图
+
+- Document-only 空标题 caret 可见且为标题大小。
+- 首次真实编译完成前显示 loading/progress/skeleton 状态，不显示假文档、假 caret 或可点击的假 source range；首次编译失败显示错误空状态或修正入口。
+- Document-only 空列表 caret 可见且在列表正文列。
+- Document-only strong/emph/raw text run 可直接输入、继续编辑和退出；点击已有加粗/斜体/raw 内容后 caret 继承对应 typing attribute，不打开 lens。
+- Document-only 普通 fenced code block 可在原位编辑代码正文，语言 tag 用轻量浮动编辑框修改；行号、语言 tab、边框、背景和高亮装饰不当作可编辑正文。
+- Codly/Zebraw 这类 raw block 装饰包如果能保留 raw line/column mapping，应能点击 rendered code 文本并原位编辑；不能稳定映射时显示 raw block selection 并用 Enter 打开 code block lens/Source。
+- Mermaid/mmdr 这类把 raw block 渲染成图的路径不显示假文本 caret；点击图显示 raw block selection，Enter 打开 Mermaid source lens/code block editor，实时预览仍走真实 Typst 编译。
+- `_` 和 `-` 在 identifier/word 内不会误触发 emph 或列表；`snake_case`、`foo_bar`、`kebab-case` 等按普通文本/identifier 处理。
+- `\#`, `\$`, `\*`, `\_`, `\@` 等 escape 不触发对应 lens 或 marker；Backspace 按用户感知删除字面字符。
+- `@` reference、`<label>` label 和 comment 输入有轻量语义入口；普通 `<` 默认字面输入；不可见 comment/label 能通过 Invisible Parts Mode 或 chip/lens 找回并编辑。
+- `$ x + y $ <math>` 这类带 label 的公式在 Document selection、Source/Split 高亮、copy/delete 和结构 lens 中按公式加 label 的整体 source-backed object 处理。
+- 连续 Enter 后每个编辑位都可达，caret 不消失。
+- 中文、英文、中英混排 caret 水平和竖直位置正常。
+- 点击或方向键移动到 inline math、display math、CeTZ/Fletcher/package block 时显示 selection 高亮，不显示假 caret。
+- 结构 selection 状态下 Enter 打开 lens；Split 模式下同样的 selection 会定位并浅高亮 source editor range，而不是再要求打开 lens。
+- Document-only 输入 `$` 后自动出现单行 inline math lens，lens 贴近 caret，实时渲染结果不遮挡正文。
+- Inline math lens 显示一行 source 输入，例如 `$x + y$`；lens 不遮挡下方公式，source caret/selection 与 rendered formula caret/selection 双向同步。
+- Fletcher/CeTZ 等多行 lens 刚好显示需要的行数，超过最大行数才滚动，且默认不遮挡当前 rendered block。
+- Lens 被临时拖动后仍保持 source/rendered 双向同步，且拖动不进入 source/history。
+- Theorion/showybox/Touying body 内可定位普通文本单击后显示 text caret 并可直接编辑；双击、selection ladder 或非 Option 的扩选快捷键才扩大到 body/container selection。
+- Source/Split 或 lens 内有基础源码高亮、completion、hover/diagnostics 的最小可验证路径；没有错误时不显示常驻 diagnostics 面板。
+- Inline math lens 中输入中文周围文本和英文数学符号时，preview、caret 和提交后的 Document caret 都可见且位置正确。
+- Inline math lens Enter 提交、Escape 取消都有真实窗口验证。
+- 拖拽 selection、双击 selection、Shift 扩选都有可见 range。
+- Source lens 不遮挡选区，不出现双光标。
+- show/set rule 相关 fallback 不误导用户。
+- 编译失败保留成功预览，并把错误显示在当前编辑入口附近。
+
+## 实施顺序建议
+
+1. 先写失败测试固定当前缺口: 空标题、空列表、连续 Enter、`$` / `#` / `@` 自动 trigger lens、`<label>` chip/lens、带 label 公式 range、Document drag selection、Shift 扩选。
+2. 引入 preview anchor 状态和 provider 查询，替换空结构 heuristic fallback。
+3. 把 Document target、active edit range、editing surface 重构为一等状态，区分 caret/range/structure/lens/fallback。
+4. 实现点击和方向键在 text caret 与结构 selection 之间移动；结构 selection 按 Enter 进入 editing surface。
+5. 实现 document-level `=`、`-`、`+`、`/`、Enter 规则，并用这些纵向切片反查 preview anchor/caret 是否可靠。
+6. 实现 `*` / `_` / inline raw text run、identifier-safe marker 判定、escape 抑制 marker 和 Backspace/方向键跨 run 行为。
+7. 实现 `$` / `#` / `@` 触发的自动 trigger lens，先打通单行 lens、实时预览、Enter/Escape、提交后 caret remap。
+8. 实现 raw/code block surface 的最小纵向切片: 普通 fenced block 原位编辑、语言 tag 浮动编辑框、Codly/Zebraw 装饰映射、Mermaid/mmdr rendered diagram 的 selection -> source lens。
+9. 实现 label chip/lens、普通 `<` 字面输入消歧、带 trailing label 对象 range 和 comment invisible strip 的最小纵向切片。
+10. 把 Source/Split 从 textarea scaffold 推进到可承接 active edit range 的 source editor surface，并验证浅高亮和 selection/caret 同步。
+11. 接入 Tinymist language service 的最小 LSP 能力: completion、hover、diagnostics，先覆盖 Source/Split，再让 lens 复用同一能力。
+12. 补 Document drag、double click、Shift 扩选、selection ladder 缩选和可发现入口。
+13. 扩展选区 source lens 的小范围和中等块体验。
+14. 为 `set`/`show` rule 增加明确的 rule lens/fallback 策略和最小 fixture。
+15. 每一步都做真实渲染截图，不只跑单元测试。
+
+这些步骤不是瀑布。若 inline math lens 或列表/标题输入暴露 provider、anchor、draft/history 的前置问题，应回头修正前置能力，而不是把后续体验硬压到 Source/Split。
+
+## 反例
+
+以下实现方向应被拒绝:
+
+- 把 caret 消失解释成“source 已经更新，等用户切 Source 看”。
+- 对空标题或空列表继续用相邻同类行推断长期位置。
+- 让 Document mode 输入 `=` 后只是 source 多了一个字符，但页面没有标题大小 caret。
+- 让 Document mode 输入 `$` / `#` / `@` 后只是 source 多了一个字符，页面没有自动 lens、没有局部错误、没有可取消草稿。
+- 点击数学公式、CeTZ 块或 package 输出时硬画一个猜出来的细 caret。
+- Split 中已经有 source editor surface 时还要求用户点击额外 lens 按钮才能编辑 active edit range。
+- Lens、SourcePane、Document selection 分别维护不同 range，导致高亮、源码选区和 undo 事务互相不同步。
+- 只支持 Source/Split 选区，然后宣称 Document selection 完成。
+- 只支持选中后点击 `{}` 的 lens，然后宣称 inline math 或上下文 lens 完成。
+- lens 打开时仍显示闪烁 Document caret。
+- 点击 show rule 生成的可见文本后，直接按 visible text 替换 source。
+- 点击 Mermaid/mmdr 渲染出的图形后，在图上硬画 code caret，或者只截取 SVG 文本而丢掉原 raw block source。
+- 把 Codly/Zebraw 的行号、语言 tab、highlight 装饰当作 raw code 正文编辑。
+- 为每个第三方包写一套基础编辑器，绕过通用 source/doc mapping。
+- 把复杂结构强塞进巨大 overlay，遮挡文档还没有清楚 fallback。
+
+## 本文档自查
+
+- 范围自查: 本文档只定义光标、占位锚点、Document-level 输入、selection、lens、`set`/`show` rule 的原则和验收，不提前写未验证的具体协议字段或 anchor 表达式。
+- 方向自查: 所有交互都保持 source canonical，不引入第二份富文本模型；所有视觉反馈都要求来自真实 Typst/Tinymist mapping 或 preview anchor 编译结果。
+- 当前状态自查: 文档明确承认当前 selection 和空结构 caret 仍未完成，没有把最近 heuristic fallback 写成正式完成。
+- UX 自查: 每个基础动作都要求 Document-only 可见反馈，Source/Split 是复杂情况的 fallback，不是普通编辑的默认答案。

@@ -89,6 +89,10 @@
 
 - 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes、selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用，以及 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying package 小样例的 source offset/selection boxes fixture；还没有覆盖更多跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft、source lens 边缘定位和 plain text copy/cut 已有，但 Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
+- 首屏加载/进度状态还没有作为正式产品路径验收。first render pending、provider initializing、资源/字体/包加载和 first render failed 需要明确 UI/test-mode 状态，不能继续依赖 scaffold fallback 或假文档占位。
+- 空结构 caret 的正式 preview anchor / 占位 span 机制还没有完成。空标题、空列表、空枚举、空术语项、连续空段落和空样式 run 仍需要用真实 Typst fixture 验证 anchor span/bounds、source offset map、Backspace/Delete 和方向键行为，不能长期靠相邻内容 heuristic。
+- Typst 内置 marker 的完整 Document 写作语义还没有完成。`=`, `-`, `+`, `/`, `*`, `_` 应默认走 Document 直接反馈；`$`, `#`, `@` 可自动打开 trigger lens；mode/context、identifier 边界、reference completion 和 on-enter 行为应尽量参考 Tinymist/Typst source context/LSP，而不是前端正则。
+- Raw/code block 的正式路径还没有完成。需要验证 inline raw 直接编辑、fenced code block 原位编辑、语言 tag 浮动编辑框、Codly/Zebraw 装饰输出的 raw line/column mapping，以及 mmdr/Mermaid rendered diagram -> raw block source lens。
 - Source/Split 的完整双向滚动同步和完整源码编辑体验；当前只完成 selected source range 打开时滚入可见区域。
 - native sidecar。
 - 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource、text/CSV data resource、默认 system `@preview` package cache 的第一版编译/source mapping 已验证。但文件树/打开项目、完整图片/数据/字体资源、可配置包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件/source lens/package selection UX 还没有完成。
@@ -96,7 +100,7 @@
 - packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。
 
-`apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。
+`apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。这个 fallback 只能用于测试 UI contract，不能作为产品运行时的首屏加载占位。真实启动、打开项目、provider 初始化、资源/字体/包加载和 first render pending 应显示明确 loading/progress/skeleton 状态，并禁用 Document 点击/键盘编辑/source lens，直到第一版真实编译结果或明确错误状态出现。
 
 当前 docs 已经吸收了 Codex 会话 `019f25f8-78d4-7342-b575-6a27b8532e24` 的详细记录。该会话中的重要结论是: Tylina 最终要靠 Tinymist/Typst-style source/doc provider，而不是 SVG 文本或测试 provider。
 
@@ -134,11 +138,14 @@
 按优先级:
 
 1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body、跨源码行 source range、第一版 figure caption -> figure call selection ladder fixture 和 showybox/CeTZ/cetz-plot/Lilaq/Fletcher/Theorion/Touying package source mapping 已完成，下一步应覆盖更多跨元素 range。
-2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
-3. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
-4. 继续整理 packaged sidecar/native、完整多文件 workspace UX、资源/包路径和 diagnostics 流程。
+2. 补空标题、空列表、空术语项、连续空段落等 preview anchor / 占位 span 机制，并用真实渲染验证 caret 高度、位置、退化和移动。
+3. 补 Typst 内置 marker 的 Document 写作语义、`$` / `#` / `@` 自动 trigger lens、`<label>` chip/lens 和带 trailing label 的整体 source range，优先复用 Tinymist/Typst source context、completion、hover、diagnostics 和 on-enter 语义。
+4. 补 raw/code block surface 和 show-rule/package raw block fixture: 普通 fenced block、Codly、Zebraw、mmdr/Mermaid 都要覆盖。
+5. 补 Source/Split 滚动同步和更完整的源码编辑体验。
+6. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
+7. 继续整理 packaged sidecar/native、完整多文件 workspace UX、资源/包路径和 diagnostics 流程。
 
-第 1 和第 3 项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立。
+这些项可以协同推进，但验收时不能互相冒充: 真实渲染不等于 source mapping 成立，测试 provider 也不等于真实 click-to-source 成立；能在 source 里插入 marker 不等于 Document mode 的 caret、anchor、Backspace 和 lens 体验成立。
 
 ## 什么不能算完成
 

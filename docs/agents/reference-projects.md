@@ -52,6 +52,10 @@ Tinymist 是 Tylina 当前最重要的参考。
 - memory files 如何同步。
 - 多文件、包、字体、workspace 如何组织。
 - LSP、preview、editor integration 如何分层。
+- `tinymist-query/src/code_context.rs` 这类 source context / mode 判断如何区分 Markup、Math、Code。
+- `tinymist-query/src/on_enter.rs` 如何处理 list、comment、equation 等 Enter 语义。
+- `tinymist-query/src/completion*` 和 fixtures 如何覆盖 label/citation/function/path/snippet completion。
+- semantic tokens、hover、diagnostics、definition/references 如何作为语言服务进入 editor，而不是由前端正则重写 Typst parser。
 
 ### 已确认的 click-to-source 链路
 
@@ -76,6 +80,8 @@ Tinymist preview 的点击跳源码大致是:
 - 多文件 draft 后续应参考 Tinymist 的 `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles`。
 - source -> preview 同步可以参考 Tinymist 的 source scroll / preview scroll 思路。
 - Tylina 应复用 Tinymist 的 compiler/world/query/source mapping 能力，但继续拥有自己的 Document mode、source lens、history 和用户体验。
+- Tylina 的 Typst marker 判定只能把前端按键当候选 intent；最终 mode/context、identifier 边界、reference completion、on-enter 行为和 diagnostics 应尽量来自 Tinymist/Typst 语义能力。
+- Source/Split、source lens、Invisible Parts strip 后续应复用同一套 Tinymist LSP/language-service bridge，避免每个浮层各自实现补全、高亮和错误展示。
 
 ### 不要直接照搬
 
@@ -93,8 +99,27 @@ Tinymist preview 的点击跳源码大致是:
 - `jump_from_click`
 - `jump_from_cursor`
 - Typst syntax/span 相关能力
+- 官方 Syntax 文档里的 Markup / Math / Code 三种 mode，以及内置 markup marker: strong、emph、raw、link、label、reference、heading、list、enum、terms、math、linebreak、symbol shorthand、code expression、escape、comment。
+- 官方 Raw 文档里的 inline raw、三连 backtick raw block、language tag、`raw(block: true/false, lang: ...)`、`show raw.where(...)` 能力。Raw block 是 code block、Mermaid-like DSL 和很多代码展示包的共同 source object。
 
 Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled document/frame/source span 工作。Tylina 如果要判断什么是“正确源码位置”，最终要尊重 Typst 的 span 和 IDE 语义。
+
+对 Tylina 的直接影响:
+
+- `=`, `-`, `+`, `/`, `*`, `_` 这类常见写作 marker 默认是 Document mode 直接编辑和 preview anchor 问题，不应默认开 source lens。
+- `$`, `#`, `@` 这类 mode switch、code/script 和 reference/citation 输入可以自动开 lens，并复用 Tinymist completion/diagnostics。
+- `<label>` 是附着在对象上的不可见语义 token，普通文本里的裸 `<` 不能被误判成 label；像 `$ x + y $ <math>` 这类带 label 的公式要按公式加 label 的整体 source object 处理。
+- Inline raw 像 strong/emph 一样属于直接 Document 写作结构；block raw/code 需要独立 code block surface，语言 tag 与代码正文分开处理。
+- `show raw.where(block: true, lang: "mermaid")` 这类规则可以把 raw block 转成图形输出。Tylina 应把图形视作 raw block 的 rendered preview，点击后回到 raw source range，而不是把图形当可编辑文本。
+- Escape 必须能阻止 marker 触发；identifier 中合法的 `_` 和 `-` 不能被误判成 emph/list。
+
+## 代码块相关包
+
+这些包不进入“逐包定制编辑器”路线，但需要作为 raw/code block source mapping 的真实 fixture。
+
+- Codly: Universe 页面说明它通过初始化/配置后增强普通 code block，提供注释、跳行、编号、语言图标等能力。对 Tylina 的含义是: code text 仍应优先映射回 raw block 正文，装饰层不是正文。
+- Zebraw: Universe 页面说明它用于 code block 行号、行高亮、headers/footers 和语言 tab。对 Tylina 的含义是: 行号、语言 tab、highlight 是装饰；能映射时原位编辑 raw text，不能映射时回到 raw block lens/Source。
+- mmdr: Universe 页面说明它用 `mermaid("graph TD; A-->B;")` 或相关函数渲染 Mermaid diagram，也能通过 `show raw.where(block: true, lang: "mermaid")` 这类 pattern 做 Markdown-like Mermaid code block。对 Tylina 的含义是: rendered diagram 是 raw source 的 preview，编辑入口应回到 Mermaid source。
 
 ## typst.ts 的 Tylina 原型
 
