@@ -1427,6 +1427,70 @@ describe('desktop editor state', () => {
     expect(applyEditorHistoryUndo(committed).source).toBe(source)
   })
 
+  test('source lens preview and commit edit a package label with mixed Chinese and English text', () => {
+    const source = `#import "@preview/cetz:0.4.2": canvas
+#import "@preview/cetz-plot:0.1.3": plot
+#set page(width: 280pt, height: 200pt, margin: 14pt)
+#canvas({
+  plot.plot(
+    x-label: [中文 X English axis],
+    legend: "north-west",
+    {
+      plot.add(
+        ((0, 0), (1, 1)),
+        label: [中文 Plot English curve],
+      )
+    },
+  )
+})
+`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 280, height: 200 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 Plot English curve</text></svg>'
+      }
+    ])
+    const labelStart = source.indexOf('中文 Plot English curve')
+    const labelEnd = labelStart + '中文 Plot English curve'.length
+    const range = createSourceRangeForOffsets(rendered, labelStart, labelEnd)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 40, y: 48, width: 148, height: 18 }
+    ])
+
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: '中文 Plot Edited English curve'
+    })
+    const previewed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 280, height: 200 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 Plot Edited English curve</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(previewed)
+
+    expect(draft.source).toContain('中文 Plot Edited English curve')
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(previewed.history.undoStack).toHaveLength(0)
+    expect(committed.source).toContain('中文 Plot Edited English curve')
+    expect(committed.source).not.toContain('中文 Plot English curve')
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      committed.source
+    )
+    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: committed.source
+      }
+    })
+  })
+
   test('source lens cancel restores original Chinese and English preview after a failed draft', () => {
     const source = '中文段落 English mixed words.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
