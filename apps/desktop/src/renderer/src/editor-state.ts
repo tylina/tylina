@@ -1289,6 +1289,48 @@ export function applyDocumentShiftClickSelection(
     : state
 }
 
+export function applyDocumentDoubleClickSelection(
+  state: EditorState,
+  focusRange: SourceRange
+): EditorState {
+  const source = state.workspace.files[focusRange.filePath]?.contents
+  if (source === undefined) {
+    return state
+  }
+
+  const selection = createDocumentTextRunSelection({
+    source,
+    focusRange
+  })
+  if (!selection) {
+    return state
+  }
+
+  const selectedSourceRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection
+  })
+  const anchorRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection: { start: selection.start, end: selection.start }
+  })
+  const focusBoundaryRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection: { start: selection.end, end: selection.end }
+  })
+
+  return selectedSourceRange && anchorRange && focusBoundaryRange
+    ? applyDocumentDragSelection(state, {
+        selectedSourceRange,
+        anchorRange,
+        focusRange: focusBoundaryRange
+      })
+    : state
+}
+
 export function applySelectedRenderedPositions(
   state: EditorState,
   selectedRenderedPositions: RenderedPosition[]
@@ -1747,6 +1789,105 @@ function createEditableDocumentSelection(state: EditorState): SourceSelection | 
     mainFilePath: state.workspace.mainFilePath,
     selectedSourceRange: state.selectedSourceRange
   })
+}
+
+function createDocumentTextRunSelection({
+  source,
+  focusRange
+}: {
+  source: string
+  focusRange: SourceRange
+}): SourceSelection | null {
+  const seed = createTextRunSeed(source, focusRange)
+  if (!seed) {
+    return null
+  }
+
+  let start = seed.start
+  let end = seed.end
+
+  while (start > 0) {
+    const previous = previousSourceCharacter(source, start)
+    if (!previous || createTextRunKind(previous.character) !== seed.kind) {
+      break
+    }
+    start = previous.start
+  }
+
+  while (end < source.length) {
+    const next = sourceCharacterAt(source, end)
+    if (!next || createTextRunKind(next.character) !== seed.kind) {
+      break
+    }
+    end = next.end
+  }
+
+  return start < end ? { start, end } : null
+}
+
+function createTextRunSeed(
+  source: string,
+  focusRange: SourceRange
+): (SourceCharacter & { kind: TextRunKind }) | null {
+  const offsets = [
+    focusRange.start.offset,
+    focusRange.end.offset,
+    previousSourceOffset(source, focusRange.start.offset),
+    previousSourceOffset(source, focusRange.end.offset)
+  ]
+
+  for (const offset of offsets) {
+    const character = sourceCharacterAt(source, offset)
+    const kind = character ? createTextRunKind(character.character) : null
+    if (character && kind) {
+      return { ...character, kind }
+    }
+  }
+
+  return null
+}
+
+type TextRunKind = 'identifier' | 'cjk'
+
+interface SourceCharacter {
+  character: string
+  start: number
+  end: number
+}
+
+function sourceCharacterAt(source: string, offset: number): SourceCharacter | null {
+  if (offset < 0 || offset >= source.length) {
+    return null
+  }
+
+  const character = Array.from(source.slice(offset)).at(0)
+  return character ? { character, start: offset, end: offset + character.length } : null
+}
+
+function previousSourceCharacter(source: string, offset: number): SourceCharacter | null {
+  if (offset <= 0) {
+    return null
+  }
+
+  const start = previousSourceOffset(source, offset)
+  const character = source.slice(start, offset)
+  return character ? { character, start, end: offset } : null
+}
+
+function createTextRunKind(character: string): TextRunKind | null {
+  if (isCjkTextCharacter(character)) {
+    return 'cjk'
+  }
+
+  return isIdentifierTextCharacter(character) ? 'identifier' : null
+}
+
+function isCjkTextCharacter(character: string): boolean {
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(character)
+}
+
+function isIdentifierTextCharacter(character: string): boolean {
+  return /[\p{Letter}\p{Number}_-]/u.test(character) && !isCjkTextCharacter(character)
 }
 
 function createCollapsedSourceRange({

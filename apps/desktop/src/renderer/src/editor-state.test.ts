@@ -8,6 +8,7 @@ import {
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentDragSelection,
+  applyDocumentDoubleClickSelection,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentSelectionMove,
@@ -361,6 +362,48 @@ describe('desktop editor state', () => {
     )
     expect(reversedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文'))
     expect(reversedState.documentSelectionFocusOffset).toBe(source.indexOf('Hello') + 1)
+  })
+
+  test('selects an identifier-like word from a provider-backed document double click', () => {
+    const source = 'alpha Typst-word 中文测试\n'
+    const state = createInitialEditorState(source)
+    const selectedState = applyDocumentDoubleClickSelection(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('Typst') + 2)
+    )
+
+    expect(selectedState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(
+        state,
+        source.indexOf('Typst-word'),
+        source.indexOf('Typst-word') + 'Typst-word'.length
+      )
+    )
+    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('Typst-word'))
+    expect(selectedState.documentSelectionFocusOffset).toBe(
+      source.indexOf('Typst-word') + 'Typst-word'.length
+    )
+  })
+
+  test('selects a contiguous CJK text run from a provider-backed document double click', () => {
+    const source = 'alpha Typst-word 中文测试 mixed\n'
+    const state = createInitialEditorState(source)
+    const selectedState = applyDocumentDoubleClickSelection(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('测试') + 1)
+    )
+
+    expect(selectedState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(
+        state,
+        source.indexOf('中文测试'),
+        source.indexOf('中文测试') + '中文测试'.length
+      )
+    )
+    expect(selectedState.documentSelectionAnchorOffset).toBe(source.indexOf('中文测试'))
+    expect(selectedState.documentSelectionFocusOffset).toBe(
+      source.indexOf('中文测试') + '中文测试'.length
+    )
   })
 
   test('clears stale rendered positions when a new source range is selected', () => {

@@ -3,7 +3,8 @@ import type {
   ClipboardEvent as ReactClipboardEvent,
   CompositionEvent as ReactCompositionEvent,
   JSX,
-  KeyboardEvent
+  KeyboardEvent,
+  MouseEvent as ReactMouseEvent
 } from 'react'
 
 import {
@@ -19,6 +20,7 @@ import {
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentDragSelection,
+  applyDocumentDoubleClickSelection,
   applyDocumentPaste,
   applyDocumentSelectionMove,
   applyDocumentShiftClickSelection,
@@ -428,6 +430,11 @@ export function App(): JSX.Element {
                 ? handlePreviewPageDragEnd
                 : undefined
             }
+            onPageDoubleClick={
+              documentIntelligence && editorState.preview.kind === 'typst'
+                ? handlePreviewPageDoubleClick
+                : undefined
+            }
           />
         </div>
       ) : (
@@ -461,6 +468,11 @@ export function App(): JSX.Element {
           onPageDragEnd={
             documentIntelligence && editorState.preview.kind === 'typst'
               ? handlePreviewPageDragEnd
+              : undefined
+          }
+          onPageDoubleClick={
+            documentIntelligence && editorState.preview.kind === 'typst'
+              ? handlePreviewPageDoubleClick
               : undefined
           }
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
@@ -904,6 +916,29 @@ export function App(): JSX.Element {
       .catch(() => undefined)
   }
 
+  function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
+    const sourceState = editorState
+
+    void resolveSourceRangeForPagePoint(sourceState, point)
+      .then((focusRange) => {
+        if (!focusRange) {
+          return
+        }
+
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+          ) {
+            return currentState
+          }
+
+          return applyDocumentDoubleClickSelection(currentState, focusRange)
+        })
+      })
+      .catch(() => undefined)
+  }
+
   function handlePreviewPagePoint(point: PreviewPagePoint): void {
     const sourceState = editorState
 
@@ -1246,6 +1281,7 @@ function PreviewPane({
   onPageDragStart,
   onPageDragMove,
   onPageDragEnd,
+  onPageDoubleClick,
   onKeyDown,
   onCopy,
   onCut,
@@ -1271,6 +1307,7 @@ function PreviewPane({
   onPageDragStart?: (hit: PreviewPagePointerPoint) => void
   onPageDragMove?: (hit: PreviewPagePointerPoint) => void
   onPageDragEnd?: (hit: PreviewPagePointerPoint) => void
+  onPageDoubleClick?: (hit: PreviewPagePoint) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -1437,6 +1474,23 @@ function PreviewPane({
                     pagePoint,
                     clientPoint: { x: event.clientX, y: event.clientY },
                     shiftKey: event.shiftKey
+                  })
+                }}
+                onDoubleClick={(event: ReactMouseEvent<HTMLElement>) => {
+                  if (event.button !== 0 || !onPageDoubleClick) {
+                    return
+                  }
+
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pagePoint = createPagePointFromClientPoint({
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    pageRect: rect,
+                    pageSize: page.pageSize
+                  })
+
+                  onPageDoubleClick({
+                    pageIndex: page.pageIndex,
+                    pagePoint
                   })
                 }}
               >

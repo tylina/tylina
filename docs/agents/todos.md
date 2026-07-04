@@ -87,6 +87,7 @@
 - [x] 接入第一版 Document mouse drag selection: pointer down/up 两端各走 provider rendered page point -> source range，再合成同文件 source-backed range，渲染高亮继续走 provider source range -> rendered selection boxes，不读 SVG/DOM 文本。真实 Electron/CDP 已验证中文段落拖选后 Document 显示 selection box，Source mode 同步选中 `样例，用来验证中英`。截图: `/tmp/tylina-document-drag-selection-cjk.png`、`/tmp/tylina-document-drag-selection-cjk-source.png`。
 - [x] 接入第一版 Document mouse drag 实时反馈: pointer move 超过点击阈值后会继续用 provider rendered page point -> source range 更新同文件 source-backed range，并用 request id 避免异步 move 结果乱序覆盖；释放鼠标前已经能看到 provider-backed selection box。真实 Electron/CDP 已验证中文段落拖动中高亮，截图: `/tmp/tylina-document-drag-live-selection-cjk.png`、`/tmp/tylina-document-drag-live-selection-cjk-released.png`。
 - [x] 接入第一版 Document Shift+Click selection: 已有 source-backed caret/selection 时，Shift+Click 会用点击处 provider rendered page point -> source range 作为 focus，从原 anchor 扩选出同文件 range；没有现有 selection 时退回普通 click，不伪造 anchor。真实 Electron/CDP 已验证中文段落 Shift+Click 后 Document 高亮并同步 Source mode 选中 `样例，用来验证中英文混排。`。截图: `/tmp/tylina-document-shift-click-selection-cjk.png`、`/tmp/tylina-document-shift-click-selection-cjk-source.png`。
+- [x] 接入第一版 Document double-click 文本选词: 双击仍先走 provider rendered page point -> source range，然后只在对应 source file 里选择 identifier-like run 或连续 CJK run；不读 SVG/DOM 文本，不把结构对象双击冒充完成。真实 Electron/CDP 已验证英文 `Typst` 和中文 `中文预览样例` 双击选中，并同步 Source mode。截图: `/tmp/tylina-document-double-click-word-english.png`、`/tmp/tylina-document-double-click-word-cjk.png`、`/tmp/tylina-document-double-click-word-cjk-source.png`。
 - [ ] 继续用纵向切片暴露并回填真实平台 IME/composition 全路径、更完整 selection/scroll 同步、更完整 source lens positioning 和错误恢复缺口。
 - [x] 做一次真实窗口或 CDP 截图检查，确认真实 Document 输入后 SVG 仍铺满可用宽度、caret 可见且中文/英文渲染正常。截图: `/tmp/tylina-document-input-cjk.png`。
 - [x] 做一次真实窗口或 CDP 截图检查，确认 Document Delete 和 paste 后 source、重编译和 caret remap 都正常。截图: `/tmp/tylina-document-delete-paste-cjk.png`。
@@ -254,7 +255,8 @@
 - [x] Document mode 第一版 Shift+Left/Right 扩选/缩选: 只覆盖已有 caret 的左右 source offset 选区，使用 provider-backed selection boxes 和 Source/Split 同步 range。
 - [x] Document mode 第一版鼠标拖选 rendered 文本: 只覆盖同页同文件文本范围，pointermove 会给出第一版实时 provider-backed selection feedback，drag 结束后保留同一条 source-backed range；还不是跨页/跨文件完整 selection。
 - [x] Document mode 第一版 Shift+Click 扩选: 只覆盖已有 source-backed caret/selection 后，在同页同文件文本上用 provider focus range 扩选；还不是跨页/跨文件或结构对象 Shift+Click。
-- [ ] Document mode 仍必须支持 Shift+Up/Down/视觉行扩选、双击/三击、跨页/跨文件拖选、拖动自动滚动、结构对象拖选/Shift+Click 和更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
+- [x] Document mode 第一版双击文本选词: 只覆盖 provider-backed 文本 hit 后的 identifier-like run 和连续 CJK run；中文还不是词典分词，结构对象双击和三击未完成。
+- [ ] Document mode 仍必须支持 Shift+Up/Down/视觉行扩选、三击、跨页/跨文件拖选、拖动自动滚动、结构对象拖选/Shift+Click/double-click、中文词典分词和更完整缩选；不能把 Source/Split textarea selection 同步冒充 Document selection 完成。
 - [x] 第一版 undo/redo 围绕 source patch 工作，Document 输入和 Source mode 修改进入同一套 history。
 - [ ] source lens、AI patch、完整 Source mode 事务分组后续都能纳入同一套 history，不另起 canonical model。
 - [x] 连续普通 Document 文本输入会合并为一个 undo step；Enter、paste、Delete/Backspace 和移动光标后的输入不并入普通输入事务。

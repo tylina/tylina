@@ -374,7 +374,7 @@ Selection ladder 的用户体验要求:
 - 如果 provider 只能返回较粗范围，就显示较粗范围，不伪造更细范围。
 - 如果当前结构无法可靠映射，就 fallback 到最近可靠 source range 或 Source/Split。
 
-当前第一版 selection ladder 只证明 provider -> sidecar -> TS -> Electron -> Document overlay 这条链路成立。它复用 Typst `LinkedNode` parent range，先覆盖中英混排文本从词到段落范围的扩选。当前还接入了第一版 Document Shift+Left/Right、Shift+Click 文本选区和第一版 mouse drag selection: 已有 caret 时，左右扩选会生成 source-backed range；Shift+Click 会从现有 anchor 扩到点击处 provider focus range；鼠标拖选会用 provider page point -> source range 合成同文件 range，pointermove 阶段已有第一版实时 provider-backed 高亮反馈；这些路径都通过 provider source range -> rendered selection boxes 显示高亮，并同步到 Source mode。Shift+Up/Down/视觉行选择、跨页/跨文件拖选、拖动自动滚动、鼠标双击、上下文菜单、数学/图形/包输出的细粒度候选还没有完成。
+当前第一版 selection ladder 只证明 provider -> sidecar -> TS -> Electron -> Document overlay 这条链路成立。它复用 Typst `LinkedNode` parent range，先覆盖中英混排文本从词到段落范围的扩选。当前还接入了第一版 Document Shift+Left/Right、Shift+Click 文本选区、double-click 文本选词和第一版 mouse drag selection: 已有 caret 时，左右扩选会生成 source-backed range；Shift+Click 会从现有 anchor 扩到点击处 provider focus range；双击会从 provider hit 落到 source 后选择 identifier-like run 或连续 CJK run；鼠标拖选会用 provider page point -> source range 合成同文件 range，pointermove 阶段已有第一版实时 provider-backed 高亮反馈；这些路径都通过 provider source range -> rendered selection boxes 显示高亮，并同步到 Source mode。Shift+Up/Down/视觉行选择、跨页/跨文件拖选、拖动自动滚动、鼠标三击、上下文菜单、数学/图形/包输出的细粒度候选还没有完成。
 
 Selection ladder 是当前优先方案，不是不可修改的产品承诺。如果真实样例、用户测试或实现复杂度证明它不自然，可以重新评估替代方案，例如显式块选择模式、source lens 优先、局部结构菜单或按内容类型定制选择交互。替代方案必须保留同一个核心目标: 用户能自然看见当前操作范围，并能可靠复制、剪切、粘贴、删除和撤销源码块。
 
