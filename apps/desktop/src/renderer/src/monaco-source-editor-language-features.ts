@@ -55,6 +55,7 @@ export interface MonacoCompletionSuggestion {
   filterText?: string
   insertTextRules?: number
   additionalTextEdits?: MonacoTextEdit[]
+  command?: MonacoCodeActionCommand
 }
 
 export interface MonacoHover {
@@ -152,6 +153,7 @@ interface LspCompletionItem {
   textEdit?: unknown
   additionalTextEdits?: unknown
   labelDetails?: unknown
+  command?: unknown
 }
 
 export function createMonacoCompletionList({
@@ -174,6 +176,7 @@ export function createMonacoCompletionList({
     const additionalTextEdits = createMonacoTextEdits({
       response: item.additionalTextEdits
     })
+    const command = createMonacoCommand(item.command)
 
     return [
       {
@@ -193,6 +196,7 @@ export function createMonacoCompletionList({
           ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
           : {}),
         ...(additionalTextEdits.length > 0 ? { additionalTextEdits } : {}),
+        ...(command ? { command } : {}),
         ...createOptionalDocumentation(item.documentation)
       }
     ]
@@ -540,6 +544,10 @@ function createMonacoCodeActionCommand(
     }
   }
 
+  return createMonacoCommand(command)
+}
+
+function createMonacoCommand(command: unknown): MonacoCodeActionCommand | null {
   if (!isRecord(command) || typeof command.command !== 'string') {
     return null
   }

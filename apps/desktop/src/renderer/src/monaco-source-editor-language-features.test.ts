@@ -13,6 +13,21 @@ import {
   createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
 
+const COMPLETION_ITEM_KINDS = {
+  class: 12,
+  file: 7,
+  function: 2,
+  keyword: 5,
+  method: 3,
+  module: 9,
+  property: 10,
+  reference: 8,
+  snippet: 6,
+  text: 1,
+  value: 11,
+  variable: 4
+}
+
 describe('Monaco source editor language features', () => {
   test('maps LSP completion lists to Monaco suggestions without inventing items', () => {
     const range = {
@@ -40,20 +55,7 @@ describe('Monaco source editor language features', () => {
           ]
         },
         range,
-        completionItemKinds: {
-          class: 12,
-          file: 7,
-          function: 2,
-          keyword: 5,
-          method: 3,
-          module: 9,
-          property: 10,
-          reference: 8,
-          snippet: 6,
-          text: 1,
-          value: 11,
-          variable: 4
-        }
+        completionItemKinds: COMPLETION_ITEM_KINDS
       })
     ).toEqual({
       suggestions: [
@@ -96,20 +98,7 @@ describe('Monaco source editor language features', () => {
           endLineNumber: 5,
           endColumn: 11
         },
-        completionItemKinds: {
-          class: 12,
-          file: 7,
-          function: 2,
-          keyword: 5,
-          method: 3,
-          module: 9,
-          property: 10,
-          reference: 8,
-          snippet: 6,
-          text: 1,
-          value: 11,
-          variable: 4
-        }
+        completionItemKinds: COMPLETION_ITEM_KINDS
       })
     ).toEqual({
       suggestions: [
@@ -156,20 +145,7 @@ describe('Monaco source editor language features', () => {
           endLineNumber: 5,
           endColumn: 9
         },
-        completionItemKinds: {
-          class: 12,
-          file: 7,
-          function: 2,
-          keyword: 5,
-          method: 3,
-          module: 9,
-          property: 10,
-          reference: 8,
-          snippet: 6,
-          text: 1,
-          value: 11,
-          variable: 4
-        }
+        completionItemKinds: COMPLETION_ITEM_KINDS
       })
     ).toEqual({
       suggestions: [
@@ -203,21 +179,6 @@ describe('Monaco source editor language features', () => {
       endLineNumber: 3,
       endColumn: 2
     }
-    const completionItemKinds = {
-      class: 12,
-      file: 7,
-      function: 2,
-      keyword: 5,
-      method: 3,
-      module: 9,
-      property: 10,
-      reference: 8,
-      snippet: 6,
-      text: 1,
-      value: 11,
-      variable: 4
-    }
-
     expect(
       createMonacoCompletionList({
         response: {
@@ -241,7 +202,7 @@ describe('Monaco source editor language features', () => {
           ]
         },
         range,
-        completionItemKinds
+        completionItemKinds: COMPLETION_ITEM_KINDS
       })
     ).toEqual({
       suggestions: [
@@ -272,21 +233,6 @@ describe('Monaco source editor language features', () => {
       endLineNumber: 1,
       endColumn: 5
     }
-    const completionItemKinds = {
-      class: 12,
-      file: 7,
-      function: 2,
-      keyword: 5,
-      method: 3,
-      module: 9,
-      property: 10,
-      reference: 8,
-      snippet: 6,
-      text: 1,
-      value: 11,
-      variable: 4
-    }
-
     expect(
       createMonacoCompletionList({
         response: {
@@ -300,7 +246,7 @@ describe('Monaco source editor language features', () => {
           ]
         },
         range,
-        completionItemKinds,
+        completionItemKinds: COMPLETION_ITEM_KINDS,
         completionItemInsertTextRules: {
           insertAsSnippet: 4
         }
@@ -330,7 +276,7 @@ describe('Monaco source editor language features', () => {
           ]
         },
         range,
-        completionItemKinds
+        completionItemKinds: COMPLETION_ITEM_KINDS
       }).suggestions[0]
     ).not.toHaveProperty('insertTextRules')
   })
@@ -368,20 +314,7 @@ describe('Monaco source editor language features', () => {
           endLineNumber: 4,
           endColumn: 7
         },
-        completionItemKinds: {
-          class: 12,
-          file: 7,
-          function: 2,
-          keyword: 5,
-          method: 3,
-          module: 9,
-          property: 10,
-          reference: 8,
-          snippet: 6,
-          text: 1,
-          value: 11,
-          variable: 4
-        }
+        completionItemKinds: COMPLETION_ITEM_KINDS
       })
     ).toEqual({
       suggestions: [
@@ -406,6 +339,62 @@ describe('Monaco source editor language features', () => {
               text: '#import "dep.typ": imported-symbol\n'
             }
           ]
+        }
+      ]
+    })
+  })
+
+  test('maps LSP completion commands to Monaco suggestion commands', () => {
+    const range = {
+      startLineNumber: 2,
+      startColumn: 4,
+      endLineNumber: 2,
+      endColumn: 8
+    }
+
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'underbrace',
+              kind: 3,
+              command: {
+                title: '',
+                command: 'tinymist.triggerSuggestAndParameterHints',
+                arguments: [{ triggerCharacter: '(' }]
+              }
+            },
+            {
+              label: 'bad-command',
+              kind: 3,
+              command: {
+                title: 'Bad command'
+              }
+            }
+          ]
+        },
+        range,
+        completionItemKinds: COMPLETION_ITEM_KINDS
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'underbrace',
+          kind: 2,
+          insertText: 'underbrace',
+          range,
+          command: {
+            id: 'tinymist.triggerSuggestAndParameterHints',
+            title: '',
+            arguments: [{ triggerCharacter: '(' }]
+          }
+        },
+        {
+          label: 'bad-command',
+          kind: 2,
+          insertText: 'bad-command',
+          range
         }
       ]
     })
