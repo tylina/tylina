@@ -114,6 +114,12 @@ export interface SourceEditorTextDocumentCodeActionParams {
   }
 }
 
+export interface SourceEditorTextDocumentSemanticTokensParams {
+  textDocument: {
+    uri: string
+  }
+}
+
 export interface SourceEditorLanguageServiceDiagnostic {
   range: LspRange
   severity?: 1 | 2 | 3 | 4
@@ -221,6 +227,18 @@ export function createSourceEditorTextDocumentCodeActionParams({
       diagnostics,
       ...(only && only.length > 0 ? { only } : {}),
       ...(triggerKind ? { triggerKind } : {})
+    }
+  }
+}
+
+export function createSourceEditorTextDocumentSemanticTokensParams({
+  document
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+}): SourceEditorTextDocumentSemanticTokensParams {
+  return {
+    textDocument: {
+      uri: document.uri
     }
   }
 }

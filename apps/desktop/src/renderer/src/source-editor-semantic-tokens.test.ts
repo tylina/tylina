@@ -1,0 +1,57 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
+  TINYMIST_SEMANTIC_TOKEN_TYPES,
+  createMonacoSemanticTokens
+} from './source-editor-semantic-tokens'
+
+describe('source editor semantic tokens', () => {
+  test('uses the Tinymist semantic token legend order', () => {
+    expect(TINYMIST_SEMANTIC_TOKEN_TYPES).toEqual([
+      'comment',
+      'string',
+      'keyword',
+      'operator',
+      'number',
+      'function',
+      'decorator',
+      'type',
+      'namespace',
+      'bool',
+      'punct',
+      'escape',
+      'link',
+      'raw',
+      'label',
+      'ref',
+      'heading',
+      'marker',
+      'term',
+      'delim',
+      'pol',
+      'error',
+      'text'
+    ])
+    expect(TINYMIST_SEMANTIC_TOKEN_MODIFIERS).toEqual([
+      'strong',
+      'emph',
+      'math',
+      'readonly',
+      'static',
+      'defaultLibrary'
+    ])
+  })
+
+  test('maps LSP semantic tokens to Monaco Uint32Array tokens without inventing data', () => {
+    const semanticTokens = createMonacoSemanticTokens({
+      resultId: '42',
+      data: [0, 0, 1, 2, 0, 0, 2, 3, 5, 1]
+    })
+
+    expect(semanticTokens?.resultId).toBe('42')
+    expect(Array.from(semanticTokens?.data ?? [])).toEqual([0, 0, 1, 2, 0, 0, 2, 3, 5, 1])
+    expect(createMonacoSemanticTokens(null)).toBeNull()
+    expect(createMonacoSemanticTokens({ data: ['not-a-number'] })).toBeNull()
+  })
+})

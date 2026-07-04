@@ -14,6 +14,11 @@ import {
   createMonacoCompletionList,
   createMonacoHover
 } from './monaco-source-editor-language-features'
+import {
+  TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
+  TINYMIST_SEMANTIC_TOKEN_TYPES,
+  createMonacoSemanticTokens
+} from './source-editor-semantic-tokens'
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
 import type { SourceEditorDocument } from './source-editor-model'
@@ -297,6 +302,35 @@ export function MonacoSourceEditor({
             return emptyMonacoCodeActionList()
           }
         }
+      }),
+      monaco.languages.registerDocumentSemanticTokensProvider(sourceDocument.languageId, {
+        getLegend() {
+          return {
+            tokenModifiers: [...TINYMIST_SEMANTIC_TOKEN_MODIFIERS],
+            tokenTypes: [...TINYMIST_SEMANTIC_TOKEN_TYPES]
+          }
+        },
+        async provideDocumentSemanticTokens(model) {
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestSemanticTokens({
+              document: request.sourceDocument
+            })
+            return createMonacoSemanticTokens(response)
+          } catch (error) {
+            console.error('Source editor semantic tokens failed', error)
+            return null
+          }
+        },
+        releaseDocumentSemanticTokens() {}
       })
     ]
 
@@ -459,6 +493,32 @@ function createMonacoMarkerData(
   return {
     ...marker,
     code: marker.code === undefined ? undefined : String(marker.code)
+  }
+}
+
+function createMonacoLanguageFeatureDocumentRequest({
+  model,
+  sourceDocument,
+  languageServiceSession
+}: {
+  model: monaco.editor.ITextModel
+  sourceDocument: SourceEditorDocument
+  languageServiceSession: SourceEditorLanguageServiceSession | null
+}): {
+  sourceDocument: SourceEditorDocument
+  languageServiceSession: SourceEditorLanguageServiceSession
+} | null {
+  if (!languageServiceSession || model.uri.toString() !== sourceDocument.uri) {
+    return null
+  }
+
+  if (!languageServiceSession.client.getState().openDocuments[sourceDocument.uri]) {
+    return null
+  }
+
+  return {
+    sourceDocument,
+    languageServiceSession
   }
 }
 

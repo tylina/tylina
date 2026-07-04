@@ -3,6 +3,7 @@ import {
   createSourceEditorDiagnosticMarkers,
   createSourceEditorTextDocumentCodeActionParams,
   createSourceEditorTextDocumentPositionParams,
+  createSourceEditorTextDocumentSemanticTokensParams,
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
@@ -12,7 +13,8 @@ import {
   type SourceEditorLanguageServiceState,
   type SourceEditorTextDocumentCodeActionParams,
   type SourceEditorTextDocumentContentChange,
-  type SourceEditorTextDocumentPositionParams
+  type SourceEditorTextDocumentPositionParams,
+  type SourceEditorTextDocumentSemanticTokensParams
 } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
 
@@ -21,6 +23,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/codeAction'
   | 'textDocument/completion'
   | 'textDocument/hover'
+  | 'textDocument/semanticTokens/full'
 
 export interface SourceEditorLanguageServiceTransport {
   notify(
@@ -32,6 +35,7 @@ export interface SourceEditorLanguageServiceTransport {
     params:
       | SourceEditorTextDocumentCodeActionParams
       | SourceEditorTextDocumentPositionParams
+      | SourceEditorTextDocumentSemanticTokensParams
       | unknown
   ): Promise<unknown>
 }
@@ -74,6 +78,11 @@ export interface SourceEditorLanguageServiceClient {
     range: SourceEditorSelection
     only?: string[]
     triggerKind?: 1 | 2
+  }): Promise<TResponse>
+  requestSemanticTokens<TResponse = unknown>({
+    document
+  }: {
+    document: Pick<SourceEditorDocument, 'uri'>
   }): Promise<TResponse>
   publishDiagnostics({
     uri,
@@ -167,6 +176,14 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    requestSemanticTokens({ document }) {
+      return requestSourceEditorLanguageServiceSemanticTokens({
+        transport,
+        method: 'textDocument/semanticTokens/full',
+        document
+      })
+    },
+
     publishDiagnostics({ uri, diagnostics }) {
       state = publishSourceEditorLanguageServiceDiagnostics({
         state,
@@ -224,6 +241,28 @@ async function requestSourceEditorLanguageServiceCodeActions<TResponse>({
       only,
       triggerKind
     })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceSemanticTokens<TResponse>({
+  transport,
+  method,
+  document
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/semanticTokens/full'
+  document: Pick<SourceEditorDocument, 'uri'>
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentSemanticTokensParams({ document })
   )
   return response as TResponse
 }

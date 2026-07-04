@@ -94,6 +94,46 @@ describe('source editor language service IPC transport', () => {
             completion: {},
             hover: {},
             publishDiagnostics: {},
+            semanticTokens: {
+              dynamicRegistration: false,
+              formats: ['relative'],
+              multilineTokenSupport: false,
+              overlappingTokenSupport: false,
+              requests: { full: true, range: false },
+              tokenModifiers: [
+                'strong',
+                'emph',
+                'math',
+                'readonly',
+                'static',
+                'defaultLibrary'
+              ],
+              tokenTypes: [
+                'comment',
+                'string',
+                'keyword',
+                'operator',
+                'number',
+                'function',
+                'decorator',
+                'type',
+                'namespace',
+                'bool',
+                'punct',
+                'escape',
+                'link',
+                'raw',
+                'label',
+                'ref',
+                'heading',
+                'marker',
+                'term',
+                'delim',
+                'pol',
+                'error',
+                'text'
+              ]
+            },
             synchronization: {}
           },
           workspace: {

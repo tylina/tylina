@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/codeAction',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -110,6 +110,14 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/codeAction'
         )
         expect(codeActions === null || Array.isArray(codeActions)).toBe(true)
+
+        const semanticTokens = await requestWithTimeout(
+          transport.request('textDocument/semanticTokens/full', {
+            textDocument: { uri: mainUri }
+          }),
+          'textDocument/semanticTokens/full'
+        )
+        expect(extractSemanticTokenData(semanticTokens).length).toBeGreaterThan(0)
       } finally {
         stopRequests()
         transport.dispose()
@@ -207,6 +215,49 @@ async function initializeSmokeLanguageServer({
           completion: {},
           hover: {},
           publishDiagnostics: {},
+          semanticTokens: {
+            dynamicRegistration: false,
+            tokenTypes: [
+              'comment',
+              'string',
+              'keyword',
+              'operator',
+              'number',
+              'function',
+              'decorator',
+              'type',
+              'namespace',
+              'bool',
+              'punct',
+              'escape',
+              'link',
+              'raw',
+              'label',
+              'ref',
+              'heading',
+              'marker',
+              'term',
+              'delim',
+              'pol',
+              'error',
+              'text'
+            ],
+            tokenModifiers: [
+              'strong',
+              'emph',
+              'math',
+              'readonly',
+              'static',
+              'defaultLibrary'
+            ],
+            formats: ['relative'],
+            requests: {
+              full: true,
+              range: false
+            },
+            multilineTokenSupport: false,
+            overlappingTokenSupport: false
+          },
           synchronization: {}
         },
         workspace: {
@@ -318,6 +369,20 @@ function extractHoverText(response: unknown): string {
     return String((contents as { value: unknown }).value)
   }
   return ''
+}
+
+function extractSemanticTokenData(response: unknown): number[] {
+  if (
+    typeof response === 'object' &&
+    response !== null &&
+    Array.isArray((response as { data?: unknown }).data)
+  ) {
+    return (response as { data: unknown[] }).data.filter(
+      (token): token is number => typeof token === 'number'
+    )
+  }
+
+  return []
 }
 
 function extractMarkedStringText(value: unknown): string {

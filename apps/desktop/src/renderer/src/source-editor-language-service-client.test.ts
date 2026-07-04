@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion, hover, and code action requests to transport without inventing responses', async () => {
+  test('routes completion, hover, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -110,6 +110,9 @@ describe('source editor language service client', () => {
         }
         if (method === 'textDocument/codeAction') {
           return [{ title: 'Fix rect' }]
+        }
+        if (method === 'textDocument/semanticTokens/full') {
+          return { data: [0, 0, 1, 2, 0] }
         }
         return { contents: 'hover result' }
       }
@@ -154,10 +157,12 @@ describe('source editor language service client', () => {
       only: ['quickfix'],
       triggerKind: 1
     })
+    const semanticTokens = await client.requestSemanticTokens({ document })
 
     expect(completion).toEqual({ items: [{ label: 'rect' }] })
     expect(hover).toEqual({ contents: 'hover result' })
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
+    expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
     expect(requests).toEqual([
       {
         method: 'textDocument/completion',
@@ -196,11 +201,17 @@ describe('source editor language service client', () => {
             triggerKind: 1
           }
         }
+      },
+      {
+        method: 'textDocument/semanticTokens/full',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' }
+        }
       }
     ])
   })
 
-  test('fails completion, hover, and code action requests when no request transport exists', async () => {
+  test('fails completion, hover, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -224,6 +235,9 @@ describe('source editor language service client', () => {
     await expect(
       client.requestCodeActions({ document, range: { start: 1, end: 5 } })
     ).rejects.toThrow('does not support request/response')
+    await expect(client.requestSemanticTokens({ document })).rejects.toThrow(
+      'does not support request/response'
+    )
   })
 
   test('maps published diagnostics to source markers only for synced documents', async () => {

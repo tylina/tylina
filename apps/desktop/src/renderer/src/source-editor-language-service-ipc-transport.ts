@@ -15,6 +15,10 @@ import type {
   SourceEditorLanguageServiceClient,
   SourceEditorLanguageServiceTransport
 } from './source-editor-language-service-client'
+import {
+  TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
+  TINYMIST_SEMANTIC_TOKEN_TYPES
+} from './source-editor-semantic-tokens'
 
 export interface SourceEditorLanguageServiceInitializeParams {
   processId: null
@@ -26,6 +30,18 @@ export interface SourceEditorLanguageServiceInitializeParams {
       completion: Record<string, never>
       hover: Record<string, never>
       publishDiagnostics: Record<string, never>
+      semanticTokens: {
+        dynamicRegistration: false
+        formats: ['relative']
+        multilineTokenSupport: false
+        overlappingTokenSupport: false
+        requests: {
+          full: true
+          range: false
+        }
+        tokenModifiers: string[]
+        tokenTypes: string[]
+      }
       synchronization: Record<string, never>
     }
     workspace: {
@@ -85,6 +101,18 @@ export function createSourceEditorLanguageServiceInitializeParams(
         completion: {},
         hover: {},
         publishDiagnostics: {},
+        semanticTokens: {
+          dynamicRegistration: false,
+          formats: ['relative'],
+          multilineTokenSupport: false,
+          overlappingTokenSupport: false,
+          requests: {
+            full: true,
+            range: false
+          },
+          tokenModifiers: [...TINYMIST_SEMANTIC_TOKEN_MODIFIERS],
+          tokenTypes: [...TINYMIST_SEMANTIC_TOKEN_TYPES]
+        },
         synchronization: {}
       },
       workspace: {
