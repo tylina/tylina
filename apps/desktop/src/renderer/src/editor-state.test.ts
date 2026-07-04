@@ -1491,6 +1491,73 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('source lens preview and commit edit a Lilaq package label with mixed Chinese and English text', () => {
+    const source = `#import "@preview/lilaq:0.6.0" as lq
+#set page(width: 300pt, height: 220pt, margin: 14pt)
+#lq.diagram(
+  width: 7cm,
+  height: 4.2cm,
+  title: [中文 Lilaq English Chart],
+  xlabel: [English X 中文 axis],
+  ylabel: [中文 Y English axis],
+  legend: (position: top),
+  xlim: (0, 3),
+  ylim: (0, 9),
+  lq.plot(
+    (0, 1, 2, 3),
+    (0, 1, 4, 9),
+    mark: "o",
+    color: blue,
+    label: [中文 Lilaq English series],
+  ),
+)
+`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 300, height: 220 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 Lilaq English series</text></svg>'
+      }
+    ])
+    const labelStart = source.indexOf('中文 Lilaq English series')
+    const labelEnd = labelStart + '中文 Lilaq English series'.length
+    const range = createSourceRangeForOffsets(rendered, labelStart, labelEnd)
+    const selected = applySelectedRenderedSelectionBoxes(applySelectedSourceRange(rendered, range), [
+      { pageIndex: 0, x: 82, y: 56, width: 156, height: 18 }
+    ])
+
+    const draft = applySourceLensPreviewDraft(selected, {
+      range,
+      replacement: '中文 Lilaq Edited English series'
+    })
+    const previewed = applyRenderedSvgPages(draft, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 300, height: 220 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文 Lilaq Edited English series</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(previewed)
+
+    expect(draft.source).toContain('中文 Lilaq Edited English series')
+    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+    expect(previewed.history.undoStack).toHaveLength(0)
+    expect(committed.source).toContain('中文 Lilaq Edited English series')
+    expect(committed.source).not.toContain('中文 Lilaq English series')
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      committed.source
+    )
+    expect(committed.history.undoStack[0]).toMatchObject({
+      kind: 'source-patch',
+      patch: {
+        before: source,
+        after: committed.source
+      }
+    })
+  })
+
   test('source lens preview and commit edit a Theorion theorem body with mixed Chinese and English text', () => {
     const source = `#import "@preview/theorion:0.4.0": *
 #show: show-theorion
