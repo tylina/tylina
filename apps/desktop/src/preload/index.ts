@@ -1,9 +1,10 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
   type TylinaApi
 } from '../shared/document-intelligence'
+import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -31,6 +32,26 @@ const api: TylinaApi = {
         DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
         request
       )
+    }
+  },
+  sourceEditorLanguageService: {
+    request(request) {
+      return ipcRenderer.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request, request)
+    },
+    notify(notification) {
+      return ipcRenderer.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.notify, notification)
+    },
+    onNotification(handler) {
+      const listener = (_event: IpcRendererEvent, notification: unknown): void => {
+        handler(notification as Parameters<typeof handler>[0])
+      }
+      ipcRenderer.on(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.serverNotification, listener)
+      return () => {
+        ipcRenderer.removeListener(
+          SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.serverNotification,
+          listener
+        )
+      }
     }
   }
 }

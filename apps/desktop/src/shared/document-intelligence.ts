@@ -4,6 +4,8 @@ import type {
   WorkspaceState
 } from '@tylina/document-intelligence'
 
+import type { SourceEditorLanguageServiceApi } from './source-editor-language-service'
+
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
@@ -86,4 +88,5 @@ export interface TylinaApi {
       request: SelectionLadderForSourceRangeRequest
     ): Promise<SourceRange[]>
   }
+  sourceEditorLanguageService: SourceEditorLanguageServiceApi
 }

@@ -6,13 +6,20 @@ import {
   createDocumentIntelligenceService,
   registerDocumentIntelligenceIpc
 } from './document-intelligence-service'
+import {
+  createSourceEditorLanguageService,
+  forwardSourceEditorLanguageServiceNotifications,
+  registerSourceEditorLanguageServiceIpc
+} from './source-editor-language-service-ipc'
 
 const isDev = !app.isPackaged
+const sourceEditorLanguageService = createSourceEditorLanguageService()
 
 registerDocumentIntelligenceIpc(
   ipcMain,
   createDocumentIntelligenceService(createDefaultSidecarProcessOptions())
 )
+registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -34,6 +41,12 @@ function createWindow(): void {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show()
   })
+  const stopForwardingSourceEditorLanguageService =
+    forwardSourceEditorLanguageServiceNotifications({
+      service: sourceEditorLanguageService,
+      webContents: mainWindow.webContents
+    })
+  mainWindow.once('closed', stopForwardingSourceEditorLanguageService)
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -61,4 +74,8 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+app.on('before-quit', () => {
+  sourceEditorLanguageService.dispose?.()
 })
