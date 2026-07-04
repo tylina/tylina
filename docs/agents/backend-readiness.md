@@ -82,7 +82,7 @@
 
 当前仓库还没有:
 
-- 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click，以及跨源码行 source range -> 多 selection boxes 的最小 fixture，还没有覆盖 package 输出和 selection ladder 产生的跨元素 range。
+- 更复杂结构的 click-to-source/caret/selection 验证；当前补到了 rendered shape click、block math click、figure body click、跨源码行 source range -> 多 selection boxes，以及 selection ladder 从中英文 figure caption 文本扩到 bounded `figure(...)` 调用的最小 fixture，还没有覆盖 package 输出、theorem body、CeTZ/Fletcher 调用和更多跨元素 range。
 - 完整 Document mode 编辑模型: 第一版 Document draft/committed source、source lens live draft 和 plain text copy/cut 已有，但 Source/Split 草稿边界、source lens positioning/复杂块 fallback、真实平台 IME/composition 全路径、selection/scroll 全路径稳定性、富剪贴板语义和局部错误恢复都还没有完成。
 - Source/Split 的滚动同步和完整源码编辑体验。
 - native sidecar。
@@ -128,7 +128,7 @@
 
 按优先级:
 
-1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body 和跨源码行 source range fixture 已完成，下一步应覆盖 package 输出或 selection ladder 产生的跨元素 range。
+1. 继续补复杂结构和粗 range 的 click-to-source/caret/selection 验证；shape、block math、figure body、跨源码行 source range 和第一版 figure caption -> figure call selection ladder fixture 已完成，下一步应覆盖 package 输出、theorem body 或 CeTZ/Fletcher 这类跨元素 range。
 2. 补 Source/Split 滚动同步和更完整的源码编辑体验。
 3. 在当前最小 Document mode 输入切片、第一版 draft/committed source 和 source lens live draft 上继续补真实平台 IME/composition 全路径、Source/Split 草稿边界、source lens positioning/复杂块 fallback、selection/scroll 和错误恢复。
 4. 继续整理 packaged sidecar/native、完整多文件 workspace UX、资源/包路径和 diagnostics 流程。

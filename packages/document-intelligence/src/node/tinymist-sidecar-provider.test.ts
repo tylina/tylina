@@ -670,6 +670,50 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('returns selection ladder ranges from mixed caption text to a bounded figure call', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = selectionStart + 'English'.length
+    const figureStart = source.indexOf('figure(')
+    const figureEnd = source.indexOf('\nAfter figure.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+      const figureRange = ranges.find((range) => {
+        const candidate = source.slice(range.start.offset, range.end.offset)
+        return (
+          range.start.offset <= figureStart &&
+          figureEnd <= range.end.offset &&
+          candidate.includes('rect(width: 40pt, height: 20pt)') &&
+          candidate.includes('caption: [图注 English mixed]') &&
+          !candidate.includes('After figure')
+        )
+      })
+
+      expect(figureRange).toBeDefined()
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
     const source = 'English text.\n中文光标。\n'
     const javascriptOffset = source.indexOf('光标')

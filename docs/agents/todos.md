@@ -188,7 +188,8 @@
 - [x] 真实 preview click 中 provider 直接返回 display equation 的粗 range fixture: 点击 block math 内部会选中整个 equation body，并用同一条 overlay 路径覆盖数学块。
 - [x] 真实 preview click 中 provider 直接返回 figure 的粗 range fixture: 点击 `#figure(...)` 内部非文本主体会选中整个 figure 调用；fixture 同时覆盖中文和英文 caption。
 - [x] provider-backed source range -> rendered selection boxes 支持跨源码行/跨视觉行的中英文混排选区，不再由前端只用 start/end 两个 caret 点合成单个大框。
-- [ ] 继续补更复杂结构的粗 range fixture，例如 package 输出，以及后续 selection ladder 产生的跨元素 source range。
+- [x] provider-backed selection ladder 已覆盖第一版跨元素 range: 从 figure caption 里的 `English` 文本可以扩到包含 `rect(...)` 和 `caption: [图注 English mixed]` 的 bounded `figure(...)` 调用，且不会吞掉后续普通段落；Rust provider、JSON CLI 和 TypeScript long-lived sidecar client 都有回归。
+- [ ] 继续补更复杂结构的粗 range fixture，例如 package 输出、theorem body、CeTZ/Fletcher 调用和更多 selection ladder 跨元素 range。
 - [x] Source mode 能同步定位当前 source range。
 - [x] Split mode 能同步定位当前 source range。
 - [x] Split mode 默认左源码、右预览。

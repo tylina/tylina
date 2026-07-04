@@ -653,6 +653,38 @@ fn suggests_selection_ladder_ranges_from_word_to_mixed_text_source_scope() {
 }
 
 #[test]
+fn suggests_selection_ladder_from_figure_caption_text_to_figure_call() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n";
+    let selection_start = source.find("English").expect("fixture has English text");
+    let selection_end = selection_start + "English".len();
+    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\nAfter figure.")
+        .expect("fixture has text after figure");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, selection_start, selection_end)
+        .expect("selection ladder request should run");
+
+    assert!(
+        ranges.iter().any(|range| {
+            if range.file_path != MAIN_FILE {
+                return false;
+            }
+            let candidate = &source[range.start.offset..range.end.offset];
+            range.start.offset <= figure_start
+                && figure_end <= range.end.offset
+                && candidate.contains("rect(width: 40pt, height: 20pt)")
+                && candidate.contains("caption: [图注 English mixed]")
+                && !candidate.contains("After figure")
+        }),
+        "selection ladder should include a bounded figure call candidate from mixed caption text: {ranges:?}",
+    );
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";

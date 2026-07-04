@@ -215,6 +215,63 @@ fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
 }
 
 #[test]
+fn sidecar_returns_selection_ladder_ranges_from_caption_text_to_figure_call() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n";
+    let selection_start = source.find("English").expect("fixture has English text");
+    let selection_end = selection_start + "English".len();
+    let figure_start = source.find("figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\nAfter figure.")
+        .expect("fixture has text after figure");
+
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "selectionLadderForSourceRange",
+            "filePath": MAIN_FILE,
+            "startOffset": selection_start,
+            "endOffset": selection_end
+        }
+    }));
+
+    let ranges = rendered["ranges"]
+        .as_array()
+        .expect("sidecar should return selection ladder ranges");
+    assert!(
+        ranges.iter().any(|range| {
+            if range["filePath"] != MAIN_FILE {
+                return false;
+            }
+            let Some(start) = range["start"]["offset"]
+                .as_u64()
+                .map(|offset| offset as usize)
+            else {
+                return false;
+            };
+            let Some(end) = range["end"]["offset"]
+                .as_u64()
+                .map(|offset| offset as usize)
+            else {
+                return false;
+            };
+            let candidate = &source[start..end];
+            start <= figure_start
+                && figure_end <= end
+                && candidate.contains("rect(width: 40pt, height: 20pt)")
+                && candidate.contains("caption: [图注 English mixed]")
+                && !candidate.contains("After figure")
+        }),
+        "selection ladder should include a bounded figure call candidate from mixed caption text: {rendered:?}",
+    );
+}
+
+#[test]
 fn sidecar_renders_real_svg_pages_with_page_metadata() {
     let rendered = run_sidecar(json!({
         "workspace": {
