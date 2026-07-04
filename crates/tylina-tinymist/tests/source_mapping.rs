@@ -839,6 +839,79 @@ fn compiles_cached_preview_package_fletcher_fixture_with_mixed_text() {
 }
 
 #[test]
+fn compiles_cached_preview_package_theorion_fixture_with_mixed_body() {
+    let source = "#import \"@preview/theorion:0.4.0\": *\n#show: show-theorion\n#set page(width: 280pt, height: 180pt, margin: 16pt)\n#theorem(title: \"中文 English theorem title\")[\n  中文 theorem body with English text.\n]\nAfter theorem.\n";
+    let body_start = source
+        .find("中文 theorem body")
+        .expect("fixture has Chinese theorem body text");
+    let body_offset = source
+        .find("English text")
+        .expect("fixture has English body text");
+    let body_end = body_start + "中文 theorem body with English text.".len();
+    let theorem_start = source.find("theorem(").expect("fixture has theorem call");
+    let theorem_end = source
+        .find("\nAfter theorem.")
+        .expect("fixture has text after theorem");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached Theorion preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled Theorion package fixture should render SVG pages");
+
+    assert_eq!(pages.len(), 1);
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, body_start, body_end)
+        .expect("Theorion body source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "Theorion body range should produce visible selection boxes: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, body_offset)
+        .expect("Theorion body source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("Theorion output hit should resolve to a source range")
+        .expect("Theorion output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        body_start <= resolved.start.offset
+            && resolved.start.offset <= body_end
+            && body_start <= resolved.end.offset
+            && resolved.end.offset <= body_end,
+        "Theorion output source range should stay inside the mixed theorem body: {resolved:?}",
+    );
+
+    let ranges = snapshot
+        .selection_ladder_for_source_range(MAIN_FILE, body_offset, body_offset + "English".len())
+        .expect("Theorion selection ladder request should run");
+    assert!(
+        ranges.iter().any(|range| {
+            range.file_path == MAIN_FILE
+                && range.start.offset <= theorem_start
+                && theorem_end <= range.end.offset
+                && source[range.start.offset..range.end.offset]
+                    .contains("中文 English theorem title")
+                && source[range.start.offset..range.end.offset]
+                    .contains("中文 theorem body with English text.")
+                && !source[range.start.offset..range.end.offset].contains("After theorem")
+        }),
+        "Theorion selection ladder should include the bounded theorem call: {ranges:?}",
+    );
+}
+
+#[test]
 fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_workspace() {
     let temp_dir = TempTestDir::new("tylina-memory-workspace");
     let main_file = temp_dir.path().join("main.typ");

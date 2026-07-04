@@ -533,6 +533,70 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps cached Theorion theorem body back to mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/theorion:0.4.0": *\n#show: show-theorion\n#set page(width: 280pt, height: 180pt, margin: 16pt)\n#theorem(title: "中文 English theorem title")[\n  中文 theorem body with English text.\n]\nAfter theorem.\n'
+    const bodyStart = source.indexOf('中文 theorem body')
+    const bodyOffset = source.indexOf('English text')
+    const bodyEnd = bodyStart + '中文 theorem body with English text.'.length
+    const theoremStart = source.indexOf('theorem(')
+    const theoremEnd = source.indexOf('\nAfter theorem.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: bodyOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: bodyStart,
+        endOffset: bodyEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: bodyOffset,
+        endOffset: bodyOffset + 'English'.length
+      })
+      const theoremRange = ranges.find(
+        (range) =>
+          range.filePath === mainFilePath &&
+          range.start.offset <= theoremStart &&
+          theoremEnd <= range.end.offset
+      )
+      expect(theoremRange).toBeDefined()
+      expect(source.slice(theoremRange?.start.offset, theoremRange?.end.offset)).toContain(
+        '中文 theorem body with English text.'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'

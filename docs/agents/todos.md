@@ -281,15 +281,15 @@
 - [x] 参考 Tinymist memory files 语义同步多文件草稿的第一步: serve session 把每次请求的 workspace.files 视作完整内存文件集合，并移除缺失文件。
 - [ ] 继续评估 `syncMemoryFiles`、`updateMemoryFiles`、`removeMemoryFiles` 对 Tylina UI/IPC 的完整映射。
 - [ ] 从 `local/github/compiled-typst/generated/native` 选择最小原生语法 fixture。
-- [ ] 从 `local/github/compiled-typst/generated/theorems` 选择最小 theorem fixture。
+- [x] 从 `local/github/compiled-typst/generated/theorems` 和缓存 `@preview/theorion:0.4.0` 参考并压缩出最小 theorem fixture: `#theorem(title: "中文 English theorem title")[中文 theorem body with English text.]`，覆盖 theorem body source offset、selection boxes 和 body -> theorem call/block selection ladder。
 - [ ] 从 `local/github/compiled-typst/generated/touying` 选择最小 Touying fixture。
 - [x] 从 `local/github/compiled-typst/generated/cetz` 参考并压缩出 CeTZ fixture: `@preview/cetz:0.4.2` 的 `canvas/content` 中英混合 label，覆盖 package 输出里的 source offset、click reverse 和 selection boxes。
 - [ ] 从 `local/github/compiled` 或 `local/github/compiled-typst/generated` 选择 `cetz-plot` fixture。
 - [x] 从 `local/github/compiled-typst/generated/fletcher` 参考并压缩出 Fletcher fixture: `@preview/fletcher:0.5.8` 的 `diagram/node/edge` 中英混合节点，覆盖 source offset、click reverse 和 selection boxes；selection boxes 需要在精确 glyph range 缺失时沿 selection ladder 回退到可渲染父范围。
-- [x] 记录已加入的 showybox、CeTZ、Fletcher fixture 覆盖的真实 UX 场景；theorem/Touying/Lilaq/cetz-plot 仍待记录。
+- [x] 记录已加入的 showybox、CeTZ、Fletcher、Theorion fixture 覆盖的真实 UX 场景；Touying/Lilaq/cetz-plot 仍待记录。
 - [ ] 不整批复制大语料入库。
 - [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 或 source lens UX 完成。
-- [ ] 包输出继续覆盖 theorem/Touying/cetz-plot/Lilaq，并能打开合理 source lens 或 Source/Split；CeTZ/Fletcher 已有后端/sidecar/client source mapping 小样例，但还没有真实 source lens UI。
+- [ ] 包输出继续覆盖 Touying/cetz-plot/Lilaq，并能打开合理 source lens 或 Source/Split；CeTZ/Fletcher/Theorion 已有后端/sidecar/client source mapping 小样例，但还没有真实 source lens UI。
 
 ## Phase 8: 第三方包通用体验
 
@@ -300,7 +300,7 @@
 - [x] Fletcher 小样例能编译。
 - [x] Fletcher 小样例能点击并显示范围。
 - [ ] Fletcher 小样例能打开 source lens 或 Source/Split。
-- [ ] theorem/theorion 样例能选择 theorem body 或 theorem block。
+- [x] theorem/theorion 样例能选择 theorem body 或 theorem block；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 theorem body。
 - [ ] Touying 小样例能编译并定位 slide 内容。
 - [ ] Touying 小样例能切换当前 slide/page。
 - [ ] Touying slide navigator 是按需 UI，不破坏默认 Document mode 清爽界面。
@@ -309,6 +309,7 @@
 - [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
 - [x] showybox 小样例能编译并显示合理 source range/selection boxes；当前只覆盖 `@preview/showybox:2.0.4` 的中英混合 body。
 - [x] CeTZ/Fletcher 中英混合小样例能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position 与 selection boxes；Fletcher 的 selection boxes 当前是合理父级 fallback，不代表完整 inline 编辑。
+- [x] Theorion 中英混合 theorem body 能通过 provider、JSON sidecar CLI 和 TypeScript long-lived client 映射 rendered position、selection boxes，并通过 selection ladder 扩到 theorem call/block；不代表 source lens 编辑完成。
 - [ ] Lilaq 这类块结构能显示合理 source range 或 fallback。
 - [ ] source lens 修改 package 调用或 literal 后能实时预览。
 - [ ] source lens 提交后正确回写 source。
