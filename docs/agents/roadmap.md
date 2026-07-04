@@ -727,7 +727,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 验收:
 
 - CeTZ 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。第一版真实桌面 UI 已验证: 点击 canvas/content label 后用 selection ladder 扩到中英混合 label，可以打开 source lens。
-- Fletcher 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。
+- Fletcher 小样例能编译、点击、显示范围，并打开 source lens 或 Source/Split。第一版真实桌面 UI 已验证: 点击 diagram node label 后用 selection ladder 扩到中英混合 label，可以打开 source lens。
 - theorem/theorion 样例能选择 theorem body 或 theorem block。里面的文本也要能正常编辑。
 - Touying 小样例能编译并定位 slide 内容。
 - 通过 source lens 修改 package 调用或 literal 后能实时预览并正确回写 source。

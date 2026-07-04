@@ -294,7 +294,7 @@
 - [x] 记录已加入的 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying fixture 覆盖的真实 UX 场景。
 - [ ] 不整批复制大语料入库。
 - [x] 第一版 package 输出源码定位: `@preview/showybox:2.0.4` 的中英混合 body 文本能定位 rendered position，body source range 能显示 selection boxes；当前只证明 showybox 小 fixture 的后端 source mapping，不代表 CeTZ/Fletcher/Touying 全部 source lens UX 完成。
-- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ 已有真实桌面 source lens UI 验证，cetz-plot/Lilaq/Fletcher/Theorion/Touying 还只有后端/sidecar/client source mapping 小样例。
+- [ ] 包输出继续能打开合理 source lens 或 Source/Split；CeTZ/Fletcher 已有真实桌面 source lens UI 验证，cetz-plot/Lilaq/Theorion/Touying 还只有后端/sidecar/client source mapping 小样例。
 
 ## Phase 8: 第三方包通用体验
 
@@ -306,7 +306,7 @@
 - [x] Lilaq 小样例能编译、定位 legend label 并显示范围；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 diagram/plot 参数或 label。
 - [x] Fletcher 小样例能编译。
 - [x] Fletcher 小样例能点击并显示范围。
-- [ ] Fletcher 小样例能打开 source lens 或 Source/Split。
+- [x] Fletcher 小样例能打开 source lens: 真实 Electron/CDP 中点击 `@preview/fletcher:0.5.8` diagram node 输出后先落 provider-backed caret，再用 selection ladder 扩到 `中文 Fletcher English node`，能显示 selection box 并打开 source lens。截图: `/tmp/tylina-fletcher-source-lens-ui-zh-en.png`。
 - [x] theorem/theorion 样例能选择 theorem body 或 theorem block；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，尚未证明真实 source lens 内编辑 theorem body。
 - [x] Touying 小样例能编译并定位 slide 内容；当前验证到 provider、JSON sidecar CLI 和 TypeScript long-lived client，可区分不同 slide 的 pageIndex，尚未证明真实 slide navigator UI。
 - [ ] Touying 小样例能切换当前 slide/page。
