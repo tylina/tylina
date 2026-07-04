@@ -283,6 +283,29 @@ export function createDefaultTinymistLspProcessOptions(
   startPath = process.cwd()
 ): LspProcessOptions {
   const rootPath = findRepoRootWithLocalTinymist(startPath)
+  const configuredCommand = process.env.TYLINA_TINYMIST_LSP_COMMAND?.trim()
+
+  if (configuredCommand) {
+    return {
+      command: configuredCommand,
+      args: ['lsp'],
+      cwd: rootPath
+    }
+  }
+
+  const localBinaryPath = join(
+    rootPath,
+    'local/tinymist/target/debug',
+    process.platform === 'win32' ? 'tinymist.exe' : 'tinymist'
+  )
+
+  if (existsSync(localBinaryPath)) {
+    return {
+      command: localBinaryPath,
+      args: ['lsp'],
+      cwd: rootPath
+    }
+  }
 
   return {
     command: 'cargo',

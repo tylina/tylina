@@ -1,8 +1,10 @@
 import { EventEmitter } from 'node:events'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import {
   createDefaultTinymistLspProcessOptions,
@@ -16,6 +18,10 @@ import {
 const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
 
 describe('source editor LSP transport', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   test('encodes and parses UTF-8 Content-Length framed JSON-RPC messages', () => {
     const received: LspJsonRpcMessage[] = []
     const message = {
@@ -252,6 +258,31 @@ describe('source editor LSP transport', () => {
         'lsp'
       ],
       cwd: repoRootPath
+    })
+  })
+
+  test('uses an explicitly configured Tinymist LSP command before local dev fallbacks', () => {
+    vi.stubEnv('TYLINA_TINYMIST_LSP_COMMAND', '/custom/bin/tinymist')
+
+    expect(createDefaultTinymistLspProcessOptions(repoRootPath)).toEqual({
+      command: '/custom/bin/tinymist',
+      args: ['lsp'],
+      cwd: repoRootPath
+    })
+  })
+
+  test('uses a built local Tinymist binary before falling back to cargo run', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-lfs-'))
+    const tinymistRoot = join(rootPath, 'local/tinymist')
+    const binaryPath = join(tinymistRoot, 'target/debug/tinymist')
+    mkdirSync(join(tinymistRoot, 'target/debug'), { recursive: true })
+    writeFileSync(join(tinymistRoot, 'Cargo.toml'), '[workspace]\n')
+    writeFileSync(binaryPath, '')
+
+    expect(createDefaultTinymistLspProcessOptions(rootPath)).toEqual({
+      command: binaryPath,
+      args: ['lsp'],
+      cwd: rootPath
     })
   })
 })
