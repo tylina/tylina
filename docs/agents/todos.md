@@ -54,6 +54,7 @@
 - [x] inline math 点击后通过 Tinymist sidecar 写入 selected source range，并显示 provider-backed caret。
 - [x] Document 点击得到 provider source range 后，Source mode textarea 定位到同一 source offset。
 - [x] Document 点击得到 provider source range 后，Split mode 左侧源码定位到同一 source offset。
+- [x] 接入第一版 Split active editing surface: 从 Source 进入 Split 时左侧 source editor 保持输入权；点击右侧真实 Document preview 后切到 Document surface/input bridge，键盘输入回写 Typst source、真实重编译成功并 remap caret，左侧 textarea 不再因 selection 同步抢焦点。截图: `/tmp/tylina-split-document-surface-input.png`。
 - [x] 编译失败时保留上一版成功 SVG，并且旧预览点击不映射到当前坏源码。
 - [x] 编译失败时显示底部轻量错误提示，不自动切模式，不泄漏 Electron IPC wrapper。
 - [x] 把当前一次性 Tinymist JSON CLI/adapter 改成长生命周期 sidecar 或等价 session，支持内存文件更新后复用 compiler/world/cache/artifact。

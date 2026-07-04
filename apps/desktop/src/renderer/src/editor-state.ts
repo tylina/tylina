@@ -19,6 +19,7 @@ import {
 import type { RenderedPosition, RenderedSvgPage } from '../../shared/document-intelligence'
 
 export type Mode = 'document' | 'source' | 'split'
+export type EditingSurface = 'document' | 'source'
 export type CompileStatus =
   | 'scaffold'
   | 'first-render-pending'
@@ -55,6 +56,7 @@ export interface PreviewState {
 
 export interface EditorState {
   mode: Mode
+  activeEditingSurface: EditingSurface
   source: string
   activeSourceFilePath: string
   workspace: WorkspaceState
@@ -111,6 +113,7 @@ export type PendingSourcePatch =
 
 export interface TestModeSnapshot {
   activeMode: Mode
+  activeEditingSurface: EditingSurface
   compileStatus: CompileStatus
   compileError: string | null
   previewKind: PreviewKind
@@ -196,6 +199,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
 
   return {
     mode: 'document',
+    activeEditingSurface: 'document',
     source,
     activeSourceFilePath: workspace.mainFilePath,
     workspace: rendered.workspace,
@@ -224,6 +228,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
 
   return {
     mode: 'document',
+    activeEditingSurface: 'document',
     source,
     activeSourceFilePath: workspace.mainFilePath,
     workspace,
@@ -298,6 +303,7 @@ export function updateEditorSourceFile(
       history,
       selectedSourceRange: null
     }),
+    activeEditingSurface: 'source',
     activeSourceFilePath: filePath
   }
 }
@@ -1650,12 +1656,56 @@ export function setEditorMode(state: EditorState, mode: Mode): EditorState {
     return state
   }
 
-  return { ...state, mode }
+  return {
+    ...state,
+    mode,
+    activeEditingSurface: createActiveEditingSurfaceForModeChange(state, mode)
+  }
+}
+
+export function activateDocumentEditingSurface(state: EditorState): EditorState {
+  if (state.mode !== 'document' && state.mode !== 'split') {
+    return state
+  }
+
+  if (state.activeEditingSurface === 'document') {
+    return state
+  }
+
+  return { ...state, activeEditingSurface: 'document' }
+}
+
+export function activateSourceEditingSurface(state: EditorState): EditorState {
+  if (state.mode !== 'source' && state.mode !== 'split') {
+    return state
+  }
+
+  if (state.activeEditingSurface === 'source') {
+    return state
+  }
+
+  return { ...state, activeEditingSurface: 'source' }
+}
+
+function createActiveEditingSurfaceForModeChange(
+  state: EditorState,
+  mode: Mode
+): EditingSurface {
+  if (mode === 'document') {
+    return 'document'
+  }
+
+  if (mode === 'source') {
+    return 'source'
+  }
+
+  return state.activeEditingSurface === 'document' ? 'document' : 'source'
 }
 
 export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
   return {
     activeMode: state.mode,
+    activeEditingSurface: state.activeEditingSurface,
     compileStatus: state.compileStatus,
     compileError: state.compileError,
     previewKind: state.preview.kind,
@@ -2089,7 +2139,10 @@ function createHistorySourceRange({
 }
 
 function createEditableDocumentSelection(state: EditorState): SourceSelection | null {
-  if (state.mode !== 'document') {
+  if (
+    state.mode !== 'document' &&
+    !(state.mode === 'split' && state.activeEditingSurface === 'document')
+  ) {
     return null
   }
 

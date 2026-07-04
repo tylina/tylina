@@ -790,7 +790,7 @@ collapsed Document selection has no rendered caret
 - 首次真实编译/provider ready 前的 loading/progress 已有第一版 first render pending / failed 状态；后续还要细化 provider initializing、资源/字体/包加载和打开项目进度，继续禁止用 scaffold 或假占位文档冒充首屏预览。
 - 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 未完成。
 - Theorion/showybox/Touying body 内普通文本需要优先 direct edit；不能因为外层是包输出或样式容器就默认整块 selection。
-- Active edit range 和 editing surface 还没有成为统一状态；SourcePane、Document selection 和 source lens 仍容易各自维护范围。
+- Editing surface 已有第一版状态，能区分 Document、Source 和 Split 右侧 Document input bridge 的输入归属；但 active edit range 仍未完全统一到同一套状态，SourcePane、Document selection 和 source lens 仍容易各自维护范围。
 - Split/Source 仍是 textarea，没有浅高亮 active edit range、LSP completion/hover/diagnostics 或语义高亮。
 - Lens 定位、尺寸、拖动和不遮挡 active edit range 还没有完整验证。
 - 真实平台 IME 还没有完成: 当前已有 `compositionend.data`、input bridge value / `InputEvent.data` 提交路径，以及 CDP 可验证的 preedit draft compile 路径，但还不能据此宣称系统中文输入法全路径可用；候选窗必须跟随 provider-backed caret，首个拼音字母不能通过 keydown 污染 source，真实 preedit 下划线/候选窗、确认/取消、回车/空格选词和 Backspace 改候选仍要实测。

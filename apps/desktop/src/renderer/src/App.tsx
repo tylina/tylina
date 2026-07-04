@@ -16,6 +16,8 @@ import {
 
 import {
   TYLINA_RENDERED_EVENT,
+  activateDocumentEditingSurface,
+  activateSourceEditingSurface,
   applyDocumentBackspace,
   applyDocumentCompositionCancel,
   applyDocumentCaretMove,
@@ -125,12 +127,15 @@ export function App(): JSX.Element {
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const isDocumentEditingSurfaceActive =
+    editorState.mode === 'document' ||
+    (editorState.mode === 'split' && editorState.activeEditingSurface === 'document')
   const canHandleDocumentKeys =
-    editorState.mode === 'document' &&
+    isDocumentEditingSurfaceActive &&
     Boolean(documentIntelligence) &&
     editorState.preview.kind === 'typst'
   const canEditDocument =
-    editorState.mode === 'document' &&
+    isDocumentEditingSurfaceActive &&
     Boolean(documentIntelligence && sourceSelection) &&
     editorState.preview.kind === 'typst'
   const selectedSourceText = createSelectedSourceText({
@@ -143,7 +148,7 @@ export function App(): JSX.Element {
     selectedSourceRange: editorState.selectedSourceRange
   })
   const sourcePaneState = createSourcePaneState(editorState)
-  const canCopyDocument = editorState.mode === 'document' && Boolean(selectedSourceText)
+  const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
     editorState.mode === 'document' &&
@@ -389,6 +394,8 @@ export function App(): JSX.Element {
         <SourcePane
           source={sourcePaneState.source}
           sourceSelection={sourcePaneState.sourceSelection}
+          isActive={true}
+          onActivate={handleActivateSourceSurface}
           onChange={(source) =>
             setEditorState((currentState) =>
               updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
@@ -403,6 +410,8 @@ export function App(): JSX.Element {
           <SourcePane
             source={sourcePaneState.source}
             sourceSelection={sourcePaneState.sourceSelection}
+            isActive={editorState.activeEditingSurface === 'source'}
+            onActivate={handleActivateSourceSurface}
             onChange={(source) =>
               setEditorState((currentState) =>
                 updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
@@ -449,6 +458,14 @@ export function App(): JSX.Element {
                 ? handlePreviewPageDoubleClick
                 : undefined
             }
+            onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
+            onCopy={canCopyDocument ? handleDocumentCopy : undefined}
+            onCut={canCutDocument ? handleDocumentCut : undefined}
+            onPaste={canEditDocument ? handleDocumentPaste : undefined}
+            onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
+            onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
+            onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
+            onActivateDocumentSurface={handleActivateDocumentSurface}
           />
         </div>
       ) : (
@@ -496,6 +513,7 @@ export function App(): JSX.Element {
           onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
           onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
           onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
+          onActivateDocumentSurface={handleActivateDocumentSurface}
           onOpenSourceLens={handleOpenSourceLens}
           onChangeSourceLensDraft={handleChangeSourceLensDraft}
           onCommitSourceLens={handleCommitSourceLens}
@@ -583,6 +601,14 @@ export function App(): JSX.Element {
       event.preventDefault()
       setEditorState((currentState) => applyDocumentTextInput(currentState, event.key))
     }
+  }
+
+  function handleActivateDocumentSurface(): void {
+    setEditorState((currentState) => activateDocumentEditingSurface(currentState))
+  }
+
+  function handleActivateSourceSurface(): void {
+    setEditorState((currentState) => activateSourceEditingSurface(currentState))
   }
 
   function handleExpandSelection(): void {
@@ -1188,11 +1214,15 @@ function isStrictlyLargerSourceRange(candidate: SourceRange, current: SourceRang
 function SourcePane({
   source,
   sourceSelection,
+  isActive,
+  onActivate,
   onChange,
   onSelectSourceRange
 }: {
   source: string
   sourceSelection: SourceSelection | null
+  isActive: boolean
+  onActivate: () => void
   onChange: (nextSource: string) => void
   onSelectSourceRange: (selection: SourceSelection) => void
 }): JSX.Element {
@@ -1215,14 +1245,16 @@ function SourcePane({
       return
     }
 
-    textarea.focus()
+    if (isActive) {
+      textarea.focus()
+    }
     textarea.setSelectionRange(sourceSelection.start, sourceSelection.end)
     textarea.scrollTop = createSourcePaneSelectionScrollTop({
       source,
       selection: sourceSelection,
       ...createSourcePaneScrollMetrics(textarea)
     })
-  }, [source, sourceSelection?.start, sourceSelection?.end])
+  }, [isActive, source, sourceSelection?.start, sourceSelection?.end])
 
   return (
     <textarea
@@ -1230,9 +1262,20 @@ function SourcePane({
       ref={textareaRef}
       spellCheck={false}
       value={source}
-      onChange={(event) => onChange(event.currentTarget.value)}
-      onKeyUp={(event) => emitSourceSelection(event.currentTarget)}
-      onMouseUp={(event) => emitSourceSelection(event.currentTarget)}
+      onFocus={onActivate}
+      onPointerDown={onActivate}
+      onChange={(event) => {
+        onActivate()
+        onChange(event.currentTarget.value)
+      }}
+      onKeyUp={(event) => {
+        onActivate()
+        emitSourceSelection(event.currentTarget)
+      }}
+      onMouseUp={(event) => {
+        onActivate()
+        emitSourceSelection(event.currentTarget)
+      }}
       onSelect={(event) => emitSourceSelection(event.currentTarget)}
     />
   )
@@ -1446,6 +1489,7 @@ function PreviewPane({
   onCompositionStart,
   onCompositionEnd,
   onInput,
+  onActivateDocumentSurface,
   onOpenSourceLens,
   onChangeSourceLensDraft,
   onCommitSourceLens,
@@ -1474,6 +1518,7 @@ function PreviewPane({
   onCompositionStart?: (event: ReactCompositionEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
   onInput?: (event: ReactFormEvent<HTMLTextAreaElement>) => void
+  onActivateDocumentSurface?: () => void
   onOpenSourceLens?: () => void
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
@@ -1530,6 +1575,7 @@ function PreviewPane({
           return
         }
 
+        onActivateDocumentSurface?.()
         inputBridgeRef.current?.focus()
         if (inputBridgeRef.current) {
           event.preventDefault()

@@ -16,6 +16,8 @@ import {
   applyDocumentSelectionMove,
   applyDocumentPaste,
   applyDocumentTextInput,
+  activateDocumentEditingSurface,
+  activateSourceEditingSurface,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
@@ -70,6 +72,7 @@ describe('desktop editor state', () => {
     expect(state.workspace.mainFilePath).toBe('/untitled/main.typ')
     expect(createTestModeSnapshot(state)).toEqual({
       activeMode: 'document',
+      activeEditingSurface: 'document',
       compileStatus: 'scaffold',
       compileError: null,
       previewKind: 'scaffold',
@@ -105,6 +108,7 @@ describe('desktop editor state', () => {
     expect(state.preview.svgPages).toEqual([])
     expect(createTestModeSnapshot(state)).toEqual({
       activeMode: 'document',
+      activeEditingSurface: 'document',
       compileStatus: 'first-render-pending',
       compileError: null,
       previewKind: 'loading',
@@ -2710,6 +2714,31 @@ Second Touying English slide body.
     expect(applyDocumentPaste(state, 'x')).toBe(state)
   })
 
+  test('allows Split document input only after the Document surface is active', () => {
+    const source = 'Split text.\n'
+    const baseState = createInitialEditorState(source)
+    const caret = createSourceRangeForOffsets(baseState, source.indexOf('text'))
+    const selected = applySelectedSourceRange(baseState, caret)
+    const split = setEditorMode(setEditorMode(selected, 'source'), 'split')
+
+    expect(split.activeEditingSurface).toBe('source')
+    expect(applyDocumentTextInput(split, 'x')).toBe(split)
+
+    const documentActive = activateDocumentEditingSurface(split)
+    const documentDraft = applyDocumentTextInput(documentActive, 'x')
+
+    expect(documentDraft.source).toBe('Split xtext.\n')
+    expect(documentDraft.pendingSourcePatch).toEqual({
+      selectedSourceRange: createSourceRangeForOffsets(documentDraft, source.indexOf('text') + 1),
+      historyGroup: 'document-text-input'
+    })
+
+    const sourceActive = activateSourceEditingSurface(documentActive)
+
+    expect(sourceActive.activeEditingSurface).toBe('source')
+    expect(applyDocumentTextInput(sourceActive, 'y')).toBe(sourceActive)
+  })
+
   test('maps Typst page coordinates to overlay percentages', () => {
     expect(
       createPageOverlayPoint({
@@ -2787,6 +2816,7 @@ Second Touying English slide body.
 
     expect(detail).toEqual({
       activeMode: 'document',
+      activeEditingSurface: 'document',
       compileStatus: 'scaffold',
       compileError: null,
       previewKind: 'scaffold',
