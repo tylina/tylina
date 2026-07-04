@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   applyRenderedSvgPages,
+  applySelectedRenderedSelectionBoxes,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   createInitialEditorState
@@ -11,6 +12,7 @@ import {
   applySourceLensTextInput,
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
+  createLabelTriggerSourceLensDraft,
   createReferenceTriggerSourceLensDraft
 } from './source-lens'
 
@@ -117,6 +119,97 @@ describe('source lens triggers', () => {
       initialSelection: { start: 1, end: 1 },
       commitOnEnter: true,
       triggerKind: 'reference'
+    })
+  })
+
+  test('creates a label trigger draft from a provider-backed heading text caret', () => {
+    const source = '= Heading\nParagraph.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading</text><text>Paragraph.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('\nParagraph.')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 150, y: 72, height: 30, kind: 'text' }]
+    )
+
+    expect(createLabelTriggerSourceLensDraft(selected)).toEqual({
+      range: createSourceRangeForOffsets(rendered, offset),
+      value: '<>',
+      originalValue: '',
+      anchorBoxes: [{ pageIndex: 0, x: 150, y: 72, width: 2, height: 30 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      initialSelection: { start: 1, end: 1 },
+      commitOnEnter: true,
+      triggerKind: 'label'
+    })
+  })
+
+  test('does not create a label trigger draft for a plain paragraph text caret', () => {
+    const source = 'Before after.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Before after.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('after')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
+    )
+
+    expect(createLabelTriggerSourceLensDraft(selected)).toBeNull()
+  })
+
+  test('does not create a label trigger draft in the middle of heading text', () => {
+    const source = '= Heading\nParagraph.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading</text><text>Paragraph.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('Heading') + 'He'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 112, y: 72, height: 30, kind: 'text' }]
+    )
+
+    expect(createLabelTriggerSourceLensDraft(selected)).toBeNull()
+  })
+
+  test('creates a label trigger draft after a provider-backed structure selection', () => {
+    const source = '#rect(width: 40pt, height: 20pt)\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="20" height="20" /></svg>'
+      }
+    ])
+    const start = source.indexOf('#rect')
+    const end = source.indexOf('\n')
+    const selected = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, start, end)),
+      [{ pageIndex: 0, x: 72, y: 120, width: 40, height: 20 }]
+    )
+
+    expect(createLabelTriggerSourceLensDraft(selected)).toEqual({
+      range: createSourceRangeForOffsets(rendered, end),
+      value: '<>',
+      originalValue: '',
+      anchorBoxes: [{ pageIndex: 0, x: 72, y: 120, width: 40, height: 20 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      initialSelection: { start: 1, end: 1 },
+      commitOnEnter: true,
+      triggerKind: 'label'
     })
   })
 

@@ -349,7 +349,8 @@
 - [x] 第一版 Document mode 输入 `$` 时自动打开 inline math source lens，draft 初始化为 `$<caret>$`，不把未闭合 `$` 直接写入 committed source；当前仍使用旧 textarea lens UI，不代表最终 lens UI 完成。
 - [x] 第一版 Document mode 输入 `#` 时自动打开 code/script source lens，draft 初始化为 `#<caret>`，不把未完成 code/script 直接写入 committed source；当前只完成 trigger 和局部错误边界，还没有 Tinymist completion/hover/diagnostics 或多行 code/script UX。
 - [ ] Document mode 输入 `@` 时自动打开 reference/citation lens，draft 初始化为 `@<caret>`，复用 Tinymist label/citation completion、hover 和 diagnostics。
-- [ ] 对象或 selection 后输入 `<` 时打开 label chip/lens；普通文本里的裸 `<` 不触发 lens，仍按普通字符输入。
+- [x] 第一版 Document mode `<label>` trigger lens: heading 文本末尾/尾部空白输入 `<` 会打开 lens-local `<>` draft，caret 位于中间；provider-backed 非折叠 selection 后输入 `<` 会在 selection end 创建 `<>` draft，当前单测覆盖 structure selection；普通段落里的裸 `<` 仍作为普通字符输入，不触发 lens。真实 Electron/CDP 已验证 heading 触发 lens 和普通段落字面 `<` 输入，截图 `/tmp/tylina-label-trigger-heading-lens.png`、`/tmp/tylina-label-trigger-paragraph-less-literal.png`。这只证明第一版保守入口，不代表完整 `<label>` chip/lens、数学/figure/table/theorem trailing label、Tinymist source context 或 LSP completion 完成。
+- [ ] 完整 `<label>` chip/lens 语义: 只有可附着对象/selection/context 上的 `<label>` 走轻量 lens；普通文本和 heading 正文中间裸 `<` 不触发；`$ x + y $ <math>`、`#figure(... ) <fig>`、table/figure/theorem/showybox/Touying 等带 trailing label 的对象要作为整体 source-backed range 处理。
 - [ ] `$` / `#` / `@` 自动 trigger lens 打开时保持触发前最后一次成功 preview；触发字符进入 lens-local draft，不让主 Document preview 进入坏编译状态。Label chip/lens 的 `<...>` draft 同理。
 - [ ] 数学对象 range 覆盖 trailing label: `$ x + y $ <math>` 这类公式在 Document selection、Source/Split 高亮、copy/delete 和结构 lens 中作为公式加 label 的整体 source-backed object 处理，而不是只截取 `$ x + y $`。
 - [ ] Inline math lens 可输入数学内容并实时渲染附近 preview；默认显示一行 `$...$` source，位于公式或 caret 上方，空间不足时翻转到最近不遮挡位置；不能切开 SVG 页面或遮挡当前公式/文字。

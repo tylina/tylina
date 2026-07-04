@@ -1,5 +1,6 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 
+import { createSourceRangeForSelection } from './editor-state'
 import type { EditorState, RenderedSelectionBox } from './editor-state'
 
 export interface SourceLensDraft {
@@ -10,7 +11,7 @@ export interface SourceLensDraft {
   sourceRevision: number
   initialSelection?: SourceLensTextSelection
   commitOnEnter?: boolean
-  triggerKind?: 'inline-math' | 'code' | 'reference'
+  triggerKind?: 'inline-math' | 'code' | 'reference' | 'label'
 }
 
 export interface SourceLensTextSelection {
@@ -66,6 +67,31 @@ export function createReferenceTriggerSourceLensDraft(state: EditorState): Sourc
   })
 }
 
+export function createLabelTriggerSourceLensDraft(state: EditorState): SourceLensDraft | null {
+  if (
+    state.mode !== 'document' ||
+    state.compileStatus !== 'success' ||
+    !state.selectedSourceRange ||
+    state.selectedSourceRange.filePath !== state.workspace.mainFilePath
+  ) {
+    return null
+  }
+
+  if (!isCollapsedSourceRange(state.selectedSourceRange)) {
+    return createSelectionLabelTriggerSourceLensDraft(state)
+  }
+
+  if (!isHeadingLineCaret(state.source, state.selectedSourceRange.start.offset)) {
+    return null
+  }
+
+  return createTextCaretTriggerSourceLensDraft(state, {
+    value: '<>',
+    initialSelection: { start: 1, end: 1 },
+    triggerKind: 'label'
+  })
+}
+
 function createTextCaretTriggerSourceLensDraft(
   state: EditorState,
   {
@@ -116,6 +142,53 @@ function createTextCaretTriggerSourceLensDraft(
 
 function isCollapsedSourceRange(range: SourceRange): boolean {
   return range.start.offset === range.end.offset
+}
+
+function createSelectionLabelTriggerSourceLensDraft(
+  state: EditorState
+): SourceLensDraft | null {
+  if (!state.selectedSourceRange || state.selectedRenderedSelectionBoxes.length === 0) {
+    return null
+  }
+
+  const insertionOffset = Math.max(
+    state.selectedSourceRange.start.offset,
+    state.selectedSourceRange.end.offset
+  )
+  const range = createSourceRangeForSelection({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    selection: { start: insertionOffset, end: insertionOffset }
+  })
+  if (!range) {
+    return null
+  }
+
+  return {
+    range,
+    value: '<>',
+    originalValue: '',
+    anchorBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
+    sourceRevision: state.workspace.sourceRevision,
+    initialSelection: { start: 1, end: 1 },
+    commitOnEnter: true,
+    triggerKind: 'label'
+  }
+}
+
+function isHeadingLineCaret(source: string, offset: number): boolean {
+  const lineStart = source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+  const lineEndIndex = source.indexOf('\n', offset)
+  const lineEnd = lineEndIndex === -1 ? source.length : lineEndIndex
+  const line = source.slice(lineStart, lineEnd)
+  const beforeCaret = source.slice(lineStart, offset)
+  const afterCaret = source.slice(offset, lineEnd)
+
+  return (
+    /^=+\s+\S/.test(line) &&
+    /^=+\s+.*\S\s*$/.test(beforeCaret) &&
+    afterCaret.trim().length === 0
+  )
 }
 
 function clampTextOffset(offset: number, length: number): number {
