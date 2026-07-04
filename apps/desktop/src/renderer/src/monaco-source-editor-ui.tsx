@@ -5,17 +5,25 @@ import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { SourceSelection } from './editor-state'
+import {
+  createMonacoDiagnosticMarkerData,
+  type MonacoDiagnosticMarkerData
+} from './monaco-source-editor-diagnostics'
+import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument } from './source-editor-model'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
   source: string
   sourceSelection: SourceSelection | null
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
   isActive: boolean
   onActivate: () => void
   onChange: (nextSource: string) => void
   onSelectSourceRange: (selection: SourceSelection) => void
 }
+
+export const SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-editor-lsp'
 
 declare global {
   interface Window {
@@ -31,6 +39,7 @@ export function MonacoSourceEditor({
   sourceDocument,
   source,
   sourceSelection,
+  diagnosticMarkers,
   isActive,
   onActivate,
   onChange,
@@ -57,6 +66,11 @@ export function MonacoSourceEditor({
     if (model.getValue() !== source) {
       model.setValue(source)
     }
+    applyMonacoDiagnosticMarkers({
+      model,
+      sourceDocument,
+      diagnosticMarkers
+    })
 
     const editor = monaco.editor.create(container, {
       automaticLayout: true,
@@ -104,6 +118,7 @@ export function MonacoSourceEditor({
       for (const disposable of disposables) {
         disposable.dispose()
       }
+      monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
       editor.dispose()
       editorRef.current = null
       if (!existingModel) {
@@ -141,6 +156,19 @@ export function MonacoSourceEditor({
       applyingExternalChangeRef
     })
   }, [isActive, sourceSelection?.start, sourceSelection?.end])
+
+  useEffect(() => {
+    const model = modelRef.current
+    if (!model) {
+      return
+    }
+
+    applyMonacoDiagnosticMarkers({
+      model,
+      sourceDocument,
+      diagnosticMarkers
+    })
+  }, [sourceDocument.uri, diagnosticMarkers])
 
   return <div ref={containerRef} className="monacoSourceEditor" data-testid="monaco-source-editor" />
 }
@@ -194,6 +222,41 @@ function applyMonacoSourceSelection({
       editor.focus()
     }
   })
+}
+
+function applyMonacoDiagnosticMarkers({
+  model,
+  sourceDocument,
+  diagnosticMarkers
+}: {
+  model: monaco.editor.ITextModel
+  sourceDocument: SourceEditorDocument
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
+}): void {
+  monaco.editor.setModelMarkers(
+    model,
+    SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER,
+    createMonacoDiagnosticMarkerData({
+      model,
+      markers: diagnosticMarkers,
+      uri: sourceDocument.uri,
+      severity: {
+        error: monaco.MarkerSeverity.Error,
+        warning: monaco.MarkerSeverity.Warning,
+        information: monaco.MarkerSeverity.Info,
+        hint: monaco.MarkerSeverity.Hint
+      }
+    }).map(createMonacoMarkerData)
+  )
+}
+
+function createMonacoMarkerData(
+  marker: MonacoDiagnosticMarkerData
+): monaco.editor.IMarkerData {
+  return {
+    ...marker,
+    code: marker.code === undefined ? undefined : String(marker.code)
+  }
 }
 
 function runMonacoExternalSync(

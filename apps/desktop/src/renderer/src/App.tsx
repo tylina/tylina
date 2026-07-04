@@ -93,6 +93,7 @@ import {
   createSourceEditorLanguageServiceSession,
   type SourceEditorLanguageServiceSession
 } from './source-editor-language-service-session'
+import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 
@@ -135,6 +136,9 @@ export function App(): JSX.Element {
   editorStateRef.current = editorState
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
+  const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
+    SourceEditorDiagnosticMarker[]
+  >([])
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
@@ -204,7 +208,8 @@ export function App(): JSX.Element {
     }
 
     const session = createSourceEditorLanguageServiceSession({
-      api: sourceEditorLanguageService
+      api: sourceEditorLanguageService,
+      onDiagnosticMarkers: setSourceEditorDiagnosticMarkers
     })
     sourceEditorLanguageServiceSessionRef.current = session
 
@@ -213,6 +218,7 @@ export function App(): JSX.Element {
       if (sourceEditorLanguageServiceSessionRef.current === session) {
         sourceEditorLanguageServiceSessionRef.current = null
       }
+      setSourceEditorDiagnosticMarkers([])
       session.dispose()
     }
   }, [sourceEditorLanguageService])
@@ -227,6 +233,7 @@ export function App(): JSX.Element {
       const syncedDocument = syncedSourceEditorDocumentRef.current
       if (syncedDocument) {
         syncedSourceEditorDocumentRef.current = null
+        setSourceEditorDiagnosticMarkers([])
         void sourceEditorLanguageServiceSessionRef.current
           ?.closeDocument({ document: syncedDocument })
           .catch(() => undefined)
@@ -500,6 +507,7 @@ export function App(): JSX.Element {
           sourceDocument={sourcePaneState.document}
           source={sourcePaneState.source}
           sourceSelection={sourcePaneState.sourceSelection}
+          diagnosticMarkers={sourceEditorDiagnosticMarkers}
           isActive={true}
           onActivate={handleActivateSourceSurface}
           onChange={(source) =>
@@ -517,6 +525,7 @@ export function App(): JSX.Element {
             sourceDocument={sourcePaneState.document}
             source={sourcePaneState.source}
             sourceSelection={sourcePaneState.sourceSelection}
+            diagnosticMarkers={sourceEditorDiagnosticMarkers}
             isActive={editorState.activeEditingSurface === 'source'}
             onActivate={handleActivateSourceSurface}
             onChange={(source) =>

@@ -2,12 +2,14 @@ import type { JSX } from 'react'
 
 import type { SourceSelection } from './editor-state'
 import { MonacoSourceEditor } from './monaco-source-editor-ui'
+import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument } from './source-editor-model'
 
 export function SourcePane({
   sourceDocument,
   source,
   sourceSelection,
+  diagnosticMarkers,
   isActive,
   onActivate,
   onChange,
@@ -16,6 +18,7 @@ export function SourcePane({
   sourceDocument: SourceEditorDocument
   source: string
   sourceSelection: SourceSelection | null
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
   isActive: boolean
   onActivate: () => void
   onChange: (nextSource: string) => void
@@ -33,6 +36,7 @@ export function SourcePane({
         sourceDocument={sourceDocument}
         source={source}
         sourceSelection={sourceSelection}
+        diagnosticMarkers={diagnosticMarkers}
         isActive={isActive}
         onActivate={onActivate}
         onChange={onChange}

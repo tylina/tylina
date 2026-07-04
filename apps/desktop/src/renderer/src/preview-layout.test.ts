@@ -182,6 +182,23 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getOffsetAt')
   })
 
+  test('renders LSP diagnostics as Monaco markers without a persistent diagnostics panel', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}`
+
+    expect(appSource).toContain('sourceEditorDiagnosticMarkers')
+    expect(appSource).toContain('onDiagnosticMarkers: setSourceEditorDiagnosticMarkers')
+    expect(sourceUi).toContain('diagnosticMarkers={sourceEditorDiagnosticMarkers}')
+    expect(sourcePaneUiSource).toContain('diagnosticMarkers: SourceEditorDiagnosticMarker[]')
+    expect(monacoSourceEditorUiSource).toContain('diagnosticMarkers: SourceEditorDiagnosticMarker[]')
+    expect(monacoSourceEditorUiSource).toContain('monaco.editor.setModelMarkers')
+    expect(monacoSourceEditorUiSource).toContain("SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER")
+    expect(sourceUi).not.toContain('diagnosticsPanel')
+    expect(sourceUi).not.toContain('diagnosticsStatus')
+  })
+
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
