@@ -77,6 +77,11 @@ import {
   type Mode,
   type SourceSelection
 } from './editor-state'
+import {
+  createInlineMathTriggerSourceLensDraft,
+  type SourceLensDraft,
+  type SourceLensTextSelection
+} from './source-lens'
 
 const nextMode: Record<Mode, Mode> = {
   document: 'source',
@@ -88,14 +93,6 @@ const modeIcon: Record<Mode, string> = {
   document: 'D',
   source: '{}',
   split: '||'
-}
-
-interface SourceLensDraft {
-  range: SourceRange
-  value: string
-  originalValue: string
-  anchorBoxes: EditorState['selectedRenderedSelectionBoxes']
-  sourceRevision: number
 }
 
 interface PreviewPagePoint {
@@ -623,6 +620,21 @@ export function App(): JSX.Element {
       !sourceSelection
     ) {
       return
+    }
+
+    if (event.key === '$' && !sourceLensDraft) {
+      const triggerDraft = createInlineMathTriggerSourceLensDraft(editorState)
+      if (triggerDraft) {
+        event.preventDefault()
+        setSourceLensDraft(triggerDraft)
+        setEditorState((currentState) =>
+          applySourceLensPreviewDraft(currentState, {
+            range: triggerDraft.range,
+            replacement: triggerDraft.value
+          })
+        )
+        return
+      }
     }
 
     if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event)) {
@@ -1504,6 +1516,8 @@ function SourceLensEditor({
   anchorBox,
   pageSize,
   value,
+  initialSelection,
+  commitOnEnter,
   compileError,
   canCommit,
   onChange,
@@ -1513,6 +1527,8 @@ function SourceLensEditor({
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   pageSize: { width: number; height: number }
   value: string
+  initialSelection?: SourceLensTextSelection
+  commitOnEnter?: boolean
   compileError: string | null
   canCommit: boolean
   onChange: (value: string) => void
@@ -1523,9 +1539,19 @@ function SourceLensEditor({
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
 
   useEffect(() => {
-    textareaRef.current?.focus()
-    textareaRef.current?.select()
-  }, [])
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    textarea.focus()
+    if (initialSelection) {
+      textarea.setSelectionRange(initialSelection.start, initialSelection.end)
+      return
+    }
+
+    textarea.select()
+  }, [initialSelection])
 
   return (
     <form
@@ -1558,6 +1584,14 @@ function SourceLensEditor({
           if (event.key === 'Escape') {
             event.preventDefault()
             onCancel()
+            return
+          }
+
+          if (event.key === 'Enter' && commitOnEnter) {
+            event.preventDefault()
+            if (canCommit) {
+              onCommit()
+            }
             return
           }
 
@@ -1952,6 +1986,8 @@ function PreviewPane({
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
+                    initialSelection={sourceLensDraft.initialSelection}
+                    commitOnEnter={sourceLensDraft.commitOnEnter}
                     compileError={sourceLensError}
                     canCommit={canCommitSourceLensDraft}
                     onChange={onChangeSourceLensDraft}
@@ -1959,7 +1995,7 @@ function PreviewPane({
                     onCancel={onCancelSourceLens}
                   />
                 ) : null}
-                {selectedRenderedPositions
+                {(sourceLensDraft ? [] : selectedRenderedPositions)
                   .filter((position) => position.pageIndex === page.pageIndex)
                   .map((position, index) => {
                     const overlayBox = createPageOverlayCaretBox({

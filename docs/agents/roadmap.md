@@ -143,6 +143,8 @@ Tylina 的第一屏应该是可用的文档编辑面，不是 landing page，也
 - 没有错误、没有选区、没有主动打开文件树时，界面不应该出现额外说明文字、状态栏或 inspector。
 - 初始加载、打开项目、启动 provider、加载资源/字体/包和等待第一次真实编译时，应显示明确 loading/progress/skeleton 状态；不能用假文档、假正文或 scaffold 预览冒充已经可编辑的 Document 页面。
 - 所有浮层、source lens、错误提示和模式按钮都要通过真实截图检查，避免遮挡文字或显得像后台系统 UI。
+- 真实截图/自动化点击必须先确认命中真实内容: 文本点击应从 SVG glyph/group/line bbox 或 provider 命中区域选点，不能用页面百分比或空白点击结果判断编辑能力。
+- 新增 UI 行为时要优先拆清模块边界。`App.tsx`、`editor-state.ts` 或测试文件继续膨胀到上千行时，应按 PreviewPane、Document input bridge、source lens、SourcePane、provider bridge 等边界拆分，而不是继续追加条件分支。
 
 ### Natural Reachability
 
