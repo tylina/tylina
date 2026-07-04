@@ -41,6 +41,39 @@ export interface MonacoHover {
   range?: MonacoCompletionRange
 }
 
+export interface MonacoCodeActionList<Resource = string> {
+  actions: MonacoCodeAction<Resource>[]
+  dispose(): void
+}
+
+export interface MonacoCodeAction<Resource = string> {
+  title: string
+  command?: MonacoCodeActionCommand
+  edit?: MonacoWorkspaceEdit<Resource>
+  kind?: string
+  isPreferred?: boolean
+  disabled?: string
+}
+
+export interface MonacoCodeActionCommand {
+  id: string
+  title: string
+  arguments?: unknown[]
+}
+
+export interface MonacoWorkspaceEdit<Resource = string> {
+  edits: MonacoWorkspaceTextEdit<Resource>[]
+}
+
+export interface MonacoWorkspaceTextEdit<Resource = string> {
+  resource: Resource
+  textEdit: {
+    range: MonacoCompletionRange
+    text: string
+  }
+  versionId: undefined
+}
+
 export interface MonacoMarkdownString {
   value: string
 }
@@ -113,6 +146,24 @@ export function createMonacoHover({
   }
 }
 
+export function createMonacoCodeActionList<Resource = string>({
+  response,
+  createResource
+}: {
+  response: unknown
+  createResource: (uri: string) => Resource
+}): MonacoCodeActionList<Resource> {
+  const actions = parseLspCodeActions(response).flatMap((action) => {
+    const monacoAction = createMonacoCodeAction({ action, createResource })
+    return monacoAction ? [monacoAction] : []
+  })
+
+  return {
+    actions,
+    dispose() {}
+  }
+}
+
 function parseLspCompletionList(response: unknown): LspCompletionList {
   if (Array.isArray(response)) {
     return { items: response as LspCompletionItem[] }
@@ -126,6 +177,146 @@ function parseLspCompletionList(response: unknown): LspCompletionList {
   }
 
   return { items: [] }
+}
+
+function parseLspCodeActions(response: unknown): Record<string, unknown>[] {
+  return Array.isArray(response) ? response.filter(isRecord) : []
+}
+
+function createMonacoCodeAction<Resource>({
+  action,
+  createResource
+}: {
+  action: Record<string, unknown>
+  createResource: (uri: string) => Resource
+}): MonacoCodeAction<Resource> | null {
+  if (typeof action.title !== 'string') {
+    return null
+  }
+
+  const command = createMonacoCodeActionCommand(action)
+  const edit = createMonacoWorkspaceEdit({ edit: action.edit, createResource })
+  if (!command && !edit) {
+    return null
+  }
+
+  return {
+    title: action.title,
+    ...(command ? { command } : {}),
+    ...(edit ? { edit } : {}),
+    ...(typeof action.kind === 'string' ? { kind: action.kind } : {}),
+    ...(action.isPreferred === true ? { isPreferred: true } : {}),
+    ...createOptionalDisabledReason(action.disabled)
+  }
+}
+
+function createMonacoCodeActionCommand(
+  action: Record<string, unknown>
+): MonacoCodeActionCommand | null {
+  const command = action.command
+  if (typeof command === 'string') {
+    return {
+      id: command,
+      title: typeof action.title === 'string' ? action.title : command,
+      ...(Array.isArray(action.arguments) ? { arguments: action.arguments } : {})
+    }
+  }
+
+  if (!isRecord(command) || typeof command.command !== 'string') {
+    return null
+  }
+
+  return {
+    id: command.command,
+    title: typeof command.title === 'string' ? command.title : command.command,
+    ...(Array.isArray(command.arguments) ? { arguments: command.arguments } : {})
+  }
+}
+
+function createMonacoWorkspaceEdit<Resource>({
+  edit,
+  createResource
+}: {
+  edit: unknown
+  createResource: (uri: string) => Resource
+}): MonacoWorkspaceEdit<Resource> | null {
+  if (!isRecord(edit) || !isRecord(edit.changes)) {
+    return null
+  }
+
+  const edits = Object.entries(edit.changes).flatMap(([uri, textEdits]) => {
+    if (!Array.isArray(textEdits)) {
+      return []
+    }
+
+    return textEdits.flatMap((textEdit) => {
+      const monacoTextEdit = createMonacoWorkspaceTextEdit({
+        resource: createResource(uri),
+        textEdit
+      })
+      return monacoTextEdit ? [monacoTextEdit] : []
+    })
+  })
+
+  return edits.length > 0 ? { edits } : null
+}
+
+function createMonacoWorkspaceTextEdit<Resource>({
+  resource,
+  textEdit
+}: {
+  resource: Resource
+  textEdit: unknown
+}): MonacoWorkspaceTextEdit<Resource> | null {
+  if (!isRecord(textEdit) || typeof textEdit.newText !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(textEdit.range)
+  if (!range) {
+    return null
+  }
+
+  return {
+    resource,
+    textEdit: {
+      range,
+      text: textEdit.newText
+    },
+    versionId: undefined
+  }
+}
+
+function createMonacoRangeFromLspRange(range: unknown): MonacoCompletionRange | null {
+  if (!isRecord(range) || !isRecord(range.start) || !isRecord(range.end)) {
+    return null
+  }
+
+  if (
+    typeof range.start.line !== 'number' ||
+    typeof range.start.character !== 'number' ||
+    typeof range.end.line !== 'number' ||
+    typeof range.end.character !== 'number'
+  ) {
+    return null
+  }
+
+  return {
+    startLineNumber: range.start.line + 1,
+    startColumn: range.start.character + 1,
+    endLineNumber: range.end.line + 1,
+    endColumn: range.end.character + 1
+  }
+}
+
+function createOptionalDisabledReason(
+  disabled: unknown
+): { disabled: string } | Record<string, never> {
+  if (!isRecord(disabled) || typeof disabled.reason !== 'string') {
+    return {}
+  }
+
+  return { disabled: disabled.reason }
 }
 
 function createMonacoCompletionItemKind(

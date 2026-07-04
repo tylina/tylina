@@ -1,20 +1,24 @@
 import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
+  createSourceEditorTextDocumentCodeActionParams,
   createSourceEditorTextDocumentPositionParams,
+  filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
   type SourceEditorDiagnosticMarker,
   type SourceEditorLanguageServiceDiagnostic,
   type SourceEditorLanguageServiceNotification,
   type SourceEditorLanguageServiceState,
+  type SourceEditorTextDocumentCodeActionParams,
   type SourceEditorTextDocumentContentChange,
   type SourceEditorTextDocumentPositionParams
 } from './source-editor-language-service-bridge'
-import type { SourceEditorDocument } from './source-editor-model'
+import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
 
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
+  | 'textDocument/codeAction'
   | 'textDocument/completion'
   | 'textDocument/hover'
 
@@ -25,7 +29,10 @@ export interface SourceEditorLanguageServiceTransport {
   ): void | Promise<void>
   request?(
     method: SourceEditorLanguageServiceRequestMethod,
-    params: SourceEditorTextDocumentPositionParams | unknown
+    params:
+      | SourceEditorTextDocumentCodeActionParams
+      | SourceEditorTextDocumentPositionParams
+      | unknown
   ): Promise<unknown>
 }
 
@@ -56,6 +63,17 @@ export interface SourceEditorLanguageServiceClient {
   }: {
     document: SourceEditorDocument
     offset: number
+  }): Promise<TResponse>
+  requestCodeActions<TResponse = unknown>({
+    document,
+    range,
+    only,
+    triggerKind
+  }: {
+    document: SourceEditorDocument
+    range: SourceEditorSelection
+    only?: string[]
+    triggerKind?: 1 | 2
   }): Promise<TResponse>
   publishDiagnostics({
     uri,
@@ -133,6 +151,22 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    requestCodeActions({ document, range, only, triggerKind }) {
+      return requestSourceEditorLanguageServiceCodeActions({
+        transport,
+        method: 'textDocument/codeAction',
+        document,
+        range,
+        diagnostics: filterSourceEditorDiagnosticsForSelection({
+          document,
+          diagnostics: state.diagnostics?.[document.uri] ?? [],
+          selection: range
+        }),
+        only,
+        triggerKind
+      })
+    },
+
     publishDiagnostics({ uri, diagnostics }) {
       state = publishSourceEditorLanguageServiceDiagnostics({
         state,
@@ -156,6 +190,42 @@ export async function forwardSourceEditorLanguageServiceNotifications({
   for (const notification of notifications) {
     await transport.notify(notification.method, notification.params)
   }
+}
+
+async function requestSourceEditorLanguageServiceCodeActions<TResponse>({
+  transport,
+  method,
+  document,
+  range,
+  diagnostics,
+  only,
+  triggerKind
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/codeAction'
+  document: SourceEditorDocument
+  range: SourceEditorSelection
+  diagnostics: SourceEditorLanguageServiceDiagnostic[]
+  only?: string[]
+  triggerKind?: 1 | 2
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentCodeActionParams({
+      document,
+      range,
+      diagnostics,
+      only,
+      triggerKind
+    })
+  )
+  return response as TResponse
 }
 
 async function requestSourceEditorLanguageService<TResponse>({

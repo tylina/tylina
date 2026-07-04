@@ -10,6 +10,7 @@ import {
   type MonacoDiagnosticMarkerData
 } from './monaco-source-editor-diagnostics'
 import {
+  createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoHover
 } from './monaco-source-editor-language-features'
@@ -267,6 +268,35 @@ export function MonacoSourceEditor({
             return null
           }
         }
+      }),
+      monaco.languages.registerCodeActionProvider(sourceDocument.languageId, {
+        async provideCodeActions(model, range, context) {
+          const request = createMonacoLanguageFeatureRangeRequest({
+            model,
+            range,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return emptyMonacoCodeActionList()
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestCodeActions({
+              document: request.sourceDocument,
+              range: request.sourceRange,
+              ...(context.only ? { only: [context.only] } : {}),
+              ...(context.trigger ? { triggerKind: context.trigger as 1 | 2 } : {})
+            })
+            return createMonacoCodeActionList({
+              response,
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source editor code action failed', error)
+            return emptyMonacoCodeActionList()
+          }
+        }
       })
     ]
 
@@ -462,6 +492,48 @@ function createMonacoLanguageFeatureRequest({
   }
 }
 
+function createMonacoLanguageFeatureRangeRequest({
+  model,
+  range,
+  sourceDocument,
+  languageServiceSession
+}: {
+  model: monaco.editor.ITextModel
+  range: monaco.Range
+  sourceDocument: SourceEditorDocument
+  languageServiceSession: SourceEditorLanguageServiceSession | null
+}): {
+  sourceDocument: SourceEditorDocument
+  languageServiceSession: SourceEditorLanguageServiceSession
+  sourceRange: SourceSelection
+} | null {
+  if (!languageServiceSession || model.uri.toString() !== sourceDocument.uri) {
+    return null
+  }
+
+  if (!languageServiceSession.client.getState().openDocuments[sourceDocument.uri]) {
+    return null
+  }
+
+  const start = model.getOffsetAt({
+    lineNumber: range.startLineNumber,
+    column: range.startColumn
+  })
+  const end = model.getOffsetAt({
+    lineNumber: range.endLineNumber,
+    column: range.endColumn
+  })
+
+  return {
+    sourceDocument,
+    languageServiceSession,
+    sourceRange: {
+      start: Math.min(start, end),
+      end: Math.max(start, end)
+    }
+  }
+}
+
 function createMonacoCompletionRange(
   model: monaco.editor.ITextModel,
   position: monaco.Position
@@ -473,6 +545,13 @@ function createMonacoCompletionRange(
     position.lineNumber,
     word.endColumn
   )
+}
+
+function emptyMonacoCodeActionList(): monaco.languages.CodeActionList {
+  return {
+    actions: [],
+    dispose() {}
+  }
 }
 
 function runMonacoExternalSync(

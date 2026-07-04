@@ -102,6 +102,18 @@ export interface SourceEditorTextDocumentPositionParams {
   }
 }
 
+export interface SourceEditorTextDocumentCodeActionParams {
+  textDocument: {
+    uri: string
+  }
+  range: LspRange
+  context: {
+    diagnostics: SourceEditorLanguageServiceDiagnostic[]
+    only?: string[]
+    triggerKind?: 1 | 2
+  }
+}
+
 export interface SourceEditorLanguageServiceDiagnostic {
   range: LspRange
   severity?: 1 | 2 | 3 | 4
@@ -185,6 +197,48 @@ export function createSourceEditorTextDocumentPositionParams({
     },
     position: sourceOffsetToLspPosition(document.text, offset)
   }
+}
+
+export function createSourceEditorTextDocumentCodeActionParams({
+  document,
+  range,
+  diagnostics,
+  only,
+  triggerKind
+}: {
+  document: SourceEditorDocument
+  range: SourceEditorSelection
+  diagnostics: SourceEditorLanguageServiceDiagnostic[]
+  only?: string[]
+  triggerKind?: 1 | 2
+}): SourceEditorTextDocumentCodeActionParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    },
+    range: sourceSelectionToLspRange(document.text, normalizeSelection(document.text, range)),
+    context: {
+      diagnostics,
+      ...(only && only.length > 0 ? { only } : {}),
+      ...(triggerKind ? { triggerKind } : {})
+    }
+  }
+}
+
+export function filterSourceEditorDiagnosticsForSelection({
+  document,
+  diagnostics,
+  selection
+}: {
+  document: SourceEditorDocument
+  diagnostics: SourceEditorLanguageServiceDiagnostic[]
+  selection: SourceEditorSelection
+}): SourceEditorLanguageServiceDiagnostic[] {
+  const normalizedSelection = normalizeSelection(document.text, selection)
+  return diagnostics.filter((diagnostic) => {
+    const diagnosticSelection = lspRangeToSourceSelection(document.text, diagnostic.range)
+    return selectionsOverlap(normalizedSelection, diagnosticSelection)
+  })
 }
 
 export function createSourceEditorDiagnosticMarkers({
@@ -330,6 +384,23 @@ function createDiagnosticMarkerSeverity(
     default:
       return 'information'
   }
+}
+
+function selectionsOverlap(left: SourceEditorSelection, right: SourceEditorSelection): boolean {
+  const leftStart = Math.min(left.start, left.end)
+  const leftEnd = Math.max(left.start, left.end)
+  const rightStart = Math.min(right.start, right.end)
+  const rightEnd = Math.max(right.start, right.end)
+
+  if (leftStart === leftEnd) {
+    return rightStart <= leftStart && leftStart <= rightEnd
+  }
+
+  if (rightStart === rightEnd) {
+    return leftStart <= rightStart && rightStart <= leftEnd
+  }
+
+  return leftStart < rightEnd && rightStart < leftEnd
 }
 
 function createDidOpenNotification(

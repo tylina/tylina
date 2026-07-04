@@ -22,6 +22,7 @@ export interface SourceEditorLanguageServiceInitializeParams {
   rootUri: string
   capabilities: {
     textDocument: {
+      codeAction: Record<string, never>
       completion: Record<string, never>
       hover: Record<string, never>
       publishDiagnostics: Record<string, never>
@@ -80,6 +81,7 @@ export function createSourceEditorLanguageServiceInitializeParams(
     rootUri: workspace.rootUri,
     capabilities: {
       textDocument: {
+        codeAction: {},
         completion: {},
         hover: {},
         publishDiagnostics: {},

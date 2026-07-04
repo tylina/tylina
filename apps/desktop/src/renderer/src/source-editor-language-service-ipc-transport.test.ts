@@ -90,6 +90,7 @@ describe('source editor language service IPC transport', () => {
         rootUri: 'untitled:///',
         capabilities: {
           textDocument: {
+            codeAction: {},
             completion: {},
             hover: {},
             publishDiagnostics: {},

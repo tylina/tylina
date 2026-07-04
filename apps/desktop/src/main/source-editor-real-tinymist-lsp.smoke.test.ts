@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/codeAction',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -94,6 +94,22 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/hover'
         )
         expect(extractHoverText(hover).trim()).not.toHaveLength(0)
+
+        const codeActions = await requestWithTimeout(
+          transport.request('textDocument/codeAction', {
+            textDocument: { uri: mainUri },
+            range: {
+              start: { line: 3, character: 0 },
+              end: { line: 3, character: '@main-label'.length }
+            },
+            context: {
+              diagnostics: [],
+              triggerKind: 1
+            }
+          }),
+          'textDocument/codeAction'
+        )
+        expect(codeActions === null || Array.isArray(codeActions)).toBe(true)
       } finally {
         stopRequests()
         transport.dispose()
@@ -187,6 +203,7 @@ async function initializeSmokeLanguageServer({
       rootUri,
       capabilities: {
         textDocument: {
+          codeAction: {},
           completion: {},
           hover: {},
           publishDiagnostics: {},

@@ -91,7 +91,7 @@ describe('source editor language service client', () => {
     expect(client.getState()).toEqual({ openDocuments: {} })
   })
 
-  test('routes completion and hover requests to transport without inventing responses', async () => {
+  test('routes completion, hover, and code action requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -105,9 +105,13 @@ describe('source editor language service client', () => {
       notify() {},
       async request(method, params) {
         requests.push({ method, params })
-        return method === 'textDocument/completion'
-          ? { items: [{ label: 'rect' }] }
-          : { contents: 'hover result' }
+        if (method === 'textDocument/completion') {
+          return { items: [{ label: 'rect' }] }
+        }
+        if (method === 'textDocument/codeAction') {
+          return [{ title: 'Fix rect' }]
+        }
+        return { contents: 'hover result' }
       }
     }
     const client = createSourceEditorLanguageServiceClient({ transport })
@@ -120,9 +124,40 @@ describe('source editor language service client', () => {
       document,
       offset: document.text.indexOf('rect')
     })
+    client.publishDiagnostics({
+      uri: document.uri,
+      diagnostics: [
+        {
+          range: {
+            start: { line: 1, character: 1 },
+            end: { line: 1, character: 5 }
+          },
+          severity: 1,
+          message: 'rect diagnostic'
+        },
+        {
+          range: {
+            start: { line: 0, character: 1 },
+            end: { line: 0, character: 2 }
+          },
+          severity: 2,
+          message: 'outside diagnostic'
+        }
+      ]
+    })
+    const codeActions = await client.requestCodeActions({
+      document,
+      range: {
+        start: document.text.indexOf('rect'),
+        end: document.text.indexOf('rect') + 'rect'.length
+      },
+      only: ['quickfix'],
+      triggerKind: 1
+    })
 
     expect(completion).toEqual({ items: [{ label: 'rect' }] })
     expect(hover).toEqual({ contents: 'hover result' })
+    expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(requests).toEqual([
       {
         method: 'textDocument/completion',
@@ -137,11 +172,35 @@ describe('source editor language service client', () => {
           textDocument: { uri: 'untitled:///main.typ' },
           position: { line: 1, character: 1 }
         }
+      },
+      {
+        method: 'textDocument/codeAction',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          range: {
+            start: { line: 1, character: 1 },
+            end: { line: 1, character: 5 }
+          },
+          context: {
+            diagnostics: [
+              {
+                range: {
+                  start: { line: 1, character: 1 },
+                  end: { line: 1, character: 5 }
+                },
+                severity: 1,
+                message: 'rect diagnostic'
+              }
+            ],
+            only: ['quickfix'],
+            triggerKind: 1
+          }
+        }
       }
     ])
   })
 
-  test('fails completion and hover requests when no request transport exists', async () => {
+  test('fails completion, hover, and code action requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -162,6 +221,9 @@ describe('source editor language service client', () => {
     await expect(client.requestHover({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
+    await expect(
+      client.requestCodeActions({ document, range: { start: 1, end: 5 } })
+    ).rejects.toThrow('does not support request/response')
   })
 
   test('maps published diagnostics to source markers only for synced documents', async () => {
