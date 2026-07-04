@@ -1055,18 +1055,49 @@ fn rendered_selection_boxes_for_source_range(
     if range.start == range.end {
         return Vec::new();
     }
+    let fallback_ranges = selection_ladder_ranges_for_source_range(source, range.start, range.end);
 
     let mut boxes = Vec::new();
     for (page_index, page) in paged_doc.pages().iter().enumerate() {
-        let mut item_bounds = Vec::new();
-        collect_source_range_bounds_in_frame(
+        let mut item_bounds = source_range_bounds_in_frame(
             &page.frame,
             source.id(),
             source,
             &range,
-            Point::new(Abs::zero(), Abs::zero()),
-            &mut item_bounds,
+            SourceRangeBoundsMode::Exact,
         );
+        if item_bounds.is_empty() {
+            item_bounds = source_range_bounds_in_frame(
+                &page.frame,
+                source.id(),
+                source,
+                &range,
+                SourceRangeBoundsMode::ContainingSpanFallback,
+            );
+        }
+        if item_bounds.is_empty() {
+            for fallback_range in &fallback_ranges {
+                item_bounds = source_range_bounds_in_frame(
+                    &page.frame,
+                    source.id(),
+                    source,
+                    fallback_range,
+                    SourceRangeBoundsMode::Exact,
+                );
+                if item_bounds.is_empty() {
+                    item_bounds = source_range_bounds_in_frame(
+                        &page.frame,
+                        source.id(),
+                        source,
+                        fallback_range,
+                        SourceRangeBoundsMode::ContainingSpanFallback,
+                    );
+                }
+                if !item_bounds.is_empty() {
+                    break;
+                }
+            }
+        }
 
         boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
     }
@@ -1080,12 +1111,33 @@ fn rendered_selection_boxes_for_source_range(
     boxes
 }
 
+fn source_range_bounds_in_frame(
+    frame: &Frame,
+    source_id: FileId,
+    source: &Source,
+    source_range: &Range<usize>,
+    mode: SourceRangeBoundsMode,
+) -> Vec<RenderedBounds> {
+    let mut bounds = Vec::new();
+    collect_source_range_bounds_in_frame(
+        frame,
+        source_id,
+        source,
+        source_range,
+        Point::new(Abs::zero(), Abs::zero()),
+        mode,
+        &mut bounds,
+    );
+    bounds
+}
+
 fn collect_source_range_bounds_in_frame(
     frame: &Frame,
     source_id: FileId,
     source: &Source,
     source_range: &Range<usize>,
     origin: Point,
+    mode: SourceRangeBoundsMode,
     bounds: &mut Vec<RenderedBounds>,
 ) {
     for &(pos, ref item) in frame.items() {
@@ -1098,6 +1150,7 @@ fn collect_source_range_bounds_in_frame(
                     source,
                     source_range,
                     item_origin,
+                    mode,
                     bounds,
                 );
             }
@@ -1112,6 +1165,7 @@ fn collect_source_range_bounds_in_frame(
                     source_id,
                     source,
                     source_range,
+                    mode,
                     bounds,
                 );
             }
@@ -1123,6 +1177,7 @@ fn collect_source_range_bounds_in_frame(
                     source_id,
                     source,
                     source_range,
+                    mode,
                     bounds,
                 );
             }
@@ -1134,9 +1189,12 @@ fn collect_source_range_bounds_in_frame(
                     if span.id() == Some(source_id)
                         && let Some(node) = source.find(span)
                     {
-                        let glyph_start = node.range().start + usize::from(span_offset);
+                        let node_range = node.range();
+                        let glyph_start = node_range.start + usize::from(span_offset);
                         let glyph_end = glyph_start + glyph.range().len();
-                        if range_intersects(source_range, &(glyph_start..glyph_end)) {
+                        if range_intersects(source_range, &(glyph_start..glyph_end))
+                            || mode.matches_containing_span(&node_range, source_range)
+                        {
                             bounds.push(RenderedBounds::from_rect(
                                 Point::new(cursor.x, cursor.y - text.size),
                                 Size::new(width, text.size),
@@ -1158,6 +1216,7 @@ fn collect_box_bounds_for_span(
     source_id: FileId,
     source: &Source,
     source_range: &Range<usize>,
+    mode: SourceRangeBoundsMode,
     bounds: &mut Vec<RenderedBounds>,
 ) {
     if span.id() != Some(source_id) {
@@ -1167,8 +1226,28 @@ fn collect_box_bounds_for_span(
     let Some(node) = source.find(span) else {
         return;
     };
-    if range_intersects(source_range, &node.range()) {
+    let node_range = node.range();
+    if range_intersects(source_range, &node_range)
+        || mode.matches_containing_span(&node_range, source_range)
+    {
         bounds.push(RenderedBounds::from_rect(origin, size));
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum SourceRangeBoundsMode {
+    Exact,
+    ContainingSpanFallback,
+}
+
+impl SourceRangeBoundsMode {
+    fn matches_containing_span(
+        self,
+        node_range: &Range<usize>,
+        source_range: &Range<usize>,
+    ) -> bool {
+        matches!(self, Self::ContainingSpanFallback)
+            && range_contains_range(node_range, source_range)
     }
 }
 

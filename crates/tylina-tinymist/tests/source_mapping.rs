@@ -741,6 +741,104 @@ fn compiles_cached_preview_package_showybox_fixture() {
 }
 
 #[test]
+fn compiles_cached_preview_package_cetz_fixture_with_mixed_text() {
+    let source = "#import \"@preview/cetz:0.4.2\": canvas, draw\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#canvas(length: 1cm, {\n  import draw: *\n  rect((-1, -0.6), (5, 0.9), stroke: blue + 1pt)\n  content((0, 0), [中文 CeTZ English label])\n})\n";
+    let label_start = source.find("中文").expect("fixture has Chinese label text");
+    let label_offset = source.find("English").expect("fixture has English text");
+    let label_end = label_start + "中文 CeTZ English label".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached CeTZ preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled CeTZ package fixture should render SVG pages");
+
+    assert_eq!(pages.len(), 1);
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, label_start, label_end)
+        .expect("CeTZ label source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "CeTZ label range should produce visible selection boxes: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, label_offset)
+        .expect("CeTZ label source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("CeTZ output hit should resolve to a source range")
+        .expect("CeTZ output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        label_start <= resolved.start.offset
+            && resolved.start.offset <= label_end
+            && label_start <= resolved.end.offset
+            && resolved.end.offset <= label_end,
+        "CeTZ output source range should stay inside the mixed label text: {resolved:?}",
+    );
+}
+
+#[test]
+fn compiles_cached_preview_package_fletcher_fixture_with_mixed_text() {
+    let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\n";
+    let label_start = source
+        .find("中文")
+        .expect("fixture has Chinese Fletcher node text");
+    let label_offset = source.find("English").expect("fixture has English text");
+    let label_end = label_start + "中文 Fletcher English node".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("cached Fletcher preview package fixture should compile");
+    let pages = snapshot
+        .render_svg_pages()
+        .expect("compiled Fletcher package fixture should render SVG pages");
+
+    assert_eq!(pages.len(), 1);
+
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, label_start, label_end)
+        .expect("Fletcher node source range should map to rendered selection boxes");
+    assert!(
+        boxes
+            .iter()
+            .any(|box_| box_.width > 0.0 && box_.height > 0.0),
+        "Fletcher node range should produce visible selection boxes: {boxes:?}",
+    );
+
+    let probe = snapshot
+        .probe_point_for_source_offset(MAIN_FILE, label_offset)
+        .expect("Fletcher node source offset should map to a rendered point");
+    let resolved = snapshot
+        .resolve_source_range_at_point(PageHit {
+            page_index: probe.page_index,
+            x: probe.x,
+            y: probe.y,
+        })
+        .expect("Fletcher output hit should resolve to a source range")
+        .expect("Fletcher output hit should resolve to a non-empty source range");
+
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert!(
+        label_start <= resolved.start.offset
+            && resolved.start.offset <= label_end
+            && label_start <= resolved.end.offset
+            && resolved.end.offset <= label_end,
+        "Fletcher output source range should stay inside the mixed node text: {resolved:?}",
+    );
+}
+
+#[test]
 fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_workspace() {
     let temp_dir = TempTestDir::new("tylina-memory-workspace");
     let main_file = temp_dir.path().join("main.typ");

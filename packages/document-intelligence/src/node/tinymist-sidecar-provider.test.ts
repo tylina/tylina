@@ -443,6 +443,96 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('maps cached CeTZ package output back to mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/cetz:0.4.2": canvas, draw\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#canvas(length: 1cm, {\n  import draw: *\n  rect((-1, -0.6), (5, 0.9), stroke: blue + 1pt)\n  content((0, 0), [中文 CeTZ English label])\n})\n'
+    const labelStart = source.indexOf('中文')
+    const labelOffset = source.indexOf('English')
+    const labelEnd = labelStart + '中文 CeTZ English label'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached Fletcher package output back to mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb("#E3F2FD")),\n  node((1, 0), [Target], shape: rect, fill: rgb("#C8E6C9")),\n  edge((0, 0), (1, 0), "->", label: [flow]),\n)\n'
+    const labelStart = source.indexOf('中文')
+    const labelOffset = source.indexOf('English')
+    const labelEnd = labelStart + '中文 Fletcher English node'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
     const source =
       '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'

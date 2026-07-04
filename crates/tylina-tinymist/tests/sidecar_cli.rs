@@ -232,6 +232,126 @@ fn sidecar_maps_cached_preview_package_output_to_source_positions_and_boxes() {
 }
 
 #[test]
+fn sidecar_maps_cached_cetz_output_to_mixed_text_positions_and_boxes() {
+    let source = "#import \"@preview/cetz:0.4.2\": canvas, draw\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#canvas(length: 1cm, {\n  import draw: *\n  rect((-1, -0.6), (5, 0.9), stroke: blue + 1pt)\n  content((0, 0), [中文 CeTZ English label])\n})\n";
+    let label_start = source.find("中文").expect("fixture has Chinese label text");
+    let label_offset = source.find("English").expect("fixture has English text");
+    let label_end = label_start + "中文 CeTZ English label".len();
+
+    let positions = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceOffsetToRenderedPositions",
+            "filePath": MAIN_FILE,
+            "offset": label_offset
+        }
+    }));
+    let rendered_position = positions["positions"]
+        .as_array()
+        .and_then(|positions| positions.first())
+        .expect("cached CeTZ label source offset should map to a rendered position");
+
+    assert_eq!(rendered_position["pageIndex"], 0);
+    assert!(rendered_position["x"].is_number());
+    assert!(rendered_position["y"].is_number());
+
+    let boxes = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceRangeToRenderedSelectionBoxes",
+            "filePath": MAIN_FILE,
+            "startOffset": label_start,
+            "endOffset": label_end
+        }
+    }));
+    let rendered_boxes = boxes["boxes"]
+        .as_array()
+        .expect("cached CeTZ label source range should map to rendered selection boxes");
+
+    assert!(
+        rendered_boxes.iter().any(|box_| {
+            box_["pageIndex"] == 0
+                && box_["width"].as_f64().is_some_and(|width| width > 0.0)
+                && box_["height"].as_f64().is_some_and(|height| height > 0.0)
+        }),
+        "cached CeTZ mixed label range should produce visible selection boxes: {boxes:?}",
+    );
+}
+
+#[test]
+fn sidecar_maps_cached_fletcher_output_to_mixed_text_positions_and_boxes() {
+    let source = "#import \"@preview/fletcher:0.5.8\" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb(\"#E3F2FD\")),\n  node((1, 0), [Target], shape: rect, fill: rgb(\"#C8E6C9\")),\n  edge((0, 0), (1, 0), \"->\", label: [flow]),\n)\n";
+    let label_start = source
+        .find("中文")
+        .expect("fixture has Chinese Fletcher node text");
+    let label_offset = source.find("English").expect("fixture has English text");
+    let label_end = label_start + "中文 Fletcher English node".len();
+
+    let positions = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceOffsetToRenderedPositions",
+            "filePath": MAIN_FILE,
+            "offset": label_offset
+        }
+    }));
+    let rendered_position = positions["positions"]
+        .as_array()
+        .and_then(|positions| positions.first())
+        .expect("cached Fletcher node source offset should map to a rendered position");
+
+    assert_eq!(rendered_position["pageIndex"], 0);
+    assert!(rendered_position["x"].is_number());
+    assert!(rendered_position["y"].is_number());
+
+    let boxes = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceRangeToRenderedSelectionBoxes",
+            "filePath": MAIN_FILE,
+            "startOffset": label_start,
+            "endOffset": label_end
+        }
+    }));
+    let rendered_boxes = boxes["boxes"]
+        .as_array()
+        .expect("cached Fletcher node source range should map to rendered selection boxes");
+
+    assert!(
+        rendered_boxes.iter().any(|box_| {
+            box_["pageIndex"] == 0
+                && box_["width"].as_f64().is_some_and(|width| width > 0.0)
+                && box_["height"].as_f64().is_some_and(|height| height > 0.0)
+        }),
+        "cached Fletcher mixed node range should produce visible selection boxes: {boxes:?}",
+    );
+}
+
+#[test]
 fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n";
     let selection_start = source.find("English").expect("fixture has English text");
