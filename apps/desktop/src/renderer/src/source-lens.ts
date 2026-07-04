@@ -10,7 +10,7 @@ export interface SourceLensDraft {
   sourceRevision: number
   initialSelection?: SourceLensTextSelection
   commitOnEnter?: boolean
-  triggerKind?: 'inline-math' | 'code'
+  triggerKind?: 'inline-math' | 'code' | 'reference'
 }
 
 export interface SourceLensTextSelection {
@@ -33,6 +33,14 @@ export function createCodeTriggerSourceLensDraft(state: EditorState): SourceLens
     value: '#',
     initialSelection: { start: 1, end: 1 },
     triggerKind: 'code'
+  })
+}
+
+export function createReferenceTriggerSourceLensDraft(state: EditorState): SourceLensDraft | null {
+  return createTextCaretTriggerSourceLensDraft(state, {
+    value: '@',
+    initialSelection: { start: 1, end: 1 },
+    triggerKind: 'reference'
   })
 }
 

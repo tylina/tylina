@@ -79,6 +79,7 @@ import {
 import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
+  createReferenceTriggerSourceLensDraft,
   type SourceLensDraft
 } from './source-lens'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
@@ -622,11 +623,13 @@ export function App(): JSX.Element {
       return
     }
 
-    if ((event.key === '$' || event.key === '#') && !sourceLensDraft) {
+    if ((event.key === '$' || event.key === '#' || event.key === '@') && !sourceLensDraft) {
       const triggerDraft =
         event.key === '$'
           ? createInlineMathTriggerSourceLensDraft(editorState)
-          : createCodeTriggerSourceLensDraft(editorState)
+          : event.key === '#'
+            ? createCodeTriggerSourceLensDraft(editorState)
+            : createReferenceTriggerSourceLensDraft(editorState)
       if (triggerDraft) {
         event.preventDefault()
         setSourceLensDraft(triggerDraft)

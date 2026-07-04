@@ -9,7 +9,8 @@ import {
 import type { EditorState } from './editor-state'
 import {
   createCodeTriggerSourceLensDraft,
-  createInlineMathTriggerSourceLensDraft
+  createInlineMathTriggerSourceLensDraft,
+  createReferenceTriggerSourceLensDraft
 } from './source-lens'
 
 describe('source lens triggers', () => {
@@ -67,6 +68,33 @@ describe('source lens triggers', () => {
     })
   })
 
+  test('creates a reference trigger draft from a provider-backed document text caret', () => {
+    const source = 'Before after.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Before after.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('after')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
+    )
+
+    expect(createReferenceTriggerSourceLensDraft(selected)).toEqual({
+      range: createSourceRangeForOffsets(rendered, offset),
+      value: '@',
+      originalValue: '',
+      anchorBoxes: [{ pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      initialSelection: { start: 1, end: 1 },
+      commitOnEnter: true,
+      triggerKind: 'reference'
+    })
+  })
+
   test('does not create an inline math trigger draft for structure selections', () => {
     const source = '#rect(width: 40pt, height: 20pt)\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -84,6 +112,7 @@ describe('source lens triggers', () => {
 
     expect(createInlineMathTriggerSourceLensDraft(selected)).toBeNull()
     expect(createCodeTriggerSourceLensDraft(selected)).toBeNull()
+    expect(createReferenceTriggerSourceLensDraft(selected)).toBeNull()
   })
 })
 

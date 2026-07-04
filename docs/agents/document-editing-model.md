@@ -30,7 +30,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - 当前 Document mode 已接入第一版隐藏 input bridge，让普通页面点击后的键盘、剪贴板和 composition 有真实 DOM textarea 承接；中文 composition commit、非 composing input/value fallback 和 CDP 可验证的 preedit draft compile 路径已能写回或预览 source 并重新渲染。它还不是完整平台 IME 方案: 真实输入法候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法仍要继续实测。
 - 真实中文 IME 的候选窗位置取决于当前 focused native input control。input bridge 不能长期固定在左上角或隐藏成 1px 控件；它必须跟随 provider-backed caret/page coordinate。composition preedit 是 transient document input state，但 Tylina 的可见文档反馈应来自 rollback-only compile workspace: preedit 进入 document composition preview draft 并触发真实 Typst 渲染，最终 commit 用 compositionend/input fallback 的中文替换原始 source range；preedit 不进入 canonical source、workspace source revision、undo history 或 Source/Split 用户源码。
 - 本地 `local/editor` 里的 ProseMirror、Slate、wangEditor、Tiptap 等富文本实现都把 composition 当作独立输入状态处理: keydown 普通命令在 composing 时暂停，`insertCompositionText`/`deleteCompositionText` 不当最终内容抢写，compositionend 或后续 input 才提交最终文本。Tylina 可以参考这个事件边界，但不能引入 contentEditable DOM 作为 canonical model；我们的中间态必须落到 Typst draft compile，而不是 DOM 文本。
-- 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，但还不是完整 lens 机制；尤其没有 `$` / `#` / `@` 触发的自动 trigger lens。
+- 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，并已有 `$` / `#` / `@` 的第一版自动 trigger lens；但这还不是完整 lens 机制，最终单行/多行 UI、completion、rendered preview 双向同步和 `<label>` chip/lens 仍未完成。
 - 最近加入的空标题、空列表、空行 fallback 属于临时 heuristic。正式路线不能依赖相邻行猜位置。
 
 ## 最高优先级原则
@@ -257,6 +257,9 @@ Enter 的含义由当前 Document target 决定:
 - text caret target: Enter 是换行、创建新段落、创建下一条列表项等普通文档输入动作，不能打开 lens。
 - structure selection target: Enter 是编辑当前 active edit range，在 Document-only 中打开 lens，在 Split/Source 中定位 source editor range。
 - fallback target: Enter 只在有明确 active edit range 和 editing surface 时可用；否则给轻 fallback，不写入猜测 source。
+- text caret target 下 Shift+Enter 也是输入换行，不能被结构 lens 或 source-level 快捷键截走。
+- text caret 或普通 source-backed text selection 下 Cmd+Enter 是“向下插入新行并跳到新行”: 在当前编辑位置下方创建可见编辑行/段落并把 caret 放到那里。它不是打开 lens，也不是提交 lens；Windows/Linux 后续可映射到 Primary+Enter，但 macOS 先按 Cmd+Enter 验收。
+- 普通 source-backed text selection 下 Shift+Enter 用一个换行替换当前选中的可编辑文本内容: 原选区内容被清空，source patch 插入换行，编译成功后 selection 折叠为新换行位置的 caret。这个规则只适用于可编辑文本 selection；结构 selection 不能在没有明确删除/退化语义时被 Shift+Enter 猜测清空。
 
 方向键、Backspace 和 Delete 也必须由 Document target 决定，而不是简单移动或删除源码字符:
 
@@ -328,6 +331,9 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 要求:
 
 - 按 Enter 后 Document-only 必须出现可见 caret。
+- Shift+Enter 在 Document 光标模式中同样输入换行，并且必须满足可见 caret 和可达编辑位要求。
+- Cmd+Enter 在 Document 光标或普通文本选区模式中向下插入新行并把 caret 跳到新行；它不能被 lens 提交语义或 selection ladder 抢走。
+- Shift+Enter 在普通文本 selection 模式中用换行替换当前 selection，等价于“清空选中文本并变成一个换行”，随后 caret 必须落在可见的新换行编辑位。
 - 如果单个 `\n` 在 Typst 里不形成用户预期的段落间隔，状态层也必须给出一个可见编辑位。
 - 多次 Enter 必须产生多个可达编辑位；用户不能因为 Typst 空白折叠而失去反馈。
 - 这些编辑位优先用 preview anchor 表达，直到用户输入真实内容。
@@ -589,6 +595,7 @@ Lens 的出现应由当前输入上下文自然触发，而不是只靠鼠标点
 - Lens 默认位于当前 rendered formula 或 caret 上方，并且不能遮挡正在编辑的公式。
 - 实时预览和局部错误都在 lens 附近。
 - Enter 或 check icon 确认，Escape 或 x icon 取消；离开 lens 时按最新 draft 编译结果确认或取消。
+- Lens 内 Cmd+Enter 不提交，而是在 lens draft 中向下插入新行并把 lens caret 跳到新行；Shift+Enter 也插入换行，因为普通 Enter 在 lens 中保留给确认。旧的 Cmd/Ctrl+Enter 提交行为不符合最新设计，后续要用测试保护为换行行为。
 - 提交前不推进 committed source revision/history。
 - Source caret/selection 与 rendered preview caret/selection 的同步必须通过 provider/draft mapping 验证。
 
@@ -809,7 +816,7 @@ collapsed Document selection has no rendered caret
 - 空标题、空列表、空行 caret 仍需要 preview anchor 正式机制替换 heuristic fallback。
 - Enter 和连续 Enter 需要 document-level 可见编辑位，不能只检查 source 里有换行。
 - `=`、`-`、`+` 需要结构化输入规则和自动空格。
-- `$` 和 `#` 已有第一版自动 source lens trigger: 在 Document text caret 输入 `$` 会打开 lens-local draft `$$`，输入 `#` 会打开 lens-local draft `#`；二者都不先污染 committed source。`#` 初始 draft 可能编译失败，这种错误必须局部显示在 lens 内，不能变成全局错误或提交到 source。但这还不是最终 lens UI，也还没有完成 rendered math/code caret 双向同步、Escape/blur 全路径、中文/数学混排、block math、LSP completion 或长 code/script。`@` / 可附着 `<label>` 仍需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；其中 `@` 是 reference/citation。`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
+- `$`、`#` 和 `@` 已有第一版自动 source lens trigger: 在 Document text caret 输入 `$` 会打开 lens-local draft `$$`，输入 `#` 会打开 lens-local draft `#`，输入 `@` 会打开 lens-local draft `@`；三者都不先污染 committed source。`#` / `@` 初始 draft 可能编译失败，这种错误必须局部显示在 lens 内，不能变成全局错误或提交到 source。但这还不是最终 lens UI，也还没有完成 rendered math/code/reference caret 双向同步、Escape/blur 全路径、中文/数学混排、block math、Tinymist reference/citation completion 或长 code/script。可附着 `<label>` 仍需要自动 trigger lens，不能继续当普通字符输入或要求用户先选中再点 `{}`；`<label>` 需要在可附着对象或 selection 上有轻量 chip/lens，普通文本裸 `<` 不能误触发。
 - 带 trailing label 的对象 range 需要整体识别，例如 `$ x + y $ <math>` 不能只把 `$ x + y $` 当成完整结构。
 - 首次真实编译/provider ready 前的 loading/progress 已有第一版 first render pending / failed 状态；后续还要细化 provider initializing、资源/字体/包加载和打开项目进度，继续禁止用 scaffold 或假占位文档冒充首屏预览。
 - 点击或方向键移动到数学、CeTZ/Fletcher、figure、包输出等结构对象时，应显示 selection 而不是假 caret；Enter-to-edit selection 未完成。
@@ -825,7 +832,7 @@ collapsed Document selection has no rendered caret
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
 - Split selection 已有第一版双向实时同步: 右侧 Document selection 会在左侧 Source editor 失焦时用 mirror highlight 显示，左侧 Source selection 会在拖选过程中实时刷新右侧 Document selection boxes；后续仍要补完整 source editor surface、LSP 高亮、跨页/跨文件、结构对象和拖动自动滚动。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
-- Source lens 已有选区按钮/textarea live draft、第一版 `$` inline trigger 和第一版 `#` code/script trigger；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
+- Source lens 已有选区按钮/textarea live draft、第一版 `$` inline trigger、第一版 `#` code/script trigger 和第一版 `@` reference trigger；但最终 UI 仍未完成: 需要重做为简洁克制的单行/多行自适应 lens、圆形 check/x icons、rendered preview 双向同步、拖动避让和 Enter/Escape/blur finish 全路径。
 - 第三方包和复杂 lens 体验需要按本文档重新研究。当前 CeTZ/Fletcher/cetz-plot/Lilaq/Theorion/showybox/Touying 的小 fixture 和 source lens 切片只证明部分 mapping/lens 方向成立，不能继承旧 checkbox 视为 Level 3 或完整 UX 完成；后续必须逐类验证普通文本 direct edit、结构 selection、selection ladder、lens/Source fallback、commit/undo 和错误恢复。
 - `set`/`show` rule 还没有清楚的 Document mode 编辑入口和影响范围反馈。
 - Raw/code block surface 还没有设计完成: inline raw 可直接编辑，但块级代码、语言 tag、show-rule/package 装饰、Mermaid/mmdr 图形输出如何定位和编辑仍缺真实 fixture。

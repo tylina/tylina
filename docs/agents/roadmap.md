@@ -275,7 +275,7 @@ Source lens 的基本行为:
 - 实时预览不等于立即确认事务。提交只是确认本次 lens 编辑并写入 undo history 的事务边界。
 - 有错误时保留上一次成功渲染结果，lens 留在原处显示局部错误，不把用户带到全局错误面板。
 - 无错误时实时更新 SVG。
-- 单行 inline lens 中 Enter 或极轻 check icon 确认，Escape 或 x icon 取消。Focus 离开 lens 或点击其它位置时执行 finish: 最新 draft 编译成功则确认，失败则取消；pending 时不能用旧成功结果误提交。
+- 单行 inline lens 中 Enter 或极轻 check icon 确认，Escape 或 x icon 取消。Focus 离开 lens 或点击其它位置时执行 finish: 最新 draft 编译成功则确认，失败则取消；pending 时不能用旧成功结果误提交。Lens 内 Cmd+Enter 不是确认，而是向下插入新行并把 lens caret 跳到新行；Shift+Enter 也输入换行，因为普通 Enter 已经保留给确认。
 - Inline math lens 应像一行贴近公式的 source 输入，例如 `$x + y$`，视觉上克制，不带多余 chrome。Check/x 只作为两个小圆形浮动 icon，不形成重 toolbar。
 - Code/script trigger lens 应像一行轻量 source 输入，例如 `#<caret>`；若输入扩展为多行 `set`、`show`、`let`、`import` 或函数调用，再自然变成多行 lens。
 - 普通 raw/code block 不应默认弹 lens；它有自己的 Document code block surface。语言 tag 是独立 chip/浮动编辑框，代码正文是块内可编辑文本。
@@ -286,7 +286,7 @@ Source lens 的基本行为:
 - Lens 内 source caret/selection 与 rendered preview caret/selection 的同步要基于 provider/draft mapping。点击或拖选 rendered math preview 时，应能回到 lens 内对应 source offset/range。
 - Split/Source 中不需要额外 lens 按钮；左侧 source editor 本身就是当前 active edit range 的 editing surface，负责浅高亮并滚入对应 range。
 
-当前第一版 source lens 已从 commit-only 推进到 live draft: 它通过 Document selection overlay 旁的小按钮打开局部 textarea，输入时生成临时 preview patch，并用 120ms debounce 触发真实 Typst/Tinymist 编译；成功预览会更新 SVG，但 committed source revision 和 undo history 不会前进；失败时保留上一版成功预览，并只在 lens 内显示局部错误；提交后才形成 source patch history 事务，Escape 取消会恢复原 source 和 preview。第一版边缘定位会根据 selection box 在页面右边缘和下边缘翻转，已用中英混排 `右下中文 English lens` 做真实窗口截图验证。这个实现只是选区 lens 的第一步，还没有 `$` / `#` / `@` 自动 trigger lens、label chip/lens、单行 inline 形态、rendered preview 点击同步、完整 positioning 策略或复杂块 fallback。
+当前第一版 source lens 已从 commit-only 推进到 live draft: 它通过 Document selection overlay 旁的小按钮打开局部 textarea，输入时生成临时 preview patch，并用 120ms debounce 触发真实 Typst/Tinymist 编译；成功预览会更新 SVG，但 committed source revision 和 undo history 不会前进；失败时保留上一版成功预览，并只在 lens 内显示局部错误；提交后才形成 source patch history 事务，Escape 取消会恢复原 source 和 preview。第一版边缘定位会根据 selection box 在页面右边缘和下边缘翻转，已用中英混排 `右下中文 English lens` 做真实窗口截图验证。当前还完成了 `$` / `#` / `@` 的第一版自动 trigger lens: 触发字符进入 lens-local draft，不先污染 committed source，失败只局部显示。这个实现仍只是 lens 机制的早期切片，还没有 label chip/lens、最终单行 inline 形态、reference/citation completion、rendered preview 点击同步、完整 positioning 策略或复杂块 fallback。
 
 Source lens 不应该做的事:
 
@@ -310,6 +310,7 @@ Tylina 后续需要把“当前编辑区块”和“当前编辑表面”拆开:
 
 - Document-only 点击普通文本: 显示 caret 并直接输入。
 - Document-only 普通文本 caret 下按 Enter: 换行、新段落或列表续写，不打开 lens。
+- Document-only 普通文本 caret 下 Shift+Enter 也是输入换行；普通文本 selection 下 Shift+Enter 用一个换行替换当前选区内容。Cmd+Enter 在 caret 或普通文本 selection 下向下插入新行并把 caret 跳到新行。
 - Document-only 点击公式或 CeTZ/Fletcher/package block: 显示 selection；按 Enter 打开 lens。
 - Document-only 点击 table cell、figure caption、theorem/showybox/Touying body 内可定位普通文本: 显示 text caret 并直接编辑；双击、selection ladder、非 Option 的扩选快捷键或点击非文本装饰区域才扩大到 cell/caption/body/container selection。
 - Split 点击同一个结构: Document 侧显示 selection，Source 侧滚到并浅高亮对应 source range；用户直接在 Source 侧编辑，不再弹 lens。
