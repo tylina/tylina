@@ -42,6 +42,7 @@ import {
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
   createSourcePaneSelectionScrollTop,
+  createSourceRangeBetweenSourceRanges,
   createTestModeSnapshot,
   emitRenderedEvent,
   initialSource,
@@ -267,6 +268,29 @@ describe('desktop editor state', () => {
 
     expect(nextState.selectedSourceRange).toEqual(range)
     expect(createTestModeSnapshot(nextState).selectedSourceRange).toEqual(range)
+  })
+
+  test('creates a source-backed document drag selection from provider anchor and focus ranges', () => {
+    const source = 'Hello 中文 English.\n'
+    const state = createInitialEditorState(source)
+    const anchorRange = createSourceRangeForOffsets(state, source.indexOf('中文'))
+    const focusRange = createSourceRangeForOffsets(state, source.indexOf(' English'))
+    const reversedRange = createSourceRangeBetweenSourceRanges({
+      source,
+      anchorRange: focusRange,
+      focusRange: anchorRange
+    })
+
+    expect(
+      createSourceRangeBetweenSourceRanges({
+        source,
+        anchorRange,
+        focusRange
+      })
+    ).toEqual(createSourceRangeForOffsets(state, anchorRange.start.offset, focusRange.end.offset))
+    expect(reversedRange).toEqual(
+      createSourceRangeForOffsets(state, anchorRange.start.offset, focusRange.end.offset)
+    )
   })
 
   test('clears stale rendered positions when a new source range is selected', () => {

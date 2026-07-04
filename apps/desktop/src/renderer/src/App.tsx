@@ -47,6 +47,7 @@ import {
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
   createSourcePaneSelectionScrollTop,
+  createSourceRangeBetweenSourceRanges,
   createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -80,12 +81,29 @@ interface SourceLensDraft {
   sourceRevision: number
 }
 
+interface PreviewPagePoint {
+  pageIndex: number
+  pagePoint: { x: number; y: number }
+}
+
+interface PreviewPagePointerPoint extends PreviewPagePoint {
+  clientPoint: { x: number; y: number }
+}
+
+interface DocumentDragAnchor extends PreviewPagePointerPoint {
+  renderGeneration: number
+  sourceRevision: number
+}
+
+const DOCUMENT_DRAG_CLICK_TOLERANCE_PX = 4
+
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
+  const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -391,6 +409,16 @@ export function App(): JSX.Element {
                 ? handlePreviewPagePoint
                 : undefined
             }
+            onPageDragStart={
+              documentIntelligence && editorState.preview.kind === 'typst'
+                ? handlePreviewPageDragStart
+                : undefined
+            }
+            onPageDragEnd={
+              documentIntelligence && editorState.preview.kind === 'typst'
+                ? handlePreviewPageDragEnd
+                : undefined
+            }
           />
         </div>
       ) : (
@@ -409,6 +437,16 @@ export function App(): JSX.Element {
           onPagePoint={
             documentIntelligence && editorState.preview.kind === 'typst'
               ? handlePreviewPagePoint
+              : undefined
+          }
+          onPageDragStart={
+            documentIntelligence && editorState.preview.kind === 'typst'
+              ? handlePreviewPageDragStart
+              : undefined
+          }
+          onPageDragEnd={
+            documentIntelligence && editorState.preview.kind === 'typst'
+              ? handlePreviewPageDragEnd
               : undefined
           }
           onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
@@ -680,21 +718,118 @@ export function App(): JSX.Element {
     )
   }
 
-  function handlePreviewPagePoint({
+  function handlePreviewPageDragStart({
     pageIndex,
-    pagePoint
-  }: {
-    pageIndex: number
-    pagePoint: { x: number; y: number }
-  }): void {
+    pagePoint,
+    clientPoint
+  }: PreviewPagePointerPoint): void {
+    documentDragAnchorRef.current = {
+      pageIndex,
+      pagePoint,
+      clientPoint,
+      renderGeneration: editorState.workspace.renderGeneration,
+      sourceRevision: editorState.workspace.sourceRevision
+    }
+  }
+
+  function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void {
     if (!documentIntelligence) {
       return
     }
 
-    const sourceState = editorState
-    const hit = createRenderedHitForPagePoint(sourceState, { pageIndex, pagePoint })
+    const anchor = documentDragAnchorRef.current
+    documentDragAnchorRef.current = null
+    if (!anchor) {
+      handlePreviewPagePoint(point)
+      return
+    }
 
-    void resolveHitWithProvider({
+    const sourceState = editorState
+    if (
+      sourceState.workspace.renderGeneration !== anchor.renderGeneration ||
+      sourceState.workspace.sourceRevision !== anchor.sourceRevision
+    ) {
+      return
+    }
+
+    const dragDistance = Math.hypot(
+      point.clientPoint.x - anchor.clientPoint.x,
+      point.clientPoint.y - anchor.clientPoint.y
+    )
+    if (dragDistance <= DOCUMENT_DRAG_CLICK_TOLERANCE_PX) {
+      handlePreviewPagePoint(point)
+      return
+    }
+
+    void Promise.all([
+      resolveSourceRangeForPagePoint(sourceState, anchor),
+      resolveSourceRangeForPagePoint(sourceState, point)
+    ])
+      .then(([anchorRange, focusRange]) => {
+        if (!anchorRange || !focusRange) {
+          return
+        }
+
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+          ) {
+            return currentState
+          }
+
+          const source = currentState.workspace.files[anchorRange.filePath]?.contents
+          if (source === undefined) {
+            return currentState
+          }
+
+          const selectedRange = createSourceRangeBetweenSourceRanges({
+            source,
+            anchorRange,
+            focusRange
+          })
+
+          return selectedRange
+            ? applySelectedSourceRange(currentState, selectedRange)
+            : currentState
+        })
+      })
+      .catch(() => undefined)
+  }
+
+  function handlePreviewPagePoint(point: PreviewPagePoint): void {
+    const sourceState = editorState
+
+    void resolveSourceRangeForPagePoint(sourceState, point)
+      .then((range) => {
+        setEditorState((currentState) => {
+          if (
+            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+          ) {
+            return currentState
+          }
+
+          return applySelectedSourceRange(currentState, range)
+        })
+      })
+      .catch(() => undefined)
+  }
+
+  function resolveSourceRangeForPagePoint(
+    sourceState: EditorState,
+    point: PreviewPagePoint
+  ): Promise<SourceRange | null> {
+    if (!documentIntelligence) {
+      return Promise.resolve(null)
+    }
+
+    const hit = createRenderedHitForPagePoint(sourceState, {
+      pageIndex: point.pageIndex,
+      pagePoint: point.pagePoint
+    })
+
+    return resolveHitWithProvider({
       provider: {
         resolveSourceRangeForHit(providerHit) {
           return documentIntelligence.resolveSourceRangeForHit({
@@ -706,28 +841,7 @@ export function App(): JSX.Element {
       hit,
       currentRenderGeneration: sourceState.workspace.renderGeneration,
       currentSourceRevision: sourceState.workspace.sourceRevision
-    })
-      .then((resolution) => {
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== hit.renderGeneration ||
-            currentState.workspace.sourceRevision !== hit.sourceRevision
-          ) {
-            return currentState
-          }
-
-          if (resolution.status === 'resolved') {
-            return applySelectedSourceRange(currentState, resolution.range)
-          }
-
-          if (resolution.status === 'no-hit') {
-            return applySelectedSourceRange(currentState, null)
-          }
-
-          return currentState
-        })
-      })
-      .catch(() => undefined)
+    }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
   }
 }
 
@@ -1010,6 +1124,8 @@ function PreviewPane({
   compileStatus,
   compileError,
   onPagePoint,
+  onPageDragStart,
+  onPageDragEnd,
   onKeyDown,
   onCopy,
   onCut,
@@ -1031,7 +1147,9 @@ function PreviewPane({
   previewKind: EditorState['preview']['kind']
   compileStatus: EditorState['compileStatus']
   compileError: string | null
-  onPagePoint?: (hit: { pageIndex: number; pagePoint: { x: number; y: number } }) => void
+  onPagePoint?: (hit: PreviewPagePoint) => void
+  onPageDragStart?: (hit: PreviewPagePointerPoint) => void
+  onPageDragEnd?: (hit: PreviewPagePointerPoint) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -1123,18 +1241,60 @@ function PreviewPane({
                 data-page-index={page.pageIndex}
                 key={page.pageIndex}
                 onPointerDown={(event) => {
-                  if (event.button !== 0 || !onPagePoint) {
+                  if (event.button !== 0 || (!onPagePoint && !onPageDragStart)) {
                     return
                   }
 
+                  event.currentTarget.setPointerCapture(event.pointerId)
                   const rect = event.currentTarget.getBoundingClientRect()
-                  onPagePoint({
-                    pageIndex: page.pageIndex,
-                    pagePoint: createPagePointFromClientPoint({
-                      clientPoint: { x: event.clientX, y: event.clientY },
-                      pageRect: rect,
-                      pageSize: page.pageSize
+                  const pagePoint = createPagePointFromClientPoint({
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    pageRect: rect,
+                    pageSize: page.pageSize
+                  })
+
+                  if (!onPageDragStart) {
+                    onPagePoint?.({
+                      pageIndex: page.pageIndex,
+                      pagePoint
                     })
+                    return
+                  }
+
+                  onPageDragStart({
+                    pageIndex: page.pageIndex,
+                    pagePoint,
+                    clientPoint: { x: event.clientX, y: event.clientY }
+                  })
+                }}
+                onPointerUp={(event) => {
+                  if (event.button !== 0 || (!onPagePoint && !onPageDragEnd)) {
+                    return
+                  }
+
+                  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                    event.currentTarget.releasePointerCapture(event.pointerId)
+                  }
+
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  const pagePoint = createPagePointFromClientPoint({
+                    clientPoint: { x: event.clientX, y: event.clientY },
+                    pageRect: rect,
+                    pageSize: page.pageSize
+                  })
+
+                  if (!onPageDragEnd) {
+                    onPagePoint?.({
+                      pageIndex: page.pageIndex,
+                      pagePoint
+                    })
+                    return
+                  }
+
+                  onPageDragEnd({
+                    pageIndex: page.pageIndex,
+                    pagePoint,
+                    clientPoint: { x: event.clientX, y: event.clientY }
                   })
                 }}
               >

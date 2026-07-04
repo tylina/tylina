@@ -1116,6 +1116,39 @@ export function createSourceRangeForSelection({
   }
 }
 
+export function createSourceRangeBetweenSourceRanges({
+  source,
+  anchorRange,
+  focusRange
+}: {
+  source: string
+  anchorRange: SourceRange
+  focusRange: SourceRange
+}): SourceRange | null {
+  if (anchorRange.filePath !== focusRange.filePath) {
+    return null
+  }
+
+  const start = Math.min(
+    anchorRange.start.offset,
+    anchorRange.end.offset,
+    focusRange.start.offset,
+    focusRange.end.offset
+  )
+  const end = Math.max(
+    anchorRange.start.offset,
+    anchorRange.end.offset,
+    focusRange.start.offset,
+    focusRange.end.offset
+  )
+
+  return createSourceRangeForSelection({
+    source,
+    mainFilePath: anchorRange.filePath,
+    selection: { start, end }
+  })
+}
+
 function countSourceLinesBeforeOffset(source: string, offset: number): number {
   let lineCount = 0
   const boundedOffset = Math.min(Math.max(offset, 0), source.length)

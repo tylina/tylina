@@ -143,6 +143,19 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain("event.key === 'ArrowLeft' || event.key === 'ArrowRight'")
   })
 
+  test('routes document pointer drags through provider-backed source ranges', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('handlePreviewPageDragStart')
+    expect(appSource).toContain('handlePreviewPageDragEnd')
+    expect(appSource).toContain('createSourceRangeBetweenSourceRanges')
+    expect(appSource).toContain('setPointerCapture')
+    expect(appSource).toContain('onPointerUp')
+    expect(appSource).toContain('resolveSourceRangeForPagePoint')
+    expect(appSource).not.toContain('window.getSelection()')
+    expect(appSource).not.toContain('.textContent')
+  })
+
   test('routes document copy and cut through selected source ranges', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
