@@ -125,6 +125,7 @@ export function App(): JSX.Element {
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
+  const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
@@ -491,6 +492,7 @@ export function App(): JSX.Element {
             selectedRenderedPositions={editorState.selectedRenderedPositions}
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             sourceLensDraft={sourceLensDraft}
+            documentFocusRequest={sourceLensFocusReturnRequest}
             sourceLensError={sourceLensError}
             canCommitSourceLensDraft={canCommitSourceLensDraft}
             canOpenSourceLens={canOpenSourceLens}
@@ -543,6 +545,7 @@ export function App(): JSX.Element {
           selectedRenderedPositions={editorState.selectedRenderedPositions}
           selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
           sourceLensDraft={sourceLensDraft}
+          documentFocusRequest={sourceLensFocusReturnRequest}
           sourceLensError={sourceLensError}
           canCommitSourceLensDraft={canCommitSourceLensDraft}
           canOpenSourceLens={canOpenSourceLens}
@@ -938,6 +941,7 @@ export function App(): JSX.Element {
     if (sourceLensDraft.value === sourceLensDraft.originalValue) {
       setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
       setSourceLensDraft(null)
+      requestSourceLensFocusReturn()
       return
     }
 
@@ -954,11 +958,17 @@ export function App(): JSX.Element {
       return commitSourceLensPreviewDraft(draftedState)
     })
     setSourceLensDraft(null)
+    requestSourceLensFocusReturn()
   }
 
   function handleCancelSourceLens(): void {
     setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
     setSourceLensDraft(null)
+    requestSourceLensFocusReturn()
+  }
+
+  function requestSourceLensFocusReturn(): void {
+    setSourceLensFocusReturnRequest((request) => request + 1)
   }
 
   function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
@@ -1683,6 +1693,7 @@ function PreviewPane({
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
+  documentFocusRequest = 0,
   sourceLensError,
   canCommitSourceLensDraft,
   canOpenSourceLens,
@@ -1712,6 +1723,7 @@ function PreviewPane({
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
+  documentFocusRequest?: number
   sourceLensError: string | null
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
@@ -1754,6 +1766,11 @@ function PreviewPane({
     }
 
     const activeElement = document.activeElement
+    if (documentFocusRequest > 0) {
+      inputBridge.focus({ preventScroll: true })
+      return
+    }
+
     if (
       activeElement === inputBridge ||
       activeElement === document.body ||
@@ -1765,6 +1782,7 @@ function PreviewPane({
   }, [
     hasDocumentInputBridge,
     inputBridgePageIndex,
+    documentFocusRequest,
     selectedRenderedPositions[0]?.x,
     selectedRenderedPositions[0]?.y,
     selectedRenderedPositions[0]?.height

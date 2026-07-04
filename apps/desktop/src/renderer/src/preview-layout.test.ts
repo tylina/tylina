@@ -219,6 +219,19 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('width: min(')
   })
 
+  test('restores the Document input bridge focus after source lens finish', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('sourceLensFocusReturnRequest')
+    expect(appSource).toContain('setSourceLensFocusReturnRequest')
+    expect(appSource).toContain('documentFocusRequest={sourceLensFocusReturnRequest}')
+    expect(appSource).toContain('documentFocusRequest?: number')
+    expect(appSource).toContain('documentFocusRequest > 0')
+    expect(appSource).toMatch(
+      /documentFocusRequest[\s\S]*inputBridge\.focus\(\{ preventScroll: true \}\)/
+    )
+  })
+
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
