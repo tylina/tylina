@@ -711,7 +711,7 @@ Split 左右布局也是 view state，而不是 source state。第一版 Source/
 
 Workspace UI 也要按 document-first 设计，而不是做成 IDE 左侧 explorer 的复制品。默认写作界面仍以 Document 为主；左侧 workspace 区域是可收起的低打扰侧栏，形态接近 Typora 的文件/工作区列表: 可以显示当前 untitled 工作区，也可以显示已打开 workspace/project；每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。打开项目后文件树帮助切换 main file、资源和依赖；未保存文档则先作为 untitled virtual workspace 工作，后续再保存或放入项目。这个 UI 必须服务 Monaco/Tinymist model: workspace root、file path、URI、main file、memory files/resources、package cache 和 source revision 都要有清晰状态，不要只为视觉上像文件树而维护另一套不可编译的 UI model。
 
-当前已有第一版 workspace sidebar UI/main-file switch 纵向切片: 左侧 workspace rail 可收起，能显示当前 untitled workspace、`.typ` 文件和 resources，双击 `.typ` 文件通过 editor state 切换当前 main file，非 `.typ`/resource 不会被当作 main file；Document-only 和 Split 右侧 Document surface 继续复用同一套 Document 编辑逻辑，Source-only 不再作为用户模式入口。这只是 UI/state 起点，不代表真实打开/创建项目、文件树扫描、保存/恢复、资源/字体/package cache、diagnostics workspace 归属或多文件真实窗口操作完成。
+当前已有第一版 workspace sidebar UI/main-file switch 纵向切片: 侧栏由右上角按钮打开/关闭，收起时左侧没有常驻 rail 或重复展开入口，Document-only 默认保持清爽；展开后左侧区域能显示当前 untitled workspace、`.typ` 文件和 resources，双击 `.typ` 文件通过 editor state 切换当前 main file，非 `.typ`/resource 不会被当作 main file。Document-only 和 Split 右侧 Document surface 继续复用同一套 Document 编辑逻辑，Source-only 不再作为用户模式入口。这只是 UI/state 起点，不代表真实打开/创建项目、文件树扫描、保存/恢复、资源/字体/package cache、diagnostics workspace 归属或多文件真实窗口操作完成。
 
 LSP 能力原则:
 

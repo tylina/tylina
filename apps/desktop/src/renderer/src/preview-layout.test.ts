@@ -148,6 +148,7 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const styles = readFileSync(stylesPath, 'utf8')
     const workspaceSidebarUiSource = readFileSync(workspaceSidebarUiPath, 'utf8')
+    const topToggleStyles = styles.match(/\.workspaceSidebarTopToggle \{[\s\S]+?\n\}/)?.[0] ?? ''
 
     expect(appSource).toContain("from './workspace-sidebar-ui'")
     expect(appSource).toContain("from './workspace-ui-model'")
@@ -164,10 +165,14 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('workspaceSidebarTopToggleIcon')
     expect(appSource).toContain("aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}")
     expect(appSource).toContain('<WorkspaceSidebar')
+    expect(appSource.indexOf('workspaceSidebarTopToggle')).toBeLessThan(
+      appSource.indexOf('{shouldShowCompileNotice')
+    )
     expect(appSource).toContain('onSwitchMainFile')
     expect(workspaceSidebarUiSource).toContain('data-testid="workspace-sidebar"')
     expect(workspaceSidebarUiSource).toContain('data-collapsed={model.isCollapsed ?')
     expect(workspaceSidebarUiSource).not.toContain('workspaceSidebarToggle')
+    expect(workspaceSidebarUiSource).not.toContain('workspaceSidebarTopToggle')
     expect(workspaceSidebarUiSource).not.toContain('onToggleCollapsed')
     expect(workspaceSidebarUiSource).toContain('data-workspace-kind={workspace.kind}')
     expect(workspaceSidebarUiSource).toContain('data-active={workspace.isActive ?')
@@ -193,6 +198,8 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('.workspaceSidebar[data-collapsed=\'true\']')
     expect(styles).toContain('display: none;')
     expect(styles).toContain('.workspaceSidebarTopToggle')
+    expect(topToggleStyles).toContain('position: fixed;')
+    expect(topToggleStyles).toContain('right: 50px;')
     expect(styles).toContain('.workspaceUnsavedDot')
     expect(styles).toContain('.workspaceGroupMeta')
     expect(styles).toContain('.workspaceGroupMetaDivider')
