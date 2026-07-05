@@ -1687,6 +1687,37 @@ describe('desktop editor state', () => {
     expect(committed.history.undoStack[0]?.patch.after).not.toContain('\u00A0')
   })
 
+  test('keeps ordinary input after Chinese IME commit instead of swallowing the first character', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('\n')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const anchorState = applyDocumentTextInput(selected, ' ')
+    const preedit = applyDocumentCompositionPreview(anchorState, 'ni')
+    const finalDraft = applyDocumentCompositionCommit(preedit, '你')
+
+    const digitDraft = applyDocumentTextInput(finalDraft, '1')
+    const spaceDraft = applyDocumentTextInput(digitDraft, ' ')
+
+    expect(finalDraft.source).toBe('中文光标。 你\n')
+    expect(digitDraft.source).toBe('中文光标。 你1\n')
+    expect(spaceDraft.source).toBe('中文光标。 你1 \n')
+    expect(spaceDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(
+      createEditorCompileWorkspace(spaceDraft).files[spaceDraft.workspace.mainFilePath]
+        ?.contents
+    ).toBe('中文光标。 你1 \u00A0\n')
+  })
+
   test('backspace degrades empty structure markers back to an ordinary empty edit position', () => {
     const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
       {

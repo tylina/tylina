@@ -34,8 +34,15 @@ export function resolveDocumentInputBridgeNonComposingInput({
   const isExplicitCompositionInput = inputType.toLowerCase().includes('composition')
   const text = extractDocumentInputBridgeText({
     eventData,
-    currentValue,
-    preferEventData: isExplicitCompositionInput || compositionJustEnded
+    currentValue: stripStaleCompositionCommitPrefix({
+      currentValue,
+      compositionJustEnded,
+      compositionCommitText,
+      isExplicitCompositionInput
+    }),
+    preferEventData:
+      isExplicitCompositionInput ||
+      (compositionJustEnded && eventData !== compositionCommitText)
   })
   const isCommitEcho =
     compositionJustEnded &&
@@ -61,6 +68,30 @@ export function resolveDocumentInputBridgeNonComposingInput({
     action: 'insert-text',
     text
   }
+}
+
+function stripStaleCompositionCommitPrefix({
+  currentValue,
+  compositionJustEnded,
+  compositionCommitText,
+  isExplicitCompositionInput
+}: {
+  currentValue: string
+  compositionJustEnded: boolean
+  compositionCommitText: string | null
+  isExplicitCompositionInput: boolean
+}): string {
+  if (
+    !compositionJustEnded ||
+    isExplicitCompositionInput ||
+    !compositionCommitText ||
+    !currentValue.startsWith(compositionCommitText) ||
+    currentValue === compositionCommitText
+  ) {
+    return currentValue
+  }
+
+  return currentValue.slice(compositionCommitText.length)
 }
 
 function extractDocumentInputBridgeText({

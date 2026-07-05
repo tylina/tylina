@@ -49,4 +49,20 @@ describe('document input bridge', () => {
       text: ' '
     })
   })
+
+  test('strips a stale composition commit prefix before inserting the next plain character', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: '',
+        currentValue: '中 ',
+        compositionJustEnded: true,
+        compositionCommitText: '中',
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'insert-text',
+      text: ' '
+    })
+  })
 })

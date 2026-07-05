@@ -368,6 +368,7 @@
 - [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 必须能可靠用中文输入法输入中文；不能只靠 CDP 手造 composition、`compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。特别要回归 preview anchor 后的真实中文输入: 输入普通空格或空编辑位 anchor 后再用中文输入法，不能出现只能输入一个中文、后续输入替换前一个中文、快速输入卡死、preedit/source/anchor 相互污染或候选窗错位。
 - [x] 第一版 IME input bridge 已锚定到 provider-backed caret，CDP 验证 bridge 左边界贴近 caret center 且不再固定在左上角 1px 控件；真实系统候选窗位置仍要继续用 macOS/Windows/Linux 输入法实测。
 - [x] 第一版中文 IME keydown 防污染: composing keydown 不写入普通字符，首个拼音字母不会通过 keydown 直接进入 canonical source；后续 stale pinyin input 有去重路径。
+- [x] 第一版中文 IME commit 后普通输入不吞字符: input bridge resolver 会去重晚到的 composition commit echo，并在 textarea value 仍残留 commit 前缀时只插入后续真实普通字符，例如 `中 ` 只把空格作为新输入；状态测试覆盖 anchor + 中文 commit 后继续输入数字和空格。真实系统 IME 的候选确认/取消和高速输入仍归入上面的全路径验证。
 - [x] 第一版 composition preedit 可见反馈走真实 draft compile: preedit 写入 rollback-only document composition preview draft 并触发 Typst 渲染，确认后用最终中文替换原始 source range；preedit 不进入 committed workspace、source revision、undo history 或 Source/Split 用户源码。
 - [ ] 真实系统 IME 的 preedit 下划线/候选窗、取消、Backspace 改候选、空格/回车选词和 focus/selection 恢复仍要实测；如果平台只在 native control 中显示 preedit，也不能退回假 overlay，而要保证 draft compile、native candidate 和 final commit 三者不冲突。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
