@@ -59,6 +59,8 @@ Document caret、selection、lens anchor 必须来自 Typst/Tinymist-aware provi
 - 相邻行或同类结构推断出的长期坐标。
 - test provider 返回的假 range。
 
+如果 Tinymist/Typst provider 已经能给出精确 source range、semantic target、rendered boxes 或 page hit result，生产路径就不需要也不允许再用可见文本匹配来补 source mapping。源码字符串本身仍然可以用于 Source editor、IME patch、Unicode word boundary、provider 已确认 range 内的文本编辑等 source-local 操作；被禁止的是从 SVG/DOM/rendered visible text 反向匹配源码或判断 Typst 结构。
+
 Source/Split 是明确的源码编辑 surface，不是用来掩盖 Document target 缺失的 fallback。provider 明确返回的粗 source range 可以作为 coarse structure selection 显示，并进入 lens 或 Source/Split 编辑；但前端不能在 provider 缺 caret、缺 target 或无法稳定定位时自己造一个粗 range。这里要删除的 fake fallback 主要指空标题、空列表项、marker 后空内容、空白 range 或 provider 缺 caret 时用相邻内容、源码 offset、旧 bridge 坐标或 renderer DOM 猜光标位置；点击或方向键明确命中 `#rect()`、figure、display math、shape 等可见结构对象后显示 provider-backed structure selection 是目标行为，不是 fallback。
 
 ### 3. Document-only 事事有反馈
