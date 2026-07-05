@@ -672,6 +672,43 @@ describe('desktop editor state', () => {
     expect(nextState.selectedRenderedPositions).toEqual([])
   })
 
+  test('preserves an invisible source target when rendered selection boxes resolve empty', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const alphaOffset = source.indexOf('Alpha') + 'Alpha'.length
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
+    )
+    const invisibleTarget =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, setStart),
+          direction: 'down',
+          target: {
+            kind: 'invisibleSource',
+            range: createSourceRangeForOffsets(rendered, setStart, setEnd)
+          }
+        })
+      ) ?? selected
+
+    const remapped = applySelectedRenderedSelectionBoxes(invisibleTarget, [])
+
+    expect(remapped.documentInvisibleSourceTarget).toEqual(
+      invisibleTarget.documentInvisibleSourceTarget
+    )
+    expect(remapped.selectedRenderedSelectionBoxes).toEqual([])
+  })
+
   test('resolves rendered caret only for collapsed source ranges', () => {
     const source = 'Inline math $x + y$ continues.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

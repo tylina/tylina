@@ -2435,7 +2435,6 @@ export function applySelectedRenderedSelectionBoxes(
 ): EditorState {
   return {
     ...state,
-    documentInvisibleSourceTarget: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
   }
