@@ -687,6 +687,18 @@ describe('source editor language service client', () => {
         if (method === 'textDocument/semanticTokens/full') {
           return { data: [0, 0, 1, 2, 0] }
         }
+        if (method === 'textDocument/semanticTokens/full/delta') {
+          return {
+            resultId: 'semantic-2',
+            edits: [
+              {
+                start: 0,
+                deleteCount: 0,
+                data: [0, 1, 2, 3, 4]
+              }
+            ]
+          }
+        }
         return { contents: 'hover result' }
       }
     }
@@ -770,6 +782,10 @@ describe('source editor language service client', () => {
       triggerKind: 1
     })
     const semanticTokens = await client.requestSemanticTokens({ document })
+    const semanticTokenEdits = await client.requestSemanticTokensFullDelta({
+      document,
+      previousResultId: 'semantic-1'
+    })
 
     expect(completion).toEqual({ items: [{ label: 'rect' }] })
     expect(hover).toEqual({ contents: 'hover result' })
@@ -863,6 +879,16 @@ describe('source editor language service client', () => {
     ])
     expect(codeActions).toEqual([{ title: 'Fix rect' }])
     expect(semanticTokens).toEqual({ data: [0, 0, 1, 2, 0] })
+    expect(semanticTokenEdits).toEqual({
+      resultId: 'semantic-2',
+      edits: [
+        {
+          start: 0,
+          deleteCount: 0,
+          data: [0, 1, 2, 3, 4]
+        }
+      ]
+    })
     expect(requests).toEqual([
       {
         method: 'textDocument/completion',
@@ -970,6 +996,13 @@ describe('source editor language service client', () => {
         params: {
           textDocument: { uri: 'untitled:///main.typ' }
         }
+      },
+      {
+        method: 'textDocument/semanticTokens/full/delta',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          previousResultId: 'semantic-1'
+        }
       }
     ])
   })
@@ -1063,6 +1096,9 @@ describe('source editor language service client', () => {
     await expect(client.requestSemanticTokens({ document })).rejects.toThrow(
       'does not support request/response'
     )
+    await expect(
+      client.requestSemanticTokensFullDelta({ document, previousResultId: 'semantic-1' })
+    ).rejects.toThrow('does not support request/response')
     await expect(
       client.requestFileSystemChange({
         params: {

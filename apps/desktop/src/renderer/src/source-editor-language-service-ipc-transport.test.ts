@@ -232,6 +232,35 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares semantic token delta support for Tinymist initialize', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n#alpha\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        textDocument: {
+          semanticTokens: {
+            requests: {
+              full: {
+                delta: true
+              },
+              range: false
+            }
+          }
+        }
+      }
+    })
+  })
+
   test('sends standard initialize and initialized before syncing source documents', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({
@@ -338,7 +367,7 @@ describe('source editor language service IPC transport', () => {
               formats: ['relative'],
               multilineTokenSupport: false,
               overlappingTokenSupport: false,
-              requests: { full: true, range: false },
+              requests: { full: { delta: true }, range: false },
               tokenModifiers: [
                 'strong',
                 'emph',

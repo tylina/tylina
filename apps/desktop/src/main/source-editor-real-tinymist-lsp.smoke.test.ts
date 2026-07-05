@@ -296,6 +296,25 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/semanticTokens/full'
         )
         expect(extractSemanticTokenData(semanticTokens).length).toBeGreaterThan(0)
+
+        const semanticTokenResultId = extractSemanticTokenResultId(semanticTokens)
+        expect(semanticTokenResultId).toBeTypeOf('string')
+        const changedMainSource = `${mainSource}#let gamma = 3\n#gamma\n`
+        await transport.notify('textDocument/didChange', {
+          textDocument: {
+            uri: mainUri,
+            version: 2
+          },
+          contentChanges: [{ text: changedMainSource }]
+        })
+        const semanticTokenDelta = await requestWithTimeout(
+          transport.request('textDocument/semanticTokens/full/delta', {
+            textDocument: { uri: mainUri },
+            previousResultId: semanticTokenResultId
+          }),
+          'textDocument/semanticTokens/full/delta'
+        )
+        expect(extractSemanticTokenDataOrEdits(semanticTokenDelta).length).toBeGreaterThan(0)
       } finally {
         stopRequests()
         transport.dispose()
@@ -553,7 +572,9 @@ async function initializeSmokeLanguageServer({
             ],
             formats: ['relative'],
             requests: {
-              full: true,
+              full: {
+                delta: true
+              },
               range: false
             },
             multilineTokenSupport: false,
@@ -854,6 +875,32 @@ function extractSemanticTokenData(response: unknown): number[] {
     return (response as { data: unknown[] }).data.filter(
       (token): token is number => typeof token === 'number'
     )
+  }
+
+  return []
+}
+
+function extractSemanticTokenResultId(response: unknown): string | undefined {
+  if (typeof response === 'object' && response !== null) {
+    const resultId = (response as { resultId?: unknown }).resultId
+    return typeof resultId === 'string' ? resultId : undefined
+  }
+
+  return undefined
+}
+
+function extractSemanticTokenDataOrEdits(response: unknown): unknown[] {
+  const fullData = extractSemanticTokenData(response)
+  if (fullData.length > 0) {
+    return fullData
+  }
+
+  if (
+    typeof response === 'object' &&
+    response !== null &&
+    Array.isArray((response as { edits?: unknown }).edits)
+  ) {
+    return (response as { edits: unknown[] }).edits
   }
 
   return []

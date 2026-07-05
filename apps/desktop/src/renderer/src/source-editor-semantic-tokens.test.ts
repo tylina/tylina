@@ -50,8 +50,46 @@ describe('source editor semantic tokens', () => {
     })
 
     expect(semanticTokens?.resultId).toBe('42')
-    expect(Array.from(semanticTokens?.data ?? [])).toEqual([0, 0, 1, 2, 0, 0, 2, 3, 5, 1])
+    expect(semanticTokens && 'data' in semanticTokens ? Array.from(semanticTokens.data) : []).toEqual([
+      0, 0, 1, 2, 0, 0, 2, 3, 5, 1
+    ])
     expect(createMonacoSemanticTokens(null)).toBeNull()
     expect(createMonacoSemanticTokens({ data: ['not-a-number'] })).toBeNull()
+  })
+
+  test('maps LSP semantic token edits to Monaco Uint32Array edits without inventing data', () => {
+    const semanticTokens = createMonacoSemanticTokens({
+      resultId: '43',
+      edits: [
+        {
+          start: 5,
+          deleteCount: 2,
+          data: [0, 1, 2, 3, 4]
+        },
+        {
+          start: 10,
+          deleteCount: 1
+        }
+      ]
+    })
+
+    expect(semanticTokens).toEqual({
+      resultId: '43',
+      edits: [
+        {
+          start: 5,
+          deleteCount: 2,
+          data: Uint32Array.from([0, 1, 2, 3, 4])
+        },
+        {
+          start: 10,
+          deleteCount: 1
+        }
+      ]
+    })
+    expect(createMonacoSemanticTokens({ edits: [{ start: -1, deleteCount: 0 }] })).toBeNull()
+    expect(
+      createMonacoSemanticTokens({ edits: [{ start: 0, deleteCount: 0, data: ['bad'] }] })
+    ).toBeNull()
   })
 })

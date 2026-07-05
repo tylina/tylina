@@ -736,7 +736,7 @@ export function MonacoSourceEditor({
             tokenTypes: [...TINYMIST_SEMANTIC_TOKEN_TYPES]
           }
         },
-        async provideDocumentSemanticTokens(model) {
+        async provideDocumentSemanticTokens(model, lastResultId) {
           const request = createMonacoLanguageFeatureDocumentRequest({
             model,
             sourceDocument: sourceDocumentRef.current,
@@ -747,9 +747,15 @@ export function MonacoSourceEditor({
           }
 
           try {
-            const response = await request.languageServiceSession.client.requestSemanticTokens({
-              document: request.sourceDocument
-            })
+            const response =
+              typeof lastResultId === 'string' && lastResultId.length > 0
+                ? await request.languageServiceSession.client.requestSemanticTokensFullDelta({
+                    document: request.sourceDocument,
+                    previousResultId: lastResultId
+                  })
+                : await request.languageServiceSession.client.requestSemanticTokens({
+                    document: request.sourceDocument
+                  })
             return createMonacoSemanticTokens(response)
           } catch (error) {
             console.error('Source editor semantic tokens failed', error)

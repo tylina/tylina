@@ -92,7 +92,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
         multilineTokenSupport: false
         overlappingTokenSupport: false
         requests: {
-          full: true
+          full: {
+            delta: true
+          }
           range: false
         }
         tokenModifiers: string[]
@@ -228,7 +230,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
           multilineTokenSupport: false,
           overlappingTokenSupport: false,
           requests: {
-            full: true,
+            full: {
+              delta: true
+            },
             range: false
           },
           tokenModifiers: [...TINYMIST_SEMANTIC_TOKEN_MODIFIERS],

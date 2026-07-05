@@ -38,8 +38,37 @@ export interface MonacoSemanticTokens {
   data: Uint32Array
 }
 
-export function createMonacoSemanticTokens(response: unknown): MonacoSemanticTokens | null {
-  if (!isRecord(response) || !Array.isArray(response.data)) {
+export interface MonacoSemanticTokenEdit {
+  start: number
+  deleteCount: number
+  data?: Uint32Array
+}
+
+export interface MonacoSemanticTokenEdits {
+  resultId?: string
+  edits: MonacoSemanticTokenEdit[]
+}
+
+export type MonacoSemanticTokensResponse = MonacoSemanticTokens | MonacoSemanticTokenEdits
+
+export function createMonacoSemanticTokens(
+  response: unknown
+): MonacoSemanticTokensResponse | null {
+  if (!isRecord(response)) {
+    return null
+  }
+
+  if (Array.isArray(response.edits)) {
+    const edits = createMonacoSemanticTokenEdits(response.edits)
+    return edits
+      ? {
+          ...(typeof response.resultId === 'string' ? { resultId: response.resultId } : {}),
+          edits
+        }
+      : null
+  }
+
+  if (!Array.isArray(response.data)) {
     return null
   }
 
@@ -52,6 +81,49 @@ export function createMonacoSemanticTokens(response: unknown): MonacoSemanticTok
     ...(typeof response.resultId === 'string' ? { resultId: response.resultId } : {}),
     data: Uint32Array.from(data)
   }
+}
+
+function createMonacoSemanticTokenEdits(edits: unknown[]): MonacoSemanticTokenEdit[] | null {
+  const monacoEdits: MonacoSemanticTokenEdit[] = []
+  for (const edit of edits) {
+    if (!isRecord(edit)) {
+      return null
+    }
+
+    if (
+      typeof edit.start !== 'number' ||
+      !Number.isInteger(edit.start) ||
+      edit.start < 0 ||
+      typeof edit.deleteCount !== 'number' ||
+      !Number.isInteger(edit.deleteCount) ||
+      edit.deleteCount < 0
+    ) {
+      return null
+    }
+
+    if (edit.data !== undefined) {
+      if (
+        !Array.isArray(edit.data) ||
+        !edit.data.every((token) => Number.isInteger(token) && token >= 0)
+      ) {
+        return null
+      }
+
+      monacoEdits.push({
+        start: edit.start,
+        deleteCount: edit.deleteCount,
+        data: Uint32Array.from(edit.data)
+      })
+      continue
+    }
+
+    monacoEdits.push({
+      start: edit.start,
+      deleteCount: edit.deleteCount
+    })
+  }
+
+  return monacoEdits
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

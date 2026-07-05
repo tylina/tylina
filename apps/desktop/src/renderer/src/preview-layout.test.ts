@@ -342,6 +342,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('requestRangeFormatting')
     expect(monacoSourceEditorUiSource).toContain('requestCodeActions')
     expect(monacoSourceEditorUiSource).toContain('requestSemanticTokens')
+    expect(monacoSourceEditorUiSource).toContain('requestSemanticTokensFullDelta')
     expect(monacoSourceEditorUiSource).toContain(
       `const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = ['#', '(', '<', ',', '.', ':', '/', '"', '@']`
     )

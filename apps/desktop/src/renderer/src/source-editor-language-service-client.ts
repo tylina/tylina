@@ -14,6 +14,7 @@ import {
   createSourceEditorTextDocumentReferencesParams,
   createSourceEditorTextDocumentRenameParams,
   createSourceEditorTextDocumentSelectionRangeParams,
+  createSourceEditorTextDocumentSemanticTokensDeltaParams,
   createSourceEditorTextDocumentSemanticTokensParams,
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
@@ -39,6 +40,7 @@ import {
   type SourceEditorTextDocumentReferencesParams,
   type SourceEditorTextDocumentRenameParams,
   type SourceEditorTextDocumentSelectionRangeParams,
+  type SourceEditorTextDocumentSemanticTokensDeltaParams,
   type SourceEditorTextDocumentSemanticTokensParams
 } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
@@ -64,6 +66,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/rename'
   | 'textDocument/selectionRange'
   | 'textDocument/semanticTokens/full'
+  | 'textDocument/semanticTokens/full/delta'
   | 'textDocument/signatureHelp'
 
 export interface SourceEditorLanguageServiceTransport {
@@ -87,6 +90,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentReferencesParams
       | SourceEditorTextDocumentRenameParams
       | SourceEditorTextDocumentSelectionRangeParams
+      | SourceEditorTextDocumentSemanticTokensDeltaParams
       | SourceEditorTextDocumentSemanticTokensParams
       | SourceEditorFileSystemChangeParams
       | unknown
@@ -241,6 +245,13 @@ export interface SourceEditorLanguageServiceClient {
     document
   }: {
     document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestSemanticTokensFullDelta<TResponse = unknown>({
+    document,
+    previousResultId
+  }: {
+    document: Pick<SourceEditorDocument, 'uri'>
+    previousResultId: string
   }): Promise<TResponse>
   requestFileSystemChange<TResponse = unknown>({
     params
@@ -479,6 +490,15 @@ export function createSourceEditorLanguageServiceClient({
         transport,
         method: 'textDocument/semanticTokens/full',
         document
+      })
+    },
+
+    requestSemanticTokensFullDelta({ document, previousResultId }) {
+      return requestSourceEditorLanguageServiceSemanticTokensDelta({
+        transport,
+        method: 'textDocument/semanticTokens/full/delta',
+        document,
+        previousResultId
       })
     },
 
@@ -776,6 +796,30 @@ async function requestSourceEditorLanguageServiceSemanticTokens<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentSemanticTokensParams({ document })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceSemanticTokensDelta<TResponse>({
+  transport,
+  method,
+  document,
+  previousResultId
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/semanticTokens/full/delta'
+  document: Pick<SourceEditorDocument, 'uri'>
+  previousResultId: string
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentSemanticTokensDeltaParams({ document, previousResultId })
   )
   return response as TResponse
 }

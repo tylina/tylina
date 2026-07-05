@@ -232,6 +232,11 @@ export interface SourceEditorTextDocumentSemanticTokensParams {
   }
 }
 
+export interface SourceEditorTextDocumentSemanticTokensDeltaParams
+  extends SourceEditorTextDocumentSemanticTokensParams {
+  previousResultId: string
+}
+
 export interface SourceEditorLanguageServiceDiagnostic {
   range: LspRange
   severity?: 1 | 2 | 3 | 4
@@ -510,6 +515,19 @@ export function createSourceEditorTextDocumentSemanticTokensParams({
     textDocument: {
       uri: document.uri
     }
+  }
+}
+
+export function createSourceEditorTextDocumentSemanticTokensDeltaParams({
+  document,
+  previousResultId
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+  previousResultId: string
+}): SourceEditorTextDocumentSemanticTokensDeltaParams {
+  return {
+    ...createSourceEditorTextDocumentSemanticTokensParams({ document }),
+    previousResultId
   }
 }
 
