@@ -130,6 +130,38 @@ interface DocumentDragAnchor extends PreviewPagePointerPoint {
 }
 
 const DOCUMENT_DRAG_CLICK_TOLERANCE_PX = 4
+const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
+
+function createInitialWorkspaceSidebarCollapsedState(): boolean {
+  try {
+    const storedIsCollapsed = window.localStorage.getItem(
+      WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
+    )
+
+    if (storedIsCollapsed === 'false') {
+      return false
+    }
+
+    if (storedIsCollapsed === 'true') {
+      return true
+    }
+  } catch {
+    return true
+  }
+
+  return true
+}
+
+function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
+  try {
+    window.localStorage.setItem(
+      WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY,
+      String(isCollapsed)
+    )
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
 
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
@@ -142,7 +174,9 @@ export function App(): JSX.Element {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
-  const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(false)
+  const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
+    createInitialWorkspaceSidebarCollapsedState
+  )
   const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
     SourceEditorDiagnosticMarker[]
   >([])
@@ -521,7 +555,11 @@ export function App(): JSX.Element {
       <WorkspaceSidebar
         model={workspaceSidebarModel}
         onToggleCollapsed={() =>
-          setIsWorkspaceSidebarCollapsed((isCollapsed) => !isCollapsed)
+          setIsWorkspaceSidebarCollapsed((isCollapsed) => {
+            const nextIsCollapsed = !isCollapsed
+            persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
+            return nextIsCollapsed
+          })
         }
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
