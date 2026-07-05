@@ -108,6 +108,24 @@ export interface MonacoDocumentLink<Resource = string> {
   tooltip?: string
 }
 
+export interface MonacoColor {
+  red: number
+  green: number
+  blue: number
+  alpha: number
+}
+
+export interface MonacoColorInformation {
+  range: MonacoCompletionRange
+  color: MonacoColor
+}
+
+export interface MonacoColorPresentation {
+  label: string
+  textEdit?: MonacoTextEdit
+  additionalTextEdits?: MonacoTextEdit[]
+}
+
 export interface MonacoFoldingRangeKinds<Kind = unknown> {
   comment: Kind
   imports: Kind
@@ -348,6 +366,36 @@ export function createMonacoDocumentLinks<Resource = string>({
   })
 
   return { links }
+}
+
+export function createMonacoDocumentColors({
+  response
+}: {
+  response: unknown
+}): MonacoColorInformation[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((info) => {
+    const monacoColor = createMonacoDocumentColor({ info })
+    return monacoColor ? [monacoColor] : []
+  })
+}
+
+export function createMonacoColorPresentations({
+  response
+}: {
+  response: unknown
+}): MonacoColorPresentation[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((presentation) => {
+    const monacoPresentation = createMonacoColorPresentation({ presentation })
+    return monacoPresentation ? [monacoPresentation] : []
+  })
 }
 
 export function createMonacoFoldingRanges<Kind>({
@@ -700,6 +748,66 @@ function createMonacoDocumentLink<Resource>({
     range,
     url: createResource(link.target),
     ...(typeof link.tooltip === 'string' ? { tooltip: link.tooltip } : {})
+  }
+}
+
+function createMonacoDocumentColor({
+  info
+}: {
+  info: unknown
+}): MonacoColorInformation | null {
+  if (!isRecord(info)) {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(info.range)
+  const color = createMonacoColor(info.color)
+  if (!range || !color) {
+    return null
+  }
+
+  return { range, color }
+}
+
+function createMonacoColor(color: unknown): MonacoColor | null {
+  if (!isRecord(color)) {
+    return null
+  }
+
+  if (
+    !isUnitIntervalNumber(color.red) ||
+    !isUnitIntervalNumber(color.green) ||
+    !isUnitIntervalNumber(color.blue) ||
+    !isUnitIntervalNumber(color.alpha)
+  ) {
+    return null
+  }
+
+  return {
+    red: color.red,
+    green: color.green,
+    blue: color.blue,
+    alpha: color.alpha
+  }
+}
+
+function createMonacoColorPresentation({
+  presentation
+}: {
+  presentation: unknown
+}): MonacoColorPresentation | null {
+  if (!isRecord(presentation) || typeof presentation.label !== 'string') {
+    return null
+  }
+
+  const textEdit = createMonacoTextEdit({ textEdit: presentation.textEdit })
+  const additionalTextEdits = createMonacoTextEdits({
+    response: presentation.additionalTextEdits
+  })
+  return {
+    label: presentation.label,
+    ...(textEdit ? { textEdit } : {}),
+    ...(additionalTextEdits.length > 0 ? { additionalTextEdits } : {})
   }
 }
 
@@ -1140,4 +1248,8 @@ function createMarkdownString(value: unknown): MonacoMarkdownString | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function isUnitIntervalNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
 }

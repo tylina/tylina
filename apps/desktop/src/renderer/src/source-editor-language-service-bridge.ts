@@ -182,6 +182,27 @@ export interface SourceEditorTextDocumentDocumentLinkParams {
   }
 }
 
+export interface SourceEditorColor {
+  red: number
+  green: number
+  blue: number
+  alpha: number
+}
+
+export interface SourceEditorTextDocumentDocumentColorParams {
+  textDocument: {
+    uri: string
+  }
+}
+
+export interface SourceEditorTextDocumentColorPresentationParams {
+  textDocument: {
+    uri: string
+  }
+  color: SourceEditorColor
+  range: LspRange
+}
+
 export interface SourceEditorTextDocumentFoldingRangeParams {
   textDocument: {
     uri: string
@@ -398,6 +419,36 @@ export function createSourceEditorTextDocumentDocumentLinkParams({
     textDocument: {
       uri: document.uri
     }
+  }
+}
+
+export function createSourceEditorTextDocumentDocumentColorParams({
+  document
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+}): SourceEditorTextDocumentDocumentColorParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    }
+  }
+}
+
+export function createSourceEditorTextDocumentColorPresentationParams({
+  document,
+  color,
+  range
+}: {
+  document: SourceEditorDocument
+  color: SourceEditorColor
+  range: SourceEditorSelection
+}): SourceEditorTextDocumentColorPresentationParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    },
+    color,
+    range: sourceSelectionToLspRange(document.text, normalizeSelection(document.text, range))
   }
 }
 

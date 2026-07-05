@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createMonacoCodeActionList,
+  createMonacoColorPresentations,
   createMonacoCompletionList,
+  createMonacoDocumentColors,
   createMonacoDocumentLinks,
   createMonacoDefinitionLinks,
   createMonacoDocumentHighlights,
@@ -44,6 +46,159 @@ const FOLDING_RANGE_KINDS = {
 }
 
 describe('Monaco source editor language features', () => {
+  test('maps LSP document colors to Monaco color information without inventing ranges', () => {
+    expect(
+      createMonacoDocumentColors({
+        response: [
+          {
+            range: {
+              start: { line: 0, character: 7 },
+              end: { line: 0, character: 18 }
+            },
+            color: {
+              red: 0.2,
+              green: 0.4,
+              blue: 0.6,
+              alpha: 0.8
+            }
+          },
+          {
+            range: {
+              start: { line: 2, character: 10 },
+              end: { line: 2, character: 23 }
+            },
+            color: {
+              red: 1,
+              green: 0,
+              blue: 0,
+              alpha: 1
+            }
+          },
+          {
+            range: {
+              start: { line: 4, character: 0 },
+              end: { line: 4, character: 8 }
+            },
+            color: {
+              red: 2,
+              green: 0,
+              blue: 0,
+              alpha: 1
+            }
+          },
+          {
+            color: {
+              red: 0,
+              green: 0,
+              blue: 0,
+              alpha: 1
+            }
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          startLineNumber: 1,
+          startColumn: 8,
+          endLineNumber: 1,
+          endColumn: 19
+        },
+        color: {
+          red: 0.2,
+          green: 0.4,
+          blue: 0.6,
+          alpha: 0.8
+        }
+      },
+      {
+        range: {
+          startLineNumber: 3,
+          startColumn: 11,
+          endLineNumber: 3,
+          endColumn: 24
+        },
+        color: {
+          red: 1,
+          green: 0,
+          blue: 0,
+          alpha: 1
+        }
+      }
+    ])
+
+    expect(createMonacoDocumentColors({ response: null })).toEqual([])
+  })
+
+  test('maps LSP color presentations to Monaco color presentations', () => {
+    expect(
+      createMonacoColorPresentations({
+        response: [
+          {
+            label: 'rgb("#336699")',
+            textEdit: {
+              range: {
+                start: { line: 0, character: 7 },
+                end: { line: 0, character: 18 }
+              },
+              newText: 'rgb("#336699")'
+            },
+            additionalTextEdits: [
+              {
+                range: {
+                  start: { line: 2, character: 0 },
+                  end: { line: 2, character: 0 }
+                },
+                newText: '#set text(fill: red)\n'
+              }
+            ]
+          },
+          {
+            label: 'luma(40%)'
+          },
+          {
+            textEdit: {
+              range: {
+                start: { line: 3, character: 0 },
+                end: { line: 3, character: 5 }
+              },
+              newText: 'red'
+            }
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        label: 'rgb("#336699")',
+        textEdit: {
+          range: {
+            startLineNumber: 1,
+            startColumn: 8,
+            endLineNumber: 1,
+            endColumn: 19
+          },
+          text: 'rgb("#336699")'
+        },
+        additionalTextEdits: [
+          {
+            range: {
+              startLineNumber: 3,
+              startColumn: 1,
+              endLineNumber: 3,
+              endColumn: 1
+            },
+            text: '#set text(fill: red)\n'
+          }
+        ]
+      },
+      {
+        label: 'luma(40%)'
+      }
+    ])
+
+    expect(createMonacoColorPresentations({ response: null })).toEqual([])
+  })
+
   test('maps LSP folding ranges to Monaco folding ranges without inventing lines', () => {
     expect(
       createMonacoFoldingRanges({

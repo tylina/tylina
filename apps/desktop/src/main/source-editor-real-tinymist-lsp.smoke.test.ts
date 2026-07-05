@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/foldingRange/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/foldingRange/documentColor/colorPresentation/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -32,7 +32,8 @@ smoke('real Tinymist LSP smoke', () => {
         '= 中文 Main <main-label>\n' +
         '@main-label\n' +
         '#alpha\n' +
-        '#read("dep.typ")\n'
+        '#read("dep.typ")\n' +
+        '#rect(fill: rgb("#336699"))\n'
       const depSource =
         '#let alpha=1\n#rect(width: 1pt)\n#alpha\n#for i in range(0) {\n  break\n}\n'
       writeFileSync(mainFilePath, mainSource)
@@ -132,6 +133,32 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/foldingRange'
         )
         expect(extractFoldingRangeLinePairs(foldingRanges)).toContain('3-5')
+
+        const documentColors = await requestWithTimeout(
+          transport.request('textDocument/documentColor', {
+            textDocument: { uri: mainUri }
+          }),
+          'textDocument/documentColor'
+        )
+        expect(extractDocumentColorRanges(documentColors)).toContain('6:12-6:26')
+
+        const colorPresentations = await requestWithTimeout(
+          transport.request('textDocument/colorPresentation', {
+            textDocument: { uri: mainUri },
+            color: {
+              red: 0.2,
+              green: 0.4,
+              blue: 0.6,
+              alpha: 1
+            },
+            range: {
+              start: { line: 6, character: '#rect(fill: '.length },
+              end: { line: 6, character: '#rect(fill: rgb("#336699")'.length }
+            }
+          }),
+          'textDocument/colorPresentation'
+        )
+        expect(extractColorPresentationLabels(colorPresentations).join('\n')).toContain('rgb')
 
         const definition = await requestWithTimeout(
           transport.request('textDocument/definition', {
@@ -717,6 +744,60 @@ function extractFoldingRangeLinePairs(response: unknown): string[] {
     return typeof startLine === 'number' && typeof endLine === 'number'
       ? [`${startLine}-${endLine}`]
       : []
+  })
+}
+
+function extractDocumentColorRanges(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((info) => {
+    if (typeof info !== 'object' || info === null) {
+      return []
+    }
+
+    const range = (info as { range?: unknown }).range
+    if (typeof range !== 'object' || range === null) {
+      return []
+    }
+
+    const start = (range as { start?: unknown }).start
+    const end = (range as { end?: unknown }).end
+    if (
+      typeof start !== 'object' ||
+      start === null ||
+      typeof end !== 'object' ||
+      end === null
+    ) {
+      return []
+    }
+
+    const startLine = (start as { line?: unknown }).line
+    const startCharacter = (start as { character?: unknown }).character
+    const endLine = (end as { line?: unknown }).line
+    const endCharacter = (end as { character?: unknown }).character
+    return typeof startLine === 'number' &&
+      typeof startCharacter === 'number' &&
+      typeof endLine === 'number' &&
+      typeof endCharacter === 'number'
+      ? [`${startLine}:${startCharacter}-${endLine}:${endCharacter}`]
+      : []
+  })
+}
+
+function extractColorPresentationLabels(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((presentation) => {
+    if (typeof presentation !== 'object' || presentation === null) {
+      return []
+    }
+
+    const label = (presentation as { label?: unknown }).label
+    return typeof label === 'string' ? [label] : []
   })
 }
 

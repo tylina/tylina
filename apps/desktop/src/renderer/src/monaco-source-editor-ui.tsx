@@ -12,8 +12,10 @@ import {
 } from './monaco-source-editor-diagnostics'
 import {
   createMonacoCodeActionList,
+  createMonacoColorPresentations,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
+  createMonacoDocumentColors,
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
   createMonacoDocumentSymbols,
@@ -408,6 +410,52 @@ export function MonacoSourceEditor({
             })
           } catch (error) {
             console.error('Source editor folding ranges failed', error)
+            return []
+          }
+        }
+      }),
+      monaco.languages.registerColorProvider(sourceDocument.languageId, {
+        async provideDocumentColors(model) {
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestDocumentColors({
+              document: request.sourceDocument
+            })
+            return createMonacoDocumentColors({ response })
+          } catch (error) {
+            console.error('Source editor document colors failed', error)
+            return []
+          }
+        },
+        async provideColorPresentations(model, colorInfo) {
+          const request = createMonacoLanguageFeatureRangeRequest({
+            model,
+            range: colorInfo.range,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response =
+              await request.languageServiceSession.client.requestColorPresentations({
+                document: request.sourceDocument,
+                color: colorInfo.color,
+                range: request.sourceRange
+              })
+            return createMonacoColorPresentations({ response })
+          } catch (error) {
+            console.error('Source editor color presentations failed', error)
             return []
           }
         }
@@ -905,7 +953,7 @@ function createMonacoLanguageFeatureRangeRequest({
   languageServiceSession
 }: {
   model: monaco.editor.ITextModel
-  range: monaco.Range
+  range: monaco.IRange
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession | null
 }): {

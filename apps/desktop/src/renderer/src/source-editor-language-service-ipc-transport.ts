@@ -54,6 +54,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
         dynamicRegistration: false
         tooltipSupport: true
       }
+      colorProvider: {
+        dynamicRegistration: false
+      }
       foldingRange: {
         dynamicRegistration: false
         rangeLimit: 5000
@@ -180,6 +183,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
         documentLink: {
           dynamicRegistration: false,
           tooltipSupport: true
+        },
+        colorProvider: {
+          dynamicRegistration: false
         },
         foldingRange: {
           dynamicRegistration: false,

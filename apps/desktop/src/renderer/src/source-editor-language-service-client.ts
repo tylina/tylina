@@ -3,6 +3,8 @@ import {
   createSourceEditorDiagnosticMarkers,
   createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentCodeActionParams,
+  createSourceEditorTextDocumentColorPresentationParams,
+  createSourceEditorTextDocumentDocumentColorParams,
   createSourceEditorTextDocumentDocumentLinkParams,
   createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentFoldingRangeParams,
@@ -22,6 +24,9 @@ import {
   type SourceEditorLanguageServiceNotification,
   type SourceEditorLanguageServiceState,
   type SourceEditorTextDocumentCodeActionParams,
+  type SourceEditorColor,
+  type SourceEditorTextDocumentColorPresentationParams,
+  type SourceEditorTextDocumentDocumentColorParams,
   type SourceEditorTextDocumentDocumentLinkParams,
   type SourceEditorTextDocumentContentChange,
   type SourceEditorTextDocumentDocumentSymbolParams,
@@ -40,8 +45,10 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
   | 'tinymist/fsChange'
   | 'textDocument/codeAction'
+  | 'textDocument/colorPresentation'
   | 'textDocument/completion'
   | 'textDocument/definition'
+  | 'textDocument/documentColor'
   | 'textDocument/documentHighlight'
   | 'textDocument/documentLink'
   | 'textDocument/documentSymbol'
@@ -65,6 +72,8 @@ export interface SourceEditorLanguageServiceTransport {
     method: SourceEditorLanguageServiceRequestMethod,
     params:
       | SourceEditorTextDocumentCodeActionParams
+      | SourceEditorTextDocumentColorPresentationParams
+      | SourceEditorTextDocumentDocumentColorParams
       | SourceEditorTextDocumentDocumentLinkParams
       | SourceEditorTextDocumentDocumentSymbolParams
       | SourceEditorTextDocumentFoldingRangeParams
@@ -147,6 +156,20 @@ export interface SourceEditorLanguageServiceClient {
     document
   }: {
     document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestDocumentColors<TResponse = unknown>({
+    document
+  }: {
+    document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestColorPresentations<TResponse = unknown>({
+    document,
+    color,
+    range
+  }: {
+    document: SourceEditorDocument
+    color: SourceEditorColor
+    range: SourceEditorSelection
   }): Promise<TResponse>
   requestFoldingRanges<TResponse = unknown>({
     document
@@ -347,6 +370,24 @@ export function createSourceEditorLanguageServiceClient({
         transport,
         method: 'textDocument/foldingRange',
         document
+      })
+    },
+
+    requestDocumentColors({ document }) {
+      return requestSourceEditorLanguageServiceDocumentColors({
+        transport,
+        method: 'textDocument/documentColor',
+        document
+      })
+    },
+
+    requestColorPresentations({ document, color, range }) {
+      return requestSourceEditorLanguageServiceColorPresentations({
+        transport,
+        method: 'textDocument/colorPresentation',
+        document,
+        color,
+        range
       })
     },
 
@@ -571,6 +612,54 @@ async function requestSourceEditorLanguageServiceFoldingRanges<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentFoldingRangeParams({ document })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceDocumentColors<TResponse>({
+  transport,
+  method,
+  document
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/documentColor'
+  document: Pick<SourceEditorDocument, 'uri'>
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentDocumentColorParams({ document })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceColorPresentations<TResponse>({
+  transport,
+  method,
+  document,
+  color,
+  range
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/colorPresentation'
+  document: SourceEditorDocument
+  color: SourceEditorColor
+  range: SourceEditorSelection
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentColorPresentationParams({ document, color, range })
   )
   return response as TResponse
 }

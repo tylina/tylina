@@ -290,7 +290,7 @@ describe('Typst preview layout CSS', () => {
     expect(sourceUi).not.toContain('diagnosticsStatus')
   })
 
-  test('registers Monaco completion, hover, signature help, document highlight/link, folding range, rename, formatting, code action, selection range, and semantic token providers against the LSP session', () => {
+  test('registers Monaco completion, hover, signature help, document highlight/link, folding range, color, rename, formatting, code action, selection range, and semantic token providers against the LSP session', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
@@ -311,6 +311,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('registerDocumentHighlightProvider')
     expect(monacoSourceEditorUiSource).toContain('registerLinkProvider')
     expect(monacoSourceEditorUiSource).toContain('registerFoldingRangeProvider')
+    expect(monacoSourceEditorUiSource).toContain('registerColorProvider')
     expect(monacoSourceEditorUiSource).toContain('registerDefinitionProvider')
     expect(monacoSourceEditorUiSource).toContain('registerReferenceProvider')
     expect(monacoSourceEditorUiSource).toContain('registerDocumentSymbolProvider')
@@ -327,6 +328,8 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('requestDocumentHighlights')
     expect(monacoSourceEditorUiSource).toContain('requestDocumentLinks')
     expect(monacoSourceEditorUiSource).toContain('requestFoldingRanges')
+    expect(monacoSourceEditorUiSource).toContain('requestDocumentColors')
+    expect(monacoSourceEditorUiSource).toContain('requestColorPresentations')
     expect(monacoSourceEditorUiSource).toContain('requestDefinition')
     expect(monacoSourceEditorUiSource).toContain('requestReferences')
     expect(monacoSourceEditorUiSource).toContain('requestDocumentSymbols')

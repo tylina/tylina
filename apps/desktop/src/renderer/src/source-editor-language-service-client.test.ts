@@ -378,6 +378,122 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes document color and color presentation requests to transport without inventing responses', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#rect(fill: rgb("#336699"))\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        if (method === 'textDocument/documentColor') {
+          return [
+            {
+              range: {
+                start: { line: 0, character: '#rect(fill: '.length },
+                end: { line: 0, character: '#rect(fill: rgb("#336699")'.length }
+              },
+              color: {
+                red: 0.2,
+                green: 0.4,
+                blue: 0.6,
+                alpha: 1
+              }
+            }
+          ]
+        }
+        return [
+          {
+            label: 'rgb("#336699")'
+          }
+        ]
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const requestDocumentColors = (
+      client as typeof client & {
+        requestDocumentColors?: (args: { document: Pick<typeof document, 'uri'> }) => Promise<unknown>
+      }
+    ).requestDocumentColors
+    const requestColorPresentations = (
+      client as typeof client & {
+        requestColorPresentations?: (args: {
+          document: typeof document
+          color: { red: number; green: number; blue: number; alpha: number }
+          range: { start: number; end: number }
+        }) => Promise<unknown>
+      }
+    ).requestColorPresentations
+
+    expect(requestDocumentColors).toBeTypeOf('function')
+    expect(requestColorPresentations).toBeTypeOf('function')
+
+    const colors = await requestDocumentColors?.({ document })
+    const presentations = await requestColorPresentations?.({
+      document,
+      color: {
+        red: 0.2,
+        green: 0.4,
+        blue: 0.6,
+        alpha: 1
+      },
+      range: {
+        start: '#rect(fill: '.length,
+        end: '#rect(fill: rgb("#336699")'.length
+      }
+    })
+
+    expect(colors).toEqual([
+      {
+        range: {
+          start: { line: 0, character: '#rect(fill: '.length },
+          end: { line: 0, character: '#rect(fill: rgb("#336699")'.length }
+        },
+        color: {
+          red: 0.2,
+          green: 0.4,
+          blue: 0.6,
+          alpha: 1
+        }
+      }
+    ])
+    expect(presentations).toEqual([
+      {
+        label: 'rgb("#336699")'
+      }
+    ])
+    expect(requests).toEqual([
+      {
+        method: 'textDocument/documentColor',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' }
+        }
+      },
+      {
+        method: 'textDocument/colorPresentation',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          color: {
+            red: 0.2,
+            green: 0.4,
+            blue: 0.6,
+            alpha: 1
+          },
+          range: {
+            start: { line: 0, character: '#rect(fill: '.length },
+            end: { line: 0, character: '#rect(fill: rgb("#336699")'.length }
+          }
+        }
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -792,7 +908,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, signature help, document highlights, document links, folding ranges, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, signature help, document highlights, document links, folding ranges, document colors, color presentations, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -825,6 +941,16 @@ describe('source editor language service client', () => {
     await expect(client.requestFoldingRanges({ document })).rejects.toThrow(
       'does not support request/response'
     )
+    await expect(client.requestDocumentColors({ document })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(
+      client.requestColorPresentations({
+        document,
+        color: { red: 1, green: 0, blue: 0, alpha: 1 },
+        range: { start: 0, end: 7 }
+      })
+    ).rejects.toThrow('does not support request/response')
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
