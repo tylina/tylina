@@ -301,11 +301,11 @@ describe('source lens triggers', () => {
 
     expect(createLabelTriggerSourceLensDraft(selected)).toEqual({
       range: createSourceRangeForOffsets(rendered, end),
-      value: '<>',
+      value: ' <>',
       originalValue: '',
       anchorBoxes: [{ pageIndex: 0, x: 72, y: 120, width: 40, height: 20 }],
       sourceRevision: rendered.workspace.sourceRevision,
-      initialSelection: { start: 1, end: 1 },
+      initialSelection: { start: 2, end: 2 },
       commitOnEnter: true,
       triggerKind: 'label'
     })
@@ -333,11 +333,11 @@ describe('source lens triggers', () => {
 
     expect(createLabelAttachTargetSourceLensDraft(selected, labelTarget)).toEqual({
       range: createSourceRangeForOffsets(rendered, headingEnd),
-      value: '<>',
+      value: ' <>',
       originalValue: '',
       anchorBoxes: [{ pageIndex: 0, x: 190, y: 96, width: 2, height: 22 }],
       sourceRevision: rendered.workspace.sourceRevision,
-      initialSelection: { start: 1, end: 1 },
+      initialSelection: { start: 2, end: 2 },
       commitOnEnter: true,
       triggerKind: 'label'
     })
