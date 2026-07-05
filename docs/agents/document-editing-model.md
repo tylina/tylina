@@ -31,7 +31,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - 真实中文 IME 的候选窗位置取决于当前 focused native input control。input bridge 不能长期固定在左上角或隐藏成 1px 控件；它必须跟随 provider-backed caret/page coordinate。composition preedit 是 transient document input state，但 Tylina 的可见文档反馈应来自 rollback-only compile workspace: preedit 进入 document composition preview draft 并触发真实 Typst 渲染，最终 commit 用 compositionend/input fallback 的中文替换原始 source range；preedit 不进入 canonical source、workspace source revision、undo history 或 Source/Split 用户源码。
 - 本地 `local/editor` 里的 ProseMirror、Slate、wangEditor、Tiptap 等富文本实现都把 composition 当作独立输入状态处理: keydown 普通命令在 composing 时暂停，`insertCompositionText`/`deleteCompositionText` 不当最终内容抢写，compositionend 或后续 input 才提交最终文本。Tylina 可以参考这个事件边界，但不能引入 contentEditable DOM 作为 canonical model；我们的中间态必须落到 Typst draft compile，而不是 DOM 文本。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，并已有 `$` / `#` / `@` 的第一版自动 trigger lens；但这还不是完整 lens 机制，最终单行/多行 UI、completion、rendered preview 双向同步和 `<label>` chip/lens 仍未完成。
-- collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。空标题、空列表、空枚举和空术语 marker 已有第一版 preview-only NBSP anchor 切片；`/ ` 术语 marker 的 preview source 需要临时补成 `/ NBSP: ` 才能真实编译和映射，但 canonical source 不写入 anchor 或冒号。空行、连续空段落、空样式 run、term description slot、Backspace/Delete、IME 和完整方向键仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置或把空白 range 伪装成 selection。
+- collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。空标题、空列表、空枚举和空术语 marker 已有第一版 preview-only NBSP anchor 切片；`/ ` 术语 marker 的 preview source 需要临时补成 `/ NBSP: ` 才能真实编译和映射，但 canonical source 不写入 anchor 或冒号。空 marker 的第一版 Backspace 退化已能删除 marker 和 marker 后空白，回到普通空 edit position。空行、连续空段落、空样式 run、term description slot、Delete、IME 和完整方向键仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置或把空白 range 伪装成 selection。
 - Source/Split 左侧 Source editor 已进入 Monaco + Tinymist LSP bridge 路线，并已有第一版 `.typ` memory documents、Monaco providers、diagnostics markers/hover 和 workspace resources `tinymist/fsChange` 同步。后续 source lens 和 Invisible Parts strip 应复用同一套 source editor/LSP bridge；但完整 workspace 文件树、资源保存/重命名、字体、package cache、真实 language feature 质量和 lens 内 LSP 复用仍未完成。
 
 ## 最高优先级原则
@@ -363,6 +363,7 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 要求:
 
 - Backspace 在空结构正文开始处执行结构退化，而不是删除一个不可见 anchor 字符。
+- 当前第一版只覆盖 `= `、`- `、`+ `、`/ ` 空 marker 的 Backspace: 删除 marker 和 marker 后空白，保留缩进，回到普通空 edit position；Delete、连续空段落和 term description slot 仍未完成。
 - 空标题退化为普通段落编辑位；如果用户连续 Backspace，可以继续按普通文本规则合并到前一个可编辑位。
 - 空列表/枚举项退化为普通段落编辑位；嵌套列表后续需要保留缩进退级路径，但第一阶段不能让 caret 消失。
 - 空 term-list item 在 term slot 开头 Backspace 退化为普通段落；在 description slot 开头 Backspace 回到 term slot 或退化，具体规则用 fixture 决定，但必须可见。

@@ -1251,6 +1251,29 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('- i')
   })
 
+  test('backspace degrades empty structure markers back to an ordinary empty edit position', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+
+    for (const marker of ['=', '-', '+', '/']) {
+      const markerDraft = applyDocumentTextInput(selected, marker)
+      const degraded = applyDocumentBackspace(markerDraft)
+      const compileWorkspace = createEditorCompileWorkspace(degraded)
+
+      expect(degraded.source).toBe('')
+      expect(degraded.selectedSourceRange).toEqual(createSourceRangeForOffsets(degraded, 0))
+      expect(degraded.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
+      expect(degraded.source).not.toContain('\u00A0')
+      expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('')
+    }
+  })
+
   test('upgrades an existing empty heading marker when typing another heading marker at its text slot', () => {
     const source = '= Title\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

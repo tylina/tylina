@@ -716,6 +716,14 @@ export function applyDocumentBackspace(state: EditorState): EditorState {
     return state
   }
 
+  const emptyStructureDegradeRange = createEmptyDocumentStructureBackspaceDegradeRange(
+    state.source,
+    selection.start
+  )
+  if (emptyStructureDegradeRange) {
+    return applyDocumentSourceReplacement(state, '', emptyStructureDegradeRange)
+  }
+
   return applyDocumentSourceReplacement(state, '', {
     start: previousSourceOffset(state.source, selection.start),
     end: selection.end
@@ -2431,6 +2439,29 @@ function emptyDocumentStructureAnchorPreviewKind(
   return /^(?:[ \t]*=+[ \t]+|[ \t]*[-+][ \t]+)$/u.test(lineBeforeCaret)
     ? 'plain-text-slot'
     : null
+}
+
+function createEmptyDocumentStructureBackspaceDegradeRange(
+  source: string,
+  offset: number
+): SourceSelection | null {
+  const lineStart = lineStartOffset(source, offset)
+  const lineEnd = lineEndOffset(source, offset)
+  if (source.slice(offset, lineEnd).trim().length > 0) {
+    return null
+  }
+
+  const lineBeforeCaret = source.slice(lineStart, offset)
+  const markerMatch = lineBeforeCaret.match(/^([ \t]*)(?:=+|[-+/])[ \t]+$/u)
+  if (!markerMatch) {
+    return null
+  }
+
+  const indentationLength = markerMatch[1]?.length ?? 0
+  return {
+    start: lineStart + indentationLength,
+    end: offset
+  }
 }
 
 function applyEditorSourcePatch(
