@@ -7,6 +7,7 @@ import {
   applySelectedSourceRange,
   applyRenderedSvgPages,
   createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
   createEditorCompileWorkspace,
@@ -41,6 +42,59 @@ describe('document target feedback', () => {
     expect(nextState?.selectedSourceRange).toEqual(selected.selectedSourceRange)
   })
 
+  test('does not replace a no-op first-line ArrowUp with a placeholder anchor after a provider miss', () => {
+    const source = 'Alpha\nBeta\n'
+    const rendered = renderSource(source)
+    const offset = source.indexOf('Alpha') + 'Al'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, offset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const candidateRange = createDocumentCaretMoveTargetRange(selected, 'up')
+
+    const nextState =
+      candidateRange &&
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange,
+          direction: 'up',
+          target: null
+        })
+      )
+
+    expect(candidateRange).toEqual(selected.selectedSourceRange)
+    expect(nextState).toBe(selected)
+    expect(nextState?.pendingSourcePatch).toBeNull()
+    expect(nextState?.selectedRenderedPositions).toEqual(selected.selectedRenderedPositions)
+  })
+
+  test('clears an anchor preview when a document click resolves to the current source range', () => {
+    const source = 'Alpha\nBeta\n'
+    const rendered = renderSource(source)
+    const offset = source.indexOf('Alpha') + 'Al'.length
+    const anchorOffset = offset + 1
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, offset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const anchorState =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, anchorOffset),
+          direction: 'right',
+          target: null
+        })
+      ) ?? selected
+
+    const clickedState = applySelectedSourceRange(anchorState, sourceRange(rendered, anchorOffset))
+
+    expect(anchorState.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(clickedState.pendingSourcePatch).toBeNull()
+    expect(clickedState.selectedSourceRange).toEqual(sourceRange(rendered, anchorOffset))
+  })
+
   test('uses a boundary anchor when leaving a visible structure selection', () => {
     const source = '#rect()[test]\n'
     const rendered = renderSource(source)
@@ -48,8 +102,9 @@ describe('document target feedback', () => {
     const structureEnd = source.indexOf('\n')
     const structureRange = sourceRange(rendered, structureStart, structureEnd)
     const selectedStructure = applyDocumentStructureSelectionRange(rendered, structureRange, {
-      fromDirection: 'right',
-      range: sourceRange(rendered, structureStart)
+      enteredByDirection: 'right',
+      originKind: 'placeholder-anchor',
+      originRange: sourceRange(rendered, structureStart)
     })
     const leaveStructureIntent = createDocumentTargetMoveIntent({
       candidateRange: sourceRange(rendered, structureStart),
@@ -119,8 +174,9 @@ describe('document target feedback', () => {
 
     expect(selectedStructure.selectedSourceRange).toEqual(structureRange)
     expect(selectedStructure.documentStructureSelectionReturnTarget).toEqual({
-      fromDirection: 'right',
-      range: sourceRange(rendered, structureStart)
+      enteredByDirection: 'right',
+      originKind: 'text-caret',
+      originRange: sourceRange(rendered, structureStart)
     })
 
     for (const [direction, expectedOffset, expectedSource] of [
@@ -148,6 +204,145 @@ describe('document target feedback', () => {
         rendered.workspace.mainFilePath
       ]?.contents).toBe(expectedSource)
     }
+  })
+
+  test('records the actual caret before a structure selection instead of guessing from structure edges', () => {
+    const source = 'Above caret\n#rect(fill: blue)[test]\nAfter.\n'
+    const rendered = renderSource(source)
+    const previousCaret = source.indexOf('caret')
+    const structureStart = source.indexOf('#rect')
+    const structureEnd = source.indexOf('\nAfter.')
+    const structureRange = sourceRange(rendered, structureStart, structureEnd)
+    const selected = applyDocumentTargetMoveIntent(
+      applySelectedSourceRange(rendered, sourceRange(rendered, previousCaret)),
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, structureStart + '#'.length),
+        direction: 'down',
+        target: { kind: 'visibleStructure', range: structureRange }
+      })
+    )
+
+    expect(selected?.selectedSourceRange).toEqual(structureRange)
+    expect(selected?.documentStructureSelectionReturnTarget).toEqual({
+      enteredByDirection: 'down',
+      originKind: 'text-caret',
+      originRange: sourceRange(rendered, previousCaret)
+    })
+  })
+
+  test('restores the origin caret when the provider repeats the same structure on the opposite move', () => {
+    const source = '#rect(fill: blue)[test] after\n'
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#rect')
+    const structureEnd = source.indexOf(' after')
+    const structureRange = sourceRange(rendered, structureStart, structureEnd)
+    const originRange = sourceRange(rendered, structureEnd)
+    const selected =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, originRange),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, structureEnd - 1),
+          direction: 'left',
+          target: { kind: 'visibleStructure', range: structureRange }
+        })
+      ) ?? rendered
+
+    const restored = applyDocumentTargetMoveIntent(
+      selected,
+      createDocumentTargetMoveIntent({
+        candidateRange: originRange,
+        direction: 'right',
+        target: { kind: 'visibleStructure', range: structureRange }
+      })
+    )
+
+    expect(selected.documentStructureSelectionReturnTarget).toEqual({
+      enteredByDirection: 'left',
+      originKind: 'text-caret',
+      originRange
+    })
+    expect(restored?.selectedSourceRange).toEqual(originRange)
+    expect(restored?.pendingSourcePatch).toBeNull()
+    expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
+  })
+
+  test('passes selected structure context only when movement should enter inner editable text', () => {
+    const source = '#figure(rect(), caption: [Caption]) <label>\nAfter.\n'
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#figure')
+    const structureEnd = source.indexOf('\nAfter.')
+    const captionStart = source.indexOf('Caption')
+    const captionEnd = captionStart + 'Caption'.length
+    const structureRange = sourceRange(rendered, structureStart, structureEnd)
+
+    for (const direction of ['left', 'right', 'up', 'down'] as const) {
+      const selectedStructure = applyDocumentStructureSelectionRange(rendered, structureRange, {
+        enteredByDirection: direction,
+        originKind: 'text-caret',
+        originRange: sourceRange(
+          rendered,
+          direction === 'left' || direction === 'up' ? structureEnd : structureStart
+        )
+      })
+
+      expect(createDocumentTargetMoveContext(selectedStructure, direction)).toEqual({
+        selectedStartOffset: structureStart,
+        selectedEndOffset: structureEnd,
+        direction
+      })
+    }
+
+    const selectedFromInnerCaptionStart = applyDocumentStructureSelectionRange(
+      rendered,
+      structureRange,
+      {
+        enteredByDirection: 'left',
+        originKind: 'text-caret',
+        originRange: sourceRange(rendered, captionStart)
+      }
+    )
+    const selectedFromInnerCaptionEnd = applyDocumentStructureSelectionRange(
+      rendered,
+      structureRange,
+      {
+        enteredByDirection: 'right',
+        originKind: 'text-caret',
+        originRange: sourceRange(rendered, captionEnd)
+      }
+    )
+
+    expect(createDocumentTargetMoveContext(selectedFromInnerCaptionStart, 'left')).toBeUndefined()
+    expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionStart, 'left')).toEqual(
+      sourceRange(rendered, structureStart)
+    )
+    expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionStart, 'right')).toEqual(
+      sourceRange(rendered, captionStart)
+    )
+    expect(createDocumentTargetMoveContext(selectedFromInnerCaptionEnd, 'right')).toBeUndefined()
+    expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionEnd, 'right')).toEqual(
+      sourceRange(rendered, structureEnd)
+    )
+    expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionEnd, 'left')).toEqual(
+      sourceRange(rendered, captionEnd)
+    )
+
+    const selectedStructure = applyDocumentStructureSelectionRange(rendered, structureRange, {
+      enteredByDirection: 'right',
+      originKind: 'text-caret',
+      originRange: sourceRange(rendered, structureStart)
+    })
+    const textCaretState = applyDocumentTargetMoveIntent(
+      selectedStructure,
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, structureEnd),
+        direction: 'right',
+        target: { kind: 'text', range: sourceRange(rendered, captionStart) }
+      })
+    )
+
+    expect(textCaretState?.selectedSourceRange).toEqual(sourceRange(rendered, captionStart))
+    expect(textCaretState?.pendingSourcePatch).toBeNull()
+    expect(textCaretState?.documentStructureSelectionReturnTarget).toBeNull()
   })
 
   test('keeps a vertical movement candidate on a visible structure boundary as an anchor target', () => {

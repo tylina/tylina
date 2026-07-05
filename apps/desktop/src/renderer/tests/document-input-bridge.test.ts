@@ -1,0 +1,52 @@
+import { describe, expect, test } from 'vitest'
+
+import { resolveDocumentInputBridgeNonComposingInput } from '../src/document-input-bridge'
+
+describe('document input bridge', () => {
+  test('treats the first plain character after a composition commit as normal input when no commit echo arrives', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: '1',
+        currentValue: '1',
+        compositionJustEnded: true,
+        compositionCommitText: '中',
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'insert-text',
+      text: '1'
+    })
+  })
+
+  test('deduplicates a late input event that echoes the composition commit text', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: '中',
+        currentValue: '中',
+        compositionJustEnded: true,
+        compositionCommitText: '中',
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'dedupe-composition-commit'
+    })
+  })
+
+  test('keeps a typed space after composition as normal input even when the render selection is stale', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: '',
+        currentValue: ' ',
+        compositionJustEnded: true,
+        compositionCommitText: '中',
+        hasSourceSelection: false
+      })
+    ).toEqual({
+      action: 'insert-text',
+      text: ' '
+    })
+  })
+})

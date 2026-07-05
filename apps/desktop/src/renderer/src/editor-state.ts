@@ -9,6 +9,7 @@ import {
   type HistoryState,
   type HistoryTransaction,
   type DocumentTarget,
+  type DocumentTargetContext,
   type PagePoint,
   type RenderSnapshot,
   type RenderedHit,
@@ -158,9 +159,15 @@ export interface DocumentAnchorPreviewPatch {
   historyGroup?: string
 }
 
+export type DocumentStructureSelectionOriginKind =
+  | 'text-caret'
+  | 'placeholder-anchor'
+  | 'source-range'
+
 export interface DocumentStructureSelectionReturnTarget {
-  fromDirection: DocumentArrowDirection
-  range: SourceRange
+  enteredByDirection: DocumentArrowDirection
+  originRange: SourceRange
+  originKind: DocumentStructureSelectionOriginKind
 }
 
 function cloneSourceRange(range: SourceRange): SourceRange {
@@ -501,10 +508,10 @@ export function createDocumentCaretMoveTargetRange(
     state.documentStructureSelectionReturnTarget &&
     isOppositeDocumentArrowDirection(
       direction,
-      state.documentStructureSelectionReturnTarget.fromDirection
+      state.documentStructureSelectionReturnTarget.enteredByDirection
     )
   ) {
-    return cloneSourceRange(state.documentStructureSelectionReturnTarget.range)
+    return cloneSourceRange(state.documentStructureSelectionReturnTarget.originRange)
   }
 
   const offset = createDocumentCaretMoveOffset(
@@ -519,6 +526,31 @@ export function createDocumentCaretMoveTargetRange(
     mainFilePath: state.workspace.mainFilePath,
     offset
   })
+}
+
+export function createDocumentTargetMoveContext(
+  state: EditorState,
+  direction: DocumentArrowDirection
+): DocumentTargetContext | undefined {
+  const selection = createEditableDocumentSelection(state)
+  const returnTarget = state.documentStructureSelectionReturnTarget
+  if (!selection || selection.start === selection.end || !returnTarget) {
+    return undefined
+  }
+
+  if (returnTarget.enteredByDirection !== direction) {
+    return undefined
+  }
+
+  if (isDocumentSelectionOriginStrictlyInsideSelection(returnTarget.originRange, selection)) {
+    return undefined
+  }
+
+  return {
+    selectedStartOffset: selection.start,
+    selectedEndOffset: selection.end,
+    direction
+  }
 }
 
 export function createDocumentTargetMoveIntent({
@@ -558,20 +590,6 @@ export function createDocumentTargetMoveIntent({
     range: target.range,
     returnRange: candidateRange,
     fromDirection: direction
-  }
-}
-
-function createDocumentStructureSelectionReturnRange(
-  targetRange: SourceRange,
-  direction: DocumentArrowDirection
-): SourceRange {
-  const position =
-    direction === 'left' || direction === 'up' ? targetRange.end : targetRange.start
-
-  return {
-    filePath: targetRange.filePath,
-    start: { ...position },
-    end: { ...position }
   }
 }
 
@@ -620,19 +638,93 @@ export function applyDocumentTargetMoveIntent(
 
       return applyDocumentTextCaretRange(state, intent.range)
     case 'placeholder-anchor':
+      if (
+        isSameSourceRange(state.selectedSourceRange, intent.range) &&
+        hasActiveDocumentFeedback(state)
+      ) {
+        return state
+      }
+
       return applyDocumentPlaceholderAnchorRange(state, intent.range)
     case 'visible-structure':
       if (isSameSourceRange(state.selectedSourceRange, intent.range)) {
+        const origin = state.documentStructureSelectionReturnTarget
+        if (
+          origin &&
+          isOppositeDocumentArrowDirection(intent.fromDirection, origin.enteredByDirection)
+        ) {
+          return applyDocumentSelectionOriginRange(state, origin)
+        }
+
         return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
       }
 
-      return applyDocumentStructureSelectionRange(state, intent.range, {
-        fromDirection: intent.fromDirection,
-        range: createDocumentStructureSelectionReturnRange(intent.range, intent.fromDirection)
-      })
+      return applyDocumentStructureSelectionRange(
+        state,
+        intent.range,
+        createDocumentStructureSelectionOrigin(state, intent.fromDirection, intent.returnRange)
+      )
     case 'invisible-source':
       return null
   }
+}
+
+function hasActiveDocumentFeedback(state: EditorState): boolean {
+  return (
+    state.selectedRenderedPositions.length > 0 ||
+    state.selectedRenderedSelectionBoxes.length > 0 ||
+    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+  )
+}
+
+function createDocumentStructureSelectionOrigin(
+  state: EditorState,
+  enteredByDirection: DocumentArrowDirection,
+  fallbackOriginRange: SourceRange
+): DocumentStructureSelectionReturnTarget {
+  const originRange = cloneSourceRange(state.selectedSourceRange ?? fallbackOriginRange)
+  const originKind =
+    isDocumentAnchorPreviewPatch(state.pendingSourcePatch) &&
+    isSameSourceRange(state.pendingSourcePatch.selectedSourceRange, originRange)
+      ? 'placeholder-anchor'
+      : isCollapsedSourceRange(originRange)
+        ? 'text-caret'
+        : 'source-range'
+
+  return {
+    enteredByDirection,
+    originKind,
+    originRange
+  }
+}
+
+function applyDocumentSelectionOriginRange(
+  state: EditorState,
+  origin: DocumentStructureSelectionReturnTarget
+): EditorState {
+  if (origin.originKind === 'placeholder-anchor') {
+    return applyDocumentPlaceholderAnchorRange(state, origin.originRange)
+  }
+
+  if (origin.originKind === 'text-caret') {
+    return applyDocumentTextCaretRange(state, origin.originRange)
+  }
+
+  return {
+    ...applySelectedSourceRange(state, origin.originRange),
+    documentStructureSelectionReturnTarget: null
+  }
+}
+
+function isDocumentSelectionOriginStrictlyInsideSelection(
+  originRange: SourceRange,
+  selection: SourceSelection
+): boolean {
+  return (
+    originRange.start.path === originRange.end.path &&
+    selection.start < originRange.start.offset &&
+    originRange.end.offset < selection.end
+  )
 }
 
 export function applyDocumentCaretMove(
@@ -670,8 +762,9 @@ export function applyDocumentStructureSelectionRange(
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: {
-      fromDirection: returnTarget.fromDirection,
-      range: cloneSourceRange(returnTarget.range)
+      enteredByDirection: returnTarget.enteredByDirection,
+      originKind: returnTarget.originKind,
+      originRange: cloneSourceRange(returnTarget.originRange)
     },
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
@@ -1783,7 +1876,10 @@ export function applySelectedSourceRange(
   state: EditorState,
   selectedSourceRange: SourceRange | null
 ): EditorState {
-  if (isSameSourceRange(state.selectedSourceRange, selectedSourceRange)) {
+  if (
+    isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
+    !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+  ) {
     return state
   }
 

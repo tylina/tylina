@@ -51,6 +51,7 @@ import {
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
   createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
   createEditorCompileDelayMs,
@@ -89,6 +90,7 @@ import {
   createReferenceTriggerSourceLensDraft,
   type SourceLensDraft
 } from './source-lens'
+import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
 import { SplitSurface } from './split-surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
@@ -698,12 +700,14 @@ export function App(): JSX.Element {
     const workspace = createDocumentTargetMoveWorkspace(sourceState)
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = sourceState.selectedSourceRange
+    const context = createDocumentTargetMoveContext(sourceState, direction)
 
     void documentIntelligence
       .documentTargetForSourceOffset({
         workspace,
         filePath: candidateRange.filePath,
-        offset: candidateRange.start.offset
+        offset: candidateRange.start.offset,
+        context
       })
       .then((target) => {
         setEditorState((currentState) => {
@@ -1096,39 +1100,37 @@ export function App(): JSX.Element {
       return
     }
 
-    const inputType = typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : ''
-    const isCompositionInput =
-      documentCompositionJustEndedRef.current ||
-      inputType.toLowerCase().includes('composition')
-    const text = extractDocumentInputBridgeText(event, {
-      preferEventData: isCompositionInput
+    const resolution = resolveDocumentInputBridgeNonComposingInput({
+      inputType: typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : '',
+      eventData: typeof nativeEvent.data === 'string' ? nativeEvent.data : '',
+      currentValue: event.currentTarget.value,
+      compositionJustEnded: documentCompositionJustEndedRef.current,
+      compositionCommitText: documentCompositionCommitTextRef.current,
+      hasSourceSelection: Boolean(sourceSelection)
     })
     event.currentTarget.value = ''
     documentCompositionJustEndedRef.current = false
-    if (!text) {
-      documentCompositionCommitTextRef.current = null
-      if (isCompositionInput) {
-        setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
-      }
-      return
-    }
-
-    if (!sourceSelection && !isCompositionInput) {
-      documentCompositionCommitTextRef.current = null
-      return
-    }
-
-    if (isCompositionInput && documentCompositionCommitTextRef.current !== null) {
-      documentCompositionCommitTextRef.current = null
-      return
-    }
-
     documentCompositionCommitTextRef.current = null
-    setEditorState((currentState) =>
-      isCompositionInput
-        ? applyDocumentCompositionCommit(currentState, text)
-        : applyDocumentTextInput(currentState, text)
-    )
+
+    if (resolution.action === 'cancel-composition') {
+      setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
+      return
+    }
+
+    if (
+      resolution.action === 'ignore' ||
+      resolution.action === 'dedupe-composition-commit'
+    ) {
+      return
+    }
+
+    setEditorState((currentState) => {
+      if (resolution.action === 'commit-composition') {
+        return applyDocumentCompositionCommit(currentState, resolution.text)
+      }
+
+      return applyDocumentTextInput(currentState, resolution.text)
+    })
   }
 
   function handleSourceSelection(

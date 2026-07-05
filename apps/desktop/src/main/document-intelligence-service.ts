@@ -97,7 +97,8 @@ export function createDocumentIntelligenceService(
       return client.documentTargetForSourceOffset({
         workspace: request.workspace,
         filePath: request.filePath,
-        offset: request.offset
+        offset: request.offset,
+        context: request.context
       })
     },
 

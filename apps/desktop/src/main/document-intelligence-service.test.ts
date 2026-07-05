@@ -98,13 +98,23 @@ describe('desktop document intelligence service', () => {
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset)?.({}, {
         workspace,
         filePath: mainFilePath,
-        offset: 2
+        offset: 2,
+        context: {
+          selectedStartOffset: 0,
+          selectedEndOffset: 8,
+          direction: 'right'
+        }
       })
     ).resolves.toEqual({ kind: 'text', range })
     expect(service.documentTargetForSourceOffset).toHaveBeenCalledWith({
       workspace,
       filePath: mainFilePath,
-      offset: 2
+      offset: 2,
+      context: {
+        selectedStartOffset: 0,
+        selectedEndOffset: 8,
+        direction: 'right'
+      }
     })
   })
 

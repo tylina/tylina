@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 
 import type {
   DocumentTarget,
+  DocumentTargetContext,
   DocumentIntelligenceProvider,
   PagePoint,
   PageSize,
@@ -28,6 +29,7 @@ export interface RenderedSelectionBox {
 export interface SourceOffsetRequest {
   filePath: string
   offset: number
+  context?: DocumentTargetContext
 }
 
 export interface SourceRangeRequest {
@@ -80,6 +82,7 @@ export interface TinymistSidecarClient {
     workspace: WorkspaceState
     filePath: string
     offset: number
+    context?: DocumentTargetContext
   }): Promise<DocumentTarget | null>
   renderedSelectionBoxesForSourceRange(request: {
     workspace: WorkspaceState
@@ -109,6 +112,7 @@ type SidecarQuery =
       kind: 'documentTargetForSourceOffset'
       filePath: string
       offset: number
+      context?: DocumentTargetContext
     }
   | {
       kind: 'sourceRangeToRenderedSelectionBoxes'
@@ -223,7 +227,8 @@ export function createTinymistSidecarProvider(
       const response = await runQuery({
         kind: 'documentTargetForSourceOffset',
         filePath: request.filePath,
-        offset: request.offset
+        offset: request.offset,
+        context: request.context
       })
 
       return convertDocumentTargetResponse(options.workspace, response).target
@@ -368,11 +373,12 @@ export function createTinymistSidecarClient(
       return expectRenderedPositionsResponse(response).positions
     },
 
-    async documentTargetForSourceOffset({ workspace, filePath, offset }) {
+    async documentTargetForSourceOffset({ workspace, filePath, offset, context }) {
       const response = await runQuery(workspace, {
         kind: 'documentTargetForSourceOffset',
         filePath,
-        offset
+        offset,
+        context
       })
 
       return convertDocumentTargetResponse(workspace, response).target
@@ -456,7 +462,20 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,
-        offset: utf16OffsetToUtf8Offset(source, query.offset)
+        offset: utf16OffsetToUtf8Offset(source, query.offset),
+        context: query.context
+          ? {
+              selectedStartOffset: utf16OffsetToUtf8Offset(
+                source,
+                query.context.selectedStartOffset
+              ),
+              selectedEndOffset: utf16OffsetToUtf8Offset(
+                source,
+                query.context.selectedEndOffset
+              ),
+              direction: query.context.direction
+            }
+          : undefined
       }
     }
     case 'sourceRangeToRenderedSelectionBoxes': {

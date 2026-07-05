@@ -32,6 +32,14 @@ export interface SourceRange {
 
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
 
+export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
+
+export interface DocumentTargetContext {
+  selectedStartOffset: number
+  selectedEndOffset: number
+  direction: DocumentTargetDirection
+}
+
 export interface DocumentTarget {
   kind: DocumentTargetKind
   range: SourceRange

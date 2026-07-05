@@ -1713,8 +1713,9 @@ describe('desktop editor state', () => {
     expect(visibleIntent.kind).toBe('visible-structure')
     expect(visibleState?.selectedSourceRange).toEqual(rectTargetRange)
     expect(visibleState?.documentStructureSelectionReturnTarget).toEqual({
-      fromDirection: 'down',
-      range: rectCandidate
+      enteredByDirection: 'down',
+      originKind: 'text-caret',
+      originRange: selected.selectedSourceRange
     })
     expect(visibleState?.pendingSourcePatch).toBeNull()
     expect(invisibleIntent.kind).toBe('invisible-source')
@@ -1738,8 +1739,9 @@ describe('desktop editor state', () => {
     const rectStartRange = createSourceRangeForOffsets(rendered, rectStart)
     const rectTargetRange = createSourceRangeForOffsets(rendered, rectStart, rectEnd)
     const selectedStructure = applyDocumentStructureSelectionRange(rendered, rectTargetRange, {
-      fromDirection: 'left',
-      range: createSourceRangeForOffsets(rendered, rectEnd)
+      enteredByDirection: 'left',
+      originKind: 'text-caret',
+      originRange: createSourceRangeForOffsets(rendered, rectEnd)
     })
     const boundaryCandidate = createDocumentCaretMoveTargetRange(selectedStructure, 'left')
     const repeatedTargetIntent = createDocumentTargetMoveIntent({

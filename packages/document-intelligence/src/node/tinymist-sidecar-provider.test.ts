@@ -244,6 +244,81 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('resolves selected structure text entry through the real sidecar client', async () => {
+    const source =
+      '中文 prefix\n#figure(rect(), caption: [Caption]) <label>\nAfter structure.\n'
+    const structureStart = source.indexOf('#figure')
+    const structureEnd = source.indexOf('\nAfter structure.')
+    const captionStart = source.indexOf('Caption')
+    const captionEnd = captionStart + 'Caption'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const forwardEntry = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: structureEnd,
+        context: {
+          selectedStartOffset: structureStart,
+          selectedEndOffset: structureEnd,
+          direction: 'right'
+        }
+      })
+      const downwardEntry = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: structureEnd,
+        context: {
+          selectedStartOffset: structureStart,
+          selectedEndOffset: structureEnd,
+          direction: 'down'
+        }
+      })
+      const backwardEntry = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: structureStart,
+        context: {
+          selectedStartOffset: structureStart,
+          selectedEndOffset: structureEnd,
+          direction: 'left'
+        }
+      })
+      const upwardEntry = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: structureStart,
+        context: {
+          selectedStartOffset: structureStart,
+          selectedEndOffset: structureEnd,
+          direction: 'up'
+        }
+      })
+
+      expect(forwardEntry?.kind).toBe('text')
+      expect(forwardEntry?.range.start.offset).toBe(captionStart)
+      expect(forwardEntry?.range.end.offset).toBe(captionStart)
+      expect(downwardEntry?.range.start.offset).toBe(captionStart)
+      expect(backwardEntry?.kind).toBe('text')
+      expect(backwardEntry?.range.start.offset).toBe(captionEnd)
+      expect(backwardEntry?.range.end.offset).toBe(captionEnd)
+      expect(upwardEntry?.range.start.offset).toBe(captionEnd)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps imported file offsets through the real sidecar client', async () => {
     const depFilePath = '/workspace/dep.typ'
     const depSource = '#let dep_text = [Imported 中文 English]\n'

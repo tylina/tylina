@@ -1,5 +1,6 @@
 import type {
   DocumentTarget,
+  DocumentTargetContext,
   RenderedHit,
   SourceRange,
   WorkspaceState
@@ -78,6 +79,7 @@ export interface DocumentTargetForSourceOffsetRequest {
   workspace: WorkspaceState
   filePath: string
   offset: number
+  context?: DocumentTargetContext
 }
 
 export interface TylinaApi {
