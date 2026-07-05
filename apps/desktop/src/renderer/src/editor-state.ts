@@ -567,8 +567,9 @@ export function applyDocumentTargetMoveIntent(
 ): EditorState | null {
   switch (intent.kind) {
     case 'text-caret':
+      return applyDocumentTextCaretRange(state, intent.range)
     case 'placeholder-anchor':
-      return applyDocumentTargetCaretRange(state, intent.range)
+      return applyDocumentPlaceholderAnchorRange(state, intent.range)
     case 'visible-structure':
       return applyDocumentStructureSelectionRange(state, intent.range, {
         fromDirection: intent.fromDirection,
@@ -2295,6 +2296,74 @@ function applyDocumentTargetCaretRange(
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
+}
+
+function applyDocumentTextCaretRange(
+  state: EditorState,
+  selectedSourceRange: SourceRange
+): EditorState {
+  return {
+    ...state,
+    pendingSourcePatch:
+      state.pendingSourcePatch?.kind === 'document-anchor-preview'
+        ? null
+        : state.pendingSourcePatch,
+    compileError: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+function applyDocumentPlaceholderAnchorRange(
+  state: EditorState,
+  selectedSourceRange: SourceRange
+): EditorState {
+  const anchorSource = createDocumentPlaceholderAnchorPreviewSource(
+    state.source,
+    selectedSourceRange
+  )
+  return {
+    ...state,
+    pendingSourcePatch: anchorSource
+      ? {
+          kind: 'document-anchor-preview',
+          selectedSourceRange,
+          anchorSource
+        }
+      : state.pendingSourcePatch?.kind === 'document-anchor-preview'
+        ? null
+        : state.pendingSourcePatch,
+    compileError: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+function createDocumentPlaceholderAnchorPreviewSource(
+  source: string,
+  selectedSourceRange: SourceRange
+): string | null {
+  const anchorSource = createDocumentAnchorPreviewSource(source, selectedSourceRange)
+  if (anchorSource) {
+    return anchorSource
+  }
+
+  if (!isCollapsedSourceRange(selectedSourceRange)) {
+    return null
+  }
+
+  const offset = selectedSourceRange.start.offset
+  return source.slice(0, offset) + DOCUMENT_ANCHOR_PLACEHOLDER + source.slice(offset)
 }
 
 function createDocumentAnchorPreviewSource(

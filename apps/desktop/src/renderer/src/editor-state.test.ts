@@ -1553,6 +1553,63 @@ describe('desktop editor state', () => {
     expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
   })
 
+  test('uses placeholder as the provider-null else branch for trailing whitespace targets', () => {
+    const source = 'Alpha \nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 2)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const whitespaceOffset = source.indexOf('\n')
+    const whitespaceCandidate = createSourceRangeForOffsets(rendered, whitespaceOffset)
+    const placeholderIntent = createDocumentTargetMoveIntent({
+      candidateRange: whitespaceCandidate,
+      direction: 'right',
+      target: null
+    })
+
+    const placeholderState = applyDocumentTargetMoveIntent(selected, placeholderIntent)
+    const compileWorkspace = createEditorCompileWorkspace(placeholderState ?? selected)
+
+    expect(placeholderIntent.kind).toBe('placeholder-anchor')
+    expect(placeholderState?.selectedSourceRange).toEqual(whitespaceCandidate)
+    expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(placeholderState?.source).toBe(source)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'Alpha \u00A0\nBeta\n'
+    )
+  })
+
+  test('does not create a placeholder anchor for provider-backed text caret targets', () => {
+    const source = 'Alpha\n\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 2))
+    const emptyLineRange = createSourceRangeForOffsets(rendered, source.indexOf('\n\n') + 1)
+    const textIntent = createDocumentTargetMoveIntent({
+      candidateRange: emptyLineRange,
+      direction: 'down',
+      target: { kind: 'text', range: emptyLineRange }
+    })
+
+    const textState = applyDocumentTargetMoveIntent(selected, textIntent)
+
+    expect(textIntent.kind).toBe('text-caret')
+    expect(textState?.selectedSourceRange).toEqual(emptyLineRange)
+    expect(textState?.pendingSourcePatch).toBeNull()
+  })
+
   test('clears the placeholder anchor when caret movement leaves an empty line target', () => {
     const source = 'Alpha\n\nBeta\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
