@@ -316,11 +316,16 @@ $ x^2 + y^2 = z^2 $
     }
   }, 60_000)
 
-  test('resolves heading label attach targets through the real sidecar client', async () => {
-    const source = '= Heading label target\n\nPlain paragraph text\n'
+  test('resolves label attach targets through the real sidecar client', async () => {
+    const source =
+      '= Heading label target\n\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n)\n\n$ x + y $\n\nPlain paragraph text\n'
     const headingStart = source.indexOf('= Heading')
-    const headingEnd = source.indexOf('\n\nPlain')
-    const paragraphEnd = source.indexOf('\n', headingEnd + 2)
+    const headingEnd = source.indexOf('\n\n#figure')
+    const figureStart = source.indexOf('#figure(')
+    const figureEnd = source.indexOf('\n\n$ x + y $')
+    const mathStart = source.indexOf('$ x + y $')
+    const mathEnd = source.indexOf('\n\nPlain')
+    const paragraphEnd = source.indexOf('\n', mathEnd + 2)
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath,
@@ -340,6 +345,16 @@ $ x^2 + y^2 = z^2 $
         filePath: mainFilePath,
         offset: headingEnd
       })
+      const figureTarget = await client.labelAttachTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureEnd
+      })
+      const mathTarget = await client.labelAttachTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: mathEnd
+      })
       const paragraphTarget = await client.labelAttachTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
@@ -349,6 +364,14 @@ $ x^2 + y^2 = z^2 $
       expect(headingTarget?.kind).toBe('visibleStructure')
       expect(source.slice(headingTarget?.range.start.offset, headingTarget?.range.end.offset)).toBe(
         source.slice(headingStart, headingEnd)
+      )
+      expect(figureTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(figureTarget?.range.start.offset, figureTarget?.range.end.offset)).toBe(
+        source.slice(figureStart, figureEnd)
+      )
+      expect(mathTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(mathTarget?.range.start.offset, mathTarget?.range.end.offset)).toBe(
+        source.slice(mathStart, mathEnd)
       )
       expect(paragraphTarget).toBeNull()
     } finally {

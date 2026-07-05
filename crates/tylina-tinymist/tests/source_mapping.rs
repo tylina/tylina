@@ -1176,6 +1176,42 @@ fn resolves_heading_tail_as_label_attach_target() {
 }
 
 #[test]
+fn resolves_visible_structure_tails_as_label_attach_targets() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n)\n\n$ x + y $\nAfter structures.\n";
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\n\n$ x + y $")
+        .expect("fixture has math after figure");
+    let math_start = source.find("$ x + y $").expect("fixture has block math");
+    let math_end = source
+        .find("\nAfter structures")
+        .expect("fixture has text after math");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let figure_target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, figure_end)
+        .expect("label attach target query should run")
+        .expect("figure tail should accept an attached label");
+    let math_target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, math_end)
+        .expect("label attach target query should run")
+        .expect("display math tail should accept an attached label");
+
+    assert_eq!(figure_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[figure_target.range.start.offset..figure_target.range.end.offset],
+        &source[figure_start..figure_end]
+    );
+    assert_eq!(math_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[math_target.range.start.offset..math_target.range.end.offset],
+        &source[math_start..math_end]
+    );
+}
+
+#[test]
 fn does_not_resolve_plain_paragraph_tail_as_label_attach_target() {
     let source = "Plain paragraph text\nAfter.\n";
     let paragraph_end = source
