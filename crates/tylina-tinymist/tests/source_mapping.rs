@@ -1054,6 +1054,37 @@ $ x^2 + y^2 = z^2 $
 }
 
 #[test]
+fn resolves_backspace_at_attached_content_text_start_to_outer_structure() {
+    let source = "#box[Text]\nAfter.\n";
+    let structure_start = source.find("#box").expect("fixture has box call");
+    let structure_end = source.find("\nAfter.").expect("fixture has text after box");
+    let text_start = source.find("Text").expect("fixture has box text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            text_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: text_start,
+                selected_end_offset: text_start,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace at attached content text start should select the outer structure");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, structure_start);
+    assert_eq!(target.range.end.offset, structure_end);
+}
+
+#[test]
 fn resolves_labeled_visible_structures_as_one_document_target() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n";
     let figure_start = source.find("#figure(").expect("fixture has figure call");
