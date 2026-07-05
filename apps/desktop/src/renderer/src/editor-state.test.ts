@@ -1720,7 +1720,17 @@ describe('desktop editor state', () => {
     })
     expect(visibleState?.pendingSourcePatch).toBeNull()
     expect(invisibleIntent.kind).toBe('invisible-source')
-    expect(applyDocumentTargetMoveIntent(selected, invisibleIntent)).toBeNull()
+    expect(applyDocumentTargetMoveIntent(selected, invisibleIntent)).toMatchObject({
+      selectedSourceRange: pagebreakTargetRange,
+      documentInvisibleSourceTarget: {
+        enteredByDirection: 'down',
+        range: pagebreakTargetRange,
+        returnRange: pagebreakCandidate
+      },
+      pendingSourcePatch: null,
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    })
     expect(placeholderIntent.kind).toBe('placeholder-anchor')
     expect(placeholderState?.selectedSourceRange).toEqual(emptyCandidate)
     expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')

@@ -611,6 +611,64 @@ After figure.
     expect(failed.compileError).toContain('DocumentTarget placeholder anchor failed')
     expect(failed.compileError).toContain('no rendered text caret')
   })
+
+  test('keeps document feedback when movement lands on provider-backed invisible source', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = renderSource(source)
+    const alphaOffset = source.indexOf('Alpha') + 'Alpha'.length
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+
+    const invisibleState = applyDocumentTargetMoveIntent(
+      selected,
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, setStart),
+        direction: 'down',
+        target: { kind: 'invisibleSource', range: sourceRange(rendered, setStart, setEnd) }
+      })
+    )
+
+    expect(invisibleState).not.toBeNull()
+    expect(invisibleState?.selectedSourceRange).toEqual(sourceRange(rendered, setStart, setEnd))
+    expect(invisibleState?.documentInvisibleSourceTarget).toEqual({
+      enteredByDirection: 'down',
+      range: sourceRange(rendered, setStart, setEnd),
+      returnRange: sourceRange(rendered, setStart)
+    })
+    expect(invisibleState?.pendingSourcePatch).toBeNull()
+    expect(invisibleState?.selectedRenderedPositions).toEqual([])
+    expect(invisibleState?.selectedRenderedSelectionBoxes).toEqual([])
+  })
+
+  test('clears invisible source feedback when document click resolves to text', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = renderSource(source)
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const betaOffset = source.indexOf('Beta') + 'Be'.length
+    const invisibleState =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('Alpha'))),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, setStart),
+          direction: 'down',
+          target: { kind: 'invisibleSource', range: sourceRange(rendered, setStart, setEnd) }
+        })
+      ) ?? rendered
+
+    const clickedText = applySelectedSourceRange(
+      invisibleState,
+      sourceRange(rendered, betaOffset)
+    )
+
+    expect(invisibleState.documentInvisibleSourceTarget).not.toBeNull()
+    expect(clickedText.documentInvisibleSourceTarget).toBeNull()
+    expect(clickedText.selectedSourceRange).toEqual(sourceRange(rendered, betaOffset))
+  })
 })
 
 function renderSource(source: string): EditorState {
