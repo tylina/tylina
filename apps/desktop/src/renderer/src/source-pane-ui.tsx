@@ -12,6 +12,7 @@ export function SourcePane({
   sourceSelection,
   diagnosticMarkers,
   languageServiceSession,
+  isLanguageServiceDocumentSynced,
   isActive,
   onActivate,
   onChange,
@@ -22,6 +23,7 @@ export function SourcePane({
   sourceSelection: SourceSelection | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   languageServiceSession: SourceEditorLanguageServiceSession | null
+  isLanguageServiceDocumentSynced: boolean
   isActive: boolean
   onActivate: () => void
   onChange: (nextSource: string) => void
@@ -41,6 +43,7 @@ export function SourcePane({
         sourceSelection={sourceSelection}
         diagnosticMarkers={diagnosticMarkers}
         languageServiceSession={languageServiceSession}
+        isLanguageServiceDocumentSynced={isLanguageServiceDocumentSynced}
         isActive={isActive}
         onActivate={onActivate}
         onChange={onChange}

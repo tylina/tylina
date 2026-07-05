@@ -262,6 +262,7 @@ Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled 
 
 - `monaco-lsp-client` README 标明仍是 alpha；不能未经 spike 就直接当作稳定生产依赖。
 - Monaco 只负责源码编辑表面。它不能替代 Document provider/source mapping，也不能把 Source editor 的自由源码编辑规则反向套到右侧 Document target 状态机。
+- 如果 Source editor 为了可读性接入 Monaco tokenizer/theme，它也只能是视觉 presentation layer；Document target、structure selection、source lens、caret/source mapping 和 invisible parts 仍必须走 Typst/Tinymist-aware provider。
 - Tinymist LSP 接入前，必须先确认 Electron main/renderer 的进程边界、transport、workspace URI/memory files、UTF-16/UTF-8 offset 转换、diagnostics 生命周期和多文件同步策略。
 
 ## Tyraria

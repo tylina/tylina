@@ -201,6 +201,9 @@ export function App(): JSX.Element {
   >([])
   const [sourceEditorLanguageServiceSession, setSourceEditorLanguageServiceSession] =
     useState<SourceEditorLanguageServiceSession | null>(null)
+  const [syncedSourceEditorDocumentUri, setSyncedSourceEditorDocumentUri] = useState<
+    string | null
+  >(null)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
@@ -285,6 +288,7 @@ export function App(): JSX.Element {
 
     return () => {
       syncedSourceEditorDocumentRef.current = null
+      setSyncedSourceEditorDocumentUri(null)
       if (sourceEditorLanguageServiceSessionRef.current === session) {
         sourceEditorLanguageServiceSessionRef.current = null
         setSourceEditorLanguageServiceSession(null)
@@ -304,6 +308,7 @@ export function App(): JSX.Element {
       const syncedDocument = syncedSourceEditorDocumentRef.current
       if (syncedDocument) {
         syncedSourceEditorDocumentRef.current = null
+        setSyncedSourceEditorDocumentUri(null)
         setSourceEditorDiagnosticMarkers([])
         void sourceEditorLanguageServiceSessionRef.current
           ?.closeWorkspaceDocuments()
@@ -323,8 +328,13 @@ export function App(): JSX.Element {
         })
         if (!cancelled) {
           syncedSourceEditorDocumentRef.current = { uri: document.uri }
+          setSyncedSourceEditorDocumentUri(document.uri)
         }
       } catch (error) {
+        if (!cancelled) {
+          syncedSourceEditorDocumentRef.current = null
+          setSyncedSourceEditorDocumentUri(null)
+        }
         console.error('Source editor LSP sync failed', error)
       }
     }
@@ -641,6 +651,9 @@ export function App(): JSX.Element {
                 sourceSelection={sourcePaneState.sourceSelection}
                 diagnosticMarkers={sourceEditorDiagnosticMarkers}
                 languageServiceSession={sourceEditorLanguageServiceSession}
+                isLanguageServiceDocumentSynced={
+                  syncedSourceEditorDocumentUri === sourcePaneState.document.uri
+                }
                 isActive={editorState.activeEditingSurface === 'source'}
                 onActivate={handleActivateSourceSurface}
                 onChange={(source) =>

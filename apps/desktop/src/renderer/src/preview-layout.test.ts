@@ -299,6 +299,33 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('runMonacoExternalSync')
   })
 
+  test('registers Monaco LSP providers only after the current source document has been synced to Tinymist', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+
+    expect(appSource).toContain('syncedSourceEditorDocumentUri')
+    expect(appSource).toContain('setSyncedSourceEditorDocumentUri(document.uri)')
+    expect(appSource).toContain('setSyncedSourceEditorDocumentUri(null)')
+    expect(appSource).toContain('isLanguageServiceDocumentSynced={')
+    expect(appSource).toContain(
+      'syncedSourceEditorDocumentUri === sourcePaneState.document.uri'
+    )
+    expect(sourcePaneUiSource).toContain('isLanguageServiceDocumentSynced')
+    expect(sourcePaneUiSource).toContain(
+      'isLanguageServiceDocumentSynced={isLanguageServiceDocumentSynced}'
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      'isLanguageServiceDocumentSynced: boolean'
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      'if (!languageServiceSession || !isLanguageServiceDocumentSynced)'
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      '[languageServiceSession, sourceDocument.languageId, isLanguageServiceDocumentSynced]'
+    )
+  })
+
   test('keeps Monaco source scrollbars thin and low-distraction', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
@@ -412,6 +439,30 @@ describe('Typst preview layout CSS', () => {
     expect(sourceUi).not.toContain('fakeHover')
     expect(sourceUi).not.toContain('fakeCodeAction')
     expect(sourceUi).not.toContain('fakeSemantic')
+  })
+
+  test('makes Monaco Source editor readable while keeping completions and semantic tokens provider-backed', () => {
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).toContain('TYLINA_TYPST_MONACO_THEME')
+    expect(monacoSourceEditorUiSource).toContain(
+      "monaco-editor/esm/vs/editor/editor.all.js"
+    )
+    expect(monacoSourceEditorUiSource).toContain('monaco.editor.defineTheme')
+    expect(monacoSourceEditorUiSource).toContain('monaco.editor.setTheme(TYLINA_TYPST_MONACO_THEME)')
+    expect(monacoSourceEditorUiSource).toContain('monaco.languages.setMonarchTokensProvider')
+    expect(monacoSourceEditorUiSource).toContain('createTypstMonarchTokenizer')
+    expect(monacoSourceEditorUiSource).toContain('theme: TYLINA_TYPST_MONACO_THEME')
+    expect(monacoSourceEditorUiSource).toContain("'semanticHighlighting.enabled': true")
+    expect(monacoSourceEditorUiSource).toContain("wordBasedSuggestions: 'off'")
+    expect(monacoSourceEditorUiSource).toContain('suggestOnTriggerCharacters: true')
+    expect(monacoSourceEditorUiSource).toContain('quickSuggestions:')
+    expect(monacoSourceEditorUiSource).toContain("token: 'heading'")
+    expect(monacoSourceEditorUiSource).toContain("token: 'strong'")
+    expect(monacoSourceEditorUiSource).toContain("token: 'math'")
+    expect(monacoSourceEditorUiSource).toContain("token: 'ref'")
+    expect(monacoSourceEditorUiSource).toContain("token: 'label'")
+    expect(monacoSourceEditorUiSource).not.toContain('wordBasedSuggestions: true')
   })
 
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
