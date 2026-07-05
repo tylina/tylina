@@ -115,6 +115,8 @@ Document target resolution 绝对不能靠前端正则、字符扫描、括号�
 
 方向键和鼠标点击都应走同一套 target 解析。比如右箭头从普通文本走到 inline math 时，先选中整个 math；再按右箭头可以离开该对象到后面的文本 caret。这样数学、图形和包输出像富文本里的原子对象一样可导航，而不是被虚构成普通 glyph caret。
 
+点击页面空白区域也不能变成“没有反馈”或前端坐标猜测。目标体验应接近常见富文本编辑器: 根据点击点所在页面、行框、段落、附近可见文本和结构对象，选择最近且最适合的 provider-backed target，然后仍按 `text span > visible structure selection / invisible source lens-or-code-area > placeholder anchor` 决策。比如点击段落行尾空白应落到该行的合法文本边界或 trailing-whitespace placeholder；点击两个块之间应优先落到可插入段落的位置；点击图形/公式/table/figure 周围应选中对应 visible structure 或进入其可编辑 caption/body text target。这个能力需要 Tinymist/Typst-aware provider 支持 page coordinate -> nearest source target，不能靠 DOM/SVG 文本、手写正则或纯前端几何猜测实现。
+
 结构容器如果包含可定位的普通文本，方向键不能把它永久当成不可进入的原子对象。例如 `#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])` 以及后续 CeTZ/Fletcher/Theorion/showybox/Touying 中类似的 body/caption/label 文本，都需要同时支持外层 structure selection 和内部 text caret target。用户从右侧按 Left 时可以先选中整个容器；再按 Left 应进入内部文本末尾；连续 Left 穿过内部文本到开头；再按 Left 回到外层容器 selection；继续 Left 才从包含 `#` 的完整外层 source range 左边界离开。Right/Up/Down 也要遵循同一原则: 从当前 selection 的方向边界和可见子 target 继续导航，不能沿用进入 selection 前的旧 caret/focus。
 
 `#` 只是进入 code mode 的前缀，不是 Document mode 里的可见结构对象。`#`、`#rect` 这类未闭合 code prefix range 不能成为 structure selection；如果 provider/selection ladder 返回这些短前缀，前端必须忽略它们或升级到包含 `#` 且覆盖完整 expression 的 source range，不能出现 source 只选中 `#`、视觉却像选中整个对象的状态。纯空白 source range 同理不是可导航的结构 selection；Split/Source 可以自由选择空格，但右侧 Document preview 只能尽力显示，不应把空白 range 提升成会卡住方向键的 Document target。
@@ -170,7 +172,7 @@ Preview anchor 的原则:
 - 可以使用占位符号、零宽/极轻 content、临时 show rule 或其它 Typst 表达式，但必须通过 fixture 验证视觉影响、span 稳定性、字体高度、列表缩进和中文/英文混排。
 
 本文档不指定 anchor 的 Typst 表达式。实现时必须用最小 fixture 实测哪种表达式既能产生稳定 span/bounds，又不污染布局。验收标准是行为，不是某个字符串。
-当前 NBSP 已用于第一版空结构/空行 compile-only anchor；ZWS 不能仅因不可见就替换。验证 ZWS 时必须把真实的 U+200B 字面量字符 `​` 写进 Typst source 测试，不能用 `\u{200B}` escape 形式冒充普通文本路径；只有真实 Typst/Tinymist mapping 证明这个字面量字符能产生稳定 text span/bounds、不会被空白折叠吞掉、不会污染 source range/selection ladder 时，才可以作为候选 anchor。
+当前 NBSP 已用于第一版空结构/空行 compile-only anchor；ZWS 不能仅因不可见就替换。2026-07-05 用真实 `tylina-tinymist` sidecar 把字面量 U+200B `​` 写入 source 验证: 普通空行和普通行尾空格能返回 text position，但 `= ​`、`- ​`、`/ ​: ` 这类 heading/list/term slot 返回 0 个 rendered position；NBSP 在这些 slot 都能返回有高度的 text position。因此 ZWS 不能作为统一 placeholder anchor 替代 NBSP，只能保留为后续普通段落空位的候选研究项。验证 ZWS 时仍必须使用真实字面量 `​`，不能用 `\u{200B}` escape 形式冒充普通文本路径。
 
 ### Source lens
 

@@ -608,6 +608,10 @@ export function applyDocumentStructureSelectionRange(
       selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: {
@@ -654,6 +658,10 @@ export function applyDocumentSelectionMove(
 
   return {
     ...state,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
     selectedSourceRange,
     selectionLadderStack: [],
     documentSelectionAnchorOffset: anchorOffset,
@@ -1730,6 +1738,10 @@ export function applySelectedSourceRange(
       selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
     selectedSourceRange,
     selectionLadderStack: [],
     documentSelectionAnchorOffset: null,
@@ -1803,6 +1815,10 @@ export function applyDocumentDragSelection(
       state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
     selectedSourceRange,
     selectionLadderStack: [],
     documentSelectionAnchorOffset,
@@ -2252,7 +2268,13 @@ function applyDocumentSourceReplacement(
     offset: caretOffset
   })
 
-  const anchorSource = createDocumentAnchorPreviewSource(nextSource, selectedSourceRange)
+  const anchorSource =
+    createDocumentAnchorPreviewSource(nextSource, selectedSourceRange) ??
+    createDocumentTrailingWhitespaceAnchorPreviewSource({
+      source: nextSource,
+      selectedSourceRange,
+      replacement
+    })
 
   return applyEditorSourcePatch(state, {
     selectedSourceRange,
@@ -2304,10 +2326,10 @@ function applyDocumentTextCaretRange(
 ): EditorState {
   return {
     ...state,
-    pendingSourcePatch:
-      state.pendingSourcePatch?.kind === 'document-anchor-preview'
-        ? null
-        : state.pendingSourcePatch,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -2316,6 +2338,28 @@ function applyDocumentTextCaretRange(
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
+  }
+}
+
+function createPendingSourcePatchAfterClearingDocumentAnchor(
+  state: EditorState,
+  selectedSourceRange: SourceRange | null
+): PendingSourcePatch | null {
+  if (!isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
+    return state.pendingSourcePatch
+  }
+
+  const committedSource =
+    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
+  if (committedSource === state.source) {
+    return null
+  }
+
+  return {
+    selectedSourceRange,
+    ...(state.pendingSourcePatch.historyGroup
+      ? { historyGroup: state.pendingSourcePatch.historyGroup }
+      : {})
   }
 }
 
@@ -2364,6 +2408,35 @@ function createDocumentPlaceholderAnchorPreviewSource(
 
   const offset = selectedSourceRange.start.offset
   return source.slice(0, offset) + DOCUMENT_ANCHOR_PLACEHOLDER + source.slice(offset)
+}
+
+function createDocumentTrailingWhitespaceAnchorPreviewSource({
+  source,
+  selectedSourceRange,
+  replacement
+}: {
+  source: string
+  selectedSourceRange: SourceRange
+  replacement: string
+}): string | null {
+  if (!isCollapsedSourceRange(selectedSourceRange) || !isHorizontalWhitespace(replacement)) {
+    return null
+  }
+
+  const offset = selectedSourceRange.start.offset
+  const lineAfterCaret = source.slice(offset, lineEndOffset(source, offset))
+  if (lineAfterCaret.trim().length > 0) {
+    return null
+  }
+
+  return createDocumentPlaceholderAnchorPreviewSource(source, selectedSourceRange)
+}
+
+function isHorizontalWhitespace(value: string): boolean {
+  return (
+    value.length > 0 &&
+    [...value].every((character) => character === ' ' || character === '\t')
+  )
 }
 
 function createDocumentAnchorPreviewSource(

@@ -1076,6 +1076,35 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('uses a preview-only anchor after typing trailing whitespace in document text', () => {
+    const source = 'Alpha\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text></svg>'
+      }
+    ])
+    const lineEnd = source.indexOf('\n')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, lineEnd)
+    )
+
+    const spaceDraft = applyDocumentTextInput(selected, ' ')
+    const compileWorkspace = createEditorCompileWorkspace(spaceDraft)
+
+    expect(spaceDraft.source).toBe('Alpha \n')
+    expect(spaceDraft.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(spaceDraft, lineEnd + 1)
+    )
+    expect(spaceDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(spaceDraft.source).not.toContain('\u00A0')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'Alpha \u00A0\n'
+    )
+  })
+
   test('keeps Shift+Enter replacement distinct from Command+Enter line-below insertion', () => {
     const source = 'Alpha Beta Gamma\nNext line\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -1328,6 +1357,118 @@ describe('desktop editor state', () => {
     expect(textDraft.source).toBe('- i')
     expect(textDraft.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('- i')
+  })
+
+  test('turns anchor previews into ordinary document drafts when moving to real text', () => {
+    const source = 'Alpha\n\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 2)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const anchorState = applyDocumentTargetMoveIntent(
+      selected,
+      createDocumentTargetMoveIntent({
+        candidateRange: createSourceRangeForOffsets(rendered, source.indexOf('\n\n') + 1),
+        direction: 'down',
+        target: null
+      })
+    )
+    const betaRange = createSourceRangeForOffsets(anchorState ?? selected, source.indexOf('Beta'))
+
+    const textState =
+      anchorState &&
+      applyDocumentTargetMoveIntent(
+        anchorState,
+        createDocumentTargetMoveIntent({
+          candidateRange: betaRange,
+          direction: 'down',
+          target: { kind: 'text', range: betaRange }
+        })
+      )
+    const compileWorkspace = createEditorCompileWorkspace(textState || selected)
+
+    expect(anchorState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(textState?.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
+    expect(textState?.source).toBe(source)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(source)
+  })
+
+  test('does not leave anchor previews in the compile workspace after clicking elsewhere', () => {
+    const source = 'Alpha\n\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 2))
+    const anchorState = applyDocumentTargetMoveIntent(
+      selected,
+      createDocumentTargetMoveIntent({
+        candidateRange: createSourceRangeForOffsets(rendered, source.indexOf('\n\n') + 1),
+        direction: 'down',
+        target: null
+      })
+    )
+    const betaRange = createSourceRangeForOffsets(anchorState ?? selected, source.indexOf('Beta'))
+
+    const clickedState = anchorState
+      ? applySelectedSourceRange(anchorState, betaRange)
+      : selected
+    const compileWorkspace = createEditorCompileWorkspace(clickedState)
+
+    expect(anchorState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(clickedState.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(source)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).not.toContain(
+      '\u00A0'
+    )
+  })
+
+  test('keeps anchor placeholders out of Chinese IME preedit and commit sources', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('\n')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const anchorState = applyDocumentTextInput(selected, ' ')
+    const preedit = applyDocumentCompositionPreview(anchorState, 'ni')
+    const finalDraft = applyDocumentCompositionCommit(preedit, '你')
+    const committed = commitRenderedDraft(finalDraft)
+
+    expect(anchorState.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(
+      createEditorCompileWorkspace(anchorState).files[anchorState.workspace.mainFilePath]
+        ?.contents
+    ).toContain('\u00A0')
+    expect(preedit.source).toBe('中文光标。 ni\n')
+    expect(preedit.source).not.toContain('\u00A0')
+    expect(
+      createEditorCompileWorkspace(preedit).files[preedit.workspace.mainFilePath]?.contents
+    ).toBe('中文光标。 ni\n')
+    expect(finalDraft.source).toBe('中文光标。 你\n')
+    expect(finalDraft.source).not.toContain('\u00A0')
+    expect(committed.source).toBe('中文光标。 你\n')
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      '中文光标。 你\n'
+    )
+    expect(committed.history.undoStack[0]?.patch.after).not.toContain('\u00A0')
   })
 
   test('backspace degrades empty structure markers back to an ordinary empty edit position', () => {
