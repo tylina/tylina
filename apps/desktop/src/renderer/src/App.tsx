@@ -99,6 +99,10 @@ import {
   type SourceLensDraft
 } from './source-lens'
 import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
+import {
+  createDocumentPointerEndAction,
+  isDocumentDragPastClickTolerance
+} from './document-pointer-interaction'
 import { SplitSurface } from './split-surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
@@ -148,7 +152,6 @@ interface CompileQueueRequest {
   baseSourceRevision: number | null
 }
 
-const DOCUMENT_DRAG_CLICK_TOLERANCE_PX = 4
 const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
 
 function createInitialWorkspaceSidebarCollapsedState(): boolean {
@@ -1383,25 +1386,26 @@ export function App(): JSX.Element {
     const anchor = documentDragAnchorRef.current
     const requestId = ++documentDragRequestIdRef.current
     documentDragAnchorRef.current = null
-    if (!anchor) {
+    const sourceState = editorState
+    const pointerEndAction = createDocumentPointerEndAction({
+      anchor,
+      point,
+      currentRenderGeneration: sourceState.workspace.renderGeneration,
+      currentSourceRevision: sourceState.workspace.sourceRevision,
+      hasSelectedSourceRange: Boolean(sourceState.selectedSourceRange)
+    })
+
+    if (pointerEndAction === 'click') {
       handlePreviewPagePoint(point)
       return
     }
 
-    const sourceState = editorState
-    if (
-      sourceState.workspace.renderGeneration !== anchor.renderGeneration ||
-      sourceState.workspace.sourceRevision !== anchor.sourceRevision
-    ) {
+    if (pointerEndAction === 'shift-click') {
+      handlePreviewPageShiftClick(point)
       return
     }
 
-    if (!isDocumentDragPastClickTolerance(anchor, point)) {
-      if (point.shiftKey && editorState.selectedSourceRange) {
-        handlePreviewPageShiftClick(point)
-      } else {
-        handlePreviewPagePoint(point)
-      }
+    if (!anchor || pointerEndAction === 'ignore') {
       return
     }
 
@@ -1629,18 +1633,6 @@ function isPlainDocumentTextKey(event: KeyboardEvent<HTMLElement>): boolean {
     !event.altKey &&
     !event.ctrlKey &&
     !event.metaKey
-  )
-}
-
-function isDocumentDragPastClickTolerance(
-  anchor: PreviewPagePointerPoint,
-  point: PreviewPagePointerPoint
-): boolean {
-  return (
-    Math.hypot(
-      point.clientPoint.x - anchor.clientPoint.x,
-      point.clientPoint.y - anchor.clientPoint.y
-    ) > DOCUMENT_DRAG_CLICK_TOLERANCE_PX
   )
 }
 
