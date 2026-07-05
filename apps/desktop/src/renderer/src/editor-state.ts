@@ -392,6 +392,26 @@ export function switchEditorWorkspaceMainFile(
   }
 }
 
+export function openEditorSourceFile(state: EditorState, filePath: string): EditorState {
+  const file = state.workspace.files[filePath]
+  if (!file || !filePath.endsWith('.typ') || state.pendingSourcePatch) {
+    return state
+  }
+
+  return {
+    ...state,
+    mode: state.mode === 'document' ? 'split' : state.mode,
+    activeEditingSurface: 'source',
+    activeSourceFilePath: filePath,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
 export function applyDocumentTextInput(state: EditorState, text: string): EditorState {
   if (!text) {
     return state

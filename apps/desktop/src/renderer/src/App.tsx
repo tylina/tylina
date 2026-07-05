@@ -67,6 +67,7 @@ import {
   emitRenderedEvent,
   markEditorCompileFailed,
   markEditorCompiling,
+  openEditorSourceFile,
   pickDocumentArrowStructureBoundaryRange,
   pickDocumentBackspaceStructureBoundaryRange,
   pickDocumentDeleteStructureBoundaryRange,
@@ -482,6 +483,7 @@ export function App(): JSX.Element {
         onToggleCollapsed={() =>
           setIsWorkspaceSidebarCollapsed((isCollapsed) => !isCollapsed)
         }
+        onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
       <div className="editorShell">
@@ -819,6 +821,10 @@ export function App(): JSX.Element {
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {
     setEditorState((currentState) => switchEditorWorkspaceMainFile(currentState, filePath))
+  }
+
+  function handleOpenWorkspaceSourceFile(filePath: string): void {
+    setEditorState((currentState) => openEditorSourceFile(currentState, filePath))
   }
 
   function handleExpandSelection(): void {

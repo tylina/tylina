@@ -137,7 +137,7 @@ Active edit range 是 source lens、Source/Split 浅高亮、Document selection 
 Editing surface 是真正接收源码输入的地方。同一个 active edit range 在不同模式下有不同 surface:
 
 - Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；任意稳定的非折叠 selection 按裸 Enter 打开 selection lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
-- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；右侧 Document 有 collapsed caret 时，左侧 source 也要在同一 source offset 显示非交互 mirror caret，即使左侧 source editor 没有焦点。用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 source editor 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
+- Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；右侧 Document 有 collapsed caret 时，左侧 source 也要在同一 source offset 显示非交互 mirror caret，即使左侧 source editor 没有焦点。用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。工作区文件树单击 `.typ` 只是在左侧 Monaco source editor 打开对应 source document，双击 `.typ` 才切换 workspace main file 和主 Document 编译入口；这让 imported file/untitled file 可以被查看和编辑，而不会把 Document 主入口意外切走。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 source editor 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
 - Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
 

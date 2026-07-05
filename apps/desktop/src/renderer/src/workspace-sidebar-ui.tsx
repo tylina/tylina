@@ -5,10 +5,12 @@ import type { WorkspaceSidebarModel } from './workspace-ui-model'
 export function WorkspaceSidebar({
   model,
   onToggleCollapsed,
+  onOpenSourceFile,
   onSwitchMainFile
 }: {
   model: WorkspaceSidebarModel
   onToggleCollapsed: () => void
+  onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
 }): JSX.Element {
   return (
@@ -95,6 +97,11 @@ export function WorkspaceSidebar({
                       }
                       type="button"
                       title={item.relativePath}
+                      onClick={() => {
+                        if (item.canOpenAsMain) {
+                          onOpenSourceFile(item.path)
+                        }
+                      }}
                       onDoubleClick={() => {
                         if (item.canOpenAsMain) {
                           onSwitchMainFile(item.path)

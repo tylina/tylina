@@ -47,6 +47,7 @@ import {
   createRenderedHitForPagePoint,
   createInitialEditorState,
   createInitialLoadingEditorState,
+  openEditorSourceFile,
   createRenderedEventDetail,
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
@@ -2530,6 +2531,55 @@ describe('desktop editor state', () => {
       filePath: depFilePath,
       source: nextDepSource
     })
+  })
+
+  test('opens a workspace Typst file in the source pane without switching the main file', () => {
+    const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
+    const depFilePath = '/untitled/dep.typ'
+    const depSource = '#let dep_text = [Imported 中文 English]\n'
+    const rendered = applySelectedRenderedPositions(
+      applySelectedSourceRange(
+        withWorkspaceFile(createInitialEditorState(mainSource), depFilePath, depSource),
+        createSourceRangeForOffsets(createInitialEditorState(mainSource), mainSource.indexOf('dep_text'))
+      ),
+      [{ pageIndex: 0, x: 20, y: 30, height: 12, kind: 'text' }]
+    )
+
+    const opened = openEditorSourceFile(rendered, depFilePath)
+
+    expect(opened.mode).toBe('split')
+    expect(opened.activeEditingSurface).toBe('source')
+    expect(opened.activeSourceFilePath).toBe(depFilePath)
+    expect(opened.workspace.mainFilePath).toBe('/untitled/main.typ')
+    expect(opened.source).toBe(mainSource)
+    expect(opened.workspace.files[depFilePath]?.contents).toBe(depSource)
+    expect(opened.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
+    expect(opened.history).toBe(rendered.history)
+    expect(opened.selectedSourceRange).toBeNull()
+    expect(opened.selectedRenderedPositions).toEqual([])
+    expect(opened.selectedRenderedSelectionBoxes).toEqual([])
+    expect(createSourcePaneState(opened)).toMatchObject({
+      filePath: depFilePath,
+      source: depSource,
+      sourceSelection: null
+    })
+  })
+
+  test('does not open missing, non-Typst, or pending-draft source files', () => {
+    const state = withWorkspaceFile(
+      createInitialEditorState('= Main\n'),
+      '/untitled/readme.md',
+      '# Notes\n'
+    )
+    const selected = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, '= '.length)
+    )
+    const draft = applyDocumentTextInput(selected, 'Draft ')
+
+    expect(openEditorSourceFile(state, '/untitled/missing.typ')).toBe(state)
+    expect(openEditorSourceFile(state, '/untitled/readme.md')).toBe(state)
+    expect(openEditorSourceFile(draft, '/untitled/main.typ')).toBe(draft)
   })
 
   test('switches the workspace main Typst file without inventing source history', () => {
