@@ -1133,6 +1133,28 @@ fn resolves_labeled_visible_structures_as_one_document_target() {
 }
 
 #[test]
+fn resolves_heading_label_as_one_visible_structure_target() {
+    let source = "= Heading label target <sec:intro>\nAfter.\n";
+    let heading_start = source.find("= Heading").expect("fixture has heading");
+    let heading_end = source.find("\nAfter.").expect("fixture has text after heading");
+    let label_offset = source
+        .find("sec:intro")
+        .expect("fixture has heading label");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, label_offset)
+        .expect("document target query should run")
+        .expect("heading label should resolve to its attached heading");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, heading_start);
+    assert_eq!(target.range.end.offset, heading_end);
+}
+
+#[test]
 fn resolves_math_offsets_as_structure_targets_not_text_carets() {
     let source = "$ x + y $\nAfter.\n";
     let math_start = source.find("$ x + y $").expect("fixture has math");

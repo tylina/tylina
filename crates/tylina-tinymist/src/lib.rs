@@ -1123,7 +1123,8 @@ fn attached_document_target_head_before<'a>(node: &LinkedNode<'a>) -> Option<Lin
 fn should_use_document_target_node(kind: SyntaxKind) -> bool {
     matches!(
         kind,
-        SyntaxKind::Equation
+        SyntaxKind::Heading
+            | SyntaxKind::Equation
             | SyntaxKind::Raw
             | SyntaxKind::Ref
             | SyntaxKind::Label
