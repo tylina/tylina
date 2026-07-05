@@ -20,6 +20,7 @@ import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
+  createLabelAttachTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
@@ -308,6 +309,51 @@ describe('source lens triggers', () => {
       commitOnEnter: true,
       triggerKind: 'label'
     })
+  })
+
+  test('creates a label trigger draft from a provider-backed attach target at a text caret', () => {
+    const source = '= Heading label target\nAfter.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading label target</text><text>After.</text></svg>'
+      }
+    ])
+    const headingStart = source.indexOf('= Heading')
+    const headingEnd = source.indexOf('\nAfter.')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, headingEnd)),
+      [{ pageIndex: 0, x: 190, y: 96, height: 22, kind: 'text' }]
+    )
+    const labelTarget = {
+      kind: 'visibleStructure' as const,
+      range: createSourceRangeForOffsets(rendered, headingStart, headingEnd)
+    }
+
+    expect(createLabelAttachTargetSourceLensDraft(selected, labelTarget)).toEqual({
+      range: createSourceRangeForOffsets(rendered, headingEnd),
+      value: '<>',
+      originalValue: '',
+      anchorBoxes: [{ pageIndex: 0, x: 190, y: 96, width: 2, height: 22 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      initialSelection: { start: 1, end: 1 },
+      commitOnEnter: true,
+      triggerKind: 'label'
+    })
+    expect(createLabelAttachTargetSourceLensDraft(selected, null)).toBeNull()
+    expect(
+      createLabelAttachTargetSourceLensDraft(selected, {
+        kind: 'text',
+        range: createSourceRangeForOffsets(rendered, headingEnd)
+      })
+    ).toBeNull()
+    expect(
+      createLabelAttachTargetSourceLensDraft(selected, {
+        kind: 'providerCoarse',
+        range: createSourceRangeForOffsets(rendered, headingStart, headingEnd)
+      })
+    ).toBeNull()
   })
 
   test('does not create an inline math trigger draft for structure selections', () => {

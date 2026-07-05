@@ -126,6 +126,16 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('isRedoShortcut')
   })
 
+  test('routes collapsed label triggers through the provider before editing source', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('createLabelAttachTargetSourceLensDraft')
+    expect(appSource).toContain('labelAttachTargetForSourceOffset')
+    expect(appSource).toContain('resolveLabelAttachTrigger')
+    expect(appSource).toContain("event.key === '<'")
+    expect(appSource).toContain("applyDocumentTextInput(currentState, '<')")
+  })
+
   test('exposes only Document and Split as user-facing mode toggle targets', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const productModeCycle = appSource.match(

@@ -539,6 +539,45 @@ impl CompiledMappingSnapshot {
         )
     }
 
+    pub fn label_attach_target_for_source_offset(
+        &self,
+        file_path: impl AsRef<Path>,
+        source_offset: usize,
+    ) -> Result<Option<DocumentTarget>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let Some(doc) = self.artifact.success_doc() else {
+            return Err(SourceMappingError::new("compiled artifact has no document"));
+        };
+        let file_path = path_for_id(world, source.id())?;
+        let source_offset = nearest_char_boundary(source.text(), source_offset);
+        let root = LinkedNode::new(source.root());
+        let Some(target_node) =
+            label_attach_target_node_before_offset(source.text(), &root, source_offset)
+        else {
+            return Ok(None);
+        };
+        let Some(target) = document_target_for_semantic_node(
+            &source,
+            &file_path,
+            &doc,
+            &target_node,
+            source_offset,
+            true,
+        )?
+        else {
+            return Ok(None);
+        };
+
+        if target.kind == DocumentTargetKind::InvisibleSource {
+            return Ok(None);
+        }
+
+        Ok(Some(target))
+    }
+
     pub fn probe_point_for_source_offset(
         &self,
         file_path: impl AsRef<Path>,
@@ -932,6 +971,32 @@ fn document_target_context_origin_range(
     let start = nearest_char_boundary(source, context.origin_start_offset?);
     let end = nearest_char_boundary(source, context.origin_end_offset?);
     Some(start.min(end)..start.max(end))
+}
+
+fn label_attach_target_node_before_offset<'a>(
+    source: &str,
+    root: &'a LinkedNode<'a>,
+    offset: usize,
+) -> Option<LinkedNode<'a>> {
+    let mut leaf = root.leaf_at(offset, Side::Before)?;
+    while leaf.kind().is_trivia() || leaf.range().end > offset {
+        leaf = leaf.prev_leaf()?;
+    }
+
+    let target_node = document_target_semantic_node_for_node(&leaf)?;
+    let target_range = document_target_source_range(&target_node);
+    if target_range.end > offset {
+        return None;
+    }
+
+    if !source[target_range.end..offset]
+        .chars()
+        .all(char::is_whitespace)
+    {
+        return None;
+    }
+
+    Some(target_node)
 }
 
 fn source_ranges_touch(left: &Range<usize>, right: &Range<usize>) -> bool {

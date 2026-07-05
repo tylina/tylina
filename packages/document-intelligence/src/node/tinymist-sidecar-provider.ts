@@ -69,6 +69,7 @@ export interface TinymistSidecarClientOptions {
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
+  labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
   renderedSelectionBoxesForSourceRange(
     request: SourceRangeRequest
@@ -96,6 +97,11 @@ export interface TinymistSidecarClient {
     filePath: string
     offset: number
     context?: DocumentTargetContext
+  }): Promise<DocumentTarget | null>
+  labelAttachTargetForSourceOffset(request: {
+    workspace: WorkspaceState
+    filePath: string
+    offset: number
   }): Promise<DocumentTarget | null>
   renderedSelectionBoxesForSourceRange(request: {
     workspace: WorkspaceState
@@ -130,6 +136,11 @@ type SidecarQuery =
       filePath: string
       offset: number
       context?: DocumentTargetContext
+    }
+  | {
+      kind: 'labelAttachTargetForSourceOffset'
+      filePath: string
+      offset: number
     }
   | {
       kind: 'sourceRangeToRenderedSelectionBoxes'
@@ -251,6 +262,16 @@ export function createTinymistSidecarProvider(
         filePath: request.filePath,
         offset: request.offset,
         context: request.context
+      })
+
+      return convertDocumentTargetResponse(options.workspace, response).target
+    },
+
+    async labelAttachTargetForSourceOffset(request) {
+      const response = await runQuery({
+        kind: 'labelAttachTargetForSourceOffset',
+        filePath: request.filePath,
+        offset: request.offset
       })
 
       return convertDocumentTargetResponse(options.workspace, response).target
@@ -415,6 +436,16 @@ export function createTinymistSidecarClient(
       return convertDocumentTargetResponse(workspace, response).target
     },
 
+    async labelAttachTargetForSourceOffset({ workspace, filePath, offset }) {
+      const response = await runQuery(workspace, {
+        kind: 'labelAttachTargetForSourceOffset',
+        filePath,
+        offset
+      })
+
+      return convertDocumentTargetResponse(workspace, response).target
+    },
+
     async renderedSelectionBoxesForSourceRange({
       workspace,
       filePath,
@@ -519,6 +550,13 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
               intent: query.context.intent ?? undefined
             }
           : undefined
+      }
+    }
+    case 'labelAttachTargetForSourceOffset': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        offset: utf16OffsetToUtf8Offset(source, query.offset)
       }
     }
     case 'sourceRangeToRenderedSelectionBoxes': {

@@ -316,6 +316,46 @@ $ x^2 + y^2 = z^2 $
     }
   }, 60_000)
 
+  test('resolves heading label attach targets through the real sidecar client', async () => {
+    const source = '= Heading label target\n\nPlain paragraph text\n'
+    const headingStart = source.indexOf('= Heading')
+    const headingEnd = source.indexOf('\n\nPlain')
+    const paragraphEnd = source.indexOf('\n', headingEnd + 2)
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const headingTarget = await client.labelAttachTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: headingEnd
+      })
+      const paragraphTarget = await client.labelAttachTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: paragraphEnd
+      })
+
+      expect(headingTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(headingTarget?.range.start.offset, headingTarget?.range.end.offset)).toBe(
+        source.slice(headingStart, headingEnd)
+      )
+      expect(paragraphTarget).toBeNull()
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('resolves provider coarse raw targets through the real sidecar client', async () => {
     const source =
       '中文 prefix\n#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'

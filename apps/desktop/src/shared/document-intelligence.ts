@@ -19,7 +19,9 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   selectionLadderForSourceRange:
     'tylina:document-intelligence:selection-ladder-for-source-range',
   documentTargetForSourceOffset:
-    'tylina:document-intelligence:document-target-for-source-offset'
+    'tylina:document-intelligence:document-target-for-source-offset',
+  labelAttachTargetForSourceOffset:
+    'tylina:document-intelligence:label-attach-target-for-source-offset'
 } as const
 
 export interface RenderedPosition {
@@ -97,6 +99,12 @@ export interface DocumentTargetForSourceOffsetRequest {
   context?: DocumentTargetContext
 }
 
+export interface LabelAttachTargetForSourceOffsetRequest {
+  workspace: WorkspaceState
+  filePath: string
+  offset: number
+}
+
 export interface TylinaApi {
   platform: string
   documentIntelligence: {
@@ -116,6 +124,9 @@ export interface TylinaApi {
     ): Promise<SourceRange[]>
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
+    ): Promise<DocumentTarget | null>
+    labelAttachTargetForSourceOffset(
+      request: LabelAttachTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>
   }
   sourceEditorLanguageService: SourceEditorLanguageServiceApi

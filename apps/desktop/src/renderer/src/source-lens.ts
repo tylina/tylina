@@ -1,4 +1,4 @@
-import type { SourceRange } from '@tylina/document-intelligence'
+import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import { createSourceRangeForSelection, createSourceSelectionForRange } from './editor-state'
 import type { EditorState, RenderedSelectionBox } from './editor-state'
@@ -122,6 +122,21 @@ export function createLabelTriggerSourceLensDraft(state: EditorState): SourceLen
   }
 
   return null
+}
+
+export function createLabelAttachTargetSourceLensDraft(
+  state: EditorState,
+  target: DocumentTarget | null
+): SourceLensDraft | null {
+  if (!target || target.kind !== 'visibleStructure') {
+    return null
+  }
+
+  return createTextCaretTriggerSourceLensDraft(state, {
+    value: '<>',
+    initialSelection: { start: 1, end: 1 },
+    triggerKind: 'label'
+  })
 }
 
 export function createInvisibleSourceTargetSourceLensDraft(

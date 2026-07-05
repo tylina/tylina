@@ -95,6 +95,12 @@ enum QueryInput {
         #[serde(default)]
         context: Option<DocumentTargetContext>,
     },
+    #[serde(rename = "labelAttachTargetForSourceOffset")]
+    LabelAttachTargetForSourceOffset {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        offset: usize,
+    },
     #[serde(rename = "resolveSourceRangeForHit")]
     ResolveSourceRangeForHit { hit: RenderedHitInput },
 }
@@ -248,6 +254,10 @@ fn run_query(
         } => {
             let target = snapshot
                 .document_target_for_source_offset_with_context(file_path, offset, context)?;
+            Ok(SidecarResponse::DocumentTarget { target })
+        }
+        QueryInput::LabelAttachTargetForSourceOffset { file_path, offset } => {
+            let target = snapshot.label_attach_target_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::DocumentTarget { target })
         }
         QueryInput::ResolveSourceRangeForHit { hit } => {

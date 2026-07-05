@@ -93,6 +93,7 @@ import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
+  createLabelAttachTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
@@ -878,6 +879,80 @@ export function App(): JSX.Element {
       .catch(() => undefined)
   }
 
+  function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
+    setSourceLensDraft(triggerDraft)
+    setEditorState((currentState) =>
+      applySourceLensPreviewDraft(currentState, {
+        range: triggerDraft.range,
+        replacement: triggerDraft.value
+      })
+    )
+  }
+
+  function resolveLabelAttachTrigger(): void {
+    if (!documentIntelligence) {
+      setEditorState((currentState) => applyDocumentTextInput(currentState, '<'))
+      return
+    }
+
+    const sourceState = editorStateRef.current
+    const selectedRange = sourceState.selectedSourceRange
+    if (!selectedRange || selectedRange.start.offset !== selectedRange.end.offset) {
+      setEditorState((currentState) => applyDocumentTextInput(currentState, '<'))
+      return
+    }
+
+    const workspace = createDocumentTargetMoveWorkspace(sourceState)
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const previousRange = selectedRange
+
+    void documentIntelligence
+      .labelAttachTargetForSourceOffset({
+        workspace,
+        filePath: selectedRange.filePath,
+        offset: selectedRange.start.offset
+      })
+      .then((target) => {
+        const currentState = editorStateRef.current
+        if (
+          !canApplyDocumentTargetMoveResolution(currentState, {
+            requestKey,
+            workspace,
+            previousRange
+          })
+        ) {
+          return
+        }
+
+        const triggerDraft = createLabelAttachTargetSourceLensDraft(currentState, target)
+        if (!triggerDraft) {
+          setEditorState((latestState) =>
+            canApplyDocumentTargetMoveResolution(latestState, {
+              requestKey,
+              workspace,
+              previousRange
+            })
+              ? applyDocumentTextInput(latestState, '<')
+              : latestState
+          )
+          return
+        }
+
+        openSourceLensDraft(triggerDraft)
+      })
+      .catch(() => {
+        setEditorState((currentState) =>
+          canApplyDocumentTargetMoveResolution(currentState, {
+            requestKey,
+            workspace,
+            previousRange
+          })
+            ? applyDocumentTextInput(currentState, '<')
+            : currentState
+        )
+      })
+  }
+
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
       return
@@ -953,13 +1028,13 @@ export function App(): JSX.Element {
               : createLabelTriggerSourceLensDraft(editorState)
       if (triggerDraft) {
         event.preventDefault()
-        setSourceLensDraft(triggerDraft)
-        setEditorState((currentState) =>
-          applySourceLensPreviewDraft(currentState, {
-            range: triggerDraft.range,
-            replacement: triggerDraft.value
-          })
-        )
+        openSourceLensDraft(triggerDraft)
+        return
+      }
+
+      if (event.key === '<') {
+        event.preventDefault()
+        resolveLabelAttachTrigger()
         return
       }
     }

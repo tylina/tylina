@@ -9,6 +9,7 @@ import {
   type CompileToSvgPagePatchRequest,
   type CompileToSvgPagesRequest,
   type DocumentTargetForSourceOffsetRequest,
+  type LabelAttachTargetForSourceOffsetRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
   type RenderedPositionsForSourceOffsetRequest,
@@ -42,6 +43,9 @@ export interface DocumentIntelligenceService {
   ): Promise<SourceRange[]>
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
+  ): Promise<DocumentTarget | null>
+  labelAttachTargetForSourceOffset(
+    request: LabelAttachTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
   dispose?(): void
 }
@@ -112,6 +116,14 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async labelAttachTargetForSourceOffset(request) {
+      return client.labelAttachTargetForSourceOffset({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        offset: request.offset
+      })
+    },
+
     dispose() {
       client.dispose()
     }
@@ -152,6 +164,13 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
     (_event, request) =>
       service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset,
+    (_event, request) =>
+      service.labelAttachTargetForSourceOffset(
+        request as LabelAttachTargetForSourceOffsetRequest
+      )
   )
 }
 

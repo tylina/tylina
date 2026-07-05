@@ -46,6 +46,10 @@ describe('desktop document intelligence service', () => {
         removedPageIndexes: []
       })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
+      labelAttachTargetForSourceOffset: vi.fn(async () => ({
+        kind: 'visibleStructure' as const,
+        range
+      })),
       resolveSourceRangeForHit: vi.fn(async () => range),
       renderedPositionsForSourceOffset: vi.fn(),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [
@@ -137,6 +141,19 @@ describe('desktop document intelligence service', () => {
         selectedEndOffset: 8,
         direction: 'right'
       }
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        offset: 5
+      })
+    ).resolves.toEqual({ kind: 'visibleStructure', range })
+    expect(service.labelAttachTargetForSourceOffset).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      offset: 5
     })
   })
 

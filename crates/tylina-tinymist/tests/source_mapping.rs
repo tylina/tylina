@@ -1136,10 +1136,10 @@ fn resolves_labeled_visible_structures_as_one_document_target() {
 fn resolves_heading_label_as_one_visible_structure_target() {
     let source = "= Heading label target <sec:intro>\nAfter.\n";
     let heading_start = source.find("= Heading").expect("fixture has heading");
-    let heading_end = source.find("\nAfter.").expect("fixture has text after heading");
-    let label_offset = source
-        .find("sec:intro")
-        .expect("fixture has heading label");
+    let heading_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after heading");
+    let label_offset = source.find("sec:intro").expect("fixture has heading label");
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
@@ -1152,6 +1152,47 @@ fn resolves_heading_label_as_one_visible_structure_target() {
     assert_eq!(target.kind.as_str(), "visibleStructure");
     assert_eq!(target.range.start.offset, heading_start);
     assert_eq!(target.range.end.offset, heading_end);
+}
+
+#[test]
+fn resolves_heading_tail_as_label_attach_target() {
+    let source = "= Heading label target\nAfter.\n";
+    let heading_start = source.find("= Heading").expect("fixture has heading");
+    let heading_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after heading");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, heading_end)
+        .expect("label attach target query should run")
+        .expect("heading tail should accept an attached label");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, heading_start);
+    assert_eq!(target.range.end.offset, heading_end);
+}
+
+#[test]
+fn does_not_resolve_plain_paragraph_tail_as_label_attach_target() {
+    let source = "Plain paragraph text\nAfter.\n";
+    let paragraph_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after paragraph");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, paragraph_end)
+        .expect("label attach target query should run");
+
+    assert!(
+        target.is_none(),
+        "plain paragraph text should not trigger the attached label lens"
+    );
 }
 
 #[test]

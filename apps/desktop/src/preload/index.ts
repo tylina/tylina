@@ -41,6 +41,12 @@ const api: TylinaApi = {
         DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
         request
       )
+    },
+    labelAttachTargetForSourceOffset(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset,
+        request
+      )
     }
   },
   sourceEditorLanguageService: {
