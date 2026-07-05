@@ -169,13 +169,20 @@ export function createProviderCoarseTargetSourceLensDraft(
   if (
     !isDocumentEditingSurfaceActive(state) ||
     state.compileStatus !== 'success' ||
-    !state.documentProviderCoarseTarget ||
-    state.selectedRenderedSelectionBoxes.length === 0
+    !state.documentProviderCoarseTarget
   ) {
     return null
   }
 
   const target = state.documentProviderCoarseTarget
+  const anchorBoxes =
+    state.selectedRenderedSelectionBoxes.length > 0
+      ? state.selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
+      : target.anchorBoxes.map((box) => ({ ...box }))
+  if (anchorBoxes.length === 0) {
+    return null
+  }
+
   const source = state.workspace.files[target.range.filePath]?.contents
   if (source === undefined) {
     return null
@@ -195,7 +202,7 @@ export function createProviderCoarseTargetSourceLensDraft(
     range: target.range,
     value,
     originalValue: value,
-    anchorBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
+    anchorBoxes,
     sourceRevision: state.workspace.sourceRevision,
     commitOnEnter: true,
     triggerKind: 'provider-coarse'

@@ -187,6 +187,7 @@ export interface DocumentProviderCoarseTarget {
   enteredByDirection: DocumentArrowDirection
   range: SourceRange
   returnRange: SourceRange
+  anchorBoxes: RenderedSelectionBox[]
 }
 
 function cloneSourceRange(range: SourceRange): SourceRange {
@@ -936,7 +937,7 @@ function applyDocumentInvisibleSourceRange(
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
       returnRange: cloneSourceRange(target.returnRange),
-      anchorBoxes: createDocumentInvisibleSourceAnchorBoxes(state)
+      anchorBoxes: createDocumentTargetAnchorBoxes(state)
     },
     documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
@@ -949,7 +950,7 @@ function applyDocumentInvisibleSourceRange(
 function applyDocumentProviderCoarseRange(
   state: EditorState,
   selectedSourceRange: SourceRange,
-  target: DocumentProviderCoarseTarget
+  target: Omit<DocumentProviderCoarseTarget, 'anchorBoxes'>
 ): EditorState {
   return {
     ...state,
@@ -969,7 +970,8 @@ function applyDocumentProviderCoarseRange(
     documentProviderCoarseTarget: {
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
-      returnRange: cloneSourceRange(target.returnRange)
+      returnRange: cloneSourceRange(target.returnRange),
+      anchorBoxes: createDocumentTargetAnchorBoxes(state)
     },
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
@@ -978,7 +980,7 @@ function applyDocumentProviderCoarseRange(
   }
 }
 
-function createDocumentInvisibleSourceAnchorBoxes(state: EditorState): RenderedSelectionBox[] {
+function createDocumentTargetAnchorBoxes(state: EditorState): RenderedSelectionBox[] {
   if (state.selectedRenderedSelectionBoxes.length > 0) {
     return state.selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
   }

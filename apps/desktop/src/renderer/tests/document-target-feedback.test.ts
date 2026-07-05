@@ -675,7 +675,8 @@ After figure.
     expect(coarseState?.documentProviderCoarseTarget).toEqual({
       enteredByDirection: 'up',
       range: sourceRange(rendered, coarseStart, coarseEnd),
-      returnRange: sourceRange(rendered, coarseStart)
+      returnRange: sourceRange(rendered, coarseStart),
+      anchorBoxes: [{ pageIndex: 0, x: 90, y: 120, width: 2, height: 16 }]
     })
     expect(coarseState?.pendingSourcePatch).toBeNull()
 

@@ -416,6 +416,57 @@ describe('source lens triggers', () => {
     })
   })
 
+  test('creates a provider coarse source lens draft before remapped selection boxes arrive', () => {
+    const source =
+      '#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="100" height="20"/><text>After.</text></svg>'
+      }
+    ])
+    const rawStart = source.indexOf('```mermaid')
+    const rawEnd = source.indexOf('\nAfter.')
+    const rawTextOffset = source.indexOf('graph TD')
+    const anchorBox = { pageIndex: 0, x: 64, y: 96, width: 2, height: 16 }
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, rawTextOffset)),
+      [
+        {
+          pageIndex: anchorBox.pageIndex,
+          x: anchorBox.x,
+          y: anchorBox.y,
+          height: anchorBox.height,
+          kind: 'text'
+        }
+      ]
+    )
+    const coarseTarget =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, rawTextOffset),
+          direction: 'down',
+          target: {
+            kind: 'providerCoarse',
+            range: createSourceRangeForOffsets(rendered, rawStart, rawEnd)
+          }
+        })
+      ) ?? selected
+
+    expect(coarseTarget.selectedRenderedSelectionBoxes).toEqual([])
+    expect(createProviderCoarseTargetSourceLensDraft(coarseTarget)).toEqual({
+      range: createSourceRangeForOffsets(rendered, rawStart, rawEnd),
+      value: '```mermaid\ngraph TD\nA-->B\n```',
+      originalValue: '```mermaid\ngraph TD\nA-->B\n```',
+      anchorBoxes: [anchorBox],
+      sourceRevision: rendered.workspace.sourceRevision,
+      commitOnEnter: true,
+      triggerKind: 'provider-coarse'
+    })
+  })
+
   test('clears stale invisible source feedback after committing its source lens draft', () => {
     const source = 'Alpha\n#set text(red)\nBeta\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
