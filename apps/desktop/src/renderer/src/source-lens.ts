@@ -31,8 +31,8 @@ export type SourceLensBoundaryArrowKey =
   | 'ArrowUp'
   | 'ArrowDown'
 
-const LABEL_TRIGGER_DRAFT_VALUE = ' <>'
-const LABEL_TRIGGER_DRAFT_SELECTION: SourceLensTextSelection = { start: 2, end: 2 }
+const LABEL_TRIGGER_DRAFT_VALUE = ' <_>'
+const LABEL_TRIGGER_DRAFT_SELECTION: SourceLensTextSelection = { start: 2, end: 3 }
 
 export function applySourceLensTextInput({
   value,
@@ -137,6 +137,7 @@ export function createLabelAttachTargetSourceLensDraft(
 
   return createTextCaretTriggerSourceLensDraft(state, {
     value: LABEL_TRIGGER_DRAFT_VALUE,
+    originalValue: LABEL_TRIGGER_DRAFT_VALUE,
     initialSelection: LABEL_TRIGGER_DRAFT_SELECTION,
     triggerKind: 'label'
   })
@@ -231,10 +232,12 @@ function createTextCaretTriggerSourceLensDraft(
   state: EditorState,
   {
     value,
+    originalValue = '',
     initialSelection,
     triggerKind
   }: {
     value: string
+    originalValue?: string
     initialSelection: SourceLensTextSelection
     triggerKind: NonNullable<SourceLensDraft['triggerKind']>
   }
@@ -258,7 +261,7 @@ function createTextCaretTriggerSourceLensDraft(
   return {
     range: state.selectedSourceRange,
     value,
-    originalValue: '',
+    originalValue,
     anchorBoxes: [
       {
         pageIndex: caretPosition.pageIndex,
@@ -309,7 +312,7 @@ function createSelectionLabelTriggerSourceLensDraft(
   return {
     range,
     value: LABEL_TRIGGER_DRAFT_VALUE,
-    originalValue: '',
+    originalValue: LABEL_TRIGGER_DRAFT_VALUE,
     anchorBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
     sourceRevision: state.workspace.sourceRevision,
     initialSelection: LABEL_TRIGGER_DRAFT_SELECTION,
