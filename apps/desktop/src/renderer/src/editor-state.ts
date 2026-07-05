@@ -8,6 +8,7 @@ import {
   undoHistoryTransaction,
   type HistoryState,
   type HistoryTransaction,
+  type DocumentTarget,
   type PagePoint,
   type RenderSnapshot,
   type RenderedHit,
@@ -463,14 +464,36 @@ export function applyDocumentInsertLineBelow(state: EditorState): EditorState {
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentMoveGranularity = 'character' | 'word'
 
-export function applyDocumentCaretMove(
+export type DocumentTargetMoveIntent =
+  | {
+      kind: 'text-caret'
+      range: SourceRange
+    }
+  | {
+      kind: 'visible-structure'
+      range: SourceRange
+      returnRange: SourceRange
+      fromDirection: DocumentArrowDirection
+    }
+  | {
+      kind: 'invisible-source'
+      range: SourceRange
+      returnRange: SourceRange
+      fromDirection: DocumentArrowDirection
+    }
+  | {
+      kind: 'placeholder-anchor'
+      range: SourceRange
+    }
+
+export function createDocumentCaretMoveTargetRange(
   state: EditorState,
   direction: DocumentArrowDirection,
   granularity: DocumentMoveGranularity = 'character'
-): EditorState {
+): SourceRange | null {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
-    return state
+    return null
   }
 
   if (
@@ -481,10 +504,7 @@ export function applyDocumentCaretMove(
       state.documentStructureSelectionReturnTarget.fromDirection
     )
   ) {
-    return applyDocumentTargetCaretRange(
-      state,
-      state.documentStructureSelectionReturnTarget.range
-    )
+    return cloneSourceRange(state.documentStructureSelectionReturnTarget.range)
   }
 
   const offset = createDocumentCaretMoveOffset(
@@ -493,11 +513,85 @@ export function applyDocumentCaretMove(
     direction,
     granularity
   )
-  const selectedSourceRange = createCollapsedSourceRange({
+
+  return createCollapsedSourceRange({
     source: state.source,
     mainFilePath: state.workspace.mainFilePath,
     offset
   })
+}
+
+export function createDocumentTargetMoveIntent({
+  candidateRange,
+  direction,
+  target
+}: {
+  candidateRange: SourceRange
+  direction: DocumentArrowDirection
+  target: DocumentTarget | null
+}): DocumentTargetMoveIntent {
+  if (!target) {
+    return {
+      kind: 'placeholder-anchor',
+      range: candidateRange
+    }
+  }
+
+  if (target.kind === 'text') {
+    return {
+      kind: 'text-caret',
+      range: target.range
+    }
+  }
+
+  if (target.kind === 'invisibleSource') {
+    return {
+      kind: 'invisible-source',
+      range: target.range,
+      returnRange: candidateRange,
+      fromDirection: direction
+    }
+  }
+
+  return {
+    kind: 'visible-structure',
+    range: target.range,
+    returnRange: candidateRange,
+    fromDirection: direction
+  }
+}
+
+export function applyDocumentTargetMoveIntent(
+  state: EditorState,
+  intent: DocumentTargetMoveIntent
+): EditorState | null {
+  switch (intent.kind) {
+    case 'text-caret':
+    case 'placeholder-anchor':
+      return applyDocumentTargetCaretRange(state, intent.range)
+    case 'visible-structure':
+      return applyDocumentStructureSelectionRange(state, intent.range, {
+        fromDirection: intent.fromDirection,
+        range: intent.returnRange
+      })
+    case 'invisible-source':
+      return null
+  }
+}
+
+export function applyDocumentCaretMove(
+  state: EditorState,
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity = 'character'
+): EditorState {
+  const selectedSourceRange = createDocumentCaretMoveTargetRange(
+    state,
+    direction,
+    granularity
+  )
+  if (!selectedSourceRange) {
+    return state
+  }
 
   return applyDocumentTargetCaretRange(state, selectedSourceRange)
 }

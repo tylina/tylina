@@ -20,7 +20,6 @@ import {
   activateSourceEditingSurface,
   applyDocumentBackspace,
   applyDocumentCompositionCancel,
-  applyDocumentCaretMove,
   applyDocumentCompositionCommit,
   applyDocumentCompositionPreview,
   applyDocumentCut,
@@ -31,6 +30,7 @@ import {
   applyDocumentPaste,
   applyDocumentSelectionMove,
   applyDocumentShiftClickSelection,
+  applyDocumentTargetMoveIntent,
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
@@ -49,6 +49,8 @@ import {
   createPageOverlayCaretBox,
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
+  createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveIntent,
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -73,6 +75,7 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSourceFile,
   type DocumentArrowDirection,
+  type DocumentMoveGranularity,
   type EditorState,
   type Mode,
   type SourceSelection
@@ -672,6 +675,62 @@ export function App(): JSX.Element {
     </main>
   )
 
+  function resolveDocumentTargetMove(
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity = 'character'
+  ): void {
+    if (!documentIntelligence) {
+      return
+    }
+
+    const sourceState = editorStateRef.current
+    const candidateRange = createDocumentCaretMoveTargetRange(
+      sourceState,
+      direction,
+      granularity
+    )
+    if (!candidateRange) {
+      return
+    }
+
+    const workspace = createEditorCompileWorkspace(sourceState)
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const previousRange = sourceState.selectedSourceRange
+
+    void documentIntelligence
+      .documentTargetForSourceOffset({
+        workspace,
+        filePath: candidateRange.filePath,
+        offset: candidateRange.start.offset
+      })
+      .then((target) => {
+        setEditorState((currentState) => {
+          if (
+            createEditorCompileRequestKey(currentState) !== requestKey ||
+            createEditorCompileWorkspace(currentState).renderGeneration !==
+              workspace.renderGeneration ||
+            createEditorCompileWorkspace(currentState).sourceRevision !==
+              workspace.sourceRevision ||
+            currentState.compileStatus !== 'success' ||
+            currentState.preview.kind !== 'typst' ||
+            (previousRange &&
+              !isSameSourceRange(currentState.selectedSourceRange, previousRange))
+          ) {
+            return currentState
+          }
+
+          const intent = createDocumentTargetMoveIntent({
+            candidateRange,
+            direction,
+            target
+          })
+
+          return applyDocumentTargetMoveIntent(currentState, intent) ?? currentState
+        })
+      })
+      .catch(() => undefined)
+  }
+
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
       return
@@ -720,9 +779,7 @@ export function App(): JSX.Element {
         return
       }
 
-      setEditorState((currentState) =>
-        applyDocumentCaretMove(currentState, direction, 'word')
-      )
+      resolveDocumentTargetMove(direction, 'word')
       return
     }
 
@@ -807,7 +864,7 @@ export function App(): JSX.Element {
         return
       }
 
-      setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
+      resolveDocumentTargetMove(direction)
       return
     }
 

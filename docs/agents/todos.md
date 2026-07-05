@@ -296,9 +296,11 @@
 - [x] 普通文本输入先写入 draft，真实重编译成功后 promote 到 main source 并推进 source revision；等待成功前保留上一版成功 SVG。
 - [ ] 接入 Tinymist/Typst source context 作为内置 marker 判定基础: 当前 offset 的 Markup/Math/Code mode、identifier 边界、label/reference context 和 on-enter 语义不能靠前端正则硬猜。
 - [ ] 建立 preview anchor / 占位 span 机制: 空标题、空列表、空枚举、空术语项、空行、连续空段落、lens commit 后无 span 的边界、空白输入后的 caret 和空样式 run 都能通过真实 Typst 编译得到稳定 caret position/height，不靠相邻行、旧 bridge 坐标或 source offset 长期猜坐标。
+- [ ] 修复普通文本后的空白 caret: 输入普通空格、连续空格、行尾空格或 `$x$` lens 提交后落在无 glyph span 的边界时，若 provider 没有返回 text span、visible structure 或 invisible source target，必须进入 preview-only placeholder anchor；canonical source 保留真实用户输入，anchor 只存在于 compile/mapping draft，并在后续输入或移动时清理。
 - [ ] Preview anchor 只能存在于 preview draft 或 mapping query；不得写入 canonical source、undo history 或 Source/Split 用户源码；anchor span 不能被当作用户 source range。
 - [ ] `=`, `-`, `+` 空结构必须通过 preview-only 占位符号/anchor 产生真实文本 span 或等价 bounds，让 provider 返回准确 caret；旧的 marker/相邻行 provider fallback 已删除，不能重新加回来。
 - [ ] 建立 DocumentTarget 导航模型: 点击或方向键落在可编辑文本时显示 text caret；落在非文本但可见的对象/块/图形/公式块/figure/table/CeTZ/Fletcher 等 visible part 时显示 structure selection；落在 `#set`、`#show`、`#let`、`#import`、comment、metadata、`#pagebreak(...)` 等 invisible source 时显示 strip/lens/code area target；普通 Document caret 移动只在 text span、visible structure selection、invisible source target 和 placeholder anchor 之间移动，不按源码 offset 猜。
+- [ ] Document-only 和 Split 右侧 Document surface 必须共享同一条 target resolution 状态机: 先问 provider 的 text span / visible structure / invisible source，再用 placeholder anchor 处理空编辑位；不得因为 Split 左侧 Source editor 存在而回退到 source-offset caret 或旧 input bridge 坐标。
 - [ ] DocumentTarget 导航模型必须覆盖 invisible source: Left/Right/Up/Down 或 Backspace/Delete 从 visible target 边界遇到 `#pagebreak(...)`、`#set text(red)`、`#let x = 1`、局部 `#show`、comment 或 metadata 时，不能画假 caret 或静默删除；必须先打开明确可见的 page-between strip 或页内 source lens-like editor。
 - [ ] Backspace/Delete/方向键覆盖空结构: 第一版 Backspace 已能让空标题、空列表/枚举和空术语 marker 从正文/term slot 退化为普通空编辑位；还需要补 Delete、连续空段落、term description slot 间移动/退化、IME、方向键进入/离开和真实窗口验收，保证 caret 不消失。
 - [x] 第一版 `=`, `-`, `+`, `/` Document structure intent: collapsed caret 在行首/空编辑位输入 marker 时自动生成可编译的 `= `、`- `、`+ `、`/ ` source patch，caret 落在正文/term slot；在已有 heading 正文 slot 继续输入 `=` 会升级为 `== `。这只是 marker/source intent，空结构准确 caret 仍必须接 preview anchor，完整术语列表 description slot 仍未完成。

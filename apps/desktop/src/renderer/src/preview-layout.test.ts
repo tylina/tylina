@@ -663,15 +663,40 @@ describe('Typst preview layout CSS', () => {
 
     expect(appSource).toContain('isDocumentBoundaryMoveShortcut')
     expect(appSource).toContain("applyDocumentSelectionMove(currentState, direction, 'word')")
-    expect(appSource).toContain("applyDocumentCaretMove(currentState, direction, 'word')")
+    expect(appSource).toContain("resolveDocumentTargetMove(direction, 'word')")
 
     const boundaryShortcut = appSource.indexOf('if (isDocumentBoundaryMoveShortcut(event)')
     const modifierEarlyReturn = appSource.indexOf(
       'event.altKey ||\n      event.ctrlKey ||\n      event.metaKey'
     )
+    const boundaryBlock = appSource.slice(
+      boundaryShortcut,
+      appSource.indexOf('if (\n      event.altKey', boundaryShortcut)
+    )
 
     expect(boundaryShortcut).toBeGreaterThan(0)
     expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
+    expect(boundaryBlock).toContain('resolveDocumentTargetMove')
+    expect(boundaryBlock).not.toContain('applyDocumentCaretMove')
+  })
+
+  test('routes plain document arrow movement through provider document target resolution', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('documentTargetForSourceOffset')
+    expect(appSource).toContain('createDocumentCaretMoveTargetRange')
+    expect(appSource).toContain('createDocumentTargetMoveIntent')
+    expect(appSource).toContain('applyDocumentTargetMoveIntent')
+
+    const arrowStart = appSource.indexOf('if (isDocumentArrowKey(event.key))')
+    const arrowBlock = appSource.slice(
+      arrowStart,
+      appSource.indexOf("if (event.key.length === 1)", arrowStart)
+    )
+
+    expect(arrowStart).toBeGreaterThan(0)
+    expect(arrowBlock).toContain('resolveDocumentTargetMove')
+    expect(arrowBlock).not.toContain('applyDocumentCaretMove(currentState, direction)')
   })
 
   test('does not convert missing text caret positions into structure fallback selections', () => {

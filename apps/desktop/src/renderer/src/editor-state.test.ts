@@ -14,6 +14,7 @@ import {
   applyDocumentInsertLineBelow,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
+  applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyDocumentPaste,
   applyDocumentTextInput,
@@ -35,6 +36,8 @@ import {
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
+  createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveIntent,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
   createPagePointFromClientPoint,
@@ -1483,6 +1486,71 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'Alpha\n\u00A0\nBeta\n'
     )
+  })
+
+  test('applies provider document target priority after caret movement chooses a candidate offset', () => {
+    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n\nBeta\n#pagebreak()\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><rect width="40" height="20"/><text>Beta</text></svg>'
+      }
+    ])
+    const alphaOffset = source.indexOf('Alpha') + 'Al'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const rectStart = source.indexOf('#rect')
+    const rectEnd = source.indexOf('\n\nBeta')
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const pagebreakStart = source.indexOf('#pagebreak')
+    const pagebreakEnd = source.length - 1
+    const rectCandidate = createSourceRangeForOffsets(rendered, rectStart)
+    const rectTargetRange = createSourceRangeForOffsets(rendered, rectStart, rectEnd)
+    const emptyCandidate = createSourceRangeForOffsets(rendered, emptyLineOffset)
+    const pagebreakCandidate = createSourceRangeForOffsets(rendered, pagebreakStart)
+    const pagebreakTargetRange = createSourceRangeForOffsets(
+      rendered,
+      pagebreakStart,
+      pagebreakEnd
+    )
+
+    const visibleIntent = createDocumentTargetMoveIntent({
+      candidateRange: rectCandidate,
+      direction: 'down',
+      target: { kind: 'visibleStructure', range: rectTargetRange }
+    })
+    const invisibleIntent = createDocumentTargetMoveIntent({
+      candidateRange: pagebreakCandidate,
+      direction: 'down',
+      target: { kind: 'invisibleSource', range: pagebreakTargetRange }
+    })
+    const placeholderIntent = createDocumentTargetMoveIntent({
+      candidateRange: emptyCandidate,
+      direction: 'down',
+      target: null
+    })
+
+    const visibleState = applyDocumentTargetMoveIntent(selected, visibleIntent)
+    const placeholderState = applyDocumentTargetMoveIntent(selected, placeholderIntent)
+
+    expect(createDocumentCaretMoveTargetRange(selected, 'down')).toEqual(
+      createSourceRangeForOffsets(rendered, source.indexOf('#rect') + alphaOffset)
+    )
+    expect(visibleIntent.kind).toBe('visible-structure')
+    expect(visibleState?.selectedSourceRange).toEqual(rectTargetRange)
+    expect(visibleState?.documentStructureSelectionReturnTarget).toEqual({
+      fromDirection: 'down',
+      range: rectCandidate
+    })
+    expect(visibleState?.pendingSourcePatch).toBeNull()
+    expect(invisibleIntent.kind).toBe('invisible-source')
+    expect(applyDocumentTargetMoveIntent(selected, invisibleIntent)).toBeNull()
+    expect(placeholderIntent.kind).toBe('placeholder-anchor')
+    expect(placeholderState?.selectedSourceRange).toEqual(emptyCandidate)
+    expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
   })
 
   test('clears the placeholder anchor when caret movement leaves an empty line target', () => {
