@@ -274,6 +274,61 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes document link requests to transport without inventing responses', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#import "dep.typ": alpha\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return [
+          {
+            range: {
+              start: { line: 0, character: '#import '.length },
+              end: { line: 0, character: '#import "dep.typ"'.length }
+            },
+            target: 'untitled:///dep.typ'
+          }
+        ]
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const requestDocumentLinks = (
+      client as typeof client & {
+        requestDocumentLinks?: (args: { document: Pick<typeof document, 'uri'> }) => Promise<unknown>
+      }
+    ).requestDocumentLinks
+
+    expect(requestDocumentLinks).toBeTypeOf('function')
+
+    const links = await requestDocumentLinks?.({ document })
+
+    expect(links).toEqual([
+      {
+        range: {
+          start: { line: 0, character: '#import '.length },
+          end: { line: 0, character: '#import "dep.typ"'.length }
+        },
+        target: 'untitled:///dep.typ'
+      }
+    ])
+    expect(requests).toEqual([
+      {
+        method: 'textDocument/documentLink',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' }
+        }
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -688,7 +743,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, signature help, document highlights, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, signature help, document highlights, document links, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -713,6 +768,9 @@ describe('source editor language service client', () => {
       'does not support request/response'
     )
     await expect(client.requestDocumentHighlights({ document, offset: 1 })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(client.requestDocumentLinks({ document })).rejects.toThrow(
       'does not support request/response'
     )
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(

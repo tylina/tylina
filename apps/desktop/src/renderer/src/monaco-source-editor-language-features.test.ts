@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
+  createMonacoDocumentLinks,
   createMonacoDefinitionLinks,
   createMonacoDocumentHighlights,
   createMonacoDocumentSymbols,
@@ -36,6 +37,66 @@ const DOCUMENT_HIGHLIGHT_KINDS = {
 }
 
 describe('Monaco source editor language features', () => {
+  test('maps LSP document links to Monaco links without inventing targets', () => {
+    expect(
+      createMonacoDocumentLinks({
+        response: [
+          {
+            range: {
+              start: { line: 1, character: 8 },
+              end: { line: 1, character: 17 }
+            },
+            target: 'file:///workspace/dep.typ',
+            tooltip: 'dep.typ'
+          },
+          {
+            range: {
+              start: { line: 4, character: 7 },
+              end: { line: 4, character: 17 }
+            },
+            target: 'https://typst.app/'
+          },
+          {
+            range: {
+              start: { line: 8, character: 0 },
+              end: { line: 8, character: 9 }
+            }
+          },
+          {
+            target: 'file:///workspace/missing-range.typ'
+          }
+        ],
+        createResource: (uri) => `resource:${uri}`
+      })
+    ).toEqual({
+      links: [
+        {
+          range: {
+            startLineNumber: 2,
+            startColumn: 9,
+            endLineNumber: 2,
+            endColumn: 18
+          },
+          url: 'resource:file:///workspace/dep.typ',
+          tooltip: 'dep.typ'
+        },
+        {
+          range: {
+            startLineNumber: 5,
+            startColumn: 8,
+            endLineNumber: 5,
+            endColumn: 18
+          },
+          url: 'resource:https://typst.app/'
+        }
+      ]
+    })
+
+    expect(createMonacoDocumentLinks({ response: null, createResource: (uri) => uri })).toEqual({
+      links: []
+    })
+  })
+
   test('maps LSP document highlights to Monaco highlights without inventing ranges', () => {
     expect(
       createMonacoDocumentHighlights({

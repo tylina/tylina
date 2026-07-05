@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -31,7 +31,8 @@ smoke('real Tinymist LSP smoke', () => {
         '#import "dep.typ": alpha\n' +
         '= 中文 Main <main-label>\n' +
         '@main-label\n' +
-        '#alpha\n'
+        '#alpha\n' +
+        '#read("dep.typ")\n'
       const depSource =
         '#let alpha=1\n#rect(width: 1pt)\n#alpha\n#for i in range(0) {\n  break\n}\n'
       writeFileSync(mainFilePath, mainSource)
@@ -115,6 +116,14 @@ smoke('real Tinymist LSP smoke', () => {
         expect(extractDocumentHighlightRanges(documentHighlights)).toEqual(
           expect.arrayContaining(['3:0-3:4', '4:2-4:7'])
         )
+
+        const documentLinks = await requestWithTimeout(
+          transport.request('textDocument/documentLink', {
+            textDocument: { uri: mainUri }
+          }),
+          'textDocument/documentLink'
+        )
+        expect(extractDocumentLinkTargets(documentLinks)).toContain(depUri)
 
         const definition = await requestWithTimeout(
           transport.request('textDocument/definition', {
@@ -425,6 +434,10 @@ async function initializeSmokeLanguageServer({
           documentHighlight: {
             dynamicRegistration: false
           },
+          documentLink: {
+            dynamicRegistration: false,
+            tooltipSupport: true
+          },
           formatting: {
             dynamicRegistration: false
           },
@@ -655,6 +668,21 @@ function extractDocumentHighlightRanges(response: unknown): string[] {
       typeof end.character === 'number'
       ? [`${start.line}:${start.character}-${end.line}:${end.character}`]
       : []
+  })
+}
+
+function extractDocumentLinkTargets(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((link) => {
+    if (typeof link !== 'object' || link === null) {
+      return []
+    }
+
+    const target = (link as { target?: unknown }).target
+    return typeof target === 'string' ? [target] : []
   })
 }
 

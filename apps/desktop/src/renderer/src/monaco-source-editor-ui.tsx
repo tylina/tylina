@@ -15,6 +15,7 @@ import {
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
   createMonacoDocumentHighlights,
+  createMonacoDocumentLinks,
   createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoPrepareRename,
@@ -353,6 +354,31 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor document highlights failed', error)
             return []
+          }
+        }
+      }),
+      monaco.languages.registerLinkProvider(sourceDocument.languageId, {
+        async provideLinks(model) {
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return { links: [] }
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestDocumentLinks({
+              document: request.sourceDocument
+            })
+            return createMonacoDocumentLinks({
+              response,
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source editor document links failed', error)
+            return { links: [] }
           }
         }
       }),

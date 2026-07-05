@@ -130,6 +130,31 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares document link support for Tinymist initialize', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#import "dep.typ": alpha\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        textDocument: {
+          documentLink: {
+            dynamicRegistration: false,
+            tooltipSupport: true
+          }
+        }
+      }
+    })
+  })
+
   test('sends standard initialize and initialized before syncing source documents', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({
@@ -191,6 +216,10 @@ describe('source editor language service IPC transport', () => {
             },
             documentHighlight: {
               dynamicRegistration: false
+            },
+            documentLink: {
+              dynamicRegistration: false,
+              tooltipSupport: true
             },
             formatting: {
               dynamicRegistration: false

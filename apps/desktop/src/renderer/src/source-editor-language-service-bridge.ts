@@ -176,6 +176,12 @@ export interface SourceEditorTextDocumentDocumentSymbolParams {
   }
 }
 
+export interface SourceEditorTextDocumentDocumentLinkParams {
+  textDocument: {
+    uri: string
+  }
+}
+
 export interface SourceEditorTextDocumentSelectionRangeParams {
   textDocument: {
     uri: string
@@ -370,6 +376,18 @@ export function createSourceEditorTextDocumentDocumentSymbolParams({
 }: {
   document: Pick<SourceEditorDocument, 'uri'>
 }): SourceEditorTextDocumentDocumentSymbolParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    }
+  }
+}
+
+export function createSourceEditorTextDocumentDocumentLinkParams({
+  document
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+}): SourceEditorTextDocumentDocumentLinkParams {
   return {
     textDocument: {
       uri: document.uri

@@ -98,6 +98,16 @@ export interface MonacoReferenceLocation<Resource = string> {
   range: MonacoCompletionRange
 }
 
+export interface MonacoDocumentLinkList<Resource = string> {
+  links: MonacoDocumentLink<Resource>[]
+}
+
+export interface MonacoDocumentLink<Resource = string> {
+  range: MonacoCompletionRange
+  url: Resource
+  tooltip?: string
+}
+
 export interface MonacoDocumentSymbol {
   name: string
   detail: string
@@ -313,6 +323,21 @@ export function createMonacoReferenceLocations<Resource = string>({
   })
 }
 
+export function createMonacoDocumentLinks<Resource = string>({
+  response,
+  createResource
+}: {
+  response: unknown
+  createResource: (uri: string) => Resource
+}): MonacoDocumentLinkList<Resource> {
+  const links = parseLspDocumentLinks(response).flatMap((link) => {
+    const monacoLink = createMonacoDocumentLink({ link, createResource })
+    return monacoLink ? [monacoLink] : []
+  })
+
+  return { links }
+}
+
 export function createMonacoDocumentSymbols({
   response
 }: {
@@ -457,6 +482,10 @@ function parseLspDefinitionTargets(response: unknown): Record<string, unknown>[]
 }
 
 function parseLspReferenceLocations(response: unknown): Record<string, unknown>[] {
+  return Array.isArray(response) ? response.filter(isRecord) : []
+}
+
+function parseLspDocumentLinks(response: unknown): Record<string, unknown>[] {
   return Array.isArray(response) ? response.filter(isRecord) : []
 }
 
@@ -620,6 +649,29 @@ function createMonacoReferenceLocation<Resource>({
         range
       }
     : null
+}
+
+function createMonacoDocumentLink<Resource>({
+  link,
+  createResource
+}: {
+  link: Record<string, unknown>
+  createResource: (uri: string) => Resource
+}): MonacoDocumentLink<Resource> | null {
+  if (typeof link.target !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(link.range)
+  if (!range) {
+    return null
+  }
+
+  return {
+    range,
+    url: createResource(link.target),
+    ...(typeof link.tooltip === 'string' ? { tooltip: link.tooltip } : {})
+  }
 }
 
 function createMonacoCodeAction<Resource>({

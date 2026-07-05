@@ -50,6 +50,10 @@ export interface SourceEditorLanguageServiceInitializeParams {
       documentHighlight: {
         dynamicRegistration: false
       }
+      documentLink: {
+        dynamicRegistration: false
+        tooltipSupport: true
+      }
       formatting: {
         dynamicRegistration: false
       }
@@ -164,6 +168,10 @@ export function createSourceEditorLanguageServiceInitializeParams(
         },
         documentHighlight: {
           dynamicRegistration: false
+        },
+        documentLink: {
+          dynamicRegistration: false,
+          tooltipSupport: true
         },
         formatting: {
           dynamicRegistration: false
