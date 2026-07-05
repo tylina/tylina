@@ -208,6 +208,30 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares inlay hint support for Tinymist initialize', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let f(x, y) = x + y\n#f(1, 2)\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        textDocument: {
+          inlayHint: {
+            dynamicRegistration: false
+          }
+        }
+      }
+    })
+  })
+
   test('sends standard initialize and initialized before syncing source documents', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({
@@ -289,6 +313,9 @@ describe('source editor language service IPC transport', () => {
               dynamicRegistration: false
             },
             hover: {},
+            inlayHint: {
+              dynamicRegistration: false
+            },
             publishDiagnostics: {},
             rangeFormatting: {
               dynamicRegistration: false

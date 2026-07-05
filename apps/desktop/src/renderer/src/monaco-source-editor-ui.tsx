@@ -21,6 +21,7 @@ import {
   createMonacoDocumentSymbols,
   createMonacoFoldingRanges,
   createMonacoHover,
+  createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
@@ -457,6 +458,37 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor color presentations failed', error)
             return []
+          }
+        }
+      }),
+      monaco.languages.registerInlayHintsProvider(sourceDocument.languageId, {
+        async provideInlayHints(model, range) {
+          const request = createMonacoLanguageFeatureRangeRequest({
+            model,
+            range,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return emptyMonacoInlayHintList()
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestInlayHints({
+              document: request.sourceDocument,
+              range: request.sourceRange
+            })
+            return createMonacoInlayHints({
+              response,
+              inlayHintKinds: {
+                type: monaco.languages.InlayHintKind.Type,
+                parameter: monaco.languages.InlayHintKind.Parameter
+              },
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source editor inlay hints failed', error)
+            return emptyMonacoInlayHintList()
           }
         }
       }),
@@ -1004,6 +1036,13 @@ function createMonacoCompletionRange(
 function emptyMonacoCodeActionList(): monaco.languages.CodeActionList {
   return {
     actions: [],
+    dispose() {}
+  }
+}
+
+function emptyMonacoInlayHintList(): monaco.languages.InlayHintList {
+  return {
+    hints: [],
     dispose() {}
   }
 }

@@ -8,6 +8,7 @@ import {
   createSourceEditorTextDocumentDocumentLinkParams,
   createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentFoldingRangeParams,
+  createSourceEditorTextDocumentInlayHintParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentRangeFormattingParams,
   createSourceEditorTextDocumentReferencesParams,
@@ -31,6 +32,7 @@ import {
   type SourceEditorTextDocumentContentChange,
   type SourceEditorTextDocumentDocumentSymbolParams,
   type SourceEditorTextDocumentFoldingRangeParams,
+  type SourceEditorTextDocumentInlayHintParams,
   type SourceEditorTextDocumentFormattingParams,
   type SourceEditorTextDocumentPositionParams,
   type SourceEditorTextDocumentRangeFormattingParams,
@@ -55,6 +57,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/foldingRange'
   | 'textDocument/formatting'
   | 'textDocument/hover'
+  | 'textDocument/inlayHint'
   | 'textDocument/prepareRename'
   | 'textDocument/rangeFormatting'
   | 'textDocument/references'
@@ -77,6 +80,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentDocumentLinkParams
       | SourceEditorTextDocumentDocumentSymbolParams
       | SourceEditorTextDocumentFoldingRangeParams
+      | SourceEditorTextDocumentInlayHintParams
       | SourceEditorTextDocumentFormattingParams
       | SourceEditorTextDocumentPositionParams
       | SourceEditorTextDocumentRangeFormattingParams
@@ -169,6 +173,13 @@ export interface SourceEditorLanguageServiceClient {
   }: {
     document: SourceEditorDocument
     color: SourceEditorColor
+    range: SourceEditorSelection
+  }): Promise<TResponse>
+  requestInlayHints<TResponse = unknown>({
+    document,
+    range
+  }: {
+    document: SourceEditorDocument
     range: SourceEditorSelection
   }): Promise<TResponse>
   requestFoldingRanges<TResponse = unknown>({
@@ -387,6 +398,15 @@ export function createSourceEditorLanguageServiceClient({
         method: 'textDocument/colorPresentation',
         document,
         color,
+        range
+      })
+    },
+
+    requestInlayHints({ document, range }) {
+      return requestSourceEditorLanguageServiceInlayHints({
+        transport,
+        method: 'textDocument/inlayHint',
+        document,
         range
       })
     },
@@ -660,6 +680,30 @@ async function requestSourceEditorLanguageServiceColorPresentations<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentColorPresentationParams({ document, color, range })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceInlayHints<TResponse>({
+  transport,
+  method,
+  document,
+  range
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/inlayHint'
+  document: SourceEditorDocument
+  range: SourceEditorSelection
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentInlayHintParams({ document, range })
   )
   return response as TResponse
 }

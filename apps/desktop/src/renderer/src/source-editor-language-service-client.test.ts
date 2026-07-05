@@ -494,6 +494,72 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes inlay hint requests to transport without inventing responses', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let f(x, y) = x + y\n#f(1, 2)\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return [
+          {
+            position: { line: 1, character: 3 },
+            label: 'x:',
+            kind: 2,
+            paddingRight: true
+          }
+        ]
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const requestInlayHints = (
+      client as typeof client & {
+        requestInlayHints?: (args: {
+          document: typeof document
+          range: { start: number; end: number }
+        }) => Promise<unknown>
+      }
+    ).requestInlayHints
+
+    expect(requestInlayHints).toBeTypeOf('function')
+
+    const hints = await requestInlayHints?.({
+      document,
+      range: {
+        start: '#let f(x, y) = x + y\n'.length,
+        end: document.text.length
+      }
+    })
+
+    expect(hints).toEqual([
+      {
+        position: { line: 1, character: 3 },
+        label: 'x:',
+        kind: 2,
+        paddingRight: true
+      }
+    ])
+    expect(requests).toEqual([
+      {
+        method: 'textDocument/inlayHint',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          range: {
+            start: { line: 1, character: 0 },
+            end: { line: 2, character: 0 }
+          }
+        }
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -908,7 +974,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, signature help, document highlights, document links, folding ranges, document colors, color presentations, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, signature help, document highlights, document links, folding ranges, document colors, color presentations, inlay hints, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -950,6 +1016,9 @@ describe('source editor language service client', () => {
         color: { red: 1, green: 0, blue: 0, alpha: 1 },
         range: { start: 0, end: 7 }
       })
+    ).rejects.toThrow('does not support request/response')
+    await expect(
+      client.requestInlayHints({ document, range: { start: 0, end: document.text.length } })
     ).rejects.toThrow('does not support request/response')
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'

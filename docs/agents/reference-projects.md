@@ -57,7 +57,7 @@ Tinymist 是 Tylina 当前最重要的参考。
 - `tinymist-query/src/code_context.rs` 这类 source context / mode 判断如何区分 Markup、Math、Code。
 - `tinymist-query/src/on_enter.rs` 如何处理 list、comment、equation 等 Enter 语义。
 - `tinymist-query/src/completion*` 和 fixtures 如何覆盖 label/citation/function/path/snippet completion。
-- semantic tokens、hover、diagnostics、definition/references 如何作为语言服务进入 editor，而不是由前端正则重写 Typst parser。
+- semantic tokens、hover、diagnostics、definition/references、inlay hints 如何作为语言服务进入 editor，而不是由前端正则重写 Typst parser。
 
 ### 已确认的 click-to-source 链路
 
@@ -255,7 +255,7 @@ Typst 是语义基准。Tinymist 也在很大程度上围绕 Typst 的 compiled 
 可参考:
 
 - Monaco 作为 Electron/Web source editor 的成熟编辑器候选，适合替换当前裸 textarea scaffold。
-- `monaco-lsp-client` 展示了 Monaco model 和 LSP server 的桥接层: text model open/change/close 同步、LSP position/range 与 Monaco position/range 转换，以及 completion、hover、diagnostics、semantic tokens、document links、folding ranges、document colors、definition/references、rename、formatting、selection range 等 feature 注册。
+- `monaco-lsp-client` 展示了 Monaco model 和 LSP server 的桥接层: text model open/change/close 同步、LSP position/range 与 Monaco position/range 转换，以及 completion、hover、diagnostics、semantic tokens、document links、folding ranges、document colors、definition/references、rename、formatting、selection range、inlay hints 等 feature 注册。
 - Source/Split 左侧、source lens、Invisible Parts strip 后续应尽量共享同一套 source editor/LSP bridge，而不是各自实现补全、高亮和 diagnostics。
 
 边界:

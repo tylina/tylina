@@ -203,6 +203,13 @@ export interface SourceEditorTextDocumentColorPresentationParams {
   range: LspRange
 }
 
+export interface SourceEditorTextDocumentInlayHintParams {
+  textDocument: {
+    uri: string
+  }
+  range: LspRange
+}
+
 export interface SourceEditorTextDocumentFoldingRangeParams {
   textDocument: {
     uri: string
@@ -448,6 +455,21 @@ export function createSourceEditorTextDocumentColorPresentationParams({
       uri: document.uri
     },
     color,
+    range: sourceSelectionToLspRange(document.text, normalizeSelection(document.text, range))
+  }
+}
+
+export function createSourceEditorTextDocumentInlayHintParams({
+  document,
+  range
+}: {
+  document: SourceEditorDocument
+  range: SourceEditorSelection
+}): SourceEditorTextDocumentInlayHintParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    },
     range: sourceSelectionToLspRange(document.text, normalizeSelection(document.text, range))
   }
 }

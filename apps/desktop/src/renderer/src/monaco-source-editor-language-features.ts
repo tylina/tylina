@@ -138,6 +138,47 @@ export interface MonacoFoldingRange<Kind = unknown> {
   kind?: Kind
 }
 
+export interface MonacoInlayHintKinds<Kind = unknown> {
+  type: Kind
+  parameter: Kind
+}
+
+export interface MonacoPosition {
+  lineNumber: number
+  column: number
+}
+
+export type MonacoInlayHintLabel<Resource = string> =
+  | string
+  | MonacoInlayHintLabelPart<Resource>[]
+
+export interface MonacoInlayHintLabelPart<Resource = string> {
+  label: string
+  tooltip?: MonacoMarkdownString
+  command?: MonacoCodeActionCommand
+  location?: MonacoInlayHintLocation<Resource>
+}
+
+export interface MonacoInlayHintLocation<Resource = string> {
+  uri: Resource
+  range: MonacoCompletionRange
+}
+
+export interface MonacoInlayHint<Kind = unknown, Resource = string> {
+  label: MonacoInlayHintLabel<Resource>
+  position: MonacoPosition
+  kind?: Kind
+  tooltip?: MonacoMarkdownString
+  textEdits?: MonacoTextEdit[]
+  paddingLeft?: boolean
+  paddingRight?: boolean
+}
+
+export interface MonacoInlayHintList<Kind = unknown, Resource = string> {
+  hints: MonacoInlayHint<Kind, Resource>[]
+  dispose(): void
+}
+
 export interface MonacoDocumentSymbol {
   name: string
   detail: string
@@ -413,6 +454,32 @@ export function createMonacoFoldingRanges<Kind>({
     const monacoRange = createMonacoFoldingRange({ range, foldingRangeKinds })
     return monacoRange ? [monacoRange] : []
   })
+}
+
+export function createMonacoInlayHints<Kind, Resource = string>({
+  response,
+  inlayHintKinds,
+  createResource
+}: {
+  response: unknown
+  inlayHintKinds: MonacoInlayHintKinds<Kind>
+  createResource: (uri: string) => Resource
+}): MonacoInlayHintList<Kind, Resource> {
+  const hints = Array.isArray(response)
+    ? response.flatMap((hint) => {
+        const monacoHint = createMonacoInlayHint({
+          hint,
+          inlayHintKinds,
+          createResource
+        })
+        return monacoHint ? [monacoHint] : []
+      })
+    : []
+
+  return {
+    hints,
+    dispose() {}
+  }
 }
 
 export function createMonacoDocumentSymbols({
@@ -860,6 +927,140 @@ function createMonacoFoldingRangeKind<Kind>(
   }
 }
 
+function createMonacoInlayHint<Kind, Resource>({
+  hint,
+  inlayHintKinds,
+  createResource
+}: {
+  hint: unknown
+  inlayHintKinds: MonacoInlayHintKinds<Kind>
+  createResource: (uri: string) => Resource
+}): MonacoInlayHint<Kind, Resource> | null {
+  if (!isRecord(hint)) {
+    return null
+  }
+
+  const position = createMonacoPositionFromLspPosition(hint.position)
+  const label = createMonacoInlayHintLabel({
+    label: hint.label,
+    createResource
+  })
+  if (!position || !label) {
+    return null
+  }
+
+  const monacoHint: MonacoInlayHint<Kind, Resource> = {
+    position,
+    label
+  }
+  const kind = createMonacoInlayHintKind(hint.kind, inlayHintKinds)
+  if (kind !== null) {
+    monacoHint.kind = kind
+  }
+
+  const tooltip = createMarkdownString(hint.tooltip)
+  if (tooltip) {
+    monacoHint.tooltip = tooltip
+  }
+
+  const textEdits = createMonacoTextEdits({ response: hint.textEdits })
+  if (textEdits.length > 0) {
+    monacoHint.textEdits = textEdits
+  }
+
+  if (typeof hint.paddingLeft === 'boolean') {
+    monacoHint.paddingLeft = hint.paddingLeft
+  }
+
+  if (typeof hint.paddingRight === 'boolean') {
+    monacoHint.paddingRight = hint.paddingRight
+  }
+
+  return monacoHint
+}
+
+function createMonacoInlayHintLabel<Resource>({
+  label,
+  createResource
+}: {
+  label: unknown
+  createResource: (uri: string) => Resource
+}): MonacoInlayHintLabel<Resource> | null {
+  if (typeof label === 'string') {
+    return label
+  }
+
+  if (!Array.isArray(label)) {
+    return null
+  }
+
+  const parts = label.flatMap((part) => {
+    const monacoPart = createMonacoInlayHintLabelPart({ part, createResource })
+    return monacoPart ? [monacoPart] : []
+  })
+  return parts.length > 0 ? parts : null
+}
+
+function createMonacoInlayHintLabelPart<Resource>({
+  part,
+  createResource
+}: {
+  part: unknown
+  createResource: (uri: string) => Resource
+}): MonacoInlayHintLabelPart<Resource> | null {
+  if (!isRecord(part) || typeof part.value !== 'string') {
+    return null
+  }
+
+  const tooltip = createMarkdownString(part.tooltip)
+  const command = createMonacoCommand(part.command)
+  const location = createMonacoInlayHintLocation({
+    location: part.location,
+    createResource
+  })
+
+  return {
+    label: part.value,
+    ...(tooltip ? { tooltip } : {}),
+    ...(command ? { command } : {}),
+    ...(location ? { location } : {})
+  }
+}
+
+function createMonacoInlayHintLocation<Resource>({
+  location,
+  createResource
+}: {
+  location: unknown
+  createResource: (uri: string) => Resource
+}): MonacoInlayHintLocation<Resource> | null {
+  if (!isRecord(location) || typeof location.uri !== 'string') {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(location.range)
+  return range
+    ? {
+        uri: createResource(location.uri),
+        range
+      }
+    : null
+}
+
+function createMonacoInlayHintKind<Kind>(
+  kind: unknown,
+  inlayHintKinds: MonacoInlayHintKinds<Kind>
+): Kind | null {
+  switch (kind) {
+    case 1:
+      return inlayHintKinds.type
+    case 2:
+      return inlayHintKinds.parameter
+    default:
+      return null
+  }
+}
+
 function createMonacoCodeAction<Resource>({
   action,
   createResource
@@ -1152,6 +1353,28 @@ function createMonacoRangeFromLspRange(range: unknown): MonacoCompletionRange | 
     startColumn: range.start.character + 1,
     endLineNumber: range.end.line + 1,
     endColumn: range.end.character + 1
+  }
+}
+
+function createMonacoPositionFromLspPosition(position: unknown): MonacoPosition | null {
+  if (!isRecord(position)) {
+    return null
+  }
+
+  if (
+    typeof position.line !== 'number' ||
+    !Number.isInteger(position.line) ||
+    position.line < 0 ||
+    typeof position.character !== 'number' ||
+    !Number.isInteger(position.character) ||
+    position.character < 0
+  ) {
+    return null
+  }
+
+  return {
+    lineNumber: position.line + 1,
+    column: position.character + 1
   }
 }
 

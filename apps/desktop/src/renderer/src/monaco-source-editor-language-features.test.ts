@@ -11,6 +11,7 @@ import {
   createMonacoDocumentSymbols,
   createMonacoFoldingRanges,
   createMonacoHover,
+  createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
@@ -45,7 +46,141 @@ const FOLDING_RANGE_KINDS = {
   region: 3
 }
 
+const INLAY_HINT_KINDS = {
+  type: 1,
+  parameter: 2
+}
+
 describe('Monaco source editor language features', () => {
+  test('maps LSP inlay hints to Monaco inlay hints without inventing labels', () => {
+    const hints = createMonacoInlayHints({
+      response: [
+        {
+          position: { line: 1, character: 3 },
+          label: 'x:',
+          kind: 2,
+          paddingRight: true
+        },
+        {
+          position: { line: 1, character: 6 },
+          label: 'value:',
+          kind: 1,
+          paddingLeft: true,
+          tooltip: {
+            kind: 'markdown',
+            value: 'Parameter hint'
+          },
+          textEdits: [
+            {
+              range: {
+                start: { line: 1, character: 6 },
+                end: { line: 1, character: 7 }
+              },
+              newText: '2'
+            }
+          ]
+        },
+        {
+          position: { line: 2, character: 0 },
+          label: [
+            {
+              value: 'open',
+              tooltip: 'Open definition',
+              command: {
+                command: 'tylina.open',
+                title: 'Open'
+              },
+              location: {
+                uri: 'file:///workspace/dep.typ',
+                range: {
+                  start: { line: 0, character: 0 },
+                  end: { line: 0, character: 5 }
+                }
+              }
+            }
+          ],
+          kind: 99
+        },
+        {
+          position: { line: 3, character: 0 }
+        }
+      ],
+      inlayHintKinds: INLAY_HINT_KINDS,
+      createResource: (uri) => uri
+    })
+
+    expect(hints.hints).toEqual([
+      {
+        position: {
+          lineNumber: 2,
+          column: 4
+        },
+        label: 'x:',
+        kind: 2,
+        paddingRight: true
+      },
+      {
+        position: {
+          lineNumber: 2,
+          column: 7
+        },
+        label: 'value:',
+        kind: 1,
+        paddingLeft: true,
+        tooltip: {
+          value: 'Parameter hint'
+        },
+        textEdits: [
+          {
+            range: {
+              startLineNumber: 2,
+              startColumn: 7,
+              endLineNumber: 2,
+              endColumn: 8
+            },
+            text: '2'
+          }
+        ]
+      },
+      {
+        position: {
+          lineNumber: 3,
+          column: 1
+        },
+        label: [
+          {
+            label: 'open',
+            tooltip: {
+              value: 'Open definition'
+            },
+            command: {
+              id: 'tylina.open',
+              title: 'Open'
+            },
+            location: {
+              uri: 'file:///workspace/dep.typ',
+              range: {
+                startLineNumber: 1,
+                startColumn: 1,
+                endLineNumber: 1,
+                endColumn: 6
+              }
+            }
+          }
+        ]
+      }
+    ])
+    expect(hints.dispose).toBeTypeOf('function')
+
+    expect(
+      createMonacoInlayHints({
+        response: null,
+        inlayHintKinds: INLAY_HINT_KINDS,
+        createResource: (uri) => uri
+      }).hints
+    ).toEqual([])
+  })
+
   test('maps LSP document colors to Monaco color information without inventing ranges', () => {
     expect(
       createMonacoDocumentColors({

@@ -69,6 +69,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
         dynamicRegistration: false
       }
       hover: Record<string, never>
+      inlayHint: {
+        dynamicRegistration: false
+      }
       publishDiagnostics: Record<string, never>
       rangeFormatting: {
         dynamicRegistration: false
@@ -199,6 +202,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
           dynamicRegistration: false
         },
         hover: {},
+        inlayHint: {
+          dynamicRegistration: false
+        },
         publishDiagnostics: {},
         rangeFormatting: {
           dynamicRegistration: false

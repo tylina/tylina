@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/foldingRange/documentColor/colorPresentation/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/foldingRange/documentColor/colorPresentation/inlayHint/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -33,7 +33,9 @@ smoke('real Tinymist LSP smoke', () => {
         '@main-label\n' +
         '#alpha\n' +
         '#read("dep.typ")\n' +
-        '#rect(fill: rgb("#336699"))\n'
+        '#rect(fill: rgb("#336699"))\n' +
+        '#let f(x, y) = x + y\n' +
+        '#f(1, 2)\n'
       const depSource =
         '#let alpha=1\n#rect(width: 1pt)\n#alpha\n#for i in range(0) {\n  break\n}\n'
       writeFileSync(mainFilePath, mainSource)
@@ -159,6 +161,18 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/colorPresentation'
         )
         expect(extractColorPresentationLabels(colorPresentations).join('\n')).toContain('rgb')
+
+        const inlayHints = await requestWithTimeout(
+          transport.request('textDocument/inlayHint', {
+            textDocument: { uri: mainUri },
+            range: {
+              start: { line: 0, character: 0 },
+              end: { line: 9, character: 0 }
+            }
+          }),
+          'textDocument/inlayHint'
+        )
+        expect(extractInlayHintLabels(inlayHints)).toEqual(expect.arrayContaining(['x:', 'y:']))
 
         const definition = await requestWithTimeout(
           transport.request('textDocument/definition', {
@@ -798,6 +812,36 @@ function extractColorPresentationLabels(response: unknown): string[] {
 
     const label = (presentation as { label?: unknown }).label
     return typeof label === 'string' ? [label] : []
+  })
+}
+
+function extractInlayHintLabels(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((hint) => {
+    if (typeof hint !== 'object' || hint === null) {
+      return []
+    }
+
+    const label = (hint as { label?: unknown }).label
+    if (typeof label === 'string') {
+      return [label]
+    }
+
+    if (!Array.isArray(label)) {
+      return []
+    }
+
+    return label.flatMap((part) => {
+      if (typeof part !== 'object' || part === null) {
+        return []
+      }
+
+      const value = (part as { value?: unknown }).value
+      return typeof value === 'string' ? [value] : []
+    })
   })
 }
 
