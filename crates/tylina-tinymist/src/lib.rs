@@ -779,6 +779,10 @@ fn document_text_entry_offset_for_node(
     node: &LinkedNode,
     direction: DocumentTargetDirection,
 ) -> Option<usize> {
+    if !should_enter_document_structure_text(node.kind()) {
+        return None;
+    }
+
     match direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
             last_text_leaf_in_node(node).map(|leaf| leaf.range().end)
@@ -812,6 +816,10 @@ fn last_text_leaf_in_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
     }
 
     last
+}
+
+fn should_enter_document_structure_text(kind: SyntaxKind) -> bool {
+    !matches!(kind, SyntaxKind::Equation | SyntaxKind::MathCall)
 }
 
 fn is_document_text_leaf(node: &LinkedNode) -> bool {

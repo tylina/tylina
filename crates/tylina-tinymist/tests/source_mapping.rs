@@ -981,6 +981,63 @@ fn resolves_labeled_visible_structures_as_one_document_target() {
 }
 
 #[test]
+fn resolves_math_offsets_as_structure_targets_not_text_carets() {
+    let source = "$ x + y $\nAfter.\n";
+    let math_start = source.find("$ x + y $").expect("fixture has math");
+    let math_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after math");
+    let offsets = [
+        math_start + "$".len(),
+        source.find("x").expect("fixture has math text"),
+        source.find("y").expect("fixture has math text"),
+    ];
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for offset in offsets {
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, offset)
+            .expect("document target query should run")
+            .expect("math target should resolve");
+
+        assert_eq!(target.kind.as_str(), "visibleStructure");
+        assert_eq!(target.range.start.offset, math_start);
+        assert_eq!(target.range.end.offset, math_end);
+    }
+}
+
+#[test]
+fn does_not_enter_math_text_from_selected_structure_context() {
+    let source = "$ x + y $\nAfter.\n";
+    let math_start = source.find("$ x + y $").expect("fixture has math");
+    let math_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after math");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            math_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: math_start,
+                selected_end_offset: math_end,
+                direction: DocumentTargetDirection::Right,
+            }),
+        )
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "math selection should leave to its boundary instead of entering MathText: {target:?}"
+    );
+}
+
+#[test]
 fn resolves_attached_content_blocks_as_part_of_the_outer_structure_target() {
     let cases = [
         ("#box[Text]\nAfter.\n", "#box", "#box[Text]", "Text"),

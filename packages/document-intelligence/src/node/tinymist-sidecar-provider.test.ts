@@ -319,6 +319,41 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('does not enter math text through selected structure context', async () => {
+    const source = '$ x + y $\nAfter math.\n'
+    const mathStart = source.indexOf('$ x + y $')
+    const mathEnd = source.indexOf('\nAfter math.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const forwardEntry = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: mathEnd,
+        context: {
+          selectedStartOffset: mathStart,
+          selectedEndOffset: mathEnd,
+          direction: 'right'
+        }
+      })
+
+      expect(forwardEntry).toBeNull()
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps imported file offsets through the real sidecar client', async () => {
     const depFilePath = '/workspace/dep.typ'
     const depSource = '#let dep_text = [Imported 中文 English]\n'
