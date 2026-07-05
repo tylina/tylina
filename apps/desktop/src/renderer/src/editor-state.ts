@@ -117,6 +117,7 @@ export interface EditorState {
   selectionLadderStack: SourceRange[]
   documentStructureSelectionReturnTarget: DocumentStructureSelectionReturnTarget | null
   documentInvisibleSourceTarget: DocumentInvisibleSourceTarget | null
+  documentProviderCoarseTarget: DocumentProviderCoarseTarget | null
   documentSelectionAnchorOffset: number | null
   documentSelectionFocusOffset: number | null
   selectedRenderedPositions: RenderedPosition[]
@@ -180,6 +181,12 @@ export interface DocumentInvisibleSourceTarget {
   range: SourceRange
   returnRange: SourceRange
   anchorBoxes: RenderedSelectionBox[]
+}
+
+export interface DocumentProviderCoarseTarget {
+  enteredByDirection: DocumentArrowDirection
+  range: SourceRange
+  returnRange: SourceRange
 }
 
 function cloneSourceRange(range: SourceRange): SourceRange {
@@ -302,6 +309,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -333,6 +341,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -447,6 +456,7 @@ export function openEditorSourceFile(state: EditorState, filePath: string): Edit
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -494,6 +504,12 @@ export type DocumentTargetMoveIntent =
     }
   | {
       kind: 'visible-structure'
+      range: SourceRange
+      returnRange: SourceRange
+      fromDirection: DocumentArrowDirection
+    }
+  | {
+      kind: 'provider-coarse'
       range: SourceRange
       returnRange: SourceRange
       fromDirection: DocumentArrowDirection
@@ -598,6 +614,15 @@ export function createDocumentTargetMoveIntent({
   if (target.kind === 'invisibleSource') {
     return {
       kind: 'invisible-source',
+      range: target.range,
+      returnRange: candidateRange,
+      fromDirection: direction
+    }
+  }
+
+  if (target.kind === 'providerCoarse') {
+    return {
+      kind: 'provider-coarse',
       range: target.range,
       returnRange: candidateRange,
       fromDirection: direction
@@ -775,6 +800,12 @@ export function applyDocumentTargetMoveIntent(
         range: intent.range,
         returnRange: intent.returnRange
       })
+    case 'provider-coarse':
+      return applyDocumentProviderCoarseRange(state, intent.range, {
+        enteredByDirection: intent.fromDirection,
+        range: intent.range,
+        returnRange: intent.returnRange
+      })
   }
 }
 
@@ -783,6 +814,7 @@ function hasActiveDocumentFeedback(state: EditorState): boolean {
     state.selectedRenderedPositions.length > 0 ||
     state.selectedRenderedSelectionBoxes.length > 0 ||
     state.documentInvisibleSourceTarget !== null ||
+    state.documentProviderCoarseTarget !== null ||
     isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
   )
 }
@@ -873,6 +905,7 @@ export function applyDocumentStructureSelectionRange(
       originRange: cloneSourceRange(returnTarget.originRange)
     },
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -904,6 +937,39 @@ function applyDocumentInvisibleSourceRange(
       range: cloneSourceRange(target.range),
       returnRange: cloneSourceRange(target.returnRange),
       anchorBoxes: createDocumentInvisibleSourceAnchorBoxes(state)
+    },
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+function applyDocumentProviderCoarseRange(
+  state: EditorState,
+  selectedSourceRange: SourceRange,
+  target: DocumentProviderCoarseTarget
+): EditorState {
+  return {
+    ...state,
+    activeSourceFilePath:
+      selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
+        ? selectedSourceRange.filePath
+        : state.activeSourceFilePath,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
+    compileError: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: {
+      enteredByDirection: target.enteredByDirection,
+      range: cloneSourceRange(target.range),
+      returnRange: cloneSourceRange(target.returnRange)
     },
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
@@ -1131,6 +1197,7 @@ export function applyDocumentCompositionPreview(
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -1400,6 +1467,7 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
     selectedSourceRange: patch.selectedSourceRange,
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     selectionLadderStack: [],
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
@@ -2114,6 +2182,7 @@ export function applySelectedSourceRange(
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -2193,6 +2262,7 @@ export function applyDocumentDragSelection(
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset,
     documentSelectionFocusOffset,
     selectedRenderedPositions: [],
@@ -2327,6 +2397,7 @@ export function applySelectedRenderedPositions(
   return {
     ...state,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position })),
     selectedRenderedSelectionBoxes: []
   }
@@ -2509,6 +2580,7 @@ function markDocumentAnchorPreviewCompileFailed(
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -2722,6 +2794,7 @@ function applyDocumentTargetCaretRange(
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -2744,6 +2817,7 @@ function applyDocumentTextCaretRange(
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
     documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -2796,6 +2870,8 @@ function applyDocumentPlaceholderAnchorRange(
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],

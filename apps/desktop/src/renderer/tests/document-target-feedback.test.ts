@@ -7,6 +7,7 @@ import {
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   applyRenderedSvgPages,
   createDocumentDeletionTargetContext,
@@ -646,6 +647,50 @@ After figure.
     expect(invisibleState?.pendingSourcePatch).toBeNull()
     expect(invisibleState?.selectedRenderedPositions).toEqual([])
     expect(invisibleState?.selectedRenderedSelectionBoxes).toEqual([])
+  })
+
+  test('keeps provider coarse targets separate from visible structure selections', () => {
+    const source = '#unknown-package-rendered-output[Coarse text]\nAfter.\n'
+    const rendered = renderSource(source)
+    const coarseStart = source.indexOf('#unknown')
+    const coarseEnd = source.indexOf('\nAfter.')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('After'))),
+      [{ pageIndex: 0, x: 90, y: 120, height: 16, kind: 'text' }]
+    )
+
+    const coarseState = applyDocumentTargetMoveIntent(
+      selected,
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, coarseStart),
+        direction: 'up',
+        target: { kind: 'providerCoarse', range: sourceRange(rendered, coarseStart, coarseEnd) }
+      })
+    )
+
+    expect(coarseState?.selectedSourceRange).toEqual(
+      sourceRange(rendered, coarseStart, coarseEnd)
+    )
+    expect(coarseState?.documentStructureSelectionReturnTarget).toBeNull()
+    expect(coarseState?.documentProviderCoarseTarget).toEqual({
+      enteredByDirection: 'up',
+      range: sourceRange(rendered, coarseStart, coarseEnd),
+      returnRange: sourceRange(rendered, coarseStart)
+    })
+    expect(coarseState?.pendingSourcePatch).toBeNull()
+
+    const boxedCoarseState =
+      coarseState &&
+      applySelectedRenderedSelectionBoxes(coarseState, [
+        { pageIndex: 0, x: 80, y: 96, width: 120, height: 20 }
+      ])
+
+    expect(boxedCoarseState?.documentProviderCoarseTarget).toEqual(
+      coarseState?.documentProviderCoarseTarget
+    )
+    expect(boxedCoarseState?.selectedRenderedSelectionBoxes).toEqual([
+      { pageIndex: 0, x: 80, y: 96, width: 120, height: 20 }
+    ])
   })
 
   test('selects provider-backed visible structure before Backspace deletes source characters', () => {
