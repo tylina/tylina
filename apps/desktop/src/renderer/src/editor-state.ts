@@ -542,13 +542,16 @@ export function createDocumentTargetMoveContext(
     return undefined
   }
 
-  if (isDocumentSelectionOriginStrictlyInsideSelection(returnTarget.originRange, selection)) {
-    return undefined
-  }
+  const originRange =
+    returnTarget.originRange.filePath === state.workspace.mainFilePath
+      ? returnTarget.originRange
+      : null
 
   return {
     selectedStartOffset: selection.start,
     selectedEndOffset: selection.end,
+    originStartOffset: originRange?.start.offset ?? null,
+    originEndOffset: originRange?.end.offset ?? null,
     direction
   }
 }
@@ -714,17 +717,6 @@ function applyDocumentSelectionOriginRange(
     ...applySelectedSourceRange(state, origin.originRange),
     documentStructureSelectionReturnTarget: null
   }
-}
-
-function isDocumentSelectionOriginStrictlyInsideSelection(
-  originRange: SourceRange,
-  selection: SourceSelection
-): boolean {
-  return (
-    originRange.start.path === originRange.end.path &&
-    selection.start < originRange.start.offset &&
-    originRange.end.offset < selection.end
-  )
 }
 
 export function applyDocumentCaretMove(

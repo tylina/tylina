@@ -197,6 +197,8 @@ pub enum DocumentTargetDirection {
 pub struct DocumentTargetContext {
     pub selected_start_offset: usize,
     pub selected_end_offset: usize,
+    pub origin_start_offset: Option<usize>,
+    pub origin_end_offset: Option<usize>,
     pub direction: DocumentTargetDirection,
 }
 
@@ -744,7 +746,9 @@ fn document_structure_entry_target_for_context(
     let Some(target_node) = document_target_node_for_source_range(root, &selected_range) else {
         return Ok(None);
     };
-    let Some(entry_offset) = document_text_entry_offset_for_node(&target_node, context.direction)
+    let origin_range = document_target_context_origin_range(source.text(), context);
+    let Some(entry_offset) =
+        document_text_entry_offset_for_node(&target_node, context.direction, origin_range)
     else {
         return Ok(None);
     };
@@ -778,44 +782,61 @@ fn document_target_node_for_source_range<'a>(
 fn document_text_entry_offset_for_node(
     node: &LinkedNode,
     direction: DocumentTargetDirection,
+    origin_range: Option<Range<usize>>,
 ) -> Option<usize> {
     if !should_enter_document_structure_text(node.kind()) {
         return None;
     }
 
+    let text_leaves = document_text_leaf_ranges_in_node(node);
+    if let Some(origin_range) = origin_range {
+        return match direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => text_leaves
+                .iter()
+                .rev()
+                .find(|leaf_range| leaf_range.end <= origin_range.start)
+                .map(|leaf_range| leaf_range.end),
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => text_leaves
+                .iter()
+                .find(|leaf_range| leaf_range.start >= origin_range.end)
+                .map(|leaf_range| leaf_range.start),
+        };
+    }
+
     match direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-            last_text_leaf_in_node(node).map(|leaf| leaf.range().end)
+            text_leaves.last().map(|leaf_range| leaf_range.end)
         }
         DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-            first_text_leaf_in_node(node).map(|leaf| leaf.range().start)
+            text_leaves.first().map(|leaf_range| leaf_range.start)
         }
     }
 }
 
-fn first_text_leaf_in_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+fn document_target_context_origin_range(
+    source: &str,
+    context: DocumentTargetContext,
+) -> Option<Range<usize>> {
+    let start = nearest_char_boundary(source, context.origin_start_offset?);
+    let end = nearest_char_boundary(source, context.origin_end_offset?);
+    Some(start.min(end)..start.max(end))
+}
+
+fn document_text_leaf_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    collect_document_text_leaf_ranges(node, &mut ranges);
+    ranges
+}
+
+fn collect_document_text_leaf_ranges(node: &LinkedNode, ranges: &mut Vec<Range<usize>>) {
     if is_document_text_leaf(node) {
-        return Some(node.clone());
+        ranges.push(node.range());
+        return;
     }
 
     for child in node.children() {
-        if let Some(found) = first_text_leaf_in_node(&child) {
-            return Some(found);
-        }
+        collect_document_text_leaf_ranges(&child, ranges);
     }
-
-    None
-}
-
-fn last_text_leaf_in_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
-    let mut last = is_document_text_leaf(node).then(|| node.clone());
-    for child in node.children() {
-        if let Some(found) = last_text_leaf_in_node(&child) {
-            last = Some(found);
-        }
-    }
-
-    last
 }
 
 fn should_enter_document_structure_text(kind: SyntaxKind) -> bool {

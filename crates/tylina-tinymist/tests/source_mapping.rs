@@ -1026,6 +1026,8 @@ fn does_not_enter_math_text_from_selected_structure_context() {
             Some(DocumentTargetContext {
                 selected_start_offset: math_start,
                 selected_end_offset: math_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
                 direction: DocumentTargetDirection::Right,
             }),
         )
@@ -1190,6 +1192,8 @@ fn resolves_selected_structure_text_entry_from_typst_semantics() {
                     Some(DocumentTargetContext {
                         selected_start_offset: structure_start,
                         selected_end_offset: structure_end,
+                        origin_start_offset: None,
+                        origin_end_offset: None,
                         direction,
                     }),
                 )
@@ -1209,6 +1213,8 @@ fn resolves_selected_structure_text_entry_from_typst_semantics() {
                     Some(DocumentTargetContext {
                         selected_start_offset: structure_start,
                         selected_end_offset: structure_end,
+                        origin_start_offset: None,
+                        origin_end_offset: None,
                         direction,
                     }),
                 )
@@ -1220,6 +1226,104 @@ fn resolves_selected_structure_text_entry_from_typst_semantics() {
             assert_eq!(backward_entry.range.end.offset, last_text_end);
         }
     }
+}
+
+#[test]
+fn resolves_selected_structure_next_text_entry_from_origin() {
+    let source = "#figure(
+  table(
+    columns: 3,
+    [项目], [English], [数值],
+    [A], [sample], [1],
+    [B], [中文], [2],
+  ),
+  caption: [中英文 table caption],
+) <tbl:demo>
+After.
+";
+    let structure_start = source.find("#figure(").expect("fixture has figure call");
+    let structure_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after structure");
+    let first_text_start = source.find("项目").expect("fixture has first table cell");
+    let first_text_end = first_text_start + "项目".len();
+    let second_text_start = source
+        .find("English")
+        .expect("fixture has second table cell");
+    let caption_start = source
+        .find("中英文 table caption")
+        .expect("fixture has caption");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let right_entry = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(first_text_end),
+                origin_end_offset: Some(first_text_end),
+                direction: DocumentTargetDirection::Right,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("next text entry should resolve");
+    let down_entry = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(first_text_end),
+                origin_end_offset: Some(first_text_end),
+                direction: DocumentTargetDirection::Down,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("next downward text entry should resolve");
+    let left_entry = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(second_text_start),
+                origin_end_offset: Some(second_text_start),
+                direction: DocumentTargetDirection::Left,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("previous text entry should resolve");
+    let right_after_caption = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(caption_start + "中英文 table caption".len()),
+                origin_end_offset: Some(caption_start + "中英文 table caption".len()),
+                direction: DocumentTargetDirection::Right,
+            }),
+        )
+        .expect("document target query should run");
+
+    assert_eq!(right_entry.kind.as_str(), "text");
+    assert_eq!(right_entry.range.start.offset, second_text_start);
+    assert_eq!(right_entry.range.end.offset, second_text_start);
+    assert_eq!(down_entry.range.start.offset, second_text_start);
+    assert_eq!(left_entry.kind.as_str(), "text");
+    assert_eq!(left_entry.range.start.offset, first_text_end);
+    assert_eq!(left_entry.range.end.offset, first_text_end);
+    assert!(
+        right_after_caption.is_none(),
+        "moving right from the final editable leaf should leave the structure"
+    );
 }
 
 #[test]

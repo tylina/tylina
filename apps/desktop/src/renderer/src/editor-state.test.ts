@@ -38,6 +38,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
@@ -1760,6 +1761,45 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'Alpha\n\u00A0#rect(width: 40pt, height: 20pt)\nBeta\n'
     )
+  })
+
+  test('passes structure origin to provider so repeated movement can enter the next text leaf', () => {
+    const source = `#figure(
+  table(
+    columns: 3,
+    [项目], [English], [数值],
+  ),
+  caption: [中英文 table caption],
+) <tbl:demo>
+After.
+`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>项目</text><text>English</text><text>数值</text><text>中英文 table caption</text><text>After.</text></svg>'
+      }
+    ])
+    const structureStart = source.indexOf('#figure(')
+    const structureEnd = source.indexOf('\nAfter.')
+    const firstCellEnd = source.indexOf('项目') + '项目'.length
+    const selected = applyDocumentStructureSelectionRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, structureStart, structureEnd),
+      {
+        enteredByDirection: 'right',
+        originKind: 'text-caret',
+        originRange: createSourceRangeForOffsets(rendered, firstCellEnd)
+      }
+    )
+
+    expect(createDocumentTargetMoveContext(selected, 'right')).toEqual({
+      selectedStartOffset: structureStart,
+      selectedEndOffset: structureEnd,
+      originStartOffset: firstCellEnd,
+      originEndOffset: firstCellEnd,
+      direction: 'right'
+    })
   })
 
   test('uses placeholder as the provider-null else branch for trailing whitespace targets', () => {

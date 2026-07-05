@@ -473,6 +473,16 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
                 source,
                 query.context.selectedEndOffset
               ),
+              originStartOffset:
+                query.context.originStartOffset === undefined ||
+                query.context.originStartOffset === null
+                  ? undefined
+                  : utf16OffsetToUtf8Offset(source, query.context.originStartOffset),
+              originEndOffset:
+                query.context.originEndOffset === undefined ||
+                query.context.originEndOffset === null
+                  ? undefined
+                  : utf16OffsetToUtf8Offset(source, query.context.originEndOffset),
               direction: query.context.direction
             }
           : undefined

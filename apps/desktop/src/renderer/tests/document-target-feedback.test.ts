@@ -314,6 +314,10 @@ describe('document target feedback', () => {
       expect(createDocumentTargetMoveContext(selectedStructure, direction)).toEqual({
         selectedStartOffset: structureStart,
         selectedEndOffset: structureEnd,
+        originStartOffset:
+          direction === 'left' || direction === 'up' ? structureEnd : structureStart,
+        originEndOffset:
+          direction === 'left' || direction === 'up' ? structureEnd : structureStart,
         direction
       })
     }
@@ -337,14 +341,26 @@ describe('document target feedback', () => {
       }
     )
 
-    expect(createDocumentTargetMoveContext(selectedFromInnerCaptionStart, 'left')).toBeUndefined()
+    expect(createDocumentTargetMoveContext(selectedFromInnerCaptionStart, 'left')).toEqual({
+      selectedStartOffset: structureStart,
+      selectedEndOffset: structureEnd,
+      originStartOffset: captionStart,
+      originEndOffset: captionStart,
+      direction: 'left'
+    })
     expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionStart, 'left')).toEqual(
       sourceRange(rendered, structureStart)
     )
     expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionStart, 'right')).toEqual(
       sourceRange(rendered, captionStart)
     )
-    expect(createDocumentTargetMoveContext(selectedFromInnerCaptionEnd, 'right')).toBeUndefined()
+    expect(createDocumentTargetMoveContext(selectedFromInnerCaptionEnd, 'right')).toEqual({
+      selectedStartOffset: structureStart,
+      selectedEndOffset: structureEnd,
+      originStartOffset: captionEnd,
+      originEndOffset: captionEnd,
+      direction: 'right'
+    })
     expect(createDocumentCaretMoveTargetRange(selectedFromInnerCaptionEnd, 'right')).toEqual(
       sourceRange(rendered, structureEnd)
     )

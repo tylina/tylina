@@ -354,6 +354,57 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('enters the next text leaf from a selected structure origin through UTF-16 offsets', async () => {
+    const source = `#figure(
+  table(
+    columns: 3,
+    [项目], [English], [数值],
+    [A], [sample], [1],
+    [B], [中文], [2],
+  ),
+  caption: [中英文 table caption],
+) <tbl:demo>
+After.
+`
+    const structureStart = source.indexOf('#figure(')
+    const structureEnd = source.indexOf('\nAfter.')
+    const firstCellEnd = source.indexOf('项目') + '项目'.length
+    const secondCellStart = source.indexOf('English')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const nextEntry = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: structureEnd,
+        context: {
+          selectedStartOffset: structureStart,
+          selectedEndOffset: structureEnd,
+          originStartOffset: firstCellEnd,
+          originEndOffset: firstCellEnd,
+          direction: 'right'
+        }
+      })
+
+      expect(nextEntry?.kind).toBe('text')
+      expect(nextEntry?.range.start.offset).toBe(secondCellStart)
+      expect(nextEntry?.range.end.offset).toBe(secondCellStart)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps imported file offsets through the real sidecar client', async () => {
     const depFilePath = '/workspace/dep.typ'
     const depSource = '#let dep_text = [Imported 中文 English]\n'

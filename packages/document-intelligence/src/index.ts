@@ -37,6 +37,8 @@ export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
 export interface DocumentTargetContext {
   selectedStartOffset: number
   selectedEndOffset: number
+  originStartOffset?: number | null
+  originEndOffset?: number | null
   direction: DocumentTargetDirection
 }
 
