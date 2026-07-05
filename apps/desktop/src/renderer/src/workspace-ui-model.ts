@@ -13,6 +13,10 @@ export interface WorkspaceSidebarWorkspace {
   label: string
   rootPath: string
   isActive: boolean
+  isVirtual: boolean
+  hasUnsavedChanges: boolean
+  sourceFileCount: number
+  resourceCount: number
   mainFilePath: string
   files: WorkspaceSidebarFile[]
   treeItems: WorkspaceSidebarTreeItem[]
@@ -110,21 +114,26 @@ function createWorkspaceSidebarWorkspace({
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
   const activePath = activeFilePath ?? workspace.mainFilePath
+  const kind: WorkspaceSidebarKind = normalizedRoot === '/untitled' ? 'untitled' : 'project'
+  const files = Object.keys(workspace.files).sort(compareWorkspacePaths)
+  const resources = Object.values(workspace.resources).sort((a, b) =>
+    compareWorkspacePaths(a.path, b.path)
+  )
 
   return {
     id: workspace.rootPath,
-    kind: normalizedRoot === '/untitled' ? 'untitled' : 'project',
-    label: normalizedRoot === '/untitled' ? 'Untitled' : basename(normalizedRoot),
+    kind,
+    label: kind === 'untitled' ? 'Untitled' : basename(normalizedRoot),
     rootPath: workspace.rootPath,
     isActive,
+    isVirtual: kind === 'untitled',
+    hasUnsavedChanges: kind === 'untitled' || workspace.sourceRevision > 0,
+    sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
+    resourceCount: resources.length,
     mainFilePath: workspace.mainFilePath,
-    files: Object.keys(workspace.files)
-      .sort(compareWorkspacePaths)
-      .map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
+    files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
     treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
-    resources: Object.values(workspace.resources)
-      .sort((a, b) => compareWorkspacePaths(a.path, b.path))
-      .map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
+    resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
   }
 }
 

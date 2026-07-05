@@ -53,6 +53,10 @@ describe('workspace UI model', () => {
           label: 'Untitled',
           rootPath: '/untitled',
           isActive: false,
+          isVirtual: true,
+          hasUnsavedChanges: true,
+          sourceFileCount: 2,
+          resourceCount: 1,
           mainFilePath: '/untitled/main.typ',
           files: [
             {
@@ -111,6 +115,10 @@ describe('workspace UI model', () => {
           label: 'paper',
           rootPath: '/Users/orangex4/workspace/paper',
           isActive: true,
+          isVirtual: false,
+          hasUnsavedChanges: false,
+          sourceFileCount: 2,
+          resourceCount: 1,
           mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
           files: [
             {
@@ -309,5 +317,41 @@ describe('workspace UI model', () => {
         isMain: false
       })
     ])
+  })
+
+  test('marks changed project workspaces as unsaved without treating them as virtual', () => {
+    const workspace = {
+      ...createWorkspaceState({
+        rootPath: '/Users/orangex4/workspace/paper',
+        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        files: {
+          '/Users/orangex4/workspace/paper/main.typ': '= Main\n',
+          '/Users/orangex4/workspace/paper/notes.typ': '= Notes\n',
+          '/Users/orangex4/workspace/paper/readme.md': '# Notes\n'
+        },
+        resources: {
+          '/Users/orangex4/workspace/paper/data.csv': {
+            path: '/Users/orangex4/workspace/paper/data.csv',
+            kind: 'data',
+            contentsBase64: 'YSxiCg=='
+          }
+        }
+      }),
+      sourceRevision: 4
+    }
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace]
+    })
+
+    expect(model.workspaces[0]).toEqual(
+      expect.objectContaining({
+        kind: 'project',
+        isVirtual: false,
+        hasUnsavedChanges: true,
+        sourceFileCount: 2,
+        resourceCount: 1
+      })
+    )
   })
 })

@@ -37,11 +37,32 @@ export function WorkspaceSidebar({
               className="workspaceGroup"
               data-workspace-kind={workspace.kind}
               data-active={workspace.isActive ? 'true' : 'false'}
+              data-unsaved={workspace.hasUnsavedChanges ? 'true' : 'false'}
               key={workspace.id}
             >
               <div className="workspaceGroupHeader">
-                <span className="workspaceGroupLabel">{workspace.label}</span>
+                <span className="workspaceGroupTitle">
+                  <span className="workspaceGroupLabel">{workspace.label}</span>
+                  {workspace.hasUnsavedChanges ? (
+                    <span className="workspaceUnsavedDot" aria-label="Unsaved changes" />
+                  ) : null}
+                </span>
                 <span className="workspaceGroupKind">{workspace.kind}</span>
+              </div>
+              <div
+                className="workspaceGroupMeta"
+                aria-label={createWorkspaceGroupMetaLabel({
+                  sourceFileCount: workspace.sourceFileCount,
+                  resourceCount: workspace.resourceCount
+                })}
+              >
+                <span>{workspace.sourceFileCount} typ</span>
+                <span className="workspaceGroupMetaDivider" aria-hidden="true">
+                  /
+                </span>
+                <span>
+                  {workspace.resourceCount} resource{workspace.resourceCount === 1 ? '' : 's'}
+                </span>
               </div>
               <div className="workspaceFileTree">
                 {workspace.treeItems.map((item) =>
@@ -106,4 +127,16 @@ export function WorkspaceSidebar({
       )}
     </aside>
   )
+}
+
+function createWorkspaceGroupMetaLabel({
+  sourceFileCount,
+  resourceCount
+}: {
+  sourceFileCount: number
+  resourceCount: number
+}): string {
+  return `${sourceFileCount} ${sourceFileCount === 1 ? 'Typst file' : 'Typst files'}, ${resourceCount} ${
+    resourceCount === 1 ? 'workspace resource' : 'workspace resources'
+  }`
 }

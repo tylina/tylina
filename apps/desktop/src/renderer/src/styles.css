@@ -121,7 +121,14 @@ textarea {
   gap: 8px;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 6px 8px;
+  padding: 6px 6px 3px;
+}
+
+.workspaceGroupTitle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
 }
 
 .workspaceGroupLabel {
@@ -137,6 +144,27 @@ textarea {
   color: #6b7280;
   font-size: 10px;
   text-transform: uppercase;
+}
+
+.workspaceUnsavedDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #2563eb;
+}
+
+.workspaceGroupMeta {
+  display: flex;
+  gap: 8px;
+  padding: 0 6px 8px;
+  color: #737b8a;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.workspaceGroupMetaDivider {
+  color: #a5adba;
 }
 
 .workspaceFileTree,
