@@ -83,6 +83,7 @@ import {
   type Mode,
   type SourceSelection
 } from './editor-state'
+import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
 import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
@@ -472,31 +473,12 @@ export function App(): JSX.Element {
             kind: 'selection' as const,
             boxes: []
           })
-      : documentIntelligence
-          .renderedPositionsForSourceOffset({
-            workspace,
-            filePath: selectedRange.filePath,
-            offset: selectedRange.start.offset
-          })
-          .then(async (positions) => {
-            const textPositions = positions.filter((position) => position.kind === 'text')
-            if (textPositions.length > 0) {
-              return {
-                kind: 'positions' as const,
-                positions: textPositions
-              }
-            }
-
-            const target = await documentIntelligence.documentTargetForSourceOffset({
-              workspace,
-              filePath: selectedRange.filePath,
-              offset: selectedRange.start.offset
-            })
-            return {
-              kind: 'target' as const,
-              target
-            }
-          })
+      : resolveDocumentCollapsedSourceFeedback({
+          documentIntelligence,
+          workspace,
+          filePath: selectedRange.filePath,
+          offset: selectedRange.start.offset
+        })
 
     void renderedMappingPromise
       .then((result) => {

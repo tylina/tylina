@@ -746,7 +746,7 @@ describe('Typst preview layout CSS', () => {
     expect(arrowBlock).not.toContain('applyDocumentCaretMove(currentState, direction)')
   })
 
-  test('resolves missing text caret positions through DocumentTarget before anchor fallback', () => {
+  test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const mappingStart = appSource.indexOf(
       'const renderedMappingPromise = shouldResolveSelection'
@@ -760,11 +760,9 @@ describe('Typst preview layout CSS', () => {
     )
 
     expect(mappingStart).toBeGreaterThan(0)
-    expect(mappingSource).toContain('renderedPositionsForSourceOffset')
-    expect(mappingSource).toContain('documentTargetForSourceOffset')
+    expect(appSource).toContain('resolveDocumentCollapsedSourceFeedback')
+    expect(mappingSource).toContain('resolveDocumentCollapsedSourceFeedback')
     expect(mappingSource).toContain('applyDocumentCaretMappingResult')
-    expect(mappingSource).toContain("kind: 'positions'")
-    expect(mappingSource).not.toContain("kind: 'caret'")
     expect(mappingSource).not.toContain('pickDocumentStructureFallbackRange')
     expect(mappingSource).not.toContain('selectionLadderForSourceRange')
     expect(mappingSource).not.toContain("kind: 'structure-selection'")
