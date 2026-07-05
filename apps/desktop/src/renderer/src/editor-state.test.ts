@@ -2028,6 +2028,25 @@ After.
     expect(applyDocumentCaretMove(selected, 'right').selectedRenderedSelectionBoxes).toEqual([])
   })
 
+  test('keeps document feedback when caret movement hits the top document boundary', () => {
+    const source = 'Alpha\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const firstLineCaret = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, source.indexOf('l'))),
+      [{ pageIndex: 0, x: 80, y: 96, height: 16, kind: 'text' }]
+    )
+
+    const upAtFirstLine = applyDocumentCaretMove(firstLineCaret, 'up')
+
+    expect(upAtFirstLine).toBe(firstLineCaret)
+  })
+
   test('extends and shrinks a document text selection with Shift+Arrow by source offsets', () => {
     const source = 'Hello world.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

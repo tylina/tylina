@@ -753,6 +753,13 @@ export function applyDocumentCaretMove(
     return state
   }
 
+  if (
+    isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
+    hasActiveDocumentFeedback(state)
+  ) {
+    return state
+  }
+
   return applyDocumentTargetCaretRange(state, selectedSourceRange)
 }
 
