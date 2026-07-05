@@ -1148,6 +1148,28 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
   })
 
+  test('uses a compile-valid preview-only anchor for an empty term-list marker caret', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+    const termDraft = applyDocumentTextInput(selected, '/')
+    const compileWorkspace = createEditorCompileWorkspace(termDraft)
+
+    expect(termDraft.source).toBe('/ ')
+    expect(termDraft.source).not.toContain('\u00A0')
+    expect(termDraft.source).not.toContain(':')
+    expect(termDraft.workspace.files[termDraft.workspace.mainFilePath]?.contents).toBe('')
+    expect(termDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('/ \u00A0: ')
+    expect(compileWorkspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
+  })
+
   test('uses invisible spacing anchors for empty heading, list, and enum text slots', () => {
     const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
       {

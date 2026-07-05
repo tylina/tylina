@@ -31,7 +31,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - 真实中文 IME 的候选窗位置取决于当前 focused native input control。input bridge 不能长期固定在左上角或隐藏成 1px 控件；它必须跟随 provider-backed caret/page coordinate。composition preedit 是 transient document input state，但 Tylina 的可见文档反馈应来自 rollback-only compile workspace: preedit 进入 document composition preview draft 并触发真实 Typst 渲染，最终 commit 用 compositionend/input fallback 的中文替换原始 source range；preedit 不进入 canonical source、workspace source revision、undo history 或 Source/Split 用户源码。
 - 本地 `local/editor` 里的 ProseMirror、Slate、wangEditor、Tiptap 等富文本实现都把 composition 当作独立输入状态处理: keydown 普通命令在 composing 时暂停，`insertCompositionText`/`deleteCompositionText` 不当最终内容抢写，compositionend 或后续 input 才提交最终文本。Tylina 可以参考这个事件边界，但不能引入 contentEditable DOM 作为 canonical model；我们的中间态必须落到 Typst draft compile，而不是 DOM 文本。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，并已有 `$` / `#` / `@` 的第一版自动 trigger lens；但这还不是完整 lens 机制，最终单行/多行 UI、completion、rendered preview 双向同步和 `<label>` chip/lens 仍未完成。
-- collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。空标题、空列表、空行等无 glyph 编辑位仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置或把空白 range 伪装成 selection。
+- collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。空标题、空列表、空枚举和空术语 marker 已有第一版 preview-only NBSP anchor 切片；`/ ` 术语 marker 的 preview source 需要临时补成 `/ NBSP: ` 才能真实编译和映射，但 canonical source 不写入 anchor 或冒号。空行、连续空段落、空样式 run、term description slot、Backspace/Delete、IME 和完整方向键仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置或把空白 range 伪装成 selection。
 - Source/Split 左侧 Source editor 已进入 Monaco + Tinymist LSP bridge 路线，并已有第一版 `.typ` memory documents、Monaco providers、diagnostics markers/hover 和 workspace resources `tinymist/fsChange` 同步。后续 source lens 和 Invisible Parts strip 应复用同一套 source editor/LSP bridge；但完整 workspace 文件树、资源保存/重命名、字体、package cache、真实 language feature 质量和 lens 内 LSP 复用仍未完成。
 
 ## 最高优先级原则
@@ -280,7 +280,7 @@ Enter 的含义由当前 Document target 决定:
 - text caret target: 左右键按当前文本语义移动，Primary+Left/Right 按词或中英文/标点边界移动，Shift 版本扩选；上下键最终应按视觉行和 provider hit-test 移动，当前 source line/column 只能算过渡。Backspace/Delete 删除相邻可见文本或合并可编辑位。
 - text selection target: 方向键通常折叠到选区边界，Shift 方向键继续调整 anchor/focus；Backspace/Delete 删除当前 source-backed 文本 range，并在成功编译后显示新 caret。
 - structure selection target: 左右/上下键在结构对象、内部可编辑文本 target 和相邻外部 target 之间移动；Enter 打开 lens；Backspace/Delete 删除或退化当前结构对象，但必须先有明确 source-backed range、draft 和错误恢复，不允许只删一个看不见的 marker。caret 紧邻结构对象时，Backspace/Delete 的第一步应先进入 structure selection，而不是直接删除整个对象；已有 structure selection 后再次删除才作用于该完整 active range。再次移动时必须从 selection 自己的方向边界出发，而不是复用进入该 selection 之前的旧 caret/focus。
-- empty structure target: `= `、`- `、`+ `、空段落、空样式 run 等必须有 preview anchor 或等价 provider-backed 可见编辑位。Backspace/Delete 执行结构退化、合并或删除相邻可编辑位，不删除 anchor 本身，也不能让 caret 消失。
+- empty structure target: `= `、`- `、`+ `、`/ `、空段落、空样式 run 等必须有 preview anchor 或等价 provider-backed 可见编辑位。Backspace/Delete 执行结构退化、合并或删除相邻可编辑位，不删除 anchor 本身，也不能让 caret 消失。
 - fallback target: 如果 provider 只能给粗 range，优先显示 selection 并允许 Enter/lens 或 Source/Split fallback；不能画假 caret，也不能用 Backspace/Delete 猜测删除范围。
 
 ## Document-level 输入规则
@@ -404,6 +404,7 @@ Enter 不是简单“插入一个源码换行符”。它的用户意图是创�
 
 - 只在行首、空编辑位、或明确 selection 上触发 term-list 输入；普通文本中输入 `/` 是普通字符。
 - 第一阶段可以把 `/` 解释为 term-list preview anchor，caret 位于 term slot；用户输入 `:` 后进入 description slot。
+- 当前第一版实现只覆盖空 term marker: canonical source 是 `/ `，preview-only source 用 `/ NBSP: ` 保持真实 Typst 可编译并返回 term slot caret mapping；description slot、输入 `:` 后的转移和退化行为仍未完成。
 - 空 term 或缺少 `:` 的中间态不能污染 committed source；它应该像空标题/空列表一样保持可见编辑位。
 - Enter 在 description slot 中创建下一条 term-list item；在空 term item 开头按 Backspace 退化为普通段落编辑位。
 - 如果 provider 不能稳定区分 term slot 和 description slot，先 fallback 到 Source/Split 或小 lens，不要猜测替换可见文本。

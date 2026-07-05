@@ -2398,23 +2398,39 @@ function createDocumentAnchorPreviewSource(
   }
 
   const offset = selectedSourceRange.start.offset
-  if (!isEmptyDocumentStructureTextSlot(source, offset)) {
+  const anchorPreviewKind = emptyDocumentStructureAnchorPreviewKind(source, offset)
+  if (!anchorPreviewKind) {
     return null
   }
 
-  return source.slice(0, offset) + DOCUMENT_ANCHOR_PLACEHOLDER + source.slice(offset)
+  const anchorText =
+    anchorPreviewKind === 'term-list'
+      ? `${DOCUMENT_ANCHOR_PLACEHOLDER}: `
+      : DOCUMENT_ANCHOR_PLACEHOLDER
+  return source.slice(0, offset) + anchorText + source.slice(offset)
 }
 
-function isEmptyDocumentStructureTextSlot(source: string, offset: number): boolean {
+type EmptyDocumentStructureAnchorPreviewKind = 'plain-text-slot' | 'term-list'
+
+function emptyDocumentStructureAnchorPreviewKind(
+  source: string,
+  offset: number
+): EmptyDocumentStructureAnchorPreviewKind | null {
   const lineStart = lineStartOffset(source, offset)
   const lineEnd = lineEndOffset(source, offset)
   const lineBeforeCaret = source.slice(lineStart, offset)
   const lineAfterCaret = source.slice(offset, lineEnd)
   if (lineAfterCaret.trim().length > 0) {
-    return false
+    return null
+  }
+
+  if (/^[ \t]*\/[ \t]+$/u.test(lineBeforeCaret)) {
+    return 'term-list'
   }
 
   return /^(?:[ \t]*=+[ \t]+|[ \t]*[-+][ \t]+)$/u.test(lineBeforeCaret)
+    ? 'plain-text-slot'
+    : null
 }
 
 function applyEditorSourcePatch(
@@ -3230,7 +3246,7 @@ function createHeadingLevelUpgradeInputIntent({
 }
 
 function isDocumentStructureMarkerInput(text: string): boolean {
-  return text === '=' || text === '-' || text === '+'
+  return text === '=' || text === '-' || text === '+' || text === '/'
 }
 
 function isDocumentLinePrefixEditableAsStructure(
