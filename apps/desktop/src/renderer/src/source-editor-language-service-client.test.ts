@@ -706,7 +706,10 @@ describe('source editor language service client', () => {
 
     const completion = await client.requestCompletion({
       document,
-      offset: 'A中😀'.length
+      offset: 'A中😀'.length,
+      context: {
+        triggerKind: 1
+      }
     })
     const hover = await client.requestHover({
       document,
@@ -894,7 +897,10 @@ describe('source editor language service client', () => {
         method: 'textDocument/completion',
         params: {
           textDocument: { uri: 'untitled:///main.typ' },
-          position: { line: 0, character: 4 }
+          position: { line: 0, character: 4 },
+          context: {
+            triggerKind: 1
+          }
         }
       },
       {

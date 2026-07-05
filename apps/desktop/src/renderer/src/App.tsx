@@ -201,9 +201,10 @@ export function App(): JSX.Element {
   >([])
   const [sourceEditorLanguageServiceSession, setSourceEditorLanguageServiceSession] =
     useState<SourceEditorLanguageServiceSession | null>(null)
-  const [syncedSourceEditorDocumentUri, setSyncedSourceEditorDocumentUri] = useState<
-    string | null
-  >(null)
+  const [syncedSourceEditorDocument, setSyncedSourceEditorDocument] = useState<{
+    uri: string
+    version: number
+  } | null>(null)
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
@@ -211,7 +212,9 @@ export function App(): JSX.Element {
   const documentCompositionJustEndedRef = useRef(false)
   const sourceEditorLanguageServiceSessionRef =
     useRef<SourceEditorLanguageServiceSession | null>(null)
-  const syncedSourceEditorDocumentRef = useRef<{ uri: string } | null>(null)
+  const syncedSourceEditorDocumentRef = useRef<{ uri: string; version: number } | null>(
+    null
+  )
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -288,7 +291,7 @@ export function App(): JSX.Element {
 
     return () => {
       syncedSourceEditorDocumentRef.current = null
-      setSyncedSourceEditorDocumentUri(null)
+      setSyncedSourceEditorDocument(null)
       if (sourceEditorLanguageServiceSessionRef.current === session) {
         sourceEditorLanguageServiceSessionRef.current = null
         setSourceEditorLanguageServiceSession(null)
@@ -308,7 +311,7 @@ export function App(): JSX.Element {
       const syncedDocument = syncedSourceEditorDocumentRef.current
       if (syncedDocument) {
         syncedSourceEditorDocumentRef.current = null
-        setSyncedSourceEditorDocumentUri(null)
+        setSyncedSourceEditorDocument(null)
         setSourceEditorDiagnosticMarkers([])
         void sourceEditorLanguageServiceSessionRef.current
           ?.closeWorkspaceDocuments()
@@ -327,13 +330,14 @@ export function App(): JSX.Element {
           document: sourcePaneState.document
         })
         if (!cancelled) {
-          syncedSourceEditorDocumentRef.current = { uri: document.uri }
-          setSyncedSourceEditorDocumentUri(document.uri)
+          const syncedDocument = { uri: document.uri, version: document.version }
+          syncedSourceEditorDocumentRef.current = syncedDocument
+          setSyncedSourceEditorDocument(syncedDocument)
         }
       } catch (error) {
         if (!cancelled) {
           syncedSourceEditorDocumentRef.current = null
-          setSyncedSourceEditorDocumentUri(null)
+          setSyncedSourceEditorDocument(null)
         }
         console.error('Source editor LSP sync failed', error)
       }
@@ -652,7 +656,8 @@ export function App(): JSX.Element {
                 diagnosticMarkers={sourceEditorDiagnosticMarkers}
                 languageServiceSession={sourceEditorLanguageServiceSession}
                 isLanguageServiceDocumentSynced={
-                  syncedSourceEditorDocumentUri === sourcePaneState.document.uri
+                  syncedSourceEditorDocument?.uri === sourcePaneState.document.uri &&
+                  syncedSourceEditorDocument.version === sourcePaneState.document.version
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
                 onActivate={handleActivateSourceSurface}

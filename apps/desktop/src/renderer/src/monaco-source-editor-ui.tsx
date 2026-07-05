@@ -41,6 +41,7 @@ import {
   createSourceEditorNativeSelection,
   type SourceEditorDocument
 } from './source-editor-model'
+import { isSameMonacoSourceEditorUri } from './source-editor-uri'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -250,7 +251,7 @@ export function MonacoSourceEditor({
     const disposables = [
       monaco.languages.registerCompletionItemProvider(sourceDocument.languageId, {
         triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
-        async provideCompletionItems(model, position) {
+        async provideCompletionItems(model, position, context) {
           const request = createMonacoLanguageFeatureRequest({
             model,
             position,
@@ -264,7 +265,8 @@ export function MonacoSourceEditor({
           try {
             const response = await request.languageServiceSession.client.requestCompletion({
               document: request.sourceDocument,
-              offset: request.offset
+              offset: request.offset,
+              context: createSourceEditorCompletionContextFromMonaco(context)
             })
             return createMonacoCompletionList({
               response,
@@ -1061,7 +1063,10 @@ function createMonacoLanguageFeatureDocumentRequest({
   sourceDocument: SourceEditorDocument
   languageServiceSession: SourceEditorLanguageServiceSession
 } | null {
-  if (!languageServiceSession || model.uri.toString() !== sourceDocument.uri) {
+  if (
+    !languageServiceSession ||
+    !isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)
+  ) {
     return null
   }
 
@@ -1090,7 +1095,10 @@ function createMonacoLanguageFeatureRequest({
   languageServiceSession: SourceEditorLanguageServiceSession
   offset: number
 } | null {
-  if (!languageServiceSession || model.uri.toString() !== sourceDocument.uri) {
+  if (
+    !languageServiceSession ||
+    !isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)
+  ) {
     return null
   }
 
@@ -1120,7 +1128,10 @@ function createMonacoLanguageFeatureRangeRequest({
   languageServiceSession: SourceEditorLanguageServiceSession
   sourceRange: SourceSelection
 } | null {
-  if (!languageServiceSession || model.uri.toString() !== sourceDocument.uri) {
+  if (
+    !languageServiceSession ||
+    !isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)
+  ) {
     return null
   }
 
@@ -1144,6 +1155,26 @@ function createMonacoLanguageFeatureRangeRequest({
       start: Math.min(start, end),
       end: Math.max(start, end)
     }
+  }
+}
+
+function createSourceEditorCompletionContextFromMonaco(
+  context: monaco.languages.CompletionContext
+): { triggerKind: 1 | 2 | 3; triggerCharacter?: string } {
+  switch (context.triggerKind) {
+    case monaco.languages.CompletionTriggerKind.Invoke:
+      return { triggerKind: 1 }
+    case monaco.languages.CompletionTriggerKind.TriggerCharacter:
+      return {
+        triggerKind: 2,
+        ...(typeof context.triggerCharacter === 'string' && context.triggerCharacter.length > 0
+          ? { triggerCharacter: context.triggerCharacter }
+          : {})
+      }
+    case monaco.languages.CompletionTriggerKind.TriggerForIncompleteCompletions:
+      return { triggerKind: 3 }
+    default:
+      return { triggerKind: 1 }
   }
 }
 

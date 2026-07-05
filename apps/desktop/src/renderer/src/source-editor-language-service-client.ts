@@ -1,13 +1,14 @@
 import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
-  createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentCodeActionParams,
+  createSourceEditorTextDocumentCompletionParams,
   createSourceEditorTextDocumentColorPresentationParams,
   createSourceEditorTextDocumentDocumentColorParams,
   createSourceEditorTextDocumentDocumentLinkParams,
   createSourceEditorTextDocumentDocumentSymbolParams,
   createSourceEditorTextDocumentFoldingRangeParams,
+  createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentInlayHintParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentRangeFormattingParams,
@@ -19,6 +20,7 @@ import {
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
+  type SourceEditorCompletionContext,
   type SourceEditorDiagnosticMarker,
   type SourceEditorFileSystemChangeParams,
   type SourceEditorFormattingOptions,
@@ -27,6 +29,7 @@ import {
   type SourceEditorLanguageServiceState,
   type SourceEditorTextDocumentCodeActionParams,
   type SourceEditorColor,
+  type SourceEditorTextDocumentCompletionParams,
   type SourceEditorTextDocumentColorPresentationParams,
   type SourceEditorTextDocumentDocumentColorParams,
   type SourceEditorTextDocumentDocumentLinkParams,
@@ -78,6 +81,7 @@ export interface SourceEditorLanguageServiceTransport {
     method: SourceEditorLanguageServiceRequestMethod,
     params:
       | SourceEditorTextDocumentCodeActionParams
+      | SourceEditorTextDocumentCompletionParams
       | SourceEditorTextDocumentColorPresentationParams
       | SourceEditorTextDocumentDocumentColorParams
       | SourceEditorTextDocumentDocumentLinkParams
@@ -113,10 +117,12 @@ export interface SourceEditorLanguageServiceClient {
   }): Promise<SourceEditorLanguageServiceNotification[]>
   requestCompletion<TResponse = unknown>({
     document,
-    offset
+    offset,
+    context
   }: {
     document: SourceEditorDocument
     offset: number
+    context?: SourceEditorCompletionContext
   }): Promise<TResponse>
   requestHover<TResponse = unknown>({
     document,
@@ -316,12 +322,13 @@ export function createSourceEditorLanguageServiceClient({
       return result.notifications
     },
 
-    requestCompletion({ document, offset }) {
-      return requestSourceEditorLanguageService({
+    requestCompletion({ document, offset, context }) {
+      return requestSourceEditorLanguageServiceCompletion({
         transport,
         method: 'textDocument/completion',
         document,
-        offset
+        offset,
+        context
       })
     },
 
@@ -552,6 +559,32 @@ export async function forwardSourceEditorLanguageServiceNotifications({
   for (const notification of notifications) {
     await transport.notify(notification.method, notification.params)
   }
+}
+
+async function requestSourceEditorLanguageServiceCompletion<TResponse>({
+  transport,
+  method,
+  document,
+  offset,
+  context
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/completion'
+  document: SourceEditorDocument
+  offset: number
+  context?: SourceEditorCompletionContext
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentCompletionParams({ document, offset, context })
+  )
+  return response as TResponse
 }
 
 async function requestSourceEditorLanguageServiceCodeActions<TResponse>({

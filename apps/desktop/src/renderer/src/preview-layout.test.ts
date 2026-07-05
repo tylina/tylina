@@ -304,12 +304,18 @@ describe('Typst preview layout CSS', () => {
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
 
-    expect(appSource).toContain('syncedSourceEditorDocumentUri')
-    expect(appSource).toContain('setSyncedSourceEditorDocumentUri(document.uri)')
-    expect(appSource).toContain('setSyncedSourceEditorDocumentUri(null)')
+    expect(appSource).toContain('syncedSourceEditorDocument')
+    expect(appSource).toContain(
+      'const syncedDocument = { uri: document.uri, version: document.version }'
+    )
+    expect(appSource).toContain('setSyncedSourceEditorDocument(syncedDocument)')
+    expect(appSource).toContain('setSyncedSourceEditorDocument(null)')
     expect(appSource).toContain('isLanguageServiceDocumentSynced={')
     expect(appSource).toContain(
-      'syncedSourceEditorDocumentUri === sourcePaneState.document.uri'
+      'syncedSourceEditorDocument?.uri === sourcePaneState.document.uri'
+    )
+    expect(appSource).toContain(
+      'syncedSourceEditorDocument.version === sourcePaneState.document.version'
     )
     expect(sourcePaneUiSource).toContain('isLanguageServiceDocumentSynced')
     expect(sourcePaneUiSource).toContain(
@@ -383,6 +389,7 @@ describe('Typst preview layout CSS', () => {
       'languageServiceSession: SourceEditorLanguageServiceSession | null'
     )
     expect(monacoSourceEditorUiSource).toContain('registerCompletionItemProvider')
+    expect(monacoSourceEditorUiSource).toContain('createSourceEditorCompletionContextFromMonaco')
     expect(monacoSourceEditorUiSource).toContain('registerHoverProvider')
     expect(monacoSourceEditorUiSource).toContain('createMonacoDiagnosticHoverContents')
     expect(monacoSourceEditorUiSource).toContain('registerSignatureHelpProvider')
@@ -427,6 +434,10 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain(
       'triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
     )
+    expect(monacoSourceEditorUiSource).toContain('monaco.languages.CompletionTriggerKind.Invoke')
+    expect(monacoSourceEditorUiSource).toContain('triggerKind: 1')
+    expect(monacoSourceEditorUiSource).toContain('triggerKind: 2')
+    expect(monacoSourceEditorUiSource).toContain('triggerKind: 3')
     expect(monacoSourceEditorUiSource).toContain(
       `const TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS = ['(', ',', ':']`
     )

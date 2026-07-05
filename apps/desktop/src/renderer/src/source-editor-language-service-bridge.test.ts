@@ -7,6 +7,7 @@ import {
   closeSourceEditorLanguageServiceDocument,
   createSourceEditorDiagnosticMarkers,
   createSourceEditorLanguageServiceWorkspace,
+  createSourceEditorTextDocumentCompletionParams,
   createSourceEditorTextDocumentFormattingParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentRangeFormattingParams,
@@ -238,6 +239,41 @@ describe('source editor language service bridge', () => {
       position: {
         line: 0,
         character: 4
+      }
+    })
+  })
+
+  test('creates completion params with LSP trigger context for Tinymist suggestions', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#import "dep.typ": alpha\n#al\n',
+        '/untitled/dep.typ': '#let alpha = 1\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+
+    expect(
+      createSourceEditorTextDocumentCompletionParams({
+        document,
+        offset: document.text.lastIndexOf('#al') + '#al'.length,
+        context: {
+          triggerKind: 2,
+          triggerCharacter: '#'
+        }
+      })
+    ).toEqual({
+      textDocument: {
+        uri: 'untitled:///main.typ'
+      },
+      position: {
+        line: 1,
+        character: 3
+      },
+      context: {
+        triggerKind: 2,
+        triggerCharacter: '#'
       }
     })
   })

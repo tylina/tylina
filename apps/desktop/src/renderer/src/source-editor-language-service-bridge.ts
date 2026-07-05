@@ -123,6 +123,18 @@ export interface SourceEditorTextDocumentPositionParams {
   }
 }
 
+export type SourceEditorCompletionTriggerKind = 1 | 2 | 3
+
+export interface SourceEditorCompletionContext {
+  triggerKind: SourceEditorCompletionTriggerKind
+  triggerCharacter?: string
+}
+
+export interface SourceEditorTextDocumentCompletionParams
+  extends SourceEditorTextDocumentPositionParams {
+  context?: SourceEditorCompletionContext
+}
+
 export interface SourceEditorFormattingOptions {
   tabSize: number
   insertSpaces: boolean
@@ -319,6 +331,21 @@ export function createSourceEditorTextDocumentPositionParams({
       uri: document.uri
     },
     position: sourceOffsetToLspPosition(document.text, offset)
+  }
+}
+
+export function createSourceEditorTextDocumentCompletionParams({
+  document,
+  offset,
+  context
+}: {
+  document: SourceEditorDocument
+  offset: number
+  context?: SourceEditorCompletionContext
+}): SourceEditorTextDocumentCompletionParams {
+  return {
+    ...createSourceEditorTextDocumentPositionParams({ document, offset }),
+    ...(context ? { context } : {})
   }
 }
 

@@ -32,7 +32,7 @@ Typst source 仍然是唯一真实数据源。这里的重点不是引入另一�
 - 本地 `local/editor` 里的 ProseMirror、Slate、wangEditor、Tiptap 等富文本实现都把 composition 当作独立输入状态处理: keydown 普通命令在 composing 时暂停，`insertCompositionText`/`deleteCompositionText` 不当最终内容抢写，compositionend 或后续 input 才提交最终文本。Tylina 可以参考这个事件边界，但不能引入 contentEditable DOM 作为 canonical model；我们的中间态必须落到 Typst draft compile，而不是 DOM 文本。
 - 当前第一版 source lens 是选中 source range 后点击 `{}` 打开的 textarea overlay。它证明了 live draft、局部错误、提交/取消和边缘定位路径，并已有 `$` / `#` / `@` 的第一版自动 trigger lens；textarea blur 和 collapsed boundary ArrowLeft/Right/Up/Down 已接到统一 finish intent: 成功 draft 确认，失败 draft 取消，pending 时等待当前 draft 结果。它还不是完整 lens 机制，最终单行/多行 UI、completion、rendered preview 双向同步、`<label>` chip/lens、离开后相邻 Document target 迁移和真实窗口截图仍未完成。自动 trigger lens 必须同时覆盖 Document-only 和 Split 右侧 Document；第一版已修正 trigger draft 的 active editing surface 判断，Split 右侧 Document 输入 `#` 不再因为 `mode === 'split'` 返回 null。
 - collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback 已删除。Renderer 也不再在 provider remap 暂时缺 caret 时复用上一版 input bridge 坐标；没有 provider-backed caret 或 preview placeholder caret 时，不画旧位置 bridge。`tylina-tinymist` provider 也已删除空行、空标题、空列表和空枚举 marker 的相邻行/相邻 marker 坐标推断: raw 空行或空 marker source offset 现在应返回空 positions。空标题、空列表、空枚举和空术语 marker 已有第一版 preview-only NBSP anchor 切片；`/ ` 术语 marker 的 preview source 需要临时补成 `/ NBSP: ` 才能真实编译和映射，但 canonical source 不写入 anchor 或冒号。空 marker 的第一版 Backspace 退化已能删除 marker 和 marker 后空白，回到普通空 edit position；空行/空文档 edit position 也有第一版 compile-only NBSP anchor，canonical source 仍为空或真实换行。连续空段落、空样式 run、term description slot、Delete、IME、真实窗口截图和完整方向键仍未解决，正式路线必须靠 preview-only 有效字符 placeholder/anchor，而不是相邻行猜位置、复用旧 bridge 坐标或把空白 range 伪装成 selection。
-- Source/Split 左侧 Source editor 已进入 Monaco + Tinymist LSP bridge 路线，并已有第一版 `.typ` memory documents、Monaco providers、diagnostics markers/hover 和 workspace resources `tinymist/fsChange` 同步。这里的 providers/bridge 只能算接线切片，不能等同于用户可见 Monaco 代码高亮和补全已经可用；当前用户反馈 Source editor 仍没有实际高亮和补全，必须用真实窗口验证 semantic tokens/theme 上色、manual suggest/trigger completion widget 和 Tinymist 返回 items。后续 source lens 和 Invisible Parts strip 应复用同一套 source editor/LSP bridge；但完整 workspace 文件树、资源保存/重命名、字体、package cache、真实 language feature 质量和 lens 内 LSP 复用仍未完成。
+- Source/Split 左侧 Source editor 已进入 Monaco + Tinymist LSP bridge 路线，并已有第一版 `.typ` memory documents、Monaco providers、diagnostics markers/hover、workspace resources `tinymist/fsChange` 同步、视觉 tokenizer/theme 和可见 Tinymist completion widget。Monaco model URI 与 Source document URI 必须按 Monaco 规范化后比较，否则 `untitled:///main.typ` 会被 model 序列化为 `untitled:/main.typ` 并导致 provider 不发真实 request；这个回归已有测试和真实 `#r` completion widget 截图验证。这里的 providers/bridge 仍只是接线和第一版 UI 切片，不能等同于真实 Tinymist language feature 质量完成。后续 source lens 和 Invisible Parts strip 应复用同一套 source editor/LSP bridge；但完整 workspace 文件树、资源保存/重命名、字体、package cache、semantic tokens 主题质量、completion resolve/commit characters、复杂 language feature 质量和 lens 内 LSP 复用仍未完成。
 
 ## 最高优先级原则
 
@@ -159,12 +159,12 @@ Editing surface 是真正接收源码输入的地方。同一个 active edit ran
 
 - Document-only: 普通文本 caret 直接在 Document intent 层输入；常见写作 marker `=`, `-`, `+`, `/`, `*`, `_` 和 inline raw 默认走 Document 直接反馈；普通 raw/code block 有 Document code block surface；任意稳定的非折叠 selection 按裸 Enter 打开 selection lens；自动 lens 用于 `$`, `#`, `@` 等 mode switch、代码和语义引用输入。
 - Split: 左侧 source editor 是主要 surface 之一，但不是永远的输入焦点。Document selection 变化时，source editor 应定位并浅高亮 active edit range；右侧 Document 有 collapsed caret 时，左侧 source 也要在同一 source offset 显示非交互 mirror caret，即使左侧 source editor 没有焦点。用户点击左侧 source editor 后输入归 Source surface，点击右侧 Document preview 后输入归 Document surface/input bridge。工作区文件树单击 `.typ` 只是在左侧 Monaco source editor 打开对应 source document，双击 `.typ` 才切换 workspace main file 和主 Document 编译入口；这让 imported file/untitled file 可以被查看和编辑，而不会把 Document 主入口意外切走。右侧点击后的键盘、IME、paste、方向键和 selection intent 不能继续被左侧 source editor 默认 focus 截走。若右侧 Document surface 当前是非折叠 selection，裸 Enter 仍打开 selection lens；这不取消左侧 source editor 的高亮和可编辑职责。
-- Source-only: source editor 是主要 surface。Document preview 负责同步显示对应 rendered selection/caret。
+- Lens/code-area source editor: 局部源码编辑面是当前 active edit range 的主要 surface。Document preview 负责尽力同步显示对应 rendered selection/caret。Source-only 不再作为用户可切换产品模式。
 - Lens: Document-only 下的局部 source editor surface，用于短小、上下文明确、需要实时预览和可取消草稿的范围。
 
 Document-only 与 Split 右侧 Document preview/input bridge 必须共享同一套 Document surface 行为。普通文本输入、IME/composition、方向键、Shift 选区、Enter/Shift+Enter/Cmd+Enter、Backspace/Delete、paste、marker 自动补空格、placeholder anchor、结构 selection、自动/Enter-to-edit lens、Invisible Parts Mode 和错误恢复都不应因为左侧 Source editor 是否可见而分叉。Split 的唯一区别是左侧 source editor 同时可见、可聚焦、可浅高亮 active edit range，并能和右侧 Document surface 双向同步 selection/caret；它不是另一套 Document 编辑逻辑。
 
-Source-only 和 Split 左侧 source editor 必须保持普通源码编辑器语义。用户在源码里移动 caret、选择文本、输入、删除、paste、使用补全或修改无效中间态时，不触发 Document target 的“遇结构先 selection”规则，也不因为 caret 经过 `#rect(...)`、`#figure(...)`、`$x$`、`*strong*` 就自动打开 lens 或改成 structure selection。Source selection/caret 同步到右侧 Document preview 只是尽力而为的可视反馈和定位: provider 能映射就显示 caret、selection 或 structure overlay；不能映射也不阻止源码编辑，不把 Document 的自动 selection/lens 规则反向强加给 source editor。
+Split 左侧 source editor 与 lens/code-area source editor 必须保持普通源码编辑器语义。用户在源码里移动 caret、选择文本、输入、删除、paste、使用补全或修改无效中间态时，不触发 Document target 的“遇结构先 selection”规则，也不因为 caret 经过 `#rect(...)`、`#figure(...)`、`$x$`、`*strong*` 就自动打开 lens 或改成 structure selection。Source selection/caret 同步到右侧 Document preview 只是尽力而为的可视反馈和定位: provider 能映射就显示 caret、selection 或 structure overlay；不能映射也不阻止源码编辑，不把 Document 的自动 selection/lens 规则反向强加给 source editor。
 
 因此 lens 不是唯一编辑机制。它只是没有 Source/Split 编辑表面时，对 active edit range 的局部呈现。
 
@@ -700,7 +700,7 @@ Theorion、showybox、Touying slide body 这类带样式容器要优先区分“
 
 Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一套语言服务。目标是一个共享 source editor surface:
 
-- Source-only 和 Split 左侧使用完整 source editor。
+- Split 左侧和 lens/code-area 使用完整 source editor；Source-only 不再作为用户可切换产品模式。
 - Lens 使用同一 source editor 能力的轻量实例或嵌入形态，只加载当前 active edit range。
 - Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外 lens 按钮；如果当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens。
 - Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
@@ -931,7 +931,7 @@ collapsed Document selection has no rendered caret
 
 - Document selection 是一等状态，caret、text range、structure range、provider coarse range 和 lens 都能表达。
 - Active edit range 是一等状态，Document selection、Source/Split 高亮、lens draft、copy/delete/undo 共享同一范围。
-- Editing surface 是一等状态，能区分 Document direct edit、Document lens、Split source editor、Source-only editor。
+- Editing surface 是一等状态，能区分 Document direct edit、Document lens、Split source editor 和 Invisible Parts/code-area source editor；Source-only 不再作为用户可切换产品模式。
 - 输入、删除、paste、Enter、结构 marker、IME、undo/redo 都走同一套 draft/promote/history 边界。
 - Document mode 输入 `$` 能自动进入 inline math lens 状态，不污染 committed source。
 - Inline lens 的 Enter 确认和 Escape 取消都形成清楚的状态转移。
