@@ -5,6 +5,7 @@ import {
   createSourceEditorTextDocumentCodeActionParams,
   createSourceEditorTextDocumentDocumentLinkParams,
   createSourceEditorTextDocumentDocumentSymbolParams,
+  createSourceEditorTextDocumentFoldingRangeParams,
   createSourceEditorTextDocumentPositionParams,
   createSourceEditorTextDocumentRangeFormattingParams,
   createSourceEditorTextDocumentReferencesParams,
@@ -24,6 +25,7 @@ import {
   type SourceEditorTextDocumentDocumentLinkParams,
   type SourceEditorTextDocumentContentChange,
   type SourceEditorTextDocumentDocumentSymbolParams,
+  type SourceEditorTextDocumentFoldingRangeParams,
   type SourceEditorTextDocumentFormattingParams,
   type SourceEditorTextDocumentPositionParams,
   type SourceEditorTextDocumentRangeFormattingParams,
@@ -43,6 +45,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/documentHighlight'
   | 'textDocument/documentLink'
   | 'textDocument/documentSymbol'
+  | 'textDocument/foldingRange'
   | 'textDocument/formatting'
   | 'textDocument/hover'
   | 'textDocument/prepareRename'
@@ -64,6 +67,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentCodeActionParams
       | SourceEditorTextDocumentDocumentLinkParams
       | SourceEditorTextDocumentDocumentSymbolParams
+      | SourceEditorTextDocumentFoldingRangeParams
       | SourceEditorTextDocumentFormattingParams
       | SourceEditorTextDocumentPositionParams
       | SourceEditorTextDocumentRangeFormattingParams
@@ -140,6 +144,11 @@ export interface SourceEditorLanguageServiceClient {
     document: Pick<SourceEditorDocument, 'uri'>
   }): Promise<TResponse>
   requestDocumentLinks<TResponse = unknown>({
+    document
+  }: {
+    document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestFoldingRanges<TResponse = unknown>({
     document
   }: {
     document: Pick<SourceEditorDocument, 'uri'>
@@ -329,6 +338,14 @@ export function createSourceEditorLanguageServiceClient({
       return requestSourceEditorLanguageServiceDocumentLinks({
         transport,
         method: 'textDocument/documentLink',
+        document
+      })
+    },
+
+    requestFoldingRanges({ document }) {
+      return requestSourceEditorLanguageServiceFoldingRanges({
+        transport,
+        method: 'textDocument/foldingRange',
         document
       })
     },
@@ -532,6 +549,28 @@ async function requestSourceEditorLanguageServiceDocumentLinks<TResponse>({
   const response = await transport.request(
     method,
     createSourceEditorTextDocumentDocumentLinkParams({ document })
+  )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceFoldingRanges<TResponse>({
+  transport,
+  method,
+  document
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'textDocument/foldingRange'
+  document: Pick<SourceEditorDocument, 'uri'>
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorTextDocumentFoldingRangeParams({ document })
   )
   return response as TResponse
 }

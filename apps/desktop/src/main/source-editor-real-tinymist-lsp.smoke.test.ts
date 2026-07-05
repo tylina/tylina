@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/documentLink/foldingRange/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -124,6 +124,14 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/documentLink'
         )
         expect(extractDocumentLinkTargets(documentLinks)).toContain(depUri)
+
+        const foldingRanges = await requestWithTimeout(
+          transport.request('textDocument/foldingRange', {
+            textDocument: { uri: depUri }
+          }),
+          'textDocument/foldingRange'
+        )
+        expect(extractFoldingRangeLinePairs(foldingRanges)).toContain('3-5')
 
         const definition = await requestWithTimeout(
           transport.request('textDocument/definition', {
@@ -438,6 +446,14 @@ async function initializeSmokeLanguageServer({
             dynamicRegistration: false,
             tooltipSupport: true
           },
+          foldingRange: {
+            dynamicRegistration: false,
+            rangeLimit: 5000,
+            lineFoldingOnly: false,
+            foldingRangeKind: {
+              valueSet: ['comment', 'imports', 'region']
+            }
+          },
           formatting: {
             dynamicRegistration: false
           },
@@ -683,6 +699,24 @@ function extractDocumentLinkTargets(response: unknown): string[] {
 
     const target = (link as { target?: unknown }).target
     return typeof target === 'string' ? [target] : []
+  })
+}
+
+function extractFoldingRangeLinePairs(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((range) => {
+    if (typeof range !== 'object' || range === null) {
+      return []
+    }
+
+    const startLine = (range as { startLine?: unknown }).startLine
+    const endLine = (range as { endLine?: unknown }).endLine
+    return typeof startLine === 'number' && typeof endLine === 'number'
+      ? [`${startLine}-${endLine}`]
+      : []
   })
 }
 

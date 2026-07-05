@@ -155,6 +155,35 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares folding range support for Tinymist initialize', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '= Heading\n#let block = {\n  1\n}\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        textDocument: {
+          foldingRange: {
+            dynamicRegistration: false,
+            rangeLimit: 5000,
+            lineFoldingOnly: false,
+            foldingRangeKind: {
+              valueSet: ['comment', 'imports', 'region']
+            }
+          }
+        }
+      }
+    })
+  })
+
   test('sends standard initialize and initialized before syncing source documents', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({
@@ -220,6 +249,14 @@ describe('source editor language service IPC transport', () => {
             documentLink: {
               dynamicRegistration: false,
               tooltipSupport: true
+            },
+            foldingRange: {
+              dynamicRegistration: false,
+              rangeLimit: 5000,
+              lineFoldingOnly: false,
+              foldingRangeKind: {
+                valueSet: ['comment', 'imports', 'region']
+              }
             },
             formatting: {
               dynamicRegistration: false

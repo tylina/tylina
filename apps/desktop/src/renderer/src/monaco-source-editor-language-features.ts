@@ -108,6 +108,18 @@ export interface MonacoDocumentLink<Resource = string> {
   tooltip?: string
 }
 
+export interface MonacoFoldingRangeKinds<Kind = unknown> {
+  comment: Kind
+  imports: Kind
+  region: Kind
+}
+
+export interface MonacoFoldingRange<Kind = unknown> {
+  start: number
+  end: number
+  kind?: Kind
+}
+
 export interface MonacoDocumentSymbol {
   name: string
   detail: string
@@ -336,6 +348,23 @@ export function createMonacoDocumentLinks<Resource = string>({
   })
 
   return { links }
+}
+
+export function createMonacoFoldingRanges<Kind>({
+  response,
+  foldingRangeKinds
+}: {
+  response: unknown
+  foldingRangeKinds: MonacoFoldingRangeKinds<Kind>
+}): MonacoFoldingRange<Kind>[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((range) => {
+    const monacoRange = createMonacoFoldingRange({ range, foldingRangeKinds })
+    return monacoRange ? [monacoRange] : []
+  })
 }
 
 export function createMonacoDocumentSymbols({
@@ -671,6 +700,55 @@ function createMonacoDocumentLink<Resource>({
     range,
     url: createResource(link.target),
     ...(typeof link.tooltip === 'string' ? { tooltip: link.tooltip } : {})
+  }
+}
+
+function createMonacoFoldingRange<Kind>({
+  range,
+  foldingRangeKinds
+}: {
+  range: unknown
+  foldingRangeKinds: MonacoFoldingRangeKinds<Kind>
+}): MonacoFoldingRange<Kind> | null {
+  if (!isRecord(range)) {
+    return null
+  }
+
+  if (
+    typeof range.startLine !== 'number' ||
+    !Number.isInteger(range.startLine) ||
+    range.startLine < 0 ||
+    typeof range.endLine !== 'number' ||
+    !Number.isInteger(range.endLine) ||
+    range.endLine < range.startLine
+  ) {
+    return null
+  }
+
+  const monacoRange: MonacoFoldingRange<Kind> = {
+    start: range.startLine + 1,
+    end: range.endLine + 1
+  }
+  const kind = createMonacoFoldingRangeKind(range.kind, foldingRangeKinds)
+  if (kind !== null) {
+    monacoRange.kind = kind
+  }
+  return monacoRange
+}
+
+function createMonacoFoldingRangeKind<Kind>(
+  kind: unknown,
+  foldingRangeKinds: MonacoFoldingRangeKinds<Kind>
+): Kind | null {
+  switch (kind) {
+    case 'comment':
+      return foldingRangeKinds.comment
+    case 'imports':
+      return foldingRangeKinds.imports
+    case 'region':
+      return foldingRangeKinds.region
+    default:
+      return null
   }
 }
 

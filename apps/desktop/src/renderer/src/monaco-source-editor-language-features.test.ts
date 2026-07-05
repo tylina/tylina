@@ -7,6 +7,7 @@ import {
   createMonacoDefinitionLinks,
   createMonacoDocumentHighlights,
   createMonacoDocumentSymbols,
+  createMonacoFoldingRanges,
   createMonacoHover,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
@@ -36,7 +37,73 @@ const DOCUMENT_HIGHLIGHT_KINDS = {
   write: 3
 }
 
+const FOLDING_RANGE_KINDS = {
+  comment: 1,
+  imports: 2,
+  region: 3
+}
+
 describe('Monaco source editor language features', () => {
+  test('maps LSP folding ranges to Monaco folding ranges without inventing lines', () => {
+    expect(
+      createMonacoFoldingRanges({
+        response: [
+          {
+            startLine: 1,
+            endLine: 5,
+            kind: 'comment'
+          },
+          {
+            startLine: 8,
+            endLine: 10,
+            kind: 'imports'
+          },
+          {
+            startLine: 12,
+            endLine: 14,
+            kind: 'region'
+          },
+          {
+            startLine: 18,
+            endLine: 20,
+            kind: 'unknown'
+          },
+          {
+            startLine: 21
+          }
+        ],
+        foldingRangeKinds: FOLDING_RANGE_KINDS
+      })
+    ).toEqual([
+      {
+        start: 2,
+        end: 6,
+        kind: 1
+      },
+      {
+        start: 9,
+        end: 11,
+        kind: 2
+      },
+      {
+        start: 13,
+        end: 15,
+        kind: 3
+      },
+      {
+        start: 19,
+        end: 21
+      }
+    ])
+
+    expect(
+      createMonacoFoldingRanges({
+        response: null,
+        foldingRangeKinds: FOLDING_RANGE_KINDS
+      })
+    ).toEqual([])
+  })
+
   test('maps LSP document links to Monaco links without inventing targets', () => {
     expect(
       createMonacoDocumentLinks({

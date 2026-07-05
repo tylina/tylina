@@ -182,6 +182,12 @@ export interface SourceEditorTextDocumentDocumentLinkParams {
   }
 }
 
+export interface SourceEditorTextDocumentFoldingRangeParams {
+  textDocument: {
+    uri: string
+  }
+}
+
 export interface SourceEditorTextDocumentSelectionRangeParams {
   textDocument: {
     uri: string
@@ -388,6 +394,18 @@ export function createSourceEditorTextDocumentDocumentLinkParams({
 }: {
   document: Pick<SourceEditorDocument, 'uri'>
 }): SourceEditorTextDocumentDocumentLinkParams {
+  return {
+    textDocument: {
+      uri: document.uri
+    }
+  }
+}
+
+export function createSourceEditorTextDocumentFoldingRangeParams({
+  document
+}: {
+  document: Pick<SourceEditorDocument, 'uri'>
+}): SourceEditorTextDocumentFoldingRangeParams {
   return {
     textDocument: {
       uri: document.uri

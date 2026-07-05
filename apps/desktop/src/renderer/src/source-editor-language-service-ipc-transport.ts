@@ -54,6 +54,14 @@ export interface SourceEditorLanguageServiceInitializeParams {
         dynamicRegistration: false
         tooltipSupport: true
       }
+      foldingRange: {
+        dynamicRegistration: false
+        rangeLimit: 5000
+        lineFoldingOnly: false
+        foldingRangeKind: {
+          valueSet: ['comment', 'imports', 'region']
+        }
+      }
       formatting: {
         dynamicRegistration: false
       }
@@ -172,6 +180,14 @@ export function createSourceEditorLanguageServiceInitializeParams(
         documentLink: {
           dynamicRegistration: false,
           tooltipSupport: true
+        },
+        foldingRange: {
+          dynamicRegistration: false,
+          rangeLimit: 5000,
+          lineFoldingOnly: false,
+          foldingRangeKind: {
+            valueSet: ['comment', 'imports', 'region']
+          }
         },
         formatting: {
           dynamicRegistration: false

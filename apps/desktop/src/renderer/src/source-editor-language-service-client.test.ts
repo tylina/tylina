@@ -329,6 +329,55 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes folding range requests to transport without inventing responses', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '= Heading\n#let block = {\n  1\n}\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return [
+          {
+            startLine: 0,
+            endLine: 3
+          }
+        ]
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const requestFoldingRanges = (
+      client as typeof client & {
+        requestFoldingRanges?: (args: { document: Pick<typeof document, 'uri'> }) => Promise<unknown>
+      }
+    ).requestFoldingRanges
+
+    expect(requestFoldingRanges).toBeTypeOf('function')
+
+    const ranges = await requestFoldingRanges?.({ document })
+
+    expect(ranges).toEqual([
+      {
+        startLine: 0,
+        endLine: 3
+      }
+    ])
+    expect(requests).toEqual([
+      {
+        method: 'textDocument/foldingRange',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' }
+        }
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -743,7 +792,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, signature help, document highlights, document links, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, signature help, document highlights, document links, folding ranges, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -771,6 +820,9 @@ describe('source editor language service client', () => {
       'does not support request/response'
     )
     await expect(client.requestDocumentLinks({ document })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(client.requestFoldingRanges({ document })).rejects.toThrow(
       'does not support request/response'
     )
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(

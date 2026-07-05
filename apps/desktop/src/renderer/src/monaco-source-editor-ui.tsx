@@ -17,6 +17,7 @@ import {
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
   createMonacoDocumentSymbols,
+  createMonacoFoldingRanges,
   createMonacoHover,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
@@ -379,6 +380,35 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor document links failed', error)
             return { links: [] }
+          }
+        }
+      }),
+      monaco.languages.registerFoldingRangeProvider(sourceDocument.languageId, {
+        async provideFoldingRanges(model) {
+          const request = createMonacoLanguageFeatureDocumentRequest({
+            model,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestFoldingRanges({
+              document: request.sourceDocument
+            })
+            return createMonacoFoldingRanges({
+              response,
+              foldingRangeKinds: {
+                comment: monaco.languages.FoldingRangeKind.Comment,
+                imports: monaco.languages.FoldingRangeKind.Imports,
+                region: monaco.languages.FoldingRangeKind.Region
+              }
+            })
+          } catch (error) {
+            console.error('Source editor folding ranges failed', error)
+            return []
           }
         }
       }),
