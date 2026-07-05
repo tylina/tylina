@@ -81,6 +81,49 @@ describe('source editor language service IPC', () => {
     expect(transport.dispose).toHaveBeenCalled()
   })
 
+  test('keeps Tinymist initialize idempotent across renderer session reloads', async () => {
+    const initializeResult = {
+      capabilities: {
+        completionProvider: {}
+      }
+    }
+    const transport = {
+      request: vi.fn(async () => initializeResult),
+      notify: vi.fn(async () => undefined),
+      onNotification: vi.fn(() => vi.fn()),
+      onRequest: vi.fn(() => vi.fn()),
+      dispose: vi.fn()
+    }
+    const service = createSourceEditorLanguageService(
+      { command: 'tinymist', args: ['lsp'] },
+      vi.fn(() => transport)
+    )
+
+    await expect(
+      service.request('initialize', {
+        rootUri: 'untitled:///',
+        workspaceFolders: [{ uri: 'untitled:///', name: 'untitled' }]
+      })
+    ).resolves.toBe(initializeResult)
+    await service.notify('initialized', {})
+
+    await expect(
+      service.request('initialize', {
+        rootUri: 'untitled:///',
+        workspaceFolders: [{ uri: 'untitled:///', name: 'untitled' }]
+      })
+    ).resolves.toBe(initializeResult)
+    await service.notify('initialized', {})
+
+    expect(transport.request).toHaveBeenCalledTimes(1)
+    expect(transport.request).toHaveBeenCalledWith('initialize', {
+      rootUri: 'untitled:///',
+      workspaceFolders: [{ uri: 'untitled:///', name: 'untitled' }]
+    })
+    expect(transport.notify).toHaveBeenCalledTimes(1)
+    expect(transport.notify).toHaveBeenCalledWith('initialized', {})
+  })
+
   test('registers request and notification handlers without exposing the LSP process to renderer code', async () => {
     const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
     const service: SourceEditorLanguageService = {

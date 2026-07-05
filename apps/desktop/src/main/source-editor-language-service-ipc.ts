@@ -44,6 +44,8 @@ export function createSourceEditorLanguageService(
   let transport: TinymistLspTransport | null = null
   let stopTransportNotifications: (() => void) | null = null
   let stopTransportRequests: (() => void) | null = null
+  let initializePromise: Promise<unknown> | null = null
+  let initializedNotificationSent = false
   const notificationHandlers = new Set<
     (notification: SourceEditorLanguageServiceServerNotification) => void
   >()
@@ -71,9 +73,29 @@ export function createSourceEditorLanguageService(
 
   return {
     request(method, params) {
+      if (method === 'initialize') {
+        if (!initializePromise) {
+          initializePromise = getTransport().request(method, params).catch((error: unknown) => {
+            initializePromise = null
+            initializedNotificationSent = false
+            throw error
+          })
+        }
+
+        return initializePromise
+      }
+
       return getTransport().request(method, params)
     },
     notify(method, params) {
+      if (method === 'initialized') {
+        if (initializedNotificationSent) {
+          return Promise.resolve()
+        }
+
+        initializedNotificationSent = true
+      }
+
       return getTransport().notify(method, params)
     },
     onNotification(handler) {
@@ -89,6 +111,8 @@ export function createSourceEditorLanguageService(
       stopTransportRequests = null
       transport?.dispose()
       transport = null
+      initializePromise = null
+      initializedNotificationSent = false
       notificationHandlers.clear()
     }
   }
