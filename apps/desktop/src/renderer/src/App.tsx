@@ -534,20 +534,33 @@ export function App(): JSX.Element {
       data-compile-status={editorState.compileStatus}
       data-provider-status={isProviderUnavailable ? 'unavailable' : 'available'}
       data-rendered-event={TYLINA_RENDERED_EVENT}
+      data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
-        onToggleCollapsed={() =>
-          setIsWorkspaceSidebarCollapsed((isCollapsed) => {
-            const nextIsCollapsed = !isCollapsed
-            persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
-            return nextIsCollapsed
-          })
-        }
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
       <div className="editorShell">
+        <button
+          className="workspaceSidebarTopToggle"
+          type="button"
+          title={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
+          aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
+          onClick={() =>
+            setIsWorkspaceSidebarCollapsed((isCollapsed) => {
+              const nextIsCollapsed = !isCollapsed
+              persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
+              return nextIsCollapsed
+            })
+          }
+        >
+          <span
+            className="workspaceSidebarTopToggleIcon"
+            data-open={isWorkspaceSidebarCollapsed ? 'false' : 'true'}
+            aria-hidden="true"
+          />
+        </button>
         <button
           className="modeButton"
           type="button"

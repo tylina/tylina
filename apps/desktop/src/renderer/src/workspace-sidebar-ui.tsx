@@ -4,12 +4,10 @@ import type { WorkspaceSidebarModel } from './workspace-ui-model'
 
 export function WorkspaceSidebar({
   model,
-  onToggleCollapsed,
   onOpenSourceFile,
   onSwitchMainFile
 }: {
   model: WorkspaceSidebarModel
-  onToggleCollapsed: () => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
 }): JSX.Element {
@@ -20,18 +18,6 @@ export function WorkspaceSidebar({
       data-collapsed={model.isCollapsed ? 'true' : 'false'}
       aria-label="Workspaces"
     >
-      <button
-        className="workspaceSidebarToggle"
-        type="button"
-        aria-label={model.isCollapsed ? 'Expand workspaces' : 'Collapse workspaces'}
-        onClick={onToggleCollapsed}
-      >
-        <span
-          className="workspaceSidebarToggleIcon"
-          data-direction={model.isCollapsed ? 'right' : 'left'}
-          aria-hidden="true"
-        />
-      </button>
       {model.isCollapsed ? null : (
         <div className="workspaceSidebarBody">
           {model.workspaces.map((workspace) => (
