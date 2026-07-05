@@ -57,9 +57,9 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 后续执行不要按 Phase 编号机械推进，而要按最能保护 Typora-like Typst 体验的顺序收敛:
 
 1. 推进 Source/Split 与 Monaco/Tinymist LSP。左侧 Source editor 已从裸 textarea 推进到第一版 Monaco surface，并有第一版 diagnostics markers/hover、completion/hover/signatureHelp/documentHighlight/documentLink/foldingRange/documentColor/colorPresentation/inlayHint/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction provider bridge、semantic tokens full/delta provider bridge、`.typ` memory documents sync 和 workspace resources `tinymist/fsChange` sync，但这只是源码编辑表面和语言服务接线；不能把 LSP bridge/smoke 直接等同于用户可见 Monaco 高亮和补全完成。当前用户反馈 Source editor 没有实际代码高亮和补全，因此近期必须补 runtime Monaco language registration、semantic tokens/theme 实际上色、manual suggest/trigger completion widget 与真实 Tinymist items 的窗口级验收。接下来还要补真实 Tinymist workspace language features 质量、Document/lens diagnostic UX、formatter 配置/触发时机、真实 workspace/untitled/main file/resource/package 模型和 Typora-like workspace UI。Untitled virtual workspace 是近期优先入口；打开项目后的 workspace UI 参考 Typora 的低打扰侧栏: 左侧可收起 workspace 列表，每个 workspace 下有轻量文件树，单击 `.typ` 打开到左侧 Monaco source editor，双击 `.typ` 才切换当前 main file。当前第一版侧栏模型/UI 已能区分 folder/file tree items，并能从 `WorkspaceState` 显示 untitled/project、unsaved 状态、Typst source count 和 resource count；Source pane 的 active source file 也可以和 workspace main file 区分，便于查看/编辑 imported file 而不意外改变主编译入口。但真实打开项目、文件系统扫描、多 workspace collection、保存/恢复和 package/font lifecycle 还没完成。设计要美观、document-first，并贴合 Monaco 的 model/URI/version 生命周期，减少后续 LSP、diagnostics、resource 和 package 接入摩擦。
-2. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。`#`、`$`、`@`、可附着的 `<label>` 等自动 source lens 触发也必须同时覆盖 Split 右侧 Document；当前 Split 输入 `#` 没有触发 lens 是一致性 bug。
+2. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。`#`、`$`、`@`、可附着的 `<label>` 等自动 source lens 触发也必须同时覆盖 Split 右侧 Document；当前第一版已修正 trigger draft 的 active editing surface 判断，使 Split 右侧 Document 不再因为 `mode === 'split'` 跳过 `#/$/@` lens，但真实键盘/CDP 窗口验收、`<label>` 和 lens blur finish 仍要补。
 3. 做实 Document target / caret / selection 状态机。普通可编辑文本显示 caret；非文本可见对象、复杂结构和可扩选块显示 provider-backed selection；方向键、鼠标点击、拖选、Shift 选区、Backspace/Delete 和 Enter 都必须从当前 target 的边界继续，而不是按源码 offset 猜。
-4. 优先解决空结构 placeholder / anchor。`= `、`- `、`+ `、`/ `、空段落、连续 Enter、空 style/raw run 等必须产生真实可编译、可映射的 span/bounds，替代旧 fake caret / heuristic fallback；canonical source 不能被占位符污染。
+4. 优先解决空结构 placeholder / anchor。`= `、`- `、`+ `、`/ `、空段落、连续 Enter、空 style/raw run、lens commit 后无 span 的边界和空白输入后的 caret 都必须产生真实可编译、可映射的 span/bounds，替代旧 fake caret / heuristic fallback；canonical source 不能被占位符污染。Renderer 的旧 input bridge 坐标复用以及 `tylina-tinymist` 的 raw 空行/空 marker 相邻坐标推断已删除，不能重新加回来。
 5. 收敛 lens 机制和 UI。`$`、`#`、`@`、`<label>` 和复杂 selection 通过克制 source lens 编辑；lens 要 live draft 编译、成功才提交、失败只局部提示、Enter/check 确认、Esc/x 取消，位置不遮挡当前编辑区块。
 6. 建立 Invisible Parts Mode。Option/Alt 是显示所有 invisible parts 的入口，但显示形态要分层: Document/page 开头的 prefix code area、页面之间的 page-between code area 和文档末尾的 suffix/global code area 直接展开为轻量 source strip；页内 invisible source 显示克制的半透明 affordance/区域，点击后打开对应 source lens-like editor。方向键/Backspace/Delete 从 visible target 边界遇到 invisible segment 时，也可以直接打开对应 strip 或 lens；lens/strip 内部方向键先移动源码光标，到边界后继续方向键应按失焦 finish 规则离开并回到 Document target。
 7. 扩展复杂结构和 package 体验。figure/table/raw/code block/theorem/showybox/CeTZ/Fletcher/Touying 等先保证点击、selection、扩选、source lens 和错误恢复一致，再做专用控件。
@@ -175,7 +175,7 @@ Tylina 的整体交互目标是让用户容易猜到如何完成修改。理想�
 - 普通文本不应该要求用户先打开源码。
 - 数学公式可以先通过 source lens 或局部数学输入处理，不急着做完整公式 WYSIWYG。
 - CeTZ/Fletcher/theorem/Touying 这类结构先保证能定位、选中、打开局部源码编辑，再考虑专用 UI。
-- 复杂宏、未知包输出和跨文件结构允许 fallback 到 Source/Split，但 fallback 必须低打扰、可理解、能定位。
+- 复杂宏、未知包输出和跨文件结构可以进入 Source/Split 显式源码编辑面，但必须低打扰、可理解、能定位到 provider-backed range。
 
 ## 三种核心模式
 
@@ -237,7 +237,7 @@ Document mode 必须维护“可渲染主状态”。
 
 这样做是为了保证文档面始终有一版可点击、可高亮、可定位的渲染结果。
 
-当前仓库已经实现第一版 Document 输入 draft/committed 切片、第一版 source lens live draft 和第一版 source lens 边缘定位: 普通 Document 编辑先留在 pending draft，source lens 输入先生成临时 preview patch，成功编译后才进入主 workspace/history；失败时旧 preview 仍保持可点击、可定位；靠右下的中英混排选区会让 lens 翻到选区左上并保持在页面内。完整模型还要继续补 Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和真实平台 IME/composition 全路径。
+当前仓库已经实现第一版 Document 输入 draft/committed 切片、第一版 source lens live draft 和第一版 source lens 边缘定位: 普通 Document 编辑先留在 pending draft，source lens 输入先生成临时 preview patch，成功编译后才进入主 workspace/history；失败时旧 preview 仍保持可点击、可定位；靠右下的中英混排选区会让 lens 翻到选区左上并保持在页面内。完整模型还要继续补 Source/Split 草稿边界、更完整 source lens positioning/复杂块显式源码编辑面、局部错误展示和真实平台 IME/composition 全路径。
 
 典型例子:
 
@@ -263,7 +263,7 @@ Tylina 必须按 Typst 官方 syntax 的三种 mode 理解输入: Markup、math�
 
 ## Source lens
 
-Source lens 是 Document surface 下的一种上下文 editing surface，不只是选区旁边的源码按钮。SVG-first 架构下只规划 overlay lens 和 Source/Split fallback。Lens 不改变 SVG 页面布局，也不改写 Typst source 来制造临时空间。
+Source lens 是 Document surface 下的一种上下文 editing surface，不只是选区旁边的源码按钮。SVG-first 架构下只规划 overlay lens 和 Source/Split 显式源码编辑面。Lens 不改变 SVG 页面布局，也不改写 Typst source 来制造临时空间。
 
 它解决的问题是: 当 Tylina 对某个位置没有把握做纯 Document 直接编辑，或用户在 Document surface 上对非折叠 selection 明确按下裸 Enter 时，用一个贴近当前位置、克制、不打断阅读的局部输入面完成编辑。
 
@@ -288,8 +288,8 @@ Source lens 的基本行为:
 - 实时预览不等于立即确认事务。提交只是确认本次 lens 编辑并写入 undo history 的事务边界。
 - 有错误时保留上一次成功渲染结果，lens 留在原处显示局部错误，不把用户带到全局错误面板。
 - 无错误时实时更新 SVG。
-- 单行 inline lens 中 Enter 或极轻 check icon 确认，Escape 或 x icon 取消。Focus 离开 lens 或点击其它位置时执行 finish: 最新 draft 编译成功则确认，失败则取消；pending 时不能用旧成功结果误提交。Lens 内 Cmd+Enter 不是确认，而是向下插入新行并把 lens caret 跳到新行；Shift+Enter 也输入换行，因为普通 Enter 已经保留给确认。
-- Lens 内普通方向键先在 lens source editor 中移动 caret/selection；当 caret/selection 已经处于 lens 边界并继续向外移动时，Left/Right/Up/Down 可以切回相邻 Document target。这个离开动作等价于 lens 失焦 finish: 最新 draft 编译成功则确认并回到相邻 caret/selection，编译失败则按 Escape 取消并恢复打开 lens 前的 Document 状态；pending 时不能用旧成功结果误提交。
+- 单行 inline lens 中 Enter 或极轻 check icon 确认，Escape 或 x icon 取消。Focus 离开 lens 或点击其它位置时执行 finish: 最新 draft 编译成功则确认，失败则取消；pending 时不能用旧成功结果误提交。当前第一版已经把 blur finish intent 接到统一 commit/cancel/pending guard，但还缺真实窗口截图和鼠标外部点击事务整合。Lens 内 Cmd+Enter 不是确认，而是向下插入新行并把 lens caret 跳到新行；Shift+Enter 也输入换行，因为普通 Enter 已经保留给确认。
+- Lens 内普通方向键先在 lens source editor 中移动 caret/selection；当 caret/selection 已经处于 lens 边界并继续向外移动时，Left/Right/Up/Down 可以切回相邻 Document target。这个离开动作等价于 lens 失焦 finish: 最新 draft 编译成功则确认并回到相邻 caret/selection，编译失败则按 Escape 取消并恢复打开 lens 前的 Document 状态；pending 时不能用旧成功结果误提交。当前第一版只完成 collapsed boundary arrow 的 finish intent，还没有实现离开后相邻 Document target 选择。
 - Inline math lens 应像一行贴近公式的 source 输入，例如 `$x + y$`，视觉上克制，不带多余 chrome。Check/x 只作为两个小圆形浮动 icon，不形成重 toolbar。
 - Code/script trigger lens 应像一行轻量 source 输入，例如 `#<caret>`；若输入扩展为多行 `set`、`show`、`let`、`import` 或函数调用，再自然变成多行 lens。
 - 普通 raw/code block 不应默认弹 lens；它有自己的 Document code block surface。语言 tag 是独立 chip/浮动编辑框，代码正文是块内可编辑文本。
@@ -300,7 +300,7 @@ Source lens 的基本行为:
 - Lens 内 source caret/selection 与 rendered preview caret/selection 的同步要基于 provider/draft mapping。点击或拖选 rendered math preview 时，应能回到 lens 内对应 source offset/range。
 - Split/Source 中不需要额外 lens 按钮；左侧 source editor 本身也是当前 active edit range 的 editing surface，负责浅高亮并滚入对应 range。若当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens，不能把 selection 当作普通换行替换。
 
-当前第一版 source lens 已从 commit-only 推进到 live draft: 它通过 Document selection overlay 旁的小按钮打开局部 textarea，输入时生成临时 preview patch，并用 120ms debounce 触发真实 Typst/Tinymist 编译；成功预览会更新 SVG，但 committed source revision 和 undo history 不会前进；失败时保留上一版成功预览，并只在 lens 内显示局部错误；提交后才形成 source patch history 事务，Escape 取消会恢复原 source 和 preview。第一版边缘定位会根据 selection box 在页面右边缘和下边缘翻转，已用中英混排 `右下中文 English lens` 做真实窗口截图验证。当前还完成了 `$` / `#` / `@` 的第一版自动 trigger lens: 触发字符进入 lens-local draft，不先污染 committed source，失败只局部显示。这个实现仍只是 lens 机制的早期切片，还没有 label chip/lens、最终单行 inline 形态、reference/citation completion、rendered preview 点击同步、完整 positioning 策略或复杂块 fallback。
+当前第一版 source lens 已从 commit-only 推进到 live draft: 它通过 Document selection overlay 旁的小按钮打开局部 textarea，输入时生成临时 preview patch，并用 120ms debounce 触发真实 Typst/Tinymist 编译；成功预览会更新 SVG，但 committed source revision 和 undo history 不会前进；失败时保留上一版成功预览，并只在 lens 内显示局部错误；提交后才形成 source patch history 事务，Escape 取消会恢复原 source 和 preview。第一版边缘定位会根据 selection box 在页面右边缘和下边缘翻转，已用中英混排 `右下中文 English lens` 做真实窗口截图验证。当前还完成了 `$` / `#` / `@` 的第一版自动 trigger lens: 触发字符进入 lens-local draft，不先污染 committed source，失败只局部显示。这个实现仍只是 lens 机制的早期切片，还没有 label chip/lens、最终单行 inline 形态、reference/citation completion、rendered preview 点击同步、完整 positioning 策略或复杂块显式源码编辑面。
 
 Source lens 不应该做的事:
 
@@ -393,7 +393,7 @@ Selection ladder 的用户体验要求:
 - 从 word 到 paragraph、从 cell text 到 table、从 caption text 到 figure、从 argument 到 draw call、从 theorem body 到 theorem block，边界变化必须可感知。
 - 复制、剪切、粘贴、删除、source lens 都作用于当前 selected source range。
 - 如果 provider 只能返回较粗范围，就显示较粗范围，不伪造更细范围。
-- 如果当前结构无法可靠映射，就 fallback 到最近可靠 source range 或 Source/Split。
+- 如果当前结构无法可靠映射，就不要伪造更细 target；只有 provider 能证明最近可靠 source range 时才显示 coarse selection 或进入 Source/Split 显式源码编辑面。
 
 当前第一版 selection ladder 只证明 provider -> sidecar -> TS -> Electron -> Document overlay 这条链路成立。它复用 Typst `LinkedNode` parent range，先覆盖中英混排文本从词到段落范围的扩选。当前还接入了第一版 Primary+Shift+ArrowDown 缩选: UI 保存 provider-backed ladder 历史，缩选回到上一层已验证 source range，不从 SVG/DOM 或源码文本猜测更小范围。当前还接入了第一版 Document Shift+Left/Right、source line/column 版 Shift+Up/Down、Shift+Click 文本选区、double-click 文本选词和第一版 mouse drag selection: 已有 caret 时，左右扩选会生成 source-backed range，上下扩选会按当前 source 行列移动 focus；Shift+Click 会从现有 anchor 扩到点击处 provider focus range；双击会从 provider hit 落到 source 后选择 identifier-like run 或连续 CJK run；鼠标拖选会用 provider page point -> source range 合成同文件 range，pointermove 阶段已有第一版实时 provider-backed 高亮反馈；这些路径都通过 provider source range -> rendered selection boxes 显示高亮，并同步到 Source mode。真正视觉行 Shift+Up/Down、跨页/跨文件拖选、拖动自动滚动、鼠标三击、上下文菜单、数学/图形/包输出的细粒度候选还没有完成。
 
@@ -406,7 +406,7 @@ Tylina 不需要在 Core MVP 里把每个包都做成专用编辑器。包支持
 包输出的基础支持层级:
 
 - Level 0: 能编译和渲染。
-- Level 1: 能点击包输出并得到合理 source range 或 fallback。
+- Level 1: 能点击包输出并得到 provider-backed source target；如果只能定位粗 range，必须明确显示 coarse selection 或进入显式源码编辑面。
 - Level 2: 能显示选区或 outline，让用户知道当前范围。
 - Level 3: 能打开局部 source lens 修改包调用、literal 或参数。
 - Level 4: 有少量通用 inline controls，例如颜色、数字、label。
@@ -414,7 +414,7 @@ Tylina 不需要在 Core MVP 里把每个包都做成专用编辑器。包支持
 
 Core MVP 的包支持目标到 Level 3。Level 4 和 Level 5 后置。
 
-注意: Level 3 是目标，不是当前状态。当前 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying 的最小 fixture 和 source lens 纵向切片只能算“已有证据”: 它们证明真实编译、部分 source mapping、selection boxes、selection ladder、pageIndex 隔离或局部 lens live preview 的方向成立。它们不能被写成完整 CeTZ/Fletcher/Touying/theorem package UX 已完成，也不能替代每个包各自的 Document target、active edit range、lens/Source fallback、commit/undo、错误恢复和真实窗口验收。
+注意: Level 3 是目标，不是当前状态。当前 showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying 的最小 fixture 和 source lens 纵向切片只能算“已有证据”: 它们证明真实编译、部分 source mapping、selection boxes、selection ladder、pageIndex 隔离或局部 lens live preview 的方向成立。它们不能被写成完整 CeTZ/Fletcher/Touying/theorem package UX 已完成，也不能替代每个包各自的 Document target、active edit range、lens/显式源码编辑面、commit/undo、错误恢复和真实窗口验收。
 
 优先真实样例:
 
@@ -674,7 +674,7 @@ Tylina 从第一天开始建设测试体系。目标不是追求测试数量，�
 
 - 有测试证明 rendered hit 不包含 visible text、`textContent`、DOM text index。
 - 有测试证明 source revision 与 render generation 不一致时不调用 source mapping。
-- 有测试证明 provider 缺失时只显示 fallback。
+- 有测试证明 provider 缺失时不启用假编辑、不伪造 source range。
 - 有测试证明 first render pending 时显示加载/进度状态，Document 点击、键盘编辑和 source mapping 都不可用。
 - `backend-readiness.md` 更新当前仓库真实能力。
 - `pnpm typecheck`、`pnpm build` 和测试通过。
@@ -746,7 +746,7 @@ Phase 4 可以和 Phase 3/5 同步推进。早期可以先做 caret overlay、se
 
 - 点击标题能定位源码。
 - 点击普通段落能定位到可靠 caret/source range。
-- 点击数学公式能定位源码或合理 fallback。
+- 点击数学公式必须得到 provider-backed source target；如果只能定位粗 range，就显示明确 coarse selection 或进入显式源码编辑面，不能伪造细 caret。
 - 点击可直接编辑文本显示 caret；点击结构对象显示 selection。
 - 英文、中文、变字号文本都有 source offset -> rendered caret 测试。
 - Source/Split 中能同步定位当前 source range。
@@ -850,7 +850,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - `workspace.files` 中的 imported Typst file 可以参与真实编译和 source mapping，imported file 内的中英混排 offset 能映射到 rendered positions，并能从 rendered point 回到 imported file source range。
 - long-lived serve session 把每次请求的 `workspace.files` 当作完整 memory file set，同步移除缺失文件，不能继续使用 stale import。
 - imported file 的 source lens draft/commit/undo 在 editor state 中按 file path 工作，compile workspace 不能把 imported file patch 写到 main file。
-- Source/Split fallback 能跟随 imported file range，显示对应 file 源码，编辑和 undo 不能改写 main file。
+- Source/Split 显式源码编辑面能跟随 imported file range，显示对应 file 源码，编辑和 undo 不能改写 main file。
 - 内存 SVG image resource 可以通过 sidecar 参与真实 Typst 编译；中英混排文档里的 image source range 可以生成 selection box，并从 image hit 回到完整 image 调用。但不能把这扩大成完整资源 UX。
 - `#include` 的文件修改能触发合理更新。
 - 图片、数据文件和包缓存路径有明确规则。
@@ -861,23 +861,23 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 
 目标: CeTZ、Fletcher、theorem/theorion、Touying 等包至少达到 Level 3 支持。
 
-当前状态: 已有多组 package backend/source-mapping fixture 和少量真实窗口 source lens 纵向切片，但 Phase 8 仍未完成。下一步不是继续勾更多“某个小样例能打开 lens”，而是先重新定义 Level 0-3 的验收标准，并把今天确定的 Document target、active edit range、editing surface、自动/Enter-to-edit lens 和 Source/Split fallback 套到每类复杂包结构上。
+当前状态: 已有多组 package backend/source-mapping fixture 和少量真实窗口 source lens 纵向切片，但 Phase 8 仍未完成。下一步不是继续勾更多“某个小样例能打开 lens”，而是先重新定义 Level 0-3 的验收标准，并把今天确定的 Document target、active edit range、editing surface、自动/Enter-to-edit lens 和 Source/Split 显式源码编辑面套到每类复杂包结构上。
 
 重点:
 
 - 包输出能显示可靠选区或 outline。
-- 包调用能定位到源码或合理 fallback。
+- 包调用必须定位到 provider-backed source target；如果只能定位粗 range，就显示明确 coarse selection 或进入显式源码编辑面，不能伪造细 caret。
 - source lens 能编辑 package 调用、literal 或参数。
 - 大块复杂结构不强塞浮层。
 - 真实 fixtures 覆盖常见包输出。
 
 验收:
 
-- CeTZ 小样例先重新研究完整目标: canvas/content 文本、draw call、shape、coordinate、label、参数和长 canvas fallback 分别如何定位、选择、lens 编辑或进入 Source/Split。已有 label source lens 只能算证据。
-- Fletcher 小样例先重新研究完整目标: node/edge label、node/edge 参数、diagram 参数和长 diagram fallback 分别如何定位、选择、lens 编辑或进入 Source/Split。已有 node label source lens 只能算证据。
+- CeTZ 小样例先重新研究完整目标: canvas/content 文本、draw call、shape、coordinate、label、参数和长 canvas 显式源码编辑面分别如何定位、选择、lens 编辑或进入 Source/Split。已有 label source lens 只能算证据。
+- Fletcher 小样例先重新研究完整目标: node/edge label、node/edge 参数、diagram 参数和长 diagram 显式源码编辑面分别如何定位、选择、lens 编辑或进入 Source/Split。已有 node label source lens 只能算证据。
 - theorem/theorion/showybox 样例要区分 body 内普通文本、title/参数、body range 和完整容器调用；普通文本应尽量 direct edit，结构参数和复杂块再进入 lens 或 Source/Split。
 - Touying 小样例要区分 slide body、title slide、theme config、subslide/pause/only/uncover 和 slide navigator；已有 first slide body 切片不能代表完整 Touying UX。
-- 每个进入 Level 3 的 package fixture 都要覆盖 compile/render、click target、selection/outline、selection ladder 或 fallback、source lens/Source edit、live preview、commit、undo、错误恢复和真实窗口截图。只覆盖其中一部分时，只能记录为 evidence。
+- 每个进入 Level 3 的 package fixture 都要覆盖 compile/render、click target、selection/outline、selection ladder 或 provider coarse target、source lens/Source edit、live preview、commit、undo、错误恢复和真实窗口截图。只覆盖其中一部分时，只能记录为 evidence。
 
 Touying 工作流的目标:
 

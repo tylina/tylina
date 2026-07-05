@@ -52,7 +52,6 @@ import {
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
-  createDocumentArrowStructureBoundaryProbeOffset,
   createInitialEditorState,
   createInitialLoadingEditorState,
   createRenderedEventDetail,
@@ -68,13 +67,7 @@ import {
   markEditorCompileFailed,
   markEditorCompiling,
   openEditorSourceFile,
-  pickDocumentArrowStructureBoundaryRange,
-  pickDocumentBackspaceStructureBoundaryRange,
-  pickDocumentDeleteStructureBoundaryRange,
   setEditorMode,
-  shouldProbeDocumentArrowStructureBoundary,
-  shouldProbeDocumentBackspaceStructureBoundary,
-  shouldProbeDocumentDeleteStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
@@ -141,6 +134,7 @@ export function App(): JSX.Element {
   editorStateRef.current = editorState
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
+  const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(false)
   const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
     SourceEditorDiagnosticMarker[]
@@ -315,6 +309,30 @@ export function App(): JSX.Element {
     editorState.selectedSourceRange?.end.offset,
     sourceLensDraft
   ])
+
+  useEffect(() => {
+    if (!sourceLensDraft) {
+      if (sourceLensPendingFinish) {
+        setSourceLensPendingFinish(false)
+      }
+      return
+    }
+
+    if (!sourceLensPendingFinish) {
+      return
+    }
+
+    if (canCommitSourceLensDraft) {
+      setSourceLensPendingFinish(false)
+      handleCommitSourceLens()
+      return
+    }
+
+    if (sourceLensError) {
+      setSourceLensPendingFinish(false)
+      handleCancelSourceLens()
+    }
+  }, [canCommitSourceLensDraft, sourceLensDraft, sourceLensError, sourceLensPendingFinish])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -592,6 +610,7 @@ export function App(): JSX.Element {
                 onChangeSourceLensDraft={handleChangeSourceLensDraft}
                 onCommitSourceLens={handleCommitSourceLens}
                 onCancelSourceLens={handleCancelSourceLens}
+                onRequestSourceLensFinish={requestSourceLensFinish}
               />
             }
           />
@@ -646,6 +665,7 @@ export function App(): JSX.Element {
             onChangeSourceLensDraft={handleChangeSourceLensDraft}
             onCommitSourceLens={handleCommitSourceLens}
             onCancelSourceLens={handleCancelSourceLens}
+            onRequestSourceLensFinish={requestSourceLensFinish}
           />
         )}
       </div>
@@ -746,20 +766,12 @@ export function App(): JSX.Element {
 
     if (event.key === 'Backspace') {
       event.preventDefault()
-      if (shouldProbeDocumentBackspaceStructureBoundary(editorState)) {
-        handleDocumentBackspaceStructureBoundary()
-        return
-      }
       setEditorState((currentState) => applyDocumentBackspace(currentState))
       return
     }
 
     if (event.key === 'Delete') {
       event.preventDefault()
-      if (shouldProbeDocumentDeleteStructureBoundary(editorState)) {
-        handleDocumentDeleteStructureBoundary()
-        return
-      }
       setEditorState((currentState) => applyDocumentDelete(currentState))
       return
     }
@@ -788,16 +800,10 @@ export function App(): JSX.Element {
     if (isDocumentArrowKey(event.key)) {
       event.preventDefault()
       const direction = createDocumentArrowDirection(event.key)
-      const currentEditorState = editorStateRef.current
       if (event.shiftKey) {
         setEditorState((currentState) =>
           applyDocumentSelectionMove(currentState, direction)
         )
-        return
-      }
-
-      if (shouldProbeDocumentArrowStructureBoundary(currentEditorState, direction)) {
-        handleDocumentArrowStructureBoundary(direction, currentEditorState)
         return
       }
 
@@ -857,171 +863,6 @@ export function App(): JSX.Element {
         })
       })
       .catch(() => undefined)
-  }
-
-  function handleDocumentBackspaceStructureBoundary(): void {
-    if (!documentIntelligence || !editorState.selectedSourceRange) {
-      setEditorState((currentState) => applyDocumentBackspace(currentState))
-      return
-    }
-
-    const workspace = createEditorCompileWorkspace(editorState)
-    const selectedRange = editorState.selectedSourceRange
-    const source = editorState.source
-    const probeOffset = Math.max(0, selectedRange.start.offset - 1)
-
-    void documentIntelligence
-      .selectionLadderForSourceRange({
-        workspace,
-        filePath: selectedRange.filePath,
-        startOffset: probeOffset,
-        endOffset: probeOffset
-      })
-      .then((ranges) => {
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
-            currentState.source !== source ||
-            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-          ) {
-            return currentState
-          }
-
-          const structureRange = pickDocumentBackspaceStructureBoundaryRange(
-            selectedRange,
-            ranges,
-            source
-          )
-
-          return structureRange
-            ? applySelectedSourceRange(currentState, structureRange)
-            : applyDocumentBackspace(currentState)
-        })
-      })
-      .catch(() => {
-        setEditorState((currentState) =>
-          currentState.source === source &&
-          isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-            ? applyDocumentBackspace(currentState)
-            : currentState
-        )
-      })
-  }
-
-  function handleDocumentDeleteStructureBoundary(): void {
-    if (!documentIntelligence || !editorState.selectedSourceRange) {
-      setEditorState((currentState) => applyDocumentDelete(currentState))
-      return
-    }
-
-    const workspace = createEditorCompileWorkspace(editorState)
-    const selectedRange = editorState.selectedSourceRange
-    const source = editorState.source
-    const probeOffset =
-      source[selectedRange.end.offset] === '#'
-        ? Math.min(source.length, selectedRange.end.offset + '#'.length)
-        : selectedRange.end.offset
-
-    void documentIntelligence
-      .selectionLadderForSourceRange({
-        workspace,
-        filePath: selectedRange.filePath,
-        startOffset: probeOffset,
-        endOffset: probeOffset
-      })
-      .then((ranges) => {
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
-            currentState.source !== source ||
-            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-          ) {
-            return currentState
-          }
-
-          const structureRange = pickDocumentDeleteStructureBoundaryRange(
-            selectedRange,
-            ranges,
-            source
-          )
-
-          return structureRange
-            ? applySelectedSourceRange(currentState, structureRange)
-            : applyDocumentDelete(currentState)
-        })
-      })
-      .catch(() => {
-        setEditorState((currentState) =>
-          currentState.source === source &&
-          isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-            ? applyDocumentDelete(currentState)
-            : currentState
-        )
-      })
-  }
-
-  function handleDocumentArrowStructureBoundary(
-    direction: DocumentArrowDirection,
-    sourceState = editorStateRef.current
-  ): void {
-    if (!documentIntelligence || !sourceState.selectedSourceRange) {
-      setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
-      return
-    }
-
-    const workspace = createEditorCompileWorkspace(sourceState)
-    const selectedRange = sourceState.selectedSourceRange
-    const source = sourceState.source
-    const probeOffset = createDocumentArrowStructureBoundaryProbeOffset(
-      source,
-      selectedRange,
-      direction
-    )
-    if (probeOffset === null) {
-      setEditorState((currentState) => applyDocumentCaretMove(currentState, direction))
-      return
-    }
-
-    void documentIntelligence
-      .selectionLadderForSourceRange({
-        workspace,
-        filePath: selectedRange.filePath,
-        startOffset: probeOffset,
-        endOffset: probeOffset
-      })
-      .then((ranges) => {
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
-            currentState.source !== source ||
-            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-          ) {
-            return currentState
-          }
-
-          const structureRange = pickDocumentArrowStructureBoundaryRange(
-            selectedRange,
-            ranges,
-            source,
-            direction
-          )
-
-          return structureRange
-            ? applySelectedSourceRange(currentState, structureRange)
-            : applyDocumentCaretMove(currentState, direction)
-        })
-      })
-      .catch(() => {
-        setEditorState((currentState) =>
-          currentState.source === source &&
-          isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-            ? applyDocumentCaretMove(currentState, direction)
-            : currentState
-        )
-      })
   }
 
   function handleShrinkSelection(): void {
@@ -1093,7 +934,26 @@ export function App(): JSX.Element {
   function handleCancelSourceLens(): void {
     setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
     setSourceLensDraft(null)
+    setSourceLensPendingFinish(false)
     requestSourceLensFocusReturn()
+  }
+
+  function requestSourceLensFinish(): void {
+    if (!sourceLensDraft) {
+      return
+    }
+
+    if (canCommitSourceLensDraft) {
+      handleCommitSourceLens()
+      return
+    }
+
+    if (sourceLensError) {
+      handleCancelSourceLens()
+      return
+    }
+
+    setSourceLensPendingFinish(true)
   }
 
   function requestSourceLensFocusReturn(): void {
@@ -1718,7 +1578,8 @@ function PreviewPane({
   onOpenSourceLens,
   onChangeSourceLensDraft,
   onCommitSourceLens,
-  onCancelSourceLens
+  onCancelSourceLens,
+  onRequestSourceLensFinish
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
@@ -1749,12 +1610,9 @@ function PreviewPane({
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
+  onRequestSourceLensFinish?: () => void
 }): JSX.Element {
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
-  const lastInputBridgePlacementRef = useRef<{
-    pageIndex: number
-    style: ReactCSSProperties
-  } | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const hasDocumentInputBridge = Boolean(
     onKeyDown || onPaste || onCompositionStart || onCompositionEnd || onInput
@@ -1763,16 +1621,10 @@ function PreviewPane({
     selectedRenderedPositions,
     svgPages
   })
-  if (inputBridgePlacement) {
-    lastInputBridgePlacementRef.current = inputBridgePlacement
-  }
-  const inputBridgePageIndex =
-    inputBridgePlacement?.pageIndex ??
-    lastInputBridgePlacementRef.current?.pageIndex ??
-    svgPages[0]?.pageIndex
+  const inputBridgePageIndex = inputBridgePlacement?.pageIndex
 
   useEffect(() => {
-    if (!hasDocumentInputBridge) {
+    if (!hasDocumentInputBridge || !inputBridgePlacement) {
       return
     }
 
@@ -1842,15 +1694,12 @@ function PreviewPane({
               overlaySelectionBoxes[0]?.pageIndex === page.pageIndex
                 ? overlaySelectionBoxes[0]
                 : null
-            const documentInputBridgeStyle = createDocumentInputBridgeStyle({
-              selectedRenderedPositions,
-              pageIndex: page.pageIndex,
-              pageSize: page.pageSize
-            }) ?? (lastInputBridgePlacementRef.current?.pageIndex === page.pageIndex
-              ? lastInputBridgePlacementRef.current.style
-              : undefined)
+            const documentInputBridgeStyle =
+              inputBridgePlacement?.pageIndex === page.pageIndex
+                ? inputBridgePlacement.style
+                : undefined
             const shouldRenderDocumentInputBridge =
-              hasDocumentInputBridge && page.pageIndex === inputBridgePageIndex
+              hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
 
             return (
               <article
@@ -2036,7 +1885,8 @@ function PreviewPane({
                 sourceLensAnchorBox &&
                 onChangeSourceLensDraft &&
                 onCommitSourceLens &&
-                onCancelSourceLens ? (
+                onCancelSourceLens &&
+                onRequestSourceLensFinish ? (
                   <SourceLensEditor
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
@@ -2048,6 +1898,7 @@ function PreviewPane({
                     onChange={onChangeSourceLensDraft}
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}
+                    onRequestFinish={onRequestSourceLensFinish}
                   />
                 ) : null}
                 {(sourceLensDraft ? [] : selectedRenderedPositions)

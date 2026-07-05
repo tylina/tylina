@@ -19,6 +19,12 @@ export interface SourceLensTextSelection {
   end: number
 }
 
+export type SourceLensBoundaryArrowKey =
+  | 'ArrowLeft'
+  | 'ArrowRight'
+  | 'ArrowUp'
+  | 'ArrowDown'
+
 export function applySourceLensTextInput({
   value,
   selection,
@@ -39,6 +45,34 @@ export function applySourceLensTextInput({
     value: nextValue,
     selection: { start: nextOffset, end: nextOffset }
   }
+}
+
+export function shouldFinishSourceLensOnBoundaryArrow({
+  value,
+  selection,
+  key
+}: {
+  value: string
+  selection: SourceLensTextSelection
+  key: SourceLensBoundaryArrowKey
+}): boolean {
+  const start = clampTextOffset(selection.start, value.length)
+  const end = clampTextOffset(selection.end, value.length)
+  if (start !== end) {
+    return false
+  }
+
+  if (key === 'ArrowLeft') {
+    return start === 0
+  }
+
+  if (key === 'ArrowRight') {
+    return start === value.length
+  }
+
+  const beforeCaret = value.slice(0, start)
+  const afterCaret = value.slice(end)
+  return key === 'ArrowUp' ? !beforeCaret.includes('\n') : !afterCaret.includes('\n')
 }
 
 export function createInlineMathTriggerSourceLensDraft(
@@ -69,7 +103,7 @@ export function createReferenceTriggerSourceLensDraft(state: EditorState): Sourc
 
 export function createLabelTriggerSourceLensDraft(state: EditorState): SourceLensDraft | null {
   if (
-    state.mode !== 'document' ||
+    !isDocumentEditingSurfaceActive(state) ||
     state.compileStatus !== 'success' ||
     !state.selectedSourceRange ||
     state.selectedSourceRange.filePath !== state.workspace.mainFilePath
@@ -81,15 +115,7 @@ export function createLabelTriggerSourceLensDraft(state: EditorState): SourceLen
     return createSelectionLabelTriggerSourceLensDraft(state)
   }
 
-  if (!isHeadingLineCaret(state.source, state.selectedSourceRange.start.offset)) {
-    return null
-  }
-
-  return createTextCaretTriggerSourceLensDraft(state, {
-    value: '<>',
-    initialSelection: { start: 1, end: 1 },
-    triggerKind: 'label'
-  })
+  return null
 }
 
 function createTextCaretTriggerSourceLensDraft(
@@ -105,7 +131,7 @@ function createTextCaretTriggerSourceLensDraft(
   }
 ): SourceLensDraft | null {
   if (
-    state.mode !== 'document' ||
+    !isDocumentEditingSurfaceActive(state) ||
     state.compileStatus !== 'success' ||
     !state.selectedSourceRange ||
     !isCollapsedSourceRange(state.selectedSourceRange)
@@ -144,6 +170,13 @@ function isCollapsedSourceRange(range: SourceRange): boolean {
   return range.start.offset === range.end.offset
 }
 
+function isDocumentEditingSurfaceActive(state: EditorState): boolean {
+  return (
+    state.mode === 'document' ||
+    (state.mode === 'split' && state.activeEditingSurface === 'document')
+  )
+}
+
 function createSelectionLabelTriggerSourceLensDraft(
   state: EditorState
 ): SourceLensDraft | null {
@@ -174,21 +207,6 @@ function createSelectionLabelTriggerSourceLensDraft(
     commitOnEnter: true,
     triggerKind: 'label'
   }
-}
-
-function isHeadingLineCaret(source: string, offset: number): boolean {
-  const lineStart = source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
-  const lineEndIndex = source.indexOf('\n', offset)
-  const lineEnd = lineEndIndex === -1 ? source.length : lineEndIndex
-  const line = source.slice(lineStart, lineEnd)
-  const beforeCaret = source.slice(lineStart, offset)
-  const afterCaret = source.slice(offset, lineEnd)
-
-  return (
-    /^=+\s+\S/.test(line) &&
-    /^=+\s+.*\S\s*$/.test(beforeCaret) &&
-    afterCaret.trim().length === 0
-  )
 }
 
 function clampTextOffset(offset: number, length: number): number {

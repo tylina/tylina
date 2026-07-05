@@ -135,9 +135,6 @@ pub struct RenderedSvgPage {
 
 #[derive(Debug, Clone, Copy)]
 struct MarkupLineMarker {
-    kind: SyntaxKind,
-    line_start: usize,
-    line_end: usize,
     text_start: usize,
     has_text: bool,
 }
@@ -711,11 +708,6 @@ fn rendered_caret_positions_for_source_offset(
             return positions;
         }
 
-        let positions = rendered_empty_line_positions_for_source_offset(document, source, cursor);
-        if !positions.is_empty() {
-            return positions;
-        }
-
         return rendered_element_positions_for_source_offset(document, source, cursor);
     };
 
@@ -773,10 +765,6 @@ fn rendered_caret_positions_for_source_offset(
     }
 
     if positions.is_empty() {
-        positions = rendered_empty_line_positions_for_source_offset(document, source, cursor);
-    }
-
-    if positions.is_empty() {
         return rendered_element_positions_for_source_offset(document, source, cursor);
     }
 
@@ -792,11 +780,11 @@ fn rendered_markup_marker_positions_for_source_offset(
         return Vec::new();
     };
 
-    if marker.has_text {
-        return rendered_caret_positions_for_source_offset(document, source, marker.text_start);
+    if !marker.has_text {
+        return Vec::new();
     }
 
-    rendered_empty_markup_marker_positions(document, source, marker)
+    rendered_caret_positions_for_source_offset(document, source, marker.text_start)
 }
 
 fn markup_line_marker_for_source_offset(
@@ -842,9 +830,6 @@ fn markup_line_marker_at(
     }
 
     Some(MarkupLineMarker {
-        kind: marker_kind,
-        line_start,
-        line_end,
         text_start,
         has_text: text_start < line_end,
     })
@@ -867,150 +852,6 @@ fn line_marker_len_and_kind(line: &str) -> Option<(usize, SyntaxKind)> {
     None
 }
 
-fn rendered_empty_markup_marker_positions(
-    document: &TypstDocument,
-    source: &Source,
-    marker: MarkupLineMarker,
-) -> Vec<PagePoint> {
-    let (same_previous_offset, same_next_offset) =
-        adjacent_markup_text_offsets(source, marker.line_start, marker.line_end, marker.kind);
-    let same_previous_position = same_previous_offset
-        .and_then(|offset| rendered_line_start_position(document, source, offset));
-    let same_next_position =
-        same_next_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
-
-    let (any_previous_offset, any_next_offset) =
-        adjacent_non_empty_line_offsets(source.text(), marker.line_start, marker.line_end);
-    let any_previous_position = any_previous_offset
-        .and_then(|offset| rendered_line_start_position(document, source, offset));
-    let any_next_position =
-        any_next_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
-
-    let Some(reference_position) = same_next_position
-        .as_ref()
-        .or(same_previous_position.as_ref())
-        .or(any_next_position.as_ref())
-        .or(any_previous_position.as_ref())
-    else {
-        return Vec::new();
-    };
-
-    let y = match (&any_previous_position, &any_next_position) {
-        (Some(previous), Some(next)) if previous.page_index == next.page_index => {
-            (previous.y + next.y) / 2.0
-        }
-        (Some(previous), _) => previous.y + previous.height * 1.4,
-        (_, Some(next)) => (next.y - next.height * 1.4).max(next.height),
-        _ => reference_position.y,
-    };
-
-    vec![PagePoint {
-        page_index: reference_position.page_index,
-        x: reference_position.x,
-        y,
-        height: reference_position.height,
-        kind: RenderedPositionKind::Text,
-    }]
-}
-
-fn adjacent_markup_text_offsets(
-    source: &Source,
-    current_line_start: usize,
-    current_line_end: usize,
-    marker_kind: SyntaxKind,
-) -> (Option<usize>, Option<usize>) {
-    let source_text = source.text();
-    let mut previous = None;
-    let mut next = None;
-    let mut line_start = 0;
-
-    for line in source_text.split_inclusive('\n') {
-        let line_without_newline = line.strip_suffix('\n').unwrap_or(line);
-        let line_end = line_start + line_without_newline.len();
-        if let Some(marker) = markup_line_marker_at(source, line_start, line_end)
-            && marker.kind == marker_kind
-            && marker.has_text
-        {
-            if line_end <= current_line_start {
-                previous = Some(marker.text_start);
-            } else if line_start >= current_line_end {
-                next = Some(marker.text_start);
-                break;
-            }
-        }
-        line_start += line.len();
-    }
-
-    (previous, next)
-}
-
-fn rendered_empty_line_positions_for_source_offset(
-    document: &TypstDocument,
-    source: &Source,
-    cursor: usize,
-) -> Vec<PagePoint> {
-    let source_text = source.text();
-    let cursor = nearest_char_boundary(source_text, cursor);
-    let (line_start, line_end) = source_line_bounds(source_text, cursor);
-    if !source_text[line_start..line_end].trim().is_empty() {
-        return Vec::new();
-    }
-
-    let (previous_offset, next_offset) =
-        adjacent_non_empty_line_offsets(source_text, line_start, line_end);
-    let previous_position =
-        previous_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
-    let next_position =
-        next_offset.and_then(|offset| rendered_line_start_position(document, source, offset));
-
-    let Some(reference_position) = next_position.as_ref().or(previous_position.as_ref()) else {
-        return Vec::new();
-    };
-
-    let y = match (&previous_position, &next_position) {
-        (Some(previous), Some(next)) if previous.page_index == next.page_index => {
-            (previous.y + next.y) / 2.0
-        }
-        (Some(previous), _) => previous.y + previous.height * 1.4,
-        (_, Some(next)) => (next.y - next.height * 1.4).max(next.height),
-        _ => reference_position.y,
-    };
-
-    vec![PagePoint {
-        page_index: reference_position.page_index,
-        x: reference_position.x,
-        y,
-        height: reference_position.height,
-        kind: RenderedPositionKind::Text,
-    }]
-}
-
-fn rendered_line_start_position(
-    document: &TypstDocument,
-    source: &Source,
-    offset: usize,
-) -> Option<PagePoint> {
-    let end_offset = next_source_char_boundary(source.text(), offset);
-    rendered_selection_boxes_for_source_range(document, source, offset, end_offset)
-        .into_iter()
-        .next()
-        .map(|box_| PagePoint {
-            page_index: box_.page_index,
-            x: box_.x,
-            y: box_.y,
-            height: box_.height,
-            kind: RenderedPositionKind::Text,
-        })
-}
-
-fn next_source_char_boundary(source_text: &str, offset: usize) -> usize {
-    source_text[offset..]
-        .chars()
-        .next()
-        .map(|character| offset + character.len_utf8())
-        .unwrap_or(offset)
-}
-
 fn source_line_bounds(source_text: &str, cursor: usize) -> (usize, usize) {
     let line_start = source_text[..cursor]
         .rfind('\n')
@@ -1022,35 +863,6 @@ fn source_line_bounds(source_text: &str, cursor: usize) -> (usize, usize) {
         .unwrap_or(source_text.len());
 
     (line_start, line_end)
-}
-
-fn adjacent_non_empty_line_offsets(
-    source_text: &str,
-    current_line_start: usize,
-    current_line_end: usize,
-) -> (Option<usize>, Option<usize>) {
-    let mut previous = None;
-    let mut next = None;
-    let mut line_start = 0;
-
-    for line in source_text.split_inclusive('\n') {
-        let line_without_newline = line.strip_suffix('\n').unwrap_or(line);
-        let line_end = line_start + line_without_newline.len();
-        if let Some(relative_text_start) =
-            line_without_newline.find(|character: char| !character.is_whitespace())
-        {
-            let text_start = line_start + relative_text_start;
-            if line_end <= current_line_start {
-                previous = Some(text_start);
-            } else if line_start >= current_line_end {
-                next = Some(text_start);
-                break;
-            }
-        }
-        line_start += line.len();
-    }
-
-    (previous, next)
 }
 
 fn rendered_element_positions_for_source_offset(

@@ -107,6 +107,7 @@ export interface EditorState {
   compileError: string | null
   selectedSourceRange: SourceRange | null
   selectionLadderStack: SourceRange[]
+  documentStructureSelectionReturnTarget: DocumentStructureSelectionReturnTarget | null
   documentSelectionAnchorOffset: number | null
   documentSelectionFocusOffset: number | null
   selectedRenderedPositions: RenderedPosition[]
@@ -152,6 +153,19 @@ export interface DocumentAnchorPreviewPatch {
   selectedSourceRange: SourceRange
   anchorSource: string
   historyGroup?: string
+}
+
+export interface DocumentStructureSelectionReturnTarget {
+  fromDirection: DocumentArrowDirection
+  range: SourceRange
+}
+
+function cloneSourceRange(range: SourceRange): SourceRange {
+  return {
+    filePath: range.filePath,
+    start: { ...range.start },
+    end: { ...range.end }
+  }
 }
 
 export type PendingSourcePatch =
@@ -264,6 +278,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     compileError: null,
     selectedSourceRange: null,
     selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -293,6 +308,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     compileError: null,
     selectedSourceRange: null,
     selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -405,6 +421,7 @@ export function openEditorSourceFile(state: EditorState, filePath: string): Edit
     activeSourceFilePath: filePath,
     selectedSourceRange: null,
     selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -454,6 +471,20 @@ export function applyDocumentCaretMove(
     return state
   }
 
+  if (
+    selection.start !== selection.end &&
+    state.documentStructureSelectionReturnTarget &&
+    isOppositeDocumentArrowDirection(
+      direction,
+      state.documentStructureSelectionReturnTarget.fromDirection
+    )
+  ) {
+    return applyDocumentTargetCaretRange(
+      state,
+      state.documentStructureSelectionReturnTarget.range
+    )
+  }
+
   const offset = createDocumentCaretMoveOffset(
     state.source,
     selection,
@@ -466,10 +497,26 @@ export function applyDocumentCaretMove(
     offset
   })
 
+  return applyDocumentTargetCaretRange(state, selectedSourceRange)
+}
+
+export function applyDocumentStructureSelectionRange(
+  state: EditorState,
+  selectedSourceRange: SourceRange,
+  returnTarget: DocumentStructureSelectionReturnTarget
+): EditorState {
   return {
     ...state,
+    activeSourceFilePath:
+      selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
+        ? selectedSourceRange.filePath
+        : state.activeSourceFilePath,
     selectedSourceRange,
     selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: {
+      fromDirection: returnTarget.fromDirection,
+      range: cloneSourceRange(returnTarget.range)
+    },
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -521,6 +568,18 @@ export function applyDocumentSelectionMove(
 
 function isBackwardDocumentArrowDirection(direction: DocumentArrowDirection): boolean {
   return direction === 'left' || direction === 'up'
+}
+
+function isOppositeDocumentArrowDirection(
+  direction: DocumentArrowDirection,
+  previousDirection: DocumentArrowDirection
+): boolean {
+  return (
+    (direction === 'left' && previousDirection === 'right') ||
+    (direction === 'right' && previousDirection === 'left') ||
+    (direction === 'up' && previousDirection === 'down') ||
+    (direction === 'down' && previousDirection === 'up')
+  )
 }
 
 function createDocumentSelectionMoveFocusOffset(
@@ -664,6 +723,7 @@ export function applyDocumentCompositionPreview(
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
@@ -1794,347 +1854,13 @@ export function shouldRenderDocumentSourceSelectionRange(
     return false
   }
 
-  return (
-    !isIncompleteCodeModePrefixRange(range, source) &&
-    !isInvisibleWhitespaceRange(range, source)
-  )
-}
-
-function isIncompleteCodeModePrefixRange(range: SourceRange, source: string): boolean {
-  const start = Math.min(range.start.offset, range.end.offset)
-  const end = Math.max(range.start.offset, range.end.offset)
-  if (source[start] !== '#') {
-    return false
-  }
-
-  const previousEndCharacter = previousSourceCharacter(source, end)?.character ?? null
-  return !isDocumentStructureBoundaryCharacter(previousEndCharacter)
+  return !isInvisibleWhitespaceRange(range, source)
 }
 
 function isInvisibleWhitespaceRange(range: SourceRange, source: string): boolean {
   const start = Math.min(range.start.offset, range.end.offset)
   const end = Math.max(range.start.offset, range.end.offset)
   return start < end && source.slice(start, end).trim().length === 0
-}
-
-export function shouldProbeDocumentBackspaceStructureBoundary(state: EditorState): boolean {
-  const selection = createEditableDocumentSelection(state)
-  if (!selection || selection.start !== selection.end || selection.start === 0) {
-    return false
-  }
-
-  return isDocumentBackspaceStructureBoundaryCharacter(
-    previousSourceCharacter(state.source, selection.start)?.character ?? null
-  )
-}
-
-export function shouldProbeDocumentDeleteStructureBoundary(state: EditorState): boolean {
-  const selection = createEditableDocumentSelection(state)
-  if (!selection || selection.start !== selection.end || selection.end >= state.source.length) {
-    return false
-  }
-
-  return isDocumentDeleteStructureBoundaryCharacter(state.source[selection.end] ?? null)
-}
-
-export function shouldProbeDocumentArrowStructureBoundary(
-  state: EditorState,
-  direction: DocumentArrowDirection
-): boolean {
-  const selection = createEditableDocumentSelection(state)
-  if (!selection) {
-    return false
-  }
-
-  const selectedSourceRange = createSourceRangeForSelection({
-    source: state.source,
-    mainFilePath: state.workspace.mainFilePath,
-    selection
-  })
-  if (!selectedSourceRange) {
-    return false
-  }
-
-  return createDocumentArrowStructureBoundaryProbeOffset(
-    state.source,
-    selectedSourceRange,
-    direction
-  ) !== null
-}
-
-export function pickDocumentArrowStructureBoundaryRange(
-  currentRange: SourceRange,
-  candidateRanges: SourceRange[],
-  source: string,
-  direction: DocumentArrowDirection
-): SourceRange | null {
-  const probeOffset = createDocumentArrowStructureBoundaryProbeOffset(
-    source,
-    currentRange,
-    direction
-  )
-  if (probeOffset === null) {
-    return null
-  }
-
-  return pickSmallestContainingCodeExpressionRange(
-    currentRange,
-    candidateRanges,
-    source,
-    probeOffset
-  )
-}
-
-export function pickDocumentBackspaceStructureBoundaryRange(
-  currentRange: SourceRange,
-  candidateRanges: SourceRange[],
-  source: string
-): SourceRange | null {
-  if (!isCollapsedSourceRange(currentRange)) {
-    return null
-  }
-
-  const currentOffset = currentRange.start.offset
-  if (
-    currentOffset === 0 ||
-    !isDocumentBackspaceStructureBoundaryCharacter(
-      previousSourceCharacter(source, currentOffset)?.character ?? null
-    )
-  ) {
-    return null
-  }
-
-  const previousOffset = previousSourceOffset(source, currentOffset)
-  return pickSmallestContainingCodeExpressionRange(
-    currentRange,
-    candidateRanges,
-    source,
-    previousOffset
-  )
-}
-
-export function pickDocumentDeleteStructureBoundaryRange(
-  currentRange: SourceRange,
-  candidateRanges: SourceRange[],
-  source: string
-): SourceRange | null {
-  if (!isCollapsedSourceRange(currentRange)) {
-    return null
-  }
-
-  const currentOffset = currentRange.start.offset
-  if (
-    currentOffset >= source.length ||
-    !isDocumentDeleteStructureBoundaryCharacter(source[currentOffset] ?? null)
-  ) {
-    return null
-  }
-
-  return pickSmallestContainingCodeExpressionRange(
-    currentRange,
-    candidateRanges,
-    source,
-    currentOffset
-  )
-}
-
-export function createDocumentArrowStructureBoundaryProbeOffset(
-  source: string,
-  currentRange: SourceRange,
-  direction: DocumentArrowDirection
-): number | null {
-  const startOffset = Math.min(currentRange.start.offset, currentRange.end.offset)
-  const endOffset = Math.max(currentRange.start.offset, currentRange.end.offset)
-
-  if (direction === 'right') {
-    if (source[endOffset] === '#') {
-      return createCodeExpressionInteriorProbeOffset(source, endOffset)
-    }
-
-    if (!isSourceWhitespaceCharacter(source[endOffset] ?? null)) {
-      return null
-    }
-
-    const nextOffset = nextNonWhitespaceSourceOffset(source, endOffset)
-    return nextOffset !== null && source[nextOffset] === '#'
-      ? createCodeExpressionInteriorProbeOffset(source, nextOffset)
-      : null
-  }
-
-  if (direction === 'left') {
-    if (startOffset === 0) {
-      return null
-    }
-
-    const previousCharacter = previousSourceCharacter(source, startOffset)?.character ?? null
-    if (isDocumentStructureBoundaryCharacter(previousCharacter)) {
-      return previousSourceOffset(source, startOffset)
-    }
-
-    if (!isSourceWhitespaceCharacter(previousCharacter)) {
-      return null
-    }
-
-    return previousNonWhitespaceSourceOffset(source, startOffset)
-  }
-
-  return createDocumentArrowStructureLineProbeOffset(source, startOffset, direction)
-}
-
-function nextNonWhitespaceSourceOffset(source: string, offset: number): number | null {
-  let cursor = offset
-  while (cursor < source.length) {
-    const character = source[cursor] ?? null
-    if (!isSourceWhitespaceCharacter(character)) {
-      return cursor
-    }
-    cursor = nextSourceOffset(source, cursor)
-  }
-
-  return null
-}
-
-function createCodeExpressionInteriorProbeOffset(source: string, hashOffset: number): number {
-  const nextOffset = nextSourceOffset(source, hashOffset)
-  return nextOffset > hashOffset ? nextOffset : hashOffset
-}
-
-function previousNonWhitespaceSourceOffset(source: string, offset: number): number | null {
-  let cursor = previousSourceOffset(source, offset)
-  while (cursor < offset) {
-    const character = source[cursor] ?? null
-    if (!isSourceWhitespaceCharacter(character)) {
-      return isDocumentStructureBoundaryCharacter(character) ? cursor : null
-    }
-    if (cursor === 0) {
-      return null
-    }
-    cursor = previousSourceOffset(source, cursor)
-  }
-
-  return null
-}
-
-function isSourceWhitespaceCharacter(character: string | null): boolean {
-  return character !== null && character.trim().length === 0
-}
-
-function createDocumentArrowStructureLineProbeOffset(
-  source: string,
-  offset: number,
-  direction: 'up' | 'down'
-): number | null {
-  const line = createNearestNonEmptyLineInDirection(source, offset, direction)
-  if (!line) {
-    return null
-  }
-
-  const lineText = source.slice(line.start, line.end)
-  const leadingWhitespace = lineText.match(/^\s*/)?.[0].length ?? 0
-  const firstContentOffset = line.start + leadingWhitespace
-  return source[firstContentOffset] === '#' ? firstContentOffset : null
-}
-
-function createNearestNonEmptyLineInDirection(
-  source: string,
-  offset: number,
-  direction: 'up' | 'down'
-): { start: number; end: number } | null {
-  let lineStart = lineStartOffset(source, offset)
-  let lineEnd = lineEndOffset(source, offset)
-
-  while (true) {
-    if (direction === 'up') {
-      if (lineStart === 0) {
-        return null
-      }
-
-      lineEnd = lineStart - 1
-      lineStart = lineStartOffset(source, lineEnd)
-    } else {
-      if (lineEnd >= source.length) {
-        return null
-      }
-
-      lineStart = lineEnd + 1
-      lineEnd = lineEndOffset(source, lineStart)
-    }
-
-    if (source.slice(lineStart, lineEnd).trim().length > 0) {
-      return { start: lineStart, end: lineEnd }
-    }
-  }
-}
-
-function pickSmallestContainingCodeExpressionRange(
-  currentRange: SourceRange,
-  candidateRanges: SourceRange[],
-  source: string,
-  probeOffset: number
-): SourceRange | null {
-  const codeExpressionStartOffset = createNearestCodeExpressionStartOffset(source, probeOffset)
-  if (codeExpressionStartOffset === null) {
-    return null
-  }
-
-  const containingCodeExpressionRanges = candidateRanges.filter((range) => {
-    if (range.filePath !== currentRange.filePath || isCollapsedSourceRange(range)) {
-      return false
-    }
-
-    const start = Math.min(range.start.offset, range.end.offset)
-    const end = Math.max(range.start.offset, range.end.offset)
-
-    return start === codeExpressionStartOffset && start <= probeOffset && probeOffset < end
-  })
-  const completeCodeExpressionRanges = containingCodeExpressionRanges.filter((range) => {
-    const start = Math.min(range.start.offset, range.end.offset)
-    const end = Math.max(range.start.offset, range.end.offset)
-    return (
-      end > start + '#'.length &&
-      isDocumentStructureBoundaryCharacter(
-        previousSourceCharacter(source, end)?.character ?? null
-      )
-    )
-  })
-  const candidateRangesToRank =
-    completeCodeExpressionRanges.length > 0
-      ? completeCodeExpressionRanges
-      : containingCodeExpressionRanges.filter((range) => {
-          const start = Math.min(range.start.offset, range.end.offset)
-          const end = Math.max(range.start.offset, range.end.offset)
-          return end > start + '#'.length
-        })
-
-  return (
-    candidateRangesToRank
-    .sort((left, right) => {
-      const leftLength = Math.abs(left.end.offset - left.start.offset)
-      const rightLength = Math.abs(right.end.offset - right.start.offset)
-      return leftLength - rightLength
-    })[0] ?? null
-  )
-}
-
-function createNearestCodeExpressionStartOffset(
-  source: string,
-  probeOffset: number
-): number | null {
-  const clampedProbeOffset = Math.max(0, Math.min(probeOffset, source.length - 1))
-  const hashOffset = source.lastIndexOf('#', clampedProbeOffset)
-  return hashOffset >= 0 ? hashOffset : null
-}
-
-function isDocumentBackspaceStructureBoundaryCharacter(character: string | null): boolean {
-  return isDocumentStructureBoundaryCharacter(character)
-}
-
-function isDocumentDeleteStructureBoundaryCharacter(character: string | null): boolean {
-  return character === '#' || isDocumentStructureBoundaryCharacter(character)
-}
-
-function isDocumentStructureBoundaryCharacter(character: string | null): boolean {
-  return character === '[' || character === ']' || character === ')' || character === '}'
 }
 
 export function shouldOpenDocumentSelectionLensOnEnter(state: EditorState): boolean {
@@ -2397,6 +2123,33 @@ function applyDocumentSourceReplacement(
   })
 }
 
+function applyDocumentTargetCaretRange(
+  state: EditorState,
+  selectedSourceRange: SourceRange
+): EditorState {
+  const anchorSource = createDocumentAnchorPreviewSource(state.source, selectedSourceRange)
+  return {
+    ...state,
+    pendingSourcePatch: anchorSource
+      ? {
+          kind: 'document-anchor-preview',
+          selectedSourceRange,
+          anchorSource
+        }
+      : state.pendingSourcePatch?.kind === 'document-anchor-preview'
+        ? null
+        : state.pendingSourcePatch,
+    compileError: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
 function createDocumentAnchorPreviewSource(
   source: string,
   selectedSourceRange: SourceRange
@@ -2434,6 +2187,10 @@ function emptyDocumentStructureAnchorPreviewKind(
 
   if (/^[ \t]*\/[ \t]+$/u.test(lineBeforeCaret)) {
     return 'term-list'
+  }
+
+  if (/^[ \t]*$/u.test(lineBeforeCaret) && /^[ \t]*$/u.test(lineAfterCaret)) {
+    return 'plain-text-slot'
   }
 
   return /^(?:[ \t]*=+[ \t]+|[ \t]*[-+][ \t]+)$/u.test(lineBeforeCaret)

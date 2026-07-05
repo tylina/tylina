@@ -19,6 +19,7 @@ const workspaceSidebarUiPath = join(
 const splitLayoutPath = join(dirname(fileURLToPath(import.meta.url)), 'split-layout.ts')
 const splitSurfaceUiPath = join(dirname(fileURLToPath(import.meta.url)), 'split-surface-ui.tsx')
 const desktopPackagePath = join(dirname(fileURLToPath(import.meta.url)), '../../../package.json')
+const mainIndexPath = join(dirname(fileURLToPath(import.meta.url)), '../../main/index.ts')
 
 describe('Typst preview layout CSS', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
@@ -31,6 +32,14 @@ describe('Typst preview layout CSS', () => {
     expect(styles).not.toContain('max-width: calc(100vw - 32px);')
     expect(styles).not.toContain('width: 100vw;')
     expect(styles).not.toContain('margin: 0 auto 12px;')
+  })
+
+  test('keeps Electron remote debugging behind a dev-only environment switch', () => {
+    const mainSource = readFileSync(mainIndexPath, 'utf8')
+
+    expect(mainSource).toContain('TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT')
+    expect(mainSource).toContain("app.commandLine.appendSwitch('remote-debugging-port'")
+    expect(mainSource).toContain('if (isDev && remoteDebuggingPort)')
   })
 
   test('does not pin rendered Typst pages to their intrinsic point width', () => {
@@ -485,6 +494,24 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('width: min(')
   })
 
+  test('finishes source lens edits on blur or boundary arrow without stale commits', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
+
+    expect(appSource).toContain('sourceLensPendingFinish')
+    expect(appSource).toContain('requestSourceLensFinish')
+    expect(appSource).toContain('setSourceLensPendingFinish(true)')
+    expect(appSource).toContain('canCommitSourceLensDraft')
+    expect(appSource).toContain('handleCommitSourceLens()')
+    expect(appSource).toContain('sourceLensError')
+    expect(appSource).toContain('handleCancelSourceLens()')
+    expect(sourceLensUiSource).toContain('onRequestFinish')
+    expect(sourceLensUiSource).toContain('event.relatedTarget')
+    expect(sourceLensUiSource).toContain('shouldFinishSourceLensOnBoundaryArrow')
+    expect(sourceLensUiSource).toContain("event.key === 'ArrowUp'")
+    expect(sourceLensUiSource).toContain("event.key === 'ArrowDown'")
+  })
+
   test('restores the Document input bridge focus after source lens finish', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -520,8 +547,8 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('data-testid="document-input-bridge"')
     expect(appSource).toContain('inputBridge.focus({ preventScroll: true })')
     expect(appSource).toContain('event.currentTarget.focus({ preventScroll: true })')
-    expect(appSource).toContain('lastInputBridgePlacementRef')
     expect(appSource).toContain('createDocumentInputBridgePlacement')
+    expect(appSource).not.toContain('lastInputBridgePlacementRef')
     expect(appSource).not.toContain('inputBridgeRef.current?.focus()')
     expect(appSource).not.toContain('event.currentTarget.focus()')
     expect(appSource).toContain('event.preventDefault()')
@@ -569,6 +596,15 @@ describe('Typst preview layout CSS', () => {
     expect(inputBridgeRule).not.toContain('left: 0;')
     expect(inputBridgeRule).not.toContain('z-index: -1;')
     expect(inputBridgeRule).not.toContain('\n  width: 1px;')
+  })
+
+  test('does not reuse stale document input bridge placement when the provider has no caret', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('createDocumentInputBridgePlacement')
+    expect(appSource).not.toContain('lastInputBridgePlacementRef')
+    expect(appSource).not.toContain('lastInputBridgePlacementRef.current')
+    expect(appSource).not.toContain('?? (lastInputBridgePlacementRef.current')
   })
 
   test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {
@@ -636,22 +672,6 @@ describe('Typst preview layout CSS', () => {
 
     expect(boundaryShortcut).toBeGreaterThan(0)
     expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
-  })
-
-  test('uses the latest editor state for document arrow structure probes', () => {
-    const appSource = readFileSync(appPath, 'utf8')
-
-    expect(appSource).toContain('const editorStateRef = useRef(editorState)')
-    expect(appSource).toContain('editorStateRef.current = editorState')
-    expect(appSource).toContain(
-      'const currentEditorState = editorStateRef.current'
-    )
-    expect(appSource).toContain(
-      'shouldProbeDocumentArrowStructureBoundary(currentEditorState, direction)'
-    )
-    expect(appSource).toContain(
-      'handleDocumentArrowStructureBoundary(direction, currentEditorState)'
-    )
   })
 
   test('does not convert missing text caret positions into structure fallback selections', () => {

@@ -31,20 +31,27 @@
 
 ## 当前第一优先级
 
-- [ ] 删除 Document caret/selection 的 fake fallback 行为: 不再把 provider 无法给出 text caret 的 collapsed source offset 画成猜测 caret，也不再用相邻行、空白 range、DOM/SVG 文本、debug span 或“隐藏 overlay”掩盖 mapping 缺失；找不到真实 text caret 就进入 DocumentTarget selection、invisible strip/lens 或 placeholder anchor 路径。注意 `#rect()`、figure、display math、shape 等可见结构对象的 provider-backed structure selection 是目标行为，不是 fake fallback；要删除的是 `= `、`- `、`+ `、空段落和空白 target 这类缺真实 span 时猜 caret 的 fallback。
-- [ ] 保持 Document-only 与 Split 右侧 Document surface 行为一致: Split 只是多显示左侧 source editor；右侧 Document 的普通输入、IME、方向键、selection、Enter/Shift+Enter/Cmd+Enter、Backspace/Delete、paste、marker/placeholder、structure selection、lens 和 invisible parts 不能分叉成另一套逻辑。测试和真实窗口验收应同时覆盖 Document-only 和 Split 右侧 Document surface。
-- [ ] 修复 Split 右侧 Document 自动 source lens 触发: 在 Split 右侧 Document 输入 `#`、`$`、`@`、可附着的 `<label>` 等需要结构化编辑或会破坏可编译状态的入口时，行为必须和 Document-only 完全一致，自动打开对应 lens/轻量编辑器，并保持上一次成功渲染；不能因为左侧 Source editor 存在就退化成 source-only 或 textarea 行为。当前已观察到 Split 输入 `#` 没有触发 lens，必须补测试和真实窗口验收。
+- [ ] 删除 Document caret/selection 的 fake fallback 行为: DocumentTarget 优先级必须是 `text span > visible structure selection / invisible part auto-lens-or-code-area > placeholder anchor`。不再把 provider 无法给出 text caret 的 collapsed source offset 画成猜测 caret，也不再用相邻行、空白 range、DOM/SVG 文本、debug span 或“隐藏 overlay”掩盖 mapping 缺失；找不到真实 text caret 时，必须先判断是否是 `#rect()`、figure、display math、shape、package output 等 visible structure selection，或 `#set`、`#show`、`#let`、`#import`、comment、metadata、`#pagebreak(...)` 等 invisible source target；invisible target 命中后自动打开 source lens-like editor 或 page/document code area，不需要先选中或点 `{}`；只有没有 text span、没有 structure selection、也没有 invisible source target 的空编辑位才进入 placeholder anchor。注意 `#rect()`、figure、display math、shape 等可见结构对象的 provider-backed structure selection 是目标行为，不是 fake fallback；要删除的是 `= `、`- `、`+ `、空段落和空白 target 这类缺真实 span时猜 caret 的 fallback。
+- [ ] 保持 Document-only 与 Split 右侧 Document surface 行为一致: Split 只是多显示左侧 source editor；右侧 Document 的普通输入、IME、方向键、selection、Enter/Shift+Enter/Cmd+Enter、Backspace/Delete、paste、marker/placeholder、structure selection、lens 和 invisible parts 不能分叉成另一套逻辑。测试和真实窗口验收应同时覆盖 Document-only 和 Split 右侧 Document surface。第一版已审计生产代码里的 `mode === 'document'` 判断；初始化/模式切换和 Document-only 关闭 Source LSP 是合理用法，Document editing surface 判断必须包含 Split + document-active。
+- [x] 修复 Split 右侧 Document 自动 source lens 触发的第一版状态判断: 在 Split 右侧 Document 输入 `#`、`$`、`@` 时，source lens trigger draft 和 Document-only 共享同一套 active editing surface 判断，不再因为 `mode === 'split'` 返回 null；Source active 时仍不会触发 Document lens。用户本地已确认 Split 中 `#` 可以正常打开 lens。`<label>`、真实键盘/CDP 截图和更完整 lens UI/blur 行为仍未完成。
 - [x] 删除 collapsed caret 无 text rendered position 时自动转 structure selection 的旧 fallback: renderer 不再对 element/空 caret positions 请求 selection ladder，也不再把缺失 text caret 自动改成 structure selection boxes；结构选择必须来自显式 hit、结构边界 probe 或后续 DocumentTarget。
 - [ ] 修复“输入/选中一个空格后右侧 Document 自动显示空格 selection 并卡住”的问题: 单个空格、纯空白 range、marker prefix range 不能生成可见 structure selection，也不能让方向键陷入无效状态；Source/Split 可以自由选空白，但 Document 只能在有效 visible target、invisible part editor 或 placeholder anchor 间移动。
 - [ ] 修复 Document mode 编辑后视口跳到顶部的问题: 普通输入、IME preedit/commit、Enter、Backspace/Delete、paste、source lens commit/cancel 和重编译 remap 都必须保持当前编辑位置可见，不能因为重新渲染 SVG、selection/caret remap、Source/Split scroll sync 或 focus return 把 Document scrollTop 重置到 0。
-- [x] 接入第一版 Document input bridge 防滚动锚定: Document surface 和 input bridge 聚焦都使用 `preventScroll`，provider remap 暂时清空 caret positions 时 input bridge 保留上一版 provider-backed caret placement，避免编辑/重编译期间回到页顶或左上角。
-- [ ] 实现 preview-only 有效字符 placeholder/anchor 机制: 空标题、空列表/枚举/术语项、连续空段落、marker 后空内容、空 style/raw run 和连续 Enter 都必须通过可编译的 draft/mapping anchor 产生真实 span/bounds，从而定位 caret 高度和位置；anchor 不写入 canonical source、history 或用户可见 Source/Split 文本，用户输入后替换/清理。
+- [x] 接入第一版 Document input bridge 防滚动锚定并删除旧位置复用: Document surface 和 input bridge 聚焦都使用 `preventScroll`；provider remap 暂时清空 caret positions 时不再复用上一版 input bridge 坐标，没有 provider-backed caret 或 preview placeholder caret 就不画 bridge，避免编辑/重编译期间用旧位置误导用户。
+- [x] 删除 renderer 的 last input bridge placement fallback: `PreviewPane` 不再持有 `lastInputBridgePlacementRef`，`documentInputBridge` 只跟随当前 `createDocumentInputBridgePlacement` 的真实 provider-backed caret。
+- [x] 删除 `tylina-tinymist` 空行/空 marker 相邻坐标 fallback: raw 空行、空标题 marker、空列表 marker 和空枚举 marker 不再借相邻行、相邻 heading/list 或任意非空行推 text caret；source mapping provider 对这些无 glyph offset 返回空 positions，Document mode 必须通过 compile-only placeholder anchor 产生真实 span。非空 heading/list marker 仍可映射到已有真实正文 text span，`#rect()`、figure、display math、shape 等显式 structure selection 不受影响。
+- [ ] 全量清理“靠空白/fallback 猜 caret”的代码和测试: renderer 的 `sourceOffsetOnAdjacentLine` 上下移动、空白/marker prefix range、旧 source-line/column 导航，以及任何还在保护旧 source-offset 导航体验的测试都要逐项审计；能立即替换的改成 provider-backed DocumentTarget 或 preview anchor，暂时保留的必须标为过渡并有 todo，不能在测试或文档里被当成完成态。
+- [ ] 实现 preview-only 有效字符 placeholder/anchor 机制: 空标题、空列表/枚举/术语项、空行/连续空段落、marker 后空内容、空 style/raw run 和连续 Enter 都必须通过可编译的 draft/mapping anchor 产生真实 span/bounds，从而定位 caret 高度和位置；anchor 不写入 canonical source、history 或用户可见 Source/Split 文本，用户输入后替换/清理。Placeholder 只能用于空编辑位，不能吞掉 visible structure selection 或 invisible part target；`#pagebreak(...)`、`#set`、`#show`、`#let`、`#import` 等必须走 invisible strip/lens/code area。当前第一版空行 Enter/空文档 edit position 已用 NBSP compile-only anchor，不代表完整连续空段落/方向键/真实窗口验收完成。
+- [ ] 给 placeholder anchor 增加失败断言测试: DocumentTarget resolver 只有在 `text span > visible structure selection / invisible part auto-lens-or-code-area` 都不能命中时才允许尝试 placeholder；如果插入 preview-only placeholder 后真实 Typst 编译失败，不能静默保留 placeholder 或改用坐标猜测，而应回滚 placeholder draft、保留上一版成功 preview，并把该 case 归为 resolver 漏判，需要补 provider-backed structure/invisible target 识别。
 - [ ] 用不可见字符占位锚点重做 `=`, `-`, `+`, `/` 等空结构输入和 Backspace/Delete/方向键验收: marker 自动补空格后必须有准确 caret；空结构退化、继续输入、换行续写、删除 marker 和 IME/composition 都不能依赖旧 fallback。占位锚点必须是 Typst 能生成真实 text span/bounds 的非普通空白字符；不能用普通 ASCII space、`zws`、可见符号、`hide` wrapper 或 DOM/fallback 猜测冒充。
+- [ ] 真实验证空行/空结构 anchor 字符选择: NBSP 当前已有第一版可用证据；ZWS 不能因为“不可见”就替换，必须把真实 U+200B 字面量字符 `​` 写进 Typst source，而不是用 `\u{200B}` escape 写法，先用真实 Typst/Tinymist source offset -> rendered position 查询证明它能产生稳定 text span/bounds、不会被 Typst 空白折叠吞掉、不会污染 selection/source range，才能考虑替换。
 - [x] 接入第一版 `=`, `-`, `+`, `/` 空结构 NBSP preview-only anchor: Document 输入 marker 后，canonical `state.source` 和 Source/Split source editor 只包含真实 `= ` / `- ` / `+ ` / `/ `，compile workspace 临时插入不可见 NBSP 字符用于真实 Typst caret mapping；`/` 术语项因为 Typst 需要 colon，preview-only source 使用 `/ NBSP: `，canonical source 不写入 NBSP 或 `:`。成功预览后仍保持 anchor preview pending，继续输入正文会替换为普通 document draft。Rust/Tinymist mapping 已验证 NBSP 能返回有高度的 text caret；这还没有覆盖连续空段落、Backspace/Delete 退化、IME、真实窗口截图、term description slot 和完整方向键矩阵。
 - [x] 接入第一版空结构 marker Backspace 退化: 在 `= `、`- `、`+ `、`/ ` 的空正文/term slot 按 Backspace，会删除 marker 和 marker 后空白，回到普通空 edit position；不会只删除空格留下坏的 `=` / `/` source，也不会删除 preview-only anchor。缩进会保留。Delete、连续空段落、term description slot、IME 和方向键仍未完成。
 - [ ] 在空结构 placeholder 和 Document target/方向键稳定后，推进 `*` strong、`_` emph 和 inline raw 的直接 Document 写作语义: 它们默认不开 lens；输入 marker 后能形成可继续输入的样式 run，点击已有样式文本后 caret 继承 typing attribute，再次输入对应 marker 或合适的退出动作结束样式；Backspace/Delete 清空内容后应同步删除成对 marker，不污染 source，也不能让 caret 消失。
 - [ ] 修复 Document 方向键结构 selection 矩阵: Left/Right/Up/Down 都要在 provider-backed DocumentTarget 模型里工作；从 text caret 移到 `#rect()`、display math、figure/table/raw 等非文本 visible structure 时选中完整结构，继续移动必须从 selection 边界继续走，而不是从旧 caret 或结构内部错误 offset 继续；当前不能只有 Left 触发结构 boundary probe。
+- [ ] DocumentTarget 语义判断必须依赖 Tinymist/Typst-aware provider，绝对不能靠前端正则 parser、字符扫描、括号匹配、行首 `#`、DOM/SVG 文本或 debug span 判断 Typst 结构: 多行 `#figure(...) <label>`、caption/body 内部文本边界、嵌套 `#figure(rect(), caption: [Caption]) <label>`、`#rect(.., [text])`、show rule/package 输出、CeTZ/Fletcher/Theorion/Touying 等复杂结构应由 selection ladder、syntax tree/source mapping、render metadata 或后续专门 provider 给 semantic target/range；如果 provider 还不能证明目标，就不能在前端用启发式补一个“看起来对”的结构判断。
 - [ ] 修复带 trailing label 的块级结构 selection range: `#figure(... ) <fig:rect>`、display math `$ ... $ <math>`、table/figure/raw/code block 等带 label 的可见结构必须把 trailing label 纳入同一个完整 selection unit，不能只选函数调用或主体。
+- [ ] 实现 source lens 失焦/边界离开 finish 规则: lens 内方向键先移动 lens source caret/selection；当 caret/selection 已在边界并继续 Left/Right/Up/Down 离开，或鼠标点击/焦点移出 lens 外时，若最新 draft 已成功编译则自动确认并回到相邻 Document target，若编译失败则等价 Esc 取消，pending 时不能用旧成功结果误提交。第一版已把 textarea blur 和 collapsed boundary ArrowLeft/Right/Up/Down 接到统一 finish intent，pending 时等待当前 draft 结果；还缺真实窗口截图、离开后相邻 Document target 迁移、鼠标外部点击 hit 合并和 lens 内 source editor/LSP 化。
 - [ ] 找时机重构超过千行的核心文件: `App.tsx`、`editor-state.ts`、大测试文件应按 provider adapter、Document target/navigation、input bridge/IME、source editor surface、source lens、renderer overlay 和 fixture/test helpers 拆分；重构时同步删除保护旧设计的测试和不符合文档预期的代码。
 - [ ] 继续推进左侧 Source editor 架构，不要停在“换成 Monaco UI”这一步: Source/Split 左侧已经有第一版 Monaco surface、diagnostics markers/hover、completion/hover/signatureHelp/documentHighlight/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens full + delta、foldingRange/documentColor/colorPresentation/inlayHint provider bridge、workspace sidebar UI、`.typ` main-file switch、`.typ` memory files sync 和 workspace resources `tinymist/fsChange` sync 状态切片；工作区文件树也有第一版单击 `.typ` 打开左侧 Monaco source document、双击 `.typ` 切换 workspace main file 的区分。但真实 Tinymist workspace language feature 质量、Document/lens diagnostic UX、formatter 质量/配置、语义高亮主题质量、真实打开/创建 workspace、多 workspace collection、保存/恢复、字体/package cache lifecycle 和 lens/Invisible Parts 复用仍未完成；后续仍参考 `local/monaco-editor` 的 model/LSP 同步和 `local/typesetter` 的 source editor 职责边界，Source/Split 左侧、source lens、Invisible Parts strip 后续应共享同一套 source editor/LSP bridge。
 - [ ] 修复 Monaco 运行时可见的 Tinymist 高亮和补全接入: 不能把 LSP transport、renderer session、response mapper、smoke test 或 provider bridge 当成 Monaco UI 已经可用；必须在真实 Electron/CDP 或 Playwright 里验证 `.typ` model language、semantic tokens/theme 实际上色、manual suggest/trigger characters 能打开 completion widget，并且 completion items 来自真实 Tinymist。当前用户反馈 Source editor 仍没有可见代码高亮和代码补全，应作为 Source/Split 高优先级缺口处理。
@@ -73,7 +80,7 @@
 - [x] test mode 暴露 first render pending / first render failed 首屏状态，方便验证首屏不会显示假文档；provider/resource/font/package 更细粒度进度后续再拆。
 - [x] 写测试固定 rendered hit 不能包含 visible text、`textContent`、DOM text index。
 - [x] 写 stale render 测试: 当前源码已变化但预览是旧版本时，点击不能调用 source mapping。
-- [x] provider 缺失时只显示轻量 fallback，不伪造 source range。
+- [x] provider 缺失时不启用假编辑、不伪造 source range。
 - [x] 深读 Tinymist preview click-to-source 链路，记录当前第一条落地路线。
 - [x] 深读 Tinymist `jump_from_click` / `jump_from_cursor` 语义。
 - [x] 用最小 Typst 文档验证 page coordinate -> source range。
@@ -116,7 +123,7 @@
 - [x] 接入第一版多文件 `#import` 后端能力: workspace.files 中的 imported Typst file 会进入真实 Tinymist sidecar，imported file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 imported file；long-lived serve session 会移除本次 workspace 中消失的 memory file，不继续使用 stale import。
 - [x] 接入第一版 `#include` 后端能力: workspace.files 中的 included Typst file 会进入真实 Tinymist sidecar，included file 内的中英混排 source offset 可以映射到 rendered position，点击映射回来的 source range 归属 included file；long-lived serve session 中更新 included memory file 会影响下一次真实编译。
 - [x] 接入第一版跨文件 source lens 状态模型: imported workspace file 的中英混排 selected source range 可以打开 source lens 草稿，草稿只更新对应 imported file 的 compile workspace，不改写 main source；提交后形成 `dep.typ` 的 source patch history，undo 可还原 imported file。App compile request key 已覆盖非 main file draft 内容，避免 imported file lens 输入不触发重编译或接收旧 draft 编译结果。真实窗口多文件入口仍待文件树/打开项目补齐。
-- [x] 接入第一版跨文件 Source/Split fallback 状态模型: 当 selected source range 属于 imported file 时，Source/Split pane 会显示该 file 的源码并定位 selection；在 pane 中编辑 imported file 会生成该 file path 的 source patch，main source 不被改写，undo 可还原 imported file，pane 不会在编辑后跳回 main file。真实窗口多文件入口仍待文件树/打开项目补齐。
+- [x] 接入第一版跨文件 Source/Split 显式源码编辑面状态模型: 当 selected source range 属于 imported file 时，Source/Split pane 会显示该 file 的源码并定位 selection；在 pane 中编辑 imported file 会生成该 file path 的 source patch，main source 不被改写，undo 可还原 imported file，pane 不会在编辑后跳回 main file。真实窗口多文件入口仍待文件树/打开项目补齐。
 - [x] 接入第一版 Source/Split 源码选区滚动可见性: 长源码里切回 Source/Split 时会按当前 selected source range 滚动 source editor，避免选区停在不可见区域；真实 Electron/CDP 用 `远处中文 English target` 验证。截图: `/tmp/tylina-source-pane-selection-scroll-zh-en.png`。
 - [x] 接入第一版 workspace SVG image resource 编译链路: `workspace.resources[].contentsBase64` 会通过 TypeScript sidecar client 传给 Rust sidecar，并写入 Tinymist MockWorkspace bytes；真实 `#image("asset.svg")` 可以编译成 SVG page。当前只验证内存 SVG image resource，不代表图片/数据/字体/包缓存完整 UX 完成。
 - [x] 补齐 workspace SVG image resource 的中英混排 source mapping 回归: `#image("asset.svg")` 的 source range 可以生成真实 selection box，点击 image box 会回到完整 image 调用；Rust 和 TypeScript long-lived sidecar client 都覆盖中文前置文本、English 文本和资源 bytes。
@@ -139,9 +146,9 @@
 - [x] 接入第一版 Document input bridge: Document mode 有真实 focusable textarea 承接键盘、剪贴板和 IME composition；普通页面点击会把焦点留给 input bridge 并避免浏览器默认焦点抢走，source lens/按钮/textarea 等真实控件不受这条逻辑影响。真实 Electron/CDP 已验证中文段落点击后 input bridge 保持 focused，composition commit 写入 `输入法`，真实重编译成功后 caret 节点仍存在。截图: `/tmp/tylina-document-ime-bridge-cjk.png`、`/tmp/tylina-document-ime-bridge-cjk-source.png`。
 - [x] 接入第一版 IME preedit draft 编译路径: composing input 不走 keydown 普通字符提交，而是把 `ni` 这类 preedit 写进 rollback-only document composition preview draft，触发真实 Typst 编译/渲染；committed workspace/source revision/history 不前进，compositionend 最终中文替换原始 range 并丢弃 preedit。截图: `/tmp/tylina-document-ime-preedit-rendered.png`、`/tmp/tylina-document-ime-commit-replaces-preedit.png`。
 - [x] 接入 provider position kind: Rust/TS sidecar 的 `renderedPositionsForSourceOffset` 会区分 `text` caret position 和 `element` edge position；renderer 只把 `text` 画成 Document caret。旧的 `element` -> selection ladder fallback 已删除，后续非文本结构选择必须走显式 hit / DocumentTarget / 边界 probe。
-- [x] 修正 selection ladder 的 code expression 边界 probe: `#rect(...)` 这类 code expression 的显式 Arrow/Backspace/Delete 边界 probe 能返回包含 `#` 的完整 expression，并跳过同起点短前缀候选；这不再作为 collapsed caret 缺失 text position 时的自动 fallback。
-- [x] 接入第一版 Up/Down 到结构行的 code expression probe: 从相邻文本行按上/下方向键落到最近非空 `#rect()` / `#rect(fill: blue)[test]` 这类结构行时，会先用 provider selection ladder 选中完整 code expression，而不是继续按源码行列生成不可见/错误 caret。完整视觉行导航、结构内部文本进出和复杂对象仍归 DocumentTarget code navigation。
-- [x] 接入第一版 source selection trap guard并删除自动结构 fallback: source range -> rendered selection boxes 之前会跳过纯空白 range 和未闭合 code prefix range；renderer 也不再把 collapsed caret 的 element/空 positions 自动升级成 structure selection。真实 Electron/CDP 验证 Split 里选中单个空格时右侧 preview 不画 selection box，选中单个 `#` 不画 selection box，完整 `#rect(width: 28pt, height: 14pt)` 仍画 selection box，Document-only 从完整结构 selection 按 Left 后不会退化成 `#` selection。截图: `/tmp/tylina-split-selected-space-guarded.png`、`/tmp/tylina-split-hash-prefix-guarded-full-rect-ok.png`、`/tmp/tylina-document-left-from-rect-no-hash-selection.png`。
+- [ ] 以 Tinymist/Typst DocumentTarget provider 重做 code expression 边界导航: 旧的前端 Arrow/Backspace/Delete probe、`#` prefix guard、trailing label 合并和 invisible source 分类都不能保留；`#rect(...)`、`#figure(...) <label>`、display math label、raw/code block 等结构边界必须由 provider 返回 semantic target/range 后再进入 selection/lens/placeholder 决策。
+- [ ] 以 provider-backed DocumentTarget 重做 Up/Down 到结构行/结构对象的导航: 不能靠源码行首 `#`、空白扫描或括号/marker 判断；从相邻文本行按上/下方向键进入 `#rect()`、figure/table/raw/display math/package output 时，应由 provider 给出 visible structure target 或内部 text target。
+- [ ] 删除并重新验收旧 source selection trap guard: 右侧 Document preview 不应把纯空白、短 `#` prefix 或其它 provider 无法证明的 range 画成会卡住方向键的 selection；但过滤逻辑也不能靠前端正则/source 扫描，而应来自 provider target kind。完整 `#rect(...)` 等真实结构仍应通过 provider-backed range 显示 selection。
 - [ ] 补完整 DocumentTarget code navigation: 从完整 `#rect(...)` selection 按 Left/Right/Up/Down 后必须能离开、进入内部 text target 或选中相邻结构；`#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])` 等不能只靠第一版 prefix guard。
 - [ ] 补完整 whitespace/empty target 体验: Split/Source 可以自由选择或输入空格，右侧 Document preview 已不再把单个空格画成 selection；后续空格、连续空格、空行、空标题、空列表项和 marker 后空内容都要进入有效字符占位符锚点方案，不能靠不显示 overlay 作为最终体验。
 - [x] 修正第一版 code expression active range 边界: `#rect(...)`、`#figure(...)`、`#image(...)` 等 code expression 作为结构对象被选中或 Source/Split 高亮时，provider/sidecar 返回包含 `#` 的完整 expression，而不是只覆盖 `rect(...)` / `figure(...)` / `image(...)` 函数调用体。Rust source mapping、一次性 CLI、long-lived sidecar client 和 TS UTF-16/UTF-8 转换测试都覆盖；真实 Electron/CDP 已验证 rendered `#rect(...)` click 后 Document selection 和 Source mode source editor selection 都是完整 `#rect(width: 40pt, height: 20pt)`。截图: `/tmp/tylina-rect-complete-code-expression-range.png`、`/tmp/tylina-rect-complete-code-expression-source.png`。
@@ -156,7 +163,7 @@
 - [ ] 补齐 `@` 自动 reference/citation lens 的最终体验: 单行自适应 UI、Tinymist label/citation completion、hover/diagnostics、成功可提交、失败/取消不污染 source，并处理和 trailing label、普通文本 `@`、escape `\@` 的边界。
 - [x] 接入第一版 Document selection Enter/Shift+Enter/Cmd+Enter 路由: 普通文本 selection 下裸 Enter 打开 selection lens，不再用回车替换选区；Shift+Enter 用换行替换当前选区；Cmd+Enter 向下插入新行并跳转；lens 内 Cmd+Enter 插入换行而不是提交。真实 Electron/CDP 已验证 source 结果、lens state 和截图。截图: `/tmp/tylina-selection-enter-lens-shortcuts.png`。
 - [ ] 补完并验收 Document/Lens 换行快捷键全矩阵: Document text caret 模式下 Shift+Enter 输入换行，Cmd+Enter 向下插入新行并把 caret 跳到新行；普通文本 selection 下裸 Enter 统一打开 selection lens，不能用回车替换当前选区；Shift+Enter 才用一个换行替换当前选区内容；Cmd+Enter 也向下插入新行并跳转。Lens 内只有 Enter/check 提交，Cmd+Enter 和 Shift+Enter 都是在 lens draft 中插入换行，不能沿用旧的 Cmd/Ctrl+Enter 提交行为；还需要补 lens 内 Shift+Enter、text caret Shift+Enter、跨平台 Primary+Enter 映射和失败 draft 时 Enter/check 不提交的真实窗口验收。
-- [ ] 重做 Document 方向键、Enter、Backspace/Delete 的 target-aware 行为验收: 普通文本是 caret 和文本编辑；非文本可见对象是 structure selection；裸 Enter 在 text selection 和 structure selection 上都打开 selection lens，在文本 caret 才是换行/续写；Backspace/Delete 在文本、文本 selection、结构 selection、空结构上分别执行可见且可编译的删除、合并、退化或 lens/Source fallback，不能删除看不见的 anchor，不能让 caret 消失，也不能只按源码 offset 猜。
+- [ ] 重做 Document 方向键、Enter、Backspace/Delete 的 target-aware 行为验收: 普通文本是 caret 和文本编辑；非文本可见对象是 structure selection；裸 Enter 在 text selection 和 structure selection 上都打开 selection lens，在文本 caret 才是换行/续写；Backspace/Delete 在文本、文本 selection、结构 selection、空结构上分别执行可见且可编译的删除、合并、退化、lens 或显式源码编辑面动作，不能删除看不见的 anchor，不能让 caret 消失，也不能只按源码 offset 猜。
 - [x] 第一版拆出 source lens UI: `SourceLensButton` / `SourceLensEditor` 已移到 `source-lens-ui.tsx`，`source-lens.ts` 保留 source lens draft/trigger 状态逻辑，避免继续把 lens UI 追加到 `App.tsx`。
 - [ ] 继续拆分 `apps/desktop/src/renderer/src/App.tsx`: PreviewPane/document overlay、Document input bridge/keyboard routing、SourcePane 仍应分文件；当前 App 仍接近 2000 行，后续 lens UI、DocumentTarget 或 input bridge 大改前不能继续堆条件分支。
 
@@ -260,7 +267,7 @@
 - [x] Document mode 点击标题后显示 caret 或 selected source range。
 - [x] Document mode 点击普通段落后记录真实 selected source range。
 - [x] Document mode 点击普通段落后显示可靠 caret。
-- [x] Document mode 点击数学公式后定位 source 或显示合理 fallback。
+- [x] Document mode 点击数学公式后定位 provider-backed source target；粗 range 只能显示明确 selection，不能伪造细 caret。
 - [x] caret 位置来自 provider 的真实结果，不来自 SVG 文本。
 - [x] caret 会闪烁，且高度来自 provider 返回的当前位置 text size，不写死 CSS 高度。
 - [x] caret overlay 以 provider 返回的 insertion x 坐标为中心，不把 2px 光标条左边缘贴到 x；真实 Electron/CDP 已量测英文、中文、中文后英文字符边界，水平差为 0px 或 0.0078px 亚像素误差。截图: `/tmp/tylina-caret-offset-recheck.png`、`/tmp/tylina-caret-cjk-boundaries.png`。
@@ -287,10 +294,10 @@
 - [x] 实现第一版 Document mode 的 draft / committed source 分层。
 - [x] 普通文本输入先写入 draft，真实重编译成功后 promote 到 main source 并推进 source revision；等待成功前保留上一版成功 SVG。
 - [ ] 接入 Tinymist/Typst source context 作为内置 marker 判定基础: 当前 offset 的 Markup/Math/Code mode、identifier 边界、label/reference context 和 on-enter 语义不能靠前端正则硬猜。
-- [ ] 建立 preview anchor / 占位 span 机制: 空标题、空列表、空枚举、空术语项、连续空段落和空样式 run 都能通过真实 Typst 编译得到稳定 caret position/height，不靠相邻行长期猜坐标。
+- [ ] 建立 preview anchor / 占位 span 机制: 空标题、空列表、空枚举、空术语项、空行、连续空段落、lens commit 后无 span 的边界、空白输入后的 caret 和空样式 run 都能通过真实 Typst 编译得到稳定 caret position/height，不靠相邻行、旧 bridge 坐标或 source offset 长期猜坐标。
 - [ ] Preview anchor 只能存在于 preview draft 或 mapping query；不得写入 canonical source、undo history 或 Source/Split 用户源码；anchor span 不能被当作用户 source range。
-- [ ] `=`, `-`, `+` 空结构必须通过 preview-only 占位符号/anchor 产生真实文本 span 或等价 bounds，让 provider 返回准确 caret；旧的 marker/相邻行 fallback 只能算第一版过渡，不能作为最终完成。
-- [ ] 建立 DocumentTarget 导航模型: 点击或方向键落在可编辑文本时显示 text caret；落在非文本但可见的对象/块/图形/公式块/figure/table/CeTZ/Fletcher 等 visible part 时显示 structure selection；普通 Document caret 移动只在 visible editable/selection targets 之间移动，默认跳过 invisible source。
+- [ ] `=`, `-`, `+` 空结构必须通过 preview-only 占位符号/anchor 产生真实文本 span 或等价 bounds，让 provider 返回准确 caret；旧的 marker/相邻行 provider fallback 已删除，不能重新加回来。
+- [ ] 建立 DocumentTarget 导航模型: 点击或方向键落在可编辑文本时显示 text caret；落在非文本但可见的对象/块/图形/公式块/figure/table/CeTZ/Fletcher 等 visible part 时显示 structure selection；落在 `#set`、`#show`、`#let`、`#import`、comment、metadata、`#pagebreak(...)` 等 invisible source 时显示 strip/lens/code area target；普通 Document caret 移动只在 text span、visible structure selection、invisible source target 和 placeholder anchor 之间移动，不按源码 offset 猜。
 - [ ] DocumentTarget 导航模型必须覆盖 invisible source: Left/Right/Up/Down 或 Backspace/Delete 从 visible target 边界遇到 `#pagebreak(...)`、`#set text(red)`、`#let x = 1`、局部 `#show`、comment 或 metadata 时，不能画假 caret 或静默删除；必须先打开明确可见的 page-between strip 或页内 source lens-like editor。
 - [ ] Backspace/Delete/方向键覆盖空结构: 第一版 Backspace 已能让空标题、空列表/枚举和空术语 marker 从正文/term slot 退化为普通空编辑位；还需要补 Delete、连续空段落、term description slot 间移动/退化、IME、方向键进入/离开和真实窗口验收，保证 caret 不消失。
 - [x] 第一版 `=`, `-`, `+`, `/` Document structure intent: collapsed caret 在行首/空编辑位输入 marker 时自动生成可编译的 `= `、`- `、`+ `、`/ ` source patch，caret 落在正文/term slot；在已有 heading 正文 slot 继续输入 `=` 会升级为 `== `。这只是 marker/source intent，空结构准确 caret 仍必须接 preview anchor，完整术语列表 description slot 仍未完成。
@@ -322,7 +329,7 @@
 - [ ] 真实系统 IME 的 preedit 下划线/候选窗、取消、Backspace 改候选、空格/回车选词和 focus/selection 恢复仍要实测；如果平台只在 native control 中显示 preedit，也不能退回假 overlay，而要保证 draft compile、native candidate 和 final commit 三者不冲突。
 - [x] 第一版 Document draft 编译成功后才提交到主 workspace/history。
 - [x] 第一版 Document draft 编译失败时保留上一版成功预览和 committed source revision/history，并显示底部轻量错误提示。
-- [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback、局部错误展示和 pending draft 的 UI 表达。
+- [ ] 继续完善 draft 语义: Source/Split 草稿边界、更完整 source lens positioning/复杂块显式源码编辑面、局部错误展示和 pending draft 的 UI 表达。
 - [x] 输入后 caret 先清除旧 rendered position，真实重编译成功后通过 Tinymist source offset -> rendered positions 重新映射。
 - [x] 第一版 Source/Split 源码选区滚动可见: 切回 source editor 时会把当前 source range 滚入可见区域，长文档中英混排目标已真实截图验证。
 - [ ] 输入后 selection、scroll 在所有路径下不乱跳；当前只完成 Source/Split 打开时 selected source range 可见，不代表完整双向滚动同步。
@@ -351,7 +358,7 @@
 - [x] 真实渲染测试覆盖 rendered block math click -> source range -> Document selection overlay: 点击 display equation 后 selection box 覆盖数学块，Source mode 同步选中 `x^2 + y^2 = z^2`。
 - [x] 真实渲染测试覆盖 rendered figure body click -> source range -> Document selection overlay: 点击 figure 内部非文本主体后 selection box 覆盖 source-backed figure 内容，Source mode 同步选中整个 `figure(...)` 调用，同页中文英文文本正常渲染。截图: `/tmp/tylina-figure-source-range.png`。
 - [x] 真实渲染测试覆盖跨源码行 source range -> Document selection overlay: Source mode 选中 `English line.\n第二行中文 mixed English` 后，Document preview 显示两个 provider-backed selection boxes。截图: `/tmp/tylina-cross-line-selection-boxes.png`。
-- [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、Source/Split 草稿边界、更完整 source lens positioning/复杂块 fallback 和错误恢复。
+- [ ] 真实渲染测试继续覆盖真实平台 IME/composition 全路径、Source/Split 草稿边界、更完整 source lens positioning/复杂块显式源码编辑面和错误恢复。
 
 ## Phase 6: 选区和 source lens
 
@@ -366,17 +373,17 @@
 - [ ] 如需 selection label，只能短暂显示，且不能变成常驻 chrome。
 - [x] 第一版复制、剪切、粘贴、删除作用于当前 main-file source range；copy/cut/paste 只处理 `text/plain`，不读 SVG/DOM 文本。
 - [ ] 补富剪贴板和复杂选区语义；不要把第一版 plain text copy/cut 冒充完整剪贴板模型。
-- [ ] 建立 Document target / active edit range / editing surface 三层状态: text caret、structure selection、fallback range、Document lens、Split/Source editor 都共享同一当前范围。
+- [ ] 建立 Document target / active edit range / editing surface 三层状态: text caret、structure selection、provider coarse range、Document lens、Split/Source editor 都共享同一当前范围。
 - [ ] Split mode 必须明确当前 active editing surface 是左侧 Source editor 还是右侧 Document preview/input bridge；点击右侧 Document 后，键盘、IME、paste、方向键和 selection intent 应归 Document surface，不能继续被左侧 source editor 默认 focus 吃掉；点击左侧 source editor 后才归 Source surface。
 - [ ] Source mode 和 Split 左侧 source editor 必须保持自由源码编辑器语义: caret 移动、选择、输入、删除、paste、补全和暂时不可编译的中间态都按普通文本/代码编辑器处理；不会因为经过 `#rect(...)`、`#figure(...)`、`$x$`、`*strong*` 自动进入 Document structure selection 或 source lens。左侧 source selection/caret 同步到右侧 preview 只是尽力而为的可视反馈，失败时降级，不限制源码编辑。
 - [ ] 点击和方向键移动到普通文本时显示 caret；普通文本 collapsed caret 下 Enter 是换行/新段落/列表续写，不打开 lens。
 - [ ] 用真实 Typst 可编译的有效字符占位符锚点替代旧 caret fallback: 空标题、空列表项、空段落、连续回车和 marker 后空内容必须通过 source/draft 中可产生真实 span 的 placeholder 来定位 caret；用户输入后替换/清理 placeholder。禁止继续扩大相邻行、空白 range、SVG/DOM/debug span 或纯前端坐标猜测 fallback。
 - [ ] 点击和方向键移动到 inline math、display math、table/figure 非文本结构、CeTZ/Fletcher、theorem body、包输出等结构对象时显示 selection 高亮，不显示假 caret。
 - [ ] 实现结构 selection 与内部文本 caret 的方向键进出规则: `#rect()[text]`、`#rect(.., [text])`、`#figure(.., caption: [xxxx])` 等结构从外侧移动进入时先选中完整外层 expression；继续沿同方向移动时进入可定位内部文本的末尾/开头；穿过内部文本后回到外层 structure selection；再继续移动才从包含 `#` 的外层 range 边界离开。所有 selection 后续方向键都必须从 selection 自己的方向边界和可见子 target 出发，不能沿用进入 selection 前的旧 caret/focus。
-- [x] 接入第一版 Document ArrowLeft/ArrowRight 结构边界选择: collapsed caret 或相邻 selection 从左右边界进入 `#rect(...)` 这类 code expression 时，先通过真实 provider selection ladder 选中包含 `#` 的完整 expression，跳过短 `#` / `#rect` 前缀候选；Source mode 仍保持普通源码编辑语义。Renderer 单测覆盖右边界、左边界和相邻 selection；真实 Electron/CDP 验证 `Before #rect(width: 28pt, height: 14pt) After` 中 ArrowRight/ArrowLeft 都选中完整 `#rect(width: 28pt, height: 14pt)` 并显示 rendered selection box。截图: `/tmp/tylina-arrow-right-rect-structure-selection.png`、`/tmp/tylina-arrow-left-rect-structure-selection.png`。
+- [ ] 以 Tinymist/Typst DocumentTarget provider 重做 Document ArrowLeft/ArrowRight 结构边界选择: collapsed caret 或相邻 selection 从左右边界进入 `#rect(...)`、`#figure(...) <label>`、math/raw/table/package output 时，必须由 provider 给出完整 semantic target/range；不能使用前端源码扫描、短 prefix 过滤或 label 正则合并。
 - [ ] 实现结构边界 Backspace/Delete 保护选择: 例如 `A #rect() B` 中 caret 在 `B` 前时，第一次 Backspace 只选中完整 `#rect()` structure range 并显示 selection，不直接删除；已有 structure selection 且 draft 编译/错误恢复可用时，再次 Backspace/Delete 才删除或退化该完整 active range。`#rect[<caret>ABC]`、`#rect()[<caret>ABC]`、`#rect(.., [<caret>ABC])`、`#figure(.., caption: [<caret>xxxx])` 这类含内部文本的结构，在内部 caret 位于文本开头时 Backspace 也应先提升到外层 structure selection，不能删除不可见/结构 marker 或污染 source。
-- [x] 接入第一版 Document Backspace 结构边界保护选择: collapsed caret 前一个 source 字符是结构边界字符时，Document Backspace 先用真实 provider selection ladder 查找最小完整 `#...` code expression range，命中后只选中结构、不改 source；已有结构 selection 下再次 Backspace 才删除。Renderer 单测覆盖 `#rect[<caret>ABC]`、`#rect(...)<caret>` 和 `#rect[A<caret>BC]` 不误触发；真实 Electron/CDP 验证 `#rect[<caret>ABC]` 第一次 Backspace 选中完整 `#rect[ABC]` 且 source 不变，第二次 Backspace 删除结构。截图: `/tmp/tylina-backspace-rect-body-start-selects-structure.png`、`/tmp/tylina-backspace-rect-body-start-deletes-structure.png`。
-- [x] 接入第一版 Document Delete 结构边界保护选择: collapsed caret 位于 `#rect(...)` 左边界时，Document Delete 会先 probe `#` 后的 provider selection ladder，选中包含 `#` 的完整 code expression，不先删除 `#`；已有结构 selection 下再次 Delete 才删除完整 active range。Renderer 单测覆盖 Delete 左边界、body end、普通文本中间不误触发，并防止 `#set ...` 这类前置 code expression 父范围被误选为当前 `#rect(...)`。真实 Electron/CDP 验证 `#set page(...)\nBefore #rect(...) After` 中从文本 caret ArrowRight 到 `#rect` 左边界后，第一下 Delete source 不变且选中完整 `#rect(width: 28pt, height: 14pt)`，第二下 Delete 才删除结构。截图: `/tmp/tylina-delete-rect-structure-selects-first.png`、`/tmp/tylina-delete-rect-structure-deletes-second.png`。
+- [ ] 以 Tinymist/Typst DocumentTarget provider 重做 Document Backspace 结构边界保护选择: 在 `#rect[<caret>ABC]`、`#rect()[<caret>ABC]`、`#figure(.., caption: [<caret>Caption])` 等内部文本边界，Backspace 必须先得到 provider-backed 外层 structure target，不能靠前端看前一个字符或 bracket marker 决定。
+- [ ] 以 Tinymist/Typst DocumentTarget provider 重做 Document Delete 结构边界保护选择: 在 `#rect(...)`、figure/math/raw/table/package output 左右边界，Delete 必须先得到 provider-backed structure target；不能靠 `source[offset] === '#`、行首 `#` 或 bracket/label 正则判断。
 - [ ] 点击 table cell、figure caption、theorem/showybox/Touying body 内可定位普通文本时显示 text caret 并直接编辑；双击、selection ladder、非 Option 的扩选快捷键或点击非文本装饰区域才扩大到 cell/caption/body/container selection。
 - [ ] Table/figure selection ladder 覆盖 cell/caption text -> cell/caption content -> row/column/body -> table/figure call；删除/copy/paste 按当前层级作用于 source range。
 - [ ] 非折叠 Document selection 状态下裸 Enter 统一打开对应 selection lens，包括普通文本 selection 和结构 selection；Split/Source 仍要定位并浅高亮 source editor range，但右侧 Document surface 的 Enter 不能回退成换行替换选区。
@@ -398,8 +405,9 @@
 - [ ] Escape 或 x icon 取消，恢复打开 lens 前的 source、preview、selection/caret 和 history，并把焦点恢复到 lens 打开前的正确 editing surface；Document-only 里取消后 input bridge/Document surface 必须能继续接收 Left/Right/Up/Down、Backspace、输入和 IME，不能卡成失焦状态。
 - [x] 接入第一版 source lens Esc 后 Document refocus: lens 取消/提交后通过显式 focus return request 让 PreviewPane 把焦点还给 document input bridge，避免 Esc 后 activeElement 掉到已卸载的 lens textarea/body。真实 Electron/CDP 验证 Split 右侧 Document surface 打开 selection lens 后按 Esc，lens 消失且 `document-input-bridge` 重新成为 activeElement，随后方向键仍由 bridge 接收。截图: `/tmp/tylina-source-lens-esc-refocus-document.png`。这只证明焦点恢复；selection lens anchor 恢复见下一条，trigger lens caret 和复杂结构 target 仍需补验。
 - [x] 接入第一版 source lens Esc 后 selection anchor 恢复: selection lens 取消或未修改提交时，先恢复打开 lens 前的 `selectedSourceRange`，再恢复对应 rendered selection boxes，避免异步 source mapping 用折叠状态覆盖高亮。真实 Electron/CDP 验证 Split 中选中 `source` 打开 lens 后按 Esc，0/25/100/300/900ms 均保持同一 selection box，`document-input-bridge` 为 activeElement，lens 消失后 `{}` button 仍可继续打开。截图: `/tmp/tylina-source-lens-esc-restores-selection.png`。
-- [ ] Focus 离开 lens、鼠标点击其它位置或输入焦点移出 lens 时执行 finish: 最新 draft 编译成功就确认，最新 draft 编译失败就像 Escape 一样取消，允许用户离开失败 lens。
-- [ ] Lens finish 不能用旧成功 preview 提交当前 pending 或失败 draft；pending 时必须等待当前 draft 结果或保持 pending。
+- [x] 接入第一版 lens blur/boundary-arrow finish intent: SourceLensEditor 的 blur 和 collapsed boundary ArrowLeft/Right/Up/Down 会请求 finish；App 复用既有 commit/cancel 路径，成功可提交时确认，失败时取消，pending 时设置 pending finish 并等待当前 draft 编译结果，避免用旧成功 preview 提交。当前由 renderer/model 测试覆盖，还没有真实窗口截图、相邻 Document target 迁移或鼠标外部点击 hit 合并。
+- [ ] Focus 离开 lens、鼠标点击其它位置或输入焦点移出 lens 时执行完整 finish: 最新 draft 编译成功就确认，最新 draft 编译失败就像 Escape 一样取消，允许用户离开失败 lens；第一版已有 blur intent，但还需真实窗口验收和外部点击事务整合。
+- [x] Lens finish 第一版 pending guard: pending 时不会用旧成功 preview 提交；blur/boundary finish 会等待当前 draft 结果，成功才提交，失败则取消。后续仍要把 pending 状态的 UI 表达和真实窗口验证补齐。
 - [ ] Inline math lens 的 source caret/selection 与 rendered preview caret/selection 通过 provider/draft mapping 双向同步；点击或拖选 rendered math preview 能回到 lens 内 source offset/range。
 - [ ] Lens 定位必须避开当前 active edit range；不能遮挡正在编辑的文字、公式、图形或块。
 - [ ] Lens 宽度按内容和上下文自适应；短内容保持短而轻，超过最大宽度或可用空间时才折行或内部滚动。
@@ -431,7 +439,7 @@
 - [ ] 支持可切换 main file，包含打开项目后选择入口、切换入口、保存和最近文件/项目状态；workspace 内不只有一个固定 main，文件树中双击任意 `.typ` 应能把它设为当前 main file 并触发真实编译/预览/source mapping 更新。
 - [x] 支持第一版 `#import` 后端编译和 source mapping；已验证 main file import `dep.typ` 后，`dep.typ` 的 source offset 能映射到 rendered position，反向 hit 回到 `dep.typ` source range。
 - [x] 支持第一版 imported file source lens 状态和编译触发: non-main file draft 会进入 compile workspace 并改变 compile request key；提交/undo 作用于 imported file path。
-- [x] 支持第一版 imported file Source/Split fallback 状态: source pane 跟随 selected source range file path，编辑/undo 作用于 imported file，不改写 main file。
+- [x] 支持第一版 imported file Source/Split 显式源码编辑面状态: source pane 跟随 selected source range file path，编辑/undo 作用于 imported file，不改写 main file。
 - [x] 支持第一版 `#include` 后端编译和 source mapping；已验证 main file include `chapter.typ` 后，`chapter.typ` 的 source offset 能映射到 rendered position，反向 hit 回到 `chapter.typ` source range，serve session 更新 included memory file 后下一次编译会更新页数。
 - [x] 支持第一版内存 SVG image resource 编译: TS client 和 Rust sidecar 会传递 base64 resource bytes，真实 `#image("asset.svg")` 能编译。
 - [x] 支持第一版内存 SVG image resource source mapping 回归: 中英混排文档里的 image source range 能映射到 rendered selection box，image hit 能回到完整 image 调用。
@@ -458,13 +466,13 @@
 
 ## Phase 8: 第三方包通用体验
 
-- [ ] 重新定义包输出 Level 0-3 的验收标准: Level 0/1/2/3 分别需要哪些 provider 测试、sidecar/TS 测试、真实窗口截图、source lens commit/undo 和 Source/Split fallback 证据，必须写清楚；一个 label/body fixture 不能代表整个包完成。
+- [ ] 重新定义包输出 Level 0-3 的验收标准: Level 0/1/2/3 分别需要哪些 provider 测试、sidecar/TS 测试、真实窗口截图、source lens commit/undo 和 Source/Split 显式源码编辑面证据，必须写清楚；一个 label/body fixture 不能代表整个包完成。
 - [x] 已有 package 后端证据: showybox、CeTZ、cetz-plot、Lilaq、Fletcher、Theorion、Touying 的最小中英混合 fixture 可以真实编译，并覆盖部分 rendered position、selection boxes、reverse hit、selection ladder 或 pageIndex 隔离。
 - [x] 已有 package source lens 纵向切片证据: CeTZ/Fletcher label 可打开 source lens；cetz-plot/Lilaq legend label、Theorion theorem body、Touying first slide body 已验证 source lens live preview 和提交回写。它们只是当前机制可行性证据，不代表 Level 3 包体验完成。
 - [ ] 重新研究 CeTZ 的完整体验: canvas/content 普通文本是否可直接编辑、draw call/shape/coordinate/label 如何作为 selection ladder 层级、何时进入 lens/Source/Split、多行 lens 是否遮挡画布、commit/undo/错误恢复如何验收。
-- [ ] 重新研究 cetz-plot 的完整体验: legend label、axis label、plot.add 参数、style/color/mark/数据点分别如何定位、选择、lens 编辑和 fallback；当前 legend label 切片不能代表 plot 参数专用 UX 完成。
-- [ ] 重新研究 Lilaq 的完整体验: diagram/plot title、axis label、legend label、series 参数和图形装饰如何区分可编辑文本、结构参数和 fallback。
-- [ ] 重新研究 Fletcher 的完整体验: node label、edge label、node/edge 参数、diagram 参数和较大 diagram 的 Source/Split fallback；当前 node label source lens 只能算证据。
+- [ ] 重新研究 cetz-plot 的完整体验: legend label、axis label、plot.add 参数、style/color/mark/数据点分别如何定位、选择、lens 编辑和显式源码编辑面；当前 legend label 切片不能代表 plot 参数专用 UX 完成。
+- [ ] 重新研究 Lilaq 的完整体验: diagram/plot title、axis label、legend label、series 参数和图形装饰如何区分可编辑文本、结构参数和显式源码编辑面。
+- [ ] 重新研究 Fletcher 的完整体验: node label、edge label、node/edge 参数、diagram 参数和较大 diagram 的 Source/Split 显式源码编辑面；当前 node label source lens 只能算证据。
 - [ ] 重新研究 theorem/theorion/showybox 的完整体验: body 内普通文本优先直接 text caret，title/参数/body/container 通过 selection ladder 区分，复杂 block 进入 lens 或 Source/Split。
 - [ ] 重新研究 Touying 的完整体验: slide body、title slide、theme config、subslide、pause、only、uncover、slide navigator 和 page/slide 定位如何进入统一 Document target / active edit range / editing surface。
 - [ ] Touying 小样例能切换当前 slide/page。
@@ -472,7 +480,7 @@
 - [ ] Touying slide 内容点击后能定位源码并打开合理 source lens 或 Source/Split；当前只有 first slide body 的 source lens 纵向切片证据，不代表 slide navigator、subslide 或复杂 theme/title 配置完成。
 - [ ] Touying title slide、theme config、slide block 等复杂结构优先进入 Source/Split 或 source lens。
 - [ ] 记录 subslide、pause、only、uncover 等细粒度状态的后续处理缺口。
-- [ ] 每个进入 Level 3 的 package fixture 都必须至少覆盖: compile/render、click target、selection/outline、selection ladder 或 fallback、source lens/Source edit、live preview、commit、undo、错误恢复、真实窗口截图；只覆盖其中一部分时只能记录为证据。
+- [ ] 每个进入 Level 3 的 package fixture 都必须至少覆盖: compile/render、click target、selection/outline、selection ladder 或 provider coarse target、source lens/Source edit、live preview、commit、undo、错误恢复、真实窗口截图；只覆盖其中一部分时只能记录为证据。
 - [ ] package 输出中的普通文本、结构参数、装饰图元和不可编辑输出必须分清；不能把所有 package 输出默认整块 lens，也不能在无法定位的图形上画假 caret。
 - [ ] 不为每个包做专用基础编辑器。
 

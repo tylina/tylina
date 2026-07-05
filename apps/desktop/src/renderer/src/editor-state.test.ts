@@ -35,7 +35,6 @@ import {
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
-  createDocumentArrowStructureBoundaryProbeOffset,
   createSourceSelectionForRange,
   createSourceRangeForSelection,
   createPagePointFromClientPoint,
@@ -54,9 +53,6 @@ import {
   createSourcePaneState,
   createSourcePaneSelectionScrollTop,
   createSourceRangeBetweenSourceRanges,
-  pickDocumentArrowStructureBoundaryRange,
-  pickDocumentBackspaceStructureBoundaryRange,
-  pickDocumentDeleteStructureBoundaryRange,
   createTestModeSnapshot,
   emitRenderedEvent,
   initialSource,
@@ -65,8 +61,6 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   setEditorMode,
-  shouldProbeDocumentArrowStructureBoundary,
-  shouldProbeDocumentDeleteStructureBoundary,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
@@ -1050,6 +1044,35 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('uses a preview-only anchor for a blank paragraph created by Enter', () => {
+    const source = 'Alpha\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const paragraphEnd = source.indexOf('\n')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, paragraphEnd)
+    )
+
+    const blankParagraphDraft = applyDocumentTextInput(selected, '\n')
+    const compileWorkspace = createEditorCompileWorkspace(blankParagraphDraft)
+
+    expect(blankParagraphDraft.source).toBe('Alpha\n\nBeta\n')
+    expect(blankParagraphDraft.source).not.toContain('\u00A0')
+    expect(blankParagraphDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(blankParagraphDraft.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(blankParagraphDraft, paragraphEnd + 1)
+    )
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'Alpha\n\u00A0\nBeta\n'
+    )
+  })
+
   test('keeps Shift+Enter replacement distinct from Command+Enter line-below insertion', () => {
     const source = 'Alpha Beta Gamma\nNext line\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -1268,9 +1291,9 @@ describe('desktop editor state', () => {
 
       expect(degraded.source).toBe('')
       expect(degraded.selectedSourceRange).toEqual(createSourceRangeForOffsets(degraded, 0))
-      expect(degraded.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
+      expect(degraded.pendingSourcePatch?.kind).toBe('document-anchor-preview')
       expect(degraded.source).not.toContain('\u00A0')
-      expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('')
+      expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('\u00A0')
     }
   })
 
@@ -1381,6 +1404,57 @@ describe('desktop editor state', () => {
       column: 4
     })
     expect(movedDown.selectedRenderedPositions).toEqual([])
+  })
+
+  test('uses a placeholder anchor when caret movement lands on an empty line target', () => {
+    const source = 'Alpha\n\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const alphaOffset = source.indexOf('Alpha') + 'Al'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+
+    const movedDown = applyDocumentCaretMove(selected, 'down')
+    const compileWorkspace = createEditorCompileWorkspace(movedDown)
+
+    expect(movedDown.selectedSourceRange).toEqual(createSourceRangeForOffsets(movedDown, 6))
+    expect(movedDown.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(movedDown.source).not.toContain('\u00A0')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'Alpha\n\u00A0\nBeta\n'
+    )
+  })
+
+  test('clears the placeholder anchor when caret movement leaves an empty line target', () => {
+    const source = 'Alpha\n\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 2)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const emptyLineTarget = applyDocumentCaretMove(selected, 'down')
+
+    const betaTarget = applyDocumentCaretMove(emptyLineTarget, 'down')
+
+    expect(emptyLineTarget.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(betaTarget.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(betaTarget, source.indexOf('Beta'))
+    )
+    expect(betaTarget.pendingSourcePatch).toBeNull()
+    expect(createEditorCompileWorkspace(betaTarget)).toBe(betaTarget.workspace)
   })
 
   test('collapses a document selection to the requested edge when moving the caret', () => {
@@ -1893,11 +1967,9 @@ describe('desktop editor state', () => {
     expect(shouldOpenDocumentSelectionLensOnEnter(structureSelection)).toBe(true)
   })
 
-  test('does not render invisible or incomplete source selections as document selections', () => {
+  test('does not render whitespace-only source selections as document selections', () => {
     const source = 'Before #rect(width: 40pt, height: 20pt)  After.\n'
     const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = source.indexOf('  After.')
     const spaceStart = source.indexOf('  After.')
     const textStart = source.indexOf('Before')
 
@@ -1909,414 +1981,10 @@ describe('desktop editor state', () => {
     ).toBe(false)
     expect(
       shouldRenderDocumentSourceSelectionRange(
-        createSourceRangeForOffsets(state, expressionStart, expressionStart + '#'.length),
-        source
-      )
-    ).toBe(false)
-    expect(
-      shouldRenderDocumentSourceSelectionRange(
-        createSourceRangeForOffsets(state, expressionStart, expressionEnd),
-        source
-      )
-    ).toBe(true)
-    expect(
-      shouldRenderDocumentSourceSelectionRange(
         createSourceRangeForOffsets(state, textStart, textStart + 'Before'.length),
         source
       )
     ).toBe(true)
-  })
-
-  test('picks the outer code expression when backspace starts at structure body text', () => {
-    const source = '#rect[ABC]\n'
-    const state = createInitialEditorState(source)
-    const caretAtBodyStart = createSourceRangeForOffsets(state, source.indexOf('ABC'))
-    const textRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('ABC'),
-      source.indexOf('ABC') + 'ABC'.length
-    )
-    const contentRange = createSourceRangeForOffsets(state, source.indexOf('['), source.indexOf(']') + 1)
-    const expressionRange = createSourceRangeForOffsets(state, source.indexOf('#rect'), source.indexOf('\n'))
-
-    expect(
-      pickDocumentBackspaceStructureBoundaryRange(caretAtBodyStart, [
-        textRange,
-        contentRange,
-        expressionRange
-      ], source)
-    ).toEqual(expressionRange)
-  })
-
-  test('picks the outer code expression when backspace reaches the structure end', () => {
-    const source = '#rect(width: 40pt, height: 20pt)\nAfter.\n'
-    const state = createInitialEditorState(source)
-    const expressionEnd = source.indexOf('\nAfter.')
-    const caretAfterExpression = createSourceRangeForOffsets(state, expressionEnd)
-    const callRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('rect'),
-      expressionEnd
-    )
-    const expressionRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('#rect'),
-      expressionEnd
-    )
-
-    expect(
-      pickDocumentBackspaceStructureBoundaryRange(caretAfterExpression, [
-        callRange,
-        expressionRange
-      ], source)
-    ).toEqual(expressionRange)
-  })
-
-  test('does not pick a structure backspace range in the middle of editable text', () => {
-    const source = '#rect[ABC]\n'
-    const state = createInitialEditorState(source)
-    const caretAfterA = createSourceRangeForOffsets(state, source.indexOf('ABC') + 'A'.length)
-    const expressionRange = createSourceRangeForOffsets(state, source.indexOf('#rect'), source.indexOf('\n'))
-
-    expect(
-      pickDocumentBackspaceStructureBoundaryRange(caretAfterA, [expressionRange], source)
-    ).toBeNull()
-  })
-
-  test('picks the outer code expression when delete enters a structure boundary', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = source.indexOf('\nAfter.')
-    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
-    const hashRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#'.length
-    )
-    const functionPrefixRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#rect'.length
-    )
-    const callRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('rect'),
-      expressionEnd
-    )
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentDeleteStructureBoundaryRange(caretBeforeExpression, [
-        hashRange,
-        functionPrefixRange,
-        callRange,
-        expressionRange
-      ], source)
-    ).toEqual(expressionRange)
-  })
-
-  test('picks the outer code expression when delete reaches the structure body end', () => {
-    const source = '#rect[ABC]\n'
-    const state = createInitialEditorState(source)
-    const caretAtBodyEnd = createSourceRangeForOffsets(
-      state,
-      source.indexOf('ABC') + 'ABC'.length
-    )
-    const textRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('ABC'),
-      source.indexOf('ABC') + 'ABC'.length
-    )
-    const contentRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('['),
-      source.indexOf(']') + 1
-    )
-    const expressionRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('#rect'),
-      source.indexOf('\n')
-    )
-
-    expect(
-      pickDocumentDeleteStructureBoundaryRange(caretAtBodyEnd, [
-        textRange,
-        contentRange,
-        expressionRange
-      ], source)
-    ).toEqual(expressionRange)
-  })
-
-  test('does not pick a structure delete range in the middle of editable text', () => {
-    const source = '#rect[ABC]\n'
-    const state = createInitialEditorState(source)
-    const caretAfterA = createSourceRangeForOffsets(state, source.indexOf('ABC') + 'A'.length)
-    const expressionRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('#rect'),
-      source.indexOf('\n')
-    )
-
-    expect(
-      pickDocumentDeleteStructureBoundaryRange(caretAfterA, [expressionRange], source)
-    ).toBeNull()
-  })
-
-  test('does not pick an earlier code expression parent when deleting into a later structure', () => {
-    const source = '#set page(width: 320pt)\nBefore #rect(width: 28pt, height: 14pt) After.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
-    const previousTopLevelRange = createSourceRangeForOffsets(state, 0, source.length)
-
-    expect(
-      pickDocumentDeleteStructureBoundaryRange(caretBeforeExpression, [
-        previousTopLevelRange
-      ], source)
-    ).toBeNull()
-  })
-
-  test('picks the outer code expression when arrow right enters a structure boundary', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = source.indexOf('\nAfter.')
-    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
-    const hashRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#'.length
-    )
-    const functionPrefixRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#rect'.length
-    )
-    const callRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('rect'),
-      expressionEnd
-    )
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentArrowStructureBoundaryRange(caretBeforeExpression, [
-        hashRange,
-        functionPrefixRange,
-        callRange,
-        expressionRange
-      ], source, 'right')
-    ).toEqual(expressionRange)
-  })
-
-  test('picks the outer code expression when arrow left enters a structure boundary', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = source.indexOf('\nAfter.')
-    const caretAfterExpression = createSourceRangeForOffsets(state, expressionEnd)
-    const hashRange = createSourceRangeForOffsets(
-      state,
-      expressionStart,
-      expressionStart + '#'.length
-    )
-    const callRange = createSourceRangeForOffsets(
-      state,
-      source.indexOf('rect'),
-      expressionEnd
-    )
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentArrowStructureBoundaryRange(caretAfterExpression, [
-        hashRange,
-        callRange,
-        expressionRange
-      ], source, 'left')
-    ).toEqual(expressionRange)
-  })
-
-  test('does not pick an earlier code expression parent when arrow right enters a later structure', () => {
-    const source = '#set page(width: 320pt)\nBefore #rect(width: 28pt, height: 14pt) After.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const caretBeforeExpression = createSourceRangeForOffsets(state, expressionStart)
-    const previousTopLevelRange = createSourceRangeForOffsets(state, 0, source.length)
-
-    expect(
-      pickDocumentArrowStructureBoundaryRange(caretBeforeExpression, [
-        previousTopLevelRange
-      ], source, 'right')
-    ).toBeNull()
-  })
-
-  test('picks the outer code expression when arrow left starts from an adjacent selection', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt) After.\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = source.indexOf(' After.')
-    const adjacentSpaceSelection = createSourceRangeForOffsets(
-      state,
-      expressionEnd,
-      expressionEnd + ' '.length
-    )
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentArrowStructureBoundaryRange(adjacentSpaceSelection, [
-        adjacentSpaceSelection,
-        expressionRange
-      ], source, 'left')
-    ).toEqual(expressionRange)
-  })
-
-  test('picks a whole code expression when arrow down lands on a structure line', () => {
-    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = expressionStart + '#rect()'.length
-    const caretOnPreviousLineSameColumn = createSourceRangeForOffsets(
-      state,
-      source.indexOf('Typst')
-    )
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentArrowStructureBoundaryRange(caretOnPreviousLineSameColumn, [
-        expressionRange
-      ], source, 'down')
-    ).toEqual(expressionRange)
-  })
-
-  test('picks a whole code expression when arrow up lands on a structure line', () => {
-    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = expressionStart + '#rect()'.length
-    const caretOnNextLineSameColumn = createSourceRangeForOffsets(
-      state,
-      source.indexOf('预览')
-    )
-    const expressionRange = createSourceRangeForOffsets(state, expressionStart, expressionEnd)
-
-    expect(
-      pickDocumentArrowStructureBoundaryRange(caretOnNextLineSameColumn, [
-        expressionRange
-      ], source, 'up')
-    ).toEqual(expressionRange)
-  })
-
-  test('probes arrow structure boundaries only at code expression edges', () => {
-    const source = 'Before #rect(width: 40pt, height: 20pt)\nAfter.\n'
-    const state = createInitialEditorState(source)
-    const beforeExpression = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('#rect'))
-    )
-    const afterExpression = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('\nAfter.'))
-    )
-    const afterExpressionSelection = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(
-        state,
-        source.indexOf('\nAfter.'),
-        source.indexOf('\nAfter.') + '\n'.length
-      )
-    )
-    const insideText = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('Before') + 'B'.length)
-    )
-
-    expect(shouldProbeDocumentArrowStructureBoundary(beforeExpression, 'right')).toBe(true)
-    expect(shouldProbeDocumentArrowStructureBoundary(afterExpression, 'left')).toBe(true)
-    expect(shouldProbeDocumentArrowStructureBoundary(afterExpressionSelection, 'left')).toBe(true)
-    expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'right')).toBe(false)
-    expect(shouldProbeDocumentArrowStructureBoundary(insideText, 'left')).toBe(false)
-  })
-
-  test('probes horizontal arrow structure boundaries across invisible whitespace', () => {
-    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
-    const state = createInitialEditorState(source)
-    const expressionStart = source.indexOf('#rect')
-    const expressionEnd = expressionStart + '#rect()'.length
-    const englishLineEnd = source.indexOf('\n\n#rect')
-    const chineseStart = source.indexOf('中文')
-    const caretAfterEnglishLine = createSourceRangeForOffsets(state, englishLineEnd)
-    const caretBeforeChineseLine = createSourceRangeForOffsets(state, chineseStart)
-
-    expect(
-      createDocumentArrowStructureBoundaryProbeOffset(
-        source,
-        caretAfterEnglishLine,
-        'right'
-      )
-    ).toBe(expressionStart + '#'.length)
-    expect(
-      createDocumentArrowStructureBoundaryProbeOffset(
-        source,
-        caretBeforeChineseLine,
-        'left'
-      )
-    ).toBe(expressionEnd - ')'.length)
-    expect(shouldProbeDocumentArrowStructureBoundary(
-      applySelectedSourceRange(state, caretAfterEnglishLine),
-      'right'
-    )).toBe(true)
-    expect(shouldProbeDocumentArrowStructureBoundary(
-      applySelectedSourceRange(state, caretBeforeChineseLine),
-      'left'
-    )).toBe(true)
-  })
-
-  test('probes arrow structure boundaries when up or down targets a structure line', () => {
-    const source = 'English Typst preview sample.\n\n#rect()\n\n中文预览样例。\n'
-    const state = createInitialEditorState(source)
-    const previousLineCaret = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('Typst'))
-    )
-    const nextLineCaret = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('预览'))
-    )
-    const plainTextSameLineCaret = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('English') + 'Eng'.length)
-    )
-
-    expect(shouldProbeDocumentArrowStructureBoundary(previousLineCaret, 'down')).toBe(true)
-    expect(shouldProbeDocumentArrowStructureBoundary(nextLineCaret, 'up')).toBe(true)
-    expect(shouldProbeDocumentArrowStructureBoundary(plainTextSameLineCaret, 'right')).toBe(false)
-  })
-
-  test('probes delete structure boundaries only before code expression or structure markers', () => {
-    const source = 'Before #rect[ABC] After.\n'
-    const state = createInitialEditorState(source)
-    const beforeExpression = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('#rect'))
-    )
-    const beforeBodyEnd = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf(']'))
-    )
-    const insideText = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('ABC') + 'A'.length)
-    )
-    const afterExpression = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf(' After.'))
-    )
-
-    expect(shouldProbeDocumentDeleteStructureBoundary(beforeExpression)).toBe(true)
-    expect(shouldProbeDocumentDeleteStructureBoundary(beforeBodyEnd)).toBe(true)
-    expect(shouldProbeDocumentDeleteStructureBoundary(insideText)).toBe(false)
-    expect(shouldProbeDocumentDeleteStructureBoundary(afterExpression)).toBe(false)
   })
 
   test('source lens preview draft can edit an imported workspace file without rewriting the main source', () => {

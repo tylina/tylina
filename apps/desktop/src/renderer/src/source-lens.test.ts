@@ -5,7 +5,9 @@ import {
   applySelectedRenderedSelectionBoxes,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
-  createInitialEditorState
+  createInitialEditorState,
+  setEditorMode,
+  activateDocumentEditingSurface
 } from './editor-state'
 import type { EditorState } from './editor-state'
 import {
@@ -13,10 +15,77 @@ import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createLabelTriggerSourceLensDraft,
-  createReferenceTriggerSourceLensDraft
+  createReferenceTriggerSourceLensDraft,
+  shouldFinishSourceLensOnBoundaryArrow
 } from './source-lens'
 
 describe('source lens triggers', () => {
+  test('finishes the source lens only when arrow keys leave a collapsed text boundary', () => {
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 0, end: 0 },
+        key: 'ArrowLeft'
+      })
+    ).toBe(true)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 3, end: 3 },
+        key: 'ArrowLeft'
+      })
+    ).toBe(false)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 0, end: 2 },
+        key: 'ArrowLeft'
+      })
+    ).toBe(false)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 10, end: 10 },
+        key: 'ArrowRight'
+      })
+    ).toBe(true)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 2, end: 2 },
+        key: 'ArrowUp'
+      })
+    ).toBe(true)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 8, end: 8 },
+        key: 'ArrowUp'
+      })
+    ).toBe(false)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: 'alpha\nbeta',
+        selection: { start: 8, end: 8 },
+        key: 'ArrowDown'
+      })
+    ).toBe(true)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: '$x$',
+        selection: { start: 1, end: 1 },
+        key: 'ArrowUp'
+      })
+    ).toBe(true)
+    expect(
+      shouldFinishSourceLensOnBoundaryArrow({
+        value: '$x$',
+        selection: { start: 1, end: 1 },
+        key: 'ArrowDown'
+      })
+    ).toBe(true)
+  })
+
   test('inserts a newline into the source lens draft at the current selection', () => {
     expect(
       applySourceLensTextInput({
@@ -122,30 +191,36 @@ describe('source lens triggers', () => {
     })
   })
 
-  test('creates a label trigger draft from a provider-backed heading text caret', () => {
-    const source = '= Heading\nParagraph.\n'
+  test('creates automatic trigger drafts from the active Split document surface', () => {
+    const source = 'Before after.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
         pageIndex: 0,
         pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading</text><text>Paragraph.</text></svg>'
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Before after.</text></svg>'
       }
     ])
-    const offset = source.indexOf('\nParagraph.')
+    const offset = source.indexOf('after')
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 150, y: 72, height: 30, kind: 'text' }]
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
     )
+    const splitDocument = activateDocumentEditingSurface(setEditorMode(selected, 'split'))
 
-    expect(createLabelTriggerSourceLensDraft(selected)).toEqual({
+    expect(createCodeTriggerSourceLensDraft(splitDocument)).toMatchObject({
       range: createSourceRangeForOffsets(rendered, offset),
-      value: '<>',
-      originalValue: '',
-      anchorBoxes: [{ pageIndex: 0, x: 150, y: 72, width: 2, height: 30 }],
-      sourceRevision: rendered.workspace.sourceRevision,
-      initialSelection: { start: 1, end: 1 },
-      commitOnEnter: true,
-      triggerKind: 'label'
+      value: '#',
+      triggerKind: 'code'
+    })
+    expect(createInlineMathTriggerSourceLensDraft(splitDocument)).toMatchObject({
+      range: createSourceRangeForOffsets(rendered, offset),
+      value: '$$',
+      triggerKind: 'inline-math'
+    })
+    expect(createReferenceTriggerSourceLensDraft(splitDocument)).toMatchObject({
+      range: createSourceRangeForOffsets(rendered, offset),
+      value: '@',
+      triggerKind: 'reference'
     })
   })
 
@@ -162,24 +237,6 @@ describe('source lens triggers', () => {
     const selected = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
       [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
-    )
-
-    expect(createLabelTriggerSourceLensDraft(selected)).toBeNull()
-  })
-
-  test('does not create a label trigger draft in the middle of heading text', () => {
-    const source = '= Heading\nParagraph.\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Heading</text><text>Paragraph.</text></svg>'
-      }
-    ])
-    const offset = source.indexOf('Heading') + 'He'.length
-    const selected = applySelectedRenderedPositions(
-      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
-      [{ pageIndex: 0, x: 112, y: 72, height: 30, kind: 'text' }]
     )
 
     expect(createLabelTriggerSourceLensDraft(selected)).toBeNull()
@@ -232,6 +289,7 @@ describe('source lens triggers', () => {
     expect(createCodeTriggerSourceLensDraft(selected)).toBeNull()
     expect(createReferenceTriggerSourceLensDraft(selected)).toBeNull()
   })
+
 })
 
 function createSourceRangeForOffsets(

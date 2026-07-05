@@ -13,7 +13,12 @@ import {
 } from './source-editor-language-service-ipc'
 
 const isDev = !app.isPackaged
+const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
 const sourceEditorLanguageService = createSourceEditorLanguageService()
+
+if (isDev && remoteDebuggingPort) {
+  app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
+}
 
 registerDocumentIntelligenceIpc(
   ipcMain,

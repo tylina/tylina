@@ -2,7 +2,11 @@ import { useEffect, useRef } from 'react'
 import type { CSSProperties, JSX } from 'react'
 
 import { createSourceLensOverlayAnchor, type EditorState } from './editor-state'
-import { applySourceLensTextInput, type SourceLensTextSelection } from './source-lens'
+import {
+  applySourceLensTextInput,
+  shouldFinishSourceLensOnBoundaryArrow,
+  type SourceLensTextSelection
+} from './source-lens'
 
 export function SourceLensButton({
   anchorBox,
@@ -49,7 +53,8 @@ export function SourceLensEditor({
   canCommit,
   onChange,
   onCommit,
-  onCancel
+  onCancel,
+  onRequestFinish
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   pageSize: { width: number; height: number }
@@ -61,9 +66,11 @@ export function SourceLensEditor({
   onChange: (value: string) => void
   onCommit: () => void
   onCancel: () => void
+  onRequestFinish: () => void
 }): JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
+  const pointerDownInsideRef = useRef(false)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
   const sourceLensLines = value.split('\n')
   const sourceLensRowCount = Math.min(8, Math.max(1, sourceLensLines.length))
@@ -113,7 +120,24 @@ export function SourceLensEditor({
       data-source-lens-size={sourceLensSize}
       data-source-lens-vertical={anchor.verticalPlacement}
       style={sourceLensStyle}
-      onPointerDown={(event) => event.stopPropagation()}
+      onBlur={(event) => {
+        const nextTarget = event.relatedTarget
+        if (
+          pointerDownInsideRef.current ||
+          (nextTarget instanceof Node && event.currentTarget.contains(nextTarget))
+        ) {
+          return
+        }
+
+        onRequestFinish()
+      }}
+      onPointerDown={(event) => {
+        pointerDownInsideRef.current = true
+        window.setTimeout(() => {
+          pointerDownInsideRef.current = false
+        }, 0)
+        event.stopPropagation()
+      }}
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
@@ -135,6 +159,25 @@ export function SourceLensEditor({
           if (event.key === 'Escape') {
             event.preventDefault()
             onCancel()
+            return
+          }
+
+          if (
+            (event.key === 'ArrowLeft' ||
+              event.key === 'ArrowRight' ||
+              event.key === 'ArrowUp' ||
+              event.key === 'ArrowDown') &&
+            shouldFinishSourceLensOnBoundaryArrow({
+              value: event.currentTarget.value,
+              selection: {
+                start: event.currentTarget.selectionStart,
+                end: event.currentTarget.selectionEnd
+              },
+              key: event.key
+            })
+          ) {
+            event.preventDefault()
+            onRequestFinish()
             return
           }
 
