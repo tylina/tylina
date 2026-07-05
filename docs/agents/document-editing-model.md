@@ -129,6 +129,8 @@ Cmd/Primary + Arrow 与普通 Arrow 共享同一套 target resolution，只改�
 
 Shift + Arrow 是扩选语义，不是“进入结构内部找可编辑文本”。从结构外部 Shift+Left/Right/Up/Down 碰到 `#figure(...) <label>`、`#box[...]`、Theorion theorem、display math、raw/code block 或其它 visible structure 时，应把完整语义结构扩进 selection；从结构内部文本向外扩过边界时，也应提升成完整外层 structure selection，方便 Backspace/Delete、copy/cut、Enter-to-lens 和 undo 处理。这样不会形成 `#figure(re|ct(), caption: [Caption])`、只选中半个 marker、只选中 `#`、或一段不可编译源码碎片的状态。普通文本内部的 Shift 扩选仍可以按字符/词/视觉行工作，但一旦跨到 provider 证明的结构边界，就必须交给 semantic target，而不是继续按 raw source offset 扩。
 
+同一个 structure 内可能有多个甚至嵌套的 `[]` content block 和参数文本，不能只找第一个/最后一个 text leaf。例如 `#figure(table(columns: 3, [项目|], [English], [数值], [A], [sample], [1], [B], [中文], [2]), caption: [中英文 table caption]) <tbl:demo>` 中，Right 应能从 `[项目|]` 移到 `[|English]`，继续按顺序走 `[数值]`、数据行和 caption；Left 也应按相反顺序移动。这个顺序必须由 Tinymist/Typst-aware provider 根据 semantic target 内的可编辑 text leaf 序列和当前 origin 决定，不能靠 `figure`、`caption`、`table`、参数名或 bracket 正则特判。
+
 这类问题不能只靠真实窗口手测发现。每个关键键序都应该有状态级 sequence 回归测试，把真实用户路径拆成明确的 `caret/anchor/selection -> key -> provider target/null -> next state` 断言。例如 `== 结构对象` 连按 Down 要覆盖“空行 anchor pending 时继续 Down 到 `|#rect()` 边界仍走 canonical source + placeholder anchor”；`|#rect()` 按 Right 进入 structure selection 后，要覆盖 Left/Right/Up/Down 仍能从 selection 边界继续产生 anchor/target，而不是因为 input bridge 卸载或 return target 错误而失焦。复杂容器还要补 `#box[|Text]`、`#box[Text|]`、`#figure(rect(), caption: [|Caption]) <label>`、`#figure(rect(), caption: [Caption|]) <label>`、Theorion theorem title/body 的 provider-backed sequence tests，真实 UI 截图只作为补充验收。
 
 `#` 只是进入 code mode 的前缀，不是 Document mode 里的可见结构对象。`#`、`#rect` 这类未闭合 code prefix range 不能成为 structure selection；如果 provider/selection ladder 返回这些短前缀，前端必须忽略它们或升级到包含 `#` 且覆盖完整 expression 的 source range，不能出现 source 只选中 `#`、视觉却像选中整个对象的状态。纯空白 source range 同理不是可导航的结构 selection；Split/Source 可以自由选择空格，但右侧 Document preview 只能尽力显示，不应把空白 range 提升成会卡住方向键的 Document target。
@@ -212,7 +214,7 @@ Lens 打开后:
 
 当前第一版已把 lens textarea 的 blur 和 collapsed boundary ArrowLeft/Right/Up/Down 接到统一 finish intent: 可提交时复用 commit 路径，编译失败时复用 cancel 路径，仍在 pending 时等待当前 draft 的最新编译结果，不提交旧成功 preview。它还没有完成相邻 Document target 迁移、真实窗口截图、lens 内 LSP source editor surface 或 rendered preview 双向 caret 同步。
 
-自动 trigger lens 的关键边界是“不要先污染 source 再靠编译失败回滚”。在普通 Document caret 下输入 `$`、`#`、`@` 或在可附着对象/selection 后输入 `<` 时，Tylina 应先根据 provider/source context 判断是否进入 math、code/script、reference/citation 或 label 入口；一旦确认需要 lens，就创建 lens-local draft，例如 `$<caret>$`、`#<caret>`、`@<caret>` 或 label chip/lens，而不是把半截 marker 写进主 Document source。主 Document 继续显示触发前最后一次成功渲染；只有 lens draft 编译成功并被确认后，才形成 committed source patch 和 history。Escape、取消按钮、失败后离开 lens 都必须恢复到触发前状态，不留下 `$`、`#`、`@` 或 `<` 的半截源码。
+自动 trigger lens 的关键边界是“不要先污染 source 再靠编译失败回滚”。在普通 Document caret 下输入 `$`、`#`、`@` 或在可附着对象/selection 后输入 `<` 时，Tylina 应先根据 provider/source context 判断是否进入 math、code/script、reference/citation 或 label 入口；一旦确认需要 lens，就创建 lens-local draft，例如 `$<caret>$`、`#<caret>`、`@<caret>` 或 label chip/lens，而不是把半截 marker 写进主 Document source。主 Document 继续显示触发前最后一次成功渲染；只有 lens draft 编译成功并被确认后，才形成 committed source patch 和 history。Escape、取消按钮、失败后离开 lens 都必须恢复到触发前状态，不留下 `$`、`#`、`@` 或 `<` 的半截源码。Source/Split 左侧 source editor 和 workspace canonical file 也不能显示 lens draft；它们显示的仍是 committed source，只有 lens editor 和 compile workspace 使用 draft source。
 
 ### Lens UI 规格
 

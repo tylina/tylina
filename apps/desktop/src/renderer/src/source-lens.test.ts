@@ -5,6 +5,8 @@ import {
   applySelectedRenderedSelectionBoxes,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
+  applySourceLensPreviewDraft,
+  createEditorCompileWorkspace,
   createInitialEditorState,
   setEditorMode,
   activateDocumentEditingSurface
@@ -222,6 +224,39 @@ describe('source lens triggers', () => {
       value: '@',
       triggerKind: 'reference'
     })
+  })
+
+  test('keeps automatic trigger drafts out of canonical source and source workspace', () => {
+    const source = 'Intro\n\n== 标题\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Intro</text><text>标题</text></svg>'
+      }
+    ])
+    const blankLineOffset = source.indexOf('\n\n') + 1
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, blankLineOffset)),
+      [{ pageIndex: 0, x: 72, y: 120, height: 16, kind: 'text' }]
+    )
+    const triggerDraft = createCodeTriggerSourceLensDraft(selected)
+    const previewDraft = triggerDraft
+      ? applySourceLensPreviewDraft(selected, {
+          range: triggerDraft.range,
+          replacement: triggerDraft.value
+        })
+      : selected
+    const compileWorkspace = createEditorCompileWorkspace(previewDraft)
+
+    expect(triggerDraft).not.toBeNull()
+    expect(previewDraft.source).toBe(source)
+    expect(previewDraft.workspace.files[previewDraft.workspace.mainFilePath]?.contents).toBe(
+      source
+    )
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'Intro\n#\n== 标题\n'
+    )
   })
 
   test('does not create a label trigger draft for a plain paragraph text caret', () => {

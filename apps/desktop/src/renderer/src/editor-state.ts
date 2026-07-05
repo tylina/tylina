@@ -1151,7 +1151,7 @@ export function applySourceLensPreviewDraft(
 
   return {
     ...state,
-    source: filePath === state.workspace.mainFilePath ? nextSource : state.source,
+    source: state.source,
     pendingSourcePatch,
     compileError: null,
     selectedSourceRange: range,
@@ -1201,7 +1201,7 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
   }
 
   const patch = state.pendingSourcePatch
-  if (state.source === patch.originalSource) {
+  if (patch.draftSource === patch.originalSource) {
     return cancelSourceLensPreviewDraft(state)
   }
 
@@ -2108,6 +2108,32 @@ export function applySelectedRenderedPositions(
     selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position })),
     selectedRenderedSelectionBoxes: []
   }
+}
+
+export function applyDocumentCaretMappingResult(
+  state: EditorState,
+  result:
+    | { kind: 'positions'; positions: RenderedPosition[] }
+    | { kind: 'target'; target: DocumentTarget | null }
+): EditorState {
+  if (result.kind === 'positions') {
+    return applySelectedRenderedPositions(state, result.positions)
+  }
+
+  if (!state.selectedSourceRange || !isCollapsedSourceRange(state.selectedSourceRange)) {
+    return state
+  }
+
+  return (
+    applyDocumentTargetMoveIntent(
+      state,
+      createDocumentTargetMoveIntent({
+        candidateRange: state.selectedSourceRange,
+        direction: 'right',
+        target: result.target
+      })
+    ) ?? state
+  )
 }
 
 export function applySelectedRenderedSelectionBoxes(

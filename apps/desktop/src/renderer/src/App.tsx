@@ -27,6 +27,7 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentInsertLineBelow,
+  applyDocumentCaretMappingResult,
   applyDocumentPaste,
   applyDocumentSelectionMove,
   applyDocumentShiftClickSelection,
@@ -35,7 +36,6 @@ import {
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
   applyRenderedSvgPages,
-  applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   applySelectionLadderExpansion,
@@ -444,10 +444,25 @@ export function App(): JSX.Element {
             filePath: selectedRange.filePath,
             offset: selectedRange.start.offset
           })
-          .then((positions) => ({
-            kind: 'caret' as const,
-            positions: positions.filter((position) => position.kind === 'text')
-          }))
+          .then(async (positions) => {
+            const textPositions = positions.filter((position) => position.kind === 'text')
+            if (textPositions.length > 0) {
+              return {
+                kind: 'positions' as const,
+                positions: textPositions
+              }
+            }
+
+            const target = await documentIntelligence.documentTargetForSourceOffset({
+              workspace,
+              filePath: selectedRange.filePath,
+              offset: selectedRange.start.offset
+            })
+            return {
+              kind: 'target' as const,
+              target
+            }
+          })
 
     void renderedMappingPromise
       .then((result) => {
@@ -473,7 +488,7 @@ export function App(): JSX.Element {
             return applySelectedRenderedSelectionBoxes(currentState, result.boxes)
           }
 
-          return applySelectedRenderedPositions(currentState, result.positions)
+          return applyDocumentCaretMappingResult(currentState, result)
         })
       })
       .catch(() => undefined)
@@ -1398,8 +1413,8 @@ export function App(): JSX.Element {
         }
       },
       hit,
-      currentRenderGeneration: sourceState.workspace.renderGeneration,
-      currentSourceRevision: sourceState.workspace.sourceRevision
+      currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
+      currentSourceRevision: sourceState.preview.snapshot.sourceRevision
     }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
   }
 }

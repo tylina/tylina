@@ -2301,7 +2301,7 @@ describe('desktop editor state', () => {
     const nextSource = '中文段落 English edited 中文 mixed words.\n'
     const compileWorkspace = createEditorCompileWorkspace(draft)
 
-    expect(draft.source).toBe(nextSource)
+    expect(draft.source).toBe(source)
     expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
     expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
     expect(draft.history.undoStack).toHaveLength(0)
@@ -2826,7 +2826,7 @@ describe('desktop editor state', () => {
       }
     ])
 
-    expect(previewed.source).toBe('中文段落 English edited 中文 mixed words.\n')
+    expect(previewed.source).toBe(source)
     expect(previewed.preview.svgPages[0]?.svg).toContain('English edited 中文')
     expect(previewed.workspace.files[previewed.workspace.mainFilePath]?.contents).toBe(source)
     expect(previewed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
@@ -2927,6 +2927,7 @@ describe('desktop editor state', () => {
       range,
       replacement: '中文 Plot Edited English curve'
     })
+    const draftCompileWorkspace = createEditorCompileWorkspace(draft)
     const previewed = applyRenderedSvgPages(draft, [
       {
         pageIndex: 0,
@@ -2936,8 +2937,11 @@ describe('desktop editor state', () => {
     ])
     const committed = commitSourceLensPreviewDraft(previewed)
 
-    expect(draft.source).toContain('中文 Plot Edited English curve')
+    expect(draft.source).toBe(source)
     expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draftCompileWorkspace.files[draftCompileWorkspace.mainFilePath]?.contents).toContain(
+      '中文 Plot Edited English curve'
+    )
     expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
     expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
     expect(previewed.history.undoStack).toHaveLength(0)
@@ -2995,6 +2999,7 @@ describe('desktop editor state', () => {
       range,
       replacement: '中文 Lilaq Edited English series'
     })
+    const draftCompileWorkspace = createEditorCompileWorkspace(draft)
     const previewed = applyRenderedSvgPages(draft, [
       {
         pageIndex: 0,
@@ -3004,8 +3009,11 @@ describe('desktop editor state', () => {
     ])
     const committed = commitSourceLensPreviewDraft(previewed)
 
-    expect(draft.source).toContain('中文 Lilaq Edited English series')
+    expect(draft.source).toBe(source)
     expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draftCompileWorkspace.files[draftCompileWorkspace.mainFilePath]?.contents).toContain(
+      '中文 Lilaq Edited English series'
+    )
     expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
     expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
     expect(previewed.history.undoStack).toHaveLength(0)
@@ -3050,6 +3058,7 @@ After theorem.
       range,
       replacement: '中文 theorem body with Edited English text.'
     })
+    const draftCompileWorkspace = createEditorCompileWorkspace(draft)
     const previewed = applyRenderedSvgPages(draft, [
       {
         pageIndex: 0,
@@ -3059,8 +3068,11 @@ After theorem.
     ])
     const committed = commitSourceLensPreviewDraft(previewed)
 
-    expect(draft.source).toContain('中文 theorem body with Edited English text.')
+    expect(draft.source).toBe(source)
     expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draftCompileWorkspace.files[draftCompileWorkspace.mainFilePath]?.contents).toContain(
+      '中文 theorem body with Edited English text.'
+    )
     expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
     expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
     expect(previewed.history.undoStack).toHaveLength(0)
@@ -3115,6 +3127,7 @@ Second Touying English slide body.
       range,
       replacement: '中文 Touying Edited English first slide body.'
     })
+    const draftCompileWorkspace = createEditorCompileWorkspace(draft)
     const previewed = applyRenderedSvgPages(draft, [
       {
         pageIndex: 0,
@@ -3129,8 +3142,11 @@ Second Touying English slide body.
     ])
     const committed = commitSourceLensPreviewDraft(previewed)
 
-    expect(draft.source).toContain('中文 Touying Edited English first slide body.')
+    expect(draft.source).toBe(source)
     expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
+    expect(draftCompileWorkspace.files[draftCompileWorkspace.mainFilePath]?.contents).toContain(
+      '中文 Touying Edited English first slide body.'
+    )
     expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
     expect(previewed.preview.svgPages).toHaveLength(2)
     expect(previewed.preview.snapshot.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)

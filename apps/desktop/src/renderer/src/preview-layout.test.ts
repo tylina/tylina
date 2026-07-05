@@ -725,7 +725,7 @@ describe('Typst preview layout CSS', () => {
     expect(arrowBlock).not.toContain('applyDocumentCaretMove(currentState, direction)')
   })
 
-  test('does not convert missing text caret positions into structure fallback selections', () => {
+  test('resolves missing text caret positions through DocumentTarget before anchor fallback', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const mappingStart = appSource.indexOf(
       'const renderedMappingPromise = shouldResolveSelection'
@@ -740,6 +740,10 @@ describe('Typst preview layout CSS', () => {
 
     expect(mappingStart).toBeGreaterThan(0)
     expect(mappingSource).toContain('renderedPositionsForSourceOffset')
+    expect(mappingSource).toContain('documentTargetForSourceOffset')
+    expect(mappingSource).toContain('applyDocumentCaretMappingResult')
+    expect(mappingSource).toContain("kind: 'positions'")
+    expect(mappingSource).not.toContain("kind: 'caret'")
     expect(mappingSource).not.toContain('pickDocumentStructureFallbackRange')
     expect(mappingSource).not.toContain('selectionLadderForSourceRange')
     expect(mappingSource).not.toContain("kind: 'structure-selection'")
@@ -768,6 +772,27 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('resolveSourceRangeForPagePoint')
     expect(appSource).not.toContain('window.getSelection()')
     expect(appSource).not.toContain('.textContent')
+  })
+
+  test('uses the active preview snapshot when resolving document clicks from anchor drafts', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const resolverStart = appSource.indexOf('function resolveSourceRangeForPagePoint')
+    const resolverSource = appSource.slice(
+      resolverStart,
+      appSource.indexOf('\n  }\n}', resolverStart)
+    )
+
+    expect(resolverStart).toBeGreaterThan(0)
+    expect(resolverSource).toContain(
+      'currentRenderGeneration: sourceState.preview.snapshot.renderGeneration'
+    )
+    expect(resolverSource).toContain(
+      'currentSourceRevision: sourceState.preview.snapshot.sourceRevision'
+    )
+    expect(resolverSource).toContain('workspace: sourceState.workspace')
+    expect(resolverSource).not.toContain(
+      'currentSourceRevision: sourceState.workspace.sourceRevision'
+    )
   })
 
   test('does not clear document feedback when a page click has no provider range yet', () => {

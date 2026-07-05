@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  applyDocumentBackspace,
+  applyDocumentCaretMappingResult,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
@@ -93,6 +95,30 @@ describe('document target feedback', () => {
     expect(anchorState.pendingSourcePatch?.kind).toBe('document-anchor-preview')
     expect(clickedState.pendingSourcePatch).toBeNull()
     expect(clickedState.selectedSourceRange).toEqual(sourceRange(rendered, anchorOffset))
+  })
+
+  test('uses placeholder anchor after Backspace returns to a visible structure boundary', () => {
+    const source = 'd#rect()[text]\n'
+    const rendered = renderSource(source)
+    const afterInsertedCharacter = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, 1)),
+      [{ pageIndex: 0, x: 80, y: 96, height: 16, kind: 'text' }]
+    )
+
+    const backspaced = applyDocumentBackspace(afterInsertedCharacter)
+    const resolved = applyDocumentCaretMappingResult(backspaced, {
+      kind: 'target',
+      target: null
+    })
+
+    expect(backspaced.source).toBe('#rect()[text]\n')
+    expect(backspaced.selectedSourceRange).toEqual(sourceRange(backspaced, 0))
+    expect(backspaced.pendingSourcePatch?.kind).not.toBe('document-anchor-preview')
+    expect(resolved.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(resolved.selectedSourceRange).toEqual(sourceRange(resolved, 0))
+    expect(createEditorCompileWorkspace(resolved).files[
+      resolved.workspace.mainFilePath
+    ]?.contents).toBe('\u00A0#rect()[text]\n')
   })
 
   test('uses a boundary anchor when leaving a visible structure selection', () => {
