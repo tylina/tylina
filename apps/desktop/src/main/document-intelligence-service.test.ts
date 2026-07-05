@@ -254,8 +254,10 @@ describe('desktop document intelligence service', () => {
   test('returns document targets from the desktop main boundary', async () => {
     const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
     const rectOffset = source.indexOf('#rect')
+    const rectInteriorOffset = rectOffset + '#'.length
     const rectEnd = source.indexOf('\n#pagebreak')
     const pagebreakOffset = source.indexOf('#pagebreak')
+    const pagebreakInteriorOffset = pagebreakOffset + '#'.length
     const emptyLineOffset = source.indexOf('\n\n') + 1
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
@@ -274,12 +276,12 @@ describe('desktop document intelligence service', () => {
       const rectTarget = await service.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
-        offset: rectOffset
+        offset: rectInteriorOffset
       })
       const pagebreakTarget = await service.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
-        offset: pagebreakOffset
+        offset: pagebreakInteriorOffset
       })
       const emptyLineTarget = await service.documentTargetForSourceOffset({
         workspace,

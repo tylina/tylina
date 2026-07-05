@@ -479,8 +479,15 @@ impl CompiledMappingSnapshot {
         if range.start == range.end {
             return Ok(None);
         }
+        let is_intrinsically_invisible =
+            is_intrinsically_invisible_document_target_node(&target_node);
+        if source_offset == range.start || source_offset == range.end {
+            if !is_intrinsically_invisible {
+                return Ok(None);
+            }
+        }
 
-        let kind = if is_intrinsically_invisible_document_target_node(&target_node) {
+        let kind = if is_intrinsically_invisible {
             DocumentTargetKind::InvisibleSource
         } else {
             let rendered_boxes =
@@ -687,6 +694,12 @@ fn collapsed_source_range(
 }
 
 fn document_target_leaf_at<'a>(root: &'a LinkedNode<'a>, cursor: usize) -> Option<LinkedNode<'a>> {
+    if let Some(text_leaf) = root.leaf_at(cursor, Side::Before).filter(|node| {
+        node.range().end == cursor && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+    }) {
+        return Some(text_leaf);
+    }
+
     let leaf = root
         .leaf_at(cursor, Side::After)
         .filter(|node| source_range_contains_cursor(&node.range(), cursor))

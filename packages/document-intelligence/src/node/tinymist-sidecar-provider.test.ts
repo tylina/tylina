@@ -129,8 +129,10 @@ describe('Tinymist sidecar provider', () => {
     const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
     const alphaOffset = source.indexOf('Alpha') + 'Al'.length
     const rectOffset = source.indexOf('#rect')
+    const rectInteriorOffset = rectOffset + '#'.length
     const rectEnd = source.indexOf('\n#pagebreak')
     const pagebreakOffset = source.indexOf('#pagebreak')
+    const pagebreakInteriorOffset = pagebreakOffset + '#'.length
     const pagebreakEnd = source.indexOf('\nBeta')
     const emptyLineOffset = source.indexOf('\n\n') + 1
     const workspace = createWorkspaceState({
@@ -155,12 +157,12 @@ describe('Tinymist sidecar provider', () => {
       const rectTarget = await client.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
-        offset: rectOffset
+        offset: rectInteriorOffset
       })
       const pagebreakTarget = await client.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
-        offset: pagebreakOffset
+        offset: pagebreakInteriorOffset
       })
       const emptyLineTarget = await client.documentTargetForSourceOffset({
         workspace,

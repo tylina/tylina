@@ -567,6 +567,10 @@ export function applyDocumentTargetMoveIntent(
 ): EditorState | null {
   switch (intent.kind) {
     case 'text-caret':
+      if (isSameSourceRange(state.selectedSourceRange, intent.range)) {
+        return state
+      }
+
       return applyDocumentTextCaretRange(state, intent.range)
     case 'placeholder-anchor':
       return applyDocumentPlaceholderAnchorRange(state, intent.range)

@@ -870,7 +870,9 @@ fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
     let source = "Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n";
     let alpha_offset = source.find("Alpha").expect("fixture has text") + "Al".len();
     let rect_offset = source.find("#rect").expect("fixture has rect");
+    let rect_interior_offset = rect_offset + "#".len();
     let pagebreak_offset = source.find("#pagebreak").expect("fixture has pagebreak");
+    let pagebreak_interior_offset = pagebreak_offset + "#".len();
     let rect_end = source
         .find("\n#pagebreak")
         .expect("fixture has pagebreak after rect");
@@ -886,11 +888,11 @@ fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
         .expect("document target query should run")
         .expect("text target should resolve");
     let rect_target = snapshot
-        .document_target_for_source_offset(MAIN_FILE, rect_offset)
+        .document_target_for_source_offset(MAIN_FILE, rect_interior_offset)
         .expect("document target query should run")
         .expect("rect target should resolve");
     let pagebreak_target = snapshot
-        .document_target_for_source_offset(MAIN_FILE, pagebreak_offset)
+        .document_target_for_source_offset(MAIN_FILE, pagebreak_interior_offset)
         .expect("document target query should run")
         .expect("pagebreak target should resolve");
 
@@ -958,9 +960,10 @@ fn resolves_labeled_visible_structures_as_one_document_target() {
 }
 
 #[test]
-fn resolves_document_targets_at_visible_structure_edges() {
+fn resolves_document_structure_boundaries_as_empty_targets_and_interior_as_structure() {
     let source = "Alpha\n#rect(width: 40pt, height: 20pt)\nBeta\n";
     let rect_start = source.find("#rect").expect("fixture has rect");
+    let rect_interior = rect_start + "#".len();
     let rect_end = source.find("\nBeta").expect("fixture has text after rect");
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
@@ -968,22 +971,69 @@ fn resolves_document_targets_at_visible_structure_edges() {
 
     let start_target = snapshot
         .document_target_for_source_offset(MAIN_FILE, rect_start)
+        .expect("document target query should run");
+    let interior_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_interior)
         .expect("document target query should run")
-        .expect("rect start target should resolve");
+        .expect("rect interior target should resolve");
     let end_target = snapshot
         .document_target_for_source_offset(MAIN_FILE, rect_end)
-        .expect("document target query should run")
-        .expect("rect end target should resolve");
+        .expect("document target query should run");
 
-    assert_eq!(start_target.kind.as_str(), "visibleStructure");
-    assert_eq!(end_target.kind.as_str(), "visibleStructure");
+    assert!(start_target.is_none());
+    assert!(end_target.is_none());
+    assert_eq!(interior_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[interior_target.range.start.offset..interior_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+}
+
+#[test]
+fn resolves_text_adjacent_structure_boundary_as_text_caret() {
+    let source = "ABC#rect(width: 40pt, height: 20pt)\n";
+    let text_boundary = source.find("#rect").expect("fixture has rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, text_boundary)
+        .expect("document target query should run")
+        .expect("text-adjacent boundary should resolve as text");
+
+    assert_eq!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, text_boundary);
+    assert_eq!(target.range.end.offset, text_boundary);
+}
+
+#[test]
+fn resolves_invisible_source_boundaries_as_invisible_targets() {
+    let source = "#set text(red)\nAlpha\n";
+    let set_start = source.find("#set").expect("fixture has set rule");
+    let set_end = source.find("\nAlpha").expect("fixture has text after set");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let start_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, set_start)
+        .expect("document target query should run")
+        .expect("set start target should resolve");
+    let end_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, set_end)
+        .expect("document target query should run")
+        .expect("set end target should resolve");
+
+    assert_eq!(start_target.kind.as_str(), "invisibleSource");
+    assert_eq!(end_target.kind.as_str(), "invisibleSource");
     assert_eq!(
         &source[start_target.range.start.offset..start_target.range.end.offset],
-        &source[rect_start..rect_end]
+        &source[set_start..set_end]
     );
     assert_eq!(
         &source[end_target.range.start.offset..end_target.range.end.offset],
-        &source[rect_start..rect_end]
+        &source[set_start..set_end]
     );
 }
 
