@@ -82,6 +82,30 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares signature help support for Tinymist initialize', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#rect(width: 10pt)\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        textDocument: {
+          signatureHelp: {
+            dynamicRegistration: false
+          }
+        }
+      }
+    })
+  })
+
   test('sends standard initialize and initialized before syncing source documents', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({
@@ -157,6 +181,9 @@ describe('source editor language service IPC transport', () => {
               prepareSupport: true
             },
             selectionRange: {
+              dynamicRegistration: false
+            },
+            signatureHelp: {
               dynamicRegistration: false
             },
             semanticTokens: {

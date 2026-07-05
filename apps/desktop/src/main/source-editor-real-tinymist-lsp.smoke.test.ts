@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -32,7 +32,7 @@ smoke('real Tinymist LSP smoke', () => {
         '= 中文 Main <main-label>\n' +
         '@main-label\n' +
         '#alpha\n'
-      const depSource = '#let alpha=1\n#alpha\n'
+      const depSource = '#let alpha=1\n#rect(width: 1pt)\n#alpha\n'
       writeFileSync(mainFilePath, mainSource)
       writeFileSync(depFilePath, depSource)
 
@@ -94,6 +94,15 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/hover'
         )
         expect(extractHoverText(hover).trim()).not.toHaveLength(0)
+
+        const signatureHelp = await requestWithTimeout(
+          transport.request('textDocument/signatureHelp', {
+            textDocument: { uri: depUri },
+            position: { line: 1, character: '#rect('.length }
+          }),
+          'textDocument/signatureHelp'
+        )
+        expect(extractSignatureLabels(signatureHelp).join('\n')).toContain('rect')
 
         const definition = await requestWithTimeout(
           transport.request('textDocument/definition', {
@@ -419,6 +428,9 @@ async function initializeSmokeLanguageServer({
           selectionRange: {
             dynamicRegistration: false
           },
+          signatureHelp: {
+            dynamicRegistration: false
+          },
           semanticTokens: {
             dynamicRegistration: false,
             tokenTypes: [
@@ -573,6 +585,26 @@ function extractHoverText(response: unknown): string {
     return String((contents as { value: unknown }).value)
   }
   return ''
+}
+
+function extractSignatureLabels(response: unknown): string[] {
+  if (typeof response !== 'object' || response === null) {
+    return []
+  }
+
+  const signatures = (response as { signatures?: unknown }).signatures
+  if (!Array.isArray(signatures)) {
+    return []
+  }
+
+  return signatures.flatMap((signature) => {
+    if (typeof signature !== 'object' || signature === null) {
+      return []
+    }
+
+    const label = (signature as { label?: unknown }).label
+    return typeof label === 'string' ? [label] : []
+  })
 }
 
 function extractSemanticTokenData(response: unknown): number[] {

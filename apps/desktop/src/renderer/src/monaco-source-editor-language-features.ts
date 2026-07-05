@@ -63,6 +63,29 @@ export interface MonacoHover {
   range?: MonacoCompletionRange
 }
 
+export interface MonacoSignatureHelpResult {
+  value: MonacoSignatureHelp
+  dispose(): void
+}
+
+export interface MonacoSignatureHelp {
+  signatures: MonacoSignatureInformation[]
+  activeSignature: number
+  activeParameter: number
+}
+
+export interface MonacoSignatureInformation {
+  label: string
+  documentation?: MonacoMarkdownString
+  parameters: MonacoParameterInformation[]
+  activeParameter?: number
+}
+
+export interface MonacoParameterInformation {
+  label: string | [number, number]
+  documentation?: MonacoMarkdownString
+}
+
 export interface MonacoDefinitionLink<Resource = string> {
   uri: Resource
   range: MonacoCompletionRange
@@ -223,6 +246,33 @@ export function createMonacoHover({
   return {
     contents,
     ...(range ? { range } : {})
+  }
+}
+
+export function createMonacoSignatureHelp({
+  response
+}: {
+  response: unknown
+}): MonacoSignatureHelpResult | null {
+  if (!isRecord(response) || !Array.isArray(response.signatures)) {
+    return null
+  }
+
+  const signatures = response.signatures.flatMap((signature) => {
+    const monacoSignature = createMonacoSignatureInformation(signature)
+    return monacoSignature ? [monacoSignature] : []
+  })
+  if (signatures.length === 0) {
+    return null
+  }
+
+  return {
+    value: {
+      signatures,
+      activeSignature: createNonNegativeInteger(response.activeSignature, 0),
+      activeParameter: createNonNegativeInteger(response.activeParameter, 0)
+    },
+    dispose() {}
   }
 }
 
@@ -652,6 +702,70 @@ function createMonacoTextEdit({
   return range ? createMonacoTextEditFromRange({ range, text: textEdit.newText }) : null
 }
 
+function createMonacoSignatureInformation(
+  signature: unknown
+): MonacoSignatureInformation | null {
+  if (!isRecord(signature) || typeof signature.label !== 'string') {
+    return null
+  }
+
+  const parameters = Array.isArray(signature.parameters)
+    ? signature.parameters.flatMap((parameter) => {
+        const monacoParameter = createMonacoParameterInformation(parameter)
+        return monacoParameter ? [monacoParameter] : []
+      })
+    : []
+  const documentation = createMarkdownString(signature.documentation)
+  const activeParameter =
+    typeof signature.activeParameter === 'number' &&
+    Number.isInteger(signature.activeParameter) &&
+    signature.activeParameter >= 0
+      ? signature.activeParameter
+      : undefined
+
+  return {
+    label: signature.label,
+    ...(documentation ? { documentation } : {}),
+    parameters,
+    ...(activeParameter !== undefined ? { activeParameter } : {})
+  }
+}
+
+function createMonacoParameterInformation(
+  parameter: unknown
+): MonacoParameterInformation | null {
+  if (!isRecord(parameter)) {
+    return null
+  }
+
+  const label = createMonacoParameterLabel(parameter.label)
+  if (!label) {
+    return null
+  }
+
+  const documentation = createMarkdownString(parameter.documentation)
+  return {
+    label,
+    ...(documentation ? { documentation } : {})
+  }
+}
+
+function createMonacoParameterLabel(label: unknown): MonacoParameterInformation['label'] | null {
+  if (typeof label === 'string') {
+    return label
+  }
+
+  if (
+    Array.isArray(label) &&
+    label.length === 2 &&
+    label.every((value): value is number => Number.isInteger(value) && value >= 0)
+  ) {
+    return [label[0], label[1]]
+  }
+
+  return null
+}
+
 function createMonacoCompletionLabel({
   label,
   labelDetails
@@ -744,6 +858,10 @@ function createOptionalDisabledReason(
   }
 
   return { disabled: disabled.reason }
+}
+
+function createNonNegativeInteger(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fallback
 }
 
 function createMonacoCompletionItemKind(

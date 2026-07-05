@@ -47,6 +47,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/rename'
   | 'textDocument/selectionRange'
   | 'textDocument/semanticTokens/full'
+  | 'textDocument/signatureHelp'
 
 export interface SourceEditorLanguageServiceTransport {
   notify(
@@ -92,6 +93,13 @@ export interface SourceEditorLanguageServiceClient {
     offset: number
   }): Promise<TResponse>
   requestHover<TResponse = unknown>({
+    document,
+    offset
+  }: {
+    document: SourceEditorDocument
+    offset: number
+  }): Promise<TResponse>
+  requestSignatureHelp<TResponse = unknown>({
     document,
     offset
   }: {
@@ -250,6 +258,15 @@ export function createSourceEditorLanguageServiceClient({
       return requestSourceEditorLanguageService({
         transport,
         method: 'textDocument/hover',
+        document,
+        offset
+      })
+    },
+
+    requestSignatureHelp({ document, offset }) {
+      return requestSourceEditorLanguageService({
+        transport,
+        method: 'textDocument/signatureHelp',
         document,
         offset
       })

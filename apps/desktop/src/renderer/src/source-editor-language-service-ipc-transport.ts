@@ -77,6 +77,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
         tokenModifiers: string[]
         tokenTypes: string[]
       }
+      signatureHelp: {
+        dynamicRegistration: false
+      }
       synchronization: Record<string, never>
     }
     workspace: {
@@ -172,6 +175,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
           prepareSupport: true
         },
         selectionRange: {
+          dynamicRegistration: false
+        },
+        signatureHelp: {
           dynamicRegistration: false
         },
         semanticTokens: {

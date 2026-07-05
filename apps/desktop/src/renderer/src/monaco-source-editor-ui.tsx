@@ -19,6 +19,7 @@ import {
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
+  createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
@@ -45,6 +46,7 @@ export interface MonacoSourceEditorProps {
 
 export const SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-editor-lsp'
 const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = ['#', '(', '<', ',', '.', ':', '/', '"', '@']
+const TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS = ['(', ',', ':']
 
 declare global {
   interface Window {
@@ -293,6 +295,31 @@ export function MonacoSourceEditor({
               offset: request.offset,
               uri: request.sourceDocument.uri
             })
+          }
+        }
+      }),
+      monaco.languages.registerSignatureHelpProvider(sourceDocument.languageId, {
+        signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS,
+        async provideSignatureHelp(model, position) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.languageServiceSession.client.requestSignatureHelp({
+              document: request.sourceDocument,
+              offset: request.offset
+            })
+            return createMonacoSignatureHelp({ response })
+          } catch (error) {
+            console.error('Source editor signature help failed', error)
+            return null
           }
         }
       }),

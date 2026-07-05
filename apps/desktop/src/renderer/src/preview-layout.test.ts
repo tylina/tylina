@@ -290,7 +290,7 @@ describe('Typst preview layout CSS', () => {
     expect(sourceUi).not.toContain('diagnosticsStatus')
   })
 
-  test('registers Monaco completion, hover, rename, formatting, code action, selection range, and semantic token providers against the LSP session', () => {
+  test('registers Monaco completion, hover, signature help, rename, formatting, code action, selection range, and semantic token providers against the LSP session', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
@@ -307,6 +307,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('registerCompletionItemProvider')
     expect(monacoSourceEditorUiSource).toContain('registerHoverProvider')
     expect(monacoSourceEditorUiSource).toContain('createMonacoDiagnosticHoverContents')
+    expect(monacoSourceEditorUiSource).toContain('registerSignatureHelpProvider')
     expect(monacoSourceEditorUiSource).toContain('registerDefinitionProvider')
     expect(monacoSourceEditorUiSource).toContain('registerReferenceProvider')
     expect(monacoSourceEditorUiSource).toContain('registerDocumentSymbolProvider')
@@ -319,6 +320,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('registerDocumentSemanticTokensProvider')
     expect(monacoSourceEditorUiSource).toContain('requestCompletion')
     expect(monacoSourceEditorUiSource).toContain('requestHover')
+    expect(monacoSourceEditorUiSource).toContain('requestSignatureHelp')
     expect(monacoSourceEditorUiSource).toContain('requestDefinition')
     expect(monacoSourceEditorUiSource).toContain('requestReferences')
     expect(monacoSourceEditorUiSource).toContain('requestDocumentSymbols')
@@ -334,6 +336,12 @@ describe('Typst preview layout CSS', () => {
     )
     expect(monacoSourceEditorUiSource).toContain(
       'triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      `const TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS = ['(', ',', ':']`
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      'signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS'
     )
     expect(monacoSourceEditorUiSource).toContain('completionItemInsertTextRules')
     expect(monacoSourceEditorUiSource).toContain('CompletionItemInsertTextRule.InsertAsSnippet')

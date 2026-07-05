@@ -134,6 +134,70 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes signature help requests to transport without inventing responses', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#rect(width: 10pt)\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return {
+          activeSignature: 0,
+          activeParameter: 0,
+          signatures: [
+            {
+              label: 'rect(width, height)',
+              parameters: [{ label: 'width' }, { label: 'height' }]
+            }
+          ]
+        }
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const requestSignatureHelp = (
+      client as typeof client & {
+        requestSignatureHelp?: (args: {
+          document: typeof document
+          offset: number
+        }) => Promise<unknown>
+      }
+    ).requestSignatureHelp
+
+    expect(requestSignatureHelp).toBeTypeOf('function')
+
+    const signatureHelp = await requestSignatureHelp?.({
+      document,
+      offset: '#rect('.length
+    })
+
+    expect(signatureHelp).toEqual({
+      activeSignature: 0,
+      activeParameter: 0,
+      signatures: [
+        {
+          label: 'rect(width, height)',
+          parameters: [{ label: 'width' }, { label: 'height' }]
+        }
+      ]
+    })
+    expect(requests).toEqual([
+      {
+        method: 'textDocument/signatureHelp',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          position: { line: 0, character: '#rect('.length }
+        }
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -548,7 +612,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, signature help, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -567,6 +631,9 @@ describe('source editor language service client', () => {
       'does not support request/response'
     )
     await expect(client.requestHover({ document, offset: 1 })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(client.requestSignatureHelp({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(
