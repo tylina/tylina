@@ -14,6 +14,7 @@ import {
   type SourceRange
 } from '@tylina/document-intelligence'
 
+import type { RenderedSvgPagePatch } from '../../shared/document-intelligence'
 import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
@@ -103,6 +104,10 @@ import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'
+import {
+  createLatestOnlyAsyncQueue,
+  type LatestOnlyAsyncQueue
+} from './latest-only-async-queue'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',
@@ -129,6 +134,13 @@ interface PreviewPagePointerPoint extends PreviewPagePoint {
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
+}
+
+interface CompileQueueRequest {
+  requestKey: string
+  sourceRevision: number
+  workspace: EditorState['workspace']
+  baseSourceRevision: number | null
 }
 
 const DOCUMENT_DRAG_CLICK_TOLERANCE_PX = 4
@@ -173,6 +185,7 @@ export function App(): JSX.Element {
   )
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
+  const compileQueueRef = useRef<LatestOnlyAsyncQueue<CompileQueueRequest> | null>(null)
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
@@ -379,6 +392,47 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     if (!documentIntelligence) {
+      compileQueueRef.current?.dispose()
+      compileQueueRef.current = null
+      return
+    }
+
+    const compileQueue = createLatestOnlyAsyncQueue<CompileQueueRequest, RenderedSvgPagePatch>({
+      getKey: (request) => request.requestKey,
+      run: (request) =>
+        documentIntelligence.compileToSvgPagePatch({
+          workspace: request.workspace,
+          baseSourceRevision: request.baseSourceRevision
+        }),
+      onResolve: (request, patch) => {
+        setEditorState((currentState) =>
+          createEditorCompileRequestKey(currentState) === request.requestKey &&
+          createEditorCompileWorkspace(currentState).sourceRevision === request.sourceRevision
+            ? applyRenderedSvgPagePatch(currentState, patch)
+            : currentState
+        )
+      },
+      onReject: (request, error) => {
+        setEditorState((currentState) =>
+          createEditorCompileRequestKey(currentState) === request.requestKey &&
+          createEditorCompileWorkspace(currentState).sourceRevision === request.sourceRevision
+            ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
+            : currentState
+        )
+      }
+    })
+
+    compileQueueRef.current = compileQueue
+    return () => {
+      compileQueue.dispose()
+      if (compileQueueRef.current === compileQueue) {
+        compileQueueRef.current = null
+      }
+    }
+  }, [documentIntelligence])
+
+  useEffect(() => {
+    if (!documentIntelligence) {
       return
     }
 
@@ -388,7 +442,6 @@ export function App(): JSX.Element {
     const compileDelayMs = createEditorCompileDelayMs(editorState)
     const baseSourceRevision =
       editorState.preview.kind === 'typst' ? editorState.preview.snapshot.sourceRevision : null
-    let cancelled = false
     let compileTimeoutId: number | null = null
 
     const compile = (): void => {
@@ -399,32 +452,12 @@ export function App(): JSX.Element {
           : currentState
       )
 
-      void documentIntelligence
-        .compileToSvgPagePatch({ workspace, baseSourceRevision })
-        .then((patch) => {
-          if (cancelled) {
-            return
-          }
-
-          setEditorState((currentState) =>
-            createEditorCompileRequestKey(currentState) === requestKey &&
-            createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
-              ? applyRenderedSvgPagePatch(currentState, patch)
-              : currentState
-          )
-        })
-        .catch((error) => {
-          if (cancelled) {
-            return
-          }
-
-          setEditorState((currentState) =>
-            createEditorCompileRequestKey(currentState) === requestKey &&
-            createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
-              ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
-              : currentState
-          )
-        })
+      compileQueueRef.current?.enqueue({
+        requestKey,
+        sourceRevision,
+        workspace,
+        baseSourceRevision
+      })
     }
 
     if (compileDelayMs > 0) {
@@ -434,7 +467,6 @@ export function App(): JSX.Element {
     }
 
     return () => {
-      cancelled = true
       if (compileTimeoutId !== null) {
         window.clearTimeout(compileTimeoutId)
       }

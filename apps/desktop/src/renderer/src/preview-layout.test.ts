@@ -568,6 +568,17 @@ describe('Typst preview layout CSS', () => {
     )
   })
 
+  test('queues compile requests latest-only instead of starting concurrent sidecar renders', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('createLatestOnlyAsyncQueue')
+    expect(appSource).toContain('compileQueueRef')
+    expect(appSource).toContain('compileQueueRef.current?.enqueue')
+    expect(appSource).toContain('compileToSvgPagePatch')
+    expect(appSource).toContain('getKey: (request) => request.requestKey')
+    expect(appSource).not.toContain('void documentIntelligence\n        .compileToSvgPagePatch')
+  })
+
   test('restores the source lens anchor selection when cancelling without a preview draft', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
