@@ -521,49 +521,6 @@ export function createDocumentCaretMoveTargetRange(
   })
 }
 
-export function createDocumentTargetMoveRetryRange(
-  state: EditorState,
-  candidateRange: SourceRange,
-  direction: DocumentArrowDirection
-): SourceRange | null {
-  if (
-    direction !== 'up' &&
-    direction !== 'down'
-  ) {
-    return null
-  }
-
-  if (
-    candidateRange.filePath !== state.workspace.mainFilePath ||
-    candidateRange.start.offset !== candidateRange.end.offset
-  ) {
-    return null
-  }
-
-  const offset = candidateRange.start.offset
-  const lineStart = lineStartOffset(state.source, offset)
-  const lineEnd = lineEndOffset(state.source, offset)
-  if (lineStart === lineEnd) {
-    return null
-  }
-
-  const retryOffset =
-    offset === lineStart
-      ? nextSourceOffset(state.source, offset)
-      : offset === lineEnd
-        ? previousSourceOffset(state.source, offset)
-        : offset
-  if (retryOffset === offset) {
-    return null
-  }
-
-  return createCollapsedSourceRange({
-    source: state.source,
-    mainFilePath: state.workspace.mainFilePath,
-    offset: retryOffset
-  })
-}
-
 export function createDocumentTargetMoveIntent({
   candidateRange,
   direction,
@@ -604,6 +561,53 @@ export function createDocumentTargetMoveIntent({
   }
 }
 
+function createDocumentStructureSelectionReturnRange(
+  targetRange: SourceRange,
+  direction: DocumentArrowDirection
+): SourceRange {
+  const position =
+    direction === 'left' || direction === 'up' ? targetRange.end : targetRange.start
+
+  return {
+    filePath: targetRange.filePath,
+    start: { ...position },
+    end: { ...position }
+  }
+}
+
+export function createDocumentTargetMoveWorkspace(state: EditorState): WorkspaceState {
+  return isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+    ? state.workspace
+    : createEditorCompileWorkspace(state)
+}
+
+export function canApplyDocumentTargetMoveResolution(
+  currentState: EditorState,
+  {
+    requestKey,
+    workspace,
+    previousRange
+  }: {
+    requestKey: string
+    workspace: WorkspaceState
+    previousRange: SourceRange | null
+  }
+): boolean {
+  const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
+  const hasResolvableDocumentSurface =
+    currentState.compileStatus === 'success' ||
+    isDocumentAnchorPreviewPatch(currentState.pendingSourcePatch)
+
+  return (
+    createEditorCompileRequestKey(currentState) === requestKey &&
+    currentWorkspace.renderGeneration === workspace.renderGeneration &&
+    currentWorkspace.sourceRevision === workspace.sourceRevision &&
+    hasResolvableDocumentSurface &&
+    currentState.preview.kind === 'typst' &&
+    (!previousRange || isSameSourceRange(currentState.selectedSourceRange, previousRange))
+  )
+}
+
 export function applyDocumentTargetMoveIntent(
   state: EditorState,
   intent: DocumentTargetMoveIntent
@@ -624,7 +628,7 @@ export function applyDocumentTargetMoveIntent(
 
       return applyDocumentStructureSelectionRange(state, intent.range, {
         fromDirection: intent.fromDirection,
-        range: intent.returnRange
+        range: createDocumentStructureSelectionReturnRange(intent.range, intent.fromDirection)
       })
     case 'invisible-source':
       return null

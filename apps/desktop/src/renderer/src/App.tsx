@@ -41,6 +41,7 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   applySourceLensPreviewDraft,
+  canApplyDocumentTargetMoveResolution,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
@@ -50,8 +51,8 @@ import {
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
   createDocumentCaretMoveTargetRange,
-  createDocumentTargetMoveRetryRange,
   createDocumentTargetMoveIntent,
+  createDocumentTargetMoveWorkspace,
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -694,67 +695,30 @@ export function App(): JSX.Element {
       return
     }
 
-    const workspace = createEditorCompileWorkspace(sourceState)
+    const workspace = createDocumentTargetMoveWorkspace(sourceState)
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = sourceState.selectedSourceRange
 
-    const resolveMoveTarget = async (): Promise<{
-      candidateRange: SourceRange
-      target: Awaited<
-        ReturnType<typeof documentIntelligence.documentTargetForSourceOffset>
-      >
-    }> => {
-      const target = await documentIntelligence.documentTargetForSourceOffset({
+    void documentIntelligence
+      .documentTargetForSourceOffset({
         workspace,
         filePath: candidateRange.filePath,
         offset: candidateRange.start.offset
       })
-
-      if (target) {
-        return { candidateRange, target }
-      }
-
-      const retryRange = createDocumentTargetMoveRetryRange(
-        sourceState,
-        candidateRange,
-        direction
-      )
-      if (!retryRange) {
-        return { candidateRange, target }
-      }
-
-      const retryTarget = await documentIntelligence.documentTargetForSourceOffset({
-        workspace,
-        filePath: retryRange.filePath,
-        offset: retryRange.start.offset
-      })
-
-      return retryTarget && retryTarget.kind !== 'text'
-        ? { candidateRange: retryRange, target: retryTarget }
-        : { candidateRange, target }
-    }
-
-    void resolveMoveTarget()
-      .then((resolvedMove) => {
+      .then((target) => {
         setEditorState((currentState) => {
-          if (
-            createEditorCompileRequestKey(currentState) !== requestKey ||
-            createEditorCompileWorkspace(currentState).renderGeneration !==
-              workspace.renderGeneration ||
-            createEditorCompileWorkspace(currentState).sourceRevision !==
-              workspace.sourceRevision ||
-            currentState.compileStatus !== 'success' ||
-            currentState.preview.kind !== 'typst' ||
-            (previousRange &&
-              !isSameSourceRange(currentState.selectedSourceRange, previousRange))
-          ) {
+          if (!canApplyDocumentTargetMoveResolution(currentState, {
+            requestKey,
+            workspace,
+            previousRange
+          })) {
             return currentState
           }
 
           const intent = createDocumentTargetMoveIntent({
-            candidateRange: resolvedMove.candidateRange,
+            candidateRange,
             direction,
-            target: resolvedMove.target
+            target
           })
 
           return applyDocumentTargetMoveIntent(currentState, intent) ?? currentState
@@ -1710,6 +1674,7 @@ function PreviewPane({
   onCancelSourceLens?: () => void
   onRequestSourceLensFinish?: () => void
 }): JSX.Element {
+  const documentSurfaceRef = useRef<HTMLElement>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
@@ -1725,9 +1690,32 @@ function PreviewPane({
     ? (compositionInputBridgePlacement ?? inputBridgePlacement)
     : inputBridgePlacement
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
+  const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
 
   useEffect(() => {
-    if (!hasDocumentInputBridge || !activeInputBridgePlacement) {
+    if (!hasDocumentInputBridge) {
+      return
+    }
+
+    if (!activeInputBridgePlacement) {
+      if (!hasDocumentSelectionFeedback) {
+        return
+      }
+
+      const documentSurface = documentSurfaceRef.current
+      if (!documentSurface) {
+        return
+      }
+
+      const activeElement = document.activeElement
+      if (
+        documentFocusRequest > 0 ||
+        activeElement === document.body ||
+        !activeElement ||
+        !isInteractiveDocumentControl(activeElement)
+      ) {
+        documentSurface.focus({ preventScroll: true })
+      }
       return
     }
 
@@ -1753,6 +1741,7 @@ function PreviewPane({
   }, [
     hasDocumentInputBridge,
     inputBridgePageIndex,
+    hasDocumentSelectionFeedback,
     documentFocusRequest,
     activeInputBridgePlacement?.style.left,
     activeInputBridgePlacement?.style.top,
@@ -1771,6 +1760,7 @@ function PreviewPane({
       onPaste={onPaste}
       onCompositionStart={onCompositionStart}
       onCompositionEnd={onCompositionEnd}
+      ref={documentSurfaceRef}
       onPointerDown={(event) => {
         if (isInteractiveDocumentControl(event.target)) {
           return

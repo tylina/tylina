@@ -528,6 +528,17 @@ describe('Typst preview layout CSS', () => {
     )
   })
 
+  test('keeps document keyboard focus when a structure selection unmounts the input bridge', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('documentSurfaceRef')
+    expect(appSource).toContain('hasDocumentSelectionFeedback')
+    expect(appSource).toContain('documentSurface.focus({ preventScroll: true })')
+    expect(appSource).toMatch(
+      /!activeInputBridgePlacement[\s\S]*hasDocumentSelectionFeedback[\s\S]*documentSurface\.focus\(\{ preventScroll: true \}\)/
+    )
+  })
+
   test('restores the source lens anchor selection when cancelling without a preview draft', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -699,9 +710,9 @@ describe('Typst preview layout CSS', () => {
 
     expect(appSource).toContain('documentTargetForSourceOffset')
     expect(appSource).toContain('createDocumentCaretMoveTargetRange')
-    expect(appSource).toContain('createDocumentTargetMoveRetryRange')
     expect(appSource).toContain('createDocumentTargetMoveIntent')
     expect(appSource).toContain('applyDocumentTargetMoveIntent')
+    expect(appSource).not.toContain('createDocumentTargetMoveRetryRange')
 
     const arrowStart = appSource.indexOf('if (isDocumentArrowKey(event.key))')
     const arrowBlock = appSource.slice(

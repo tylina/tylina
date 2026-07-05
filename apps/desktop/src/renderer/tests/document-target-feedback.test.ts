@@ -7,10 +7,12 @@ import {
   applySelectedSourceRange,
   applyRenderedSvgPages,
   createDocumentCaretMoveTargetRange,
-  createDocumentTargetMoveRetryRange,
   createDocumentTargetMoveIntent,
+  createDocumentTargetMoveWorkspace,
   createEditorCompileWorkspace,
+  createEditorCompileRequestKey,
   createInitialEditorState,
+  canApplyDocumentTargetMoveResolution,
   markEditorCompiling,
   createSourceRangeForSelection,
   type EditorState
@@ -99,34 +101,161 @@ describe('document target feedback', () => {
     expect(structureState?.pendingSourcePatch).toBeNull()
   })
 
-  test('creates an inward provider probe when vertical movement lands on a non-empty line boundary', () => {
-    const source = 'Alpha\n#rect()[test]\n\nBeta\n'
+  test('continues navigation from a visible structure selection in every arrow direction', () => {
+    const source = '#rect()[test]\n'
     const rendered = renderSource(source)
     const structureStart = source.indexOf('#rect')
-    const structureEnd = source.indexOf('\n\nBeta')
-    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const structureEnd = source.indexOf('\n')
+    const structureRange = sourceRange(rendered, structureStart, structureEnd)
+    const selectedStructure =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, sourceRange(rendered, structureStart)),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, structureStart + '#'.length),
+          direction: 'right',
+          target: { kind: 'visibleStructure', range: structureRange }
+        })
+      ) ?? rendered
 
+    expect(selectedStructure.selectedSourceRange).toEqual(structureRange)
+    expect(selectedStructure.documentStructureSelectionReturnTarget).toEqual({
+      fromDirection: 'right',
+      range: sourceRange(rendered, structureStart)
+    })
+
+    for (const [direction, expectedOffset, expectedSource] of [
+      ['left', structureStart, '\u00A0#rect()[test]\n'],
+      ['up', structureStart, '\u00A0#rect()[test]\n'],
+      ['right', structureEnd, '#rect()[test]\u00A0\n'],
+      ['down', structureEnd, '#rect()[test]\u00A0\n']
+    ] as const) {
+      const candidateRange = createDocumentCaretMoveTargetRange(selectedStructure, direction)
+      const moved =
+        candidateRange &&
+        applyDocumentTargetMoveIntent(
+          selectedStructure,
+          createDocumentTargetMoveIntent({
+            candidateRange,
+            direction,
+            target: null
+          })
+        )
+
+      expect(candidateRange).toEqual(sourceRange(rendered, expectedOffset))
+      expect(moved?.selectedSourceRange).toEqual(sourceRange(rendered, expectedOffset))
+      expect(moved?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+      expect(createEditorCompileWorkspace(moved ?? rendered).files[
+        rendered.workspace.mainFilePath
+      ]?.contents).toBe(expectedSource)
+    }
+  })
+
+  test('keeps a vertical movement candidate on a visible structure boundary as an anchor target', () => {
+    const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
+    const rendered = renderSource(source)
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const structureStart = source.indexOf('#rect')
+    const emptyLineAnchor =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('对象'))),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, emptyLineOffset),
+          direction: 'down',
+          target: null
+        })
+      ) ?? rendered
+    const candidateRange = sourceRange(rendered, structureStart)
+    const boundaryAnchor =
+      applyDocumentTargetMoveIntent(
+        emptyLineAnchor,
+        createDocumentTargetMoveIntent({
+          candidateRange,
+          direction: 'down',
+          target: null
+        })
+      ) ?? emptyLineAnchor
+
+    expect(boundaryAnchor.selectedSourceRange).toEqual(candidateRange)
+    expect(boundaryAnchor.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(boundaryAnchor).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('== 结构对象\n\n\u00A0#rect(fill: blue)[test]\n')
+  })
+
+  test('keeps fast repeated Down movement provider queries aligned while an anchor preview is pending', () => {
+    const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
+    const rendered = renderSource(source)
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const emptyLineAnchor =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('对象'))),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, emptyLineOffset),
+          direction: 'down',
+          target: null
+        })
+      ) ?? rendered
+    const compilingAnchor = markEditorCompiling(emptyLineAnchor)
+    const targetWorkspace = createDocumentTargetMoveWorkspace(compilingAnchor)
+    const compileWorkspace = createEditorCompileWorkspace(compilingAnchor)
+
+    expect(compilingAnchor.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(compilingAnchor.compileStatus).toBe('compiling')
+    expect(targetWorkspace.files[targetWorkspace.mainFilePath]?.contents).toBe(source)
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      '== 结构对象\n\u00A0\n#rect(fill: blue)[test]\n'
+    )
     expect(
-      createDocumentTargetMoveRetryRange(
-        rendered,
-        sourceRange(rendered, structureStart),
-        'down'
+      canApplyDocumentTargetMoveResolution(compilingAnchor, {
+        requestKey: createEditorCompileRequestKey(compilingAnchor),
+        workspace: targetWorkspace,
+        previousRange: emptyLineAnchor.selectedSourceRange
+      })
+    ).toBe(true)
+  })
+
+  test('keeps feedback through heading Down Down into a visible structure boundary', () => {
+    const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
+    const rendered = renderSource(source)
+    const headingOffset = source.indexOf('对象')
+    const selectedHeading = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, headingOffset)),
+      [{ pageIndex: 0, x: 120, y: 96, height: 24, kind: 'text' }]
+    )
+    const firstDownRange = createDocumentCaretMoveTargetRange(selectedHeading, 'down')
+    const firstDown =
+      firstDownRange &&
+      applyDocumentTargetMoveIntent(
+        selectedHeading,
+        createDocumentTargetMoveIntent({
+          candidateRange: firstDownRange,
+          direction: 'down',
+          target: null
+        })
       )
-    ).toEqual(sourceRange(rendered, structureStart + '#'.length))
-    expect(
-      createDocumentTargetMoveRetryRange(
-        rendered,
-        sourceRange(rendered, structureEnd),
-        'up'
+    const compilingFirstDown = firstDown ? markEditorCompiling(firstDown) : null
+    const secondDownRange =
+      compilingFirstDown && createDocumentCaretMoveTargetRange(compilingFirstDown, 'down')
+    const secondDown =
+      compilingFirstDown &&
+      secondDownRange &&
+      applyDocumentTargetMoveIntent(
+        compilingFirstDown,
+        createDocumentTargetMoveIntent({
+          candidateRange: secondDownRange,
+          direction: 'down',
+          target: null
+        })
       )
-    ).toEqual(sourceRange(rendered, structureEnd - ']'.length))
-    expect(
-      createDocumentTargetMoveRetryRange(
-        rendered,
-        sourceRange(rendered, emptyLineOffset),
-        'down'
-      )
-    ).toBeNull()
+
+    expect(firstDownRange).toEqual(sourceRange(rendered, source.indexOf('\n\n') + 1))
+    expect(firstDown?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(secondDownRange).toEqual(sourceRange(rendered, source.indexOf('#rect')))
+    expect(secondDown?.selectedSourceRange).toEqual(sourceRange(rendered, source.indexOf('#rect')))
+    expect(secondDown?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(secondDown ?? rendered).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('== 结构对象\n\n\u00A0#rect(fill: blue)[test]\n')
   })
 
   test('uses placeholder as the final feedback target when movement leaves an anchor preview without a provider target', () => {
