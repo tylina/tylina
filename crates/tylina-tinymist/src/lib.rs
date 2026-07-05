@@ -517,7 +517,9 @@ impl CompiledMappingSnapshot {
             return Ok(None);
         };
 
-        if leaf.kind() == SyntaxKind::Text {
+        if leaf.kind() == SyntaxKind::Text
+            && has_exact_rendered_text_caret_for_source_offset(&doc, &source, source_offset)
+        {
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(&source, &file_path, source_offset)?,
@@ -807,10 +809,21 @@ fn document_target_for_semantic_node(
     } else {
         let rendered_boxes =
             rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end);
-        if rendered_boxes.is_empty() {
+        if !rendered_boxes.is_empty() {
+            DocumentTargetKind::VisibleStructure
+        } else if target_node.kind() == SyntaxKind::Raw {
+            DocumentTargetKind::ProviderCoarse
+        } else if rendered_containing_selection_boxes_for_source_range(
+            doc,
+            source,
+            range.start,
+            range.end,
+        )
+        .is_empty()
+        {
             DocumentTargetKind::InvisibleSource
         } else {
-            DocumentTargetKind::VisibleStructure
+            DocumentTargetKind::ProviderCoarse
         }
     };
 
@@ -1338,6 +1351,69 @@ fn rendered_caret_positions_for_source_offset(
     }
 
     positions
+}
+
+fn has_exact_rendered_text_caret_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> bool {
+    fn is_jumpable_text(node: &LinkedNode) -> bool {
+        matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+    }
+
+    let root = LinkedNode::new(source.root());
+    let Some(node) = root
+        .leaf_at(cursor, Side::Before)
+        .filter(is_jumpable_text)
+        .or_else(|| root.leaf_at(cursor, Side::After).filter(is_jumpable_text))
+    else {
+        return false;
+    };
+
+    let TypstDocument::Paged(paged_doc) = document else {
+        return false;
+    };
+
+    let span = node.span();
+    let offset = cursor.saturating_sub(node.offset());
+    paged_doc
+        .pages()
+        .iter()
+        .any(|page| find_exact_caret_in_frame(&page.frame, span, offset).is_some())
+}
+
+fn find_exact_caret_in_frame(frame: &Frame, span: Span, offset: usize) -> Option<(Point, Abs)> {
+    for &(mut pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                if let Some((point, height)) = find_exact_caret_in_frame(&group.frame, span, offset)
+                {
+                    return Some((point + pos, height));
+                }
+            }
+            FrameItem::Text(text) => {
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    if glyph.span.0 == span {
+                        let glyph_start = glyph.span.1 as usize;
+                        let glyph_end = glyph_start + glyph.range().len();
+                        if (glyph_start..=glyph_end).contains(&offset) {
+                            let mut point =
+                                cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
+                            point.y = text_caret_bottom_y(text, pos.y);
+                            return Some((point, text.size));
+                        }
+                    }
+
+                    pos.x += width;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
 }
 
 fn rendered_markup_marker_positions_for_source_offset(
@@ -1874,6 +1950,40 @@ fn rendered_exact_selection_boxes_for_source_range(
             source,
             &range,
             SourceRangeBoundsMode::Exact,
+        );
+        boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
+    }
+
+    boxes
+}
+
+fn rendered_containing_selection_boxes_for_source_range(
+    document: &TypstDocument,
+    source: &Source,
+    start_offset: usize,
+    end_offset: usize,
+) -> Vec<RenderedSelectionBox> {
+    let TypstDocument::Paged(paged_doc) = document else {
+        return Vec::new();
+    };
+
+    let range = if start_offset <= end_offset {
+        start_offset..end_offset
+    } else {
+        end_offset..start_offset
+    };
+    if range.start == range.end {
+        return Vec::new();
+    }
+
+    let mut boxes = Vec::new();
+    for (page_index, page) in paged_doc.pages().iter().enumerate() {
+        let item_bounds = source_range_bounds_in_frame(
+            &page.frame,
+            source.id(),
+            source,
+            &range,
+            SourceRangeBoundsMode::ContainingSpanFallback,
         );
         boxes.extend(group_bounds_into_selection_boxes(page_index, item_bounds).into_iter());
     }

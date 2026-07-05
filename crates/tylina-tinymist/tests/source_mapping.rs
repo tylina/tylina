@@ -1130,6 +1130,28 @@ fn resolves_math_offsets_as_structure_targets_not_text_carets() {
 }
 
 #[test]
+fn resolves_text_leaf_without_exact_rendered_caret_as_provider_coarse_target() {
+    let source = "#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb(\"#ddeeff\"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n";
+    let raw_start = source.find("```mermaid").expect("fixture has raw block");
+    let raw_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after raw block");
+    let raw_text_offset = source.find("graph TD").expect("fixture has raw text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, raw_text_offset)
+        .expect("document target query should run")
+        .expect("raw block target should resolve");
+
+    assert_eq!(target.kind.as_str(), "providerCoarse");
+    assert_eq!(target.range.start.offset, raw_start);
+    assert_eq!(target.range.end.offset, raw_end);
+}
+
+#[test]
 fn does_not_enter_math_text_from_selected_structure_context() {
     let source = "$ x + y $\nAfter.\n";
     let math_start = source.find("$ x + y $").expect("fixture has math");

@@ -316,6 +316,41 @@ $ x^2 + y^2 = z^2 $
     }
   }, 60_000)
 
+  test('resolves provider coarse raw targets through the real sidecar client', async () => {
+    const source =
+      '中文 prefix\n#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'
+    const rawStart = source.indexOf('```mermaid')
+    const rawEnd = source.indexOf('\nAfter.')
+    const rawTextOffset = source.indexOf('graph TD')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const target = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rawTextOffset
+      })
+
+      expect(target?.kind).toBe('providerCoarse')
+      expect(source.slice(target?.range.start.offset, target?.range.end.offset)).toBe(
+        source.slice(rawStart, rawEnd)
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('resolves selected structure text entry through the real sidecar client', async () => {
     const source =
       '中文 prefix\n#figure(rect(), caption: [Caption]) <label>\nAfter structure.\n'
