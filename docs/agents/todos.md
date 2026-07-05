@@ -150,6 +150,7 @@
 - [x] 接入第一版 IME preedit draft 编译路径: composing input 不走 keydown 普通字符提交，而是把 `ni` 这类 preedit 写进 rollback-only document composition preview draft，触发真实 Typst 编译/渲染；committed workspace/source revision/history 不前进，compositionend 最终中文替换原始 range 并丢弃 preedit。截图: `/tmp/tylina-document-ime-preedit-rendered.png`、`/tmp/tylina-document-ime-commit-replaces-preedit.png`。
 - [x] 接入 provider position kind: Rust/TS sidecar 的 `renderedPositionsForSourceOffset` 会区分 `text` caret position 和 `element` edge position；renderer 只把 `text` 画成 Document caret。旧的 `element` -> selection ladder fallback 已删除，后续非文本结构选择必须走显式 hit / DocumentTarget / 边界 probe。
 - [x] 接入第一版 provider-backed DocumentTarget 查询边界: `tylina-tinymist` / sidecar / TypeScript client / Desktop main-preload 已能通过 `documentTargetForSourceOffset` 返回 `text`、`visibleStructure`、`invisibleSource` 或 `null`；测试覆盖普通文本、`#rect(...)`、`#pagebreak()` 和空行 gap。它只是 provider 语义入口，不代表 Document 方向键、Backspace/Delete、source lens、Invisible Parts strip 或 placeholder 决策已经重做完成。
+- [x] DocumentTarget provider 第一版 labeled visible structure range: `#figure(...) <label>` 内部非文本对象和 trailing `<label>` 都返回同一个 `visibleStructure` range，display math 后的 `<label>` 也并入同一个 structure target；真实 sidecar client 测试覆盖。它只证明 provider range 能力，不代表方向键、边界进出、Source/Split 高亮、lens 或真实窗口 UX 已完成。
 - [ ] 以 Tinymist/Typst DocumentTarget provider 重做 code expression 边界导航: 旧的前端 Arrow/Backspace/Delete probe、`#` prefix guard、trailing label 合并和 invisible source 分类都不能保留；`#rect(...)`、`#figure(...) <label>`、display math label、raw/code block 等结构边界必须由 provider 返回 semantic target/range 后再进入 selection/lens/placeholder 决策。
 - [ ] 以 provider-backed DocumentTarget 重做 Up/Down 到结构行/结构对象的导航: 不能靠源码行首 `#`、空白扫描或括号/marker 判断；从相邻文本行按上/下方向键进入 `#rect()`、figure/table/raw/display math/package output 时，应由 provider 给出 visible structure target 或内部 text target。
 - [ ] 删除并重新验收旧 source selection trap guard: 右侧 Document preview 不应把纯空白、短 `#` prefix 或其它 provider 无法证明的 range 画成会卡住方向键的 selection；但过滤逻辑也不能靠前端正则/source 扫描，而应来自 provider target kind。完整 `#rect(...)` 等真实结构仍应通过 provider-backed range 显示 selection。
@@ -330,7 +331,7 @@
 - [x] paste 行为可预测，`text/plain` 插入或替换当前 source range，并保留换行。
 - [x] 第一版 IME/composition commit 不丢字、不乱提交、不跳光标: composition 期间 keydown 不写入普通字符，compositionend 提交文本后 caret remap。
 - [x] 第一版真实焦点通道: Document mode 点击可编辑文本后，焦点停在隐藏 input bridge 上，让系统输入法有真实 DOM text control 可以接收 composition；这只解决“没有输入承载控件/点击后失焦”的基础问题，不代表完整平台 IME 全路径完成。
-- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 必须能可靠用中文输入法输入中文；不能只靠 CDP 手造 composition、`compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。
+- [ ] 真实平台 IME/composition 全路径继续验证并修复当前缺口: Document mode 必须能可靠用中文输入法输入中文；不能只靠 CDP 手造 composition、`compositionend.data` 或 input bridge value/input event 测试宣称 IME 可用，必须覆盖真实输入法的 composition start/update/preedit、候选确认/取消、回车/空格选词、Backspace 改候选和跨平台输入法差异。特别要回归 preview anchor 后的真实中文输入: 输入普通空格或空编辑位 anchor 后再用中文输入法，不能出现只能输入一个中文、后续输入替换前一个中文、快速输入卡死、preedit/source/anchor 相互污染或候选窗错位。
 - [x] 第一版 IME input bridge 已锚定到 provider-backed caret，CDP 验证 bridge 左边界贴近 caret center 且不再固定在左上角 1px 控件；真实系统候选窗位置仍要继续用 macOS/Windows/Linux 输入法实测。
 - [x] 第一版中文 IME keydown 防污染: composing keydown 不写入普通字符，首个拼音字母不会通过 keydown 直接进入 canonical source；后续 stale pinyin input 有去重路径。
 - [x] 第一版 composition preedit 可见反馈走真实 draft compile: preedit 写入 rollback-only document composition preview draft 并触发 Typst 渲染，确认后用最终中文替换原始 source range；preedit 不进入 committed workspace、source revision、undo history 或 Source/Split 用户源码。
@@ -608,3 +609,4 @@
 - [ ] Monaco source editor 与 Tinymist LSP / language-service bridge 的具体 transport、model 生命周期、workspace URI、untitled URI 和真实文件 URI 细节。
 - [ ] Web WASM provider 何时复评。
 - [ ] 如果必须改 typst.ts 或 Tinymist，上游友好的最小改动是什么。
+- [ ] 审计 `local/tinymist` 的 `feat/tylina` 分支相对 `origin/main` 的两个 cursor mapping commit 是否仍是 Tylina 必需: 如果普通 Tinymist 已能通过 Tylina 的 caret/source mapping 回归测试，应移除 fork 依赖；如果仍必需，应保留最小改动、补足对应 Tinymist/Tylina 测试，并优先准备上游友好的 patch。

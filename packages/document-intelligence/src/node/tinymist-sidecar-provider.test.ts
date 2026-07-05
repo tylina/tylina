@@ -185,6 +185,63 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('resolves labeled visible structures as one document target through the real sidecar client', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n'
+    const figureStart = source.indexOf('#figure(')
+    const figureEnd = source.indexOf('\n\n$ x + y $')
+    const figureBodyOffset = source.indexOf('rect(width')
+    const figureLabelOffset = source.indexOf('<fig:rect>')
+    const mathStart = source.indexOf('$ x + y $')
+    const mathEnd = source.indexOf('\nAfter structures')
+    const mathLabelOffset = source.indexOf('<math>')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const figureBodyTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureBodyOffset
+      })
+      const figureLabelTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureLabelOffset
+      })
+      const mathLabelTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: mathLabelOffset
+      })
+
+      expect(figureBodyTarget?.kind).toBe('visibleStructure')
+      expect(figureLabelTarget?.kind).toBe('visibleStructure')
+      expect(
+        source.slice(figureBodyTarget?.range.start.offset, figureBodyTarget?.range.end.offset)
+      ).toBe(source.slice(figureStart, figureEnd))
+      expect(
+        source.slice(figureLabelTarget?.range.start.offset, figureLabelTarget?.range.end.offset)
+      ).toBe(source.slice(figureStart, figureEnd))
+      expect(mathLabelTarget?.kind).toBe('visibleStructure')
+      expect(
+        source.slice(mathLabelTarget?.range.start.offset, mathLabelTarget?.range.end.offset)
+      ).toBe(source.slice(mathStart, mathEnd))
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps imported file offsets through the real sidecar client', async () => {
     const depFilePath = '/workspace/dep.typ'
     const depSource = '#let dep_text = [Imported 中文 English]\n'

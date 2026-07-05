@@ -475,7 +475,7 @@ impl CompiledMappingSnapshot {
         let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
             return Ok(None);
         };
-        let range = source_range_with_preceding_hash_leaf(&target_node);
+        let range = document_target_source_range(&target_node);
         if range.start == range.end {
             return Ok(None);
         }
@@ -706,9 +706,21 @@ fn source_range_contains_cursor(range: &Range<usize>, cursor: usize) -> bool {
     range.start <= cursor && cursor < range.end
 }
 
-fn document_target_semantic_node_for_node<'a>(node: &'a LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+fn document_target_semantic_node_for_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    if !matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText) {
+        if let Some(figure_call) = enclosing_figure_call_node_for_node(node) {
+            return Some(figure_call);
+        }
+    }
+
     let mut current = Some(node.clone());
     while let Some(current_node) = current {
+        if current_node.kind() == SyntaxKind::Label {
+            if let Some(labeled_node) = labeled_document_target_node_for_label(&current_node) {
+                return Some(labeled_node);
+            }
+        }
+
         if should_use_document_target_node(current_node.kind()) {
             return Some(current_node);
         }
@@ -717,6 +729,15 @@ fn document_target_semantic_node_for_node<'a>(node: &'a LinkedNode<'a>) -> Optio
     }
 
     None
+}
+
+fn labeled_document_target_node_for_label<'a>(label: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let candidate = label.prev_sibling()?;
+    if should_use_document_target_node(candidate.kind()) {
+        return Some(candidate);
+    }
+
+    document_target_semantic_node_for_node(&candidate)
 }
 
 fn should_use_document_target_node(kind: SyntaxKind) -> bool {
@@ -780,6 +801,19 @@ fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
     }
 }
 
+fn document_target_source_range(node: &LinkedNode) -> Range<usize> {
+    let mut range = source_range_with_preceding_hash_leaf(node);
+    if let Some(label) = trailing_label_for_labeled_node(node) {
+        range.end = label.range().end;
+    }
+    range
+}
+
+fn trailing_label_for_labeled_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let next = node.next_sibling()?;
+    (next.kind() == SyntaxKind::Label).then_some(next)
+}
+
 fn block_equation_body_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
     let mut current = Some(node.clone());
     while let Some(current_node) = current {
@@ -809,18 +843,22 @@ fn non_text_figure_call_range_for_node(node: &LinkedNode) -> Option<Range<usize>
 }
 
 fn enclosing_figure_call_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+    enclosing_figure_call_node_for_node(node).map(|node| node.range())
+}
+
+fn enclosing_figure_call_node_for_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
     let mut current = Some(node.clone());
-    let mut figure_range = None;
+    let mut figure_node = None;
 
     while let Some(current_node) = current {
         if is_figure_call(&current_node) {
-            figure_range = Some(current_node.range());
+            figure_node = Some(current_node.clone());
         }
 
         current = current_node.parent().cloned();
     }
 
-    figure_range
+    figure_node
 }
 
 fn is_figure_call(node: &LinkedNode) -> bool {

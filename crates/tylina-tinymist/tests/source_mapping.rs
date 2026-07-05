@@ -910,6 +910,54 @@ fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
 }
 
 #[test]
+fn resolves_labeled_visible_structures_as_one_document_target() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n";
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\n\n$ x + y $")
+        .expect("fixture has math after figure");
+    let figure_body_offset = source.find("rect(width").expect("fixture has figure body");
+    let figure_label_offset = source.find("<fig:rect>").expect("fixture has figure label");
+    let math_start = source.find("$ x + y $").expect("fixture has block math");
+    let math_end = source
+        .find("\nAfter structures")
+        .expect("fixture has text after math");
+    let math_label_offset = source.find("<math>").expect("fixture has math label");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let figure_body_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, figure_body_offset)
+        .expect("document target query should run")
+        .expect("figure body target should resolve");
+    let figure_label_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, figure_label_offset)
+        .expect("document target query should run")
+        .expect("figure label target should resolve");
+    let math_label_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, math_label_offset)
+        .expect("document target query should run")
+        .expect("math label target should resolve");
+
+    assert_eq!(figure_body_target.kind.as_str(), "visibleStructure");
+    assert_eq!(figure_label_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[figure_body_target.range.start.offset..figure_body_target.range.end.offset],
+        &source[figure_start..figure_end]
+    );
+    assert_eq!(
+        &source[figure_label_target.range.start.offset..figure_label_target.range.end.offset],
+        &source[figure_start..figure_end]
+    );
+    assert_eq!(math_label_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[math_label_target.range.start.offset..math_label_target.range.end.offset],
+        &source[math_start..math_end]
+    );
+}
+
+#[test]
 fn returns_no_document_target_for_empty_line_gap() {
     let source = "Alpha\n\nBeta\n";
     let empty_line_offset = source.find("\n\n").expect("fixture has empty line") + 1;
