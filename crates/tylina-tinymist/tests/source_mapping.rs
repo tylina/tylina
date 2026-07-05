@@ -1515,6 +1515,93 @@ After.
 }
 
 #[test]
+fn resolves_theorion_attached_title_body_entry_from_origin() {
+    let source = "#import \"@preview/theorion:0.6.0\": *\n#import cosmos.fancy: *\n#show: show-theorion\n#theorem[Euclid's Theorem][\n  There are infinitely many prime numbers.\n] <thm:euclid>\nAfter.\n";
+    let structure_start = source.find("#theorem").expect("fixture has theorem call");
+    let structure_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after theorem");
+    let title_start = source
+        .find("Euclid's Theorem")
+        .expect("fixture has theorem title");
+    let title_end = title_start + "Euclid's Theorem".len();
+    let body_start = source
+        .find("There are infinitely many prime numbers.")
+        .expect("fixture has theorem body");
+    let body_end = body_start + "There are infinitely many prime numbers.".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for direction in [
+        DocumentTargetDirection::Right,
+        DocumentTargetDirection::Down,
+    ] {
+        let entry = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_end,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start,
+                    selected_end_offset: structure_end,
+                    origin_start_offset: Some(title_end),
+                    origin_end_offset: Some(title_end),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("document target query should run")
+            .expect("theorem body entry should resolve from title origin");
+
+        assert_eq!(entry.kind.as_str(), "text");
+        assert_eq!(entry.range.start.offset, body_start);
+        assert_eq!(entry.range.end.offset, body_start);
+    }
+
+    for direction in [DocumentTargetDirection::Left, DocumentTargetDirection::Up] {
+        let entry = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start,
+                    selected_end_offset: structure_end,
+                    origin_start_offset: Some(body_start),
+                    origin_end_offset: Some(body_start),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("document target query should run")
+            .expect("theorem title entry should resolve from body origin");
+
+        assert_eq!(entry.kind.as_str(), "text");
+        assert_eq!(entry.range.start.offset, title_end);
+        assert_eq!(entry.range.end.offset, title_end);
+    }
+
+    let right_after_body = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(body_end),
+                origin_end_offset: Some(body_end),
+                direction: DocumentTargetDirection::Right,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run");
+
+    assert!(
+        right_after_body.is_none(),
+        "moving right from the final theorem body leaf should leave the structure"
+    );
+}
+
+#[test]
 fn resolves_document_structure_boundaries_as_empty_targets_and_interior_as_structure() {
     let source = "Alpha\n#rect(width: 40pt, height: 20pt)\nBeta\n";
     let rect_start = source.find("#rect").expect("fixture has rect");
