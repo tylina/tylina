@@ -1253,6 +1253,8 @@ After.
     let caption_start = source
         .find("中英文 table caption")
         .expect("fixture has caption");
+    let caption_end = caption_start + "中英文 table caption".len();
+    let final_cell_end = source.find("[2]").expect("fixture has final table cell") + "[2".len();
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
@@ -1306,12 +1308,39 @@ After.
             Some(DocumentTargetContext {
                 selected_start_offset: structure_start,
                 selected_end_offset: structure_end,
-                origin_start_offset: Some(caption_start + "中英文 table caption".len()),
-                origin_end_offset: Some(caption_start + "中英文 table caption".len()),
+                origin_start_offset: Some(caption_end),
+                origin_end_offset: Some(caption_end),
                 direction: DocumentTargetDirection::Right,
             }),
         )
         .expect("document target query should run");
+    let down_from_caption_start = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(caption_start),
+                origin_end_offset: Some(caption_start),
+                direction: DocumentTargetDirection::Down,
+            }),
+        )
+        .expect("document target query should run");
+    let left_from_caption_end = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(caption_end),
+                origin_end_offset: Some(caption_end),
+                direction: DocumentTargetDirection::Left,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("previous text entry should resolve");
 
     assert_eq!(right_entry.kind.as_str(), "text");
     assert_eq!(right_entry.range.start.offset, second_text_start);
@@ -1324,6 +1353,13 @@ After.
         right_after_caption.is_none(),
         "moving right from the final editable leaf should leave the structure"
     );
+    assert!(
+        down_from_caption_start.is_none(),
+        "moving down from the final editable leaf start should leave the structure"
+    );
+    assert_eq!(left_from_caption_end.kind.as_str(), "text");
+    assert_eq!(left_from_caption_end.range.start.offset, final_cell_end);
+    assert_eq!(left_from_caption_end.range.end.offset, final_cell_end);
 }
 
 #[test]

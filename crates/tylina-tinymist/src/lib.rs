@@ -794,11 +794,17 @@ fn document_text_entry_offset_for_node(
             DocumentTargetDirection::Left | DocumentTargetDirection::Up => text_leaves
                 .iter()
                 .rev()
-                .find(|leaf_range| leaf_range.end <= origin_range.start)
+                .find(|leaf_range| {
+                    leaf_range.end <= origin_range.start
+                        && !source_ranges_touch(leaf_range, &origin_range)
+                })
                 .map(|leaf_range| leaf_range.end),
             DocumentTargetDirection::Right | DocumentTargetDirection::Down => text_leaves
                 .iter()
-                .find(|leaf_range| leaf_range.start >= origin_range.end)
+                .find(|leaf_range| {
+                    leaf_range.start >= origin_range.end
+                        && !source_ranges_touch(leaf_range, &origin_range)
+                })
                 .map(|leaf_range| leaf_range.start),
         };
     }
@@ -820,6 +826,10 @@ fn document_target_context_origin_range(
     let start = nearest_char_boundary(source, context.origin_start_offset?);
     let end = nearest_char_boundary(source, context.origin_end_offset?);
     Some(start.min(end)..start.max(end))
+}
+
+fn source_ranges_touch(left: &Range<usize>, right: &Range<usize>) -> bool {
+    left.start <= right.end && right.start <= left.end
 }
 
 fn document_text_leaf_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {

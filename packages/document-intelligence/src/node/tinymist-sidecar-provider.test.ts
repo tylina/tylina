@@ -344,6 +344,8 @@ describe('Tinymist sidecar provider', () => {
         context: {
           selectedStartOffset: mathStart,
           selectedEndOffset: mathEnd,
+          originStartOffset: null,
+          originEndOffset: null,
           direction: 'right'
         }
       })
@@ -370,6 +372,7 @@ After.
     const structureEnd = source.indexOf('\nAfter.')
     const firstCellEnd = source.indexOf('项目') + '项目'.length
     const secondCellStart = source.indexOf('English')
+    const captionStart = source.indexOf('中英文 table caption')
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath,
@@ -400,6 +403,21 @@ After.
       expect(nextEntry?.kind).toBe('text')
       expect(nextEntry?.range.start.offset).toBe(secondCellStart)
       expect(nextEntry?.range.end.offset).toBe(secondCellStart)
+
+      const afterCaptionStart = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: structureEnd,
+        context: {
+          selectedStartOffset: structureStart,
+          selectedEndOffset: structureEnd,
+          originStartOffset: captionStart,
+          originEndOffset: captionStart,
+          direction: 'down'
+        }
+      })
+
+      expect(afterCaptionStart).toBeNull()
     } finally {
       client.dispose()
     }
