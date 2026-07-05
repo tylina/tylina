@@ -2443,11 +2443,52 @@ export function applySelectedRenderedSelectionBoxes(
     }
   }
 
+  const whitespaceAnchorRange = createWhitespaceSelectionPlaceholderAnchorRange(
+    state,
+    selectedRenderedSelectionBoxes
+  )
+  if (whitespaceAnchorRange) {
+    return applyDocumentPlaceholderAnchorRange(state, whitespaceAnchorRange)
+  }
+
   return {
     ...state,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
   }
+}
+
+function createWhitespaceSelectionPlaceholderAnchorRange(
+  state: EditorState,
+  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
+): SourceRange | null {
+  if (selectedRenderedSelectionBoxes.length > 0 || !state.selectedSourceRange) {
+    return null
+  }
+
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start === selection.end) {
+    return null
+  }
+
+  const source = state.workspace.files[state.selectedSourceRange.filePath]?.contents
+  if (
+    source === undefined ||
+    state.selectedSourceRange.filePath !== state.workspace.mainFilePath ||
+    source.slice(selection.start, selection.end).trim().length > 0
+  ) {
+    return null
+  }
+
+  const offset = Math.min(
+    Math.max(state.documentSelectionFocusOffset ?? selection.end, 0),
+    source.length
+  )
+  return createCollapsedSourceRange({
+    source,
+    mainFilePath: state.workspace.mainFilePath,
+    offset
+  })
 }
 
 export function shouldRenderDocumentSourceSelectionRange(

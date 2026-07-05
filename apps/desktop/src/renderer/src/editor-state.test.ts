@@ -2628,6 +2628,34 @@ After.
     ).toBe(true)
   })
 
+  test('turns document-active whitespace selections with no boxes into placeholder anchors', () => {
+    const source = 'Alpha  Beta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha Beta</text></svg>'
+      }
+    ])
+    const spaceStart = source.indexOf('  Beta')
+    const selectedWhitespace = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, spaceStart, spaceStart + 1)
+    )
+
+    const anchored = applySelectedRenderedSelectionBoxes(selectedWhitespace, [])
+
+    expect(anchored.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(anchored, spaceStart + 1)
+    )
+    expect(anchored.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(anchored.source).toBe(source)
+    expect(createEditorCompileWorkspace(anchored).files[
+      anchored.workspace.mainFilePath
+    ]?.contents).toBe('Alpha \u00A0 Beta\n')
+    expect(anchored.selectedRenderedSelectionBoxes).toEqual([])
+  })
+
   test('source lens preview draft can edit an imported workspace file without rewriting the main source', () => {
     const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
     const depFilePath = '/untitled/dep.typ'
