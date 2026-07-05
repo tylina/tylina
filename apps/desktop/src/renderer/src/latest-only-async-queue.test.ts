@@ -58,4 +58,45 @@ describe('latest only async queue', () => {
     expect(resolved).toEqual(['A:done', 'C:done'])
     expect(queue.isRunning()).toBe(false)
   })
+
+  test('starts the latest pending request after an active request rejects', async () => {
+    const started: string[] = []
+    const rejected: string[] = []
+    const resolved: string[] = []
+    const completions = new Map<string, { resolve: () => void; reject: () => void }>()
+
+    const queue = createLatestOnlyAsyncQueue<string, string>({
+      getKey: (request) => request,
+      async run(request) {
+        started.push(request)
+        await new Promise<void>((resolve, reject) => {
+          completions.set(request, { resolve, reject })
+        })
+        return `${request}:done`
+      },
+      onResolve(_request, result) {
+        resolved.push(result)
+      },
+      onReject(request) {
+        rejected.push(request)
+      }
+    })
+
+    queue.enqueue('A')
+    queue.enqueue('B')
+    await flushAsyncQueue()
+
+    completions.get('A')?.reject()
+    await flushAsyncQueue()
+
+    expect(rejected).toEqual(['A'])
+    expect(started).toEqual(['A', 'B'])
+    expect(queue.isRunning()).toBe(true)
+
+    completions.get('B')?.resolve()
+    await flushAsyncQueue()
+
+    expect(resolved).toEqual(['B:done'])
+    expect(queue.isRunning()).toBe(false)
+  })
 })
