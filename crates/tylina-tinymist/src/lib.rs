@@ -694,9 +694,9 @@ impl CompiledMappingSnapshot {
             .find(span)
             .ok_or_else(|| SourceMappingError::new("span is not present in its source"))?;
         let range = node.range();
-        let block_equation_body_range = block_equation_body_range_for_node(&node);
+        let block_equation_target_range = block_equation_target_range_for_node(&node);
         let special_range =
-            block_equation_body_range.or_else(|| non_text_document_target_range_for_node(&node));
+            block_equation_target_range.or_else(|| non_text_document_target_range_for_node(&node));
         let is_text_like = special_range.is_none()
             && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
         let point_offset = if span_offset.offset <= range.len() {
@@ -1033,7 +1033,7 @@ fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usiz
     }
 }
 
-fn block_equation_body_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+fn block_equation_target_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
     let mut current = Some(node.clone());
     while let Some(current_node) = current {
         if current_node.kind() == SyntaxKind::Equation
@@ -1041,10 +1041,7 @@ fn block_equation_body_range_for_node(node: &LinkedNode) -> Option<Range<usize>>
                 .cast::<ast::Equation>()
                 .is_some_and(ast::Equation::block)
         {
-            return current_node
-                .children()
-                .find(|child| child.kind() == SyntaxKind::Math)
-                .map(|child| child.range());
+            return Some(document_target_source_range(&current_node));
         }
 
         current = current_node.parent().cloned();

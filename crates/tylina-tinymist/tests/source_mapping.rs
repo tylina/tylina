@@ -729,11 +729,11 @@ fn maps_inline_math_text_start_offset_to_rendered_position() {
 }
 
 #[test]
-fn maps_click_inside_block_math_to_a_non_collapsed_equation_body_range() {
+fn maps_click_inside_block_math_to_the_complete_equation_source_range() {
     let source = "#set page(margin: 20pt)\nBefore math.\n$ x^2 + y^2 = z^2 $\nAfter math.\n";
-    let equation_start = source.find("x^2").expect("fixture has equation body");
+    let equation_start = source.find("$ x^2").expect("fixture has equation");
     let equation_end = source
-        .find(" $\nAfter")
+        .find("\nAfter")
         .expect("fixture has closing equation");
     let click_offset = source.find("y^2").expect("fixture has clickable math text");
 
@@ -762,8 +762,8 @@ fn maps_click_inside_block_math_to_a_non_collapsed_equation_body_range() {
         "block math range should include the equation body end: {resolved:?}",
     );
     assert_eq!(
-        source[resolved.start.offset..resolved.end.offset].trim(),
-        "x^2 + y^2 = z^2"
+        &source[resolved.start.offset..resolved.end.offset],
+        &source[equation_start..equation_end]
     );
 }
 

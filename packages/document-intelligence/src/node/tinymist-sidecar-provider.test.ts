@@ -1155,11 +1155,11 @@ After.
     }
   }, 60_000)
 
-  test('maps rendered block math hits to non-collapsed equation source ranges through the real sidecar', async () => {
+  test('maps rendered block math hits to complete equation source ranges through the real sidecar', async () => {
     const source =
       '#set page(margin: 20pt)\nBefore math.\n$ x^2 + y^2 = z^2 $\nAfter math.\n'
-    const equationStart = source.indexOf('x^2')
-    const equationEnd = source.indexOf(' $\nAfter')
+    const equationStart = source.indexOf('$ x^2')
+    const equationEnd = source.indexOf('\nAfter')
     const clickOffset = source.indexOf('y^2')
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
@@ -1200,8 +1200,8 @@ After.
       expect(range.filePath).toBe(mainFilePath)
       expect(range.start.offset).toBeLessThanOrEqual(equationStart)
       expect(range.end.offset).toBeGreaterThanOrEqual(equationEnd)
-      expect(source.slice(range.start.offset, range.end.offset).trim()).toBe(
-        'x^2 + y^2 = z^2'
+      expect(source.slice(range.start.offset, range.end.offset)).toBe(
+        source.slice(equationStart, equationEnd)
       )
     } finally {
       client.dispose()
