@@ -117,6 +117,11 @@ import {
   createLatestOnlyAsyncQueue,
   type LatestOnlyAsyncQueue
 } from './latest-only-async-queue'
+import {
+  canApplyEditorCompileResult,
+  createEditorCompileQueueRequest,
+  type EditorCompileQueueRequest
+} from './editor-compile-flow'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',
@@ -143,13 +148,6 @@ interface PreviewPagePointerPoint extends PreviewPagePoint {
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
-}
-
-interface CompileQueueRequest {
-  requestKey: string
-  sourceRevision: number
-  workspace: EditorState['workspace']
-  baseSourceRevision: number | null
 }
 
 const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
@@ -193,7 +191,7 @@ export function App(): JSX.Element {
   )
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
-  const compileQueueRef = useRef<LatestOnlyAsyncQueue<CompileQueueRequest> | null>(null)
+  const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
@@ -419,7 +417,10 @@ export function App(): JSX.Element {
       return
     }
 
-    const compileQueue = createLatestOnlyAsyncQueue<CompileQueueRequest, RenderedSvgPagePatch>({
+    const compileQueue = createLatestOnlyAsyncQueue<
+      EditorCompileQueueRequest,
+      RenderedSvgPagePatch
+    >({
       getKey: (request) => request.requestKey,
       run: (request) =>
         documentIntelligence.compileToSvgPagePatch({
@@ -428,16 +429,14 @@ export function App(): JSX.Element {
         }),
       onResolve: (request, patch) => {
         setEditorState((currentState) =>
-          createEditorCompileRequestKey(currentState) === request.requestKey &&
-          createEditorCompileWorkspace(currentState).sourceRevision === request.sourceRevision
+          canApplyEditorCompileResult(currentState, request)
             ? applyRenderedSvgPagePatch(currentState, patch)
             : currentState
         )
       },
       onReject: (request, error) => {
         setEditorState((currentState) =>
-          createEditorCompileRequestKey(currentState) === request.requestKey &&
-          createEditorCompileWorkspace(currentState).sourceRevision === request.sourceRevision
+          canApplyEditorCompileResult(currentState, request)
             ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
             : currentState
         )
@@ -458,28 +457,18 @@ export function App(): JSX.Element {
       return
     }
 
-    const workspace = createEditorCompileWorkspace(editorState)
-    const sourceRevision = workspace.sourceRevision
-    const requestKey = createEditorCompileRequestKey(editorState)
+    const request = createEditorCompileQueueRequest(editorState)
     const compileDelayMs = createEditorCompileDelayMs(editorState)
-    const baseSourceRevision =
-      editorState.preview.kind === 'typst' ? editorState.preview.snapshot.sourceRevision : null
     let compileTimeoutId: number | null = null
 
     const compile = (): void => {
       setEditorState((currentState) =>
-        createEditorCompileRequestKey(currentState) === requestKey &&
-        createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
+        canApplyEditorCompileResult(currentState, request)
           ? markEditorCompiling(currentState)
           : currentState
       )
 
-      compileQueueRef.current?.enqueue({
-        requestKey,
-        sourceRevision,
-        workspace,
-        baseSourceRevision
-      })
+      compileQueueRef.current?.enqueue(request)
     }
 
     if (compileDelayMs > 0) {
