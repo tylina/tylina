@@ -30,6 +30,13 @@ export interface SourceRange {
   end: SourcePosition
 }
 
+export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
+
+export interface DocumentTarget {
+  kind: DocumentTargetKind
+  range: SourceRange
+}
+
 export interface DocumentIntelligenceProvider {
   resolveSourceRangeForHit(hit: RenderedHit): Promise<SourceRange | null> | SourceRange | null
 }

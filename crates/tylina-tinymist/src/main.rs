@@ -8,8 +8,9 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    CompiledMappingSnapshot, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox,
-    RenderedSvgPage, SourceRange, TinymistSourceMapper, TinymistSourceSession,
+    CompiledMappingSnapshot, DocumentTarget, MemoryWorkspace, PageHit, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceRange, TinymistSourceMapper,
+    TinymistSourceSession,
 };
 
 #[derive(Debug, Deserialize)]
@@ -79,6 +80,12 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
     },
+    #[serde(rename = "documentTargetForSourceOffset")]
+    DocumentTargetForSourceOffset {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        offset: usize,
+    },
     #[serde(rename = "resolveSourceRangeForHit")]
     ResolveSourceRangeForHit { hit: RenderedHitInput },
 }
@@ -104,6 +111,7 @@ enum SidecarResponse {
     RenderedSelectionBoxes { boxes: Vec<RenderedSelectionBox> },
     SourceRanges { ranges: Vec<SourceRange> },
     SourceRange { range: Option<SourceRange> },
+    DocumentTarget { target: Option<DocumentTarget> },
 }
 
 fn main() {
@@ -203,6 +211,10 @@ fn run_query(
             let ranges =
                 snapshot.selection_ladder_for_source_range(file_path, start_offset, end_offset)?;
             Ok(SidecarResponse::SourceRanges { ranges })
+        }
+        QueryInput::DocumentTargetForSourceOffset { file_path, offset } => {
+            let target = snapshot.document_target_for_source_offset(file_path, offset)?;
+            Ok(SidecarResponse::DocumentTarget { target })
         }
         QueryInput::ResolveSourceRangeForHit { hit } => {
             let range = snapshot.resolve_source_range_at_point(PageHit {

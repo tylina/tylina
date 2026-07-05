@@ -866,6 +866,67 @@ fn suggests_selection_ladder_from_code_expression_caret_to_call_range() {
 }
 
 #[test]
+fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
+    let source = "Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n";
+    let alpha_offset = source.find("Alpha").expect("fixture has text") + "Al".len();
+    let rect_offset = source.find("#rect").expect("fixture has rect");
+    let pagebreak_offset = source.find("#pagebreak").expect("fixture has pagebreak");
+    let rect_end = source
+        .find("\n#pagebreak")
+        .expect("fixture has pagebreak after rect");
+    let pagebreak_end = source
+        .find("\nBeta")
+        .expect("fixture has text after pagebreak");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let text_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, alpha_offset)
+        .expect("document target query should run")
+        .expect("text target should resolve");
+    let rect_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_offset)
+        .expect("document target query should run")
+        .expect("rect target should resolve");
+    let pagebreak_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, pagebreak_offset)
+        .expect("document target query should run")
+        .expect("pagebreak target should resolve");
+
+    assert_eq!(text_target.kind.as_str(), "text");
+    assert_eq!(text_target.range.start.offset, alpha_offset);
+    assert_eq!(text_target.range.end.offset, alpha_offset);
+    assert_eq!(rect_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[rect_target.range.start.offset..rect_target.range.end.offset],
+        &source[rect_offset..rect_end]
+    );
+    assert_eq!(pagebreak_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[pagebreak_target.range.start.offset..pagebreak_target.range.end.offset],
+        &source[pagebreak_offset..pagebreak_end]
+    );
+}
+
+#[test]
+fn returns_no_document_target_for_empty_line_gap() {
+    let source = "Alpha\n\nBeta\n";
+    let empty_line_offset = source.find("\n\n").expect("fixture has empty line") + 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, empty_line_offset)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "empty line gaps should not be misclassified as text or structure targets: {target:?}"
+    );
+}
+
+#[test]
 fn maps_click_inside_figure_body_to_a_non_collapsed_figure_source_range_with_mixed_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n";
     let figure_start = source.find("#figure(").expect("fixture has figure call");

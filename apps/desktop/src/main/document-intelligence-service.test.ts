@@ -37,6 +37,7 @@ describe('desktop document intelligence service', () => {
     })
     const service = {
       compileToSvgPages: vi.fn(),
+      documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       resolveSourceRangeForHit: vi.fn(async () => range),
       renderedPositionsForSourceOffset: vi.fn(),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [
@@ -91,6 +92,19 @@ describe('desktop document intelligence service', () => {
       filePath: mainFilePath,
       startOffset: 0,
       endOffset: 5
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        offset: 2
+      })
+    ).resolves.toEqual({ kind: 'text', range })
+    expect(service.documentTargetForSourceOffset).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      offset: 2
     })
   })
 
@@ -232,6 +246,53 @@ describe('desktop document intelligence service', () => {
           (range) => range.start.offset === paragraphStart && range.end.offset === paragraphEnd
         )
       ).toBe(true)
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('returns document targets from the desktop main boundary', async () => {
+    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
+    const rectOffset = source.indexOf('#rect')
+    const rectEnd = source.indexOf('\n#pagebreak')
+    const pagebreakOffset = source.indexOf('#pagebreak')
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const rectTarget = await service.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectOffset
+      })
+      const pagebreakTarget = await service.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: pagebreakOffset
+      })
+      const emptyLineTarget = await service.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: emptyLineOffset
+      })
+
+      expect(rectTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(rectTarget?.range.start.offset, rectTarget?.range.end.offset)).toBe(
+        source.slice(rectOffset, rectEnd)
+      )
+      expect(pagebreakTarget?.kind).toBe('invisibleSource')
+      expect(emptyLineTarget).toBeNull()
     } finally {
       service.dispose?.()
     }

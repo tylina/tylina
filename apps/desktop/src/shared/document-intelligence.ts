@@ -1,4 +1,5 @@
 import type {
+  DocumentTarget,
   RenderedHit,
   SourceRange,
   WorkspaceState
@@ -14,7 +15,9 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   renderedSelectionBoxesForSourceRange:
     'tylina:document-intelligence:rendered-selection-boxes-for-source-range',
   selectionLadderForSourceRange:
-    'tylina:document-intelligence:selection-ladder-for-source-range'
+    'tylina:document-intelligence:selection-ladder-for-source-range',
+  documentTargetForSourceOffset:
+    'tylina:document-intelligence:document-target-for-source-offset'
 } as const
 
 export interface RenderedPosition {
@@ -71,6 +74,12 @@ export interface SelectionLadderForSourceRangeRequest {
   endOffset: number
 }
 
+export interface DocumentTargetForSourceOffsetRequest {
+  workspace: WorkspaceState
+  filePath: string
+  offset: number
+}
+
 export interface TylinaApi {
   platform: string
   documentIntelligence: {
@@ -87,6 +96,9 @@ export interface TylinaApi {
     selectionLadderForSourceRange(
       request: SelectionLadderForSourceRangeRequest
     ): Promise<SourceRange[]>
+    documentTargetForSourceOffset(
+      request: DocumentTargetForSourceOffsetRequest
+    ): Promise<DocumentTarget | null>
   }
   sourceEditorLanguageService: SourceEditorLanguageServiceApi
 }

@@ -32,6 +32,12 @@ const api: TylinaApi = {
         DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
         request
       )
+    },
+    documentTargetForSourceOffset(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
+        request
+      )
     }
   },
   sourceEditorLanguageService: {

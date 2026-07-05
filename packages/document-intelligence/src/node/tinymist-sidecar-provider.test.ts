@@ -125,6 +125,66 @@ describe('Tinymist sidecar provider', () => {
     expect(positions[0].height).toBeCloseTo(30)
   }, 60_000)
 
+  test('resolves document targets through the real sidecar client', async () => {
+    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
+    const alphaOffset = source.indexOf('Alpha') + 'Al'.length
+    const rectOffset = source.indexOf('#rect')
+    const rectEnd = source.indexOf('\n#pagebreak')
+    const pagebreakOffset = source.indexOf('#pagebreak')
+    const pagebreakEnd = source.indexOf('\nBeta')
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const textTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: alphaOffset
+      })
+      const rectTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectOffset
+      })
+      const pagebreakTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: pagebreakOffset
+      })
+      const emptyLineTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: emptyLineOffset
+      })
+
+      expect(textTarget?.kind).toBe('text')
+      expect(textTarget?.range.start.offset).toBe(alphaOffset)
+      expect(textTarget?.range.end.offset).toBe(alphaOffset)
+      expect(rectTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(rectTarget?.range.start.offset, rectTarget?.range.end.offset)).toBe(
+        source.slice(rectOffset, rectEnd)
+      )
+      expect(pagebreakTarget?.kind).toBe('invisibleSource')
+      expect(
+        source.slice(pagebreakTarget?.range.start.offset, pagebreakTarget?.range.end.offset)
+      ).toBe(source.slice(pagebreakOffset, pagebreakEnd))
+      expect(emptyLineTarget).toBeNull()
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps imported file offsets through the real sidecar client', async () => {
     const depFilePath = '/workspace/dep.typ'
     const depSource = '#let dep_text = [Imported 中文 English]\n'

@@ -156,6 +156,33 @@ pub struct SourceRange {
     pub end: SourcePosition,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentTargetKind {
+    Text,
+    VisibleStructure,
+    InvisibleSource,
+    ProviderCoarse,
+}
+
+impl DocumentTargetKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Text => "text",
+            Self::VisibleStructure => "visibleStructure",
+            Self::InvisibleSource => "invisibleSource",
+            Self::ProviderCoarse => "providerCoarse",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentTarget {
+    pub kind: DocumentTargetKind,
+    pub range: SourceRange,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceMappingError {
     message: String,
@@ -419,6 +446,62 @@ impl CompiledMappingSnapshot {
         Ok(ranges)
     }
 
+    pub fn document_target_for_source_offset(
+        &self,
+        file_path: impl AsRef<Path>,
+        source_offset: usize,
+    ) -> Result<Option<DocumentTarget>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let Some(doc) = self.artifact.success_doc() else {
+            return Err(SourceMappingError::new("compiled artifact has no document"));
+        };
+        let file_path = path_for_id(world, source.id())?;
+        let source_offset = nearest_char_boundary(source.text(), source_offset);
+        let root = LinkedNode::new(source.root());
+        let Some(leaf) = document_target_leaf_at(&root, source_offset) else {
+            return Ok(None);
+        };
+
+        if leaf.kind() == SyntaxKind::Text {
+            return Ok(Some(DocumentTarget {
+                kind: DocumentTargetKind::Text,
+                range: collapsed_source_range(&source, &file_path, source_offset)?,
+            }));
+        }
+
+        let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
+            return Ok(None);
+        };
+        let range = source_range_with_preceding_hash_leaf(&target_node);
+        if range.start == range.end {
+            return Ok(None);
+        }
+
+        let kind = if is_intrinsically_invisible_document_target_node(&target_node) {
+            DocumentTargetKind::InvisibleSource
+        } else {
+            let rendered_boxes =
+                rendered_selection_boxes_for_source_range(&doc, &source, range.start, range.end);
+            if rendered_boxes.is_empty() {
+                DocumentTargetKind::InvisibleSource
+            } else {
+                DocumentTargetKind::VisibleStructure
+            }
+        };
+
+        Ok(Some(DocumentTarget {
+            kind,
+            range: SourceRange {
+                file_path: file_path.clone(),
+                start: position_for_offset(&source, &file_path, range.start)?,
+                end: position_for_offset(&source, &file_path, range.end)?,
+            },
+        }))
+    }
+
     pub fn probe_point_for_source_offset(
         &self,
         file_path: impl AsRef<Path>,
@@ -587,6 +670,113 @@ impl CompiledMappingSnapshot {
             element_end_offset: element_range.end,
             is_text_like,
         })
+    }
+}
+
+fn collapsed_source_range(
+    source: &Source,
+    file_path: &str,
+    offset: usize,
+) -> Result<SourceRange, SourceMappingError> {
+    let position = position_for_offset(source, file_path, offset)?;
+    Ok(SourceRange {
+        file_path: file_path.to_owned(),
+        start: position.clone(),
+        end: position,
+    })
+}
+
+fn document_target_leaf_at<'a>(root: &'a LinkedNode<'a>, cursor: usize) -> Option<LinkedNode<'a>> {
+    let leaf = root
+        .leaf_at(cursor, Side::After)
+        .filter(|node| source_range_contains_cursor(&node.range(), cursor))
+        .or_else(|| {
+            root.leaf_at(cursor, Side::Before)
+                .filter(|node| source_range_contains_cursor(&node.range(), cursor))
+        })?;
+
+    if leaf.kind() == SyntaxKind::Hash {
+        return leaf.next_leaf();
+    }
+
+    Some(leaf)
+}
+
+fn source_range_contains_cursor(range: &Range<usize>, cursor: usize) -> bool {
+    range.start <= cursor && cursor < range.end
+}
+
+fn document_target_semantic_node_for_node<'a>(node: &'a LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let mut current = Some(node.clone());
+    while let Some(current_node) = current {
+        if should_use_document_target_node(current_node.kind()) {
+            return Some(current_node);
+        }
+
+        current = current_node.parent().cloned();
+    }
+
+    None
+}
+
+fn should_use_document_target_node(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        SyntaxKind::Equation
+            | SyntaxKind::Raw
+            | SyntaxKind::Ref
+            | SyntaxKind::Label
+            | SyntaxKind::FuncCall
+            | SyntaxKind::MathCall
+            | SyntaxKind::CodeBlock
+            | SyntaxKind::ContentBlock
+            | SyntaxKind::LetBinding
+            | SyntaxKind::SetRule
+            | SyntaxKind::ShowRule
+            | SyntaxKind::ModuleImport
+            | SyntaxKind::ModuleInclude
+            | SyntaxKind::LineComment
+            | SyntaxKind::BlockComment
+    )
+}
+
+fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {
+    if matches!(
+        node.kind(),
+        SyntaxKind::LetBinding
+            | SyntaxKind::SetRule
+            | SyntaxKind::ShowRule
+            | SyntaxKind::ModuleImport
+            | SyntaxKind::ModuleInclude
+            | SyntaxKind::LineComment
+            | SyntaxKind::BlockComment
+    ) {
+        return true;
+    }
+
+    function_call_ident(node).is_some_and(|name| name == "pagebreak")
+}
+
+fn function_call_ident(node: &LinkedNode) -> Option<String> {
+    let call = node.cast::<ast::FuncCall>()?;
+    let ast::Expr::Ident(ident) = call.callee() else {
+        return None;
+    };
+    Some(ident.get().as_str().to_owned())
+}
+
+fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
+    let range = node.range();
+    let Some(left_leaf) = node.leftmost_leaf() else {
+        return range;
+    };
+    let Some(previous_leaf) = left_leaf.prev_leaf() else {
+        return range;
+    };
+    if previous_leaf.kind() == SyntaxKind::Hash && previous_leaf.range().end == range.start {
+        previous_leaf.range().start..range.end
+    } else {
+        range
     }
 }
 

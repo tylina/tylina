@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 import type {
+  DocumentTarget,
   DocumentIntelligenceProvider,
   PagePoint,
   PageSize,
@@ -56,6 +57,7 @@ export interface TinymistSidecarClientOptions {
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
+  documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
   renderedSelectionBoxesForSourceRange(
     request: SourceRangeRequest
@@ -74,6 +76,11 @@ export interface TinymistSidecarClient {
     filePath: string
     offset: number
   }): Promise<RenderedPosition[]>
+  documentTargetForSourceOffset(request: {
+    workspace: WorkspaceState
+    filePath: string
+    offset: number
+  }): Promise<DocumentTarget | null>
   renderedSelectionBoxesForSourceRange(request: {
     workspace: WorkspaceState
     filePath: string
@@ -95,6 +102,11 @@ type SidecarQuery =
     }
   | {
       kind: 'sourceOffsetToRenderedPositions'
+      filePath: string
+      offset: number
+    }
+  | {
+      kind: 'documentTargetForSourceOffset'
       filePath: string
       offset: number
     }
@@ -145,6 +157,10 @@ interface RenderedSelectionBoxesResponse {
 
 interface SourceRangeResponse {
   range: SourceRange | null
+}
+
+interface DocumentTargetResponse {
+  target: DocumentTarget | null
 }
 
 interface SourceRangesResponse {
@@ -201,6 +217,16 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedPositionsResponse(response).positions
+    },
+
+    async documentTargetForSourceOffset(request) {
+      const response = await runQuery({
+        kind: 'documentTargetForSourceOffset',
+        filePath: request.filePath,
+        offset: request.offset
+      })
+
+      return convertDocumentTargetResponse(options.workspace, response).target
     },
 
     async renderedSelectionBoxesForSourceRange(request) {
@@ -342,6 +368,16 @@ export function createTinymistSidecarClient(
       return expectRenderedPositionsResponse(response).positions
     },
 
+    async documentTargetForSourceOffset({ workspace, filePath, offset }) {
+      const response = await runQuery(workspace, {
+        kind: 'documentTargetForSourceOffset',
+        filePath,
+        offset
+      })
+
+      return convertDocumentTargetResponse(workspace, response).target
+    },
+
     async renderedSelectionBoxesForSourceRange({
       workspace,
       filePath,
@@ -410,6 +446,13 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
 function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
   switch (query.kind) {
     case 'sourceOffsetToRenderedPositions': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        offset: utf16OffsetToUtf8Offset(source, query.offset)
+      }
+    }
+    case 'documentTargetForSourceOffset': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,
@@ -527,6 +570,14 @@ function expectSourceRangeResponse(response: unknown): SourceRangeResponse {
   return response as unknown as SourceRangeResponse
 }
 
+function expectDocumentTargetResponse(response: unknown): DocumentTargetResponse {
+  if (!isRecord(response) || !('target' in response)) {
+    throw new Error('Tinymist sidecar response did not include a document target')
+  }
+
+  return response as unknown as DocumentTargetResponse
+}
+
 function expectSourceRangesResponse(response: unknown): SourceRangesResponse {
   if (!isRecord(response) || !Array.isArray(response.ranges)) {
     throw new Error('Tinymist sidecar response did not include source ranges')
@@ -545,10 +596,23 @@ function convertSourceRangeResponse(
   }
 
   return {
-    range: {
-      filePath: range.filePath,
-      start: convertSourcePositionFromUtf8Offset(workspace, range.start),
-      end: convertSourcePositionFromUtf8Offset(workspace, range.end)
+    range: convertSourceRangeFromUtf8Offsets(workspace, range)
+  }
+}
+
+function convertDocumentTargetResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): DocumentTargetResponse {
+  const { target } = expectDocumentTargetResponse(response)
+  if (!target) {
+    return { target }
+  }
+
+  return {
+    target: {
+      kind: target.kind,
+      range: convertSourceRangeFromUtf8Offsets(workspace, target.range)
     }
   }
 }
@@ -560,11 +624,18 @@ function convertSourceRangesResponse(
   const { ranges } = expectSourceRangesResponse(response)
 
   return {
-    ranges: ranges.map((range) => ({
-      filePath: range.filePath,
-      start: convertSourcePositionFromUtf8Offset(workspace, range.start),
-      end: convertSourcePositionFromUtf8Offset(workspace, range.end)
-    }))
+    ranges: ranges.map((range) => convertSourceRangeFromUtf8Offsets(workspace, range))
+  }
+}
+
+function convertSourceRangeFromUtf8Offsets(
+  workspace: WorkspaceState,
+  range: SourceRange
+): SourceRange {
+  return {
+    filePath: range.filePath,
+    start: convertSourcePositionFromUtf8Offset(workspace, range.start),
+    end: convertSourcePositionFromUtf8Offset(workspace, range.end)
   }
 }
 

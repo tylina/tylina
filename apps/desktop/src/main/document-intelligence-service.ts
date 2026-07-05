@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { SourceRange } from '@tylina/document-intelligence'
+import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
   type CompileToSvgPagesRequest,
+  type DocumentTargetForSourceOffsetRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
   type RenderedPositionsForSourceOffsetRequest,
@@ -36,6 +37,9 @@ export interface DocumentIntelligenceService {
   selectionLadderForSourceRange(
     request: SelectionLadderForSourceRangeRequest
   ): Promise<SourceRange[]>
+  documentTargetForSourceOffset(
+    request: DocumentTargetForSourceOffsetRequest
+  ): Promise<DocumentTarget | null>
   dispose?(): void
 }
 
@@ -89,6 +93,14 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async documentTargetForSourceOffset(request) {
+      return client.documentTargetForSourceOffset({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        offset: request.offset
+      })
+    },
+
     dispose() {
       client.dispose()
     }
@@ -121,6 +133,11 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
     (_event, request) =>
       service.selectionLadderForSourceRange(request as SelectionLadderForSourceRangeRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
+    (_event, request) =>
+      service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
   )
 }
 
