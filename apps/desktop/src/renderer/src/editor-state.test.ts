@@ -244,6 +244,37 @@ describe('desktop editor state', () => {
     })
   })
 
+  test('reuses unchanged rendered SVG page objects across successful renders', () => {
+    const firstPage = {
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>page 1</text></svg>'
+    }
+    const secondPage = {
+      pageIndex: 1,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>page 2</text></svg>'
+    }
+    const rendered = applyRenderedSvgPages(createInitialEditorState(), [firstPage, secondPage])
+
+    const nextState = applyRenderedSvgPages(rendered, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: firstPage.svg
+      },
+      {
+        pageIndex: 1,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>page 2 edited</text></svg>'
+      }
+    ])
+
+    expect(nextState.preview.svgPages[0]).toBe(rendered.preview.svgPages[0])
+    expect(nextState.preview.svgPages[1]).not.toBe(rendered.preview.svgPages[1])
+    expect(nextState.preview.svgPages[1]?.svg).toContain('page 2 edited')
+  })
+
   test('creates rendered hits from page-space points without visible text', () => {
     const state = applyRenderedSvgPages(createInitialEditorState(), [
       {

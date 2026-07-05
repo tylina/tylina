@@ -161,23 +161,92 @@ function createSidecar() {
 async function measureCompileToSvgPages(source) {
   const sidecar = createSidecar()
   const edited = `${source}\nTylina perf edit.\n`
+  const runs = [
+    { source, label: 'initial' },
+    { source, label: 'unchanged' },
+    { source: edited, label: 'append text' },
+    { source, label: 'backspace/remove append' }
+  ]
+
   try {
-    return [
-      await compileToSvgPages(sidecar, source, 'initial'),
-      await compileToSvgPages(sidecar, source, 'unchanged'),
-      await compileToSvgPages(sidecar, edited, 'append text'),
-      await compileToSvgPages(sidecar, source, 'backspace/remove append')
-    ]
+    const rows = []
+    let previousPages = null
+    for (const run of runs) {
+      const { pages, row } = await compileToSvgPages(sidecar, run.source, run.label, previousPages)
+      rows.push(row)
+      previousPages = pages
+    }
+    return rows
   } finally {
     sidecar.dispose()
   }
 }
 
-async function compileToSvgPages(sidecar, source, label) {
+async function compileToSvgPages(sidecar, source, label, previousPages) {
   const { result, durationMs } = await sidecar.run(source, { kind: 'compileToSvgPages' })
   const pages = result.pages ?? []
   const svgBytes = pages.reduce((sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'), 0)
-  return { label, durationMs, pages: pages.length, svgBytes }
+  const pageDiff = createSvgPageDiff(previousPages, pages)
+  return {
+    pages,
+    row: {
+      label,
+      durationMs,
+      pages: pages.length,
+      svgBytes,
+      ...pageDiff
+    }
+  }
+}
+
+function createSvgPageDiff(previousPages, pages) {
+  if (!previousPages) {
+    const changedSvgBytes = pages.reduce(
+      (sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'),
+      0
+    )
+    return {
+      changedPages: pages.length,
+      unchangedPages: 0,
+      removedPages: 0,
+      changedSvgBytes
+    }
+  }
+
+  const previousPageByIndex = new Map(previousPages.map((page) => [page.pageIndex, page]))
+  const currentPageIndexes = new Set(pages.map((page) => page.pageIndex))
+  let changedPages = 0
+  let changedSvgBytes = 0
+  let unchangedPages = 0
+
+  for (const page of pages) {
+    const previousPage = previousPageByIndex.get(page.pageIndex)
+    if (previousPage && isSameSvgPage(previousPage, page)) {
+      unchangedPages += 1
+      continue
+    }
+
+    changedPages += 1
+    changedSvgBytes += Buffer.byteLength(page.svg ?? '', 'utf8')
+  }
+
+  let removedPages = 0
+  for (const page of previousPages) {
+    if (!currentPageIndexes.has(page.pageIndex)) {
+      removedPages += 1
+    }
+  }
+
+  return { changedPages, unchangedPages, removedPages, changedSvgBytes }
+}
+
+function isSameSvgPage(left, right) {
+  return (
+    left.pageIndex === right.pageIndex &&
+    left.pageSize?.width === right.pageSize?.width &&
+    left.pageSize?.height === right.pageSize?.height &&
+    left.svg === right.svg
+  )
 }
 
 async function measurePositionQuery(source) {
@@ -226,7 +295,7 @@ for (const fixture of fixtures) {
     const renderRows = await measureCompileToSvgPages(source)
     for (const row of renderRows) {
       console.log(
-        `compileToSvgPages ${row.label}: ${formatMs(row.durationMs)}, pages=${row.pages}, svgBytes=${row.svgBytes}`
+        `compileToSvgPages ${row.label}: ${formatMs(row.durationMs)}, pages=${row.pages}, svgBytes=${row.svgBytes}, changedPages=${row.changedPages}, unchangedPages=${row.unchangedPages}, removedPages=${row.removedPages}, changedSvgBytes=${row.changedSvgBytes}`
       )
     }
 

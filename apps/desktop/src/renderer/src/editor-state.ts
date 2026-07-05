@@ -1362,10 +1362,12 @@ export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
 ): EditorState {
+  const renderedSvgPages = createRenderedSvgPagesWithReuse(state.preview.svgPages, svgPages)
+
   if (isCompileOnlyPreviewPatch(state.pendingSourcePatch)) {
     const compileWorkspace = createEditorCompileWorkspace(state)
     const { workspace, snapshot } = recordSuccessfulRender(compileWorkspace, {
-      pages: svgPages.map((page) => ({
+      pages: renderedSvgPages.map((page) => ({
         pageIndex: page.pageIndex,
         pageSize: { ...page.pageSize },
         pageOffset: { x: 0, y: 0 }
@@ -1389,11 +1391,7 @@ export function applyRenderedSvgPages(
       preview: {
         kind: 'typst',
         lines: [],
-        svgPages: svgPages.map((page) => ({
-          pageIndex: page.pageIndex,
-          pageSize: { ...page.pageSize },
-          svg: page.svg
-        })),
+        svgPages: renderedSvgPages,
         snapshot
       }
     }
@@ -1401,7 +1399,7 @@ export function applyRenderedSvgPages(
 
   const committedState = commitPendingSourcePatch(state)
   const { workspace, snapshot } = recordSuccessfulRender(committedState.workspace, {
-    pages: svgPages.map((page) => ({
+    pages: renderedSvgPages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
       pageOffset: { x: 0, y: 0 }
@@ -1418,14 +1416,41 @@ export function applyRenderedSvgPages(
     preview: {
       kind: 'typst',
       lines: [],
-      svgPages: svgPages.map((page) => ({
-        pageIndex: page.pageIndex,
-        pageSize: { ...page.pageSize },
-        svg: page.svg
-      })),
+      svgPages: renderedSvgPages,
       snapshot
     }
   }
+}
+
+function createRenderedSvgPagesWithReuse(
+  previousPages: RenderedSvgPage[],
+  nextPages: RenderedSvgPage[]
+): RenderedSvgPage[] {
+  const previousPageByIndex = new Map(
+    previousPages.map((page) => [page.pageIndex, page] as const)
+  )
+
+  return nextPages.map((page) => {
+    const previousPage = previousPageByIndex.get(page.pageIndex)
+    if (previousPage && isSameRenderedSvgPage(previousPage, page)) {
+      return previousPage
+    }
+
+    return {
+      pageIndex: page.pageIndex,
+      pageSize: { ...page.pageSize },
+      svg: page.svg
+    }
+  })
+}
+
+function isSameRenderedSvgPage(left: RenderedSvgPage, right: RenderedSvgPage): boolean {
+  return (
+    left.pageIndex === right.pageIndex &&
+    left.pageSize.width === right.pageSize.width &&
+    left.pageSize.height === right.pageSize.height &&
+    left.svg === right.svg
+  )
 }
 
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
