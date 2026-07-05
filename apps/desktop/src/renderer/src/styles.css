@@ -708,7 +708,6 @@ textarea {
 
 .monacoSourceEditor .tylinaInactiveSourceCaret {
   border-left: 2px solid #111111;
-  margin-left: -1px;
   animation: sourceCaretBlink 1.05s ease-in-out infinite;
 }
 

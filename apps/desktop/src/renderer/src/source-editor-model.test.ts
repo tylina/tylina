@@ -5,6 +5,7 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   createSourceEditorDocument,
   createSourceEditorDraftDocument,
+  createSourceEditorNativeSelection,
   lspPositionToSourceOffset,
   lspRangeToSourceSelection,
   sourceOffsetToLspPosition,
@@ -105,5 +106,32 @@ describe('source editor model', () => {
       start: { line: 0, character: expressionStart + '#rect(width: '.length },
       end: { line: 0, character: expressionStart + '#rect(width: 30pt)'.length }
     })
+  })
+
+  test('keeps the Monaco native selection when Source is the active editor', () => {
+    expect(
+      createSourceEditorNativeSelection({
+        sourceSelection: { start: 4, end: 12 },
+        isActive: true
+      })
+    ).toEqual({ start: 4, end: 12 })
+  })
+
+  test('collapses the Monaco native selection when Source only mirrors Document selection', () => {
+    expect(
+      createSourceEditorNativeSelection({
+        sourceSelection: { start: 4, end: 12 },
+        isActive: false
+      })
+    ).toEqual({ start: 12, end: 12 })
+  })
+
+  test('keeps a mirrored collapsed caret collapsed at the same source offset', () => {
+    expect(
+      createSourceEditorNativeSelection({
+        sourceSelection: { start: 8, end: 8 },
+        isActive: false
+      })
+    ).toEqual({ start: 8, end: 8 })
   })
 })

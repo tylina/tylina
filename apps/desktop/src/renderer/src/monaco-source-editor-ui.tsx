@@ -36,7 +36,10 @@ import {
 } from './source-editor-semantic-tokens'
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
-import type { SourceEditorDocument } from './source-editor-model'
+import {
+  createSourceEditorNativeSelection,
+  type SourceEditorDocument
+} from './source-editor-model'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -826,10 +829,16 @@ function applyMonacoSourceSelection({
     return
   }
 
-  const selection = createMonacoSelectionFromSourceSelection(model, sourceSelection)
+  const revealSelection = createMonacoSelectionFromSourceSelection(model, sourceSelection)
+  const nativeSourceSelection = createSourceEditorNativeSelection({
+    sourceSelection,
+    isActive
+  })
   runMonacoExternalSync(applyingExternalChangeRef, () => {
-    editor.setSelection(selection)
-    editor.revealRangeInCenterIfOutsideViewport(selection)
+    if (nativeSourceSelection) {
+      editor.setSelection(createMonacoSelectionFromSourceSelection(model, nativeSourceSelection))
+    }
+    editor.revealRangeInCenterIfOutsideViewport(revealSelection)
     if (isActive) {
       editor.focus()
     }

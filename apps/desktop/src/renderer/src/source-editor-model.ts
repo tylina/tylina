@@ -80,6 +80,27 @@ export function createSourceEditorDraftDocument({
   }
 }
 
+export function createSourceEditorNativeSelection({
+  sourceSelection,
+  isActive
+}: {
+  sourceSelection: SourceEditorSelection | null
+  isActive: boolean
+}): SourceEditorSelection | null {
+  if (!sourceSelection) {
+    return null
+  }
+
+  if (isActive || sourceSelection.start === sourceSelection.end) {
+    return sourceSelection
+  }
+
+  return {
+    start: sourceSelection.end,
+    end: sourceSelection.end
+  }
+}
+
 export function sourceOffsetToLspPosition(text: string, offset: number): LspPosition {
   const clampedOffset = clampTextOffset(offset, text.length)
   let line = 0

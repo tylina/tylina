@@ -92,7 +92,9 @@ describe('Typst preview layout CSS', () => {
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
 
     expect(monacoSourceEditorUiSource).toContain('applyMonacoSourceSelection')
-    expect(monacoSourceEditorUiSource).toContain('editor.setSelection(selection)')
+    expect(monacoSourceEditorUiSource).toContain('createSourceEditorNativeSelection')
+    expect(monacoSourceEditorUiSource).toContain('nativeSourceSelection')
+    expect(monacoSourceEditorUiSource).not.toContain('editor.setSelection(selection)')
     expect(monacoSourceEditorUiSource).toContain('createMonacoSelectionFromSourceSelection')
   })
 
@@ -112,6 +114,7 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRange')
     expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRangeLine')
     expect(styles).toContain('.monacoSourceEditor .tylinaInactiveSourceCaret')
+    expect(styles).not.toContain('margin-left: -1px;')
   })
 
   test('routes document undo and redo shortcuts through shared editor history', () => {
