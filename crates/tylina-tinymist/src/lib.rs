@@ -692,8 +692,13 @@ fn document_target_leaf_at<'a>(root: &'a LinkedNode<'a>, cursor: usize) -> Optio
         .filter(|node| source_range_contains_cursor(&node.range(), cursor))
         .or_else(|| {
             root.leaf_at(cursor, Side::Before)
-                .filter(|node| source_range_contains_cursor(&node.range(), cursor))
+                .filter(|node| source_range_contains_cursor_or_end(&node.range(), cursor))
         })?;
+    let leaf = if leaf.kind().is_trivia() && leaf.range().start == cursor {
+        leaf.prev_leaf().unwrap_or(leaf)
+    } else {
+        leaf
+    };
 
     if leaf.kind() == SyntaxKind::Hash {
         return leaf.next_leaf();
@@ -704,6 +709,10 @@ fn document_target_leaf_at<'a>(root: &'a LinkedNode<'a>, cursor: usize) -> Optio
 
 fn source_range_contains_cursor(range: &Range<usize>, cursor: usize) -> bool {
     range.start <= cursor && cursor < range.end
+}
+
+fn source_range_contains_cursor_or_end(range: &Range<usize>, cursor: usize) -> bool {
+    range.start <= cursor && cursor <= range.end
 }
 
 fn document_target_semantic_node_for_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {

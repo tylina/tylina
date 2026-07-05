@@ -14,6 +14,7 @@ import {
   applyDocumentInsertLineBelow,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
+  applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyDocumentPaste,
@@ -1692,6 +1693,42 @@ describe('desktop editor state', () => {
     expect(placeholderIntent.kind).toBe('placeholder-anchor')
     expect(placeholderState?.selectedSourceRange).toEqual(emptyCandidate)
     expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+  })
+
+  test('moves out of a provider-backed structure selection instead of reselecting the same target', () => {
+    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><rect width="40" height="20"/><text>Beta</text></svg>'
+      }
+    ])
+    const rectStart = source.indexOf('#rect')
+    const rectEnd = source.indexOf('\nBeta')
+    const rectStartRange = createSourceRangeForOffsets(rendered, rectStart)
+    const rectTargetRange = createSourceRangeForOffsets(rendered, rectStart, rectEnd)
+    const selectedStructure = applyDocumentStructureSelectionRange(rendered, rectTargetRange, {
+      fromDirection: 'left',
+      range: createSourceRangeForOffsets(rendered, rectEnd)
+    })
+    const boundaryCandidate = createDocumentCaretMoveTargetRange(selectedStructure, 'left')
+    const repeatedTargetIntent = createDocumentTargetMoveIntent({
+      candidateRange: boundaryCandidate ?? rectStartRange,
+      direction: 'left',
+      target: { kind: 'visibleStructure', range: rectTargetRange }
+    })
+
+    const escapedState = applyDocumentTargetMoveIntent(selectedStructure, repeatedTargetIntent)
+    const compileWorkspace = createEditorCompileWorkspace(escapedState ?? selectedStructure)
+
+    expect(boundaryCandidate).toEqual(rectStartRange)
+    expect(repeatedTargetIntent.kind).toBe('visible-structure')
+    expect(escapedState?.selectedSourceRange).toEqual(rectStartRange)
+    expect(escapedState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'Alpha\n\u00A0#rect(width: 40pt, height: 20pt)\nBeta\n'
+    )
   })
 
   test('uses placeholder as the provider-null else branch for trailing whitespace targets', () => {

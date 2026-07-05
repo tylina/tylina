@@ -958,6 +958,36 @@ fn resolves_labeled_visible_structures_as_one_document_target() {
 }
 
 #[test]
+fn resolves_document_targets_at_visible_structure_edges() {
+    let source = "Alpha\n#rect(width: 40pt, height: 20pt)\nBeta\n";
+    let rect_start = source.find("#rect").expect("fixture has rect");
+    let rect_end = source.find("\nBeta").expect("fixture has text after rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let start_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_start)
+        .expect("document target query should run")
+        .expect("rect start target should resolve");
+    let end_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_end)
+        .expect("document target query should run")
+        .expect("rect end target should resolve");
+
+    assert_eq!(start_target.kind.as_str(), "visibleStructure");
+    assert_eq!(end_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[start_target.range.start.offset..start_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+    assert_eq!(
+        &source[end_target.range.start.offset..end_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+}
+
+#[test]
 fn returns_no_document_target_for_empty_line_gap() {
     let source = "Alpha\n\nBeta\n";
     let empty_line_offset = source.find("\n\n").expect("fixture has empty line") + 1;

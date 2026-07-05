@@ -571,6 +571,10 @@ export function applyDocumentTargetMoveIntent(
     case 'placeholder-anchor':
       return applyDocumentPlaceholderAnchorRange(state, intent.range)
     case 'visible-structure':
+      if (isSameSourceRange(state.selectedSourceRange, intent.range)) {
+        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
+      }
+
       return applyDocumentStructureSelectionRange(state, intent.range, {
         fromDirection: intent.fromDirection,
         range: intent.returnRange
