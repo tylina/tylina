@@ -1248,6 +1248,59 @@ describe('desktop editor state', () => {
     expect(canResolveSelectedRenderedCaret(previewed)).toBe(true)
   })
 
+  test('treats placeholder anchor compile failure as a DocumentTarget resolver miss', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState('Alpha\n\nBeta\n'), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 2)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const emptyLineTarget = applyDocumentCaretMove(selected, 'down')
+
+    const failed = markEditorCompileFailed(
+      emptyLineTarget,
+      'failed to compile Typst source: invalid placeholder'
+    )
+
+    expect(emptyLineTarget.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(failed.pendingSourcePatch).toBeNull()
+    expect(failed.source).toBe(rendered.source)
+    expect(failed.workspace).toBe(rendered.workspace)
+    expect(failed.preview).toBe(rendered.preview)
+    expect(failed.compileStatus).toBe('failed')
+    expect(failed.compileError).toContain('DocumentTarget placeholder anchor failed')
+    expect(failed.compileError).toContain('invalid placeholder')
+  })
+
+  test('rolls back an uncommitted marker draft when its placeholder anchor cannot compile', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const selected = applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, 0))
+    const listDraft = applyDocumentTextInput(selected, '-')
+
+    const failed = markEditorCompileFailed(listDraft, 'anchor source failed')
+
+    expect(listDraft.source).toBe('- ')
+    expect(listDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(failed.source).toBe('')
+    expect(failed.workspace.files[failed.workspace.mainFilePath]?.contents).toBe('')
+    expect(failed.selectedSourceRange).toEqual(createSourceRangeForOffsets(failed, 0))
+    expect(failed.pendingSourcePatch).toBeNull()
+    expect(failed.history.undoStack).toHaveLength(0)
+    expect(failed.compileStatus).toBe('failed')
+    expect(failed.compileError).toContain('DocumentTarget placeholder anchor failed')
+  })
+
   test('replaces an empty structure anchor preview with a normal text input draft', () => {
     const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
       {

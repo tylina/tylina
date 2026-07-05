@@ -87,6 +87,8 @@ const scaffoldPages: RenderedPageMetadata[] = [
 ]
 const DOCUMENT_TEXT_INPUT_HISTORY_GROUP = 'document-text-input'
 const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
+const DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE =
+  'DocumentTarget placeholder anchor failed: resolver must identify a text span, visible structure selection, or invisible source target before using a placeholder.'
 
 export interface PreviewState {
   kind: PreviewKind
@@ -1930,6 +1932,14 @@ export function markEditorCompiling(state: EditorState): EditorState {
 }
 
 export function markEditorCompileFailed(state: EditorState, compileError: string): EditorState {
+  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
+    return markDocumentAnchorPreviewCompileFailed(
+      state,
+      state.pendingSourcePatch,
+      compileError
+    )
+  }
+
   const compileStatus: CompileStatus =
     state.preview.kind === 'loading' ? 'first-render-failed' : 'failed'
 
@@ -1938,6 +1948,49 @@ export function markEditorCompileFailed(state: EditorState, compileError: string
   }
 
   return { ...state, compileStatus, compileError }
+}
+
+function markDocumentAnchorPreviewCompileFailed(
+  state: EditorState,
+  patch: DocumentAnchorPreviewPatch,
+  compileError: string
+): EditorState {
+  const committedSource =
+    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
+  const selectedOffset = Math.max(
+    0,
+    Math.min(patch.selectedSourceRange.start.offset, committedSource.length)
+  )
+  const selectedSourceRange = createCollapsedSourceRange({
+    source: committedSource,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: selectedOffset
+  })
+  const resolvedCompileError = `${DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE} ${compileError}`
+
+  if (
+    state.pendingSourcePatch === null &&
+    state.source === committedSource &&
+    state.compileStatus === 'failed' &&
+    state.compileError === resolvedCompileError
+  ) {
+    return state
+  }
+
+  return {
+    ...state,
+    source: committedSource,
+    pendingSourcePatch: null,
+    compileStatus: 'failed',
+    compileError: resolvedCompileError,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
 }
 
 export function setEditorMode(state: EditorState, mode: Mode): EditorState {
