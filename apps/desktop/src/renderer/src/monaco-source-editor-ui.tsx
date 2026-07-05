@@ -14,6 +14,7 @@ import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
+  createMonacoDocumentHighlights,
   createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoPrepareRename,
@@ -320,6 +321,38 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor signature help failed', error)
             return null
+          }
+        }
+      }),
+      monaco.languages.registerDocumentHighlightProvider(sourceDocument.languageId, {
+        async provideDocumentHighlights(model, position) {
+          const request = createMonacoLanguageFeatureRequest({
+            model,
+            position,
+            sourceDocument: sourceDocumentRef.current,
+            languageServiceSession: languageServiceSessionRef.current
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response =
+              await request.languageServiceSession.client.requestDocumentHighlights({
+                document: request.sourceDocument,
+                offset: request.offset
+              })
+            return createMonacoDocumentHighlights({
+              response,
+              documentHighlightKinds: {
+                text: monaco.languages.DocumentHighlightKind.Text,
+                read: monaco.languages.DocumentHighlightKind.Read,
+                write: monaco.languages.DocumentHighlightKind.Write
+              }
+            })
+          } catch (error) {
+            console.error('Source editor document highlights failed', error)
+            return []
           }
         }
       }),

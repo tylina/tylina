@@ -38,6 +38,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'textDocument/codeAction'
   | 'textDocument/completion'
   | 'textDocument/definition'
+  | 'textDocument/documentHighlight'
   | 'textDocument/documentSymbol'
   | 'textDocument/formatting'
   | 'textDocument/hover'
@@ -100,6 +101,13 @@ export interface SourceEditorLanguageServiceClient {
     offset: number
   }): Promise<TResponse>
   requestSignatureHelp<TResponse = unknown>({
+    document,
+    offset
+  }: {
+    document: SourceEditorDocument
+    offset: number
+  }): Promise<TResponse>
+  requestDocumentHighlights<TResponse = unknown>({
     document,
     offset
   }: {
@@ -267,6 +275,15 @@ export function createSourceEditorLanguageServiceClient({
       return requestSourceEditorLanguageService({
         transport,
         method: 'textDocument/signatureHelp',
+        document,
+        offset
+      })
+    },
+
+    requestDocumentHighlights({ document, offset }) {
+      return requestSourceEditorLanguageService({
+        transport,
+        method: 'textDocument/documentHighlight',
         document,
         offset
       })

@@ -47,6 +47,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
           valueSet: [1]
         }
       }
+      documentHighlight: {
+        dynamicRegistration: false
+      }
       formatting: {
         dynamicRegistration: false
       }
@@ -158,6 +161,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
           tagSupport: {
             valueSet: [1]
           }
+        },
+        documentHighlight: {
+          dynamicRegistration: false
         },
         formatting: {
           dynamicRegistration: false

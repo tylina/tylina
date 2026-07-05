@@ -21,7 +21,7 @@ const smoke = shouldRunRealSmoke ? describe : describe.skip
 
 smoke('real Tinymist LSP smoke', () => {
   test(
-    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
+    'initializes real tinymist, opens main and imported Typst files, and answers completion/hover/signatureHelp/documentHighlight/definition/references/documentSymbol/selectionRange/rename/formatting/codeAction/semanticTokens',
     async () => {
       const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-tinymist-lsp-'))
       const mainFilePath = join(rootPath, 'main.typ')
@@ -32,7 +32,8 @@ smoke('real Tinymist LSP smoke', () => {
         '= 中文 Main <main-label>\n' +
         '@main-label\n' +
         '#alpha\n'
-      const depSource = '#let alpha=1\n#rect(width: 1pt)\n#alpha\n'
+      const depSource =
+        '#let alpha=1\n#rect(width: 1pt)\n#alpha\n#for i in range(0) {\n  break\n}\n'
       writeFileSync(mainFilePath, mainSource)
       writeFileSync(depFilePath, depSource)
 
@@ -103,6 +104,17 @@ smoke('real Tinymist LSP smoke', () => {
           'textDocument/signatureHelp'
         )
         expect(extractSignatureLabels(signatureHelp).join('\n')).toContain('rect')
+
+        const documentHighlights = await requestWithTimeout(
+          transport.request('textDocument/documentHighlight', {
+            textDocument: { uri: depUri },
+            position: { line: 4, character: 3 }
+          }),
+          'textDocument/documentHighlight'
+        )
+        expect(extractDocumentHighlightRanges(documentHighlights)).toEqual(
+          expect.arrayContaining(['3:0-3:4', '4:2-4:7'])
+        )
 
         const definition = await requestWithTimeout(
           transport.request('textDocument/definition', {
@@ -410,6 +422,9 @@ async function initializeSmokeLanguageServer({
               valueSet: [1]
             }
           },
+          documentHighlight: {
+            dynamicRegistration: false
+          },
           formatting: {
             dynamicRegistration: false
           },
@@ -604,6 +619,42 @@ function extractSignatureLabels(response: unknown): string[] {
 
     const label = (signature as { label?: unknown }).label
     return typeof label === 'string' ? [label] : []
+  })
+}
+
+function extractDocumentHighlightRanges(response: unknown): string[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((highlight) => {
+    if (
+      typeof highlight !== 'object' ||
+      highlight === null ||
+      typeof (highlight as { range?: unknown }).range !== 'object' ||
+      (highlight as { range?: unknown }).range === null
+    ) {
+      return []
+    }
+
+    const range = (highlight as { range: { start?: unknown; end?: unknown } }).range
+    if (
+      typeof range.start !== 'object' ||
+      range.start === null ||
+      typeof range.end !== 'object' ||
+      range.end === null
+    ) {
+      return []
+    }
+
+    const start = range.start as { line?: unknown; character?: unknown }
+    const end = range.end as { line?: unknown; character?: unknown }
+    return typeof start.line === 'number' &&
+      typeof start.character === 'number' &&
+      typeof end.line === 'number' &&
+      typeof end.character === 'number'
+      ? [`${start.line}:${start.character}-${end.line}:${end.character}`]
+      : []
   })
 }
 

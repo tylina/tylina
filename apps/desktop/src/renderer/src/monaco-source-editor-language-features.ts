@@ -108,6 +108,17 @@ export interface MonacoDocumentSymbol {
   children?: MonacoDocumentSymbol[]
 }
 
+export interface MonacoDocumentHighlightKinds {
+  text: number
+  read: number
+  write: number
+}
+
+export interface MonacoDocumentHighlight {
+  range: MonacoCompletionRange
+  kind: number
+}
+
 export interface MonacoSelectionRange {
   range: MonacoCompletionRange
 }
@@ -313,6 +324,26 @@ export function createMonacoDocumentSymbols({
   })
 }
 
+export function createMonacoDocumentHighlights({
+  response,
+  documentHighlightKinds
+}: {
+  response: unknown
+  documentHighlightKinds: MonacoDocumentHighlightKinds
+}): MonacoDocumentHighlight[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((highlight) => {
+    const monacoHighlight = createMonacoDocumentHighlight({
+      highlight,
+      documentHighlightKinds
+    })
+    return monacoHighlight ? [monacoHighlight] : []
+  })
+}
+
 export function createMonacoSelectionRanges({
   response
 }: {
@@ -508,6 +539,42 @@ function createMonacoDocumentSymbolKind(lspKind: unknown): number {
   }
 
   return 12
+}
+
+function createMonacoDocumentHighlight({
+  highlight,
+  documentHighlightKinds
+}: {
+  highlight: unknown
+  documentHighlightKinds: MonacoDocumentHighlightKinds
+}): MonacoDocumentHighlight | null {
+  if (!isRecord(highlight)) {
+    return null
+  }
+
+  const range = createMonacoRangeFromLspRange(highlight.range)
+  if (!range) {
+    return null
+  }
+
+  return {
+    range,
+    kind: createMonacoDocumentHighlightKind(highlight.kind, documentHighlightKinds)
+  }
+}
+
+function createMonacoDocumentHighlightKind(
+  lspKind: unknown,
+  documentHighlightKinds: MonacoDocumentHighlightKinds
+): number {
+  switch (lspKind) {
+    case 2:
+      return documentHighlightKinds.read
+    case 3:
+      return documentHighlightKinds.write
+    default:
+      return documentHighlightKinds.text
+  }
 }
 
 function createMonacoSelectionRangeChain(selectionRange: unknown): MonacoSelectionRange[] {

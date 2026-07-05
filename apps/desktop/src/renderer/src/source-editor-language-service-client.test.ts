@@ -198,6 +198,82 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes document highlight requests to transport without inventing responses', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n#alpha\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return [
+          {
+            range: {
+              start: { line: 0, character: 5 },
+              end: { line: 0, character: 10 }
+            },
+            kind: 3
+          },
+          {
+            range: {
+              start: { line: 1, character: 1 },
+              end: { line: 1, character: 6 }
+            },
+            kind: 2
+          }
+        ]
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const requestDocumentHighlights = (
+      client as typeof client & {
+        requestDocumentHighlights?: (args: {
+          document: typeof document
+          offset: number
+        }) => Promise<unknown>
+      }
+    ).requestDocumentHighlights
+
+    expect(requestDocumentHighlights).toBeTypeOf('function')
+
+    const highlights = await requestDocumentHighlights?.({
+      document,
+      offset: '#let alpha'.length
+    })
+
+    expect(highlights).toEqual([
+      {
+        range: {
+          start: { line: 0, character: 5 },
+          end: { line: 0, character: 10 }
+        },
+        kind: 3
+      },
+      {
+        range: {
+          start: { line: 1, character: 1 },
+          end: { line: 1, character: 6 }
+        },
+        kind: 2
+      }
+    ])
+    expect(requests).toEqual([
+      {
+        method: 'textDocument/documentHighlight',
+        params: {
+          textDocument: { uri: 'untitled:///main.typ' },
+          position: { line: 0, character: '#let alpha'.length }
+        }
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -612,7 +688,7 @@ describe('source editor language service client', () => {
     ])
   })
 
-  test('fails completion, hover, signature help, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
+  test('fails completion, hover, signature help, document highlights, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -634,6 +710,9 @@ describe('source editor language service client', () => {
       'does not support request/response'
     )
     await expect(client.requestSignatureHelp({ document, offset: 1 })).rejects.toThrow(
+      'does not support request/response'
+    )
+    await expect(client.requestDocumentHighlights({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(

@@ -4,6 +4,7 @@ import {
   createMonacoCodeActionList,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
+  createMonacoDocumentHighlights,
   createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoPrepareRename,
@@ -28,7 +29,82 @@ const COMPLETION_ITEM_KINDS = {
   variable: 4
 }
 
+const DOCUMENT_HIGHLIGHT_KINDS = {
+  text: 1,
+  read: 2,
+  write: 3
+}
+
 describe('Monaco source editor language features', () => {
+  test('maps LSP document highlights to Monaco highlights without inventing ranges', () => {
+    expect(
+      createMonacoDocumentHighlights({
+        response: [
+          {
+            range: {
+              start: { line: 1, character: 2 },
+              end: { line: 1, character: 7 }
+            },
+            kind: 2
+          },
+          {
+            range: {
+              start: { line: 4, character: 0 },
+              end: { line: 4, character: 5 }
+            },
+            kind: 3
+          },
+          {
+            range: {
+              start: { line: 8, character: 1 },
+              end: { line: 8, character: 6 }
+            },
+            kind: 99
+          },
+          {
+            kind: 1
+          }
+        ],
+        documentHighlightKinds: DOCUMENT_HIGHLIGHT_KINDS
+      })
+    ).toEqual([
+      {
+        range: {
+          startLineNumber: 2,
+          startColumn: 3,
+          endLineNumber: 2,
+          endColumn: 8
+        },
+        kind: 2
+      },
+      {
+        range: {
+          startLineNumber: 5,
+          startColumn: 1,
+          endLineNumber: 5,
+          endColumn: 6
+        },
+        kind: 3
+      },
+      {
+        range: {
+          startLineNumber: 9,
+          startColumn: 2,
+          endLineNumber: 9,
+          endColumn: 7
+        },
+        kind: 1
+      }
+    ])
+
+    expect(
+      createMonacoDocumentHighlights({
+        response: null,
+        documentHighlightKinds: DOCUMENT_HIGHLIGHT_KINDS
+      })
+    ).toEqual([])
+  })
+
   test('maps LSP completion lists to Monaco suggestions without inventing items', () => {
     const range = {
       startLineNumber: 2,
