@@ -1584,7 +1584,7 @@ function createDocumentInputBridgePlacement({
 }: {
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   svgPages: EditorState['preview']['svgPages']
-}): { pageIndex: number; style: ReactCSSProperties } | null {
+}): DocumentInputBridgePlacement | null {
   const selectedRenderedPosition = selectedRenderedPositions[0]
   if (!selectedRenderedPosition) {
     return null
@@ -1604,6 +1604,11 @@ function createDocumentInputBridgePlacement({
   })
 
   return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
+}
+
+interface DocumentInputBridgePlacement {
+  pageIndex: number
+  style: ReactCSSProperties
 }
 
 function PreviewPane({
@@ -1671,6 +1676,8 @@ function PreviewPane({
 }): JSX.Element {
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
+  const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
+    useState<DocumentInputBridgePlacement | null>(null)
   const hasDocumentInputBridge = Boolean(
     onKeyDown || onPaste || onCompositionStart || onCompositionEnd || onInput
   )
@@ -1678,10 +1685,13 @@ function PreviewPane({
     selectedRenderedPositions,
     svgPages
   })
-  const inputBridgePageIndex = inputBridgePlacement?.pageIndex
+  const activeInputBridgePlacement = isInputBridgeComposing
+    ? (compositionInputBridgePlacement ?? inputBridgePlacement)
+    : inputBridgePlacement
+  const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
 
   useEffect(() => {
-    if (!hasDocumentInputBridge || !inputBridgePlacement) {
+    if (!hasDocumentInputBridge || !activeInputBridgePlacement) {
       return
     }
 
@@ -1708,9 +1718,9 @@ function PreviewPane({
     hasDocumentInputBridge,
     inputBridgePageIndex,
     documentFocusRequest,
-    selectedRenderedPositions[0]?.x,
-    selectedRenderedPositions[0]?.y,
-    selectedRenderedPositions[0]?.height
+    activeInputBridgePlacement?.style.left,
+    activeInputBridgePlacement?.style.top,
+    activeInputBridgePlacement?.style.height
   ])
 
   return (
@@ -1752,8 +1762,8 @@ function PreviewPane({
                 ? overlaySelectionBoxes[0]
                 : null
             const documentInputBridgeStyle =
-              inputBridgePlacement?.pageIndex === page.pageIndex
-                ? inputBridgePlacement.style
+              activeInputBridgePlacement?.pageIndex === page.pageIndex
+                ? activeInputBridgePlacement.style
                 : undefined
             const shouldRenderDocumentInputBridge =
               hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
@@ -1889,12 +1899,14 @@ function PreviewPane({
                     onCompositionStart={(event) => {
                       event.stopPropagation()
                       event.currentTarget.value = ''
+                      setCompositionInputBridgePlacement(inputBridgePlacement)
                       setIsInputBridgeComposing(true)
                       onCompositionStart?.(event)
                     }}
                     onCompositionEnd={(event) => {
                       event.stopPropagation()
                       setIsInputBridgeComposing(false)
+                      setCompositionInputBridgePlacement(null)
                       onCompositionEnd?.(event)
                     }}
                     onInput={(event) => {

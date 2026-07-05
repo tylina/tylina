@@ -607,6 +607,17 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).not.toContain('?? (lastInputBridgePlacementRef.current')
   })
 
+  test('keeps the native input bridge mounted during IME composition remap gaps', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('compositionInputBridgePlacement')
+    expect(appSource).toContain('setCompositionInputBridgePlacement(inputBridgePlacement)')
+    expect(appSource).toContain('activeInputBridgePlacement')
+    expect(appSource).toContain('const activeInputBridgePlacement = isInputBridgeComposing')
+    expect(appSource).toContain('? (compositionInputBridgePlacement ?? inputBridgePlacement)')
+    expect(appSource).not.toContain('lastInputBridgePlacementRef')
+  })
+
   test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
