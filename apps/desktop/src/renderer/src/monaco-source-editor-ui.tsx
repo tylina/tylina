@@ -122,6 +122,14 @@ export function MonacoSourceEditor({
       model,
       overviewRulerLanes: 0,
       renderLineHighlight: 'line',
+      scrollbar: {
+        alwaysConsumeMouseWheel: false,
+        horizontalScrollbarSize: 6,
+        horizontalSliderSize: 6,
+        useShadows: false,
+        verticalScrollbarSize: 6,
+        verticalSliderSize: 6
+      },
       scrollBeyondLastLine: false,
       tabSize: 2,
       wordWrap: 'off'

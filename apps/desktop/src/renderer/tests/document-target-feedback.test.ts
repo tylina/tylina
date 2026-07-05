@@ -387,6 +387,54 @@ describe('document target feedback', () => {
     expect(textCaretState?.documentStructureSelectionReturnTarget).toBeNull()
   })
 
+  test('uses the structure end anchor after moving down past the last editable text in a multiline figure', () => {
+    const source = `#figure(
+  rect(width: 80pt, height: 28pt, fill: rgb("#dbeafe"))[Figure text],
+  caption: [中英文 figure caption],
+) <fig:demo>
+After figure.
+`
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#figure(')
+    const structureEnd = source.indexOf('\nAfter figure.')
+    const captionEnd = source.indexOf(' caption') + ' caption'.length
+    const structureRange = sourceRange(rendered, structureStart, structureEnd)
+    const selectedFromCaptionEnd = applyDocumentStructureSelectionRange(
+      rendered,
+      structureRange,
+      {
+        enteredByDirection: 'down',
+        originKind: 'text-caret',
+        originRange: sourceRange(rendered, captionEnd)
+      }
+    )
+    const candidateRange = createDocumentCaretMoveTargetRange(selectedFromCaptionEnd, 'down')
+    const movedPastFigure =
+      candidateRange &&
+      applyDocumentTargetMoveIntent(
+        selectedFromCaptionEnd,
+        createDocumentTargetMoveIntent({
+          candidateRange,
+          direction: 'down',
+          target: null
+        })
+      )
+
+    expect(createDocumentTargetMoveContext(selectedFromCaptionEnd, 'down')).toEqual({
+      selectedStartOffset: structureStart,
+      selectedEndOffset: structureEnd,
+      originStartOffset: captionEnd,
+      originEndOffset: captionEnd,
+      direction: 'down'
+    })
+    expect(candidateRange).toEqual(sourceRange(rendered, structureEnd))
+    expect(movedPastFigure?.selectedSourceRange).toEqual(sourceRange(rendered, structureEnd))
+    expect(movedPastFigure?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(movedPastFigure ?? rendered).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe(source.replace('\nAfter figure.', '\u00A0\nAfter figure.'))
+  })
+
   test('keeps a vertical movement candidate on a visible structure boundary as an anchor target', () => {
     const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
     const rendered = renderSource(source)

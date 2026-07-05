@@ -292,6 +292,22 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('runMonacoExternalSync')
   })
 
+  test('keeps Monaco source scrollbars thin and low-distraction', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).toContain('scrollbar: {')
+    expect(monacoSourceEditorUiSource).toContain('verticalScrollbarSize: 6')
+    expect(monacoSourceEditorUiSource).toContain('horizontalScrollbarSize: 6')
+    expect(monacoSourceEditorUiSource).toContain('verticalSliderSize: 6')
+    expect(monacoSourceEditorUiSource).toContain('horizontalSliderSize: 6')
+    expect(monacoSourceEditorUiSource).toContain('useShadows: false')
+    expect(styles).toContain('.monacoSourceEditor .monaco-scrollable-element > .scrollbar')
+    expect(styles).toContain('.monacoSourceEditor .monaco-scrollable-element > .scrollbar > .slider')
+    expect(styles).toContain('background: rgba(15, 23, 42, 0.16);')
+    expect(styles).toContain('background: rgba(15, 23, 42, 0.28);')
+  })
+
   test('emits Source pane selection changes from Monaco cursor selection updates', () => {
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
 
