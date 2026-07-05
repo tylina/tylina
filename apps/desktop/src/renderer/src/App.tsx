@@ -25,6 +25,7 @@ import {
   applyDocumentCompositionPreview,
   applyDocumentCut,
   applyDocumentDelete,
+  applyDocumentDeletionTargetResolution,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentInsertLineBelow,
@@ -51,6 +52,8 @@ import {
   createPageOverlayCaretBox,
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
+  createDocumentDeletionTargetContext,
+  createDocumentDeletionTargetProbeRange,
   createDocumentCaretMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
@@ -79,6 +82,7 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSourceFile,
   type DocumentArrowDirection,
+  type DocumentDeletionDirection,
   type DocumentMoveGranularity,
   type EditorState,
   type Mode,
@@ -814,6 +818,55 @@ export function App(): JSX.Element {
       .catch(() => undefined)
   }
 
+  function resolveDocumentDeletion(direction: DocumentDeletionDirection): void {
+    if (!documentIntelligence) {
+      setEditorState((currentState) =>
+        direction === 'backspace'
+          ? applyDocumentBackspace(currentState)
+          : applyDocumentDelete(currentState)
+      )
+      return
+    }
+
+    const sourceState = editorStateRef.current
+    const probeRange = createDocumentDeletionTargetProbeRange(sourceState, direction)
+    const context = createDocumentDeletionTargetContext(sourceState, direction)
+    if (!probeRange || !context || !sourceState.selectedSourceRange) {
+      setEditorState((currentState) =>
+        direction === 'backspace'
+          ? applyDocumentBackspace(currentState)
+          : applyDocumentDelete(currentState)
+      )
+      return
+    }
+
+    const workspace = createDocumentTargetMoveWorkspace(sourceState)
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const previousRange = sourceState.selectedSourceRange
+
+    void documentIntelligence
+      .documentTargetForSourceOffset({
+        workspace,
+        filePath: sourceState.selectedSourceRange.filePath,
+        offset: sourceState.selectedSourceRange.start.offset,
+        context
+      })
+      .then((target) => {
+        setEditorState((currentState) => {
+          if (!canApplyDocumentTargetMoveResolution(currentState, {
+            requestKey,
+            workspace,
+            previousRange
+          })) {
+            return currentState
+          }
+
+          return applyDocumentDeletionTargetResolution(currentState, direction, target)
+        })
+      })
+      .catch(() => undefined)
+  }
+
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
       return
@@ -906,13 +959,13 @@ export function App(): JSX.Element {
 
     if (event.key === 'Backspace') {
       event.preventDefault()
-      setEditorState((currentState) => applyDocumentBackspace(currentState))
+      resolveDocumentDeletion('backspace')
       return
     }
 
     if (event.key === 'Delete') {
       event.preventDefault()
-      setEditorState((currentState) => applyDocumentDelete(currentState))
+      resolveDocumentDeletion('delete')
       return
     }
 

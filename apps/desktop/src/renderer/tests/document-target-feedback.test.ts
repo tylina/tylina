@@ -3,11 +3,14 @@ import { describe, expect, test } from 'vitest'
 import {
   applyDocumentBackspace,
   applyDocumentCaretMappingResult,
+  applyDocumentDeletionTargetResolution,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   applyRenderedSvgPages,
+  createDocumentDeletionTargetContext,
+  createDocumentDeletionTargetProbeRange,
   createDocumentCaretMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
@@ -643,6 +646,81 @@ After figure.
     expect(invisibleState?.pendingSourcePatch).toBeNull()
     expect(invisibleState?.selectedRenderedPositions).toEqual([])
     expect(invisibleState?.selectedRenderedSelectionBoxes).toEqual([])
+  })
+
+  test('selects provider-backed visible structure before Backspace deletes source characters', () => {
+    const source = 'Alpha #rect()[Box]Beta\n'
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#rect')
+    const structureEnd = source.indexOf('Beta')
+    const betaStart = source.indexOf('Beta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, betaStart)),
+      [{ pageIndex: 0, x: 160, y: 96, height: 16, kind: 'text' }]
+    )
+    const probeRange = createDocumentDeletionTargetProbeRange(selected, 'backspace')
+    const context = createDocumentDeletionTargetContext(selected, 'backspace')
+
+    const resolved = applyDocumentDeletionTargetResolution(selected, 'backspace', {
+      kind: 'visibleStructure',
+      range: sourceRange(rendered, structureStart, structureEnd)
+    })
+
+    expect(probeRange).toEqual(sourceRange(rendered, structureEnd - 1))
+    expect(context).toEqual({
+      selectedStartOffset: betaStart,
+      selectedEndOffset: betaStart,
+      originStartOffset: null,
+      originEndOffset: null,
+      direction: 'left',
+      intent: 'delete'
+    })
+    expect(resolved.source).toBe(source)
+    expect(resolved.selectedSourceRange).toEqual(
+      sourceRange(rendered, structureStart, structureEnd)
+    )
+    expect(resolved.selectedRenderedPositions).toEqual([])
+    expect(resolved.documentStructureSelectionReturnTarget).toEqual({
+      enteredByDirection: 'left',
+      originKind: 'text-caret',
+      originRange: sourceRange(rendered, betaStart)
+    })
+  })
+
+  test('keeps provider-backed invisible source visible before Delete edits source', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = renderSource(source)
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, setStart)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const probeRange = createDocumentDeletionTargetProbeRange(selected, 'delete')
+    const context = createDocumentDeletionTargetContext(selected, 'delete')
+
+    const resolved = applyDocumentDeletionTargetResolution(selected, 'delete', {
+      kind: 'invisibleSource',
+      range: sourceRange(rendered, setStart, setEnd)
+    })
+
+    expect(probeRange).toEqual(sourceRange(rendered, setStart + '#'.length))
+    expect(context).toEqual({
+      selectedStartOffset: setStart,
+      selectedEndOffset: setStart,
+      originStartOffset: null,
+      originEndOffset: null,
+      direction: 'right',
+      intent: 'delete'
+    })
+    expect(resolved.source).toBe(source)
+    expect(resolved.selectedSourceRange).toEqual(sourceRange(rendered, setStart, setEnd))
+    expect(resolved.documentInvisibleSourceTarget).toEqual({
+      enteredByDirection: 'right',
+      range: sourceRange(rendered, setStart, setEnd),
+      returnRange: sourceRange(rendered, setStart),
+      anchorBoxes: [{ pageIndex: 0, x: 90, y: 96, width: 2, height: 16 }]
+    })
   })
 
   test('clears invisible source feedback when document click resolves to text', () => {

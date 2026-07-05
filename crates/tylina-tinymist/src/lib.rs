@@ -194,12 +194,20 @@ pub enum DocumentTargetDirection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum DocumentTargetIntent {
+    Delete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DocumentTargetContext {
     pub selected_start_offset: usize,
     pub selected_end_offset: usize,
     pub origin_start_offset: Option<usize>,
     pub origin_end_offset: Option<usize>,
     pub direction: DocumentTargetDirection,
+    #[serde(default)]
+    pub intent: Option<DocumentTargetIntent>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -490,6 +498,14 @@ impl CompiledMappingSnapshot {
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
         if let Some(context) = context {
+            if context.intent == Some(DocumentTargetIntent::Delete) {
+                if let Some(target) =
+                    document_deletion_target_for_context(&source, &file_path, &doc, &root, context)?
+                {
+                    return Ok(Some(target));
+                }
+            }
+
             if let Some(target) =
                 document_structure_entry_target_for_context(&source, &file_path, &root, context)?
             {
@@ -511,42 +527,14 @@ impl CompiledMappingSnapshot {
         let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
             return Ok(None);
         };
-        let range = document_target_source_range(&target_node);
-        if range.start == range.end {
-            return Ok(None);
-        }
-        let is_intrinsically_invisible =
-            is_intrinsically_invisible_document_target_node(&target_node);
-        if source_offset == range.start || source_offset == range.end {
-            if !is_intrinsically_invisible {
-                return Ok(None);
-            }
-        }
-
-        let kind = if is_intrinsically_invisible {
-            DocumentTargetKind::InvisibleSource
-        } else {
-            let rendered_boxes = rendered_exact_selection_boxes_for_source_range(
-                &doc,
-                &source,
-                range.start,
-                range.end,
-            );
-            if rendered_boxes.is_empty() {
-                DocumentTargetKind::InvisibleSource
-            } else {
-                DocumentTargetKind::VisibleStructure
-            }
-        };
-
-        Ok(Some(DocumentTarget {
-            kind,
-            range: SourceRange {
-                file_path: file_path.clone(),
-                start: position_for_offset(&source, &file_path, range.start)?,
-                end: position_for_offset(&source, &file_path, range.end)?,
-            },
-        }))
+        document_target_for_semantic_node(
+            &source,
+            &file_path,
+            &doc,
+            &target_node,
+            source_offset,
+            false,
+        )
     }
 
     pub fn probe_point_for_source_offset(
@@ -731,6 +719,111 @@ fn collapsed_source_range(
     })
 }
 
+fn document_deletion_target_for_context(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    root: &LinkedNode,
+    context: DocumentTargetContext,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let caret_offset = nearest_char_boundary(
+        source.text(),
+        match context.direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+                context.selected_start_offset
+            }
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+                context.selected_end_offset
+            }
+        },
+    );
+
+    if let Some(target_node) =
+        document_target_boundary_node_for_deletion(root, caret_offset, context.direction)
+    {
+        return document_target_for_semantic_node(
+            source,
+            file_path,
+            doc,
+            &target_node,
+            caret_offset,
+            true,
+        );
+    }
+
+    let probe_offset = match context.direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+            previous_char_boundary(source.text(), caret_offset)
+        }
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+            next_char_boundary(source.text(), caret_offset)
+        }
+    };
+    if probe_offset == caret_offset {
+        return Ok(None);
+    }
+
+    let Some(leaf) = document_target_leaf_at(root, probe_offset) else {
+        return Ok(None);
+    };
+
+    if leaf.kind() == SyntaxKind::Text {
+        return Ok(Some(DocumentTarget {
+            kind: DocumentTargetKind::Text,
+            range: collapsed_source_range(source, file_path, probe_offset)?,
+        }));
+    }
+
+    let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
+        return Ok(None);
+    };
+
+    document_target_for_semantic_node(source, file_path, doc, &target_node, probe_offset, false)
+}
+
+fn document_target_for_semantic_node(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    target_node: &LinkedNode,
+    source_offset: usize,
+    allow_visible_boundary: bool,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let range = document_target_source_range(target_node);
+    if range.start == range.end {
+        return Ok(None);
+    }
+
+    let is_intrinsically_invisible = is_intrinsically_invisible_document_target_node(target_node);
+    if !allow_visible_boundary
+        && (source_offset == range.start || source_offset == range.end)
+        && !is_intrinsically_invisible
+    {
+        return Ok(None);
+    }
+
+    let kind = if is_intrinsically_invisible {
+        DocumentTargetKind::InvisibleSource
+    } else {
+        let rendered_boxes =
+            rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end);
+        if rendered_boxes.is_empty() {
+            DocumentTargetKind::InvisibleSource
+        } else {
+            DocumentTargetKind::VisibleStructure
+        }
+    };
+
+    Ok(Some(DocumentTarget {
+        kind,
+        range: SourceRange {
+            file_path: file_path.to_owned(),
+            start: position_for_offset(source, file_path, range.start)?,
+            end: position_for_offset(source, file_path, range.end)?,
+        },
+    }))
+}
+
 fn document_structure_entry_target_for_context(
     source: &Source,
     file_path: &str,
@@ -882,6 +975,65 @@ fn document_target_leaf_at<'a>(root: &'a LinkedNode<'a>, cursor: usize) -> Optio
     }
 
     Some(leaf)
+}
+
+fn document_target_boundary_node_for_deletion<'a>(
+    root: &'a LinkedNode<'a>,
+    cursor: usize,
+    direction: DocumentTargetDirection,
+) -> Option<LinkedNode<'a>> {
+    let mut best = None;
+    collect_document_target_boundary_node(root.clone(), cursor, direction, &mut best);
+    best.map(|(_, node)| node)
+}
+
+fn collect_document_target_boundary_node<'a>(
+    node: LinkedNode<'a>,
+    cursor: usize,
+    direction: DocumentTargetDirection,
+    best: &mut Option<(Range<usize>, LinkedNode<'a>)>,
+) {
+    if should_use_document_target_node(node.kind()) {
+        let semantic_node =
+            document_target_semantic_node_for_node(&node).unwrap_or_else(|| node.clone());
+        let range = document_target_source_range(&semantic_node);
+        let is_boundary = match direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => range.end == cursor,
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => range.start == cursor,
+        };
+
+        if is_boundary && range.start < range.end {
+            let should_replace = best
+                .as_ref()
+                .map(|(best_range, _)| range.len() < best_range.len())
+                .unwrap_or(true);
+            if should_replace {
+                *best = Some((range, semantic_node));
+            }
+        }
+    }
+
+    for child in node.children() {
+        collect_document_target_boundary_node(child, cursor, direction, best);
+    }
+}
+
+fn previous_char_boundary(source: &str, offset: usize) -> usize {
+    let offset = nearest_char_boundary(source, offset);
+    source[..offset]
+        .char_indices()
+        .last()
+        .map(|(index, _)| index)
+        .unwrap_or(offset)
+}
+
+fn next_char_boundary(source: &str, offset: usize) -> usize {
+    let offset = nearest_char_boundary(source, offset);
+    source[offset..]
+        .chars()
+        .next()
+        .map(|character| offset + character.len_utf8())
+        .unwrap_or(offset)
 }
 
 fn source_range_contains_cursor(range: &Range<usize>, cursor: usize) -> bool {

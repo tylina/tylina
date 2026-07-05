@@ -485,6 +485,7 @@ export function applyDocumentInsertLineBelow(state: EditorState): EditorState {
 
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentMoveGranularity = 'character' | 'word'
+export type DocumentDeletionDirection = 'backspace' | 'delete'
 
 export type DocumentTargetMoveIntent =
   | {
@@ -615,6 +616,92 @@ export function createDocumentTargetMoveWorkspace(state: EditorState): Workspace
   return isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
     ? state.workspace
     : createEditorCompileWorkspace(state)
+}
+
+export function createDocumentDeletionTargetProbeRange(
+  state: EditorState,
+  direction: DocumentDeletionDirection
+): SourceRange | null {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start !== selection.end) {
+    return null
+  }
+
+  if (direction === 'backspace') {
+    if (selection.start === 0) {
+      return null
+    }
+
+    return createCollapsedSourceRange({
+      source: state.source,
+      mainFilePath: state.workspace.mainFilePath,
+      offset: previousSourceOffset(state.source, selection.start)
+    })
+  }
+
+  if (selection.end === state.source.length) {
+    return null
+  }
+
+  return createCollapsedSourceRange({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: nextSourceOffset(state.source, selection.end)
+  })
+}
+
+export function createDocumentDeletionTargetContext(
+  state: EditorState,
+  direction: DocumentDeletionDirection
+): DocumentTargetContext | undefined {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start !== selection.end) {
+    return undefined
+  }
+
+  return {
+    selectedStartOffset: selection.start,
+    selectedEndOffset: selection.end,
+    originStartOffset: null,
+    originEndOffset: null,
+    direction: direction === 'backspace' ? 'left' : 'right',
+    intent: 'delete'
+  }
+}
+
+export function applyDocumentDeletionTargetResolution(
+  state: EditorState,
+  direction: DocumentDeletionDirection,
+  target: DocumentTarget | null
+): EditorState {
+  const selection = createEditableDocumentSelection(state)
+  if (!selection || selection.start !== selection.end || !target || target.kind === 'text') {
+    return direction === 'backspace' ? applyDocumentBackspace(state) : applyDocumentDelete(state)
+  }
+
+  const selectedSourceRange =
+    state.selectedSourceRange ??
+    createCollapsedSourceRange({
+      source: state.source,
+      mainFilePath: state.workspace.mainFilePath,
+      offset: selection.start
+    })
+  const enteredByDirection: DocumentArrowDirection =
+    direction === 'backspace' ? 'left' : 'right'
+
+  if (target.kind === 'invisibleSource') {
+    return applyDocumentInvisibleSourceRange(state, target.range, {
+      enteredByDirection,
+      range: target.range,
+      returnRange: selectedSourceRange
+    })
+  }
+
+  return applyDocumentStructureSelectionRange(
+    state,
+    target.range,
+    createDocumentStructureSelectionOrigin(state, enteredByDirection, selectedSourceRange)
+  )
 }
 
 export function canApplyDocumentTargetMoveResolution(

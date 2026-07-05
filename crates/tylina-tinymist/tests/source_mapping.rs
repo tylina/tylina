@@ -5,8 +5,8 @@ use std::{
 };
 
 use tylina_tinymist::{
-    DocumentTargetContext, DocumentTargetDirection, MemoryWorkspace, PageHit, PagePoint,
-    RenderedPositionKind, TinymistSourceMapper, TinymistSourceSession,
+    DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent, MemoryWorkspace, PageHit,
+    PagePoint, RenderedPositionKind, TinymistSourceMapper, TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -933,6 +933,62 @@ fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
 }
 
 #[test]
+fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
+    let source = "Alpha #rect()[Box]Beta\n#set text(red)\nGamma\n";
+    let rect_start = source.find("#rect").expect("fixture has rect");
+    let rect_end = source.find("Beta").expect("fixture has text after rect");
+    let backspace_caret_offset = rect_end;
+    let set_start = source.find("#set").expect("fixture has set rule");
+    let set_end = source.find("\nGamma").expect("fixture has text after set");
+    let delete_caret_offset = set_start;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let backspace_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            backspace_caret_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: backspace_caret_offset,
+                selected_end_offset: backspace_caret_offset,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace structure probe should resolve");
+    let delete_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            delete_caret_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: delete_caret_offset,
+                selected_end_offset: delete_caret_offset,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("delete invisible probe should resolve");
+
+    assert_eq!(backspace_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[backspace_target.range.start.offset..backspace_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+    assert_eq!(delete_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[delete_target.range.start.offset..delete_target.range.end.offset],
+        &source[set_start..set_end]
+    );
+}
+
+#[test]
 fn resolves_labeled_visible_structures_as_one_document_target() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n";
     let figure_start = source.find("#figure(").expect("fixture has figure call");
@@ -1029,6 +1085,7 @@ fn does_not_enter_math_text_from_selected_structure_context() {
                 origin_start_offset: None,
                 origin_end_offset: None,
                 direction: DocumentTargetDirection::Right,
+                intent: None,
             }),
         )
         .expect("document target query should run");
@@ -1195,6 +1252,7 @@ fn resolves_selected_structure_text_entry_from_typst_semantics() {
                         origin_start_offset: None,
                         origin_end_offset: None,
                         direction,
+                        intent: None,
                     }),
                 )
                 .expect("document target query should run")
@@ -1216,6 +1274,7 @@ fn resolves_selected_structure_text_entry_from_typst_semantics() {
                         origin_start_offset: None,
                         origin_end_offset: None,
                         direction,
+                        intent: None,
                     }),
                 )
                 .expect("document target query should run")
@@ -1269,6 +1328,7 @@ After.
                 origin_start_offset: Some(first_text_end),
                 origin_end_offset: Some(first_text_end),
                 direction: DocumentTargetDirection::Right,
+                intent: None,
             }),
         )
         .expect("document target query should run")
@@ -1283,6 +1343,7 @@ After.
                 origin_start_offset: Some(first_text_end),
                 origin_end_offset: Some(first_text_end),
                 direction: DocumentTargetDirection::Down,
+                intent: None,
             }),
         )
         .expect("document target query should run")
@@ -1297,6 +1358,7 @@ After.
                 origin_start_offset: Some(second_text_start),
                 origin_end_offset: Some(second_text_start),
                 direction: DocumentTargetDirection::Left,
+                intent: None,
             }),
         )
         .expect("document target query should run")
@@ -1311,6 +1373,7 @@ After.
                 origin_start_offset: Some(caption_end),
                 origin_end_offset: Some(caption_end),
                 direction: DocumentTargetDirection::Right,
+                intent: None,
             }),
         )
         .expect("document target query should run");
@@ -1324,6 +1387,7 @@ After.
                 origin_start_offset: Some(caption_start),
                 origin_end_offset: Some(caption_start),
                 direction: DocumentTargetDirection::Down,
+                intent: None,
             }),
         )
         .expect("document target query should run");
@@ -1337,6 +1401,7 @@ After.
                 origin_start_offset: Some(caption_end),
                 origin_end_offset: Some(caption_end),
                 direction: DocumentTargetDirection::Left,
+                intent: None,
             }),
         )
         .expect("document target query should run")

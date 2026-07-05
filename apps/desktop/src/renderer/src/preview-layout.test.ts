@@ -784,6 +784,34 @@ describe('Typst preview layout CSS', () => {
     expect(arrowBlock).not.toContain('applyDocumentCaretMove(currentState, direction)')
   })
 
+  test('routes collapsed document Backspace and Delete through provider-backed deletion targets', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('resolveDocumentDeletion')
+    expect(appSource).toContain('createDocumentDeletionTargetContext')
+    expect(appSource).toContain('createDocumentDeletionTargetProbeRange')
+    expect(appSource).toContain('applyDocumentDeletionTargetResolution')
+    expect(appSource).toContain('context')
+
+    const backspaceStart = appSource.indexOf("if (event.key === 'Backspace')")
+    const backspaceBlock = appSource.slice(
+      backspaceStart,
+      appSource.indexOf("if (event.key === 'Delete')", backspaceStart)
+    )
+    const deleteStart = appSource.indexOf("if (event.key === 'Delete')")
+    const deleteBlock = appSource.slice(
+      deleteStart,
+      appSource.indexOf("if (event.key === 'Enter')", deleteStart)
+    )
+
+    expect(backspaceStart).toBeGreaterThan(0)
+    expect(deleteStart).toBeGreaterThan(0)
+    expect(backspaceBlock).toContain("resolveDocumentDeletion('backspace')")
+    expect(deleteBlock).toContain("resolveDocumentDeletion('delete')")
+    expect(backspaceBlock).not.toContain('applyDocumentBackspace')
+    expect(deleteBlock).not.toContain('applyDocumentDelete')
+  })
+
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const mappingStart = appSource.indexOf(

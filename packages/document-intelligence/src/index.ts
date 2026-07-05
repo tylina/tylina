@@ -33,6 +33,7 @@ export interface SourceRange {
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
 
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
+export type DocumentTargetIntent = 'delete'
 
 export interface DocumentTargetContext {
   selectedStartOffset: number
@@ -40,6 +41,7 @@ export interface DocumentTargetContext {
   originStartOffset?: number | null
   originEndOffset?: number | null
   direction: DocumentTargetDirection
+  intent?: DocumentTargetIntent | null
 }
 
 export interface DocumentTarget {
