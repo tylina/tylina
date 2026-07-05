@@ -18,7 +18,11 @@ import {
   type SourceRange,
   type WorkspaceState
 } from '@tylina/document-intelligence'
-import type { RenderedPosition, RenderedSvgPage } from '../../shared/document-intelligence'
+import type {
+  RenderedPosition,
+  RenderedSvgPage,
+  RenderedSvgPagePatch
+} from '../../shared/document-intelligence'
 import {
   createSourceEditorDocument,
   type SourceEditorDocument
@@ -1420,6 +1424,42 @@ export function applyRenderedSvgPages(
       snapshot
     }
   }
+}
+
+export function applyRenderedSvgPagePatch(
+  state: EditorState,
+  patch: RenderedSvgPagePatch
+): EditorState {
+  const svgPages = createRenderedSvgPagesFromPatch(state, patch)
+  if (!svgPages) {
+    return state
+  }
+
+  return applyRenderedSvgPages(state, svgPages)
+}
+
+function createRenderedSvgPagesFromPatch(
+  state: EditorState,
+  patch: RenderedSvgPagePatch
+): RenderedSvgPage[] | null {
+  if (!patch.full && state.preview.snapshot.sourceRevision !== patch.baseSourceRevision) {
+    return null
+  }
+
+  const changedPageByIndex = new Map(patch.changedPages.map((page) => [page.pageIndex, page]))
+  if (patch.full) {
+    return patch.pageOrder
+      .map((pageIndex) => changedPageByIndex.get(pageIndex))
+      .filter((page): page is RenderedSvgPage => Boolean(page))
+  }
+
+  const previousPageByIndex = new Map(
+    state.preview.svgPages.map((page) => [page.pageIndex, page] as const)
+  )
+
+  return patch.pageOrder
+    .map((pageIndex) => changedPageByIndex.get(pageIndex) ?? previousPageByIndex.get(pageIndex))
+    .filter((page): page is RenderedSvgPage => Boolean(page))
 }
 
 function createRenderedSvgPagesWithReuse(

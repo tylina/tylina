@@ -12,6 +12,9 @@ const api: TylinaApi = {
     compileToSvgPages(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)
     },
+    compileToSvgPagePatch(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPagePatch, request)
+    },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
     },

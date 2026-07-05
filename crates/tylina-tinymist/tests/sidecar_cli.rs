@@ -1114,6 +1114,86 @@ fn sidecar_serve_reuses_session_across_memory_file_updates() {
 }
 
 #[test]
+fn sidecar_serve_returns_svg_page_patches_against_matching_source_revision() {
+    let source = "#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page unchanged.\n#pagebreak()\nSecond page before.\n";
+    let edited_source = "#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page unchanged.\n#pagebreak()\nSecond page after.\n";
+    let first = serve_request_with_revision(
+        1,
+        source,
+        0,
+        json!({
+            "kind": "compileToSvgPagePatch",
+            "baseSourceRevision": null
+        }),
+    );
+    let second = serve_request_with_revision(
+        2,
+        source,
+        0,
+        json!({
+            "kind": "compileToSvgPagePatch",
+            "baseSourceRevision": 0
+        }),
+    );
+    let third = serve_request_with_revision(
+        3,
+        edited_source,
+        1,
+        json!({
+            "kind": "compileToSvgPagePatch",
+            "baseSourceRevision": 0
+        }),
+    );
+    let responses = run_sidecar_server(vec![first, second, third]);
+
+    let first_patch = &responses[0]["result"]["patch"];
+    assert_eq!(first_patch["full"], true);
+    assert_eq!(first_patch["baseSourceRevision"], Value::Null);
+    let first_page_count = first_patch["pageOrder"]
+        .as_array()
+        .expect("first patch should include page order")
+        .len();
+    assert_eq!(
+        first_patch["changedPages"]
+            .as_array()
+            .expect("first patch should include changed pages")
+            .len(),
+        first_page_count,
+        "initial patch must be self-contained",
+    );
+
+    let second_patch = &responses[1]["result"]["patch"];
+    assert_eq!(second_patch["full"], false);
+    assert_eq!(second_patch["baseSourceRevision"], 0);
+    assert_eq!(second_patch["sourceRevision"], 0);
+    assert_eq!(
+        second_patch["changedPages"]
+            .as_array()
+            .expect("second patch should include changed pages")
+            .len(),
+        0,
+        "unchanged source should not resend page SVG strings",
+    );
+
+    let third_patch = &responses[2]["result"]["patch"];
+    let third_changed_count = third_patch["changedPages"]
+        .as_array()
+        .expect("third patch should include changed pages")
+        .len();
+    let third_page_count = third_patch["pageOrder"]
+        .as_array()
+        .expect("third patch should include page order")
+        .len();
+    assert_eq!(third_patch["full"], false);
+    assert_eq!(third_patch["baseSourceRevision"], 0);
+    assert_eq!(third_patch["sourceRevision"], 1);
+    assert!(
+        third_changed_count > 0 && third_changed_count < third_page_count,
+        "single-page edit should send only changed page SVG, changed={third_changed_count}, total={third_page_count}",
+    );
+}
+
+#[test]
 fn sidecar_serve_removes_memory_files_missing_from_workspace_updates() {
     let first = serve_workspace_request(
         1,
@@ -1258,8 +1338,39 @@ fn serve_request(id: u64, source: &str, query: Value) -> Value {
     serve_workspace_request(id, vec![(MAIN_FILE, source)], query)
 }
 
+fn serve_request_with_revision(
+    id: u64,
+    source: &str,
+    source_revision: usize,
+    query: Value,
+) -> Value {
+    serve_workspace_request_with_revision(id, vec![(MAIN_FILE, source)], source_revision, query)
+}
+
 fn serve_workspace_request(id: u64, files: Vec<(&str, &str)>, query: Value) -> Value {
     serve_workspace_request_with_resources(id, files, Vec::new(), query)
+}
+
+fn serve_workspace_request_with_revision(
+    id: u64,
+    files: Vec<(&str, &str)>,
+    source_revision: usize,
+    query: Value,
+) -> Value {
+    json!({
+        "id": id,
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "sourceRevision": source_revision,
+            "files": files
+                .into_iter()
+                .map(|(path, contents)| json!({ "path": path, "contents": contents }))
+                .collect::<Vec<_>>(),
+            "resources": []
+        },
+        "query": query
+    })
 }
 
 fn serve_workspace_request_with_resources(

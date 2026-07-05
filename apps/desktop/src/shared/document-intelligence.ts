@@ -10,6 +10,7 @@ import type { SourceEditorLanguageServiceApi } from './source-editor-language-se
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
+  compileToSvgPagePatch: 'tylina:document-intelligence:compile-to-svg-page-patch',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -38,6 +39,15 @@ export interface RenderedSvgPage {
   svg: string
 }
 
+export interface RenderedSvgPagePatch {
+  baseSourceRevision: number | null
+  sourceRevision: number
+  full: boolean
+  pageOrder: number[]
+  changedPages: RenderedSvgPage[]
+  removedPageIndexes: number[]
+}
+
 export interface RenderedSelectionBox {
   pageIndex: number
   x: number
@@ -48,6 +58,11 @@ export interface RenderedSelectionBox {
 
 export interface CompileToSvgPagesRequest {
   workspace: WorkspaceState
+}
+
+export interface CompileToSvgPagePatchRequest {
+  workspace: WorkspaceState
+  baseSourceRevision: number | null
 }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -86,6 +101,7 @@ export interface TylinaApi {
   platform: string
   documentIntelligence: {
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+    compileToSvgPagePatch(request: CompileToSvgPagePatchRequest): Promise<RenderedSvgPagePatch>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

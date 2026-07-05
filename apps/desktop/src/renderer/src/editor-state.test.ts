@@ -21,6 +21,7 @@ import {
   applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
+  applyRenderedSvgPagePatch,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
@@ -273,6 +274,83 @@ describe('desktop editor state', () => {
     expect(nextState.preview.svgPages[0]).toBe(rendered.preview.svgPages[0])
     expect(nextState.preview.svgPages[1]).not.toBe(rendered.preview.svgPages[1])
     expect(nextState.preview.svgPages[1]?.svg).toContain('page 2 edited')
+  })
+
+  test('applies rendered SVG page patches against the current preview baseline', () => {
+    const firstPage = {
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>page 1</text></svg>'
+    }
+    const secondPage = {
+      pageIndex: 1,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>page 2</text></svg>'
+    }
+    const rendered = applyRenderedSvgPages(createInitialEditorState(), [firstPage, secondPage])
+
+    const nextState = applyRenderedSvgPagePatch(rendered, {
+      baseSourceRevision: rendered.preview.snapshot.sourceRevision,
+      sourceRevision: rendered.workspace.sourceRevision,
+      full: false,
+      pageOrder: [0, 1],
+      changedPages: [
+        {
+          pageIndex: 1,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>page 2 edited</text></svg>'
+        }
+      ],
+      removedPageIndexes: []
+    })
+
+    expect(nextState.preview.svgPages).toHaveLength(2)
+    expect(nextState.preview.svgPages[0]).toBe(rendered.preview.svgPages[0])
+    expect(nextState.preview.svgPages[1]).not.toBe(rendered.preview.svgPages[1])
+    expect(nextState.preview.svgPages[1]?.svg).toContain('page 2 edited')
+  })
+
+  test('uses full rendered SVG page patches without a previous baseline', () => {
+    const state = createInitialEditorState()
+    const nextState = applyRenderedSvgPagePatch(state, {
+      baseSourceRevision: null,
+      sourceRevision: state.workspace.sourceRevision,
+      full: true,
+      pageOrder: [0],
+      changedPages: [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>fresh</text></svg>'
+        }
+      ],
+      removedPageIndexes: []
+    })
+
+    expect(nextState.preview.kind).toBe('typst')
+    expect(nextState.preview.svgPages).toHaveLength(1)
+    expect(nextState.preview.svgPages[0]?.svg).toContain('fresh')
+  })
+
+  test('rejects partial rendered SVG page patches with a mismatched baseline', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>old</text></svg>'
+      }
+    ])
+
+    const nextState = applyRenderedSvgPagePatch(rendered, {
+      baseSourceRevision: rendered.preview.snapshot.sourceRevision + 1,
+      sourceRevision: rendered.workspace.sourceRevision,
+      full: false,
+      pageOrder: [0],
+      changedPages: [],
+      removedPageIndexes: []
+    })
+
+    expect(nextState).toBe(rendered)
   })
 
   test('creates rendered hits from page-space points without visible text', () => {

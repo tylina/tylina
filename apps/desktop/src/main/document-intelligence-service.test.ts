@@ -37,6 +37,14 @@ describe('desktop document intelligence service', () => {
     })
     const service = {
       compileToSvgPages: vi.fn(),
+      compileToSvgPagePatch: vi.fn(async () => ({
+        baseSourceRevision: workspace.sourceRevision,
+        sourceRevision: workspace.sourceRevision,
+        full: false,
+        pageOrder: [0],
+        changedPages: [],
+        removedPageIndexes: []
+      })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       resolveSourceRangeForHit: vi.fn(async () => range),
       renderedPositionsForSourceOffset: vi.fn(),
@@ -63,6 +71,20 @@ describe('desktop document intelligence service', () => {
       })
     ).resolves.toEqual(range)
     expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPagePatch)?.({}, {
+        workspace,
+        baseSourceRevision: workspace.sourceRevision
+      })
+    ).resolves.toMatchObject({
+      full: false,
+      pageOrder: [0]
+    })
+    expect(service.compileToSvgPagePatch).toHaveBeenCalledWith({
+      workspace,
+      baseSourceRevision: workspace.sourceRevision
+    })
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {
@@ -184,6 +206,15 @@ describe('desktop document intelligence service', () => {
       expect(pages[0].pageSize.width).toBeGreaterThan(0)
       expect(pages[0].pageSize.height).toBeGreaterThan(0)
       expect(pages[0].svg).toContain('<svg')
+
+      const patch = await service.compileToSvgPagePatch({
+        workspace,
+        baseSourceRevision: workspace.sourceRevision
+      })
+      expect(patch.full).toBe(false)
+      expect(patch.sourceRevision).toBe(workspace.sourceRevision)
+      expect(patch.changedPages).toHaveLength(0)
+      expect(patch.pageOrder.length).toBe(pages.length)
     } finally {
       service.dispose?.()
     }

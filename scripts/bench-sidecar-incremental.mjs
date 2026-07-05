@@ -23,10 +23,11 @@ const fixtures = [
   }
 ]
 
-function createRustWorkspace(source) {
+function createRustWorkspace(source, sourceRevision = 0) {
   return {
     rootPath: '/workspace',
     mainFilePath: '/workspace/main.typ',
+    sourceRevision,
     files: [{ path: '/workspace/main.typ', contents: source }],
     resources: []
   }
@@ -119,7 +120,7 @@ function createSidecar() {
     }
   })
 
-  function run(source, query) {
+  function run(source, query, sourceRevision = 0) {
     if (closed || child.stdin.destroyed) {
       return Promise.reject(new Error('Tinymist sidecar is not running'))
     }
@@ -127,7 +128,7 @@ function createSidecar() {
     const id = nextId++
     const payload = {
       id,
-      workspace: createRustWorkspace(source),
+      workspace: createRustWorkspace(source, sourceRevision),
       query
     }
     const startedAt = performance.now()
@@ -158,23 +159,32 @@ function createSidecar() {
   }
 }
 
-async function measureCompileToSvgPages(source) {
+async function measureCompileToSvgPagePatch(source) {
   const sidecar = createSidecar()
   const edited = `${source}\nTylina perf edit.\n`
   const runs = [
-    { source, label: 'initial' },
-    { source, label: 'unchanged' },
-    { source: edited, label: 'append text' },
-    { source, label: 'backspace/remove append' }
+    { source, label: 'initial', sourceRevision: 0 },
+    { source, label: 'unchanged', sourceRevision: 0 },
+    { source: edited, label: 'append text', sourceRevision: 1 },
+    { source, label: 'backspace/remove append', sourceRevision: 2 }
   ]
 
   try {
     const rows = []
     let previousPages = null
+    let baseSourceRevision = null
     for (const run of runs) {
-      const { pages, row } = await compileToSvgPages(sidecar, run.source, run.label, previousPages)
+      const { pages, row } = await compileToSvgPagePatch(
+        sidecar,
+        run.source,
+        run.label,
+        run.sourceRevision,
+        baseSourceRevision,
+        previousPages
+      )
       rows.push(row)
       previousPages = pages
+      baseSourceRevision = row.sourceRevision
     }
     return rows
   } finally {
@@ -182,71 +192,62 @@ async function measureCompileToSvgPages(source) {
   }
 }
 
-async function compileToSvgPages(sidecar, source, label, previousPages) {
-  const { result, durationMs } = await sidecar.run(source, { kind: 'compileToSvgPages' })
-  const pages = result.pages ?? []
+async function compileToSvgPagePatch(
+  sidecar,
+  source,
+  label,
+  sourceRevision,
+  baseSourceRevision,
+  previousPages
+) {
+  const { result, durationMs } = await sidecar.run(
+    source,
+    { kind: 'compileToSvgPagePatch', baseSourceRevision },
+    sourceRevision
+  )
+  const patch = result.patch ?? {
+    full: true,
+    sourceRevision,
+    baseSourceRevision: null,
+    pageOrder: [],
+    changedPages: [],
+    removedPageIndexes: []
+  }
+  const pages = applySvgPagePatch(previousPages, patch)
   const svgBytes = pages.reduce((sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'), 0)
-  const pageDiff = createSvgPageDiff(previousPages, pages)
+  const changedSvgBytes = patch.changedPages.reduce(
+    (sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'),
+    0
+  )
   return {
     pages,
     row: {
       label,
       durationMs,
+      full: Boolean(patch.full),
+      sourceRevision: patch.sourceRevision,
+      baseSourceRevision: patch.baseSourceRevision,
       pages: pages.length,
       svgBytes,
-      ...pageDiff
-    }
-  }
-}
-
-function createSvgPageDiff(previousPages, pages) {
-  if (!previousPages) {
-    const changedSvgBytes = pages.reduce(
-      (sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'),
-      0
-    )
-    return {
-      changedPages: pages.length,
-      unchangedPages: 0,
-      removedPages: 0,
+      changedPages: patch.changedPages.length,
+      unchangedPages: Math.max(0, pages.length - patch.changedPages.length),
+      removedPages: patch.removedPageIndexes.length,
       changedSvgBytes
     }
   }
-
-  const previousPageByIndex = new Map(previousPages.map((page) => [page.pageIndex, page]))
-  const currentPageIndexes = new Set(pages.map((page) => page.pageIndex))
-  let changedPages = 0
-  let changedSvgBytes = 0
-  let unchangedPages = 0
-
-  for (const page of pages) {
-    const previousPage = previousPageByIndex.get(page.pageIndex)
-    if (previousPage && isSameSvgPage(previousPage, page)) {
-      unchangedPages += 1
-      continue
-    }
-
-    changedPages += 1
-    changedSvgBytes += Buffer.byteLength(page.svg ?? '', 'utf8')
-  }
-
-  let removedPages = 0
-  for (const page of previousPages) {
-    if (!currentPageIndexes.has(page.pageIndex)) {
-      removedPages += 1
-    }
-  }
-
-  return { changedPages, unchangedPages, removedPages, changedSvgBytes }
 }
 
-function isSameSvgPage(left, right) {
-  return (
-    left.pageIndex === right.pageIndex &&
-    left.pageSize?.width === right.pageSize?.width &&
-    left.pageSize?.height === right.pageSize?.height &&
-    left.svg === right.svg
-  )
+function applySvgPagePatch(previousPages, patch) {
+  if (patch.full || !previousPages) {
+    const changedPageByIndex = new Map(patch.changedPages.map((page) => [page.pageIndex, page]))
+    return patch.pageOrder.map((pageIndex) => changedPageByIndex.get(pageIndex)).filter(Boolean)
+  }
+
+  const previousPageByIndex = new Map(previousPages.map((page) => [page.pageIndex, page]))
+  const changedPageByIndex = new Map(patch.changedPages.map((page) => [page.pageIndex, page]))
+  return patch.pageOrder
+    .map((pageIndex) => changedPageByIndex.get(pageIndex) ?? previousPageByIndex.get(pageIndex))
+    .filter(Boolean)
 }
 
 async function measurePositionQuery(source) {
@@ -292,10 +293,10 @@ for (const fixture of fixtures) {
   console.log(`sourceBytes=${Buffer.byteLength(source, 'utf8')}`)
 
   try {
-    const renderRows = await measureCompileToSvgPages(source)
+    const renderRows = await measureCompileToSvgPagePatch(source)
     for (const row of renderRows) {
       console.log(
-        `compileToSvgPages ${row.label}: ${formatMs(row.durationMs)}, pages=${row.pages}, svgBytes=${row.svgBytes}, changedPages=${row.changedPages}, unchangedPages=${row.unchangedPages}, removedPages=${row.removedPages}, changedSvgBytes=${row.changedSvgBytes}`
+        `compileToSvgPagePatch ${row.label}: ${formatMs(row.durationMs)}, full=${row.full}, baseSourceRevision=${row.baseSourceRevision}, sourceRevision=${row.sourceRevision}, pages=${row.pages}, svgBytes=${row.svgBytes}, changedPages=${row.changedPages}, unchangedPages=${row.unchangedPages}, removedPages=${row.removedPages}, changedSvgBytes=${row.changedSvgBytes}`
       )
     }
 

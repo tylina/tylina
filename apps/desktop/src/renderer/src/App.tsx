@@ -35,7 +35,7 @@ import {
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
-  applyRenderedSvgPages,
+  applyRenderedSvgPagePatch,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   applySelectionLadderExpansion,
@@ -386,6 +386,8 @@ export function App(): JSX.Element {
     const sourceRevision = workspace.sourceRevision
     const requestKey = createEditorCompileRequestKey(editorState)
     const compileDelayMs = createEditorCompileDelayMs(editorState)
+    const baseSourceRevision =
+      editorState.preview.kind === 'typst' ? editorState.preview.snapshot.sourceRevision : null
     let cancelled = false
     let compileTimeoutId: number | null = null
 
@@ -398,8 +400,8 @@ export function App(): JSX.Element {
       )
 
       void documentIntelligence
-        .compileToSvgPages({ workspace })
-        .then((pages) => {
+        .compileToSvgPagePatch({ workspace, baseSourceRevision })
+        .then((patch) => {
           if (cancelled) {
             return
           }
@@ -407,7 +409,7 @@ export function App(): JSX.Element {
           setEditorState((currentState) =>
             createEditorCompileRequestKey(currentState) === requestKey &&
             createEditorCompileWorkspace(currentState).sourceRevision === sourceRevision
-              ? applyRenderedSvgPages(currentState, pages)
+              ? applyRenderedSvgPagePatch(currentState, patch)
               : currentState
           )
         })

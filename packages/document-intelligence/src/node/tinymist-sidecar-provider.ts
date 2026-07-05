@@ -44,6 +44,15 @@ export interface RenderedSvgPage {
   svg: string
 }
 
+export interface RenderedSvgPagePatch {
+  baseSourceRevision: number | null
+  sourceRevision: number
+  full: boolean
+  pageOrder: number[]
+  changedPages: RenderedSvgPage[]
+  removedPageIndexes: number[]
+}
+
 export interface TinymistSidecarProviderOptions {
   command: string
   args?: string[]
@@ -69,6 +78,10 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
 
 export interface TinymistSidecarClient {
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
+  compileToSvgPagePatch(request: {
+    workspace: WorkspaceState
+    baseSourceRevision: number | null
+  }): Promise<RenderedSvgPagePatch>
   resolveSourceRangeForHit(request: {
     workspace: WorkspaceState
     hit: RenderedHit
@@ -104,6 +117,10 @@ type SidecarQuery =
       kind: 'compileToSvgPages'
     }
   | {
+      kind: 'compileToSvgPagePatch'
+      baseSourceRevision: number | null
+    }
+  | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
       offset: number
@@ -135,6 +152,7 @@ interface SidecarRequest {
   workspace: {
     rootPath: string
     mainFilePath: string
+    sourceRevision: number
     files: Array<{
       path: string
       contents: string
@@ -173,6 +191,10 @@ interface SourceRangesResponse {
 
 interface RenderedSvgPagesResponse {
   pages: RenderedSvgPage[]
+}
+
+interface RenderedSvgPagePatchResponse {
+  patch: RenderedSvgPagePatch
 }
 
 interface SidecarServeResponse {
@@ -354,6 +376,15 @@ export function createTinymistSidecarClient(
       return expectRenderedSvgPagesResponse(response).pages
     },
 
+    async compileToSvgPagePatch({ workspace, baseSourceRevision }) {
+      const response = await runQuery(workspace, {
+        kind: 'compileToSvgPagePatch',
+        baseSourceRevision
+      })
+
+      return expectRenderedSvgPagePatchResponse(response).patch
+    },
+
     async resolveSourceRangeForHit({ workspace, hit }) {
       const response = await runQuery(workspace, {
         kind: 'resolveSourceRangeForHit',
@@ -431,6 +462,7 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
     workspace: {
       rootPath: workspace.rootPath,
       mainFilePath: workspace.mainFilePath,
+      sourceRevision: workspace.sourceRevision,
       files: Object.values(workspace.files)
         .map((file) => ({
           path: file.path,
@@ -752,6 +784,24 @@ function expectRenderedSvgPagesResponse(response: unknown): RenderedSvgPagesResp
   }
 
   return response as unknown as RenderedSvgPagesResponse
+}
+
+function expectRenderedSvgPagePatchResponse(response: unknown): RenderedSvgPagePatchResponse {
+  if (!isRecord(response) || !isRecord(response.patch)) {
+    throw new Error('Tinymist sidecar response did not include rendered SVG page patch')
+  }
+
+  const { patch } = response
+  if (
+    typeof patch.full !== 'boolean' ||
+    !Array.isArray(patch.pageOrder) ||
+    !Array.isArray(patch.changedPages) ||
+    !Array.isArray(patch.removedPageIndexes)
+  ) {
+    throw new Error('Tinymist sidecar response included an invalid rendered SVG page patch')
+  }
+
+  return response as unknown as RenderedSvgPagePatchResponse
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

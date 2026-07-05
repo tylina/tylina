@@ -33,6 +33,8 @@ struct ServeRequest {
 struct WorkspaceInput {
     root_path: String,
     main_file_path: String,
+    #[serde(default)]
+    source_revision: usize,
     files: Vec<WorkspaceFileInput>,
     #[serde(default)]
     resources: Vec<WorkspaceResourceInput>,
@@ -56,6 +58,11 @@ struct WorkspaceResourceInput {
 enum QueryInput {
     #[serde(rename = "compileToSvgPages")]
     CompileToSvgPages,
+    #[serde(rename = "compileToSvgPagePatch")]
+    CompileToSvgPagePatch {
+        #[serde(rename = "baseSourceRevision")]
+        base_source_revision: Option<usize>,
+    },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
         #[serde(rename = "filePath")]
@@ -109,11 +116,23 @@ struct PagePointInput {
 #[serde(untagged)]
 enum SidecarResponse {
     RenderedPages { pages: Vec<RenderedSvgPage> },
+    RenderedPagePatch { patch: RenderedSvgPagePatch },
     RenderedPositions { positions: Vec<PagePoint> },
     RenderedSelectionBoxes { boxes: Vec<RenderedSelectionBox> },
     SourceRanges { ranges: Vec<SourceRange> },
     SourceRange { range: Option<SourceRange> },
     DocumentTarget { target: Option<DocumentTarget> },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RenderedSvgPagePatch {
+    base_source_revision: Option<usize>,
+    source_revision: usize,
+    full: bool,
+    page_order: Vec<usize>,
+    changed_pages: Vec<RenderedSvgPage>,
+    removed_page_indexes: Vec<usize>,
 }
 
 fn main() {
@@ -164,9 +183,10 @@ fn run_server() -> Result<(), Box<dyn Error>> {
 }
 
 fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source_revision = request.workspace.source_revision;
     let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
-    run_query(&snapshot, request.query)
+    run_query(&snapshot, request.query, source_revision)
 }
 
 fn run_serve_request(session: &mut ServeSession, request: ServeRequest) -> ServeResponse {
@@ -183,11 +203,18 @@ fn run_serve_request(session: &mut ServeSession, request: ServeRequest) -> Serve
 fn run_query(
     snapshot: &CompiledMappingSnapshot,
     query: QueryInput,
+    source_revision: usize,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     match query {
         QueryInput::CompileToSvgPages => {
             let pages = snapshot.render_svg_pages()?;
             Ok(SidecarResponse::RenderedPages { pages })
+        }
+        QueryInput::CompileToSvgPagePatch { .. } => {
+            let pages = snapshot.render_svg_pages()?;
+            Ok(SidecarResponse::RenderedPagePatch {
+                patch: create_full_rendered_svg_page_patch(pages, source_revision),
+            })
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
@@ -255,15 +282,83 @@ fn decode_resource_bytes(contents_base64: &str) -> Result<Vec<u8>, Box<dyn Error
         .map_err(|err| format!("failed to decode workspace resource as base64: {err}").into())
 }
 
+fn create_full_rendered_svg_page_patch(
+    pages: Vec<RenderedSvgPage>,
+    source_revision: usize,
+) -> RenderedSvgPagePatch {
+    RenderedSvgPagePatch {
+        base_source_revision: None,
+        source_revision,
+        full: true,
+        page_order: pages.iter().map(|page| page.page_index).collect(),
+        changed_pages: pages,
+        removed_page_indexes: Vec::new(),
+    }
+}
+
+fn create_incremental_rendered_svg_page_patch(
+    previous_pages: &[RenderedSvgPage],
+    pages: Vec<RenderedSvgPage>,
+    source_revision: usize,
+    base_source_revision: usize,
+) -> RenderedSvgPagePatch {
+    let previous_page_by_index = previous_pages
+        .iter()
+        .map(|page| (page.page_index, page))
+        .collect::<BTreeMap<_, _>>();
+    let current_page_indexes = pages
+        .iter()
+        .map(|page| (page.page_index, ()))
+        .collect::<BTreeMap<_, _>>();
+    let changed_pages = pages
+        .iter()
+        .filter(|page| {
+            previous_page_by_index
+                .get(&page.page_index)
+                .is_none_or(|previous_page| !is_same_rendered_svg_page(previous_page, page))
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    let removed_page_indexes = previous_pages
+        .iter()
+        .filter(|page| !current_page_indexes.contains_key(&page.page_index))
+        .map(|page| page.page_index)
+        .collect::<Vec<_>>();
+
+    RenderedSvgPagePatch {
+        base_source_revision: Some(base_source_revision),
+        source_revision,
+        full: false,
+        page_order: pages.iter().map(|page| page.page_index).collect(),
+        changed_pages,
+        removed_page_indexes,
+    }
+}
+
+fn is_same_rendered_svg_page(left: &RenderedSvgPage, right: &RenderedSvgPage) -> bool {
+    left.page_index == right.page_index
+        && left.page_size.width == right.page_size.width
+        && left.page_size.height == right.page_size.height
+        && left.svg == right.svg
+}
+
 #[derive(Default)]
 struct ServeSession {
     root_path: Option<String>,
     main_file_path: Option<String>,
+    source_revision: usize,
     files: BTreeMap<String, String>,
     resources: BTreeMap<String, String>,
     session: Option<TinymistSourceSession>,
     snapshot: Option<CompiledMappingSnapshot>,
+    rendered_pages_cache: Option<RenderedPagesCache>,
     dirty: bool,
+}
+
+#[derive(Clone)]
+struct RenderedPagesCache {
+    source_revision: usize,
+    pages: Vec<RenderedSvgPage>,
 }
 
 impl ServeSession {
@@ -273,18 +368,35 @@ impl ServeSession {
         query: QueryInput,
     ) -> Result<SidecarResponse, Box<dyn Error>> {
         self.sync_workspace(workspace)?;
-        let snapshot = self.current_snapshot()?;
 
-        run_query(snapshot, query)
+        match query {
+            QueryInput::CompileToSvgPages => {
+                let pages = self.render_current_svg_pages()?;
+                Ok(SidecarResponse::RenderedPages { pages })
+            }
+            QueryInput::CompileToSvgPagePatch {
+                base_source_revision,
+            } => {
+                let patch = self.render_current_svg_page_patch(base_source_revision)?;
+                Ok(SidecarResponse::RenderedPagePatch { patch })
+            }
+            other_query => {
+                let source_revision = self.source_revision;
+                let snapshot = self.current_snapshot()?;
+                run_query(snapshot, other_query, source_revision)
+            }
+        }
     }
 
     fn sync_workspace(&mut self, workspace: WorkspaceInput) -> Result<(), Box<dyn Error>> {
+        let source_revision = workspace.source_revision;
         if self.root_path.as_deref() != Some(workspace.root_path.as_str())
             || self.main_file_path.as_deref() != Some(workspace.main_file_path.as_str())
             || self.session.is_none()
         {
             self.root_path = Some(workspace.root_path.clone());
             self.main_file_path = Some(workspace.main_file_path.clone());
+            self.source_revision = source_revision;
             self.files = workspace
                 .files
                 .iter()
@@ -299,6 +411,7 @@ impl ServeSession {
                 workspace,
             )?)?);
             self.snapshot = None;
+            self.rendered_pages_cache = None;
             self.dirty = true;
             return Ok(());
         }
@@ -360,6 +473,7 @@ impl ServeSession {
             }
         }
 
+        self.source_revision = source_revision;
         Ok(())
     }
 
@@ -371,6 +485,51 @@ impl ServeSession {
         }
 
         Ok(self.snapshot.as_ref().expect("snapshot should exist"))
+    }
+
+    fn render_current_svg_pages(&mut self) -> Result<Vec<RenderedSvgPage>, Box<dyn Error>> {
+        let pages = {
+            let snapshot = self.current_snapshot()?;
+            snapshot.render_svg_pages()?
+        };
+
+        self.rendered_pages_cache = Some(RenderedPagesCache {
+            source_revision: self.source_revision,
+            pages: pages.clone(),
+        });
+
+        Ok(pages)
+    }
+
+    fn render_current_svg_page_patch(
+        &mut self,
+        base_source_revision: Option<usize>,
+    ) -> Result<RenderedSvgPagePatch, Box<dyn Error>> {
+        let pages = {
+            let snapshot = self.current_snapshot()?;
+            snapshot.render_svg_pages()?
+        };
+        let previous_cache = self.rendered_pages_cache.clone();
+        let patch = match (previous_cache, base_source_revision) {
+            (Some(cache), Some(base_source_revision))
+                if cache.source_revision == base_source_revision =>
+            {
+                create_incremental_rendered_svg_page_patch(
+                    &cache.pages,
+                    pages.clone(),
+                    self.source_revision,
+                    base_source_revision,
+                )
+            }
+            _ => create_full_rendered_svg_page_patch(pages.clone(), self.source_revision),
+        };
+
+        self.rendered_pages_cache = Some(RenderedPagesCache {
+            source_revision: self.source_revision,
+            pages,
+        });
+
+        Ok(patch)
     }
 }
 
