@@ -989,6 +989,71 @@ fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
 }
 
 #[test]
+fn resolves_document_deletion_at_content_block_structure_boundary() {
+    let source = r##"= Tylina
+
+English Typst preview sample.
+
+中文预览样例，用来验证中英文混排。
+
+== 列表
+
+- 无序列表项
+- Nested marker target
+  - 子列表项
+
++ 有序列表项
++ Numbered target
+
+== 结构对象
+
+#rect(fill: blue)[test]
+
+== 数学
+
+Inline math $x + y$ continues with 中文 text.
+
+$ x^2 + y^2 = z^2 $
+
+== Figure and table
+
+#figure(
+  rect(width: 80pt, height: 28pt, fill: rgb("#dbeafe"))[Figure text],
+  caption: [中英文 figure caption],
+) <fig:rect>
+"##;
+    let rect_start = source.find("#rect").expect("fixture has rect expression");
+    let rect_end = source
+        .find("\n\n== 数学")
+        .expect("fixture has heading after rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            rect_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: rect_end,
+                selected_end_offset: rect_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace at a code expression content-block boundary should select it first");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[target.range.start.offset..target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+}
+
+#[test]
 fn resolves_labeled_visible_structures_as_one_document_target() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n";
     let figure_start = source.find("#figure(").expect("fixture has figure call");

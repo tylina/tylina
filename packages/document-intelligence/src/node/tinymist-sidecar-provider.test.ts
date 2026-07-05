@@ -187,6 +187,78 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('preserves document delete intent when resolving sidecar document targets', async () => {
+    const source = `= Tylina
+
+English Typst preview sample.
+
+中文预览样例，用来验证中英文混排。
+
+== 列表
+
+- 无序列表项
+- Nested marker target
+  - 子列表项
+
++ 有序列表项
++ Numbered target
+
+== 结构对象
+
+#rect(fill: blue)[test]
+
+== 数学
+
+Inline math $x + y$ continues with 中文 text.
+
+$ x^2 + y^2 = z^2 $
+
+== Figure and table
+
+#figure(
+  rect(width: 80pt, height: 28pt, fill: rgb("#dbeafe"))[Figure text],
+  caption: [中英文 figure caption],
+) <fig:rect>
+`
+    const rectStart = source.indexOf('#rect')
+    const rectEnd = source.indexOf('\n\n== 数学')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const target = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectEnd,
+        context: {
+          selectedStartOffset: rectEnd,
+          selectedEndOffset: rectEnd,
+          originStartOffset: null,
+          originEndOffset: null,
+          direction: 'left',
+          intent: 'delete'
+        }
+      })
+
+      expect(target?.kind).toBe('visibleStructure')
+      expect(source.slice(target?.range.start.offset, target?.range.end.offset)).toBe(
+        source.slice(rectStart, rectEnd)
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('resolves labeled visible structures as one document target through the real sidecar client', async () => {
     const source =
       '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n'
