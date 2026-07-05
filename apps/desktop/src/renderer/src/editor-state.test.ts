@@ -1106,6 +1106,35 @@ describe('desktop editor state', () => {
     )
   })
 
+  test('uses a preview-only anchor after Backspace leaves the caret after trailing whitespace', () => {
+    const source = 'AB C\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>AB C</text></svg>'
+      }
+    ])
+    const caretOffset = source.indexOf('C') + 'C'.length
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, caretOffset)
+    )
+
+    const draft = applyDocumentBackspace(selected)
+    const compileWorkspace = createEditorCompileWorkspace(draft)
+
+    expect(draft.source).toBe('AB \n')
+    expect(draft.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(draft, source.indexOf('C'))
+    )
+    expect(draft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(draft.source).not.toContain('\u00A0')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'AB \u00A0\n'
+    )
+  })
+
   test('keeps Shift+Enter replacement distinct from Command+Enter line-below insertion', () => {
     const source = 'Alpha Beta Gamma\nNext line\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

@@ -2274,11 +2274,7 @@ function applyDocumentSourceReplacement(
 
   const anchorSource =
     createDocumentAnchorPreviewSource(nextSource, selectedSourceRange) ??
-    createDocumentTrailingWhitespaceAnchorPreviewSource({
-      source: nextSource,
-      selectedSourceRange,
-      replacement
-    })
+    createDocumentTrailingWhitespaceAnchorPreviewSource(nextSource, selectedSourceRange)
 
   return applyEditorSourcePatch(state, {
     selectedSourceRange,
@@ -2414,20 +2410,19 @@ function createDocumentPlaceholderAnchorPreviewSource(
   return source.slice(0, offset) + DOCUMENT_ANCHOR_PLACEHOLDER + source.slice(offset)
 }
 
-function createDocumentTrailingWhitespaceAnchorPreviewSource({
-  source,
-  selectedSourceRange,
-  replacement
-}: {
-  source: string
+function createDocumentTrailingWhitespaceAnchorPreviewSource(
+  source: string,
   selectedSourceRange: SourceRange
-  replacement: string
-}): string | null {
-  if (!isCollapsedSourceRange(selectedSourceRange) || !isHorizontalWhitespace(replacement)) {
+): string | null {
+  if (!isCollapsedSourceRange(selectedSourceRange)) {
     return null
   }
 
   const offset = selectedSourceRange.start.offset
+  if (!isHorizontalWhitespace(source.slice(previousSourceOffset(source, offset), offset))) {
+    return null
+  }
+
   const lineAfterCaret = source.slice(offset, lineEndOffset(source, offset))
   if (lineAfterCaret.trim().length > 0) {
     return null

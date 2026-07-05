@@ -171,8 +171,10 @@
 - [x] 接入第一版 Document selection Enter/Shift+Enter/Cmd+Enter 路由: 普通文本 selection 下裸 Enter 打开 selection lens，不再用回车替换选区；Shift+Enter 用换行替换当前选区；Cmd+Enter 向下插入新行并跳转；lens 内 Cmd+Enter 插入换行而不是提交。真实 Electron/CDP 已验证 source 结果、lens state 和截图。截图: `/tmp/tylina-selection-enter-lens-shortcuts.png`。
 - [ ] 补完并验收 Document/Lens 换行快捷键全矩阵: Document text caret 模式下 Shift+Enter 输入换行，Cmd+Enter 向下插入新行并把 caret 跳到新行；普通文本 selection 下裸 Enter 统一打开 selection lens，不能用回车替换当前选区；Shift+Enter 才用一个换行替换当前选区内容；Cmd+Enter 也向下插入新行并跳转。Lens 内只有 Enter/check 提交，Cmd+Enter 和 Shift+Enter 都是在 lens draft 中插入换行，不能沿用旧的 Cmd/Ctrl+Enter 提交行为；还需要补 lens 内 Shift+Enter、text caret Shift+Enter、跨平台 Primary+Enter 映射和失败 draft 时 Enter/check 不提交的真实窗口验收。
 - [ ] 重做 Document 方向键、Enter、Backspace/Delete 的 target-aware 行为验收: 普通文本是 caret 和文本编辑；非文本可见对象是 structure selection；裸 Enter 在 text selection 和 structure selection 上都打开 selection lens，在文本 caret 才是换行/续写；Backspace/Delete 在文本、文本 selection、结构 selection、空结构上分别执行可见且可编译的删除、合并、退化、lens 或显式源码编辑面动作，不能删除看不见的 anchor，不能让 caret 消失，也不能只按源码 offset 猜。
+- [x] 修复 Backspace/Delete 后 caret 落在行尾真实空白后的 trailing-whitespace anchor: 例如 `AB C|` Backspace 变成 `AB |` 时，canonical source 保持 `AB \n`，compile workspace 临时插入 NBSP anchor，避免 Document active 状态无 caret/selection/lens/anchor。
 - [x] 第一版拆出 source lens UI: `SourceLensButton` / `SourceLensEditor` 已移到 `source-lens-ui.tsx`，`source-lens.ts` 保留 source lens draft/trigger 状态逻辑，避免继续把 lens UI 追加到 `App.tsx`。
 - [ ] 继续拆分 `apps/desktop/src/renderer/src/App.tsx`: PreviewPane/document overlay、Document input bridge/keyboard routing、SourcePane 仍应分文件；当前 App 仍接近 2000 行，后续 lens UI、DocumentTarget 或 input bridge 大改前不能继续堆条件分支。
+- [ ] 整理 renderer 测试组织: 不删除保护最新设计的回归测试；建立源码外的 renderer 测试目录，例如 `apps/desktop/src/renderer/tests/` 或同等清晰位置，把过大的 `editor-state.test.ts` 按 Document input/placeholder anchor、DocumentTarget navigation、source lens、Source/Split、workspace 等主题拆到专门测试文件，避免测试继续和生产源码混在同一层，方便后续持续补回归矩阵。
 
 ## 推荐 goal 描述
 

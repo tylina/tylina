@@ -174,7 +174,7 @@ Preview anchor 的原则:
 - 可以使用占位符号、零宽/极轻 content、临时 show rule 或其它 Typst 表达式，但必须通过 fixture 验证视觉影响、span 稳定性、字体高度、列表缩进和中文/英文混排。
 
 本文档不指定 anchor 的 Typst 表达式。实现时必须用最小 fixture 实测哪种表达式既能产生稳定 span/bounds，又不污染布局。验收标准是行为，不是某个字符串。
-当前 NBSP 已用于第一版空结构/空行 compile-only anchor；ZWS 不能仅因不可见就替换。2026-07-05 用真实 `tylina-tinymist` sidecar 把字面量 U+200B `​` 写入 source 验证: 普通空行和普通行尾空格能返回 text position，但 `= ​`、`- ​`、`/ ​: ` 这类 heading/list/term slot 返回 0 个 rendered position；NBSP 在这些 slot 都能返回有高度的 text position。因此 ZWS 不能作为统一 placeholder anchor 替代 NBSP，只能保留为后续普通段落空位的候选研究项。验证 ZWS 时仍必须使用真实字面量 `​`，不能用 `\u{200B}` escape 形式冒充普通文本路径。
+当前 NBSP 已用于第一版空结构/空行/trailing-whitespace compile-only anchor；输入空格或 Backspace/Delete 后 caret 落在行尾真实空白后，都必须保留 canonical source 不含 anchor，只在 compile workspace 插入 anchor 来拿真实 span。ZWS 不能仅因不可见就替换。2026-07-05 用真实 `tylina-tinymist` sidecar 把字面量 U+200B `​` 写入 source 验证: 普通空行和普通行尾空格能返回 text position，但 `= ​`、`- ​`、`/ ​: ` 这类 heading/list/term slot 返回 0 个 rendered position；NBSP 在这些 slot 都能返回有高度的 text position。因此 ZWS 不能作为统一 placeholder anchor 替代 NBSP，只能保留为后续普通段落空位的候选研究项。验证 ZWS 时仍必须使用真实字面量 `​`，不能用 `\u{200B}` escape 形式冒充普通文本路径。
 
 ### Source lens
 
