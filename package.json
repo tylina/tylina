@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
+    "bench:sidecar-incremental": "node scripts/bench-sidecar-incremental.mjs",
     "preview": "pnpm --filter @tylina/desktop preview"
   }
 }
