@@ -21,6 +21,7 @@ import {
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
+  createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   shouldFinishSourceLensOnBoundaryArrow
 } from './source-lens'
@@ -369,6 +370,49 @@ describe('source lens triggers', () => {
       sourceRevision: rendered.workspace.sourceRevision,
       commitOnEnter: true,
       triggerKind: 'invisible-source'
+    })
+  })
+
+  test('creates a source lens draft from a provider-backed coarse target', () => {
+    const source =
+      '#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="100" height="20"/><text>After.</text></svg>'
+      }
+    ])
+    const rawStart = source.indexOf('```mermaid')
+    const rawEnd = source.indexOf('\nAfter.')
+    const rawTextOffset = source.indexOf('graph TD')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, rawTextOffset)),
+      [{ pageIndex: 0, x: 64, y: 96, height: 16, kind: 'text' }]
+    )
+    const coarseTarget =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, rawTextOffset),
+          direction: 'down',
+          target: {
+            kind: 'providerCoarse',
+            range: createSourceRangeForOffsets(rendered, rawStart, rawEnd)
+          }
+        })
+      ) ?? selected
+    const coarseBoxes = [{ pageIndex: 0, x: 72, y: 120, width: 100, height: 20 }]
+    const withBoxes = applySelectedRenderedSelectionBoxes(coarseTarget, coarseBoxes)
+
+    expect(createProviderCoarseTargetSourceLensDraft(withBoxes)).toEqual({
+      range: createSourceRangeForOffsets(rendered, rawStart, rawEnd),
+      value: '```mermaid\ngraph TD\nA-->B\n```',
+      originalValue: '```mermaid\ngraph TD\nA-->B\n```',
+      anchorBoxes: coarseBoxes,
+      sourceRevision: rendered.workspace.sourceRevision,
+      commitOnEnter: true,
+      triggerKind: 'provider-coarse'
     })
   })
 

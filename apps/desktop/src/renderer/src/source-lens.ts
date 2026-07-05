@@ -11,7 +11,13 @@ export interface SourceLensDraft {
   sourceRevision: number
   initialSelection?: SourceLensTextSelection
   commitOnEnter?: boolean
-  triggerKind?: 'inline-math' | 'code' | 'reference' | 'label' | 'invisible-source'
+  triggerKind?:
+    | 'inline-math'
+    | 'code'
+    | 'reference'
+    | 'label'
+    | 'invisible-source'
+    | 'provider-coarse'
 }
 
 export interface SourceLensTextSelection {
@@ -154,6 +160,45 @@ export function createInvisibleSourceTargetSourceLensDraft(
     sourceRevision: state.workspace.sourceRevision,
     commitOnEnter: true,
     triggerKind: 'invisible-source'
+  }
+}
+
+export function createProviderCoarseTargetSourceLensDraft(
+  state: EditorState
+): SourceLensDraft | null {
+  if (
+    !isDocumentEditingSurfaceActive(state) ||
+    state.compileStatus !== 'success' ||
+    !state.documentProviderCoarseTarget ||
+    state.selectedRenderedSelectionBoxes.length === 0
+  ) {
+    return null
+  }
+
+  const target = state.documentProviderCoarseTarget
+  const source = state.workspace.files[target.range.filePath]?.contents
+  if (source === undefined) {
+    return null
+  }
+
+  const selection = createSourceSelectionForRange({
+    source,
+    mainFilePath: target.range.filePath,
+    selectedSourceRange: target.range
+  })
+  if (!selection || selection.start === selection.end) {
+    return null
+  }
+
+  const value = source.slice(selection.start, selection.end)
+  return {
+    range: target.range,
+    value,
+    originalValue: value,
+    anchorBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
+    sourceRevision: state.workspace.sourceRevision,
+    commitOnEnter: true,
+    triggerKind: 'provider-coarse'
   }
 }
 

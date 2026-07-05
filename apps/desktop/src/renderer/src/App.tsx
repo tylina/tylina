@@ -94,6 +94,7 @@ import {
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
+  createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   type SourceLensDraft
 } from './source-lens'
@@ -1000,6 +1001,12 @@ export function App(): JSX.Element {
           setSourceLensDraft(invisibleSourceDraft)
           return
         }
+
+        const providerCoarseDraft = createProviderCoarseTargetSourceLensDraft(editorState)
+        if (providerCoarseDraft) {
+          setSourceLensDraft(providerCoarseDraft)
+          return
+        }
       }
 
       if (
@@ -1089,6 +1096,12 @@ export function App(): JSX.Element {
   }
 
   function handleOpenSourceLens(): void {
+    const providerCoarseDraft = createProviderCoarseTargetSourceLensDraft(editorState)
+    if (providerCoarseDraft) {
+      setSourceLensDraft(providerCoarseDraft)
+      return
+    }
+
     if (
       !editorState.selectedSourceRange ||
       !selectedWorkspaceSourceText ||
