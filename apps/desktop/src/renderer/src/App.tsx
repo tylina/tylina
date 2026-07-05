@@ -87,6 +87,7 @@ import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-reso
 import {
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
+  createInvisibleSourceTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   type SourceLensDraft
@@ -873,6 +874,14 @@ export function App(): JSX.Element {
       if (event.shiftKey) {
         setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
         return
+      }
+
+      if (!sourceLensDraft) {
+        const invisibleSourceDraft = createInvisibleSourceTargetSourceLensDraft(editorState)
+        if (invisibleSourceDraft) {
+          setSourceLensDraft(invisibleSourceDraft)
+          return
+        }
       }
 
       if (

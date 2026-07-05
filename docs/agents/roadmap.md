@@ -507,6 +507,8 @@ Workspace 是 Tylina 的真实工作对象，不是单个 textarea 字符串。
 - source revision 和 render generation。
 - selection、view state 和 undo history。
 
+Workspace UI 不是把 IDE explorer 固定在左边。默认仍是 Document-first，Document-only 应尽量清爽；侧栏开关的主入口放在右上角，不在左侧常驻额外展开按钮或重复入口。侧栏展开后第一层应是 Workspaces/Recent 区域，显示最近打开过的项目文件夹、单独打开的 `.typ` 文件和 untitled 未保存文档，并提供打开文件、打开文件夹、新建 untitled 的入口。只有进入真实 workspace/project 后，才显示该 workspace 下的轻量 file tree；单击 `.typ` 可以打开到 Source/Split 源码编辑面，双击 `.typ` 才切换当前 main file。最近列表、untitled autosave/recovery、真实文件保存和 project/workspace collection 的持久化位置必须显式设计，便于用户或后续 agent 审计和删除，不能藏成不可维护的隐式缓存。
+
 所有编辑动作最终都生成 source patch 或 resource patch。Document mode、Source mode、Split mode、source lens 和后续 AI patch 都必须写入同一套 workspace/history，不维护第二份 canonical document model。
 
 ### Compiler / Renderer
@@ -839,6 +841,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - workspace root 和 main file。
 - `#import`。
 - `#include`。
+- 最近工作列表、单文件 `.typ` 打开、untitled virtual workspace、打开/创建项目目录和可收起 workspace/file tree 侧栏。
 - 图片和数据文件。
 - `@preview` 包缓存。
 - memory files 同步。
@@ -848,6 +851,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 验收:
 
 - `workspace.files` 中的 imported Typst file 可以参与真实编译和 source mapping，imported file 内的中英混排 offset 能映射到 rendered positions，并能从 rendered point 回到 imported file source range。
+- 侧栏默认低打扰收起，开关主入口在右上角；展开后先显示 Workspaces/Recent，再按当前 workspace 显示 file tree；最近项覆盖项目文件夹、单独 `.typ` 文件和 untitled 文档；打开文件/文件夹和新建 untitled 有明确入口。
 - long-lived serve session 把每次请求的 `workspace.files` 当作完整 memory file set，同步移除缺失文件，不能继续使用 stale import。
 - imported file 的 source lens draft/commit/undo 在 editor state 中按 file path 工作，compile workspace 不能把 imported file patch 写到 main file。
 - Source/Split 显式源码编辑面能跟随 imported file range，显示对应 file 源码，编辑和 undo 不能改写 main file。

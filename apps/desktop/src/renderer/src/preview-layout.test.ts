@@ -439,6 +439,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createInlineMathTriggerSourceLensDraft')
     expect(appSource).toContain('createCodeTriggerSourceLensDraft')
     expect(appSource).toContain('createReferenceTriggerSourceLensDraft')
+    expect(appSource).toContain('createInvisibleSourceTargetSourceLensDraft')
     expect(appSource).toContain('createLabelTriggerSourceLensDraft')
     expect(appSource).toContain("from './source-lens-ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
@@ -702,6 +703,25 @@ describe('Typst preview layout CSS', () => {
       true
     )
     expect(newlineBranches.some((index) => index > lensBranch)).toBe(true)
+  })
+
+  test('routes Enter on invisible document targets to the source lens before newline insertion', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    const enterBranch = appSource.indexOf("if (event.key === 'Enter')")
+    const enterBranchSource = appSource.slice(enterBranch, appSource.indexOf("if (isDocumentArrowKey(event.key))"))
+    const invisibleLensBranch = enterBranchSource.indexOf(
+      'createInvisibleSourceTargetSourceLensDraft(editorState)'
+    )
+    const selectionLensBranch = enterBranchSource.indexOf('shouldOpenDocumentSelectionLensOnEnter')
+    const finalNewlineBranch = enterBranchSource.lastIndexOf(
+      "applyDocumentTextInput(currentState, '\\n')"
+    )
+
+    expect(enterBranch).toBeGreaterThan(0)
+    expect(invisibleLensBranch).toBeGreaterThan(0)
+    expect(selectionLensBranch).toBeGreaterThan(invisibleLensBranch)
+    expect(finalNewlineBranch).toBeGreaterThan(selectionLensBranch)
   })
 
   test('routes primary left and right arrows through semantic document boundary movement', () => {

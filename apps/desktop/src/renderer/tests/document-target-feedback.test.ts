@@ -637,7 +637,8 @@ After figure.
     expect(invisibleState?.documentInvisibleSourceTarget).toEqual({
       enteredByDirection: 'down',
       range: sourceRange(rendered, setStart, setEnd),
-      returnRange: sourceRange(rendered, setStart)
+      returnRange: sourceRange(rendered, setStart),
+      anchorBoxes: [{ pageIndex: 0, x: 90, y: 96, width: 2, height: 16 }]
     })
     expect(invisibleState?.pendingSourcePatch).toBeNull()
     expect(invisibleState?.selectedRenderedPositions).toEqual([])

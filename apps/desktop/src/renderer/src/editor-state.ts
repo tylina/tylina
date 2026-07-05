@@ -175,6 +175,7 @@ export interface DocumentInvisibleSourceTarget {
   enteredByDirection: DocumentArrowDirection
   range: SourceRange
   returnRange: SourceRange
+  anchorBoxes: RenderedSelectionBox[]
 }
 
 function cloneSourceRange(range: SourceRange): SourceRange {
@@ -784,7 +785,7 @@ export function applyDocumentStructureSelectionRange(
 function applyDocumentInvisibleSourceRange(
   state: EditorState,
   selectedSourceRange: SourceRange,
-  target: DocumentInvisibleSourceTarget
+  target: Omit<DocumentInvisibleSourceTarget, 'anchorBoxes'>
 ): EditorState {
   return {
     ...state,
@@ -803,13 +804,28 @@ function applyDocumentInvisibleSourceRange(
     documentInvisibleSourceTarget: {
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
-      returnRange: cloneSourceRange(target.returnRange)
+      returnRange: cloneSourceRange(target.returnRange),
+      anchorBoxes: createDocumentInvisibleSourceAnchorBoxes(state)
     },
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
+}
+
+function createDocumentInvisibleSourceAnchorBoxes(state: EditorState): RenderedSelectionBox[] {
+  if (state.selectedRenderedSelectionBoxes.length > 0) {
+    return state.selectedRenderedSelectionBoxes.map((box) => ({ ...box }))
+  }
+
+  return state.selectedRenderedPositions.map((position) => ({
+    pageIndex: position.pageIndex,
+    x: position.x,
+    y: position.y,
+    width: 2,
+    height: position.height
+  }))
 }
 
 export function applyDocumentSelectionMove(
@@ -1284,6 +1300,8 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
     pendingSourcePatch: null,
     compileError: null,
     selectedSourceRange: patch.selectedSourceRange,
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
     selectionLadderStack: [],
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []

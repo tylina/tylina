@@ -724,6 +724,8 @@ LSP 能力原则:
 
 实现选择默认按 Monaco 路线推进。Textarea 只能算第一版 scaffold，不能长期承载 Source/Split 或 lens 的源码编辑体验；只有 Monaco spike 证明在 Electron、IME、局部 lens editor 或 Tinymist LSP transport 上有明确硬阻碍时，才回头评估其它 code editor。`local/typesetter` 使用 GTK `sourceview5`，不直接复用 UI 技术栈，但它证明 Source editor 应该把 completion、hover、diagnostics、formatting、search、快捷键、UTF-8 byte offset 转换和 Typst system/LSP 查询作为同一编辑表面的职责来设计。`local/monaco-editor/monaco-lsp-client` 展示了 Monaco model 与 LSP open/change/close、range/position 转换和 language feature 注册的参考形态，但它仍是 alpha 参考，接入前必须做最小 spike。
 
+Workspace/sidebar UX 要服务 Typora-like 写作，而不是把项目管理变成主界面。Document-only 默认非常清爽；侧栏开关的主入口放在右上角，不在左侧常驻额外展开按钮或重复入口。默认侧栏收起；展开后第一层是 Workspaces/Recent 列表，记录最近打开过的 workspace 文件夹、单独 `.typ` 文件和 untitled 未保存文档，并提供打开文件、打开文件夹、新建 untitled 的入口。选择真实 workspace 后才显示该 workspace 的轻量 file tree；单击 `.typ` 只打开/聚焦到源码编辑面，双击 `.typ` 才切换当前 main file。Untitled、autosave/recovery、最近列表和真实文件保存的持久化文件/目录必须有明确边界，后续如果设计不对可以直接删除或迁移，不能把状态散落在难以审计的缓存里。autosave 不改变 source-as-truth 原则: 未保存草稿也是 workspace source 的一个明确状态，保存到真实文件只是把同一份 source/resource state 持久化到磁盘。
+
 Monaco/Tinymist LSP spike 的最低验收:
 
 - Source/Split 左侧不再依赖裸 textarea 作为产品源码编辑器入口；它有独立 source editor adapter，能设置 file path、source text、selection/caret、decorations 和 diagnostics。

@@ -2,10 +2,13 @@ import { describe, expect, test } from 'vitest'
 
 import {
   applyRenderedSvgPages,
+  applyDocumentTargetMoveIntent,
   applySelectedRenderedSelectionBoxes,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
+  commitSourceLensPreviewDraft,
+  createDocumentTargetMoveIntent,
   createEditorCompileWorkspace,
   createInitialEditorState,
   setEditorMode,
@@ -16,6 +19,7 @@ import {
   applySourceLensTextInput,
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
+  createInvisibleSourceTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   shouldFinishSourceLensOnBoundaryArrow
@@ -323,6 +327,102 @@ describe('source lens triggers', () => {
     expect(createInlineMathTriggerSourceLensDraft(selected)).toBeNull()
     expect(createCodeTriggerSourceLensDraft(selected)).toBeNull()
     expect(createReferenceTriggerSourceLensDraft(selected)).toBeNull()
+  })
+
+  test('creates a source lens draft from a provider-backed invisible source target', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const alphaOffset = source.indexOf('Alpha') + 'Alpha'.length
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
+    )
+    const invisibleTarget =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, setStart),
+          direction: 'down',
+          target: {
+            kind: 'invisibleSource',
+            range: createSourceRangeForOffsets(rendered, setStart, setEnd)
+          }
+        })
+      ) ?? selected
+
+    expect(invisibleTarget.documentInvisibleSourceTarget?.anchorBoxes).toEqual([
+      { pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }
+    ])
+    expect(createInvisibleSourceTargetSourceLensDraft(invisibleTarget)).toEqual({
+      range: createSourceRangeForOffsets(rendered, setStart, setEnd),
+      value: '#set text(red)',
+      originalValue: '#set text(red)',
+      anchorBoxes: [{ pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      commitOnEnter: true,
+      triggerKind: 'invisible-source'
+    })
+  })
+
+  test('clears stale invisible source feedback after committing its source lens draft', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const alphaOffset = source.indexOf('Alpha') + 'Alpha'.length
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
+    )
+    const invisibleTarget =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, setStart),
+          direction: 'down',
+          target: {
+            kind: 'invisibleSource',
+            range: createSourceRangeForOffsets(rendered, setStart, setEnd)
+          }
+        })
+      ) ?? selected
+    const draft = createInvisibleSourceTargetSourceLensDraft(invisibleTarget)
+
+    expect(draft).not.toBeNull()
+
+    const previewed = applyRenderedSvgPages(
+      applySourceLensPreviewDraft(invisibleTarget, {
+        range: draft?.range ?? createSourceRangeForOffsets(rendered, setStart, setEnd),
+        replacement: '#set text(blue)'
+      }),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+        }
+      ]
+    )
+    const committed = commitSourceLensPreviewDraft(previewed)
+
+    expect(committed.source).toBe('Alpha\n#set text(blue)\nBeta\n')
+    expect(committed.documentInvisibleSourceTarget).toBeNull()
+    expect(committed.selectedRenderedPositions).toEqual([])
+    expect(committed.selectedRenderedSelectionBoxes).toEqual([])
   })
 
 })

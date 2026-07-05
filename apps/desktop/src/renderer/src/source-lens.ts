@@ -1,6 +1,6 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 
-import { createSourceRangeForSelection } from './editor-state'
+import { createSourceRangeForSelection, createSourceSelectionForRange } from './editor-state'
 import type { EditorState, RenderedSelectionBox } from './editor-state'
 
 export interface SourceLensDraft {
@@ -11,7 +11,7 @@ export interface SourceLensDraft {
   sourceRevision: number
   initialSelection?: SourceLensTextSelection
   commitOnEnter?: boolean
-  triggerKind?: 'inline-math' | 'code' | 'reference' | 'label'
+  triggerKind?: 'inline-math' | 'code' | 'reference' | 'label' | 'invisible-source'
 }
 
 export interface SourceLensTextSelection {
@@ -116,6 +116,45 @@ export function createLabelTriggerSourceLensDraft(state: EditorState): SourceLen
   }
 
   return null
+}
+
+export function createInvisibleSourceTargetSourceLensDraft(
+  state: EditorState
+): SourceLensDraft | null {
+  if (
+    !isDocumentEditingSurfaceActive(state) ||
+    state.compileStatus !== 'success' ||
+    !state.documentInvisibleSourceTarget ||
+    state.documentInvisibleSourceTarget.anchorBoxes.length === 0
+  ) {
+    return null
+  }
+
+  const target = state.documentInvisibleSourceTarget
+  const source = state.workspace.files[target.range.filePath]?.contents
+  if (source === undefined) {
+    return null
+  }
+
+  const selection = createSourceSelectionForRange({
+    source,
+    mainFilePath: target.range.filePath,
+    selectedSourceRange: target.range
+  })
+  if (!selection || selection.start === selection.end) {
+    return null
+  }
+
+  const value = source.slice(selection.start, selection.end)
+  return {
+    range: target.range,
+    value,
+    originalValue: value,
+    anchorBoxes: target.anchorBoxes.map((box) => ({ ...box })),
+    sourceRevision: state.workspace.sourceRevision,
+    commitOnEnter: true,
+    triggerKind: 'invisible-source'
+  }
 }
 
 function createTextCaretTriggerSourceLensDraft(
