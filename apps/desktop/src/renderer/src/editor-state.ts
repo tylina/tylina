@@ -2433,6 +2433,14 @@ export function applySelectedRenderedSelectionBoxes(
   state: EditorState,
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
 ): EditorState {
+  if (state.documentInvisibleSourceTarget) {
+    return {
+      ...state,
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    }
+  }
+
   return {
     ...state,
     selectedRenderedPositions: [],
