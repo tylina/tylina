@@ -50,6 +50,7 @@ import {
   createPageOverlaySelectionBox,
   createPagePointFromClientPoint,
   createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveRetryRange,
   createDocumentTargetMoveIntent,
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
@@ -697,13 +698,44 @@ export function App(): JSX.Element {
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = sourceState.selectedSourceRange
 
-    void documentIntelligence
-      .documentTargetForSourceOffset({
+    const resolveMoveTarget = async (): Promise<{
+      candidateRange: SourceRange
+      target: Awaited<
+        ReturnType<typeof documentIntelligence.documentTargetForSourceOffset>
+      >
+    }> => {
+      const target = await documentIntelligence.documentTargetForSourceOffset({
         workspace,
         filePath: candidateRange.filePath,
         offset: candidateRange.start.offset
       })
-      .then((target) => {
+
+      if (target) {
+        return { candidateRange, target }
+      }
+
+      const retryRange = createDocumentTargetMoveRetryRange(
+        sourceState,
+        candidateRange,
+        direction
+      )
+      if (!retryRange) {
+        return { candidateRange, target }
+      }
+
+      const retryTarget = await documentIntelligence.documentTargetForSourceOffset({
+        workspace,
+        filePath: retryRange.filePath,
+        offset: retryRange.start.offset
+      })
+
+      return retryTarget && retryTarget.kind !== 'text'
+        ? { candidateRange: retryRange, target: retryTarget }
+        : { candidateRange, target }
+    }
+
+    void resolveMoveTarget()
+      .then((resolvedMove) => {
         setEditorState((currentState) => {
           if (
             createEditorCompileRequestKey(currentState) !== requestKey ||
@@ -720,9 +752,9 @@ export function App(): JSX.Element {
           }
 
           const intent = createDocumentTargetMoveIntent({
-            candidateRange,
+            candidateRange: resolvedMove.candidateRange,
             direction,
-            target
+            target: resolvedMove.target
           })
 
           return applyDocumentTargetMoveIntent(currentState, intent) ?? currentState
@@ -1364,6 +1396,10 @@ export function App(): JSX.Element {
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
             currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
           ) {
+            return currentState
+          }
+
+          if (!range) {
             return currentState
           }
 

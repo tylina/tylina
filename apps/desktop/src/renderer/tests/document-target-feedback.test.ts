@@ -7,9 +7,11 @@ import {
   applySelectedSourceRange,
   applyRenderedSvgPages,
   createDocumentCaretMoveTargetRange,
+  createDocumentTargetMoveRetryRange,
   createDocumentTargetMoveIntent,
   createEditorCompileWorkspace,
   createInitialEditorState,
+  markEditorCompiling,
   createSourceRangeForSelection,
   type EditorState
 } from '../src/editor-state'
@@ -95,6 +97,105 @@ describe('document target feedback', () => {
     expect(boundaryState.pendingSourcePatch?.kind).toBe('document-anchor-preview')
     expect(structureState?.selectedSourceRange).toEqual(structureRange)
     expect(structureState?.pendingSourcePatch).toBeNull()
+  })
+
+  test('creates an inward provider probe when vertical movement lands on a non-empty line boundary', () => {
+    const source = 'Alpha\n#rect()[test]\n\nBeta\n'
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#rect')
+    const structureEnd = source.indexOf('\n\nBeta')
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+
+    expect(
+      createDocumentTargetMoveRetryRange(
+        rendered,
+        sourceRange(rendered, structureStart),
+        'down'
+      )
+    ).toEqual(sourceRange(rendered, structureStart + '#'.length))
+    expect(
+      createDocumentTargetMoveRetryRange(
+        rendered,
+        sourceRange(rendered, structureEnd),
+        'up'
+      )
+    ).toEqual(sourceRange(rendered, structureEnd - ']'.length))
+    expect(
+      createDocumentTargetMoveRetryRange(
+        rendered,
+        sourceRange(rendered, emptyLineOffset),
+        'down'
+      )
+    ).toBeNull()
+  })
+
+  test('uses placeholder as the final feedback target when movement leaves an anchor preview without a provider target', () => {
+    const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
+    const rendered = renderSource(source)
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const structureStart = source.indexOf('#rect')
+    const emptyLineAnchor =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, sourceRange(rendered, source.indexOf('对象'))),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, emptyLineOffset),
+          direction: 'down',
+          target: null
+        })
+      ) ?? rendered
+    const compilingAnchor = markEditorCompiling(emptyLineAnchor)
+    const structureBoundaryIntent = createDocumentTargetMoveIntent({
+      candidateRange: sourceRange(rendered, structureStart),
+      direction: 'down',
+      target: null
+    })
+
+    const nextState = applyDocumentTargetMoveIntent(
+      compilingAnchor,
+      structureBoundaryIntent
+    )
+
+    expect(nextState?.selectedSourceRange).toEqual(sourceRange(rendered, structureStart))
+    expect(nextState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(nextState ?? compilingAnchor).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('== 结构对象\n\n\u00A0#rect(fill: blue)[test]\n')
+  })
+
+  test('treats empty rendered positions for placeholder anchor as a resolver miss', () => {
+    const source = '== 结构对象\n\n#rect(fill: blue)[test]\n'
+    const rendered = renderSource(source)
+    const structureStart = source.indexOf('#rect')
+    const anchorState =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, sourceRange(rendered, structureStart)),
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, structureStart),
+          direction: 'down',
+          target: null
+        })
+      ) ?? rendered
+    const previewedAnchor = applyRenderedSvgPages(markEditorCompiling(anchorState), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    const failed = applySelectedRenderedPositions(previewedAnchor, [])
+
+    expect(previewedAnchor.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(failed.pendingSourcePatch).toBeNull()
+    expect(failed.source).toBe(rendered.source)
+    expect(failed.workspace.files[failed.workspace.mainFilePath]?.contents).toBe(
+      rendered.source
+    )
+    expect(failed.selectedSourceRange).toEqual(sourceRange(rendered, structureStart))
+    expect(failed.selectedRenderedPositions).toEqual([])
+    expect(failed.compileStatus).toBe('failed')
+    expect(failed.compileError).toContain('DocumentTarget placeholder anchor failed')
+    expect(failed.compileError).toContain('no rendered text caret')
   })
 })
 

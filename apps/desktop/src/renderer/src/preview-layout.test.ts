@@ -699,6 +699,7 @@ describe('Typst preview layout CSS', () => {
 
     expect(appSource).toContain('documentTargetForSourceOffset')
     expect(appSource).toContain('createDocumentCaretMoveTargetRange')
+    expect(appSource).toContain('createDocumentTargetMoveRetryRange')
     expect(appSource).toContain('createDocumentTargetMoveIntent')
     expect(appSource).toContain('applyDocumentTargetMoveIntent')
 
@@ -756,6 +757,19 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('resolveSourceRangeForPagePoint')
     expect(appSource).not.toContain('window.getSelection()')
     expect(appSource).not.toContain('.textContent')
+  })
+
+  test('does not clear document feedback when a page click has no provider range yet', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const clickStart = appSource.indexOf('function handlePreviewPagePoint')
+    const clickSource = appSource.slice(
+      clickStart,
+      appSource.indexOf('  function resolveSourceRangeForPagePoint', clickStart)
+    )
+
+    expect(clickStart).toBeGreaterThan(0)
+    expect(clickSource).toContain('if (!range) {\n            return currentState\n          }')
+    expect(clickSource).toContain('applySelectedSourceRange(currentState, range)')
   })
 
   test('keeps document surface focus handling from blocking page point mapping', () => {

@@ -521,6 +521,49 @@ export function createDocumentCaretMoveTargetRange(
   })
 }
 
+export function createDocumentTargetMoveRetryRange(
+  state: EditorState,
+  candidateRange: SourceRange,
+  direction: DocumentArrowDirection
+): SourceRange | null {
+  if (
+    direction !== 'up' &&
+    direction !== 'down'
+  ) {
+    return null
+  }
+
+  if (
+    candidateRange.filePath !== state.workspace.mainFilePath ||
+    candidateRange.start.offset !== candidateRange.end.offset
+  ) {
+    return null
+  }
+
+  const offset = candidateRange.start.offset
+  const lineStart = lineStartOffset(state.source, offset)
+  const lineEnd = lineEndOffset(state.source, offset)
+  if (lineStart === lineEnd) {
+    return null
+  }
+
+  const retryOffset =
+    offset === lineStart
+      ? nextSourceOffset(state.source, offset)
+      : offset === lineEnd
+        ? previousSourceOffset(state.source, offset)
+        : offset
+  if (retryOffset === offset) {
+    return null
+  }
+
+  return createCollapsedSourceRange({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: retryOffset
+  })
+}
+
 export function createDocumentTargetMoveIntent({
   candidateRange,
   direction,
@@ -1949,6 +1992,17 @@ export function applySelectedRenderedPositions(
   state: EditorState,
   selectedRenderedPositions: RenderedPosition[]
 ): EditorState {
+  if (
+    selectedRenderedPositions.length === 0 &&
+    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+  ) {
+    return markDocumentAnchorPreviewCompileFailed(
+      state,
+      state.pendingSourcePatch,
+      'no rendered text caret positions for placeholder anchor'
+    )
+  }
+
   return {
     ...state,
     selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position })),
