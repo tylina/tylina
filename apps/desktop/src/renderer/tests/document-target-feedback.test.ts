@@ -769,6 +769,47 @@ After figure.
     })
   })
 
+  test('allows arrow movement to leave an invisible source target through its boundary', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = renderSource(source)
+    const alphaOffset = source.indexOf('Alpha') + 'Alpha'.length
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, alphaOffset)),
+      [{ pageIndex: 0, x: 90, y: 96, height: 16, kind: 'text' }]
+    )
+    const invisibleState =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: sourceRange(rendered, setStart),
+          direction: 'down',
+          target: { kind: 'invisibleSource', range: sourceRange(rendered, setStart, setEnd) }
+        })
+      ) ?? selected
+
+    const candidateRange = createDocumentCaretMoveTargetRange(invisibleState, 'down')
+    const movedOut =
+      candidateRange &&
+      applyDocumentTargetMoveIntent(
+        invisibleState,
+        createDocumentTargetMoveIntent({
+          candidateRange,
+          direction: 'down',
+          target: null
+        })
+      )
+
+    expect(candidateRange).toEqual(sourceRange(rendered, setEnd))
+    expect(movedOut?.documentInvisibleSourceTarget).toBeNull()
+    expect(movedOut?.selectedSourceRange).toEqual(sourceRange(rendered, setEnd))
+    expect(movedOut?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(movedOut ?? invisibleState).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('Alpha\n#set text(red)\u00A0\nBeta\n')
+  })
+
   test('clears invisible source feedback when document click resolves to text', () => {
     const source = 'Alpha\n#set text(red)\nBeta\n'
     const rendered = renderSource(source)

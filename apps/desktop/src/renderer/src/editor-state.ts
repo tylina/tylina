@@ -531,6 +531,14 @@ export function createDocumentCaretMoveTargetRange(
   direction: DocumentArrowDirection,
   granularity: DocumentMoveGranularity = 'character'
 ): SourceRange | null {
+  if (state.documentInvisibleSourceTarget && isDocumentEditingSurfaceActive(state)) {
+    return createDocumentTargetBoundaryMoveRange(
+      state,
+      state.documentInvisibleSourceTarget.range,
+      direction
+    )
+  }
+
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
     return null
@@ -559,6 +567,34 @@ export function createDocumentCaretMoveTargetRange(
     mainFilePath: state.workspace.mainFilePath,
     offset
   })
+}
+
+function createDocumentTargetBoundaryMoveRange(
+  state: EditorState,
+  range: SourceRange,
+  direction: DocumentArrowDirection
+): SourceRange | null {
+  const selection = createSourceSelectionForRange({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    selectedSourceRange: range
+  })
+  if (!selection) {
+    return null
+  }
+
+  return createCollapsedSourceRange({
+    source: state.source,
+    mainFilePath: state.workspace.mainFilePath,
+    offset: direction === 'left' || direction === 'up' ? selection.start : selection.end
+  })
+}
+
+function isDocumentEditingSurfaceActive(state: EditorState): boolean {
+  return (
+    state.mode === 'document' ||
+    (state.mode === 'split' && state.activeEditingSurface === 'document')
+  )
 }
 
 export function createDocumentTargetMoveContext(
@@ -3376,10 +3412,7 @@ function createHistorySourceRange({
 }
 
 function createEditableDocumentSelection(state: EditorState): SourceSelection | null {
-  if (
-    state.mode !== 'document' &&
-    !(state.mode === 'split' && state.activeEditingSurface === 'document')
-  ) {
+  if (!isDocumentEditingSurfaceActive(state)) {
     return null
   }
 
