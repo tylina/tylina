@@ -859,12 +859,8 @@ textarea {
   background: transparent;
 }
 
-.typstPage:not(:last-child)::after {
-  display: block;
-  width: 100%;
-  height: calc(100% * var(--typst-page-gap-ratio, 0.01));
-  background: #fafafa;
-  content: '';
+.typstPage:not(:last-child) {
+  margin-bottom: calc(100% * var(--typst-page-gap-width-ratio, 0));
 }
 
 .typstIncrementalSvgRoot {

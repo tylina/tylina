@@ -2821,8 +2821,8 @@ function PreviewPane({
               hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
             const typstPageStyle = {
               aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`,
-              '--typst-page-gap-ratio': `${typstSvgPageGapPt / Math.max(page.pageSize.height, 1)}`
-            } as ReactCSSProperties & Record<'--typst-page-gap-ratio', string>
+              '--typst-page-gap-width-ratio': `${typstSvgPageGapPt / Math.max(page.pageSize.width, 1)}`
+            } as ReactCSSProperties & Record<'--typst-page-gap-width-ratio', string>
 
             return (
               <article
