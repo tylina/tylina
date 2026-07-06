@@ -894,6 +894,54 @@ describe('Monaco source editor language features', () => {
     })
   })
 
+  test('does not let narrow LSP completion filter text hide label-matched items', () => {
+    const range = {
+      startLineNumber: 1,
+      startColumn: 3,
+      endLineNumber: 1,
+      endColumn: 5
+    }
+
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'alpha',
+              kind: 3,
+              insertText: 'alpha',
+              filterText: 'α'
+            },
+            {
+              label: 'citation-key',
+              kind: 18,
+              insertText: 'citation-key',
+              filterText: 'citation-key'
+            }
+          ]
+        },
+        range,
+        completionItemKinds: COMPLETION_ITEM_KINDS
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'alpha',
+          kind: 2,
+          insertText: 'alpha',
+          range
+        },
+        {
+          label: 'citation-key',
+          kind: 8,
+          insertText: 'citation-key',
+          range,
+          filterText: 'citation-key'
+        }
+      ]
+    })
+  })
+
   test('maps LSP hover content to Monaco markdown strings', () => {
     expect(
       createMonacoHover({

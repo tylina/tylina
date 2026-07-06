@@ -801,13 +801,13 @@ After figure.
         })
       )
 
-    expect(candidateRange).toEqual(sourceRange(rendered, setEnd))
+    expect(candidateRange).toEqual(sourceRange(rendered, source.indexOf('Beta')))
     expect(movedOut?.documentInvisibleSourceTarget).toBeNull()
-    expect(movedOut?.selectedSourceRange).toEqual(sourceRange(rendered, setEnd))
+    expect(movedOut?.selectedSourceRange).toEqual(sourceRange(rendered, source.indexOf('Beta')))
     expect(movedOut?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(movedOut ?? invisibleState).files[
       rendered.workspace.mainFilePath
-    ]?.contents).toBe('Alpha\n#set text(red)\u00A0\nBeta\n')
+    ]?.contents).toBe('Alpha\n#set text(red)\n\u00A0Beta\n')
   })
 
   test('clears invisible source feedback when document click resolves to text', () => {

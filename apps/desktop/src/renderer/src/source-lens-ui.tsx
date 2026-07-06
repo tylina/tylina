@@ -1,9 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { CSSProperties, JSX } from 'react'
 
-import { createSourceLensOverlayAnchor, type EditorState } from './editor-state'
+import {
+  createSourceLensOverlayAnchor,
+  type DocumentArrowDirection,
+  type EditorState
+} from './editor-state'
 import {
   applySourceLensTextInput,
+  createSourceLensEnterKeyIntent,
   shouldFinishSourceLensOnBoundaryArrow,
   type SourceLensTextSelection
 } from './source-lens'
@@ -48,7 +53,6 @@ export function SourceLensEditor({
   pageSize,
   value,
   initialSelection,
-  commitOnEnter,
   compileError,
   canCommit,
   onChange,
@@ -60,13 +64,12 @@ export function SourceLensEditor({
   pageSize: { width: number; height: number }
   value: string
   initialSelection?: SourceLensTextSelection
-  commitOnEnter?: boolean
   compileError: string | null
   canCommit: boolean
   onChange: (value: string) => void
   onCommit: () => void
   onCancel: () => void
-  onRequestFinish: () => void
+  onRequestFinish: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
@@ -156,6 +159,13 @@ export function SourceLensEditor({
         onChange={(event) => onChange(event.currentTarget.value)}
         onKeyDown={(event) => {
           event.stopPropagation()
+          const sourceLensEnterIntent = createSourceLensEnterKeyIntent({
+            key: event.key,
+            altKey: event.altKey,
+            ctrlKey: event.ctrlKey,
+            metaKey: event.metaKey,
+            shiftKey: event.shiftKey
+          })
           if (event.key === 'Escape') {
             event.preventDefault()
             onCancel()
@@ -177,12 +187,15 @@ export function SourceLensEditor({
             })
           ) {
             event.preventDefault()
-            onRequestFinish()
+            onRequestFinish(createSourceLensBoundaryFinishDirection(event.key))
             return
           }
 
-          if (event.key === 'Enter' && event.metaKey) {
+          if (event.key === 'Enter') {
             event.preventDefault()
+          }
+
+          if (sourceLensEnterIntent === 'insert-newline') {
             const nextInput = applySourceLensTextInput({
               value: event.currentTarget.value,
               selection: {
@@ -196,18 +209,7 @@ export function SourceLensEditor({
             return
           }
 
-          if (event.key === 'Enter' && event.shiftKey) {
-            return
-          }
-
-          if (
-            event.key === 'Enter' &&
-            !event.altKey &&
-            !event.ctrlKey &&
-            !event.metaKey &&
-            commitOnEnter
-          ) {
-            event.preventDefault()
+          if (sourceLensEnterIntent === 'commit') {
             if (canCommit) {
               onCommit()
             }
@@ -248,4 +250,19 @@ export function SourceLensEditor({
       </div>
     </form>
   )
+}
+
+function createSourceLensBoundaryFinishDirection(
+  key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
+): DocumentArrowDirection {
+  switch (key) {
+    case 'ArrowLeft':
+      return 'left'
+    case 'ArrowRight':
+      return 'right'
+    case 'ArrowUp':
+      return 'up'
+    case 'ArrowDown':
+      return 'down'
+  }
 }

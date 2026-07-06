@@ -556,13 +556,11 @@ describe('Typst preview layout CSS', () => {
       appSource.indexOf('event.altKey ||')
     )
     expect(appSource).toContain('initialSelection={sourceLensDraft.initialSelection}')
-    expect(appSource).toContain('commitOnEnter={sourceLensDraft.commitOnEnter}')
     expect(sourceLensUiSource).toContain('applySourceLensTextInput')
-    expect(sourceLensUiSource).toContain("event.key === 'Enter' && event.metaKey")
-    expect(sourceLensUiSource).toContain("event.key === 'Enter' && event.shiftKey")
-    expect(sourceLensUiSource).toMatch(
-      /event\.key === 'Enter'[\s\S]*!event\.metaKey[\s\S]*commitOnEnter/
-    )
+    expect(sourceLensUiSource).toContain('createSourceLensEnterKeyIntent')
+    expect(sourceLensUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
+    expect(sourceLensUiSource).toContain("sourceLensEnterIntent === 'commit'")
+    expect(sourceLensUiSource).not.toContain('commitOnEnter')
     expect(sourceLensUiSource).not.toContain(
       "(event.metaKey || event.ctrlKey) && event.key === 'Enter'"
     )
@@ -612,15 +610,35 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('sourceLensPendingFinish')
     expect(appSource).toContain('requestSourceLensFinish')
     expect(appSource).toContain('setSourceLensPendingFinish(true)')
+    expect(appSource).toContain('sourceLensExitMoveDirectionRef')
+    expect(appSource).toContain('sourceLensExitMoveRequestRef')
+    expect(appSource).toContain(
+      "exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'"
+    )
+    expect(appSource).toContain('resolveDocumentTargetMoveFromState')
     expect(appSource).toContain('canCommitSourceLensDraft')
-    expect(appSource).toContain('handleCommitSourceLens()')
+    expect(appSource).toContain('handleCommitSourceLens(direction)')
     expect(appSource).toContain('sourceLensError')
     expect(appSource).toContain('handleCancelSourceLens()')
     expect(sourceLensUiSource).toContain('onRequestFinish')
+    expect(sourceLensUiSource).toContain('createSourceLensBoundaryFinishDirection')
+    expect(sourceLensUiSource).toContain('onRequestFinish(createSourceLensBoundaryFinishDirection(event.key))')
     expect(sourceLensUiSource).toContain('event.relatedTarget')
     expect(sourceLensUiSource).toContain('shouldFinishSourceLensOnBoundaryArrow')
     expect(sourceLensUiSource).toContain("event.key === 'ArrowUp'")
     expect(sourceLensUiSource).toContain("event.key === 'ArrowDown'")
+  })
+
+  test('opens trigger source lenses without immediately drafting invalid source', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const openDraftStart = appSource.indexOf('function openSourceLensDraft')
+    const openDraftEnd = appSource.indexOf('function openInvisibleSourceLensDraftIfNeeded')
+    const openDraftSource = appSource.slice(openDraftStart, openDraftEnd)
+
+    expect(openDraftStart).toBeGreaterThan(0)
+    expect(openDraftEnd).toBeGreaterThan(openDraftStart)
+    expect(openDraftSource).toContain('setSourceLensDraft(triggerDraft)')
+    expect(openDraftSource).not.toContain('applySourceLensPreviewDraft')
   })
 
   test('restores the Document input bridge focus after source lens finish', () => {

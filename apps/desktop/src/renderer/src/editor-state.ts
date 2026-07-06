@@ -586,7 +586,10 @@ function createDocumentTargetBoundaryMoveRange(
   return createCollapsedSourceRange({
     source: state.source,
     mainFilePath: state.workspace.mainFilePath,
-    offset: direction === 'left' || direction === 'up' ? selection.start : selection.end
+    offset:
+      direction === 'left' || direction === 'up'
+        ? previousSourceOffset(state.source, selection.start)
+        : nextSourceOffset(state.source, selection.end)
   })
 }
 

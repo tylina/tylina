@@ -292,6 +292,13 @@ export function createMonacoCompletionList({
       response: item.additionalTextEdits
     })
     const command = createMonacoCommand(item.command)
+    const insertText =
+      textEdit?.text ?? (typeof item.insertText === 'string' ? item.insertText : item.label)
+    const filterText = createMonacoCompletionFilterText({
+      label: item.label,
+      insertText,
+      filterText: item.filterText
+    })
 
     return [
       {
@@ -300,13 +307,11 @@ export function createMonacoCompletionList({
           labelDetails: item.labelDetails
         }),
         kind: createMonacoCompletionItemKind(item.kind, completionItemKinds),
-        insertText:
-          textEdit?.text ??
-          (typeof item.insertText === 'string' ? item.insertText : item.label),
+        insertText,
         range: textEdit?.range ?? range,
         ...(typeof item.detail === 'string' ? { detail: item.detail } : {}),
         ...(typeof item.sortText === 'string' ? { sortText: item.sortText } : {}),
-        ...(typeof item.filterText === 'string' ? { filterText: item.filterText } : {}),
+        ...(filterText !== undefined ? { filterText } : {}),
         ...(item.insertTextFormat === 2 && completionItemInsertTextRules
           ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
           : {}),
@@ -321,6 +326,41 @@ export function createMonacoCompletionList({
     suggestions,
     ...(lspList.isIncomplete ? { incomplete: true } : {})
   }
+}
+
+function createMonacoCompletionFilterText({
+  label,
+  insertText,
+  filterText
+}: {
+  label: string
+  insertText: string
+  filterText: unknown
+}): string | undefined {
+  if (typeof filterText !== 'string') {
+    return undefined
+  }
+
+  if (filterText.length === 0) {
+    return filterText
+  }
+
+  const normalizedFilter = filterText.toLocaleLowerCase()
+  const candidates = [label, insertText].map((value) => value.toLocaleLowerCase())
+  if (
+    candidates.some(
+      (candidate) =>
+        candidate.includes(normalizedFilter) || normalizedFilter.includes(candidate)
+    )
+  ) {
+    return filterText
+  }
+
+  const filterCanBroadenAsciiMatching = /[A-Za-z0-9_:-]/u.test(filterText)
+  const candidateUsesAsciiMatching = candidates.some((candidate) =>
+    /[A-Za-z0-9_:-]/u.test(candidate)
+  )
+  return filterCanBroadenAsciiMatching || !candidateUsesAsciiMatching ? filterText : undefined
 }
 
 export function createMonacoHover({

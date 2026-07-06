@@ -10,7 +10,6 @@ export interface SourceLensDraft {
   anchorBoxes: RenderedSelectionBox[]
   sourceRevision: number
   initialSelection?: SourceLensTextSelection
-  commitOnEnter?: boolean
   triggerKind?:
     | 'inline-math'
     | 'code'
@@ -30,6 +29,7 @@ export type SourceLensBoundaryArrowKey =
   | 'ArrowRight'
   | 'ArrowUp'
   | 'ArrowDown'
+export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline'
 
 const LABEL_TRIGGER_DRAFT_VALUE = ' <_>'
 const LABEL_TRIGGER_DRAFT_SELECTION: SourceLensTextSelection = { start: 2, end: 3 }
@@ -54,6 +54,34 @@ export function applySourceLensTextInput({
     value: nextValue,
     selection: { start: nextOffset, end: nextOffset }
   }
+}
+
+export function createSourceLensEnterKeyIntent({
+  key,
+  altKey,
+  ctrlKey,
+  metaKey,
+  shiftKey
+}: {
+  key: string
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+}): SourceLensEnterKeyIntent | null {
+  if (key !== 'Enter') {
+    return null
+  }
+
+  if (!altKey && !ctrlKey && (metaKey || shiftKey)) {
+    return 'insert-newline'
+  }
+
+  if (!altKey && !ctrlKey && !metaKey && !shiftKey) {
+    return 'commit'
+  }
+
+  return null
 }
 
 export function shouldFinishSourceLensOnBoundaryArrow({
@@ -177,7 +205,6 @@ export function createInvisibleSourceTargetSourceLensDraft(
     originalValue: value,
     anchorBoxes: target.anchorBoxes.map((box) => ({ ...box })),
     sourceRevision: state.workspace.sourceRevision,
-    commitOnEnter: true,
     triggerKind: 'invisible-source'
   }
 }
@@ -223,7 +250,6 @@ export function createProviderCoarseTargetSourceLensDraft(
     originalValue: value,
     anchorBoxes,
     sourceRevision: state.workspace.sourceRevision,
-    commitOnEnter: true,
     triggerKind: 'provider-coarse'
   }
 }
@@ -273,7 +299,6 @@ function createTextCaretTriggerSourceLensDraft(
     ],
     sourceRevision: state.workspace.sourceRevision,
     initialSelection,
-    commitOnEnter: true,
     triggerKind
   }
 }
@@ -316,7 +341,6 @@ function createSelectionLabelTriggerSourceLensDraft(
     anchorBoxes: state.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
     sourceRevision: state.workspace.sourceRevision,
     initialSelection: LABEL_TRIGGER_DRAFT_SELECTION,
-    commitOnEnter: true,
     triggerKind: 'label'
   }
 }

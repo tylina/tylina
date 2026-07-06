@@ -197,6 +197,8 @@ export function App(): JSX.Element {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
+  const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
+  const sourceLensExitMoveRequestRef = useRef(0)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
   )
@@ -411,6 +413,28 @@ export function App(): JSX.Element {
       handleCancelSourceLens()
     }
   }, [canCommitSourceLensDraft, sourceLensDraft, sourceLensError, sourceLensPendingFinish])
+
+  useEffect(() => {
+    const direction = sourceLensExitMoveDirectionRef.current
+    if (!direction || sourceLensDraft) {
+      return
+    }
+
+    sourceLensExitMoveDirectionRef.current = null
+    const requestId = sourceLensExitMoveRequestRef.current + 1
+    sourceLensExitMoveRequestRef.current = requestId
+    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, 'character', () => {
+      if (sourceLensExitMoveRequestRef.current === requestId) {
+        sourceLensExitMoveRequestRef.current = 0
+      }
+    })
+  }, [
+    sourceLensDraft,
+    editorState.workspace.sourceRevision,
+    editorState.selectedSourceRange?.filePath,
+    editorState.selectedSourceRange?.start.offset,
+    editorState.selectedSourceRange?.end.offset
+  ])
 
   useEffect(() => {
     openInvisibleSourceLensDraftIfNeeded()
@@ -797,17 +821,27 @@ export function App(): JSX.Element {
     direction: DocumentArrowDirection,
     granularity: DocumentMoveGranularity = 'character'
   ): void {
+    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, granularity)
+  }
+
+  function resolveDocumentTargetMoveFromState(
+    sourceState: EditorState,
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity = 'character',
+    onSettled?: () => void
+  ): void {
     if (!documentIntelligence) {
+      onSettled?.()
       return
     }
 
-    const sourceState = editorStateRef.current
     const candidateRange = createDocumentCaretMoveTargetRange(
       sourceState,
       direction,
       granularity
     )
     if (!candidateRange) {
+      onSettled?.()
       return
     }
 
@@ -843,6 +877,7 @@ export function App(): JSX.Element {
         })
       })
       .catch(() => undefined)
+      .finally(() => onSettled?.())
   }
 
   function resolveDocumentDeletion(direction: DocumentDeletionDirection): void {
@@ -896,16 +931,10 @@ export function App(): JSX.Element {
 
   function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
     setSourceLensDraft(triggerDraft)
-    setEditorState((currentState) =>
-      applySourceLensPreviewDraft(currentState, {
-        range: triggerDraft.range,
-        replacement: triggerDraft.value
-      })
-    )
   }
 
   function openInvisibleSourceLensDraftIfNeeded(): void {
-    if (sourceLensDraft) {
+    if (sourceLensDraft || sourceLensExitMoveRequestRef.current !== 0) {
       return
     }
 
@@ -1230,10 +1259,14 @@ export function App(): JSX.Element {
     )
   }
 
-  function handleCommitSourceLens(): void {
+  function handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void {
     if (!sourceLensDraft) {
       return
     }
+
+    scheduleInvisibleSourceLensExitMove(
+      exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
+    )
 
     if (sourceLensDraft.value === sourceLensDraft.originalValue) {
       setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
@@ -1265,22 +1298,34 @@ export function App(): JSX.Element {
     requestSourceLensFocusReturn()
   }
 
-  function requestSourceLensFinish(): void {
+  function requestSourceLensFinish(direction?: DocumentArrowDirection): void {
     if (!sourceLensDraft) {
       return
     }
 
+    const exitDirection = direction ?? 'down'
+
     if (canCommitSourceLensDraft) {
-      handleCommitSourceLens()
+      handleCommitSourceLens(direction)
       return
     }
 
     if (sourceLensError) {
+      scheduleInvisibleSourceLensExitMove(exitDirection)
       handleCancelSourceLens()
       return
     }
 
+    scheduleInvisibleSourceLensExitMove(exitDirection)
     setSourceLensPendingFinish(true)
+  }
+
+  function scheduleInvisibleSourceLensExitMove(direction?: DocumentArrowDirection): void {
+    if (!direction || sourceLensDraft?.triggerKind !== 'invisible-source') {
+      return
+    }
+
+    sourceLensExitMoveDirectionRef.current = direction
   }
 
   function requestSourceLensFocusReturn(): void {
@@ -1933,7 +1978,7 @@ function PreviewPane({
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
-  onRequestSourceLensFinish?: () => void
+  onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
@@ -2248,7 +2293,6 @@ function PreviewPane({
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
                     initialSelection={sourceLensDraft.initialSelection}
-                    commitOnEnter={sourceLensDraft.commitOnEnter}
                     compileError={sourceLensError}
                     canCommit={canCommitSourceLensDraft}
                     onChange={onChangeSourceLensDraft}

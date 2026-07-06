@@ -17,6 +17,7 @@ import {
 import type { EditorState } from './editor-state'
 import {
   applySourceLensTextInput,
+  createSourceLensEnterKeyIntent,
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
@@ -118,6 +119,54 @@ describe('source lens triggers', () => {
     })
   })
 
+  test('treats bare Enter as commit and modified Enter as lens-local newline input', () => {
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false
+      })
+    ).toBe('commit')
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: true,
+        shiftKey: false
+      })
+    ).toBe('insert-newline')
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: true
+      })
+    ).toBe('insert-newline')
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false
+      })
+    ).toBeNull()
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'a',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false
+      })
+    ).toBeNull()
+  })
+
   test('creates an inline math trigger draft from a provider-backed document text caret', () => {
     const source = 'Before after.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -140,7 +189,6 @@ describe('source lens triggers', () => {
       anchorBoxes: [{ pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }],
       sourceRevision: rendered.workspace.sourceRevision,
       initialSelection: { start: 1, end: 1 },
-      commitOnEnter: true,
       triggerKind: 'inline-math'
     })
   })
@@ -167,7 +215,6 @@ describe('source lens triggers', () => {
       anchorBoxes: [{ pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }],
       sourceRevision: rendered.workspace.sourceRevision,
       initialSelection: { start: 1, end: 1 },
-      commitOnEnter: true,
       triggerKind: 'code'
     })
   })
@@ -194,7 +241,6 @@ describe('source lens triggers', () => {
       anchorBoxes: [{ pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }],
       sourceRevision: rendered.workspace.sourceRevision,
       initialSelection: { start: 1, end: 1 },
-      commitOnEnter: true,
       triggerKind: 'reference'
     })
   })
@@ -306,7 +352,6 @@ describe('source lens triggers', () => {
       anchorBoxes: [{ pageIndex: 0, x: 72, y: 120, width: 40, height: 20 }],
       sourceRevision: rendered.workspace.sourceRevision,
       initialSelection: { start: 2, end: 3 },
-      commitOnEnter: true,
       triggerKind: 'label'
     })
   })
@@ -338,7 +383,6 @@ describe('source lens triggers', () => {
       anchorBoxes: [{ pageIndex: 0, x: 190, y: 96, width: 2, height: 22 }],
       sourceRevision: rendered.workspace.sourceRevision,
       initialSelection: { start: 2, end: 3 },
-      commitOnEnter: true,
       triggerKind: 'label'
     })
     expect(createLabelAttachTargetSourceLensDraft(selected, null)).toBeNull()
@@ -414,7 +458,6 @@ describe('source lens triggers', () => {
       originalValue: '#set text(red)',
       anchorBoxes: [{ pageIndex: 0, x: 118, y: 96, width: 2, height: 16 }],
       sourceRevision: rendered.workspace.sourceRevision,
-      commitOnEnter: true,
       triggerKind: 'invisible-source'
     })
   })
@@ -485,7 +528,6 @@ describe('source lens triggers', () => {
       originalValue: '```mermaid\ngraph TD\nA-->B\n```',
       anchorBoxes: coarseBoxes,
       sourceRevision: rendered.workspace.sourceRevision,
-      commitOnEnter: true,
       triggerKind: 'provider-coarse'
     })
   })
@@ -536,7 +578,6 @@ describe('source lens triggers', () => {
       originalValue: '```mermaid\ngraph TD\nA-->B\n```',
       anchorBoxes: [anchorBox],
       sourceRevision: rendered.workspace.sourceRevision,
-      commitOnEnter: true,
       triggerKind: 'provider-coarse'
     })
   })
