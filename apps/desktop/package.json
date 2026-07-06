@@ -16,7 +16,9 @@
     "@tylina/document-intelligence": "workspace:*",
     "monaco-editor": "0.55.1",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "react-dom": "^19.2.7",
+    "vscode-oniguruma": "1.7.0",
+    "vscode-textmate": "9.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",

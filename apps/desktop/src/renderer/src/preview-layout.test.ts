@@ -20,6 +20,7 @@ const splitLayoutPath = join(dirname(fileURLToPath(import.meta.url)), 'split-lay
 const splitSurfaceUiPath = join(dirname(fileURLToPath(import.meta.url)), 'split-surface-ui.tsx')
 const desktopPackagePath = join(dirname(fileURLToPath(import.meta.url)), '../../../package.json')
 const mainIndexPath = join(dirname(fileURLToPath(import.meta.url)), '../../main/index.ts')
+const rendererIndexPath = join(dirname(fileURLToPath(import.meta.url)), '../index.html')
 
 describe('Typst preview layout CSS', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
@@ -40,6 +41,14 @@ describe('Typst preview layout CSS', () => {
     expect(mainSource).toContain('TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT')
     expect(mainSource).toContain("app.commandLine.appendSwitch('remote-debugging-port'")
     expect(mainSource).toContain('if (isDev && remoteDebuggingPort)')
+  })
+
+  test('allows source editor TextMate wasm without enabling general eval', () => {
+    const rendererIndex = readFileSync(rendererIndexPath, 'utf8')
+
+    expect(rendererIndex).toContain('Content-Security-Policy')
+    expect(rendererIndex).toContain("script-src 'self' 'wasm-unsafe-eval'")
+    expect(rendererIndex).not.toContain("'unsafe-eval'")
   })
 
   test('does not pin rendered Typst pages to their intrinsic point width', () => {
@@ -478,19 +487,25 @@ describe('Typst preview layout CSS', () => {
     )
     expect(monacoSourceEditorUiSource).toContain('monaco.editor.defineTheme')
     expect(monacoSourceEditorUiSource).toContain('monaco.editor.setTheme(TYLINA_TYPST_MONACO_THEME)')
-    expect(monacoSourceEditorUiSource).toContain('monaco.languages.setMonarchTokensProvider')
-    expect(monacoSourceEditorUiSource).toContain('createTypstMonarchTokenizer')
+    expect(monacoSourceEditorUiSource).toContain('monaco.languages.setTokensProvider')
+    expect(monacoSourceEditorUiSource).toContain('createTinymistTextMateTokensProvider')
+    expect(monacoSourceEditorUiSource).toContain('loadTinymistOnigurumaWasm')
+    expect(monacoSourceEditorUiSource).toContain(
+      "tinymist-assets/out/typst.tmLanguage.json?raw"
+    )
+    expect(monacoSourceEditorUiSource).toContain(
+      "vscode-oniguruma/release/onig.wasm?url"
+    )
     expect(monacoSourceEditorUiSource).toContain('theme: TYLINA_TYPST_MONACO_THEME')
     expect(monacoSourceEditorUiSource).toContain("'semanticHighlighting.enabled': true")
     expect(monacoSourceEditorUiSource).toContain("wordBasedSuggestions: 'off'")
+    expect(monacoSourceEditorUiSource).toContain("wordWrap: 'on'")
     expect(monacoSourceEditorUiSource).toContain('suggestOnTriggerCharacters: true')
     expect(monacoSourceEditorUiSource).toContain('quickSuggestions:')
-    expect(monacoSourceEditorUiSource).toContain("token: 'heading'")
-    expect(monacoSourceEditorUiSource).toContain("token: 'strong'")
-    expect(monacoSourceEditorUiSource).toContain("token: 'math'")
-    expect(monacoSourceEditorUiSource).toContain("token: 'ref'")
-    expect(monacoSourceEditorUiSource).toContain("token: 'label'")
+    expect(monacoSourceEditorUiSource).not.toContain('setMonarchTokensProvider')
+    expect(monacoSourceEditorUiSource).not.toContain('createTypstMonarchTokenizer')
     expect(monacoSourceEditorUiSource).not.toContain('wordBasedSuggestions: true')
+    expect(monacoSourceEditorUiSource).not.toContain("wordWrap: 'off'")
   })
 
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {

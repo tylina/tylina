@@ -79,6 +79,28 @@ describe('source editor semantic tokens', () => {
     ])
   })
 
+  test('drops bare text semantic tokens so TextMate syntax scopes can style markup text', () => {
+    const semanticTokens = createMonacoSemanticTokens(
+      {
+        resultId: 'bare-text-filtered',
+        data: [
+          0, 0, 2, 22, 0,
+          0, 2, 3, 22, 1,
+          0, 3, 2, 16, 0
+        ]
+      },
+      {
+        source: 'abcdefghi'
+      }
+    )
+
+    expect(semanticTokens?.resultId).toBeUndefined()
+    expect(semanticTokens && 'data' in semanticTokens ? Array.from(semanticTokens.data) : []).toEqual([
+      0, 2, 3, 22, 1,
+      0, 3, 2, 16, 0
+    ])
+  })
+
   test('maps LSP semantic token edits to Monaco Uint32Array edits without inventing data', () => {
     const semanticTokens = createMonacoSemanticTokens({
       resultId: '43',

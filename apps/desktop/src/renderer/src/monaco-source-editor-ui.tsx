@@ -35,6 +35,7 @@ import {
   TINYMIST_SEMANTIC_TOKEN_TYPES,
   createMonacoSemanticTokens
 } from './source-editor-semantic-tokens'
+import typstTextMateGrammar from './tinymist-assets/out/typst.tmLanguage.json?raw'
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
 import {
@@ -42,6 +43,11 @@ import {
   type SourceEditorDocument
 } from './source-editor-model'
 import { isSameMonacoSourceEditorUri } from './source-editor-uri'
+import {
+  createTinymistTextMateTokensProvider,
+  loadTinymistOnigurumaWasm
+} from './tinymist-textmate-tokenizer'
+import tinymistOnigurumaWasmUrl from 'vscode-oniguruma/release/onig.wasm?url'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -146,7 +152,7 @@ export function MonacoSourceEditor({
       tabSize: 2,
       theme: TYLINA_TYPST_MONACO_THEME,
       wordBasedSuggestions: 'off',
-      wordWrap: 'off'
+      wordWrap: 'on'
     })
     editorRef.current = editor
     const activeRangeDecorations = editor.createDecorationsCollection()
@@ -822,10 +828,15 @@ function configureMonaco(): void {
       aliases: ['Typst', 'typst']
     })
   }
-  // This tokenizer is only for Source editor readability. Document navigation,
-  // source mapping, structure selection, and lens decisions still come from
-  // Typst/Tinymist-aware providers, never from these lexical patterns.
-  monaco.languages.setMonarchTokensProvider('typst', createTypstMonarchTokenizer())
+  monaco.languages.setTokensProvider(
+    'typst',
+    createTinymistTextMateTokensProvider({
+      typstGrammar: typstTextMateGrammar,
+      async loadWasm() {
+        return loadTinymistOnigurumaWasm(tinymistOnigurumaWasmUrl)
+      }
+    })
+  )
 
   monaco.editor.defineTheme(TYLINA_TYPST_MONACO_THEME, {
     base: 'vs',
@@ -853,16 +864,16 @@ function configureMonaco(): void {
       { token: 'raw', foreground: '334155' },
       { token: 'label', foreground: 'C2410C' },
       { token: 'ref', foreground: '2563EB' },
-      { token: 'heading', foreground: '111827', fontStyle: 'bold' },
+      { token: 'heading', foreground: '0F5F99', fontStyle: 'bold' },
       { token: 'marker', foreground: '6B7280' },
       { token: 'term', foreground: '0F766E', fontStyle: 'bold' },
       { token: 'delim', foreground: '475569' },
       { token: 'pol', foreground: '7C3AED' },
       { token: 'error', foreground: 'DC2626' },
-      { token: 'text', foreground: '111827' },
       { token: 'strong', foreground: '111827', fontStyle: 'bold' },
       { token: 'emph', foreground: '111827', fontStyle: 'italic' },
       { token: 'math', foreground: '7C2D12' },
+      { token: 'text.strong.emph', foreground: '111827', fontStyle: 'bold italic' },
       { token: 'text.strong', foreground: '111827', fontStyle: 'bold' },
       { token: 'text.emph', foreground: '111827', fontStyle: 'italic' },
       { token: 'text.math', foreground: '7C2D12' }
@@ -871,50 +882,6 @@ function configureMonaco(): void {
   monaco.editor.setTheme(TYLINA_TYPST_MONACO_THEME)
 
   monacoConfigured = true
-}
-
-function createTypstMonarchTokenizer(): monaco.languages.IMonarchLanguage {
-  return {
-    defaultToken: 'text',
-    tokenPostfix: '.typst',
-    brackets: [
-      { open: '(', close: ')', token: 'delim' },
-      { open: '[', close: ']', token: 'delim' },
-      { open: '{', close: '}', token: 'delim' }
-    ],
-    tokenizer: {
-      root: [
-        [/\/\/.*$/, 'comment'],
-        [/\/\*/, 'comment', '@blockComment'],
-        [/^\s*=+.*$/, 'heading'],
-        [/^\s*[-+]\s+/, 'marker'],
-        [/^\s*\/\s+[^:]+:/, 'term'],
-        [/"([^"\\]|\\.)*$/, 'string.invalid'],
-        [/"/, 'string', '@string'],
-        [/`+[^`]*`+/, 'raw'],
-        [/\$[^$]*\$/, 'math'],
-        [/<[A-Za-z0-9_:\-]+>/, 'label'],
-        [/@[A-Za-z0-9_:\-]+/, 'ref'],
-        [/#(?:let|set|show|import|include|if|else|for|in|while|break|continue|return)\b/, 'keyword'],
-        [/#[A-Za-z_][\w-]*/, 'function'],
-        [/\b(?:true|false|none|auto)\b/, 'bool'],
-        [/\b\d+(?:\.\d+)?(?:pt|em|mm|cm|in|deg|rad|fr|%)?\b/, 'number'],
-        [/\\./, 'escape'],
-        [/[()[\]{}]/, '@brackets'],
-        [/[,:;.+*=\-<>/]+/, 'operator']
-      ],
-      string: [
-        [/[^"\\]+/, 'string'],
-        [/\\./, 'escape'],
-        [/"/, 'string', '@pop']
-      ],
-      blockComment: [
-        [/[^*/]+/, 'comment'],
-        [/\*\//, 'comment', '@pop'],
-        [/[*/]/, 'comment']
-      ]
-    }
-  }
 }
 
 function applyMonacoSourceSelection({

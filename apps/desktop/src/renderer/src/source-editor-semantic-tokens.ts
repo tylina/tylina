@@ -33,6 +33,8 @@ export const TINYMIST_SEMANTIC_TOKEN_MODIFIERS = [
   'defaultLibrary'
 ] as const
 
+const TINYMIST_BARE_TEXT_SEMANTIC_TOKEN_TYPE = TINYMIST_SEMANTIC_TOKEN_TYPES.indexOf('text')
+
 export interface MonacoSemanticTokens {
   resultId?: string
   data: Uint32Array
@@ -161,6 +163,8 @@ function filterTokensForSource(
     const length = data[index + 2]
     const tokenType = data[index + 3]
     const tokenModifiers = data[index + 4]
+    const isBareTextToken =
+      tokenType === TINYMIST_BARE_TEXT_SEMANTIC_TOKEN_TYPE && tokenModifiers === 0
 
     if (deltaLine > 0) {
       line += deltaLine
@@ -176,7 +180,8 @@ function filterTokensForSource(
       lineLength === undefined ||
       length <= 0 ||
       start + length > lineLength ||
-      overlapsKeptToken
+      overlapsKeptToken ||
+      isBareTextToken
     ) {
       changed = true
       continue
