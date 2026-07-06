@@ -716,6 +716,8 @@ Workspace 持久化必须有可审计、可删除的边界。最近列表、draf
 
 当前已有第一版 workspace sidebar UI/main-file switch/Recent 纵向切片: 侧栏由右上角按钮打开/关闭，收起时左侧没有常驻 rail 或重复展开入口，Document-only 默认保持清爽；展开后先显示 Workspaces/Recent，recent 项覆盖 workspace 文件夹、单独打开的 `.typ` 文件和草稿，按钮已接入真实打开 `.typ`、打开文件夹、新建草稿，recent workspace/file 点击会重新扫描目录或读取文件。当前 Recent model 会为草稿/单文件显示标题、路径和第一行内容摘要，workspace 则显示文件夹标题和路径。当前 workspace 下方显示轻量 file tree 和 resources，双击 `.typ` 文件通过 editor state 切换当前 main file，非 `.typ`/resource 不会被当作 main file。第一版持久化写入 Electron `userData/session-v1.json`，删除它会重置最近列表、当前单个 `/untitled` 技术 session、mode 和 view preference；这个边界必须保持可审计、可迁移、可删除。Document-only 和 Split 右侧 Document surface 继续复用同一套 Document 编辑逻辑，Source-only 不再作为用户模式入口。这还不代表完整多 workspace collection、recent 删除/重命名、多草稿 collection/recovery、Save/Save As、真实磁盘 autosave、资源/字体/package cache 编辑保存、diagnostics workspace 归属或真实窗口级文件树 UX 验收完成。
 
+第一版 chrome/侧栏视觉已经按 Typora-like Zen mode 收敛: 顶部 title/chrome 栏居中显示当前文档标题，右上角只放侧栏开关和 Document/Split 切换，使用图标组件而不是手画 CSS icon；这些按钮静默时不可见，鼠标靠近标题栏/右上角、控件 focus-visible 或正在交互时才淡入。侧栏内部目前分为 Workspaces、Files、Outline 三层: Workspaces 是最近工作列表，Files 是当前 workspace 的轻量 file tree，Outline 先保留 Tinymist `documentSymbol` 空状态而不造假 outline。Files/Outline 左上角是返回 Workspaces 的 back 控件；底部打开文件/打开文件夹/新建草稿/Files/Outline 入口静默隐藏，只在鼠标靠近侧栏顶部或底部、focus-visible 或正在交互时显示。这只是 chrome/侧栏第一版视觉和结构，不代表统计入口、标题 popover、Tinymist outline 内容、多草稿 collection 或完整文件体验完成。
+
 LSP 能力原则:
 
 - 优先复用 Tinymist 的 language service 能力，包括 diagnostics、completion、hover、signature help、document symbols、selection ranges、semantic tokens、references/definition 等。
@@ -729,7 +731,7 @@ LSP 能力原则:
 
 Workspace/sidebar UX 要服务 Typora-like 写作，而不是把项目管理变成主界面。Document-only 默认非常清爽；侧栏开关的主入口放在右上角，不在左侧常驻额外展开按钮或重复入口。默认侧栏收起；展开后第一层是 Workspaces/Recent 列表，记录最近打开过的 workspace 文件夹、单独 `.typ` 文件和 Tylina 草稿，并提供打开文件、打开文件夹、新建草稿的入口。选择真实 workspace 后才显示该 workspace 的轻量 file tree；单击 `.typ` 只打开/聚焦到源码编辑面，双击 `.typ` 才切换当前 main file。草稿、autosave/recovery、最近列表和真实文件保存的持久化文件/目录必须有明确边界，后续如果设计不对可以直接删除或迁移，不能把状态散落在难以审计的缓存里。autosave 不改变 source-as-truth 原则: 未保存草稿也是 workspace source 的一个明确状态，保存到真实文件只是把同一份 source state 持久化到磁盘。
 
-Typora 的 chrome 克制程度是参考目标: 空文档时正文区域几乎全白，顶部只保留系统菜单、居中文档标题/状态和右上极少的统计/视图入口。标题可下拉打开很小的 popover，用来编辑名称、标签和位置，popover 不变成大型属性面板。Tylina 的草稿标题、保存位置、侧栏切换和统计入口也应遵循这个密度: 默认隐藏复杂工作区管理，只在用户主动打开时显示；不要把常驻 toolbar、IDE explorer、状态栏或大块设置面板放进 Document-first 默认界面。
+Typora 的 chrome 克制程度是参考目标: 空文档时正文区域几乎全白，顶部只保留系统菜单、居中文档标题/状态和右上极少的统计/视图入口。标题可下拉打开很小的 popover，用来编辑名称、标签和位置，popover 不变成大型属性面板。Tylina 的草稿标题、保存位置、侧栏切换、统计入口、Document/Split 切换等控制都应属于窗口 title/chrome 栏，而不是浮在正文上的工具按钮；默认隐藏复杂工作区管理，只在用户主动打开时显示，不要把常驻 toolbar、IDE explorer、状态栏或大块设置面板放进 Document-first 默认界面。title/chrome 控制区要接近 Zen mode: 静默时隐藏，鼠标靠近标题栏/右上角区域、控件获得焦点或正在交互时才淡入；鼠标离开并安静一小段时间后淡出，不在写作时常驻抢注意力。
 
 Monaco/Tinymist LSP spike 的最低验收:
 

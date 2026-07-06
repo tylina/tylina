@@ -6,8 +6,14 @@ import type {
   FormEvent as ReactFormEvent,
   JSX,
   KeyboardEvent,
-  MouseEvent as ReactMouseEvent
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent
 } from 'react'
+import {
+  IconColumns2,
+  IconLayoutSidebarLeftCollapse,
+  IconLayoutSidebarLeftExpand
+} from '@tabler/icons-react'
 
 import {
   resolveSourceRangeForHit as resolveHitWithProvider,
@@ -147,12 +153,6 @@ const nextProductMode: Record<Mode, Mode> = {
   split: 'document'
 }
 
-const modeIcon: Record<Mode, string> = {
-  document: 'D',
-  source: '{}',
-  split: '||'
-}
-
 interface PreviewPagePoint {
   pageIndex: number
   pagePoint: { x: number; y: number }
@@ -206,6 +206,22 @@ function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
   }
 }
 
+function isPointerNearAppTitlebar(
+  clientX: number,
+  clientY: number,
+  viewportWidth: number
+): boolean {
+  if (clientY < 0) {
+    return false
+  }
+
+  if (clientY <= 58) {
+    return true
+  }
+
+  return clientY <= 82 && clientX >= Math.max(0, viewportWidth - 168)
+}
+
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
@@ -226,6 +242,8 @@ export function App(): JSX.Element {
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
   )
+  const [isTitlebarChromeRevealed, setIsTitlebarChromeRevealed] = useState(false)
+  const titlebarRevealTimeoutRef = useRef<number | null>(null)
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
@@ -288,6 +306,32 @@ export function App(): JSX.Element {
     isCollapsed: isWorkspaceSidebarCollapsed
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
+  const activeWorkspaceTitle =
+    workspaceSidebarModel.recentEntries.find((entry) => entry.isActive)?.title ?? 'Untitled'
+  const scheduleTitlebarHide = (delayMs: number): void => {
+    if (titlebarRevealTimeoutRef.current !== null) {
+      window.clearTimeout(titlebarRevealTimeoutRef.current)
+    }
+
+    titlebarRevealTimeoutRef.current = window.setTimeout(() => {
+      setIsTitlebarChromeRevealed(false)
+      titlebarRevealTimeoutRef.current = null
+    }, delayMs)
+  }
+  const revealTitlebarChrome = (delayMs = 1200): void => {
+    setIsTitlebarChromeRevealed(true)
+    scheduleTitlebarHide(delayMs)
+  }
+  const handleAppPointerMove = (event: ReactPointerEvent<HTMLElement>): void => {
+    if (isPointerNearAppTitlebar(event.clientX, event.clientY, window.innerWidth)) {
+      revealTitlebarChrome()
+      return
+    }
+
+    if (isTitlebarChromeRevealed) {
+      scheduleTitlebarHide(280)
+    }
+  }
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
@@ -315,6 +359,14 @@ export function App(): JSX.Element {
     editorState.compileStatus === 'failed' &&
     editorState.compileError &&
     !(sourceLensDraft && hasSourceLensPreviewDraft)
+
+  useEffect(() => {
+    return () => {
+      if (titlebarRevealTimeoutRef.current !== null) {
+        window.clearTimeout(titlebarRevealTimeoutRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!sourceEditorLanguageService) {
@@ -760,6 +812,9 @@ export function App(): JSX.Element {
       data-provider-status={isProviderUnavailable ? 'unavailable' : 'available'}
       data-rendered-event={TYLINA_RENDERED_EVENT}
       data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}
+      data-titlebar-revealed={isTitlebarChromeRevealed ? 'true' : 'false'}
+      onPointerMove={handleAppPointerMove}
+      onPointerLeave={() => scheduleTitlebarHide(200)}
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
@@ -770,40 +825,48 @@ export function App(): JSX.Element {
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
+      <div className="appTitlebar" aria-label="Window controls">
+        <div className="appTitlebarCenter">
+          <button className="appTitlebarTitle" type="button" title={activeWorkspaceTitle}>
+            {activeWorkspaceTitle}
+          </button>
+        </div>
+        <div className="appTitlebarControls">
+          <button
+            className="workspaceSidebarTopToggle"
+            type="button"
+            title={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
+            aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
+            onClick={() =>
+              setIsWorkspaceSidebarCollapsed((isCollapsed) => {
+                const nextIsCollapsed = !isCollapsed
+                persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
+                return nextIsCollapsed
+              })
+            }
+          >
+            {isWorkspaceSidebarCollapsed ? (
+              <IconLayoutSidebarLeftExpand size={17} stroke={1.8} aria-hidden="true" />
+            ) : (
+              <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            className="modeButton"
+            type="button"
+            title={`Current mode: ${editorState.mode}. Click to switch.`}
+            aria-label={`Switch editor mode. Current mode: ${editorState.mode}.`}
+            onClick={() =>
+              setEditorState((currentState) =>
+                setEditorMode(currentState, nextProductMode[currentState.mode])
+              )
+            }
+          >
+            <IconColumns2 size={17} stroke={1.8} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
       <div className="editorShell">
-        <button
-          className="workspaceSidebarTopToggle"
-          type="button"
-          title={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
-          aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
-          onClick={() =>
-            setIsWorkspaceSidebarCollapsed((isCollapsed) => {
-              const nextIsCollapsed = !isCollapsed
-              persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
-              return nextIsCollapsed
-            })
-          }
-        >
-          <span
-            className="workspaceSidebarTopToggleIcon"
-            data-open={isWorkspaceSidebarCollapsed ? 'false' : 'true'}
-            aria-hidden="true"
-          />
-        </button>
-        <button
-          className="modeButton"
-          type="button"
-          title={`Current mode: ${editorState.mode}. Click to switch.`}
-          aria-label={`Switch editor mode. Current mode: ${editorState.mode}.`}
-          onClick={() =>
-            setEditorState((currentState) =>
-              setEditorMode(currentState, nextProductMode[currentState.mode])
-            )
-          }
-        >
-          {modeIcon[editorState.mode]}
-        </button>
-
         {shouldShowCompileNotice ? (
           <div className="compileNotice" data-testid="compile-notice" role="status">
             <strong>Compile failed</strong>

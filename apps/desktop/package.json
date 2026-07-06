@@ -13,8 +13,9 @@
     "preview": "electron-vite preview"
   },
   "dependencies": {
-    "@myriaddreamin/typst.ts": "link:../../local/typst.ts/packages/typst.ts",
     "@myriaddreamin/typst-ts-renderer": "link:../../local/typst.ts/packages/renderer",
+    "@myriaddreamin/typst.ts": "link:../../local/typst.ts/packages/typst.ts",
+    "@tabler/icons-react": "^3.44.0",
     "@tylina/document-intelligence": "workspace:*",
     "monaco-editor": "0.55.1",
     "react": "^19.2.7",
