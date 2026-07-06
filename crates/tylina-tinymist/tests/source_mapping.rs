@@ -933,6 +933,68 @@ fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
 }
 
 #[test]
+fn groups_adjacent_invisible_document_targets_until_a_blank_line() {
+    let source = "#set text(red)\n#set heading(numbering: \"1.1\")\nVisible text.\n";
+    let first_set_offset = source.find("#set text").expect("fixture has first set");
+    let second_set_offset = source.find("#set heading").expect("fixture has second set");
+    let invisible_end = source
+        .find("\nVisible")
+        .expect("fixture has visible text after invisible block");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for offset in [first_set_offset + "#".len(), second_set_offset + "#".len()] {
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, offset)
+            .expect("document target query should run")
+            .expect("invisible block target should resolve");
+
+        assert_eq!(target.kind.as_str(), "invisibleSource");
+        assert_eq!(
+            &source[target.range.start.offset..target.range.end.offset],
+            &source[first_set_offset..invisible_end]
+        );
+    }
+}
+
+#[test]
+fn keeps_blank_line_separated_invisible_document_targets_apart() {
+    let source = "#set text(red)\n\n#set heading(numbering: \"1.1\")\nVisible text.\n";
+    let first_set_offset = source.find("#set text").expect("fixture has first set");
+    let second_set_offset = source.find("#set heading").expect("fixture has second set");
+    let first_set_end = source
+        .find("\n\n#set heading")
+        .expect("fixture has blank line between invisible parts");
+    let second_set_end = source
+        .find("\nVisible")
+        .expect("fixture has visible text after second set");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let first_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, first_set_offset + "#".len())
+        .expect("document target query should run")
+        .expect("first invisible target should resolve");
+    let second_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, second_set_offset + "#".len())
+        .expect("document target query should run")
+        .expect("second invisible target should resolve");
+
+    assert_eq!(first_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[first_target.range.start.offset..first_target.range.end.offset],
+        &source[first_set_offset..first_set_end]
+    );
+    assert_eq!(second_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[second_target.range.start.offset..second_target.range.end.offset],
+        &source[second_set_offset..second_set_end]
+    );
+}
+
+#[test]
 fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
     let source = "Alpha #rect()[Box]Beta\n#set text(red)\nGamma\n";
     let rect_start = source.find("#rect").expect("fixture has rect");

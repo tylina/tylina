@@ -362,6 +362,7 @@ Invisible parts 的位置由 provider 根据 source order 和 visible rendered s
 - 两个 visible ranges 之间的 invisible gap 如果跨 page，显示在页面之间的 page-between code area；如果仍在同一页正文内部，则优先用靠近相关 block 的 source lens-like editor 或同页 block 间轻量 strip。
 - `#pagebreak(...)` 这类分页相关 invisible segment 优先显示在两页之间的 page-between code area。
 - 最后一个 visible range 后的 invisible gap 显示为 suffix。
+- 相邻 invisible semantic targets 中间只有普通换行或空白时归为同一个 segment；中间有空行时才切成多个 segment。
 - 无法可靠归属的全局定义进入 document prefix 或 global scripts 区域，不能假装只影响局部内容。
 
 Invisible strip 显示 source 行号；行号不连续时用轻微间隔区分。它是 source editor surface 的轻量形态，应复用 LSP/completion/hover/diagnostics 和 source patch history。聚焦 invisible strip 时可以轻量高亮它影响或关联的 rendered range，但普通点击 visible text 仍默认编辑 visible text。页内 invisible affordance 只负责暴露“这里有不可见源码”和打开 lens，不直接承载长源码编辑。Invisible strip / 页内 source lens-like editor 内部的方向键先移动源码 caret/selection；如果 caret/selection 已在边界并继续向外移动，就按 lens 失焦 finish 规则离开: 最新 draft 编译成功则确认并进入相邻 Document target，失败则取消并恢复打开前的 Document 状态，pending 时不能用旧成功结果误提交。

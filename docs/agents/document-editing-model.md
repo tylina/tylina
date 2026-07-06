@@ -762,7 +762,8 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 3. gap 在第一个 visible range 前，归属为 document/page 开头的 prefix code area；gap 在最后一个 visible range 后，归属为 document suffix/global code area；gap 横跨两个不同 page 的 visible ranges，优先放在这两页之间的 page-between code area。
 4. gap 位于同一 page 的两个 visible blocks 之间时，只有能自然显示为 block 间轻量 strip 才使用 strip；否则使用靠近相关 block/caret 的 source lens-like editor，不把页内源码强行放到页面之间。
 5. `#pagebreak(...)` 这类会影响分页的 invisible segment，应优先放在对应两页之间的 page-between code area。
-6. 无法可靠归属到某个 page/block 的全局定义放在 document prefix 或 global scripts 区域，不能误导成只影响局部内容。
+6. 相邻 invisible semantic targets 中间只有普通换行或空白时属于同一个 invisible segment，例如连续的 `#set text(red)` 和 `#set heading(...)` 应作为一块编辑；中间出现空行时切分为多个 segment。
+7. 无法可靠归属到某个 page/block 的全局定义放在 document prefix 或 global scripts 区域，不能误导成只影响局部内容。
 
 显示规则:
 

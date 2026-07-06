@@ -836,7 +836,7 @@ fn document_target_for_semantic_node(
     source_offset: usize,
     allow_visible_boundary: bool,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let range = document_target_source_range(target_node);
+    let mut range = document_target_source_range(target_node);
     if range.start == range.end {
         return Ok(None);
     }
@@ -849,28 +849,10 @@ fn document_target_for_semantic_node(
         return Ok(None);
     }
 
-    let kind = if is_intrinsically_invisible {
-        DocumentTargetKind::InvisibleSource
-    } else {
-        let rendered_boxes =
-            rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end);
-        if !rendered_boxes.is_empty() {
-            DocumentTargetKind::VisibleStructure
-        } else if target_node.kind() == SyntaxKind::Raw {
-            DocumentTargetKind::ProviderCoarse
-        } else if rendered_containing_selection_boxes_for_source_range(
-            doc,
-            source,
-            range.start,
-            range.end,
-        )
-        .is_empty()
-        {
-            DocumentTargetKind::InvisibleSource
-        } else {
-            DocumentTargetKind::ProviderCoarse
-        }
-    };
+    let kind = document_target_kind_for_node_range(doc, source, target_node, &range);
+    if kind == DocumentTargetKind::InvisibleSource {
+        range = expand_contiguous_invisible_document_target_range(doc, source, target_node, range);
+    }
 
     Ok(Some(DocumentTarget {
         kind,
@@ -880,6 +862,137 @@ fn document_target_for_semantic_node(
             end: position_for_offset(source, file_path, range.end)?,
         },
     }))
+}
+
+fn document_target_kind_for_node_range(
+    doc: &TypstDocument,
+    source: &Source,
+    target_node: &LinkedNode,
+    range: &Range<usize>,
+) -> DocumentTargetKind {
+    if is_intrinsically_invisible_document_target_node(target_node) {
+        return DocumentTargetKind::InvisibleSource;
+    }
+
+    let rendered_boxes =
+        rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end);
+    if !rendered_boxes.is_empty() {
+        return DocumentTargetKind::VisibleStructure;
+    }
+
+    if target_node.kind() == SyntaxKind::Raw {
+        return DocumentTargetKind::ProviderCoarse;
+    }
+
+    if rendered_containing_selection_boxes_for_source_range(doc, source, range.start, range.end)
+        .is_empty()
+    {
+        DocumentTargetKind::InvisibleSource
+    } else {
+        DocumentTargetKind::ProviderCoarse
+    }
+}
+
+fn expand_contiguous_invisible_document_target_range(
+    doc: &TypstDocument,
+    source: &Source,
+    target_node: &LinkedNode,
+    range: Range<usize>,
+) -> Range<usize> {
+    let mut expanded_range = range;
+    let mut left_node = target_node.clone();
+    while let Some(previous_node) =
+        adjacent_invisible_document_target_node(doc, source, &left_node, Side::Before)
+    {
+        let previous_range = document_target_source_range(&previous_node);
+        if has_blank_line_between(source.text(), previous_range.end, expanded_range.start) {
+            break;
+        }
+
+        expanded_range.start = previous_range.start;
+        left_node = previous_node;
+    }
+
+    let mut right_node = target_node.clone();
+    while let Some(next_node) =
+        adjacent_invisible_document_target_node(doc, source, &right_node, Side::After)
+    {
+        let next_range = document_target_source_range(&next_node);
+        if has_blank_line_between(source.text(), expanded_range.end, next_range.start) {
+            break;
+        }
+
+        expanded_range.end = next_range.end;
+        right_node = next_node;
+    }
+
+    expanded_range
+}
+
+fn adjacent_invisible_document_target_node<'a>(
+    doc: &TypstDocument,
+    source: &Source,
+    anchor_node: &LinkedNode<'a>,
+    side: Side,
+) -> Option<LinkedNode<'a>> {
+    let anchor_range = document_target_source_range(anchor_node);
+    let mut current = match side {
+        Side::Before => anchor_node.leftmost_leaf()?.prev_leaf()?,
+        Side::After => anchor_node.rightmost_leaf()?.next_leaf()?,
+    };
+
+    loop {
+        if current.kind().is_trivia() || current.kind() == SyntaxKind::Hash {
+            current = match side {
+                Side::Before => current.prev_leaf()?,
+                Side::After => current.next_leaf()?,
+            };
+            continue;
+        }
+
+        let semantic_node =
+            document_target_semantic_node_for_node(&current).unwrap_or_else(|| current.clone());
+        if !should_use_document_target_node(semantic_node.kind()) {
+            return None;
+        }
+
+        let range = document_target_source_range(&semantic_node);
+        if range == anchor_range {
+            current = match side {
+                Side::Before => current.prev_leaf()?,
+                Side::After => current.next_leaf()?,
+            };
+            continue;
+        }
+
+        if range.start == range.end {
+            return None;
+        }
+
+        if document_target_kind_for_node_range(doc, source, &semantic_node, &range)
+            == DocumentTargetKind::InvisibleSource
+        {
+            return Some(semantic_node);
+        }
+
+        return None;
+    }
+}
+
+fn has_blank_line_between(source: &str, left_end: usize, right_start: usize) -> bool {
+    let separator = source.get(left_end..right_start).unwrap_or_default();
+    let mut newline_count = 0;
+
+    for character in separator.chars() {
+        if character == '\n' {
+            newline_count += 1;
+            if newline_count >= 2 {
+                return true;
+            }
+        }
+    }
+
+    false
 }
 
 fn document_structure_entry_target_for_context(
