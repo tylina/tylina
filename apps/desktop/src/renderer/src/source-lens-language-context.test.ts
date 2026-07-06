@@ -8,6 +8,7 @@ import {
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
   localizeSourceLensDocumentHighlightsResponse,
+  localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse
 } from './source-lens-language-context'
@@ -486,6 +487,60 @@ describe('source lens language context', () => {
           end: { line: 0, character: 7 }
         },
         kind: 2
+      }
+    ])
+  })
+
+  test('localizes document links from the full draft document into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#import "dep.typ": alpha\n#read("data.txt")\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const replaceStart = document.text.indexOf('#read')
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: {
+        start: replaceStart,
+        end: replaceStart + '#read("data.txt")'.length
+      },
+      value: '#read("data.txt")',
+      selection: { start: '#read("'.length, end: '#read("'.length },
+      version: 3
+    })
+
+    expect(
+      localizeSourceLensDocumentLinksResponse({
+        context,
+        response: [
+          {
+            range: {
+              start: { line: 1, character: '#read("'.length },
+              end: { line: 1, character: '#read("data.txt'.length }
+            },
+            target: 'file:///untitled/data.txt',
+            tooltip: 'Open data.txt'
+          },
+          {
+            range: {
+              start: { line: 0, character: '#import "'.length },
+              end: { line: 0, character: '#import "dep.typ'.length }
+            },
+            target: 'file:///untitled/dep.typ'
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          start: { line: 0, character: '#read("'.length },
+          end: { line: 0, character: '#read("data.txt'.length }
+        },
+        target: 'file:///untitled/data.txt',
+        tooltip: 'Open data.txt'
       }
     ])
   })

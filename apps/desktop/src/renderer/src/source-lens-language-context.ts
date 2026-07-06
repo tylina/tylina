@@ -283,6 +283,30 @@ export function localizeSourceLensDocumentHighlightsResponse({
   })
 }
 
+export function localizeSourceLensDocumentLinksResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((link) => {
+    if (!isRecord(link) || !isLspRange(link.range)) {
+      return []
+    }
+
+    const range = localizeSourceLensLspRange({
+      context,
+      range: link.range
+    })
+    return range ? [{ ...link, range }] : []
+  })
+}
+
 function localizeSourceLensInlayHint({
   context,
   hint

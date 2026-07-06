@@ -10,6 +10,7 @@ import {
 import {
   createMonacoCompletionList,
   createMonacoDocumentHighlights,
+  createMonacoDocumentLinks,
   createMonacoHover,
   createMonacoInlayHints,
   createMonacoSignatureHelp,
@@ -35,6 +36,7 @@ import {
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
   localizeSourceLensDocumentHighlightsResponse,
+  localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse,
   type SourceLensLanguageContext
@@ -504,6 +506,35 @@ export function SourceLensMonacoEditor({
           }
         }
       }),
+      monaco.languages.registerLinkProvider('typst', {
+        async provideLinks(model) {
+          const request = createSourceLensLanguageFeatureDocumentRequest({
+            model,
+            modelRef,
+            languageContextRef,
+            languageServiceSessionRef
+          })
+          if (!request) {
+            return { links: [] }
+          }
+
+          try {
+            const response = await request.session.client.requestDocumentLinks({
+              document: request.context.document
+            })
+            return createMonacoDocumentLinks({
+              response: localizeSourceLensDocumentLinksResponse({
+                context: request.context,
+                response
+              }),
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source lens document links failed', error)
+            return { links: [] }
+          }
+        }
+      }),
       monaco.languages.registerInlayHintsProvider('typst', {
         async provideInlayHints(model, range) {
           const request = createSourceLensLanguageFeatureRangeRequest({
@@ -789,6 +820,42 @@ function createSourceLensLanguageFeatureRangeRequest({
       start: Math.min(start, end),
       end: Math.max(start, end)
     })
+  }
+}
+
+function createSourceLensLanguageFeatureDocumentRequest({
+  model,
+  modelRef,
+  languageContextRef,
+  languageServiceSessionRef
+}: {
+  model: monaco.editor.ITextModel
+  modelRef: { current: monaco.editor.ITextModel | null }
+  languageContextRef: { current: SourceLensLanguageContext | null }
+  languageServiceSessionRef: {
+    current: SourceEditorLanguageServiceSession | null
+  }
+}): {
+  context: SourceLensLanguageContext
+  session: SourceEditorLanguageServiceSession
+} | null {
+  if (model !== modelRef.current) {
+    return null
+  }
+
+  const context = languageContextRef.current
+  const session = languageServiceSessionRef.current
+  if (
+    !context ||
+    !session ||
+    !session.client.getState().openDocuments[context.document.uri]
+  ) {
+    return null
+  }
+
+  return {
+    context,
+    session
   }
 }
 
