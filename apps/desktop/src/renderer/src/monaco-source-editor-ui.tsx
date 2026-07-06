@@ -10,6 +10,7 @@ import {
   type MonacoDiagnosticMarkerData
 } from './monaco-source-editor-diagnostics'
 import {
+  createMonacoInlayHintCache,
   createMonacoInlayHints,
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint,
@@ -96,6 +97,8 @@ export function MonacoSourceEditor({
   const sourceDocumentRef = useRef(sourceDocument)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
+  const inlayHintsCacheRef =
+    useRef(createMonacoInlayHintCache<monaco.languages.InlayHintKind, monaco.Uri>())
   sourceDocumentRef.current = sourceDocument
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
@@ -544,7 +547,12 @@ export function MonacoSourceEditor({
             languageServiceSession: languageServiceSessionRef.current
           })
           if (!request) {
-            return emptyMonacoInlayHintList()
+            return (
+              inlayHintsCacheRef.current.restore({
+                uri: sourceDocumentRef.current.uri,
+                range
+              }) ?? emptyMonacoInlayHintList()
+            )
           }
 
           try {
@@ -552,17 +560,28 @@ export function MonacoSourceEditor({
               document: request.sourceDocument,
               range: request.sourceRange
             })
-            return createMonacoInlayHints({
-              response,
-              inlayHintKinds: {
-                type: monaco.languages.InlayHintKind.Type,
-                parameter: monaco.languages.InlayHintKind.Parameter
+            return inlayHintsCacheRef.current.remember({
+              key: {
+                uri: request.sourceDocument.uri,
+                range
               },
-              createResource: (uri) => monaco.Uri.parse(uri)
+              list: createMonacoInlayHints({
+                response,
+                inlayHintKinds: {
+                  type: monaco.languages.InlayHintKind.Type,
+                  parameter: monaco.languages.InlayHintKind.Parameter
+                },
+                createResource: (uri) => monaco.Uri.parse(uri)
+              })
             })
           } catch (error) {
             console.error('Source editor inlay hints failed', error)
-            return emptyMonacoInlayHintList()
+            return (
+              inlayHintsCacheRef.current.restore({
+                uri: request.sourceDocument.uri,
+                range
+              }) ?? emptyMonacoInlayHintList()
+            )
           }
         },
         async resolveInlayHint(hint) {

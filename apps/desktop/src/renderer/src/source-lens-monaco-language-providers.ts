@@ -1,6 +1,7 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
+  createMonacoInlayHintCache,
   createMonacoInlayHints,
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint,
@@ -86,6 +87,10 @@ export function registerSourceLensMonacoLanguageProviders({
   diagnosticMarkersRef: { current: SourceEditorDiagnosticMarker[] }
 }) {
   let sourceSemanticTokensCache: { resultId: string; data: number[] } | null = null
+  const inlayHintsCache = createMonacoInlayHintCache<
+    monaco.languages.InlayHintKind,
+    monaco.Uri
+  >()
 
   return [
     monaco.languages.registerCompletionItemProvider('typst', {
@@ -719,20 +724,33 @@ export function registerSourceLensMonacoLanguageProviders({
             document: request.context.document,
             range: request.sourceRange
           })
-          return createMonacoInlayHints({
-            response: localizeSourceLensInlayHintsResponse({
-              context: request.context,
-              response
-            }),
-            inlayHintKinds: {
-              type: monaco.languages.InlayHintKind.Type,
-              parameter: monaco.languages.InlayHintKind.Parameter
+          return inlayHintsCache.remember({
+            key: {
+              uri: request.context.document.uri,
+              scope: createSourceLensInlayHintCacheScope(request.context),
+              range
             },
-            createResource: (uri) => monaco.Uri.parse(uri)
+            list: createMonacoInlayHints({
+              response: localizeSourceLensInlayHintsResponse({
+                context: request.context,
+                response
+              }),
+              inlayHintKinds: {
+                type: monaco.languages.InlayHintKind.Type,
+                parameter: monaco.languages.InlayHintKind.Parameter
+              },
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
           })
         } catch (error) {
           console.error('Source lens inlay hints failed', error)
-          return emptySourceLensMonacoInlayHintList()
+          return (
+            inlayHintsCache.restore({
+              uri: request.context.document.uri,
+              scope: createSourceLensInlayHintCacheScope(request.context),
+              range
+            }) ?? emptySourceLensMonacoInlayHintList()
+          )
         }
       },
       async resolveInlayHint(hint) {
@@ -814,6 +832,10 @@ export function registerSourceLensMonacoLanguageProviders({
       releaseDocumentSemanticTokens() {}
     })
   ]
+}
+
+function createSourceLensInlayHintCacheScope(context: SourceLensLanguageContext): string {
+  return `${context.replaceRange.start}:${context.replaceRange.end}`
 }
 
 async function requestSourceLensSemanticTokens({

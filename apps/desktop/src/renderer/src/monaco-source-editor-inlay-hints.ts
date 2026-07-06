@@ -51,6 +51,24 @@ export interface MonacoInlayHintList<Kind = unknown, Resource = string> {
   dispose(): void
 }
 
+export interface MonacoInlayHintCacheKey {
+  uri: string
+  scope?: string
+  range: MonacoCompletionRange
+}
+
+export interface MonacoInlayHintCache<Kind = unknown, Resource = string> {
+  remember({
+    key,
+    list
+  }: {
+    key: MonacoInlayHintCacheKey
+    list: MonacoInlayHintList<Kind, Resource>
+  }): MonacoInlayHintList<Kind, Resource>
+  restore(key: MonacoInlayHintCacheKey): MonacoInlayHintList<Kind, Resource> | null
+  clear(): void
+}
+
 export function createMonacoInlayHints<Kind, Resource = string>({
   response,
   inlayHintKinds,
@@ -74,6 +92,40 @@ export function createMonacoInlayHints<Kind, Resource = string>({
   return {
     hints,
     dispose() {}
+  }
+}
+
+export function createMonacoInlayHintCache<
+  Kind,
+  Resource = string
+>(): MonacoInlayHintCache<Kind, Resource> {
+  let entry: {
+    uri: string
+    scope?: string
+    hints: MonacoInlayHint<Kind, Resource>[]
+  } | null = null
+
+  return {
+    remember({ key, list }) {
+      entry = {
+        uri: key.uri,
+        scope: key.scope,
+        hints: [...list.hints]
+      }
+      return list
+    },
+    restore(key) {
+      if (!entry || entry.uri !== key.uri || entry.scope !== key.scope) {
+        return null
+      }
+
+      return createMonacoInlayHintListFromHints(
+        entry.hints.filter((hint) => isMonacoPositionInsideRange(hint.position, key.range))
+      )
+    },
+    clear() {
+      entry = null
+    }
   }
 }
 
@@ -124,6 +176,31 @@ export function resolveMonacoInlayHint<Kind, Resource = string>({
   }
 
   return hint
+}
+
+function createMonacoInlayHintListFromHints<Kind, Resource>(
+  hints: MonacoInlayHint<Kind, Resource>[]
+): MonacoInlayHintList<Kind, Resource> {
+  return {
+    hints,
+    dispose() {}
+  }
+}
+
+function isMonacoPositionInsideRange(
+  position: MonacoPosition,
+  range: MonacoCompletionRange
+): boolean {
+  if (position.lineNumber < range.startLineNumber || position.lineNumber > range.endLineNumber) {
+    return false
+  }
+  if (position.lineNumber === range.startLineNumber && position.column < range.startColumn) {
+    return false
+  }
+  if (position.lineNumber === range.endLineNumber && position.column > range.endColumn) {
+    return false
+  }
+  return true
 }
 
 function createMonacoInlayHint<Kind, Resource>({

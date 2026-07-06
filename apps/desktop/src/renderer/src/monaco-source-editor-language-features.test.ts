@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createMonacoInlayHintCache,
   createMonacoInlayHints,
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint
@@ -183,6 +184,107 @@ describe('Monaco source editor language features', () => {
         inlayHintKinds: INLAY_HINT_KINDS,
         createResource: (uri) => uri
       }).hints
+    ).toEqual([])
+  })
+
+  test('keeps previous real inlay hints available for stale-while-revalidate fallback', () => {
+    const cache = createMonacoInlayHintCache<number, string>()
+    const list = createMonacoInlayHints({
+      response: [
+        {
+          position: { line: 1, character: 3 },
+          label: 'x:',
+          kind: 2
+        },
+        {
+          position: { line: 4, character: 0 },
+          label: 'outside'
+        }
+      ],
+      inlayHintKinds: INLAY_HINT_KINDS,
+      createResource: (uri) => uri
+    })
+
+    cache.remember({
+      key: {
+        uri: 'untitled:///main.typ',
+        range: {
+          startLineNumber: 1,
+          startColumn: 1,
+          endLineNumber: 5,
+          endColumn: 1
+        }
+      },
+      list
+    })
+
+    expect(
+      cache.restore({
+        uri: 'untitled:///main.typ',
+        range: {
+          startLineNumber: 2,
+          startColumn: 1,
+          endLineNumber: 2,
+          endColumn: 10
+        }
+      })?.hints
+    ).toEqual([
+      {
+        position: { lineNumber: 2, column: 4 },
+        label: 'x:',
+        kind: 2
+      }
+    ])
+    expect(
+      cache.restore({
+        uri: 'untitled:///other.typ',
+        range: {
+          startLineNumber: 1,
+          startColumn: 1,
+          endLineNumber: 5,
+          endColumn: 1
+        }
+      })
+    ).toBeNull()
+    expect(
+      cache.restore({
+        uri: 'untitled:///main.typ',
+        scope: 'different-lens-range',
+        range: {
+          startLineNumber: 2,
+          startColumn: 1,
+          endLineNumber: 2,
+          endColumn: 10
+        }
+      })
+    ).toBeNull()
+
+    cache.remember({
+      key: {
+        uri: 'untitled:///main.typ',
+        range: {
+          startLineNumber: 1,
+          startColumn: 1,
+          endLineNumber: 5,
+          endColumn: 1
+        }
+      },
+      list: createMonacoInlayHints({
+        response: [],
+        inlayHintKinds: INLAY_HINT_KINDS,
+        createResource: (uri) => uri
+      })
+    })
+    expect(
+      cache.restore({
+        uri: 'untitled:///main.typ',
+        range: {
+          startLineNumber: 1,
+          startColumn: 1,
+          endLineNumber: 5,
+          endColumn: 1
+        }
+      })?.hints
     ).toEqual([])
   })
 
