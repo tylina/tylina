@@ -5,7 +5,8 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   saveSession: 'tylina:workspace-persistence:save-session',
   openTypstFile: 'tylina:workspace-persistence:open-typst-file',
   openWorkspaceFolder: 'tylina:workspace-persistence:open-workspace-folder',
-  openRecentEntry: 'tylina:workspace-persistence:open-recent-entry'
+  openRecentEntry: 'tylina:workspace-persistence:open-recent-entry',
+  deleteRecentEntry: 'tylina:workspace-persistence:delete-recent-entry'
 } as const
 
 export type PersistedEditorMode = 'document' | 'split'
@@ -50,4 +51,5 @@ export interface WorkspacePersistenceApi {
   openTypstFile(): Promise<PersistedWorkspaceOpenResult | null>
   openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>
   openRecentEntry(entry: PersistedRecentEntry): Promise<PersistedWorkspaceOpenResult | null>
+  deleteRecentEntry(entry: PersistedRecentEntry): Promise<void>
 }

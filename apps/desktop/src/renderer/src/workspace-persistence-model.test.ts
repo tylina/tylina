@@ -10,7 +10,10 @@ import {
 import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,
-  applyPersistedWorkspaceOpenResultToState
+  applyPersistedWorkspaceOpenResultToState,
+  createPersistedRecentEntryId,
+  filterPersistedRecentEntriesByRemovedIds,
+  removePersistedRecentEntry
 } from './workspace-persistence-model'
 
 const draftId = '20260706-154530'
@@ -312,5 +315,55 @@ describe('workspace persistence model', () => {
     expect(restored.workspace.rootPath).toBe('/untitled')
     expect(restored.compileStatus).toBe('scaffold')
     expect(restored.preview.kind).toBe('scaffold')
+  })
+
+  test('removes a matching recent entry by stable workspace identity', () => {
+    const entries = [
+      {
+        kind: 'untitled' as const,
+        rootPath: draftRootPath,
+        mainFilePath: draftMainFilePath,
+        label: 'Untitled',
+        updatedAt: 30
+      },
+      {
+        kind: 'file' as const,
+        rootPath: '/Users/orangex4/Desktop/scratch.typ',
+        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        label: 'scratch.typ',
+        updatedAt: 20
+      }
+    ]
+
+    expect(
+      removePersistedRecentEntry(entries, {
+        kind: entries[0].kind,
+        rootPath: entries[0].rootPath,
+        mainFilePath: entries[0].mainFilePath
+      })
+    ).toEqual([entries[1]])
+  })
+
+  test('keeps explicitly removed recent entries out of the next persisted session', () => {
+    const currentEntry = {
+      kind: 'untitled' as const,
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      contentSummary: 'Draft',
+      updatedAt: 50
+    }
+    const remainingEntry = {
+      kind: 'workspace' as const,
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      label: 'paper',
+      updatedAt: 20
+    }
+    const removedIds = new Set([createPersistedRecentEntryId(currentEntry)])
+
+    expect(
+      filterPersistedRecentEntriesByRemovedIds([currentEntry, remainingEntry], removedIds)
+    ).toEqual([remainingEntry])
   })
 })

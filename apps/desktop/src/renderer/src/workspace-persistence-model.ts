@@ -69,6 +69,33 @@ export function mergePersistedRecentEntries(
     .slice(0, limit)
 }
 
+export function createPersistedRecentEntryId(entry: {
+  kind: PersistedRecentEntry['kind']
+  rootPath: string
+  mainFilePath: string
+}): string {
+  return `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
+}
+
+export function removePersistedRecentEntry(
+  entries: PersistedRecentEntry[],
+  entryToRemove: { kind: PersistedRecentEntry['kind']; rootPath: string; mainFilePath: string }
+): PersistedRecentEntry[] {
+  const idToRemove = createPersistedRecentEntryId(entryToRemove)
+  return entries.filter((entry) => createPersistedRecentEntryId(entry) !== idToRemove)
+}
+
+export function filterPersistedRecentEntriesByRemovedIds(
+  entries: PersistedRecentEntry[],
+  removedEntryIds: ReadonlySet<string>
+): PersistedRecentEntry[] {
+  if (removedEntryIds.size === 0) {
+    return entries
+  }
+
+  return entries.filter((entry) => !removedEntryIds.has(createPersistedRecentEntryId(entry)))
+}
+
 export function createEditorStateFromPersistedWorkspaceSession(
   session: PersistedWorkspaceSession | null,
   {
@@ -254,7 +281,7 @@ function isRecentEntryForWorkspaceRecord(
 }
 
 function createRecentEntryId(entry: PersistedRecentEntry): string {
-  return `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
+  return createPersistedRecentEntryId(entry)
 }
 
 function createPersistedEditorMode(mode: EditorState['mode']): PersistedEditorMode {

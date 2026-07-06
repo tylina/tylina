@@ -273,7 +273,7 @@ function createWorkspaceSidebarRecentEntries({
   activeRootPath: string | undefined
   locale: string
 }): WorkspaceSidebarRecentEntry[] {
-  const usesPersistedRecentEntries = Boolean(recentEntries && recentEntries.length > 0)
+  const usesPersistedRecentEntries = recentEntries !== undefined
   const sourceEntries: PersistedRecentEntry[] = usesPersistedRecentEntries
     ? recentEntries ?? []
     : workspaces.map((workspace) => ({

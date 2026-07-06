@@ -338,4 +338,63 @@ describe('workspace persistence service', () => {
       await rm(dir, { recursive: true, force: true })
     }
   })
+
+  test('deletes only Tylina draft data for draft recent entries', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-delete-draft-'))
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath
+    })
+
+    try {
+      await service.saveSession(sessionFixture)
+
+      await service.deleteRecentEntry(sessionFixture.recentEntries[0])
+
+      await expect(readFile(join(draftsDirPath, draftId, 'main.typ'), 'utf8')).rejects.toMatchObject({
+        code: 'ENOENT'
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('removing a file or workspace recent entry never deletes the user file or folder', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-delete-nondraft-'))
+    const filePath = join(dir, 'scratch.typ')
+    const folderPath = join(dir, 'project')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+
+    try {
+      await writeFile(filePath, '= Scratch\n', 'utf8')
+      await mkdir(folderPath, { recursive: true })
+      await writeFile(join(folderPath, 'main.typ'), '= Main\n', 'utf8')
+
+      await service.deleteRecentEntry({
+        kind: 'file',
+        rootPath: filePath,
+        mainFilePath: filePath,
+        label: 'scratch.typ',
+        updatedAt: 1
+      })
+      await service.deleteRecentEntry({
+        kind: 'workspace',
+        rootPath: folderPath,
+        mainFilePath: join(folderPath, 'main.typ'),
+        label: 'project',
+        updatedAt: 1
+      })
+
+      await expect(readFile(filePath, 'utf8')).resolves.toBe('= Scratch\n')
+      await expect(readFile(join(folderPath, 'main.typ'), 'utf8')).resolves.toBe('= Main\n')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
 })

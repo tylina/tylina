@@ -293,6 +293,24 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('treats an empty persisted recent list as intentionally empty', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      activeWorkspaceRootPath: workspace.rootPath,
+      recentEntries: []
+    })
+
+    expect(model.recentEntries).toEqual([])
+  })
+
   test('localizes the default Draft title without using the stable storage id as UI text', () => {
     const workspace = createWorkspaceState({
       rootPath: '/drafts/20260706-154530',

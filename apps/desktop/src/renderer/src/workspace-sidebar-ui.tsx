@@ -8,7 +8,8 @@ import {
   IconHistory,
   IconListTree,
   IconPlus,
-  IconSearch
+  IconSearch,
+  IconX
 } from '@tabler/icons-react'
 
 import type {
@@ -24,6 +25,7 @@ export function WorkspaceSidebar({
   onRequestOpenFolder,
   onCreateDraft,
   onOpenRecentEntry,
+  onDeleteRecentEntry,
   onOpenSourceFile,
   onSwitchMainFile
 }: {
@@ -32,6 +34,7 @@ export function WorkspaceSidebar({
   onRequestOpenFolder: () => void
   onCreateDraft: () => void
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
+  onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
 }): JSX.Element {
@@ -92,31 +95,48 @@ export function WorkspaceSidebar({
             <section className="workspaceSidebarRecent" aria-label="Recent workspaces">
               <div className="workspaceRecentList">
                 {model.recentEntries.map((entry) => (
-                  <button
-                    className="workspaceRecentButton"
-                    data-recent-kind={entry.kind}
-                    data-active={entry.isActive ? 'true' : 'false'}
+                  <div
+                    className="workspaceRecentItem"
                     key={entry.id}
-                    type="button"
-                    title={entry.mainFilePath}
-                    onClick={() => {
-                      onOpenRecentEntry(entry)
-                      setWorkspaceSidebarView(entry.kind === 'workspace' ? 'files' : 'workspaces')
-                    }}
+                    data-active={entry.isActive ? 'true' : 'false'}
                   >
-                    <span className="workspaceRecentText">
-                      <span className="workspaceRecentHeading">
-                        <span className="workspaceRecentTitle">{entry.title}</span>
-                        <span className="workspaceRecentKind">
-                          {createRecentKindLabel(entry.kind)}
+                    <button
+                      className="workspaceRecentButton"
+                      data-recent-kind={entry.kind}
+                      data-active={entry.isActive ? 'true' : 'false'}
+                      type="button"
+                      title={entry.mainFilePath}
+                      onClick={() => {
+                        onOpenRecentEntry(entry)
+                        setWorkspaceSidebarView(
+                          entry.kind === 'workspace' ? 'files' : 'workspaces'
+                        )
+                      }}
+                    >
+                      <span className="workspaceRecentText">
+                        <span className="workspaceRecentHeading">
+                          <span className="workspaceRecentTitle">{entry.title}</span>
+                          <span className="workspaceRecentKind">
+                            {createRecentKindLabel(entry.kind)}
+                          </span>
                         </span>
+                        <span className="workspaceRecentPath">{entry.pathSummary}</span>
+                        {entry.contentSummary ? (
+                          <span className="workspaceRecentSummary">{entry.contentSummary}</span>
+                        ) : null}
                       </span>
-                      <span className="workspaceRecentPath">{entry.pathSummary}</span>
-                      {entry.contentSummary ? (
-                        <span className="workspaceRecentSummary">{entry.contentSummary}</span>
-                      ) : null}
-                    </span>
-                  </button>
+                    </button>
+                    <button
+                      className="workspaceRecentDeleteButton"
+                      data-workspace-action="delete-recent"
+                      type="button"
+                      title={`Remove ${entry.title}`}
+                      aria-label={`Remove ${entry.title}`}
+                      onClick={() => onDeleteRecentEntry(entry)}
+                    >
+                      <IconX size={14} stroke={2} aria-hidden="true" />
+                    </button>
+                  </div>
                 ))}
                 <button
                   className="workspaceRecentButton workspaceRecentCreateButton"

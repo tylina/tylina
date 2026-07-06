@@ -130,10 +130,14 @@ import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'
+import type { WorkspaceSidebarRecentEntry } from './workspace-ui-model'
 import {
   applyPersistedWorkspaceOpenResultToState,
+  createPersistedRecentEntryId,
   createEditorStateFromPersistedWorkspaceSession,
-  createPersistedWorkspaceSessionFromEditorState
+  createPersistedWorkspaceSessionFromEditorState,
+  filterPersistedRecentEntriesByRemovedIds,
+  removePersistedRecentEntry
 } from './workspace-persistence-model'
 import type {
   PersistedRecentEntry,
@@ -300,6 +304,7 @@ export function App(): JSX.Element {
   >([])
   const workspaceRecentEntriesRef = useRef(workspaceRecentEntries)
   workspaceRecentEntriesRef.current = workspaceRecentEntries
+  const removedRecentEntryIdsRef = useRef<Set<string>>(new Set())
   const [hasLoadedWorkspaceSession, setHasLoadedWorkspaceSession] = useState(
     () => !workspacePersistence
   )
@@ -560,14 +565,21 @@ export function App(): JSX.Element {
     }
 
     const saveTimeoutId = window.setTimeout(() => {
-      void workspacePersistence
-        .saveSession(
-          createPersistedWorkspaceSessionFromEditorState({
-            state: editorStateRef.current,
-            sidebarCollapsed: isWorkspaceSidebarCollapsed,
-            recentEntries: workspaceRecentEntriesRef.current
-          })
+      const session = createPersistedWorkspaceSessionFromEditorState({
+        state: editorStateRef.current,
+        sidebarCollapsed: isWorkspaceSidebarCollapsed,
+        recentEntries: workspaceRecentEntriesRef.current
+      })
+      const filteredSession = {
+        ...session,
+        recentEntries: filterPersistedRecentEntriesByRemovedIds(
+          session.recentEntries,
+          removedRecentEntryIdsRef.current
         )
+      }
+
+      void workspacePersistence
+        .saveSession(filteredSession)
         .catch((error) => console.error('Workspace session save failed', error))
     }, 250)
 
@@ -885,6 +897,7 @@ export function App(): JSX.Element {
         onRequestOpenFolder={handleRequestOpenFolder}
         onCreateDraft={handleCreateDraftWorkspace}
         onOpenRecentEntry={handleOpenRecentEntry}
+        onDeleteRecentEntry={handleDeleteRecentEntry}
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
@@ -1503,7 +1516,34 @@ export function App(): JSX.Element {
       .catch((error) => console.error('Open recent workspace failed', error))
   }
 
+  function handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void {
+    const removedEntryId = createPersistedRecentEntryId(entry)
+    removedRecentEntryIdsRef.current.add(removedEntryId)
+    const nextRecentEntries = removePersistedRecentEntry(
+      workspaceRecentEntriesRef.current,
+      entry
+    )
+    workspaceRecentEntriesRef.current = nextRecentEntries
+    setWorkspaceRecentEntries(nextRecentEntries)
+
+    if (workspacePersistence) {
+      void workspacePersistence
+        .deleteRecentEntry(entry)
+        .catch((error) => console.error('Delete recent workspace failed', error))
+    }
+
+    if (entry.kind === 'untitled' && entry.isActive) {
+      applyPersistedWorkspaceOpenResult(
+        createDraftWorkspaceOpenResult({
+          source: initialSource,
+          now: Date.now()
+        })
+      )
+    }
+  }
+
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
+    removedRecentEntryIdsRef.current.delete(createPersistedRecentEntryId(result.recentEntry))
     const applied = applyPersistedWorkspaceOpenResultToState({
       result,
       currentState: editorStateRef.current,

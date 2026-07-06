@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 
 import {
@@ -119,7 +119,10 @@ export function createWorkspacePersistenceService({
 
       if (normalizedEntry.kind === 'untitled') {
         const workspace = await readPersistedDraftWorkspace(
-          createDraftDirectoryPath(draftsDirPath, createDraftIdFromRootPath(normalizedEntry.rootPath))
+          createDraftDirectoryPath(
+            draftsDirPath,
+            createDraftIdFromRootPath(normalizedEntry.rootPath)
+          )
         )
         return workspace ? createOpenResultFromRecentEntry(workspace, normalizedEntry, now()) : null
       }
@@ -144,6 +147,23 @@ export function createWorkspacePersistenceService({
       }
 
       return null
+    },
+    async deleteRecentEntry(entry) {
+      const normalizedEntry = normalizeRecentEntry(entry)
+      if (!normalizedEntry || normalizedEntry.kind !== 'untitled') {
+        return
+      }
+
+      await rm(
+        createDraftDirectoryPath(
+          draftsDirPath,
+          createDraftIdFromRootPath(normalizedEntry.rootPath)
+        ),
+        {
+          recursive: true,
+          force: true
+        }
+      )
     }
   }
 }
@@ -162,6 +182,9 @@ export function registerWorkspacePersistenceIpc(
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openRecentEntry, (_event, entry: unknown) =>
     service.openRecentEntry(entry as PersistedRecentEntry)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, (_event, entry: unknown) =>
+    service.deleteRecentEntry(entry as PersistedRecentEntry)
   )
 }
 

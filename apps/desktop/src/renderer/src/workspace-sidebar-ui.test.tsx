@@ -24,6 +24,7 @@ describe('WorkspaceSidebar', () => {
   test('keeps single-file and untitled recent entries in Workspaces while folders open Files', () => {
     const onOpenRecentEntry = vi.fn()
     const onCreateDraft = vi.fn()
+    const onDeleteRecentEntry = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -44,6 +45,7 @@ describe('WorkspaceSidebar', () => {
           onRequestOpenFolder={vi.fn()}
           onCreateDraft={onCreateDraft}
           onOpenRecentEntry={onOpenRecentEntry}
+          onDeleteRecentEntry={onDeleteRecentEntry}
           onOpenSourceFile={vi.fn()}
           onSwitchMainFile={vi.fn()}
         />
@@ -76,6 +78,41 @@ describe('WorkspaceSidebar', () => {
       expect.objectContaining({ kind: 'workspace', label: 'paper' })
     )
     expect(screenText(container)).toContain('Files')
+  })
+
+  test('removes a recent row through a separate icon without opening it', () => {
+    const onOpenRecentEntry = vi.fn()
+    const onDeleteRecentEntry = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({ kind: 'untitled', label: 'Untitled', updatedAt: 20 })
+          ])}
+          onRequestOpenFile={vi.fn()}
+          onRequestOpenFolder={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={onOpenRecentEntry}
+          onDeleteRecentEntry={onDeleteRecentEntry}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    click(container, '[data-workspace-action="delete-recent"]')
+    expect(onDeleteRecentEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'untitled', label: 'Untitled' })
+    )
+    expect(onOpenRecentEntry).not.toHaveBeenCalled()
   })
 })
 
