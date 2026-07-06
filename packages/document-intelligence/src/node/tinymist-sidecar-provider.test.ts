@@ -710,6 +710,58 @@ After.
     }
   }, 60_000)
 
+  test('returns true incremental SVG frames across a long-lived sidecar client session', async () => {
+    const source =
+      '#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page unchanged.\n#pagebreak()\nSecond page before.\n'
+    const editedSource =
+      '#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page unchanged.\n#pagebreak()\nSecond page after.\n'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const updatedWorkspace = {
+      ...createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: {
+          [mainFilePath]: editedSource
+        }
+      }),
+      sourceRevision: 1
+    }
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const firstFrame = await client.compileToIncrementalSvgFrame({
+        workspace,
+        full: true
+      })
+      expect(firstFrame.sourceRevision).toBe(0)
+      expect(firstFrame.frameKind).toBe('new')
+      expect(Buffer.from(firstFrame.frameBase64, 'base64').toString('utf8')).toMatch(/^new,/u)
+
+      const secondFrame = await client.compileToIncrementalSvgFrame({
+        workspace: updatedWorkspace,
+        full: false
+      })
+      expect(secondFrame.sourceRevision).toBe(1)
+      expect(secondFrame.frameKind).toBe('diff-v1')
+      expect(Buffer.from(secondFrame.frameBase64, 'base64').toString('utf8')).toMatch(
+        /^diff-v1,/u
+      )
+      expect(secondFrame.byteLength).toBeGreaterThan(0)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('passes text and CSV data resources through the real sidecar client and updates them', async () => {
     const textPath = '/workspace/data.txt'
     const csvPath = '/workspace/items.csv'

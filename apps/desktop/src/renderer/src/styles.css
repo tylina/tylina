@@ -386,6 +386,7 @@ textarea {
 }
 
 .documentSurface[data-preview-kind='typst'] {
+  position: relative;
   padding: 0;
   background: #ffffff;
 }
@@ -498,11 +499,12 @@ textarea {
 
 .typstPage {
   position: relative;
+  z-index: 1;
   width: 100%;
   max-width: none;
   margin: 0;
   line-height: 0;
-  background: #ffffff;
+  background: transparent;
 }
 
 .typstPage:not(:last-child)::after {
@@ -513,15 +515,74 @@ textarea {
   content: '';
 }
 
-.typstPageSvg {
+.typstIncrementalSvgRoot {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
   pointer-events: none;
 }
 
-.typstPageSvg svg {
+.typstIncrementalSvgRoot svg {
   display: block;
   width: 100%;
   height: auto;
   pointer-events: none;
+}
+
+.typstIncrementalSvgRoot foreignObject {
+  visibility: hidden;
+  color: transparent;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.typstIncrementalSvgRoot foreignObject * {
+  visibility: hidden;
+  color: transparent;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.typstIncrementalSvgRoot .typst-html-semantics {
+  position: absolute;
+  z-index: 2;
+  color: transparent;
+  background: transparent;
+  font-family: monospace;
+  white-space: pre;
+  pointer-events: none;
+  user-select: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.typstIncrementalSvgRoot .typst-html-semantics span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-block;
+  color: transparent;
+  background: transparent;
+  transform-origin: left top;
+  -webkit-text-fill-color: transparent;
+}
+
+.typstIncrementalSvgRoot .typst-content-hint {
+  position: absolute;
+  display: inline-block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.typstIncrementalSvgRoot .typst-content-fallback {
+  color: transparent;
+  background: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .sourceCaret {

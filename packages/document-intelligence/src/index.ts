@@ -85,6 +85,13 @@ export interface RenderSnapshot {
   pages: RenderedPageMetadata[]
 }
 
+export interface IncrementalSvgFrame {
+  sourceRevision: number
+  frameKind: 'new' | 'diff-v1'
+  byteLength: number
+  frameBase64: string
+}
+
 export interface SourcePatch {
   path: string
   before: string

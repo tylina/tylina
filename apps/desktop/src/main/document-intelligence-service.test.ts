@@ -37,13 +37,11 @@ describe('desktop document intelligence service', () => {
     })
     const service = {
       compileToSvgPages: vi.fn(),
-      compileToSvgPagePatch: vi.fn(async () => ({
-        baseSourceRevision: workspace.sourceRevision,
+      compileToIncrementalSvgFrame: vi.fn(async () => ({
         sourceRevision: workspace.sourceRevision,
-        full: false,
-        pageOrder: [0],
-        changedPages: [],
-        removedPageIndexes: []
+        frameKind: 'new' as const,
+        byteLength: 8,
+        frameBase64: Buffer.from('new,test').toString('base64')
       })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
@@ -77,17 +75,19 @@ describe('desktop document intelligence service', () => {
     expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
 
     await expect(
-      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPagePatch)?.({}, {
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame)?.({}, {
         workspace,
-        baseSourceRevision: workspace.sourceRevision
+        full: true
       })
-    ).resolves.toMatchObject({
-      full: false,
-      pageOrder: [0]
+    ).resolves.toEqual({
+      sourceRevision: workspace.sourceRevision,
+      frameKind: 'new',
+      byteLength: 8,
+      frameBase64: Buffer.from('new,test').toString('base64')
     })
-    expect(service.compileToSvgPagePatch).toHaveBeenCalledWith({
+    expect(service.compileToIncrementalSvgFrame).toHaveBeenCalledWith({
       workspace,
-      baseSourceRevision: workspace.sourceRevision
+      full: true
     })
 
     await expect(
@@ -224,14 +224,14 @@ describe('desktop document intelligence service', () => {
       expect(pages[0].pageSize.height).toBeGreaterThan(0)
       expect(pages[0].svg).toContain('<svg')
 
-      const patch = await service.compileToSvgPagePatch({
+      const frame = await service.compileToIncrementalSvgFrame({
         workspace,
-        baseSourceRevision: workspace.sourceRevision
+        full: true
       })
-      expect(patch.full).toBe(false)
-      expect(patch.sourceRevision).toBe(workspace.sourceRevision)
-      expect(patch.changedPages).toHaveLength(0)
-      expect(patch.pageOrder.length).toBe(pages.length)
+      expect(frame.sourceRevision).toBe(workspace.sourceRevision)
+      expect(frame.frameKind).toBe('new')
+      expect(frame.byteLength).toBeGreaterThan(0)
+      expect(Buffer.from(frame.frameBase64, 'base64').toString('utf8')).toMatch(/^new,/u)
     } finally {
       service.dispose?.()
     }

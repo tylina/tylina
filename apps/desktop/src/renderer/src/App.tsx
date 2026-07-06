@@ -14,7 +14,7 @@ import {
   type SourceRange
 } from '@tylina/document-intelligence'
 
-import type { RenderedSvgPagePatch } from '../../shared/document-intelligence'
+import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
@@ -37,7 +37,7 @@ import {
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
-  applyRenderedSvgPagePatch,
+  applyIncrementalSvgRenderResult,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   applySelectionLadderExpansion,
@@ -86,9 +86,15 @@ import {
   type DocumentDeletionDirection,
   type DocumentMoveGranularity,
   type EditorState,
+  type IncrementalSvgRenderStateResult,
   type Mode,
   type SourceSelection
 } from './editor-state'
+import {
+  createIncrementalSvgDomRenderer,
+  type IncrementalSvgDomRenderResult,
+  type IncrementalSvgDomRenderer
+} from './incremental-svg-dom-renderer'
 import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
 import {
   createCodeTriggerSourceLensDraft,
@@ -156,6 +162,11 @@ interface DocumentDragAnchor extends PreviewPagePointerPoint {
   sourceRevision: number
 }
 
+interface IncrementalSvgRenderJob {
+  request: EditorCompileQueueRequest
+  frame: IncrementalSvgFrame
+}
+
 const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
 
 function createInitialWorkspaceSidebarCollapsedState(): boolean {
@@ -200,6 +211,8 @@ export function App(): JSX.Element {
   editorStateRef.current = editorState
   const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
+  const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
+    useState<IncrementalSvgRenderJob | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
@@ -533,20 +546,18 @@ export function App(): JSX.Element {
 
     const compileQueue = createLatestOnlyAsyncQueue<
       EditorCompileQueueRequest,
-      RenderedSvgPagePatch
+      IncrementalSvgFrame
     >({
-      getKey: (request) => request.requestKey,
+      getKey: (request) => request.queueKey,
       run: (request) =>
-        documentIntelligence.compileToSvgPagePatch({
+        documentIntelligence.compileToIncrementalSvgFrame({
           workspace: request.workspace,
-          baseSourceRevision: request.baseSourceRevision
+          full: request.baseSourceRevision === null
         }),
-      onResolve: (request, patch) => {
-        setEditorState((currentState) =>
-          canApplyEditorCompileResult(currentState, request)
-            ? applyRenderedSvgPagePatch(currentState, patch)
-            : currentState
-        )
+      onResolve: (request, frame) => {
+        if (canApplyEditorCompileResult(editorStateRef.current, request)) {
+          setIncrementalSvgRenderJob({ request, frame })
+        }
       },
       onReject: (request, error) => {
         setEditorState((currentState) =>
@@ -685,6 +696,46 @@ export function App(): JSX.Element {
     editorState.selectedSourceRange?.end.offset
   ])
 
+  const handleIncrementalSvgRenderResult = (
+    request: EditorCompileQueueRequest,
+    result: IncrementalSvgRenderStateResult
+  ): void => {
+    setIncrementalSvgRenderJob((currentJob) =>
+      currentJob?.request.queueKey === request.queueKey ? null : currentJob
+    )
+    setEditorState((currentState) =>
+      canApplyEditorCompileResult(currentState, request)
+        ? applyIncrementalSvgRenderResult(currentState, result)
+        : currentState
+    )
+  }
+
+  const handleIncrementalSvgRenderError = (
+    request: EditorCompileQueueRequest,
+    error: unknown
+  ): void => {
+    setIncrementalSvgRenderJob((currentJob) =>
+      currentJob?.request.queueKey === request.queueKey ? null : currentJob
+    )
+    setEditorState((currentState) =>
+      canApplyEditorCompileResult(currentState, request)
+        ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
+        : currentState
+    )
+  }
+
+  const handleIncrementalSvgRendererReset = (): void => {
+    if (!documentIntelligence || editorStateRef.current.preview.kind !== 'typst') {
+      return
+    }
+
+    compileQueueRef.current?.enqueue(
+      createEditorCompileQueueRequest(editorStateRef.current, {
+        forceFullRender: true
+      })
+    )
+  }
+
   return (
     <main
       className={`app mode-${editorState.mode}`}
@@ -792,6 +843,10 @@ export function App(): JSX.Element {
                 previewKind={editorState.preview.kind}
                 compileStatus={editorState.compileStatus}
                 compileError={editorState.compileError}
+                incrementalSvgRenderJob={incrementalSvgRenderJob}
+                onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult}
+                onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
+                onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
                 onPagePoint={
                   documentIntelligence && editorState.preview.kind === 'typst'
                     ? handlePreviewPagePoint
@@ -847,6 +902,10 @@ export function App(): JSX.Element {
             previewKind={editorState.preview.kind}
             compileStatus={editorState.compileStatus}
             compileError={editorState.compileError}
+            incrementalSvgRenderJob={incrementalSvgRenderJob}
+            onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult}
+            onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
+            onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
             onPagePoint={
               documentIntelligence && editorState.preview.kind === 'typst'
                 ? handlePreviewPagePoint
@@ -1986,6 +2045,19 @@ function createDocumentInputBridgePlacement({
   return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
 }
 
+function createIncrementalSvgRenderStateResult(
+  result: IncrementalSvgDomRenderResult
+): IncrementalSvgRenderStateResult {
+  return {
+    sourceRevision: result.sourceRevision,
+    pages: result.pages.map((page) => ({
+      pageIndex: page.pageIndex,
+      pageSize: { ...page.pageSize },
+      pageOffset: { ...page.pageOffset }
+    }))
+  }
+}
+
 interface DocumentInputBridgePlacement {
   pageIndex: number
   style: ReactCSSProperties
@@ -2004,6 +2076,10 @@ function PreviewPane({
   previewKind,
   compileStatus,
   compileError,
+  incrementalSvgRenderJob,
+  onIncrementalSvgRenderResult,
+  onIncrementalSvgRenderError,
+  onIncrementalSvgRendererReset,
   onPagePoint,
   onPageDragStart,
   onPageDragMove,
@@ -2035,6 +2111,16 @@ function PreviewPane({
   previewKind: EditorState['preview']['kind']
   compileStatus: EditorState['compileStatus']
   compileError: string | null
+  incrementalSvgRenderJob?: IncrementalSvgRenderJob | null
+  onIncrementalSvgRenderResult?: (
+    request: EditorCompileQueueRequest,
+    result: IncrementalSvgRenderStateResult
+  ) => void
+  onIncrementalSvgRenderError?: (
+    request: EditorCompileQueueRequest,
+    error: unknown
+  ) => void
+  onIncrementalSvgRendererReset?: () => void
   onPagePoint?: (hit: PreviewPagePoint) => void
   onPageDragStart?: (hit: PreviewPagePointerPoint) => void
   onPageDragMove?: (hit: PreviewPagePointerPoint) => void
@@ -2055,6 +2141,10 @@ function PreviewPane({
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
+  const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
+  const incrementalSvgRendererRef = useRef<IncrementalSvgDomRenderer | null>(null)
+  const incrementalSvgRenderJobKeyRef = useRef<string | null>(null)
+  const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
@@ -2071,6 +2161,110 @@ function PreviewPane({
     : inputBridgePlacement
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
+
+  useEffect(() => {
+    return () => {
+      incrementalSvgRendererRef.current?.dispose()
+      incrementalSvgRendererRef.current = null
+      incrementalSvgRenderJobKeyRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (
+      !incrementalSvgRenderJob ||
+      !onIncrementalSvgRenderResult ||
+      !onIncrementalSvgRenderError
+    ) {
+      return
+    }
+
+    const rootElement = incrementalSvgRootRef.current
+    if (!rootElement) {
+      return
+    }
+
+    if (
+      !incrementalSvgRendererRef.current &&
+      incrementalSvgRenderJob.frame.frameKind !== 'new'
+    ) {
+      onIncrementalSvgRendererReset?.()
+      return
+    }
+
+    const jobKey = `${incrementalSvgRenderJob.request.queueKey}:${incrementalSvgRenderJob.frame.sourceRevision}:${incrementalSvgRenderJob.frame.frameKind}`
+    if (incrementalSvgRenderJobKeyRef.current === jobKey) {
+      return
+    }
+
+    let cancelled = false
+    const applyFrame = async (): Promise<void> => {
+      const renderer =
+        incrementalSvgRendererRef.current ??
+        (await createIncrementalSvgDomRenderer({ rootElement }))
+      incrementalSvgRendererRef.current = renderer
+      const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame)
+      if (cancelled) {
+        return
+      }
+
+      incrementalSvgRenderJobKeyRef.current = jobKey
+      incrementalSvgRehydrateRequestKeyRef.current = null
+      onIncrementalSvgRenderResult(
+        incrementalSvgRenderJob.request,
+        createIncrementalSvgRenderStateResult(renderResult)
+      )
+    }
+
+    void applyFrame().catch((error) => {
+      if (!cancelled) {
+        onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    incrementalSvgRenderJob,
+    onIncrementalSvgRenderResult,
+    onIncrementalSvgRenderError,
+    onIncrementalSvgRendererReset
+  ])
+
+  useEffect(() => {
+    if (
+      previewKind !== 'typst' ||
+      incrementalSvgRenderJob ||
+      !onIncrementalSvgRendererReset ||
+      svgPages.length === 0
+    ) {
+      return
+    }
+
+    const rootElement = incrementalSvgRootRef.current
+    if (!rootElement || rootElement.querySelector('svg')) {
+      return
+    }
+
+    const rehydrateKey = svgPages
+      .map(
+        (page) =>
+          `${page.pageIndex}:${page.pageSize.width}:${page.pageSize.height}`
+      )
+      .join('|')
+    if (incrementalSvgRehydrateRequestKeyRef.current === rehydrateKey) {
+      return
+    }
+
+    incrementalSvgRehydrateRequestKeyRef.current = rehydrateKey
+    onIncrementalSvgRendererReset()
+  }, [
+    previewKind,
+    incrementalSvgRenderJob,
+    onIncrementalSvgRendererReset,
+    svgPages
+  ])
 
   useEffect(() => {
     if (!hasDocumentInputBridge) {
@@ -2156,6 +2350,13 @@ function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
+      {previewKind === 'typst' || previewKind === 'loading' || incrementalSvgRenderJob ? (
+        <div
+          className="typstIncrementalSvgRoot"
+          data-testid="typst-incremental-svg-root"
+          ref={incrementalSvgRootRef}
+        />
+      ) : null}
       {previewKind === 'typst' ? (
         svgPages.map((page) => {
             const overlaySelectionBoxes =
@@ -2179,6 +2380,9 @@ function PreviewPane({
                 className="typstPage"
                 data-page-index={page.pageIndex}
                 key={page.pageIndex}
+                style={{
+                  aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`
+                }}
                 onPointerDown={(event) => {
                   if (event.button !== 0 || (!onPagePoint && !onPageDragStart)) {
                     return
@@ -2324,7 +2528,6 @@ function PreviewPane({
                     }}
                   />
                 ) : null}
-                <div className="typstPageSvg" dangerouslySetInnerHTML={{ __html: page.svg }} />
                 {pageSelectionBoxes.map((box, index) => {
                   const overlayBox = createPageOverlaySelectionBox({
                     box,

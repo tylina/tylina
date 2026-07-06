@@ -20,14 +20,28 @@ const splitLayoutPath = join(dirname(fileURLToPath(import.meta.url)), 'split-lay
 const splitSurfaceUiPath = join(dirname(fileURLToPath(import.meta.url)), 'split-surface-ui.tsx')
 const desktopPackagePath = join(dirname(fileURLToPath(import.meta.url)), '../../../package.json')
 const mainIndexPath = join(dirname(fileURLToPath(import.meta.url)), '../../main/index.ts')
+const mainDocumentIntelligenceServicePath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../main/document-intelligence-service.ts'
+)
+const preloadIndexPath = join(dirname(fileURLToPath(import.meta.url)), '../../preload/index.ts')
 const rendererIndexPath = join(dirname(fileURLToPath(import.meta.url)), '../index.html')
+const sharedDocumentIntelligencePath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../shared/document-intelligence.ts'
+)
 
 describe('Typst preview layout CSS', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
     const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
 
-    expect(styles).toContain(".documentSurface[data-preview-kind='typst'] {\n  padding: 0;")
-    expect(styles).toContain('.typstPage {\n  position: relative;\n  width: 100%;')
+    expect(styles).toMatch(
+      /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*padding: 0;/
+    )
+    expect(styles).toMatch(/\.typstPage \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
+    expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
+    expect(appSource).toContain('aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`')
     expect(styles).toContain(".typstPage:not(:last-child)::after")
     expect(styles).toContain('background: #fafafa;')
     expect(styles).not.toContain('max-width: calc(100vw - 32px);')
@@ -55,6 +69,26 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).not.toContain('style={{ width: page.pageSize.width }}')
+  })
+
+  test('keeps typst.ts semantic HTML layer out of the visible document rendering path', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot foreignObject \{[\s\S]*visibility: hidden;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot foreignObject \* \{[\s\S]*visibility: hidden;[\s\S]*color: transparent;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-html-semantics \{[\s\S]*color: transparent;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-html-semantics span \{[\s\S]*color: transparent;[\s\S]*position: absolute;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-content-fallback \{[\s\S]*color: transparent;[\s\S]*background: transparent;/
+    )
   })
 
   test('makes the provider-backed caret blink without a hard-coded height', () => {
@@ -705,9 +739,32 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createLatestOnlyAsyncQueue')
     expect(appSource).toContain('compileQueueRef')
     expect(appSource).toContain('compileQueueRef.current?.enqueue')
-    expect(appSource).toContain('compileToSvgPagePatch')
-    expect(appSource).toContain('getKey: (request) => request.requestKey')
-    expect(appSource).not.toContain('void documentIntelligence\n        .compileToSvgPagePatch')
+    expect(appSource).toContain('compileToIncrementalSvgFrame')
+    expect(appSource).not.toContain('compileToSvgPagePatch')
+    expect(appSource).toContain('getKey: (request) => request.queueKey')
+    expect(appSource).not.toContain('void documentIntelligence\n        .compileToIncrementalSvgFrame')
+  })
+
+  test('does not expose the old SVG page patch fallback through the desktop app boundary', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const preloadSource = readFileSync(preloadIndexPath, 'utf8')
+    const serviceSource = readFileSync(mainDocumentIntelligenceServicePath, 'utf8')
+    const sharedSource = readFileSync(sharedDocumentIntelligencePath, 'utf8')
+    const desktopBoundarySource = `${appSource}\n${preloadSource}\n${serviceSource}\n${sharedSource}`
+
+    expect(desktopBoundarySource).toContain('compileToIncrementalSvgFrame')
+    expect(desktopBoundarySource).not.toContain('compileToSvgPagePatch')
+    expect(desktopBoundarySource).not.toContain('RenderedSvgPagePatch')
+  })
+
+  test('rehydrates the incremental SVG DOM with a full frame after PreviewPane remounts', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('handleIncrementalSvgRendererReset')
+    expect(appSource).toContain('forceFullRender: true')
+    expect(appSource).toContain("incrementalSvgRenderJob.frame.frameKind !== 'new'")
+    expect(appSource).toContain('rootElement.querySelector')
+    expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
   test('restores the source lens anchor selection when cancelling without a preview draft', () => {

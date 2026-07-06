@@ -1,3 +1,5 @@
+export type { IncrementalSvgFrame } from '../index'
+
 export {
   createTinymistSidecarClient,
   createTinymistSidecarProvider,

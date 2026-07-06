@@ -1,6 +1,7 @@
 import type {
   DocumentTarget,
   DocumentTargetContext,
+  IncrementalSvgFrame,
   RenderedHit,
   SourceRange,
   WorkspaceState
@@ -11,7 +12,8 @@ import type { WorkspacePersistenceApi } from './workspace-persistence'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
-  compileToSvgPagePatch: 'tylina:document-intelligence:compile-to-svg-page-patch',
+  compileToIncrementalSvgFrame:
+    'tylina:document-intelligence:compile-to-incremental-svg-frame',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -42,15 +44,6 @@ export interface RenderedSvgPage {
   svg: string
 }
 
-export interface RenderedSvgPagePatch {
-  baseSourceRevision: number | null
-  sourceRevision: number
-  full: boolean
-  pageOrder: number[]
-  changedPages: RenderedSvgPage[]
-  removedPageIndexes: number[]
-}
-
 export interface RenderedSelectionBox {
   pageIndex: number
   x: number
@@ -63,10 +56,12 @@ export interface CompileToSvgPagesRequest {
   workspace: WorkspaceState
 }
 
-export interface CompileToSvgPagePatchRequest {
+export interface CompileToIncrementalSvgFrameRequest {
   workspace: WorkspaceState
-  baseSourceRevision: number | null
+  full: boolean
 }
+
+export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
   workspace: WorkspaceState
@@ -110,7 +105,9 @@ export interface TylinaApi {
   platform: string
   documentIntelligence: {
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
-    compileToSvgPagePatch(request: CompileToSvgPagePatchRequest): Promise<RenderedSvgPagePatch>
+    compileToIncrementalSvgFrame(
+      request: CompileToIncrementalSvgFrameRequest
+    ): Promise<IncrementalSvgFrame>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

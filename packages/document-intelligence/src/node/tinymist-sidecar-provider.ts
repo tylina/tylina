@@ -5,6 +5,7 @@ import type {
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
+  IncrementalSvgFrame,
   PagePoint,
   PageSize,
   RenderedHit,
@@ -44,15 +45,6 @@ export interface RenderedSvgPage {
   svg: string
 }
 
-export interface RenderedSvgPagePatch {
-  baseSourceRevision: number | null
-  sourceRevision: number
-  full: boolean
-  pageOrder: number[]
-  changedPages: RenderedSvgPage[]
-  removedPageIndexes: number[]
-}
-
 export interface TinymistSidecarProviderOptions {
   command: string
   args?: string[]
@@ -79,10 +71,10 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
 
 export interface TinymistSidecarClient {
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
-  compileToSvgPagePatch(request: {
+  compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
-    baseSourceRevision: number | null
-  }): Promise<RenderedSvgPagePatch>
+    full: boolean
+  }): Promise<IncrementalSvgFrame>
   resolveSourceRangeForHit(request: {
     workspace: WorkspaceState
     hit: RenderedHit
@@ -123,8 +115,8 @@ type SidecarQuery =
       kind: 'compileToSvgPages'
     }
   | {
-      kind: 'compileToSvgPagePatch'
-      baseSourceRevision: number | null
+      kind: 'compileToIncrementalSvgFrame'
+      full: boolean
     }
   | {
       kind: 'sourceOffsetToRenderedPositions'
@@ -204,8 +196,8 @@ interface RenderedSvgPagesResponse {
   pages: RenderedSvgPage[]
 }
 
-interface RenderedSvgPagePatchResponse {
-  patch: RenderedSvgPagePatch
+interface IncrementalSvgFrameResponse {
+  incrementalSvgFrame: IncrementalSvgFrame
 }
 
 interface SidecarServeResponse {
@@ -397,13 +389,13 @@ export function createTinymistSidecarClient(
       return expectRenderedSvgPagesResponse(response).pages
     },
 
-    async compileToSvgPagePatch({ workspace, baseSourceRevision }) {
+    async compileToIncrementalSvgFrame({ workspace, full }) {
       const response = await runQuery(workspace, {
-        kind: 'compileToSvgPagePatch',
-        baseSourceRevision
+        kind: 'compileToIncrementalSvgFrame',
+        full
       })
 
-      return expectRenderedSvgPagePatchResponse(response).patch
+      return expectIncrementalSvgFrameResponse(response).incrementalSvgFrame
     },
 
     async resolveSourceRangeForHit({ workspace, hit }) {
@@ -825,22 +817,23 @@ function expectRenderedSvgPagesResponse(response: unknown): RenderedSvgPagesResp
   return response as unknown as RenderedSvgPagesResponse
 }
 
-function expectRenderedSvgPagePatchResponse(response: unknown): RenderedSvgPagePatchResponse {
-  if (!isRecord(response) || !isRecord(response.patch)) {
-    throw new Error('Tinymist sidecar response did not include rendered SVG page patch')
+function expectIncrementalSvgFrameResponse(response: unknown): IncrementalSvgFrameResponse {
+  if (!isRecord(response) || !isRecord(response.incrementalSvgFrame)) {
+    throw new Error('Tinymist sidecar response did not include an incremental SVG frame')
   }
 
-  const { patch } = response
+  const { incrementalSvgFrame } = response
   if (
-    typeof patch.full !== 'boolean' ||
-    !Array.isArray(patch.pageOrder) ||
-    !Array.isArray(patch.changedPages) ||
-    !Array.isArray(patch.removedPageIndexes)
+    typeof incrementalSvgFrame.sourceRevision !== 'number' ||
+    (incrementalSvgFrame.frameKind !== 'new' &&
+      incrementalSvgFrame.frameKind !== 'diff-v1') ||
+    typeof incrementalSvgFrame.byteLength !== 'number' ||
+    typeof incrementalSvgFrame.frameBase64 !== 'string'
   ) {
-    throw new Error('Tinymist sidecar response included an invalid rendered SVG page patch')
+    throw new Error('Tinymist sidecar response included an invalid incremental SVG frame')
   }
 
-  return response as unknown as RenderedSvgPagePatchResponse
+  return response as unknown as IncrementalSvgFrameResponse
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

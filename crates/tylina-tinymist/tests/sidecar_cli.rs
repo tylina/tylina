@@ -1114,7 +1114,7 @@ fn sidecar_serve_reuses_session_across_memory_file_updates() {
 }
 
 #[test]
-fn sidecar_serve_returns_svg_page_patches_against_matching_source_revision() {
+fn sidecar_serve_returns_true_incremental_svg_frames() {
     let source = "#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page unchanged.\n#pagebreak()\nSecond page before.\n";
     let edited_source = "#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page unchanged.\n#pagebreak()\nSecond page after.\n";
     let first = serve_request_with_revision(
@@ -1122,74 +1122,53 @@ fn sidecar_serve_returns_svg_page_patches_against_matching_source_revision() {
         source,
         0,
         json!({
-            "kind": "compileToSvgPagePatch",
-            "baseSourceRevision": null
+            "kind": "compileToIncrementalSvgFrame",
+            "full": true
         }),
     );
     let second = serve_request_with_revision(
         2,
-        source,
-        0,
-        json!({
-            "kind": "compileToSvgPagePatch",
-            "baseSourceRevision": 0
-        }),
-    );
-    let third = serve_request_with_revision(
-        3,
         edited_source,
         1,
         json!({
-            "kind": "compileToSvgPagePatch",
-            "baseSourceRevision": 0
+            "kind": "compileToIncrementalSvgFrame",
+            "full": false
         }),
     );
-    let responses = run_sidecar_server(vec![first, second, third]);
+    let responses = run_sidecar_server(vec![first, second]);
 
-    let first_patch = &responses[0]["result"]["patch"];
-    assert_eq!(first_patch["full"], true);
-    assert_eq!(first_patch["baseSourceRevision"], Value::Null);
-    let first_page_count = first_patch["pageOrder"]
-        .as_array()
-        .expect("first patch should include page order")
-        .len();
-    assert_eq!(
-        first_patch["changedPages"]
-            .as_array()
-            .expect("first patch should include changed pages")
-            .len(),
-        first_page_count,
-        "initial patch must be self-contained",
-    );
-
-    let second_patch = &responses[1]["result"]["patch"];
-    assert_eq!(second_patch["full"], false);
-    assert_eq!(second_patch["baseSourceRevision"], 0);
-    assert_eq!(second_patch["sourceRevision"], 0);
-    assert_eq!(
-        second_patch["changedPages"]
-            .as_array()
-            .expect("second patch should include changed pages")
-            .len(),
-        0,
-        "unchanged source should not resend page SVG strings",
-    );
-
-    let third_patch = &responses[2]["result"]["patch"];
-    let third_changed_count = third_patch["changedPages"]
-        .as_array()
-        .expect("third patch should include changed pages")
-        .len();
-    let third_page_count = third_patch["pageOrder"]
-        .as_array()
-        .expect("third patch should include page order")
-        .len();
-    assert_eq!(third_patch["full"], false);
-    assert_eq!(third_patch["baseSourceRevision"], 0);
-    assert_eq!(third_patch["sourceRevision"], 1);
+    let first_frame = &responses[0]["result"]["incrementalSvgFrame"];
+    assert_eq!(first_frame["sourceRevision"], 0);
+    assert_eq!(first_frame["frameKind"], "new");
+    let first_bytes = STANDARD
+        .decode(
+            first_frame["frameBase64"]
+                .as_str()
+                .expect("first response should include base64 frame"),
+        )
+        .expect("first incremental frame should be valid base64");
     assert!(
-        third_changed_count > 0 && third_changed_count < third_page_count,
-        "single-page edit should send only changed page SVG, changed={third_changed_count}, total={third_page_count}",
+        first_bytes.starts_with(b"new,"),
+        "initial full-current frame should use the typst.ts/Tinymist new prefix",
+    );
+
+    let second_frame = &responses[1]["result"]["incrementalSvgFrame"];
+    assert_eq!(second_frame["sourceRevision"], 1);
+    assert_eq!(second_frame["frameKind"], "diff-v1");
+    assert!(
+        second_frame.get("changedPages").is_none(),
+        "true incremental frame response must not reuse the page-string patch shape",
+    );
+    let second_bytes = STANDARD
+        .decode(
+            second_frame["frameBase64"]
+                .as_str()
+                .expect("second response should include base64 frame"),
+        )
+        .expect("second incremental frame should be valid base64");
+    assert!(
+        second_bytes.starts_with(b"diff-v1,"),
+        "warm edit frame should use the typst.ts/Tinymist diff-v1 prefix",
     );
 }
 

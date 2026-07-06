@@ -389,6 +389,12 @@ impl TinymistSourceSession {
 }
 
 impl CompiledMappingSnapshot {
+    pub fn success_document(&self) -> Result<TypstDocument, SourceMappingError> {
+        self.artifact
+            .success_doc()
+            .ok_or_else(|| SourceMappingError::new("compiled artifact has no document"))
+    }
+
     pub fn render_svg_pages(&self) -> Result<Vec<RenderedSvgPage>, SourceMappingError> {
         let doc = self.paged_document()?;
         let options = SvgOptions {

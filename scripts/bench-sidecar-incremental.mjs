@@ -159,32 +159,28 @@ function createSidecar() {
   }
 }
 
-async function measureCompileToSvgPagePatch(source) {
+async function measureCompileToIncrementalSvgFrame(source) {
   const sidecar = createSidecar()
   const edited = `${source}\nTylina perf edit.\n`
   const runs = [
-    { source, label: 'initial', sourceRevision: 0 },
-    { source, label: 'unchanged', sourceRevision: 0 },
-    { source: edited, label: 'append text', sourceRevision: 1 },
-    { source, label: 'backspace/remove append', sourceRevision: 2 }
+    { source, label: 'initial', sourceRevision: 0, full: true },
+    { source, label: 'unchanged', sourceRevision: 0, full: false },
+    { source: edited, label: 'append text', sourceRevision: 1, full: false },
+    { source, label: 'backspace/remove append', sourceRevision: 2, full: false }
   ]
 
   try {
     const rows = []
-    let previousPages = null
-    let baseSourceRevision = null
     for (const run of runs) {
-      const { pages, row } = await compileToSvgPagePatch(
-        sidecar,
-        run.source,
-        run.label,
-        run.sourceRevision,
-        baseSourceRevision,
-        previousPages
+      rows.push(
+        await compileToIncrementalSvgFrame(
+          sidecar,
+          run.source,
+          run.label,
+          run.sourceRevision,
+          run.full
+        )
       )
-      rows.push(row)
-      previousPages = pages
-      baseSourceRevision = row.sourceRevision
     }
     return rows
   } finally {
@@ -192,62 +188,27 @@ async function measureCompileToSvgPagePatch(source) {
   }
 }
 
-async function compileToSvgPagePatch(
-  sidecar,
-  source,
-  label,
-  sourceRevision,
-  baseSourceRevision,
-  previousPages
-) {
+async function compileToIncrementalSvgFrame(sidecar, source, label, sourceRevision, full) {
   const { result, durationMs } = await sidecar.run(
     source,
-    { kind: 'compileToSvgPagePatch', baseSourceRevision },
+    { kind: 'compileToIncrementalSvgFrame', full },
     sourceRevision
   )
-  const patch = result.patch ?? {
-    full: true,
+  const frame = result.incrementalSvgFrame ?? {
     sourceRevision,
-    baseSourceRevision: null,
-    pageOrder: [],
-    changedPages: [],
-    removedPageIndexes: []
+    frameKind: 'missing',
+    byteLength: 0,
+    frameBase64: ''
   }
-  const pages = applySvgPagePatch(previousPages, patch)
-  const svgBytes = pages.reduce((sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'), 0)
-  const changedSvgBytes = patch.changedPages.reduce(
-    (sum, page) => sum + Buffer.byteLength(page.svg ?? '', 'utf8'),
-    0
-  )
+
   return {
-    pages,
-    row: {
-      label,
-      durationMs,
-      full: Boolean(patch.full),
-      sourceRevision: patch.sourceRevision,
-      baseSourceRevision: patch.baseSourceRevision,
-      pages: pages.length,
-      svgBytes,
-      changedPages: patch.changedPages.length,
-      unchangedPages: Math.max(0, pages.length - patch.changedPages.length),
-      removedPages: patch.removedPageIndexes.length,
-      changedSvgBytes
-    }
+    label,
+    durationMs,
+    sourceRevision: frame.sourceRevision,
+    frameKind: frame.frameKind,
+    frameBytes: frame.byteLength,
+    frameBase64Bytes: Buffer.byteLength(frame.frameBase64, 'utf8')
   }
-}
-
-function applySvgPagePatch(previousPages, patch) {
-  if (patch.full || !previousPages) {
-    const changedPageByIndex = new Map(patch.changedPages.map((page) => [page.pageIndex, page]))
-    return patch.pageOrder.map((pageIndex) => changedPageByIndex.get(pageIndex)).filter(Boolean)
-  }
-
-  const previousPageByIndex = new Map(previousPages.map((page) => [page.pageIndex, page]))
-  const changedPageByIndex = new Map(patch.changedPages.map((page) => [page.pageIndex, page]))
-  return patch.pageOrder
-    .map((pageIndex) => changedPageByIndex.get(pageIndex) ?? previousPageByIndex.get(pageIndex))
-    .filter(Boolean)
 }
 
 async function measurePositionQuery(source) {
@@ -293,10 +254,10 @@ for (const fixture of fixtures) {
   console.log(`sourceBytes=${Buffer.byteLength(source, 'utf8')}`)
 
   try {
-    const renderRows = await measureCompileToSvgPagePatch(source)
-    for (const row of renderRows) {
+    const frameRows = await measureCompileToIncrementalSvgFrame(source)
+    for (const row of frameRows) {
       console.log(
-        `compileToSvgPagePatch ${row.label}: ${formatMs(row.durationMs)}, full=${row.full}, baseSourceRevision=${row.baseSourceRevision}, sourceRevision=${row.sourceRevision}, pages=${row.pages}, svgBytes=${row.svgBytes}, changedPages=${row.changedPages}, unchangedPages=${row.unchangedPages}, removedPages=${row.removedPages}, changedSvgBytes=${row.changedSvgBytes}`
+        `compileToIncrementalSvgFrame ${row.label}: ${formatMs(row.durationMs)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, frameBytes=${row.frameBytes}, frameBase64Bytes=${row.frameBase64Bytes}`
       )
     }
 

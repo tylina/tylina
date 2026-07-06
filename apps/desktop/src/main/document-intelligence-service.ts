@@ -6,16 +6,16 @@ import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
-  type CompileToSvgPagePatchRequest,
+  type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
   type DocumentTargetForSourceOffsetRequest,
   type LabelAttachTargetForSourceOffsetRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
+  type IncrementalSvgFrame,
   type RenderedPositionsForSourceOffsetRequest,
   type RenderedPosition,
   type RenderedSvgPage,
-  type RenderedSvgPagePatch,
   type ResolveSourceRangeForHitRequest,
   type SelectionLadderForSourceRangeRequest
 } from '../shared/document-intelligence'
@@ -28,7 +28,9 @@ export interface SidecarProcessOptions {
 
 export interface DocumentIntelligenceService {
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
-  compileToSvgPagePatch(request: CompileToSvgPagePatchRequest): Promise<RenderedSvgPagePatch>
+  compileToIncrementalSvgFrame(
+    request: CompileToIncrementalSvgFrameRequest
+  ): Promise<IncrementalSvgFrame>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -67,10 +69,10 @@ export function createDocumentIntelligenceService(
       return client.compileToSvgPages({ workspace: request.workspace })
     },
 
-    async compileToSvgPagePatch(request) {
-      return client.compileToSvgPagePatch({
+    async compileToIncrementalSvgFrame(request) {
+      return client.compileToIncrementalSvgFrame({
         workspace: request.workspace,
-        baseSourceRevision: request.baseSourceRevision
+        full: request.full
       })
     },
 
@@ -137,8 +139,10 @@ export function registerDocumentIntelligenceIpc(
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
     service.compileToSvgPages(request as CompileToSvgPagesRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPagePatch, (_event, request) =>
-    service.compileToSvgPagePatch(request as CompileToSvgPagePatchRequest)
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,
+    (_event, request) =>
+      service.compileToIncrementalSvgFrame(request as CompileToIncrementalSvgFrameRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

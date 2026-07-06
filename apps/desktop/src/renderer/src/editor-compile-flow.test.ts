@@ -39,7 +39,29 @@ describe('editor compile flow', () => {
     )
     expect(request.sourceRevision).toBe(secondDraft.workspace.sourceRevision + 1)
     expect(request.requestKey).toContain('Alpha one two.')
+    expect(request.queueKey).toContain(request.requestKey)
     expect(request.baseSourceRevision).toBe(rendered.preview.snapshot.sourceRevision)
+    expect(request.queueKey).toContain(`base:${rendered.preview.snapshot.sourceRevision}`)
+  })
+
+  test('can request a full incremental SVG frame for the current rendered source', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState('Alpha.\n'), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 100, height: 80 },
+        svg: '<svg />'
+      }
+    ])
+
+    const normalRequest = createEditorCompileQueueRequest(rendered)
+    const fullRequest = createEditorCompileQueueRequest(rendered, { forceFullRender: true })
+
+    expect(normalRequest.requestKey).toBe(fullRequest.requestKey)
+    expect(canApplyEditorCompileResult(rendered, fullRequest)).toBe(true)
+    expect(normalRequest.baseSourceRevision).toBe(rendered.preview.snapshot.sourceRevision)
+    expect(fullRequest.baseSourceRevision).toBeNull()
+    expect(normalRequest.queueKey).not.toBe(fullRequest.queueKey)
+    expect(fullRequest.queueKey).toContain('base:full')
   })
 
   test('rejects stale compile results after a newer source edit is queued', () => {

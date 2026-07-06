@@ -8,22 +8,33 @@ import {
 
 export interface EditorCompileQueueRequest {
   requestKey: string
+  queueKey: string
   sourceRevision: number
   workspace: WorkspaceState
   baseSourceRevision: number | null
 }
 
+export interface EditorCompileQueueRequestOptions {
+  forceFullRender?: boolean
+}
+
 export function createEditorCompileQueueRequest(
-  state: EditorState
+  state: EditorState,
+  options: EditorCompileQueueRequestOptions = {}
 ): EditorCompileQueueRequest {
   const workspace = createEditorCompileWorkspace(state)
+  const requestKey = createEditorCompileRequestKey(state)
+  const baseSourceRevision =
+    options.forceFullRender || state.preview.kind !== 'typst'
+      ? null
+      : state.preview.snapshot.sourceRevision
 
   return {
-    requestKey: createEditorCompileRequestKey(state),
+    requestKey,
+    queueKey: `${requestKey}:base:${baseSourceRevision ?? 'full'}`,
     sourceRevision: workspace.sourceRevision,
     workspace,
-    baseSourceRevision:
-      state.preview.kind === 'typst' ? state.preview.snapshot.sourceRevision : null
+    baseSourceRevision
   }
 }
 

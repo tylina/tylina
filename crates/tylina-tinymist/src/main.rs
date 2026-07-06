@@ -5,6 +5,7 @@ use std::{
 };
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use reflexo_vec2svg::IncrSvgDocServer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
@@ -12,6 +13,9 @@ use tylina_tinymist::{
     PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceRange, TinymistSourceMapper,
     TinymistSourceSession,
 };
+
+const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
+const NEW_PREFIX: &[u8] = b"new,";
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,11 +62,8 @@ struct WorkspaceResourceInput {
 enum QueryInput {
     #[serde(rename = "compileToSvgPages")]
     CompileToSvgPages,
-    #[serde(rename = "compileToSvgPagePatch")]
-    CompileToSvgPagePatch {
-        #[serde(rename = "baseSourceRevision")]
-        base_source_revision: Option<usize>,
-    },
+    #[serde(rename = "compileToIncrementalSvgFrame")]
+    CompileToIncrementalSvgFrame { full: bool },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
         #[serde(rename = "filePath")]
@@ -122,7 +123,10 @@ struct PagePointInput {
 #[serde(untagged)]
 enum SidecarResponse {
     RenderedPages { pages: Vec<RenderedSvgPage> },
-    RenderedPagePatch { patch: RenderedSvgPagePatch },
+    IncrementalSvgFrame {
+        #[serde(rename = "incrementalSvgFrame")]
+        incremental_svg_frame: IncrementalSvgFrame,
+    },
     RenderedPositions { positions: Vec<PagePoint> },
     RenderedSelectionBoxes { boxes: Vec<RenderedSelectionBox> },
     SourceRanges { ranges: Vec<SourceRange> },
@@ -132,13 +136,18 @@ enum SidecarResponse {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct RenderedSvgPagePatch {
-    base_source_revision: Option<usize>,
+struct IncrementalSvgFrame {
     source_revision: usize,
-    full: bool,
-    page_order: Vec<usize>,
-    changed_pages: Vec<RenderedSvgPage>,
-    removed_page_indexes: Vec<usize>,
+    frame_kind: IncrementalSvgFrameKind,
+    byte_length: usize,
+    frame_base64: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum IncrementalSvgFrameKind {
+    New,
+    DiffV1,
 }
 
 fn main() {
@@ -216,10 +225,12 @@ fn run_query(
             let pages = snapshot.render_svg_pages()?;
             Ok(SidecarResponse::RenderedPages { pages })
         }
-        QueryInput::CompileToSvgPagePatch { .. } => {
-            let pages = snapshot.render_svg_pages()?;
-            Ok(SidecarResponse::RenderedPagePatch {
-                patch: create_full_rendered_svg_page_patch(pages, source_revision),
+        QueryInput::CompileToIncrementalSvgFrame { .. } => {
+            let mut renderer = IncrSvgDocServer::default();
+            let document = snapshot.success_document()?;
+            let frame = create_full_current_frame_from_delta(renderer.pack_delta(&document));
+            Ok(SidecarResponse::IncrementalSvgFrame {
+                incremental_svg_frame: create_incremental_svg_frame(source_revision, frame),
             })
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
@@ -292,64 +303,30 @@ fn decode_resource_bytes(contents_base64: &str) -> Result<Vec<u8>, Box<dyn Error
         .map_err(|err| format!("failed to decode workspace resource as base64: {err}").into())
 }
 
-fn create_full_rendered_svg_page_patch(
-    pages: Vec<RenderedSvgPage>,
-    source_revision: usize,
-) -> RenderedSvgPagePatch {
-    RenderedSvgPagePatch {
-        base_source_revision: None,
-        source_revision,
-        full: true,
-        page_order: pages.iter().map(|page| page.page_index).collect(),
-        changed_pages: pages,
-        removed_page_indexes: Vec::new(),
-    }
+fn create_full_current_frame_from_delta(delta_frame: Vec<u8>) -> Vec<u8> {
+    delta_frame
+        .strip_prefix(DIFF_V1_PREFIX)
+        .map(|payload| [NEW_PREFIX, payload].concat())
+        .unwrap_or(delta_frame)
 }
 
-fn create_incremental_rendered_svg_page_patch(
-    previous_pages: &[RenderedSvgPage],
-    pages: Vec<RenderedSvgPage>,
+fn create_incremental_svg_frame(
     source_revision: usize,
-    base_source_revision: usize,
-) -> RenderedSvgPagePatch {
-    let previous_page_by_index = previous_pages
-        .iter()
-        .map(|page| (page.page_index, page))
-        .collect::<BTreeMap<_, _>>();
-    let current_page_indexes = pages
-        .iter()
-        .map(|page| (page.page_index, ()))
-        .collect::<BTreeMap<_, _>>();
-    let changed_pages = pages
-        .iter()
-        .filter(|page| {
-            previous_page_by_index
-                .get(&page.page_index)
-                .is_none_or(|previous_page| !is_same_rendered_svg_page(previous_page, page))
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    let removed_page_indexes = previous_pages
-        .iter()
-        .filter(|page| !current_page_indexes.contains_key(&page.page_index))
-        .map(|page| page.page_index)
-        .collect::<Vec<_>>();
+    frame: Vec<u8>,
+) -> IncrementalSvgFrame {
+    let frame_kind = if frame.starts_with(NEW_PREFIX) {
+        IncrementalSvgFrameKind::New
+    } else {
+        IncrementalSvgFrameKind::DiffV1
+    };
+    let byte_length = frame.len();
 
-    RenderedSvgPagePatch {
-        base_source_revision: Some(base_source_revision),
+    IncrementalSvgFrame {
         source_revision,
-        full: false,
-        page_order: pages.iter().map(|page| page.page_index).collect(),
-        changed_pages,
-        removed_page_indexes,
+        frame_kind,
+        byte_length,
+        frame_base64: STANDARD.encode(frame),
     }
-}
-
-fn is_same_rendered_svg_page(left: &RenderedSvgPage, right: &RenderedSvgPage) -> bool {
-    left.page_index == right.page_index
-        && left.page_size.width == right.page_size.width
-        && left.page_size.height == right.page_size.height
-        && left.svg == right.svg
 }
 
 #[derive(Default)]
@@ -361,14 +338,8 @@ struct ServeSession {
     resources: BTreeMap<String, String>,
     session: Option<TinymistSourceSession>,
     snapshot: Option<CompiledMappingSnapshot>,
-    rendered_pages_cache: Option<RenderedPagesCache>,
+    incremental_svg_renderer: Option<IncrSvgDocServer>,
     dirty: bool,
-}
-
-#[derive(Clone)]
-struct RenderedPagesCache {
-    source_revision: usize,
-    pages: Vec<RenderedSvgPage>,
 }
 
 impl ServeSession {
@@ -384,11 +355,11 @@ impl ServeSession {
                 let pages = self.render_current_svg_pages()?;
                 Ok(SidecarResponse::RenderedPages { pages })
             }
-            QueryInput::CompileToSvgPagePatch {
-                base_source_revision,
-            } => {
-                let patch = self.render_current_svg_page_patch(base_source_revision)?;
-                Ok(SidecarResponse::RenderedPagePatch { patch })
+            QueryInput::CompileToIncrementalSvgFrame { full } => {
+                let incremental_svg_frame = self.render_current_incremental_svg_frame(full)?;
+                Ok(SidecarResponse::IncrementalSvgFrame {
+                    incremental_svg_frame,
+                })
             }
             other_query => {
                 let source_revision = self.source_revision;
@@ -421,7 +392,7 @@ impl ServeSession {
                 workspace,
             )?)?);
             self.snapshot = None;
-            self.rendered_pages_cache = None;
+            self.incremental_svg_renderer = None;
             self.dirty = true;
             return Ok(());
         }
@@ -498,48 +469,33 @@ impl ServeSession {
     }
 
     fn render_current_svg_pages(&mut self) -> Result<Vec<RenderedSvgPage>, Box<dyn Error>> {
-        let pages = {
-            let snapshot = self.current_snapshot()?;
-            snapshot.render_svg_pages()?
-        };
-
-        self.rendered_pages_cache = Some(RenderedPagesCache {
-            source_revision: self.source_revision,
-            pages: pages.clone(),
-        });
-
-        Ok(pages)
+        let snapshot = self.current_snapshot()?;
+        Ok(snapshot.render_svg_pages()?)
     }
 
-    fn render_current_svg_page_patch(
+    fn render_current_incremental_svg_frame(
         &mut self,
-        base_source_revision: Option<usize>,
-    ) -> Result<RenderedSvgPagePatch, Box<dyn Error>> {
-        let pages = {
+        full: bool,
+    ) -> Result<IncrementalSvgFrame, Box<dyn Error>> {
+        let source_revision = self.source_revision;
+        let document = {
             let snapshot = self.current_snapshot()?;
-            snapshot.render_svg_pages()?
-        };
-        let previous_cache = self.rendered_pages_cache.clone();
-        let patch = match (previous_cache, base_source_revision) {
-            (Some(cache), Some(base_source_revision))
-                if cache.source_revision == base_source_revision =>
-            {
-                create_incremental_rendered_svg_page_patch(
-                    &cache.pages,
-                    pages.clone(),
-                    self.source_revision,
-                    base_source_revision,
-                )
-            }
-            _ => create_full_rendered_svg_page_patch(pages.clone(), self.source_revision),
+            snapshot.success_document()?
         };
 
-        self.rendered_pages_cache = Some(RenderedPagesCache {
-            source_revision: self.source_revision,
-            pages,
-        });
+        let frame = if full || self.incremental_svg_renderer.is_none() {
+            let mut renderer = IncrSvgDocServer::default();
+            let delta = renderer.pack_delta(&document);
+            self.incremental_svg_renderer = Some(renderer);
+            create_full_current_frame_from_delta(delta)
+        } else {
+            self.incremental_svg_renderer
+                .as_mut()
+                .expect("incremental SVG renderer should exist")
+                .pack_delta(&document)
+        };
 
-        Ok(patch)
+        Ok(create_incremental_svg_frame(source_revision, frame))
     }
 }
 
