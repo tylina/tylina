@@ -3021,10 +3021,10 @@ function PreviewPane({
           </article>
         ) : (
           <article className="previewLoading" data-testid="preview-loading" role="status">
-            <div className="previewProgress" role="progressbar" aria-label="Loading Typst preview">
+            <div className="previewProgress" role="progressbar" aria-label="Loading Tylina">
               <span />
             </div>
-            <strong>Loading Typst preview</strong>
+            <strong>Loading Tylina</strong>
           </article>
         )
       ) : (

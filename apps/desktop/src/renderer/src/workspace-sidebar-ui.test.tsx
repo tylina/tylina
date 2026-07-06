@@ -53,7 +53,7 @@ describe('WorkspaceSidebar', () => {
     })
 
     expect(screenText(container)).toContain('Workspaces')
-    expect(container.querySelector('[data-workspace-action="new-draft-row"]')).toBeTruthy()
+    expect(container.querySelector('[data-workspace-action="new-draft-row"]')).toBeNull()
 
     click(container, '[data-recent-kind="file"]')
     expect(onOpenRecentEntry).toHaveBeenLastCalledWith(
@@ -62,7 +62,7 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Workspaces')
     expect(screenText(container)).not.toContain('Files')
 
-    click(container, '[data-workspace-action="new-draft-row"]')
+    click(container, '[data-workspace-action="new-draft"]')
     expect(onCreateDraft).toHaveBeenCalledTimes(1)
     expect(screenText(container)).toContain('Workspaces')
 
@@ -114,6 +114,45 @@ describe('WorkspaceSidebar', () => {
     )
     expect(onOpenRecentEntry).not.toHaveBeenCalled()
   })
+
+  test('does not reopen the already active recent row', () => {
+    const onOpenRecentEntry = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({
+              kind: 'workspace',
+              label: 'paper',
+              updatedAt: 20,
+              isActive: true
+            })
+          ])}
+          onRequestOpenFile={vi.fn()}
+          onRequestOpenFolder={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={onOpenRecentEntry}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    const activeButton = container.querySelector<HTMLButtonElement>('[data-recent-kind="workspace"]')
+    expect(activeButton?.disabled).toBe(true)
+    click(container, '[data-recent-kind="workspace"]')
+    expect(onOpenRecentEntry).not.toHaveBeenCalled()
+    expect(screenText(container)).toContain('Workspaces')
+  })
 })
 
 function createSidebarModel(recentEntries: WorkspaceSidebarRecentEntry[]): WorkspaceSidebarModel {
@@ -127,11 +166,13 @@ function createSidebarModel(recentEntries: WorkspaceSidebarRecentEntry[]): Works
 function createRecentEntry({
   kind,
   label,
-  updatedAt
+  updatedAt,
+  isActive = false
 }: {
   kind: WorkspaceSidebarRecentEntry['kind']
   label: string
   updatedAt: number
+  isActive?: boolean
 }): WorkspaceSidebarRecentEntry {
   const rootPath =
     kind === 'workspace'
@@ -151,7 +192,7 @@ function createRecentEntry({
     rootPath,
     mainFilePath,
     subtitle: 'main.typ',
-    isActive: false,
+    isActive,
     updatedAt
   }
 }

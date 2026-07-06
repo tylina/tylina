@@ -194,6 +194,10 @@ textarea {
   background: #f2f2f2;
 }
 
+.workspaceRecentButton:disabled {
+  opacity: 1;
+}
+
 .workspaceRecentItem[data-active='true'] .workspaceRecentButton {
   background: #e9e9e9;
 }

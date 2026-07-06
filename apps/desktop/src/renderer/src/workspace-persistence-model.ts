@@ -156,24 +156,90 @@ export function applyPersistedWorkspaceOpenResultToState({
     result.recentEntry,
     ...recentEntries
   ])
+  const shouldKeepCurrentState = isPersistedWorkspaceRecordSameAsCurrentWorkspace(
+    result.workspace,
+    currentState
+  )
+  const workspaceRecord = shouldKeepCurrentState
+    ? createPersistedWorkspaceRecord({
+        workspace: currentState.workspace,
+        activeSourceFilePath: currentState.activeSourceFilePath
+      })
+    : result.workspace
   const session: PersistedWorkspaceSession = {
     version: 1,
     updatedAt: result.recentEntry.updatedAt,
     sidebarCollapsed,
-    currentWorkspaceRootPath: result.workspace.rootPath,
-    activeSourceFilePath: result.workspace.activeSourceFilePath,
+    currentWorkspaceRootPath: workspaceRecord.rootPath,
+    activeSourceFilePath: workspaceRecord.activeSourceFilePath,
     mode: currentState.mode === 'split' ? 'split' : 'document',
-    workspaces: [result.workspace],
+    workspaces: [workspaceRecord],
     recentEntries: nextRecentEntries
   }
 
   return {
-    state: createEditorStateFromPersistedWorkspaceSession(session, {
-      hasDocumentIntelligence
-    }),
+    state: shouldKeepCurrentState
+      ? currentState
+      : createEditorStateFromPersistedWorkspaceSession(session, {
+          hasDocumentIntelligence
+        }),
     recentEntries: nextRecentEntries,
     session
   }
+}
+
+function isPersistedWorkspaceRecordSameAsCurrentWorkspace(
+  record: PersistedWorkspaceRecord,
+  state: EditorState
+): boolean {
+  return (
+    record.rootPath === state.workspace.rootPath &&
+    record.mainFilePath === state.workspace.mainFilePath &&
+    arePersistedWorkspaceFilesEqual(record.files, state.workspace.files) &&
+    arePersistedWorkspaceResourcesEqual(record.resources, state.workspace.resources)
+  )
+}
+
+function arePersistedWorkspaceFilesEqual(
+  left: PersistedWorkspaceRecord['files'],
+  right: WorkspaceState['files']
+): boolean {
+  const leftPaths = Object.keys(left).sort()
+  const rightPaths = Object.keys(right).sort()
+  if (!areStringArraysEqual(leftPaths, rightPaths)) {
+    return false
+  }
+
+  return leftPaths.every(
+    (path) =>
+      left[path]?.path === right[path]?.path &&
+      left[path]?.contents === right[path]?.contents
+  )
+}
+
+function arePersistedWorkspaceResourcesEqual(
+  left: PersistedWorkspaceRecord['resources'],
+  right: WorkspaceState['resources']
+): boolean {
+  const leftPaths = Object.keys(left).sort()
+  const rightPaths = Object.keys(right).sort()
+  if (!areStringArraysEqual(leftPaths, rightPaths)) {
+    return false
+  }
+
+  return leftPaths.every((path) => {
+    const leftResource = left[path]
+    const rightResource = right[path]
+    return (
+      leftResource?.path === rightResource?.path &&
+      leftResource?.kind === rightResource?.kind &&
+      leftResource?.contentsBase64 === rightResource?.contentsBase64
+    )
+  })
+}
+
+function areStringArraysEqual(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index])
 }
 
 function createPersistedWorkspaceRecord({

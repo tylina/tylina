@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import {
+  applyRenderedSvgPages,
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorStateFromWorkspace,
   switchEditorWorkspaceMainFile
@@ -287,6 +288,65 @@ describe('workspace persistence model', () => {
       'workspace',
       'file'
     ])
+  })
+
+  test('reopening the already active workspace keeps the current rendered editor state', () => {
+    const currentState = applyRenderedSvgPages(
+      {
+        ...createInitialEditorStateFromWorkspace(
+          createWorkspaceState({
+            rootPath: '/Users/orangex4/workspace/book',
+            mainFilePath: '/Users/orangex4/workspace/book/main.typ',
+            files: {
+              '/Users/orangex4/workspace/book/main.typ': '= Book\n'
+            }
+          })
+        ),
+        mode: 'split' as const,
+        activeEditingSurface: 'document' as const
+      },
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+        }
+      ]
+    )
+
+    const result = applyPersistedWorkspaceOpenResultToState({
+      currentState,
+      sidebarCollapsed: false,
+      hasDocumentIntelligence: true,
+      recentEntries: [],
+      result: {
+        workspace: {
+          rootPath: currentState.workspace.rootPath,
+          mainFilePath: currentState.workspace.mainFilePath,
+          activeSourceFilePath: currentState.activeSourceFilePath,
+          files: {
+            [currentState.workspace.mainFilePath]: {
+              path: currentState.workspace.mainFilePath,
+              contents: '= Book\n'
+            }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: currentState.workspace.rootPath,
+          mainFilePath: currentState.workspace.mainFilePath,
+          label: 'book',
+          updatedAt: 40
+        }
+      }
+    })
+
+    expect(result.state).toBe(currentState)
+    expect(result.state.preview.kind).toBe('typst')
+    expect(result.state.compileStatus).toBe('success')
+    expect(result.session.mode).toBe('split')
+    expect(result.session.currentWorkspaceRootPath).toBe(currentState.workspace.rootPath)
   })
 
   test('drops invalid persisted workspaces and falls back to the default initial state', () => {
