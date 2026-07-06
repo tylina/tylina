@@ -2538,6 +2538,7 @@ function PreviewPane({
   const incrementalSvgViewportRenderPendingRef = useRef(false)
   const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
+  const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
     useState<DocumentInputBridgePlacement | null>(null)
@@ -2617,12 +2618,35 @@ function PreviewPane({
     scheduleIncrementalSvgViewportRender()
   }
 
+  const cancelInputBridgeCompositionRelease = (): void => {
+    if (inputBridgeCompositionReleaseFrameRef.current !== null) {
+      cancelAnimationFrame(inputBridgeCompositionReleaseFrameRef.current)
+      inputBridgeCompositionReleaseFrameRef.current = null
+    }
+  }
+
+  const releaseInputBridgeCompositionPlacement = (): void => {
+    cancelInputBridgeCompositionRelease()
+    setIsInputBridgeComposing(false)
+    setCompositionInputBridgePlacement(null)
+  }
+
+  const scheduleInputBridgeCompositionRelease = (): void => {
+    cancelInputBridgeCompositionRelease()
+    inputBridgeCompositionReleaseFrameRef.current = requestAnimationFrame(() => {
+      inputBridgeCompositionReleaseFrameRef.current = null
+      setIsInputBridgeComposing(false)
+      setCompositionInputBridgePlacement(null)
+    })
+  }
+
   useEffect(() => {
     return () => {
       if (incrementalSvgViewportRenderFrameRef.current !== null) {
         cancelAnimationFrame(incrementalSvgViewportRenderFrameRef.current)
         incrementalSvgViewportRenderFrameRef.current = null
       }
+      cancelInputBridgeCompositionRelease()
       incrementalSvgRendererRef.current?.dispose()
       incrementalSvgRendererRef.current = null
       incrementalSvgRenderJobKeyRef.current = null
@@ -3007,6 +3031,7 @@ function PreviewPane({
                     }}
                     onCompositionStart={(event) => {
                       event.stopPropagation()
+                      cancelInputBridgeCompositionRelease()
                       event.currentTarget.value = ''
                       setCompositionInputBridgePlacement(inputBridgePlacement)
                       setIsInputBridgeComposing(true)
@@ -3014,14 +3039,17 @@ function PreviewPane({
                     }}
                     onCompositionEnd={(event) => {
                       event.stopPropagation()
-                      setIsInputBridgeComposing(false)
-                      setCompositionInputBridgePlacement(null)
+                      scheduleInputBridgeCompositionRelease()
                       onCompositionEnd?.(event)
                     }}
                     onInput={(event) => {
                       event.stopPropagation()
+                      const isComposingInput = (event.nativeEvent as InputEvent).isComposing
                       onInput?.(event)
-                      if (!onInput && !(event.nativeEvent as InputEvent).isComposing) {
+                      if (!isComposingInput) {
+                        releaseInputBridgeCompositionPlacement()
+                      }
+                      if (!onInput && !isComposingInput) {
                         event.currentTarget.value = ''
                       }
                     }}

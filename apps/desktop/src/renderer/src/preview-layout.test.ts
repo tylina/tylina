@@ -990,9 +990,12 @@ describe('Typst preview layout CSS', () => {
   test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const compositionEndHandlerStart = appSource.indexOf('onCompositionEnd={(event) => {')
+    const inputHandlerStart = appSource.indexOf('onInput={(event) => {')
     const compositionEndHandler =
-      appSource.match(/onCompositionEnd=\{\(event\) => \{[\s\S]+?\n          \}\}/)?.[0] ??
-      ''
+      compositionEndHandlerStart >= 0 && inputHandlerStart > compositionEndHandlerStart
+        ? appSource.slice(compositionEndHandlerStart, inputHandlerStart)
+        : ''
 
     expect(appSource).toContain('isInputBridgeComposing')
     expect(appSource).toContain("data-composing={isInputBridgeComposing ? 'true' : undefined}")
@@ -1001,7 +1004,12 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('applyDocumentCompositionPreview(currentState, text)')
     expect(appSource).toContain('applyDocumentCompositionCancel(currentState)')
     expect(appSource).toContain('nativeEvent.isComposing')
+    expect(appSource).toContain('scheduleInputBridgeCompositionRelease')
+    expect(appSource).toContain('releaseInputBridgeCompositionPlacement')
     expect(styles).not.toContain(".documentInputBridge[data-composing='true']")
+    expect(compositionEndHandler).toContain('scheduleInputBridgeCompositionRelease()')
+    expect(compositionEndHandler).not.toContain('setIsInputBridgeComposing(false)')
+    expect(compositionEndHandler).not.toContain('setCompositionInputBridgePlacement(null)')
     expect(compositionEndHandler).not.toContain("event.currentTarget.value = ''")
   })
 
