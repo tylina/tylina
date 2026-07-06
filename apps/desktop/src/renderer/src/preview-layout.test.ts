@@ -821,6 +821,15 @@ describe('Typst preview layout CSS', () => {
     expect(finalNewlineBranch).toBeGreaterThan(selectionLensBranch)
   })
 
+  test('auto-opens source lens when document navigation reaches an invisible source target', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('openInvisibleSourceLensDraftIfNeeded')
+    expect(appSource).toMatch(
+      /useEffect\(\(\) => \{[\s\S]*openInvisibleSourceLensDraftIfNeeded\(\)[\s\S]*documentInvisibleSourceTarget/
+    )
+  })
+
   test('routes primary left and right arrows through semantic document boundary movement', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

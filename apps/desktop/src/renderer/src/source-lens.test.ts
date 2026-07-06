@@ -419,6 +419,34 @@ describe('source lens triggers', () => {
     })
   })
 
+  test('does not create an invisible source lens draft without rendered positioning', () => {
+    const source = 'Alpha\n#set text(red)\nBeta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text><text>Beta</text></svg>'
+      }
+    ])
+    const setStart = source.indexOf('#set')
+    const setEnd = source.indexOf('\nBeta')
+    const invisibleTarget =
+      applyDocumentTargetMoveIntent(
+        applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, setStart)),
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, setStart),
+          direction: 'down',
+          target: {
+            kind: 'invisibleSource',
+            range: createSourceRangeForOffsets(rendered, setStart, setEnd)
+          }
+        })
+      ) ?? rendered
+
+    expect(invisibleTarget.documentInvisibleSourceTarget?.anchorBoxes).toEqual([])
+    expect(createInvisibleSourceTargetSourceLensDraft(invisibleTarget)).toBeNull()
+  })
+
   test('creates a source lens draft from a provider-backed coarse target', () => {
     const source =
       '#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'

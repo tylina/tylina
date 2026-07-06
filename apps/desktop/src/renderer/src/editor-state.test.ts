@@ -21,6 +21,7 @@ import {
   applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
+  applySourceEditorSelection,
   applyRenderedSvgPagePatch,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
@@ -4102,6 +4103,43 @@ Second Touying English slide body.
 
     expect(sourceActive.activeEditingSurface).toBe('source')
     expect(applyDocumentTextInput(sourceActive, 'y')).toBe(sourceActive)
+  })
+
+  test('source editor cursor movement does not become document target feedback', () => {
+    const source = 'Alpha\n#rect()\nBeta\n'
+    const rendered = applySelectedRenderedSelectionBoxes(
+      applyDocumentStructureSelectionRange(
+        activateDocumentEditingSurface(setEditorMode(createInitialEditorState(source), 'split')),
+        createSourceRangeForOffsets(
+          createInitialEditorState(source),
+          source.indexOf('#rect'),
+          source.indexOf('\nBeta')
+        ),
+        {
+          enteredByDirection: 'down',
+          originKind: 'text-caret',
+          originRange: createSourceRangeForOffsets(
+            createInitialEditorState(source),
+            source.indexOf('Alpha')
+          )
+        }
+      ),
+      [{ pageIndex: 0, x: 80, y: 96, width: 40, height: 16 }]
+    )
+    const sourceActive = activateSourceEditingSurface(rendered)
+    const sourceCaret = createSourceRangeForOffsets(sourceActive, source.indexOf('Beta'))
+
+    const nextState = applySourceEditorSelection(sourceActive, sourceCaret)
+
+    expect(nextState.activeEditingSurface).toBe('source')
+    expect(nextState.selectedSourceRange).toBeNull()
+    expect(nextState.documentStructureSelectionReturnTarget).toBeNull()
+    expect(nextState.documentInvisibleSourceTarget).toBeNull()
+    expect(nextState.documentProviderCoarseTarget).toBeNull()
+    expect(nextState.selectedRenderedPositions).toEqual([])
+    expect(nextState.selectedRenderedSelectionBoxes).toEqual([])
+    expect(canResolveSelectedRenderedCaret(nextState)).toBe(false)
+    expect(canResolveSelectedRenderedSelection(nextState)).toBe(false)
   })
 
   test('maps Typst page coordinates to overlay percentages', () => {

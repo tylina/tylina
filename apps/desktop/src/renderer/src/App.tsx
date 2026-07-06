@@ -42,6 +42,7 @@ import {
   applySelectedSourceRange,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
+  applySourceEditorSelection,
   applySourceLensPreviewDraft,
   canApplyDocumentTargetMoveResolution,
   canApplyResolvedDocumentDragSelection,
@@ -410,6 +411,20 @@ export function App(): JSX.Element {
       handleCancelSourceLens()
     }
   }, [canCommitSourceLensDraft, sourceLensDraft, sourceLensError, sourceLensPendingFinish])
+
+  useEffect(() => {
+    openInvisibleSourceLensDraftIfNeeded()
+  }, [
+    editorState.mode,
+    editorState.activeEditingSurface,
+    editorState.compileStatus,
+    editorState.workspace.sourceRevision,
+    editorState.documentInvisibleSourceTarget?.range.filePath,
+    editorState.documentInvisibleSourceTarget?.range.start.offset,
+    editorState.documentInvisibleSourceTarget?.range.end.offset,
+    editorState.documentInvisibleSourceTarget?.anchorBoxes.length,
+    sourceLensDraft
+  ])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -887,6 +902,19 @@ export function App(): JSX.Element {
         replacement: triggerDraft.value
       })
     )
+  }
+
+  function openInvisibleSourceLensDraftIfNeeded(): void {
+    if (sourceLensDraft) {
+      return
+    }
+
+    const invisibleSourceDraft = createInvisibleSourceTargetSourceLensDraft(editorState)
+    if (!invisibleSourceDraft) {
+      return
+    }
+
+    setSourceLensDraft(invisibleSourceDraft)
   }
 
   function resolveLabelAttachTrigger(): void {
@@ -1381,7 +1409,7 @@ export function App(): JSX.Element {
     selection: SourceSelection
   ): void {
     setEditorState((currentState) =>
-      applySelectedSourceRange(
+      applySourceEditorSelection(
         currentState,
         createSourceRangeForSelection({
           source,

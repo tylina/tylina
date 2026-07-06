@@ -2228,6 +2228,49 @@ export function applySelectedSourceRange(
   }
 }
 
+export function applySourceEditorSelection(
+  state: EditorState,
+  sourceEditorRange: SourceRange | null
+): EditorState {
+  const nextActiveSourceFilePath =
+    sourceEditorRange && state.workspace.files[sourceEditorRange.filePath]
+      ? sourceEditorRange.filePath
+      : state.activeSourceFilePath
+
+  if (
+    state.activeEditingSurface === 'source' &&
+    state.selectedSourceRange === null &&
+    state.selectionLadderStack.length === 0 &&
+    state.documentStructureSelectionReturnTarget === null &&
+    state.documentInvisibleSourceTarget === null &&
+    state.documentProviderCoarseTarget === null &&
+    state.documentSelectionAnchorOffset === null &&
+    state.documentSelectionFocusOffset === null &&
+    state.selectedRenderedPositions.length === 0 &&
+    state.selectedRenderedSelectionBoxes.length === 0 &&
+    state.activeSourceFilePath === nextActiveSourceFilePath &&
+    !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+  ) {
+    return state
+  }
+
+  return {
+    ...state,
+    activeEditingSurface: 'source',
+    activeSourceFilePath: nextActiveSourceFilePath,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(state, null),
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
 export function applySelectionLadderExpansion(
   state: EditorState,
   expandedSourceRange: SourceRange
