@@ -979,12 +979,8 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('compositionInputBridgePlacement')
     expect(appSource).toContain('setCompositionInputBridgePlacement(inputBridgePlacement)')
     expect(appSource).toContain('activeInputBridgePlacement')
-    expect(appSource).toContain('shouldHoldCompositionInputBridgePlacement')
-    expect(appSource).toContain(
-      'const activeInputBridgePlacement = shouldHoldCompositionInputBridgePlacement'
-    )
-    expect(appSource).toContain('? compositionInputBridgePlacement')
-    expect(appSource).toContain('inputBridgePlacement &&\n      compositionInputBridgePlacement')
+    expect(appSource).toContain('const activeInputBridgePlacement = isInputBridgeComposing')
+    expect(appSource).toContain('? (compositionInputBridgePlacement ?? inputBridgePlacement)')
     expect(appSource).not.toContain('lastInputBridgePlacementRef')
   })
 
