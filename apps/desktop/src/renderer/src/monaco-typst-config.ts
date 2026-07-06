@@ -10,6 +10,8 @@ import {
 import tinymistOnigurumaWasmUrl from 'vscode-oniguruma/release/onig.wasm?url'
 
 export const TYLINA_TYPST_MONACO_THEME = 'tylina-typst'
+export const TYLINA_TYPST_LANGUAGE_ID = 'typst'
+export const TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID = 'tylina-source-lens-typst'
 export const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = [
   '#',
   '(',
@@ -46,22 +48,30 @@ export function configureMonaco(): void {
     return
   }
 
-  if (!monaco.languages.getLanguages().some((language) => language.id === 'typst')) {
-    monaco.languages.register({
-      id: 'typst',
+  for (const language of [
+    {
+      id: TYLINA_TYPST_LANGUAGE_ID,
       extensions: ['.typ'],
       aliases: ['Typst', 'typst']
-    })
+    },
+    {
+      id: TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
+      aliases: ['Typst Lens', 'typst-lens']
+    }
+  ]) {
+    if (!monaco.languages.getLanguages().some((registered) => registered.id === language.id)) {
+      monaco.languages.register(language)
+    }
+    monaco.languages.setTokensProvider(
+      language.id,
+      createTinymistTextMateTokensProvider({
+        typstGrammar: typstTextMateGrammar,
+        async loadWasm() {
+          return loadTinymistOnigurumaWasm(tinymistOnigurumaWasmUrl)
+        }
+      })
+    )
   }
-  monaco.languages.setTokensProvider(
-    'typst',
-    createTinymistTextMateTokensProvider({
-      typstGrammar: typstTextMateGrammar,
-      async loadWasm() {
-        return loadTinymistOnigurumaWasm(tinymistOnigurumaWasmUrl)
-      }
-    })
-  )
 
   monaco.editor.defineTheme(TYLINA_TYPST_MONACO_THEME, {
     base: 'vs',

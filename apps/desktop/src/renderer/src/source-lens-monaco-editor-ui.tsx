@@ -6,6 +6,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { createMonacoDiagnosticMarkerData } from './monaco-source-editor-diagnostics'
 import {
   configureMonaco,
+  TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_MONACO_THEME
 } from './monaco-typst-config'
 import type { DocumentArrowDirection } from './editor-state'
@@ -94,7 +95,7 @@ export function SourceLensMonacoEditor({
 
     const model = monaco.editor.createModel(
       value,
-      'typst',
+      TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
       monaco.Uri.parse(modelUriRef.current)
     )
     modelRef.current = model
@@ -281,6 +282,7 @@ export function SourceLensMonacoEditor({
     configureMonaco()
 
     const disposables = registerSourceLensMonacoLanguageProviders({
+      languageId: TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
       modelRef,
       languageContextRef,
       languageServiceSessionRef,

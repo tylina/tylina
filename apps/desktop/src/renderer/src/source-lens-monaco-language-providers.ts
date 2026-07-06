@@ -78,11 +78,13 @@ import {
 } from './source-lens-monaco-language-provider-helpers'
 
 export function registerSourceLensMonacoLanguageProviders({
+  languageId,
   modelRef,
   languageContextRef,
   languageServiceSessionRef,
   diagnosticMarkersRef
 }: {
+  languageId: string
   modelRef: { current: monaco.editor.ITextModel | null }
   languageContextRef: { current: SourceLensLanguageContext | null }
   languageServiceSessionRef: { current: SourceEditorLanguageServiceSession | null }
@@ -95,7 +97,7 @@ export function registerSourceLensMonacoLanguageProviders({
   >()
 
   return [
-    monaco.languages.registerCompletionItemProvider('typst', {
+    monaco.languages.registerCompletionItemProvider(languageId, {
       triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
       async provideCompletionItems(model, position, completionContext) {
         const request = createSourceLensLanguageFeatureRequest({
@@ -195,7 +197,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerHoverProvider('typst', {
+    monaco.languages.registerHoverProvider(languageId, {
       async provideHover(model, position) {
         const request = createSourceLensLanguageFeatureRequest({
           model,
@@ -232,7 +234,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerSignatureHelpProvider('typst', {
+    monaco.languages.registerSignatureHelpProvider(languageId, {
       signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS,
       async provideSignatureHelp(model, position) {
         const request = createSourceLensLanguageFeatureRequest({
@@ -258,7 +260,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerDocumentHighlightProvider('typst', {
+    monaco.languages.registerDocumentHighlightProvider(languageId, {
       async provideDocumentHighlights(model, position) {
         const request = createSourceLensLanguageFeatureRequest({
           model,
@@ -293,7 +295,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerLinkProvider('typst', {
+    monaco.languages.registerLinkProvider(languageId, {
       async provideLinks(model) {
         const request = createSourceLensLanguageFeatureDocumentRequest({
           model,
@@ -322,7 +324,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerColorProvider('typst', {
+    monaco.languages.registerColorProvider(languageId, {
       async provideDocumentColors(model) {
         const request = createSourceLensLanguageFeatureDocumentRequest({
           model,
@@ -379,7 +381,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerDocumentFormattingEditProvider('typst', {
+    monaco.languages.registerDocumentFormattingEditProvider(languageId, {
       async provideDocumentFormattingEdits(model, options) {
         const request = createSourceLensLanguageFeatureRangeRequest({
           model,
@@ -410,7 +412,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerDocumentRangeFormattingEditProvider('typst', {
+    monaco.languages.registerDocumentRangeFormattingEditProvider(languageId, {
       async provideDocumentRangeFormattingEdits(model, range, options) {
         const request = createSourceLensLanguageFeatureRangeRequest({
           model,
@@ -441,7 +443,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerCodeActionProvider('typst', {
+    monaco.languages.registerCodeActionProvider(languageId, {
       async provideCodeActions(model, range, context) {
         const request = createSourceLensLanguageFeatureRangeRequest({
           model,
@@ -510,7 +512,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerDefinitionProvider('typst', {
+    monaco.languages.registerDefinitionProvider(languageId, {
       async provideDefinition(model, position) {
         const request = createSourceLensLanguageFeatureRequest({
           model,
@@ -542,7 +544,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerReferenceProvider('typst', {
+    monaco.languages.registerReferenceProvider(languageId, {
       async provideReferences(model, position, context) {
         const request = createSourceLensLanguageFeatureRequest({
           model,
@@ -575,7 +577,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerDocumentSymbolProvider('typst', {
+    monaco.languages.registerDocumentSymbolProvider(languageId, {
       displayName: 'Tinymist',
       async provideDocumentSymbols(model) {
         const request = createSourceLensLanguageFeatureDocumentRequest({
@@ -604,7 +606,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerRenameProvider('typst', {
+    monaco.languages.registerRenameProvider(languageId, {
       async resolveRenameLocation(model, position) {
         const request = createSourceLensLanguageFeatureRequest({
           model,
@@ -673,7 +675,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerSelectionRangeProvider('typst', {
+    monaco.languages.registerSelectionRangeProvider(languageId, {
       async provideSelectionRanges(model, positions) {
         const request = createSourceLensLanguageFeatureDocumentRequest({
           model,
@@ -708,7 +710,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerInlayHintsProvider('typst', {
+    monaco.languages.registerInlayHintsProvider(languageId, {
       async provideInlayHints(model, range) {
         const request = createSourceLensLanguageFeatureRangeRequest({
           model,
@@ -792,7 +794,7 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
-    monaco.languages.registerDocumentSemanticTokensProvider('typst', {
+    monaco.languages.registerDocumentSemanticTokensProvider(languageId, {
       getLegend() {
         return {
           tokenModifiers: [...TINYMIST_SEMANTIC_TOKEN_MODIFIERS],

@@ -829,6 +829,22 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain(
       'registerSourceLensMonacoLanguageProviders'
     )
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID'
+    )
+    expect(sourceLensMonacoLanguageProvidersSource).toContain('languageId')
+    expect(sourceLensMonacoLanguageProvidersSource).toContain(
+      'registerCompletionItemProvider(languageId'
+    )
+    expect(sourceLensMonacoLanguageProvidersSource).toContain(
+      'registerDocumentSemanticTokensProvider(languageId'
+    )
+    expect(sourceLensMonacoLanguageProvidersSource).not.toContain(
+      "registerCompletionItemProvider('typst'"
+    )
+    expect(sourceLensMonacoLanguageProvidersSource).not.toContain(
+      "registerDocumentSemanticTokensProvider('typst'"
+    )
     expect(sourceLensMonacoSource).toContain('localizeSourceLensCompletionResponse')
     expect(sourceLensMonacoSource).toContain('requestCompletion')
     expect(sourceLensMonacoSource).toContain('resolveCompletionItem')
