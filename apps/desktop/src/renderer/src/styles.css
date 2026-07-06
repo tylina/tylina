@@ -82,6 +82,105 @@ textarea {
   padding: 0 8px 14px;
 }
 
+.workspaceSidebarRecent {
+  padding: 12px 0 10px;
+  border-bottom: 1px solid #eceff3;
+}
+
+.workspaceSidebarSectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 8px;
+  color: #5f6877;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.workspaceSidebarSectionHeader span:last-child {
+  color: #8b95a5;
+  font-weight: 500;
+}
+
+.workspaceSidebarActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 0 4px 9px;
+}
+
+.workspaceSidebarActions .workspaceActionButton:last-child {
+  grid-column: 1 / -1;
+}
+
+.workspaceActionButton {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #dfe5ee;
+  border-radius: 6px;
+  color: #374151;
+  background: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.workspaceActionButton:hover {
+  border-color: #cdd6e3;
+  background: #f7f9fc;
+}
+
+.workspaceRecentList {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceRecentButton {
+  display: grid;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #2f3744;
+  background: transparent;
+  text-align: left;
+}
+
+.workspaceRecentButton:hover {
+  border-color: #dde3ec;
+  background: #ffffff;
+}
+
+.workspaceRecentButton[data-active='true'] {
+  background: #eef2f7;
+}
+
+.workspaceRecentTitle,
+.workspaceRecentPath,
+.workspaceRecentSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceRecentTitle {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workspaceRecentPath {
+  color: #737b8a;
+  font-size: 10px;
+}
+
+.workspaceRecentSummary {
+  color: #525c6b;
+  font-size: 11px;
+}
+
 .workspaceGroup {
   padding: 7px 0 10px;
 }

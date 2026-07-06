@@ -1,10 +1,26 @@
 import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelligence'
+import type { PersistedRecentEntry } from '../../shared/workspace-persistence'
 
 export type WorkspaceSidebarKind = 'untitled' | 'project'
 
 export interface WorkspaceSidebarModel {
   isCollapsed: boolean
+  recentEntries: WorkspaceSidebarRecentEntry[]
   workspaces: WorkspaceSidebarWorkspace[]
+}
+
+export interface WorkspaceSidebarRecentEntry {
+  id: string
+  kind: PersistedRecentEntry['kind']
+  label: string
+  title: string
+  pathSummary: string
+  contentSummary: string | null
+  rootPath: string
+  mainFilePath: string
+  subtitle: string
+  isActive: boolean
+  updatedAt: number
 }
 
 export interface WorkspaceSidebarWorkspace {
@@ -59,25 +75,34 @@ export function createWorkspaceSidebarModel({
   workspaces,
   activeWorkspaceRootPath,
   activeFilePath,
+  recentEntries,
   isCollapsed = false
 }: {
   workspaces: WorkspaceState[]
   activeWorkspaceRootPath?: string
   activeFilePath?: string
+  recentEntries?: PersistedRecentEntry[]
   isCollapsed?: boolean
 }): WorkspaceSidebarModel {
   const activeRootPath = activeWorkspaceRootPath ?? workspaces[0]?.rootPath
+  const sidebarWorkspaces = workspaces.map((workspace) =>
+    createWorkspaceSidebarWorkspace({
+      workspace,
+      isActive: workspace.rootPath === activeRootPath,
+      activeFilePath:
+        workspace.rootPath === activeRootPath ? activeFilePath ?? workspace.mainFilePath : undefined
+    })
+  )
 
   return {
     isCollapsed,
-    workspaces: workspaces.map((workspace) =>
-      createWorkspaceSidebarWorkspace({
-        workspace,
-        isActive: workspace.rootPath === activeRootPath,
-        activeFilePath:
-          workspace.rootPath === activeRootPath ? activeFilePath ?? workspace.mainFilePath : undefined
-      })
-    )
+    recentEntries: createWorkspaceSidebarRecentEntries({
+      recentEntries,
+      sourceWorkspaces: workspaces,
+      workspaces: sidebarWorkspaces,
+      activeRootPath
+    }),
+    workspaces: sidebarWorkspaces
   }
 }
 
@@ -225,6 +250,153 @@ function createWorkspaceSidebarResource({
     relativePath,
     kind: resource.kind
   }
+}
+
+function createWorkspaceSidebarRecentEntries({
+  recentEntries,
+  sourceWorkspaces,
+  workspaces,
+  activeRootPath
+}: {
+  recentEntries: PersistedRecentEntry[] | undefined
+  sourceWorkspaces: WorkspaceState[]
+  workspaces: WorkspaceSidebarWorkspace[]
+  activeRootPath: string | undefined
+}): WorkspaceSidebarRecentEntry[] {
+  const usesPersistedRecentEntries = Boolean(recentEntries && recentEntries.length > 0)
+  const sourceEntries: PersistedRecentEntry[] = usesPersistedRecentEntries
+    ? recentEntries ?? []
+    : workspaces.map((workspace) => ({
+        kind: workspace.kind === 'untitled' ? ('untitled' as const) : ('workspace' as const),
+        rootPath: workspace.rootPath,
+        mainFilePath: workspace.mainFilePath,
+        label: workspace.label,
+        updatedAt: 0
+      }))
+
+  const activeMainFilePath = workspaces.find((workspace) => workspace.isActive)?.mainFilePath
+  const entries = sourceEntries.map((entry) =>
+      createWorkspaceSidebarRecentEntry({
+        entry,
+        workspace: usesPersistedRecentEntries
+          ? undefined
+          : workspaces.find((workspace) => workspace.rootPath === entry.rootPath),
+        workspaceFileContents: createRecentEntryWorkspaceFileContents({
+          entry,
+          workspaces: sourceWorkspaces
+        }),
+        isActive: isRecentEntryActive(entry, {
+          activeRootPath,
+          activeMainFilePath
+      })
+    })
+  )
+
+  return usesPersistedRecentEntries
+    ? entries.sort(
+        (left, right) =>
+          right.updatedAt - left.updatedAt || left.label.localeCompare(right.label, 'en')
+      )
+    : entries
+}
+
+function isRecentEntryActive(
+  entry: PersistedRecentEntry,
+  {
+    activeRootPath,
+    activeMainFilePath
+  }: {
+    activeRootPath: string | undefined
+    activeMainFilePath: string | undefined
+  }
+): boolean {
+  if (!activeMainFilePath || entry.mainFilePath !== activeMainFilePath) {
+    return false
+  }
+
+  return entry.kind === 'file'
+    ? entry.rootPath === activeMainFilePath
+    : entry.rootPath === activeRootPath
+}
+
+function createWorkspaceSidebarRecentEntry({
+  entry,
+  workspace,
+  workspaceFileContents,
+  isActive
+}: {
+  entry: PersistedRecentEntry
+  workspace?: WorkspaceSidebarWorkspace
+  workspaceFileContents?: string
+  isActive: boolean
+}): WorkspaceSidebarRecentEntry {
+  const isDocumentEntry = entry.kind === 'file' || entry.kind === 'untitled'
+  return {
+    id: `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`,
+    kind: entry.kind,
+    label: entry.label,
+    title: entry.label,
+    pathSummary: entry.rootPath,
+    contentSummary: isDocumentEntry
+      ? entry.contentSummary ?? createTypstSourceSummary(workspaceFileContents)
+      : null,
+    rootPath: entry.rootPath,
+    mainFilePath: entry.mainFilePath,
+    subtitle: workspace
+      ? `${workspace.sourceFileCount} typ / ${workspace.resourceCount} resource${workspace.resourceCount === 1 ? '' : 's'}`
+      : basename(entry.mainFilePath),
+    isActive,
+    updatedAt: entry.updatedAt
+  }
+}
+
+function createRecentEntryWorkspaceFileContents({
+  entry,
+  workspaces
+}: {
+  entry: PersistedRecentEntry
+  workspaces: WorkspaceState[]
+}): string | undefined {
+  return workspaces.find((workspace) => workspace.files[entry.mainFilePath])?.files[
+    entry.mainFilePath
+  ]?.contents
+}
+
+function createTypstSourceSummary(source: string | undefined): string | null {
+  if (!source) {
+    return null
+  }
+
+  const firstContentLine = source
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith('//'))
+  if (!firstContentLine) {
+    return null
+  }
+
+  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
+}
+
+function stripTypstPreviewMarker(line: string): string {
+  const heading = line.match(/^=+\s+(.+)$/u)
+  if (heading) {
+    return heading[1].trim()
+  }
+
+  const listItem = line.match(/^[-+]\s+(.+)$/u)
+  if (listItem) {
+    return listItem[1].trim()
+  }
+
+  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
+  if (termItem) {
+    const term = termItem[1].trim()
+    const description = termItem[2].trim()
+    return description ? `${term}: ${description}` : term
+  }
+
+  return line
 }
 
 function createWorkspaceRelativePath(rootPath: string, path: string): string {

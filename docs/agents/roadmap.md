@@ -58,7 +58,7 @@ Tylina 的每一步实现都要先判断方向是否符合最终产品，而不�
 后续执行不要按 Phase 编号机械推进，而要按最能保护 Typora-like Typst 体验的顺序收敛:
 
 1. 优先推进 SVG 增量和毫秒级 warm edit 性能。当前已是 long-lived sidecar compile path，并已接入第一版 `compileToIncrementalSvgFrame`、Tinymist/typst.ts 风格 `new` / `diff-v1` frame、renderer 侧 typst.ts `RenderSession.manipulate_data("merge")` + `render_svg_diff` + `patchRoot`；App/Desktop IPC/preload/renderer state/高层 sidecar client 都不再暴露旧 `compileToSvgPagePatch`。但这还不是完整 Tinymist preview/typst.ts 性能形态: 仍要继续做 viewport/page/window 级渲染、page/cache/stale-result 防护、scroll/caret 稳定和大文档真实 UI 压测。验收必须用 Touying/Lilaq/Fletcher/论文 fixture 的单字符输入、Backspace、paste、IME preedit、source lens draft、source mapping query 和 SVG update 覆盖，目标是 warm edit 进入毫秒级，并且不会吞输入或让旧 render 覆盖新状态。
-2. 紧接着实现真正的 Typora-like workspace/sidebar/untitled/main file 体验。右上角 workspace 按钮打开低打扰侧栏；默认收起，Document-only 保持清爽。展开后的第一层是 Workspaces/Recent: 最近打开过的 workspace 文件夹、单独打开的 `.typ` 文件和 untitled 未保存文档，并提供打开文件、打开文件夹、新建 untitled。进入真实 workspace 后才显示轻量 file tree；单击 `.typ` 打开/聚焦左侧 Monaco source editor，双击 `.typ` 才切换当前 main file，并让编译、预览、source mapping、Monaco model、Tinymist diagnostics 跟随。需要同时设计可审计、可删除、可迁移的最近列表、untitled autosave/recovery、view preference 和真实文件 autosave 持久化边界；不要把状态散落在不可控缓存里。当前已有第一版 app data `session-v1.json` 持久化切片，能保存/恢复当前 in-memory workspace、untitled 草稿、main file、active file、Document/Split mode、sidebar collapsed 和 recent metadata；恢复后重新走真实 first render，不保存旧 SVG 或 provider mapping。它还不是完整 Workspaces/Recent UI、打开文件/文件夹、磁盘 autosave 或多 workspace collection。
+2. 紧接着实现真正的 Typora-like workspace/sidebar/draft/main file 体验。右上角 workspace 按钮打开低打扰侧栏；默认收起，Document-only 保持清爽。展开后的第一层是 Workspaces/Recent: 最近打开过的 workspace 文件夹、单独打开的 `.typ` 文件和 Tylina 草稿，并提供打开文件、打开文件夹、新建草稿。草稿不是单个假路径，而应是 Tylina 自己持久化目录里的多草稿集合: 用户可以同时有多个草稿，每个都是单 `.typ` 文档，并有 stable id、内容、标题/预览名、更新时间和 dirty/saved 状态；只有保存、另存为或 `Cmd+S` 等明确保存动作才写入用户选择的真实目录，保存后从草稿集合移出，未保存时重启也不能丢失，并且可以在侧栏删除或重命名。进入真实 workspace 后才显示轻量 file tree；单击 `.typ` 打开/聚焦左侧 Monaco source editor，双击 `.typ` 才切换当前 main file，并让编译、预览、source mapping、Monaco model、Tinymist diagnostics 跟随。需要同时设计可审计、可删除、可迁移的最近列表、draft autosave/recovery、view preference 和真实文件 autosave 持久化边界；不要把状态散落在不可控缓存里。当前已有第一版 app data `session-v1.json` 持久化切片，能保存/恢复当前 in-memory workspace、单个 `/untitled/main.typ` 技术起点、main file、active file、Document/Split mode、sidebar collapsed 和 recent metadata；侧栏第一层已显示 Recent，并接入真实打开 `.typ` 文件、打开 workspace 文件夹、重新打开 recent workspace/file 和新建 Draft 的入口，文件夹扫描会把 `.typ` 作为 source files、常见图片/数据/bib/字体作为 resources。恢复后重新走真实 first render，不保存旧 SVG 或 provider mapping。它还不是完整多 workspace collection、磁盘 autosave、recent 删除/重命名、多草稿 collection/recovery、Save/Save As 流程、资源编辑/保存或真实窗口级文件树 UX 验收。
 3. 继续推进 Source/Split 与 Monaco/Tinymist LSP 质量。左侧 Source editor 已从裸 textarea 推进到第一版 Monaco surface，并有第一版 diagnostics、completion、hover、signatureHelp、documentHighlight、documentLink、foldingRange、documentColor、colorPresentation、definition、references、documentSymbol、selectionRange、rename、formatting、codeAction、semanticTokens、Tinymist TextMate syntax tokenization，以及底层 inlayHint transport/mapping。Monaco LSP providers 应在 session/languageId 维度常驻，请求时检查当前 URI 已 open；不能绑定到每次 source version sync 完成后的瞬时布尔值，否则快速输入会卸载 completion provider。Source editor 的 inlay hints 仍必须走真实 Tinymist/LSP provider；当前编辑中 inlay 出现又消失的闪烁是质量问题，后续应通过 stale-while-revalidate 缓存、节流、refresh 策略或用户开关解决，不能用假 inlay 或完全绕开真实 provider。真实 Tinymist LSP smoke 已确认 `$ a $`、`$ al $`、`$ alph $` 都返回 `alpha`；如果 Source/Split UI 不弹，应优先查 Monaco provider lifecycle、model sync 和 UI filtering，而不是伪造 completion。后续还要补 completion resolve/commit characters、真实复杂项目 language feature、Document/lens diagnostic UX、formatter 配置/触发时机和 lens/Invisible strip 复用。
 4. 稳定 Document surface 一致性和事件链路。Document-only 与 Split 右侧 Document 必须是同一套输入、点击、IME、方向键、selection、scroll 和 focus 逻辑；Split 只多显示左侧 Source editor。`#`、`$`、`@`、可附着的 `<label>` 等自动 source lens 触发也必须同时覆盖 Split 右侧 Document；当前第一版已修正 trigger draft 的 active editing surface 判断，使 Split 右侧 Document 不再因为 `mode === 'split'` 跳过 `#/$/@` lens；`<label>` 也已接通 heading 尾部 collapsed caret 的 provider 查询和 lens-local label draft 触发链路，source replacement 使用对象后分隔空格加 ` <_>` 并选中 `_`，避免空 label `<>` 在真实 Typst 中可见渲染。source lens 鼠标外部点击 finish 已有第一版真实窗口证据: 成功 draft 提交、失败 draft 取消。figure/display math/theorem/package 输出 target、结构 selection 后 `<`、真实键盘路径、`<label>` commit/cancel/blur 和相邻 Document target 迁移仍要补。
 5. 做实 Document target / caret / selection 状态机。普通可编辑文本显示 caret；非文本可见对象、复杂结构和可扩选块显示 provider-backed selection；方向键、鼠标点击、拖选、Shift 选区、Backspace/Delete 和 Enter 都必须从当前 target 的边界继续，而不是按源码 offset 猜。
@@ -510,7 +510,7 @@ Workspace 是 Tylina 的真实工作对象，不是单个 textarea 字符串。
 - source revision 和 render generation。
 - selection、view state 和 undo history。
 
-Workspace UI 不是把 IDE explorer 固定在左边。默认仍是 Document-first，Document-only 应尽量清爽；侧栏开关的主入口放在右上角，不在左侧常驻额外展开按钮或重复入口。侧栏展开后第一层应是 Workspaces/Recent 区域，显示最近打开过的项目文件夹、单独打开的 `.typ` 文件和 untitled 未保存文档，并提供打开文件、打开文件夹、新建 untitled 的入口。只有进入真实 workspace/project 后，才显示该 workspace 下的轻量 file tree；单击 `.typ` 可以打开到 Source/Split 源码编辑面，双击 `.typ` 才切换当前 main file。最近列表、untitled autosave/recovery、真实文件保存和 project/workspace collection 的持久化位置必须显式设计，便于用户或后续 agent 审计和删除，不能藏成不可维护的隐式缓存。
+Workspace UI 不是把 IDE explorer 固定在左边。默认仍是 Document-first，Document-only 应尽量清爽；侧栏开关的主入口放在右上角，不在左侧常驻额外展开按钮或重复入口。侧栏展开后第一层应是 Workspaces/Recent 区域，显示最近打开过的项目文件夹、单独打开的 `.typ` 文件和 Tylina 草稿，并提供打开文件、打开文件夹、新建草稿的入口。只有进入真实 workspace/project 后，才显示该 workspace 下的轻量 file tree；单击 `.typ` 可以打开到 Source/Split 源码编辑面，双击 `.typ` 才切换当前 main file。最近列表、draft autosave/recovery、真实文件保存和 project/workspace collection 的持久化位置必须显式设计，便于用户或后续 agent 审计和删除，不能藏成不可维护的隐式缓存。
 
 所有编辑动作最终都生成 source patch 或 resource patch。Document mode、Source mode、Split mode、source lens 和后续 AI patch 都必须写入同一套 workspace/history，不维护第二份 canonical document model。
 
@@ -844,7 +844,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 - workspace root 和 main file。
 - `#import`。
 - `#include`。
-- 最近工作列表、单文件 `.typ` 打开、untitled virtual workspace、打开/创建项目目录和可收起 workspace/file tree 侧栏。
+- 最近工作列表、单文件 `.typ` 打开、Tylina draft virtual workspace、打开/创建项目目录和可收起 workspace/file tree 侧栏。
 - 图片和数据文件。
 - `@preview` 包缓存。
 - memory files 同步。
@@ -854,7 +854,7 @@ Phase 5 是早期优先轨道。只要 Phase 1 的边界能防止 UI 偷猜源�
 验收:
 
 - `workspace.files` 中的 imported Typst file 可以参与真实编译和 source mapping，imported file 内的中英混排 offset 能映射到 rendered positions，并能从 rendered point 回到 imported file source range。
-- 侧栏默认低打扰收起，开关主入口在右上角；展开后先显示 Workspaces/Recent，再按当前 workspace 显示 file tree；最近项覆盖项目文件夹、单独 `.typ` 文件和 untitled 文档；打开文件/文件夹和新建 untitled 有明确入口。
+- 侧栏默认低打扰收起，开关主入口在右上角；展开后先显示 Workspaces/Recent，再按当前 workspace 显示 file tree；最近项覆盖项目文件夹、单独 `.typ` 文件和 Tylina 草稿；打开文件/文件夹和新建草稿有明确入口。
 - long-lived serve session 把每次请求的 `workspace.files` 当作完整 memory file set，同步移除缺失文件，不能继续使用 stale import。
 - imported file 的 source lens draft/commit/undo 在 editor state 中按 file path 工作，compile workspace 不能把 imported file patch 写到 main file。
 - Source/Split 显式源码编辑面能跟随 imported file range，显示对应 file 源码，编辑和 undo 不能改写 main file。

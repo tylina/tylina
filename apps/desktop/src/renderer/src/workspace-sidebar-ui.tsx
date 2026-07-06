@@ -1,16 +1,29 @@
 import type { CSSProperties, JSX } from 'react'
 
-import type { WorkspaceSidebarModel } from './workspace-ui-model'
+import type {
+  WorkspaceSidebarModel,
+  WorkspaceSidebarRecentEntry
+} from './workspace-ui-model'
 
 export function WorkspaceSidebar({
   model,
+  onRequestOpenFile,
+  onRequestOpenFolder,
+  onCreateDraft,
+  onOpenRecentEntry,
   onOpenSourceFile,
   onSwitchMainFile
 }: {
   model: WorkspaceSidebarModel
+  onRequestOpenFile: () => void
+  onRequestOpenFolder: () => void
+  onCreateDraft: () => void
+  onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
 }): JSX.Element {
+  const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
+
   return (
     <aside
       className="workspaceSidebar"
@@ -20,7 +33,58 @@ export function WorkspaceSidebar({
     >
       {model.isCollapsed ? null : (
         <div className="workspaceSidebarBody">
-          {model.workspaces.map((workspace) => (
+          <section className="workspaceSidebarRecent" aria-label="Recent workspaces">
+            <div className="workspaceSidebarSectionHeader">
+              <span>Workspaces</span>
+              <span>Recent</span>
+            </div>
+            <div className="workspaceSidebarActions">
+              <button
+                className="workspaceActionButton"
+                data-workspace-action="open-file"
+                type="button"
+                onClick={onRequestOpenFile}
+              >
+                Open File
+              </button>
+              <button
+                className="workspaceActionButton"
+                data-workspace-action="open-folder"
+                type="button"
+                onClick={onRequestOpenFolder}
+              >
+                Open Folder
+              </button>
+              <button
+                className="workspaceActionButton"
+                data-workspace-action="new-draft"
+                type="button"
+                onClick={onCreateDraft}
+              >
+                New Draft
+              </button>
+            </div>
+            <div className="workspaceRecentList">
+              {model.recentEntries.map((entry) => (
+                <button
+                  className="workspaceRecentButton"
+                  data-recent-kind={entry.kind}
+                  data-active={entry.isActive ? 'true' : 'false'}
+                  key={entry.id}
+                  type="button"
+                  title={entry.mainFilePath}
+                  onClick={() => onOpenRecentEntry(entry)}
+                >
+                  <span className="workspaceRecentTitle">{entry.title}</span>
+                  <span className="workspaceRecentPath">{entry.pathSummary}</span>
+                  {entry.contentSummary ? (
+                    <span className="workspaceRecentSummary">{entry.contentSummary}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          </section>
+          {activeWorkspaces.map((workspace) => (
             <section
               className="workspaceGroup"
               data-workspace-kind={workspace.kind}

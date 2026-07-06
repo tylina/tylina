@@ -2,7 +2,10 @@ import type { WorkspaceFile, WorkspaceResource } from '@tylina/document-intellig
 
 export const WORKSPACE_PERSISTENCE_CHANNELS = {
   loadSession: 'tylina:workspace-persistence:load-session',
-  saveSession: 'tylina:workspace-persistence:save-session'
+  saveSession: 'tylina:workspace-persistence:save-session',
+  openTypstFile: 'tylina:workspace-persistence:open-typst-file',
+  openWorkspaceFolder: 'tylina:workspace-persistence:open-workspace-folder',
+  openRecentEntry: 'tylina:workspace-persistence:open-recent-entry'
 } as const
 
 export type PersistedEditorMode = 'document' | 'split'
@@ -21,6 +24,7 @@ export interface PersistedRecentEntry {
   rootPath: string
   mainFilePath: string
   label: string
+  contentSummary?: string | null
   updatedAt: number
 }
 
@@ -35,7 +39,15 @@ export interface PersistedWorkspaceSession {
   recentEntries: PersistedRecentEntry[]
 }
 
+export interface PersistedWorkspaceOpenResult {
+  workspace: PersistedWorkspaceRecord
+  recentEntry: PersistedRecentEntry
+}
+
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
   saveSession(session: PersistedWorkspaceSession): Promise<void>
+  openTypstFile(): Promise<PersistedWorkspaceOpenResult | null>
+  openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>
+  openRecentEntry(entry: PersistedRecentEntry): Promise<PersistedWorkspaceOpenResult | null>
 }

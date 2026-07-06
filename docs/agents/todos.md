@@ -622,6 +622,10 @@
 
 ## Phase 10: 桌面产品化、性能和复评
 
+- [x] 第一版 Workspaces/Recent 侧边栏入口: 右上角按钮打开默认收起的低打扰 sidebar；第一层显示 recent workspace/file/untitled，提供打开 `.typ` 文件、打开 workspace 文件夹、新建 untitled；主进程通过真实 Electron dialog 和文件系统扫描构造 persisted workspace，renderer 合并 recent 并恢复 editor state；文件夹扫描把 `.typ` 作为 source files，常见图片/数据/bib/字体作为 resources。当前只是入口和 session 级持久化，不代表完整多 workspace collection、Save/Save As、磁盘 autosave、多 untitled 草稿、recent 删除/重命名或真实窗口级文件树 UX 完成。
+- [ ] 设计并实现多 untitled 草稿 collection: 每个 untitled 文档都有 stable id、source/resources、标题或预览名、创建/更新时间和 dirty/saved 状态；不保存也要跨重启恢复；保存、另存为、`Cmd+S` 或后续菜单里的明确保存动作才写入真实 `.typ` 文件；侧栏可以删除 untitled 草稿。当前单 `/untitled/main.typ` 起点只是第一版入口，不能冒充最终 untitled 文件体验。
+- [ ] 实现 Save / Save As / `Cmd+S` 的文件体验: 对真实 `.typ` 文件写回同一份 canonical source/resources；对 untitled 弹出保存路径后转成 file/workspace recent；保存失败必须保留内存状态并提示，不能丢失草稿。
+- [ ] 支持 recent/workspace/untitled 的侧栏删除、重命名或从列表移除；删除 untitled 草稿需要明确确认并删除对应持久化状态，删除 recent file/workspace 只移除 recent metadata，不删除用户磁盘文件。
 - [ ] 打开本地项目。
 - [ ] 保存本地项目。
 - [ ] 支持系统字体。
@@ -634,6 +638,7 @@
 - [ ] 继续推进完整 SVG 增量渲染路径: 第一版 `new` / `diff-v1` frame 和 typst.ts DOM patch renderer 已接入，后续要继续对照 `typst.ts` renderer 和 Tinymist preview 的 worker viewport render、canvas/page cache、generation/stale-result 防护路线，完成 viewport/page/window 级渲染和真实 UI 压测；禁止回退到全量 SVG 替换或旧 page patch 兼容路径来冒充最终编辑性能。
 - [ ] 建立可重复性能基准和报告脚本: 覆盖小文档、中等论文、大 Touying/Lilaq/Fletcher fixture；区分 cold start、first compile、warm compile、单字符增量、Backspace、paste、IME preedit、source lens draft、source mapping query 和 SVG render/update；输出 p50/p95、是否复用 long-lived compiler/session、是否排队 latest revision、是否发生 stale result 或输入吞掉。第一版 `pnpm bench:sidecar-incremental` 已能对 Lilaq/Fletcher/Touying fixture 测真实 incremental frame 与 source position query，但还不是完整 UI benchmark；下一步必须把 UI render/update、真实窗口输入、scroll/caret 稳定和 page cache 纳入。
 - [ ] warm edit 性能目标进入毫秒级: 常见单页文档单字符输入/Backspace/source lens draft 应在 warm compiler/session 下达到毫秒级反馈；大 Touying/Lilaq/Fletcher fixture 也要给出明确 p50/p95 和瓶颈归因。任何输入吞掉、旧 render 覆盖新状态、一次 compile 未结束又启动另一轮导致队列失控，都必须作为性能/正确性 bug 修复。
+- [ ] Source editor inlay hints 避免输入闪烁: 继续走真实 Tinymist/LSP inlay provider，但新的 hints 未成功返回前保留上一帧 hints，成功后原子替换；如果 Monaco/Tinymist refresh 语义限制此策略，再明确设计可切换关闭 inlay 的选项，不能用假 hints 或清空旧 hints 造成闪烁。
 - [ ] 建立真实渲染回归语料。
 - [ ] 关键 fixtures 有截图或等价检查。
 - [ ] 复查 Tinymist WASM source sync 是否成熟。

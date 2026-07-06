@@ -17,15 +17,22 @@ import {
 export function createPersistedWorkspaceSessionFromEditorState({
   state,
   sidebarCollapsed,
-  now = Date.now()
+  now = Date.now(),
+  recentEntries = []
 }: {
   state: EditorState
   sidebarCollapsed: boolean
   now?: number
+  recentEntries?: PersistedRecentEntry[]
 }): PersistedWorkspaceSession {
   const workspaceRecord = createPersistedWorkspaceRecord({
     workspace: state.workspace,
     activeSourceFilePath: state.activeSourceFilePath
+  })
+  const currentRecentEntry = createCurrentRecentEntry({
+    record: workspaceRecord,
+    recentEntries,
+    updatedAt: now
   })
 
   return {
@@ -36,8 +43,29 @@ export function createPersistedWorkspaceSessionFromEditorState({
     activeSourceFilePath: state.activeSourceFilePath,
     mode: createPersistedEditorMode(state.mode),
     workspaces: [workspaceRecord],
-    recentEntries: [createRecentEntryFromWorkspaceRecord(workspaceRecord, now)]
+    recentEntries: mergePersistedRecentEntries([currentRecentEntry, ...recentEntries])
   }
+}
+
+export function mergePersistedRecentEntries(
+  entries: PersistedRecentEntry[],
+  limit = 20
+): PersistedRecentEntry[] {
+  const entriesById = new Map<string, PersistedRecentEntry>()
+  for (const entry of entries) {
+    const id = createRecentEntryId(entry)
+    const existingEntry = entriesById.get(id)
+    if (!existingEntry || existingEntry.updatedAt < entry.updatedAt) {
+      entriesById.set(id, entry)
+    }
+  }
+
+  return Array.from(entriesById.values())
+    .sort(
+      (left, right) =>
+        right.updatedAt - left.updatedAt || left.label.localeCompare(right.label, 'en')
+    )
+    .slice(0, limit)
 }
 
 export function createEditorStateFromPersistedWorkspaceSession(
@@ -133,8 +161,58 @@ function createRecentEntryFromWorkspaceRecord(
     rootPath: record.rootPath,
     mainFilePath: record.mainFilePath,
     label: isUntitled ? 'Untitled' : basename(record.rootPath),
+    ...(isUntitled
+      ? { contentSummary: createTypstSourceSummary(record.files[record.mainFilePath]?.contents) }
+      : {}),
     updatedAt
   }
+}
+
+function createCurrentRecentEntry({
+  record,
+  recentEntries,
+  updatedAt
+}: {
+  record: PersistedWorkspaceRecord
+  recentEntries: PersistedRecentEntry[]
+  updatedAt: number
+}): PersistedRecentEntry {
+  const existingEntry = recentEntries.find((entry) =>
+    isRecentEntryForWorkspaceRecord(entry, record)
+  )
+
+  return existingEntry
+    ? {
+        ...existingEntry,
+        ...(existingEntry.kind === 'file' || existingEntry.kind === 'untitled'
+          ? {
+              contentSummary: createTypstSourceSummary(
+                record.files[record.mainFilePath]?.contents
+              )
+            }
+          : {}),
+        updatedAt
+      }
+    : createRecentEntryFromWorkspaceRecord(record, updatedAt)
+}
+
+function isRecentEntryForWorkspaceRecord(
+  entry: PersistedRecentEntry,
+  record: PersistedWorkspaceRecord
+): boolean {
+  if (entry.mainFilePath !== record.mainFilePath) {
+    return false
+  }
+
+  if (entry.kind === 'file') {
+    return entry.rootPath === record.mainFilePath
+  }
+
+  return entry.rootPath === record.rootPath
+}
+
+function createRecentEntryId(entry: PersistedRecentEntry): string {
+  return `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
 }
 
 function createPersistedEditorMode(mode: EditorState['mode']): PersistedEditorMode {
@@ -149,4 +227,41 @@ function basename(path: string): string {
   const normalizedPath = normalizePath(path)
   const segments = normalizedPath.split('/').filter(Boolean)
   return segments.at(-1) ?? normalizedPath
+}
+
+function createTypstSourceSummary(source: string | undefined): string | null {
+  if (!source) {
+    return null
+  }
+
+  const firstContentLine = source
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith('//'))
+  if (!firstContentLine) {
+    return null
+  }
+
+  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
+}
+
+function stripTypstPreviewMarker(line: string): string {
+  const heading = line.match(/^=+\s+(.+)$/u)
+  if (heading) {
+    return heading[1].trim()
+  }
+
+  const listItem = line.match(/^[-+]\s+(.+)$/u)
+  if (listItem) {
+    return listItem[1].trim()
+  }
+
+  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
+  if (termItem) {
+    const term = termItem[1].trim()
+    const description = termItem[2].trim()
+    return description ? `${term}: ${description}` : term
+  }
+
+  return line
 }

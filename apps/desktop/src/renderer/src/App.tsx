@@ -17,6 +17,7 @@ import {
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 import {
   TYLINA_RENDERED_EVENT,
+  DEFAULT_MAIN_FILE_PATH,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applyDocumentBackspace,
@@ -123,8 +124,13 @@ import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'
 import {
   createEditorStateFromPersistedWorkspaceSession,
-  createPersistedWorkspaceSessionFromEditorState
+  createPersistedWorkspaceSessionFromEditorState,
+  mergePersistedRecentEntries
 } from './workspace-persistence-model'
+import type {
+  PersistedRecentEntry,
+  PersistedWorkspaceOpenResult
+} from '../../shared/workspace-persistence'
 import {
   createLatestOnlyAsyncQueue,
   type LatestOnlyAsyncQueue
@@ -220,6 +226,11 @@ export function App(): JSX.Element {
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
   )
+  const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
+    PersistedRecentEntry[]
+  >([])
+  const workspaceRecentEntriesRef = useRef(workspaceRecentEntries)
+  workspaceRecentEntriesRef.current = workspaceRecentEntries
   const [hasLoadedWorkspaceSession, setHasLoadedWorkspaceSession] = useState(
     () => !workspacePersistence
   )
@@ -273,6 +284,7 @@ export function App(): JSX.Element {
     workspaces: [editorState.workspace],
     activeWorkspaceRootPath: editorState.workspace.rootPath,
     activeFilePath: sourcePaneState.filePath,
+    recentEntries: workspaceRecentEntries,
     isCollapsed: isWorkspaceSidebarCollapsed
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
@@ -404,6 +416,7 @@ export function App(): JSX.Element {
         }
 
         if (session) {
+          setWorkspaceRecentEntries(session.recentEntries)
           setEditorState(
             createEditorStateFromPersistedWorkspaceSession(session, {
               hasDocumentIntelligence: Boolean(documentIntelligence)
@@ -436,7 +449,8 @@ export function App(): JSX.Element {
         .saveSession(
           createPersistedWorkspaceSessionFromEditorState({
             state: editorStateRef.current,
-            sidebarCollapsed: isWorkspaceSidebarCollapsed
+            sidebarCollapsed: isWorkspaceSidebarCollapsed,
+            recentEntries: workspaceRecentEntriesRef.current
           })
         )
         .catch((error) => console.error('Workspace session save failed', error))
@@ -451,6 +465,7 @@ export function App(): JSX.Element {
     editorState.workspace,
     editorState.mode,
     editorState.activeSourceFilePath,
+    workspaceRecentEntries,
     isWorkspaceSidebarCollapsed
   ])
 
@@ -748,6 +763,10 @@ export function App(): JSX.Element {
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
+        onRequestOpenFile={handleRequestOpenFile}
+        onRequestOpenFolder={handleRequestOpenFolder}
+        onCreateDraft={handleCreateDraftWorkspace}
+        onOpenRecentEntry={handleOpenRecentEntry}
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
@@ -1306,6 +1325,95 @@ export function App(): JSX.Element {
 
   function handleActivateSourceSurface(): void {
     setEditorState((currentState) => activateSourceEditingSurface(currentState))
+  }
+
+  function handleRequestOpenFile(): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .openTypstFile()
+      .then((result) => {
+        if (result) {
+          applyPersistedWorkspaceOpenResult(result)
+        }
+      })
+      .catch((error) => console.error('Open Typst file failed', error))
+  }
+
+  function handleRequestOpenFolder(): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .openWorkspaceFolder()
+      .then((result) => {
+        if (result) {
+          applyPersistedWorkspaceOpenResult(result)
+        }
+      })
+      .catch((error) => console.error('Open workspace folder failed', error))
+  }
+
+  function handleCreateDraftWorkspace(): void {
+    const now = Date.now()
+    const entry: PersistedRecentEntry = {
+      kind: 'untitled',
+      rootPath: '/untitled',
+      mainFilePath: DEFAULT_MAIN_FILE_PATH,
+      label: 'Untitled',
+      updatedAt: now
+    }
+    setWorkspaceRecentEntries((entries) => mergePersistedRecentEntries([entry, ...entries]))
+    setEditorState(
+      documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
+    )
+  }
+
+  function handleOpenRecentEntry(entry: PersistedRecentEntry): void {
+    if (entry.kind === 'untitled') {
+      handleCreateDraftWorkspace()
+      return
+    }
+
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .openRecentEntry(entry)
+      .then((result) => {
+        if (result) {
+          applyPersistedWorkspaceOpenResult(result)
+        }
+      })
+      .catch((error) => console.error('Open recent workspace failed', error))
+  }
+
+  function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
+    const recentEntries = mergePersistedRecentEntries([
+      result.recentEntry,
+      ...workspaceRecentEntriesRef.current
+    ])
+    const session = {
+      version: 1 as const,
+      updatedAt: result.recentEntry.updatedAt,
+      sidebarCollapsed: isWorkspaceSidebarCollapsed,
+      currentWorkspaceRootPath: result.workspace.rootPath,
+      activeSourceFilePath: result.workspace.activeSourceFilePath,
+      mode: editorStateRef.current.mode === 'split' ? ('split' as const) : ('document' as const),
+      workspaces: [result.workspace],
+      recentEntries
+    }
+
+    setWorkspaceRecentEntries(recentEntries)
+    setEditorState(
+      createEditorStateFromPersistedWorkspaceSession(session, {
+        hasDocumentIntelligence: Boolean(documentIntelligence)
+      })
+    )
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {

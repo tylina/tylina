@@ -59,10 +59,62 @@ describe('workspace persistence model', () => {
           rootPath: '/untitled',
           mainFilePath: '/untitled/main.typ',
           label: 'Untitled',
+          contentSummary: 'Main',
           updatedAt: 456
         }
       ]
     })
+  })
+
+  test('keeps existing recent entries while refreshing the current entry timestamp', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/Desktop',
+      mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+      files: {
+        '/Users/orangex4/Desktop/scratch.typ': '= Scratch\n'
+      }
+    })
+    const state = createInitialEditorStateFromWorkspace(workspace)
+
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: true,
+      now: 50,
+      recentEntries: [
+        {
+          kind: 'file',
+          rootPath: '/Users/orangex4/Desktop/scratch.typ',
+          mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+          label: 'scratch.typ',
+          updatedAt: 10
+        },
+        {
+          kind: 'workspace',
+          rootPath: '/Users/orangex4/workspace/paper',
+          mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+          label: 'paper',
+          updatedAt: 20
+        }
+      ]
+    })
+
+    expect(session.recentEntries).toEqual([
+      {
+        kind: 'file',
+        rootPath: '/Users/orangex4/Desktop/scratch.typ',
+        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        label: 'scratch.typ',
+        contentSummary: 'Scratch',
+        updatedAt: 50
+      },
+      {
+        kind: 'workspace',
+        rootPath: '/Users/orangex4/workspace/paper',
+        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        label: 'paper',
+        updatedAt: 20
+      }
+    ])
   })
 
   test('restores an untitled draft into loading state without persisting rendered output', () => {

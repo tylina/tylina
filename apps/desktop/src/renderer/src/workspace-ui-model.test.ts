@@ -46,6 +46,34 @@ describe('workspace UI model', () => {
       })
     ).toEqual({
       isCollapsed: false,
+      recentEntries: [
+        {
+          id: 'untitled:/untitled:/untitled/main.typ',
+          kind: 'untitled',
+          label: 'Untitled',
+          title: 'Untitled',
+          pathSummary: '/untitled',
+          contentSummary: 'Untitled',
+          rootPath: '/untitled',
+          mainFilePath: '/untitled/main.typ',
+          subtitle: '2 typ / 1 resource',
+          isActive: false,
+          updatedAt: 0
+        },
+        {
+          id: 'workspace:/Users/orangex4/workspace/paper:/Users/orangex4/workspace/paper/main.typ',
+          kind: 'workspace',
+          label: 'paper',
+          title: 'paper',
+          pathSummary: '/Users/orangex4/workspace/paper',
+          contentSummary: null,
+          rootPath: '/Users/orangex4/workspace/paper',
+          mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+          subtitle: '2 typ / 1 resource',
+          isActive: true,
+          updatedAt: 0
+        }
+      ],
       workspaces: [
         {
           id: '/untitled',
@@ -181,6 +209,88 @@ describe('workspace UI model', () => {
         }
       ]
     })
+  })
+
+  test('prefers persisted recent entries as the first workspace sidebar layer', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n',
+        '/Users/orangex4/Desktop/scratch.typ': '= Scratch file\n正文\n',
+        '/untitled/main.typ': '= Untitled draft title\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      activeWorkspaceRootPath: workspace.rootPath,
+      recentEntries: [
+        {
+          kind: 'file',
+          rootPath: '/Users/orangex4/Desktop/scratch.typ',
+          mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+          label: 'scratch.typ',
+          updatedAt: 20
+        },
+        {
+          kind: 'workspace',
+          rootPath: workspace.rootPath,
+          mainFilePath: workspace.mainFilePath,
+          label: 'paper',
+          updatedAt: 30
+        },
+        {
+          kind: 'untitled',
+          rootPath: '/untitled',
+          mainFilePath: '/untitled/main.typ',
+          label: 'Untitled',
+          updatedAt: 10
+        }
+      ]
+    })
+
+    expect(model.recentEntries).toEqual([
+      {
+        id: 'workspace:/Users/orangex4/workspace/paper:/Users/orangex4/workspace/paper/main.typ',
+        kind: 'workspace',
+        label: 'paper',
+        title: 'paper',
+        pathSummary: '/Users/orangex4/workspace/paper',
+        contentSummary: null,
+        rootPath: '/Users/orangex4/workspace/paper',
+        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        subtitle: 'main.typ',
+        isActive: true,
+        updatedAt: 30
+      },
+      {
+        id: 'file:/Users/orangex4/Desktop/scratch.typ:/Users/orangex4/Desktop/scratch.typ',
+        kind: 'file',
+        label: 'scratch.typ',
+        title: 'scratch.typ',
+        pathSummary: '/Users/orangex4/Desktop/scratch.typ',
+        contentSummary: 'Scratch file',
+        rootPath: '/Users/orangex4/Desktop/scratch.typ',
+        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        subtitle: 'scratch.typ',
+        isActive: false,
+        updatedAt: 20
+      },
+      {
+        id: 'untitled:/untitled:/untitled/main.typ',
+        kind: 'untitled',
+        label: 'Untitled',
+        title: 'Untitled',
+        pathSummary: '/untitled',
+        contentSummary: 'Untitled draft title',
+        rootPath: '/untitled',
+        mainFilePath: '/untitled/main.typ',
+        subtitle: 'main.typ',
+        isActive: false,
+        updatedAt: 10
+      }
+    ])
   })
 
   test('switches a workspace main file without inventing a source revision', () => {

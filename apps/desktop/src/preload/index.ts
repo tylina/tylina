@@ -79,6 +79,15 @@ const api: TylinaApi = {
     },
     saveSession(session) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, session)
+    },
+    openTypstFile() {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openTypstFile)
+    },
+    openWorkspaceFolder() {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceFolder)
+    },
+    openRecentEntry(entry) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openRecentEntry, entry)
     }
   }
 }

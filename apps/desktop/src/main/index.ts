@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 
 import {
@@ -32,7 +32,22 @@ registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
 registerWorkspacePersistenceIpc(
   ipcMain,
   createWorkspacePersistenceService({
-    sessionFilePath: join(app.getPath('userData'), 'session-v1.json')
+    sessionFilePath: join(app.getPath('userData'), 'session-v1.json'),
+    selectTypstFile: async () => {
+      const result = await dialog.showOpenDialog({
+        title: 'Open Typst File',
+        properties: ['openFile'],
+        filters: [{ name: 'Typst', extensions: ['typ'] }]
+      })
+      return result.canceled ? null : result.filePaths[0] ?? null
+    },
+    selectWorkspaceFolder: async () => {
+      const result = await dialog.showOpenDialog({
+        title: 'Open Workspace Folder',
+        properties: ['openDirectory', 'createDirectory']
+      })
+      return result.canceled ? null : result.filePaths[0] ?? null
+    }
   })
 )
 
