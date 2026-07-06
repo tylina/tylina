@@ -11,6 +11,10 @@ const monacoSourceEditorUiPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'monaco-source-editor-ui.tsx'
 )
+const monacoSourceEditorLanguageProvidersPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'monaco-source-editor-language-providers.ts'
+)
 const monacoTypstConfigPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'monaco-typst-config.ts'
@@ -139,8 +143,12 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const monacoSourceEditorLanguageProvidersSource = readFileSync(
+      monacoSourceEditorLanguageProvidersPath,
+      'utf8'
+    )
     const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoSourceEditorLanguageProvidersSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('applySelectedRenderedSelectionBoxes')
     expect(appSource).toContain('renderedSelectionBoxesForSourceRange')
@@ -506,6 +514,10 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const monacoSourceEditorLanguageProvidersSource = readFileSync(
+      monacoSourceEditorLanguageProvidersPath,
+      'utf8'
+    )
 
     expect(appSource).toContain('syncedSourceEditorDocument')
     expect(appSource).toContain(
@@ -531,7 +543,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain(
       '}, [languageServiceSession, sourceDocument.languageId])'
     )
-    expect(monacoSourceEditorUiSource).toContain(
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
       'languageServiceSession.client.getState().openDocuments[sourceDocument.uri]'
     )
     expect(monacoSourceEditorUiSource).not.toContain(
@@ -571,6 +583,10 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const monacoSourceEditorLanguageProvidersSource = readFileSync(
+      monacoSourceEditorLanguageProvidersPath,
+      'utf8'
+    )
     const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
     const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
 
@@ -589,8 +605,12 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const monacoSourceEditorLanguageProvidersSource = readFileSync(
+      monacoSourceEditorLanguageProvidersPath,
+      'utf8'
+    )
     const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoSourceEditorLanguageProvidersSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('sourceEditorLanguageServiceSession')
     expect(sourceUi).toContain('languageServiceSession={sourceEditorLanguageServiceSession}')
@@ -600,73 +620,105 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain(
       'languageServiceSession: SourceEditorLanguageServiceSession | null'
     )
-    expect(monacoSourceEditorUiSource).toContain('registerCompletionItemProvider')
-    expect(monacoSourceEditorUiSource).toContain('createSourceEditorCompletionContextFromMonaco')
-    expect(monacoSourceEditorUiSource).toContain('registerHoverProvider')
-    expect(monacoSourceEditorUiSource).toContain('createMonacoDiagnosticHoverContents')
-    expect(monacoSourceEditorUiSource).toContain('registerSignatureHelpProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerDocumentHighlightProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerLinkProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerFoldingRangeProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerColorProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerInlayHintsProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerDefinitionProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerReferenceProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerDocumentSymbolProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerSelectionRangeProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerRenameProvider')
-    expect(monacoSourceEditorUiSource).toContain('resolveRenameLocation')
-    expect(monacoSourceEditorUiSource).toContain('registerDocumentFormattingEditProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerDocumentRangeFormattingEditProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerCodeActionProvider')
-    expect(monacoSourceEditorUiSource).toContain('registerDocumentSemanticTokensProvider')
-    expect(monacoSourceEditorUiSource).toContain('requestCompletion')
-    expect(monacoSourceEditorUiSource).toContain('resolveCompletionItem')
-    expect(monacoSourceEditorUiSource).toContain('requestCompletionItemResolve')
-    expect(monacoSourceEditorUiSource).toContain('getMonacoCompletionLspItem')
-    expect(monacoSourceEditorUiSource).toContain('resolveMonacoCompletionSuggestion')
-    expect(monacoSourceEditorUiSource).toContain('requestHover')
-    expect(monacoSourceEditorUiSource).toContain('requestSignatureHelp')
-    expect(monacoSourceEditorUiSource).toContain('requestDocumentHighlights')
-    expect(monacoSourceEditorUiSource).toContain('requestDocumentLinks')
-    expect(monacoSourceEditorUiSource).toContain('requestFoldingRanges')
-    expect(monacoSourceEditorUiSource).toContain('requestDocumentColors')
-    expect(monacoSourceEditorUiSource).toContain('requestColorPresentations')
-    expect(monacoSourceEditorUiSource).toContain('requestInlayHints')
-    expect(monacoSourceEditorUiSource).toContain('resolveInlayHint')
-    expect(monacoSourceEditorUiSource).toContain('requestInlayHintResolve')
-    expect(monacoSourceEditorUiSource).toContain('createMonacoInlayHintCache')
-    expect(monacoSourceEditorUiSource).toContain('inlayHintsCacheRef.current.restore')
-    expect(monacoSourceEditorUiSource).toContain('inlayHintsCacheRef.current.remember')
-    expect(monacoSourceEditorUiSource).toContain('requestDefinition')
-    expect(monacoSourceEditorUiSource).toContain('requestReferences')
-    expect(monacoSourceEditorUiSource).toContain('requestDocumentSymbols')
-    expect(monacoSourceEditorUiSource).toContain('requestSelectionRanges')
-    expect(monacoSourceEditorUiSource).toContain('requestPrepareRename')
-    expect(monacoSourceEditorUiSource).toContain('requestRename')
-    expect(monacoSourceEditorUiSource).toContain('requestFormatting')
-    expect(monacoSourceEditorUiSource).toContain('requestRangeFormatting')
-    expect(monacoSourceEditorUiSource).toContain('requestCodeActions')
-    expect(monacoSourceEditorUiSource).toContain('resolveCodeAction')
-    expect(monacoSourceEditorUiSource).toContain('requestCodeActionResolve')
-    expect(monacoSourceEditorUiSource).toContain('requestSemanticTokens')
-    expect(monacoSourceEditorUiSource).toContain('requestSemanticTokensFullDelta')
+    expect(monacoSourceEditorUiSource).toContain(
+      'registerMonacoSourceEditorLanguageProviders'
+    )
+    expect(monacoSourceEditorUiSource).not.toContain('registerCompletionItemProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerCompletionItemProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'createSourceEditorCompletionContextFromMonaco'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerHoverProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'createMonacoDiagnosticHoverContents'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerSignatureHelpProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerDocumentHighlightProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerLinkProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerFoldingRangeProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerColorProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerInlayHintsProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerDefinitionProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerReferenceProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerDocumentSymbolProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerSelectionRangeProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerRenameProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('resolveRenameLocation')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerDocumentFormattingEditProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerDocumentRangeFormattingEditProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('registerCodeActionProvider')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'registerDocumentSemanticTokensProvider'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestCompletion')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('resolveCompletionItem')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestCompletionItemResolve')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('getMonacoCompletionLspItem')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'resolveMonacoCompletionSuggestion'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestHover')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestSignatureHelp')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestDocumentHighlights')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestDocumentLinks')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestFoldingRanges')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestDocumentColors')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestColorPresentations')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestInlayHints')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('resolveInlayHint')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestInlayHintResolve')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('createMonacoInlayHintCache')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('inlayHintsCache.restore')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('inlayHintsCache.remember')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestDefinition')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestReferences')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestDocumentSymbols')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestSelectionRanges')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestPrepareRename')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestRename')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestFormatting')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestRangeFormatting')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestCodeActions')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('resolveCodeAction')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestCodeActionResolve')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('requestSemanticTokens')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'requestSemanticTokensFullDelta'
+    )
     expect(monacoTypstConfigSource).toContain('TINYMIST_COMPLETION_TRIGGER_CHARACTERS')
     expect(monacoTypstConfigSource).toContain("'#'")
     expect(monacoTypstConfigSource).toContain("'@'")
-    expect(monacoSourceEditorUiSource).toContain(
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
       'triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
     )
-    expect(monacoSourceEditorUiSource).toContain('monaco.languages.CompletionTriggerKind.Invoke')
-    expect(monacoSourceEditorUiSource).toContain('triggerKind: 1')
-    expect(monacoSourceEditorUiSource).toContain('triggerKind: 2')
-    expect(monacoSourceEditorUiSource).toContain('triggerKind: 3')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'monaco.languages.CompletionTriggerKind.Invoke'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('triggerKind: 1')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('triggerKind: 2')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('triggerKind: 3')
     expect(monacoTypstConfigSource).toContain('TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS')
-    expect(monacoSourceEditorUiSource).toContain(
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
       'signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS'
     )
-    expect(monacoSourceEditorUiSource).toContain('completionItemInsertTextRules')
-    expect(monacoSourceEditorUiSource).toContain('CompletionItemInsertTextRule.InsertAsSnippet')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain('completionItemInsertTextRules')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      'CompletionItemInsertTextRule.InsertAsSnippet'
+    )
     expect(sourceUi).not.toContain('fakeCompletion')
     expect(sourceUi).not.toContain('fakeHover')
     expect(sourceUi).not.toContain('fakeCodeAction')
