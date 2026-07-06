@@ -1,6 +1,5 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createMonacoDiagnosticHoverContents } from './monaco-source-editor-diagnostics'
 import {
   createMonacoCodeActionList,
   createMonacoColorPresentations,
@@ -10,7 +9,6 @@ import {
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
   createMonacoDocumentSymbols,
-  createMonacoHover,
   createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
@@ -38,7 +36,6 @@ import {
   localizeSourceLensCodeActionsResponse,
   localizeSourceLensColorPresentationsResponse,
   localizeSourceLensCompletionResponse,
-  localizeSourceLensDiagnosticMarkers,
   localizeSourceLensDocumentColorsResponse,
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
@@ -55,6 +52,16 @@ import {
   localizeSourceLensReferenceLocationsResponse,
   localizeSourceLensRenameWorkspaceEdit
 } from './source-lens-language-navigation'
+import {
+  createMonacoCompletionRange,
+  createSourceEditorCompletionContextFromMonaco,
+  createSourceLensHover,
+  createSourceLensLanguageFeatureDocumentRequest,
+  createSourceLensLanguageFeatureRangeRequest,
+  createSourceLensLanguageFeatureRequest,
+  emptySourceLensMonacoCodeActionList,
+  emptySourceLensMonacoInlayHintList
+} from './source-lens-monaco-language-provider-helpers'
 
 export function registerSourceLensMonacoLanguageProviders({
   modelRef,
@@ -719,221 +726,4 @@ export function registerSourceLensMonacoLanguageProviders({
       releaseDocumentSemanticTokens() {}
     })
   ]
-}
-
-function createSourceLensHover({
-  response,
-  model,
-  context,
-  diagnosticMarkers,
-  localOffset
-}: {
-  response: unknown
-  model: monaco.editor.ITextModel
-  context: SourceLensLanguageContext
-  diagnosticMarkers: SourceEditorDiagnosticMarker[]
-  localOffset: number
-}): monaco.languages.Hover | null {
-  const lensUri = model.uri.toString()
-  const localizedDiagnosticMarkers = localizeSourceLensDiagnosticMarkers({
-    context,
-    lensUri,
-    markers: diagnosticMarkers
-  })
-  const diagnosticContents = createMonacoDiagnosticHoverContents({
-    markers: localizedDiagnosticMarkers,
-    offset: localOffset,
-    uri: lensUri
-  })
-  const lspHover = createMonacoHover({ response, range: undefined })
-  const contents = [...diagnosticContents, ...(lspHover?.contents ?? [])]
-  if (contents.length === 0) {
-    return null
-  }
-
-  return {
-    contents,
-    ...(lspHover?.range ? { range: lspHover.range } : {})
-  }
-}
-
-function createSourceEditorCompletionContextFromMonaco(
-  context: monaco.languages.CompletionContext
-): { triggerKind: 1 | 2 | 3; triggerCharacter?: string } {
-  switch (context.triggerKind) {
-    case monaco.languages.CompletionTriggerKind.Invoke:
-      return { triggerKind: 1 }
-    case monaco.languages.CompletionTriggerKind.TriggerCharacter:
-      return {
-        triggerKind: 2,
-        ...(typeof context.triggerCharacter === 'string' && context.triggerCharacter.length > 0
-          ? { triggerCharacter: context.triggerCharacter }
-          : {})
-      }
-    case monaco.languages.CompletionTriggerKind.TriggerForIncompleteCompletions:
-      return { triggerKind: 3 }
-    default:
-      return { triggerKind: 1 }
-  }
-}
-
-function createSourceLensLanguageFeatureRequest({
-  model,
-  modelRef,
-  position,
-  languageContextRef,
-  languageServiceSessionRef
-}: {
-  model: monaco.editor.ITextModel
-  modelRef: { current: monaco.editor.ITextModel | null }
-  position: monaco.Position
-  languageContextRef: { current: SourceLensLanguageContext | null }
-  languageServiceSessionRef: {
-    current: SourceEditorLanguageServiceSession | null
-  }
-}): {
-  context: SourceLensLanguageContext
-  session: SourceEditorLanguageServiceSession
-  sourceOffset: number
-} | null {
-  if (model !== modelRef.current) {
-    return null
-  }
-
-  const context = languageContextRef.current
-  const session = languageServiceSessionRef.current
-  if (
-    !context ||
-    !session ||
-    !session.client.getState().openDocuments[context.document.uri]
-  ) {
-    return null
-  }
-
-  const localOffset = model.getOffsetAt(position)
-  const sourceOffset = context.toSourceSelection({
-    start: localOffset,
-    end: localOffset
-  }).start
-
-  return {
-    context,
-    session,
-    sourceOffset
-  }
-}
-
-function createSourceLensLanguageFeatureRangeRequest({
-  model,
-  modelRef,
-  range,
-  languageContextRef,
-  languageServiceSessionRef
-}: {
-  model: monaco.editor.ITextModel
-  modelRef: { current: monaco.editor.ITextModel | null }
-  range: monaco.IRange
-  languageContextRef: { current: SourceLensLanguageContext | null }
-  languageServiceSessionRef: {
-    current: SourceEditorLanguageServiceSession | null
-  }
-}): {
-  context: SourceLensLanguageContext
-  session: SourceEditorLanguageServiceSession
-  sourceRange: { start: number; end: number }
-} | null {
-  if (model !== modelRef.current) {
-    return null
-  }
-
-  const context = languageContextRef.current
-  const session = languageServiceSessionRef.current
-  if (
-    !context ||
-    !session ||
-    !session.client.getState().openDocuments[context.document.uri]
-  ) {
-    return null
-  }
-
-  const start = model.getOffsetAt({
-    lineNumber: range.startLineNumber,
-    column: range.startColumn
-  })
-  const end = model.getOffsetAt({
-    lineNumber: range.endLineNumber,
-    column: range.endColumn
-  })
-
-  return {
-    context,
-    session,
-    sourceRange: context.toSourceSelection({
-      start: Math.min(start, end),
-      end: Math.max(start, end)
-    })
-  }
-}
-
-function createSourceLensLanguageFeatureDocumentRequest({
-  model,
-  modelRef,
-  languageContextRef,
-  languageServiceSessionRef
-}: {
-  model: monaco.editor.ITextModel
-  modelRef: { current: monaco.editor.ITextModel | null }
-  languageContextRef: { current: SourceLensLanguageContext | null }
-  languageServiceSessionRef: {
-    current: SourceEditorLanguageServiceSession | null
-  }
-}): {
-  context: SourceLensLanguageContext
-  session: SourceEditorLanguageServiceSession
-} | null {
-  if (model !== modelRef.current) {
-    return null
-  }
-
-  const context = languageContextRef.current
-  const session = languageServiceSessionRef.current
-  if (
-    !context ||
-    !session ||
-    !session.client.getState().openDocuments[context.document.uri]
-  ) {
-    return null
-  }
-
-  return {
-    context,
-    session
-  }
-}
-
-function emptySourceLensMonacoInlayHintList(): monaco.languages.InlayHintList {
-  return {
-    hints: [],
-    dispose() {}
-  }
-}
-
-function emptySourceLensMonacoCodeActionList(): monaco.languages.CodeActionList {
-  return {
-    actions: [],
-    dispose() {}
-  }
-}
-
-function createMonacoCompletionRange(
-  model: monaco.editor.ITextModel,
-  position: monaco.Position
-): monaco.Range {
-  const word = model.getWordUntilPosition(position)
-  return new monaco.Range(
-    position.lineNumber,
-    word.startColumn,
-    position.lineNumber,
-    word.endColumn
-  )
 }
