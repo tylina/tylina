@@ -2496,8 +2496,11 @@ function PreviewPane({
     selectedRenderedPositions,
     svgPages
   })
-  const activeInputBridgePlacement = isInputBridgeComposing
-    ? (compositionInputBridgePlacement ?? inputBridgePlacement)
+  const shouldHoldCompositionInputBridgePlacement =
+    compositionInputBridgePlacement !== null &&
+    (isInputBridgeComposing || !inputBridgePlacement)
+  const activeInputBridgePlacement = shouldHoldCompositionInputBridgePlacement
+    ? compositionInputBridgePlacement
     : inputBridgePlacement
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
@@ -2512,7 +2515,6 @@ function PreviewPane({
   const releaseInputBridgeCompositionPlacement = (): void => {
     cancelInputBridgeCompositionRelease()
     setIsInputBridgeComposing(false)
-    setCompositionInputBridgePlacement(null)
   }
 
   const scheduleInputBridgeCompositionRelease = (): void => {
@@ -2520,7 +2522,6 @@ function PreviewPane({
     inputBridgeCompositionReleaseFrameRef.current = requestAnimationFrame(() => {
       inputBridgeCompositionReleaseFrameRef.current = null
       setIsInputBridgeComposing(false)
-      setCompositionInputBridgePlacement(null)
     })
   }
 
@@ -2627,6 +2628,24 @@ function PreviewPane({
     incrementalSvgRenderJob,
     onIncrementalSvgRendererReset,
     svgPages
+  ])
+
+  useEffect(() => {
+    if (
+      !isInputBridgeComposing &&
+      inputBridgePlacement &&
+      compositionInputBridgePlacement
+    ) {
+      setCompositionInputBridgePlacement(null)
+    }
+  }, [
+    isInputBridgeComposing,
+    inputBridgePlacement?.style.left,
+    inputBridgePlacement?.style.top,
+    inputBridgePlacement?.style.height,
+    compositionInputBridgePlacement?.style.left,
+    compositionInputBridgePlacement?.style.top,
+    compositionInputBridgePlacement?.style.height
   ])
 
   useEffect(() => {
