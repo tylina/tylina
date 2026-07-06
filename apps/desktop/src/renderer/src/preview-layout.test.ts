@@ -870,28 +870,25 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
-  test('passes a viewport render window to the incremental SVG DOM renderer', () => {
+  test('keeps the incremental SVG DOM renderer on full-window rendering until page cache exists', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain('createIncrementalSvgRenderWindowForViewport')
-    expect(appSource).toContain('createPreviewIncrementalSvgRenderWindow')
-    expect(appSource).toContain(
+    expect(appSource).not.toContain('createPreviewIncrementalSvgRenderWindow')
+    expect(appSource).not.toContain('createIncrementalSvgRenderWindowForViewport')
+    expect(appSource).toContain('renderer.applyFrame(incrementalSvgRenderJob.frame)')
+    expect(appSource).not.toContain(
       'renderer.applyFrame(incrementalSvgRenderJob.frame, renderWindow)'
     )
-    expect(appSource).toContain('scrollTop: documentSurface.scrollTop')
-    expect(appSource).toContain('renderedClientWidth: documentSurface.clientWidth')
   })
 
-  test('rerenders the current incremental SVG session when viewport scroll or size changes', () => {
+  test('does not patch the single incremental SVG root with scroll-only viewport windows', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain('incrementalSvgViewportRenderKeyRef')
-    expect(appSource).toContain('incrementalSvgViewportRenderFrameRef')
-    expect(appSource).toContain('scheduleIncrementalSvgViewportRender')
-    expect(appSource).toContain('renderer.renderWindow(renderWindow)')
-    expect(appSource).toContain('requestAnimationFrame')
-    expect(appSource).toContain('ResizeObserver')
-    expect(appSource).toContain('onScroll={handleDocumentSurfaceScroll}')
+    expect(appSource).not.toContain('incrementalSvgViewportRenderKeyRef')
+    expect(appSource).not.toContain('incrementalSvgViewportRenderFrameRef')
+    expect(appSource).not.toContain('scheduleIncrementalSvgViewportRender')
+    expect(appSource).not.toContain('renderer.renderWindow(renderWindow)')
+    expect(appSource).not.toContain('onScroll={handleDocumentSurfaceScroll}')
   })
 
   test('restores the source lens anchor selection when cancelling without a preview draft', () => {

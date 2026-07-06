@@ -98,10 +98,8 @@ import {
 } from './editor-state'
 import {
   createIncrementalSvgDomRenderer,
-  createIncrementalSvgRenderWindowForViewport,
   type IncrementalSvgDomRenderResult,
-  type IncrementalSvgDomRenderer,
-  type IncrementalSvgRenderWindow
+  type IncrementalSvgDomRenderer
 } from './incremental-svg-dom-renderer'
 import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
 import {
@@ -2399,53 +2397,6 @@ function createIncrementalSvgRenderStateResult(
   }
 }
 
-function createPreviewIncrementalSvgRenderWindow({
-  documentSurface,
-  svgPages
-}: {
-  documentSurface: HTMLElement
-  svgPages: EditorState['preview']['svgPages']
-}): IncrementalSvgRenderWindow | undefined {
-  if (svgPages.length === 0 || documentSurface.clientWidth <= 0) {
-    return undefined
-  }
-
-  const documentSize = svgPages.reduce(
-    (size, page) => ({
-      width: Math.max(size.width, page.pageSize.width),
-      height: size.height + page.pageSize.height
-    }),
-    { width: 0, height: 0 }
-  )
-
-  if (documentSize.width <= 0 || documentSize.height <= 0) {
-    return undefined
-  }
-
-  return createIncrementalSvgRenderWindowForViewport({
-    viewport: {
-      scrollLeft: documentSurface.scrollLeft,
-      scrollTop: documentSurface.scrollTop,
-      clientWidth: documentSurface.clientWidth,
-      clientHeight: documentSurface.clientHeight
-    },
-    documentSize,
-    renderedClientWidth: documentSurface.clientWidth,
-    overscanPx: Math.max(documentSurface.clientHeight, 320)
-  })
-}
-
-function createIncrementalSvgRenderWindowKey(
-  renderWindow: IncrementalSvgRenderWindow
-): string {
-  return [
-    renderWindow.loX,
-    renderWindow.loY,
-    renderWindow.hiX,
-    renderWindow.hiY
-  ].join(':')
-}
-
 interface DocumentInputBridgePlacement {
   pageIndex: number
   style: ReactCSSProperties
@@ -2532,10 +2483,6 @@ function PreviewPane({
   const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
   const incrementalSvgRendererRef = useRef<IncrementalSvgDomRenderer | null>(null)
   const incrementalSvgRenderJobKeyRef = useRef<string | null>(null)
-  const incrementalSvgViewportRenderKeyRef = useRef<string | null>(null)
-  const incrementalSvgViewportRenderFrameRef = useRef<number | null>(null)
-  const incrementalSvgViewportRenderRunningRef = useRef(false)
-  const incrementalSvgViewportRenderPendingRef = useRef(false)
   const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
@@ -2554,69 +2501,6 @@ function PreviewPane({
     : inputBridgePlacement
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
-
-  const scheduleIncrementalSvgViewportRender = (): void => {
-    if (incrementalSvgViewportRenderFrameRef.current !== null) {
-      return
-    }
-
-    incrementalSvgViewportRenderFrameRef.current = requestAnimationFrame(() => {
-      incrementalSvgViewportRenderFrameRef.current = null
-      void renderCurrentIncrementalSvgViewport()
-    })
-  }
-
-  const renderCurrentIncrementalSvgViewport = async (): Promise<void> => {
-    if (
-      previewKind !== 'typst' ||
-      incrementalSvgRenderJob ||
-      svgPages.length === 0
-    ) {
-      return
-    }
-
-    if (incrementalSvgViewportRenderRunningRef.current) {
-      incrementalSvgViewportRenderPendingRef.current = true
-      return
-    }
-
-    const renderer = incrementalSvgRendererRef.current
-    const documentSurface = documentSurfaceRef.current
-    if (!renderer || !documentSurface) {
-      return
-    }
-
-    const renderWindow = createPreviewIncrementalSvgRenderWindow({
-      documentSurface,
-      svgPages
-    })
-    if (!renderWindow) {
-      return
-    }
-
-    const renderWindowKey = createIncrementalSvgRenderWindowKey(renderWindow)
-    if (incrementalSvgViewportRenderKeyRef.current === renderWindowKey) {
-      return
-    }
-
-    incrementalSvgViewportRenderRunningRef.current = true
-    try {
-      await renderer.renderWindow(renderWindow)
-      incrementalSvgViewportRenderKeyRef.current = renderWindowKey
-    } catch (error) {
-      console.error('Incremental SVG viewport render failed', error)
-    } finally {
-      incrementalSvgViewportRenderRunningRef.current = false
-      if (incrementalSvgViewportRenderPendingRef.current) {
-        incrementalSvgViewportRenderPendingRef.current = false
-        scheduleIncrementalSvgViewportRender()
-      }
-    }
-  }
-
-  const handleDocumentSurfaceScroll = (): void => {
-    scheduleIncrementalSvgViewportRender()
-  }
 
   const cancelInputBridgeCompositionRelease = (): void => {
     if (inputBridgeCompositionReleaseFrameRef.current !== null) {
@@ -2642,17 +2526,10 @@ function PreviewPane({
 
   useEffect(() => {
     return () => {
-      if (incrementalSvgViewportRenderFrameRef.current !== null) {
-        cancelAnimationFrame(incrementalSvgViewportRenderFrameRef.current)
-        incrementalSvgViewportRenderFrameRef.current = null
-      }
       cancelInputBridgeCompositionRelease()
       incrementalSvgRendererRef.current?.dispose()
       incrementalSvgRendererRef.current = null
       incrementalSvgRenderJobKeyRef.current = null
-      incrementalSvgViewportRenderKeyRef.current = null
-      incrementalSvgViewportRenderRunningRef.current = false
-      incrementalSvgViewportRenderPendingRef.current = false
     }
   }, [])
 
@@ -2689,19 +2566,12 @@ function PreviewPane({
         incrementalSvgRendererRef.current ??
         (await createIncrementalSvgDomRenderer({ rootElement }))
       incrementalSvgRendererRef.current = renderer
-      const documentSurface = documentSurfaceRef.current
-      const renderWindow = documentSurface
-        ? createPreviewIncrementalSvgRenderWindow({ documentSurface, svgPages })
-        : undefined
-      const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame, renderWindow)
+      const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame)
       if (cancelled) {
         return
       }
 
       incrementalSvgRenderJobKeyRef.current = jobKey
-      incrementalSvgViewportRenderKeyRef.current = renderWindow
-        ? createIncrementalSvgRenderWindowKey(renderWindow)
-        : null
       incrementalSvgRehydrateRequestKeyRef.current = null
       onIncrementalSvgRenderResult(
         incrementalSvgRenderJob.request,
@@ -2722,37 +2592,8 @@ function PreviewPane({
     incrementalSvgRenderJob,
     onIncrementalSvgRenderResult,
     onIncrementalSvgRenderError,
-    onIncrementalSvgRendererReset,
-    svgPages
+    onIncrementalSvgRendererReset
   ])
-
-  useEffect(() => {
-    if (previewKind !== 'typst' || incrementalSvgRenderJob || svgPages.length === 0) {
-      return
-    }
-
-    scheduleIncrementalSvgViewportRender()
-  }, [previewKind, incrementalSvgRenderJob, svgPages])
-
-  useEffect(() => {
-    if (previewKind !== 'typst' || typeof ResizeObserver === 'undefined') {
-      return
-    }
-
-    const documentSurface = documentSurfaceRef.current
-    if (!documentSurface) {
-      return
-    }
-
-    const resizeObserver = new ResizeObserver(() => {
-      scheduleIncrementalSvgViewportRender()
-    })
-    resizeObserver.observe(documentSurface)
-
-    return () => {
-      resizeObserver.disconnect()
-    }
-  }, [previewKind, incrementalSvgRenderJob, svgPages])
 
   useEffect(() => {
     if (
@@ -2856,7 +2697,6 @@ function PreviewPane({
       onPaste={onPaste}
       onCompositionStart={onCompositionStart}
       onCompositionEnd={onCompositionEnd}
-      onScroll={handleDocumentSurfaceScroll}
       ref={documentSurfaceRef}
       onPointerDown={(event) => {
         if (isInteractiveDocumentControl(event.target)) {
