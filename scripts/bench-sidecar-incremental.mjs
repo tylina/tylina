@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 const repoRoot = resolve(import.meta.dirname, '..')
+const requireFromDesktop = createRequire(resolve(repoRoot, 'apps/desktop/package.json'))
 const sidecarCommand =
   process.env.TYLINA_TINYMIST_SIDECAR ?? resolve(repoRoot, 'target/debug/tylina-tinymist')
+const rendererWasmPath = resolve(
+  repoRoot,
+  'local/typst.ts/packages/renderer/pkg/typst_ts_renderer_bg.wasm'
+)
 
 const fixtures = [
   {
@@ -159,6 +165,113 @@ function createSidecar() {
   }
 }
 
+let rendererModulePromise = null
+
+async function loadRendererModules() {
+  rendererModulePromise ??= (async () => {
+    const [{ Window }, typstRendererModule, patchModule] = await Promise.all([
+      import(requireFromDesktop.resolve('happy-dom')),
+      import(requireFromDesktop.resolve('@myriaddreamin/typst-ts-renderer')),
+      import(requireFromDesktop.resolve('@myriaddreamin/typst.ts/render/svg/patch'))
+    ])
+    const window = new Window()
+    globalThis.window = window
+    globalThis.document = window.document
+    globalThis.SVGElement = window.SVGElement
+    globalThis.Node = window.Node
+
+    await typstRendererModule.default({
+      module_or_path: readFileSync(rendererWasmPath)
+    })
+
+    const patchRoot = patchModule.patchRoot ?? patchModule.default?.patchRoot
+    if (typeof patchRoot !== 'function') {
+      throw new Error('Cannot load typst.ts SVG patchRoot for renderer benchmark')
+    }
+
+    return {
+      TypstRenderer: typstRendererModule.TypstRenderer,
+      patchRoot
+    }
+  })()
+
+  return rendererModulePromise
+}
+
+async function createRendererBenchSession() {
+  const { TypstRenderer, patchRoot } = await loadRendererModules()
+  const typstRenderer = new TypstRenderer()
+  const rootElement = document.createElement('div')
+  const session = typstRenderer.create_session()
+  let initialized = false
+
+  function renderFrame(frame) {
+    const startedAt = performance.now()
+    const payload = decodeIncrementalSvgFramePayload(frame)
+    if (frame.frameKind === 'new') {
+      typstRenderer.reset(session)
+      rootElement.replaceChildren()
+      initialized = false
+    } else if (!initialized) {
+      throw new Error('Cannot render diff-v1 before a new frame')
+    }
+
+    typstRenderer.manipulate_data(session, 'merge', payload)
+    initialized = true
+    const hiY = Math.min(session.doc_height, 900)
+    const patchSvg = typstRenderer.render_svg_diff(session, 0, 0, session.doc_width, hiY)
+    applySvgPatch(rootElement, patchRoot, patchSvg)
+
+    return {
+      durationMs: performance.now() - startedAt,
+      pageCount: session.pages_info.page_count,
+      documentHeight: session.doc_height,
+      domBytes: Buffer.byteLength(rootElement.innerHTML, 'utf8')
+    }
+  }
+
+  function dispose() {
+    session.free()
+    rootElement.replaceChildren()
+  }
+
+  return { renderFrame, dispose }
+}
+
+function decodeIncrementalSvgFramePayload(frame) {
+  const bytes = decodeBase64Bytes(frame.frameBase64)
+  const separatorIndex = bytes.indexOf(','.charCodeAt(0))
+  if (separatorIndex <= 0) {
+    throw new Error('Incremental SVG frame is missing its protocol prefix')
+  }
+  return bytes.slice(separatorIndex + 1)
+}
+
+function decodeBase64Bytes(base64) {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index)
+  }
+  return bytes
+}
+
+function applySvgPatch(rootElement, patchRoot, patchSvg) {
+  const template = document.createElement('template')
+  template.innerHTML = patchSvg.trim()
+  const nextSvg = template.content.firstElementChild
+  if (!(nextSvg instanceof SVGElement)) {
+    throw new Error('Typst incremental SVG renderer did not return an SVG element')
+  }
+
+  const previousSvg = rootElement.firstElementChild
+  if (previousSvg instanceof SVGElement) {
+    patchRoot(previousSvg, nextSvg)
+  } else {
+    rootElement.replaceChildren(nextSvg)
+  }
+}
+
 async function measureCompileToIncrementalSvgFrame(source) {
   const sidecar = createSidecar()
   const edited = `${source}\nTylina perf edit.\n`
@@ -184,6 +297,40 @@ async function measureCompileToIncrementalSvgFrame(source) {
     }
     return rows
   } finally {
+    sidecar.dispose()
+  }
+}
+
+async function measureRendererViewportPatch(source) {
+  const sidecar = createSidecar()
+  const renderer = await createRendererBenchSession()
+  const edited = `${source}\nTylina perf edit.\n`
+  const runs = [
+    { source, label: 'initial', sourceRevision: 0, full: true },
+    { source, label: 'unchanged', sourceRevision: 0, full: false },
+    { source: edited, label: 'append text', sourceRevision: 1, full: false },
+    { source, label: 'backspace/remove append', sourceRevision: 2, full: false }
+  ]
+
+  try {
+    const rows = []
+    for (const run of runs) {
+      const { result } = await sidecar.run(
+        run.source,
+        { kind: 'compileToIncrementalSvgFrame', full: run.full },
+        run.sourceRevision
+      )
+      const frame = result.incrementalSvgFrame
+      rows.push({
+        label: run.label,
+        frameKind: frame.frameKind,
+        sourceRevision: frame.sourceRevision,
+        ...renderer.renderFrame(frame)
+      })
+    }
+    return rows
+  } finally {
+    renderer.dispose()
     sidecar.dispose()
   }
 }
@@ -258,6 +405,13 @@ for (const fixture of fixtures) {
     for (const row of frameRows) {
       console.log(
         `compileToIncrementalSvgFrame ${row.label}: ${formatMs(row.durationMs)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, frameBytes=${row.frameBytes}, frameBase64Bytes=${row.frameBase64Bytes}`
+      )
+    }
+
+    const renderRows = await measureRendererViewportPatch(source)
+    for (const row of renderRows) {
+      console.log(
+        `rendererViewportPatch ${row.label}: ${formatMs(row.durationMs)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, pageCount=${row.pageCount}, documentHeight=${row.documentHeight.toFixed(1)}, domBytes=${row.domBytes}`
       )
     }
 
