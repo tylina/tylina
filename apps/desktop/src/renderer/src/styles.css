@@ -816,6 +816,29 @@ textarea {
   animation: previewProgress 1.1s ease-in-out infinite;
 }
 
+.workspaceEmptyDocument {
+  display: grid;
+  min-height: 100%;
+  place-items: center;
+  background: #ffffff;
+}
+
+.workspaceEmptyState {
+  display: grid;
+  gap: 7px;
+  max-width: min(420px, calc(100vw - 80px));
+  color: #8d929a;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.workspaceEmptyState strong {
+  color: #4f5359;
+  font-size: 14px;
+  font-weight: 600;
+}
+
 @keyframes previewProgress {
   0% {
     transform: translateX(0);

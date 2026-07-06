@@ -250,7 +250,11 @@ describe('Typst preview layout CSS', () => {
     expect(workspaceSidebarUiSource).toContain(
       "type WorkspaceSidebarView = 'workspaces' | 'files' | 'outline'"
     )
-    expect(workspaceSidebarUiSource).toContain("useState<WorkspaceSidebarView>('workspaces')")
+    expect(workspaceSidebarUiSource).toContain(
+      "useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))"
+    )
+    expect(workspaceSidebarUiSource).toContain("activeRecentEntry?.kind === 'workspace'")
+    expect(workspaceSidebarUiSource).toContain("currentView === 'files' ? 'workspaces' : currentView")
     expect(workspaceSidebarUiSource).toContain('createNextWorkspaceSidebarView')
     expect(workspaceSidebarUiSource).toContain("return canShowFiles ? 'files' : 'outline'")
     expect(workspaceSidebarUiSource).toContain("return 'workspaces'")
@@ -1342,5 +1346,21 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('background: #ffffff')
     expect(styles).toContain('.previewProgress')
     expect(styles).toContain('.previewFirstRenderError')
+  })
+
+  test('shows a no-main workspace surface instead of stale document content while browsing folders', () => {
+    const styles = readFileSync(stylesPath, 'utf8')
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('const isBrowsingWorkspaceWithoutMain =')
+    expect(appSource).toContain('createBrowsingWorkspaceRecordFromPersistedWorkspaceSession')
+    expect(appSource).toContain('createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord')
+    expect(appSource).toContain('WorkspaceNoMainDocumentSurface')
+    expect(appSource).toContain('isBrowsingWorkspaceWithoutMain ? (')
+    expect(appSource).toContain('data-preview-kind="workspace-empty"')
+    expect(appSource).toContain('data-testid="workspace-empty-document"')
+    expect(appSource).toContain('Double-click a Typst file in Files to set the main file.')
+    expect(styles).toContain('.workspaceEmptyDocument')
+    expect(styles).toContain('.workspaceEmptyState')
   })
 })

@@ -11,6 +11,8 @@ import {
 import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,
+  createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
+  createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
   applyPersistedWorkspaceOpenResultToState,
   createPersistedRecentEntryId,
   filterPersistedRecentEntriesByRemovedIds,
@@ -348,6 +350,102 @@ describe('workspace persistence model', () => {
     expect(result.state.compileStatus).toBe('success')
     expect(result.session.mode).toBe('split')
     expect(result.session.currentWorkspaceRootPath).toBe(currentState.workspace.rootPath)
+  })
+
+  test('creates a persisted session for a no-main browsing workspace without inventing a main file', () => {
+    const workspaceRecord = {
+      rootPath: '/Users/orangex4/workspace/book',
+      mainFilePath: null,
+      activeSourceFilePath: null,
+      files: {
+        '/Users/orangex4/workspace/book/main.typ': {
+          path: '/Users/orangex4/workspace/book/main.typ',
+          contents: '= Book\n'
+        },
+        '/Users/orangex4/workspace/book/chapter.typ': {
+          path: '/Users/orangex4/workspace/book/chapter.typ',
+          contents: '= Chapter\n'
+        }
+      },
+      resources: {}
+    }
+
+    const session = createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
+      record: workspaceRecord,
+      sidebarCollapsed: false,
+      mode: 'document',
+      now: 80,
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath: workspaceRecord.rootPath,
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 20
+        }
+      ]
+    })
+
+    expect(session).toEqual({
+      version: 1,
+      updatedAt: 80,
+      sidebarCollapsed: false,
+      currentWorkspaceRootPath: workspaceRecord.rootPath,
+      activeSourceFilePath: null,
+      mode: 'document',
+      workspaces: [workspaceRecord],
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath: workspaceRecord.rootPath,
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 80
+        }
+      ]
+    })
+  })
+
+  test('restores a persisted no-main workspace as a browsing workspace record', () => {
+    const workspaceRecord = {
+      rootPath: '/Users/orangex4/workspace/book',
+      mainFilePath: null,
+      activeSourceFilePath: null,
+      files: {
+        '/Users/orangex4/workspace/book/main.typ': {
+          path: '/Users/orangex4/workspace/book/main.typ',
+          contents: '= Book\n'
+        }
+      },
+      resources: {}
+    }
+    const session = {
+      version: 1 as const,
+      updatedAt: 90,
+      sidebarCollapsed: false,
+      currentWorkspaceRootPath: workspaceRecord.rootPath,
+      activeSourceFilePath: null,
+      mode: 'document' as const,
+      workspaces: [workspaceRecord],
+      recentEntries: [
+        {
+          kind: 'workspace' as const,
+          rootPath: workspaceRecord.rootPath,
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 90
+        }
+      ]
+    }
+
+    expect(createBrowsingWorkspaceRecordFromPersistedWorkspaceSession(session)).toBe(
+      workspaceRecord
+    )
+    expect(
+      createEditorStateFromPersistedWorkspaceSession(session, {
+        hasDocumentIntelligence: true
+      }).workspace.rootPath
+    ).not.toBe(workspaceRecord.rootPath)
   })
 
   test('drops invalid persisted workspaces and falls back to the default initial state', () => {

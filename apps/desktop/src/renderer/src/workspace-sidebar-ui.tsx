@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import {
   IconBook,
@@ -46,11 +46,20 @@ export function WorkspaceSidebar({
   const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
   const canShowFiles = activeRecentEntry?.kind === 'workspace'
   const [workspaceSidebarView, setWorkspaceSidebarView] =
-    useState<WorkspaceSidebarView>('workspaces')
+    useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
   const [pendingDeleteRecentEntryId, setPendingDeleteRecentEntryId] = useState<string | null>(null)
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
+
+  useEffect(() => {
+    if (activeRecentEntry?.kind === 'workspace') {
+      setWorkspaceSidebarView('files')
+      return
+    }
+
+    setWorkspaceSidebarView((currentView) => (currentView === 'files' ? 'workspaces' : currentView))
+  }, [activeRecentEntry?.id, activeRecentEntry?.kind])
 
   return (
     <aside

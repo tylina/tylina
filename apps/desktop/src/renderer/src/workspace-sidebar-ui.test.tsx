@@ -113,13 +113,13 @@ describe('WorkspaceSidebar', () => {
       )
     })
 
-    expect(screenText(container)).toContain('Workspaces')
-    click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Files')
     click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Outline')
     click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Workspaces')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Files')
   })
 
   test('uses icon rows and separates source-file open from main-file switch in Files view', () => {
@@ -210,7 +210,6 @@ describe('WorkspaceSidebar', () => {
       )
     })
 
-    click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Files')
     expect(container.querySelector('.workspaceTreeIconFolder')).toBeTruthy()
     expect(container.querySelectorAll('[data-workspace-file-icon="typst"]')).toHaveLength(2)
@@ -339,6 +338,10 @@ describe('WorkspaceSidebar', () => {
       )
     })
 
+    click(container, '[data-sidebar-view-toggle]')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Workspaces')
+
     click(container, '[data-workspace-action="delete-recent"]')
     expect(screenText(container)).toContain('Remove from Recents?')
     expect(screenText(container)).toContain('This does not delete files on disk.')
@@ -386,6 +389,10 @@ describe('WorkspaceSidebar', () => {
       )
     })
 
+    click(container, '[data-sidebar-view-toggle]')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Workspaces')
+
     const activeButton = container.querySelector<HTMLButtonElement>('[data-recent-kind="workspace"]')
     expect(activeButton?.disabled).toBe(true)
     click(container, '[data-recent-kind="workspace"]')
@@ -420,6 +427,10 @@ describe('WorkspaceSidebar', () => {
         />
       )
     })
+
+    await clickAsync(container, '[data-sidebar-view-toggle]')
+    await clickAsync(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Workspaces')
 
     await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="open-item"]')
     expect(onRequestOpenItem).toHaveBeenCalledTimes(1)

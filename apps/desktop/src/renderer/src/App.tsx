@@ -131,9 +131,11 @@ import { createWorkspaceSidebarModel } from './workspace-ui-model'
 import type { WorkspaceSidebarRecentEntry } from './workspace-ui-model'
 import {
   applyPersistedWorkspaceOpenResultToState,
+  createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
   createPersistedRecentEntryId,
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,
+  createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
   filterPersistedRecentEntriesByRemovedIds,
   mergePersistedRecentEntries,
   removePersistedRecentEntry,
@@ -343,6 +345,8 @@ export function App(): JSX.Element {
   >([])
   const [browsingWorkspaceRecord, setBrowsingWorkspaceRecord] =
     useState<PersistedWorkspaceRecord | null>(null)
+  const browsingWorkspaceRecordRef = useRef(browsingWorkspaceRecord)
+  browsingWorkspaceRecordRef.current = browsingWorkspaceRecord
   const workspaceRecentEntriesRef = useRef(workspaceRecentEntries)
   workspaceRecentEntriesRef.current = workspaceRecentEntries
   const removedRecentEntryIdsRef = useRef<Set<string>>(new Set())
@@ -369,6 +373,7 @@ export function App(): JSX.Element {
   const syncedSourceEditorDocumentRef = useRef<{ uri: string; version: number } | null>(
     null
   )
+  const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
@@ -458,6 +463,7 @@ export function App(): JSX.Element {
       : null
   const compileRequestKey = createEditorCompileRequestKey(editorState)
   const shouldShowCompileNotice =
+    !isBrowsingWorkspaceWithoutMain &&
     editorState.compileStatus === 'failed' &&
     editorState.compileError &&
     !(sourceLensDraft && hasSourceLensPreviewDraft)
@@ -504,7 +510,7 @@ export function App(): JSX.Element {
       return
     }
 
-    if (editorState.mode === 'document') {
+    if (editorState.mode === 'document' || isBrowsingWorkspaceWithoutMain) {
       const syncedDocument = syncedSourceEditorDocumentRef.current
       if (syncedDocument) {
         syncedSourceEditorDocumentRef.current = null
@@ -548,6 +554,7 @@ export function App(): JSX.Element {
   }, [
     editorState.mode,
     editorState.workspace,
+    isBrowsingWorkspaceWithoutMain,
     sourceEditorLanguageService,
     sourcePaneState.document.uri,
     sourcePaneState.document.version,
@@ -574,12 +581,19 @@ export function App(): JSX.Element {
         }
 
         if (session) {
+          const browsingWorkspace =
+            createBrowsingWorkspaceRecordFromPersistedWorkspaceSession(session)
           setWorkspaceRecentEntries(session.recentEntries)
-          setEditorState(
-            createEditorStateFromPersistedWorkspaceSession(session, {
-              hasDocumentIntelligence: Boolean(documentIntelligence)
-            })
-          )
+          if (browsingWorkspace) {
+            setBrowsingWorkspaceRecord(browsingWorkspace)
+          } else {
+            setBrowsingWorkspaceRecord(null)
+            setEditorState(
+              createEditorStateFromPersistedWorkspaceSession(session, {
+                hasDocumentIntelligence: Boolean(documentIntelligence)
+              })
+            )
+          }
           setIsWorkspaceSidebarCollapsed(session.sidebarCollapsed)
           persistWorkspaceSidebarCollapsedState(session.sidebarCollapsed)
         } else {
@@ -610,11 +624,20 @@ export function App(): JSX.Element {
     }
 
     const saveTimeoutId = window.setTimeout(() => {
-      const session = createPersistedWorkspaceSessionFromEditorState({
-        state: editorStateRef.current,
-        sidebarCollapsed: isWorkspaceSidebarCollapsed,
-        recentEntries: workspaceRecentEntriesRef.current
-      })
+      const browsingWorkspace = browsingWorkspaceRecordRef.current
+      const session =
+        browsingWorkspace?.mainFilePath === null
+          ? createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
+              record: browsingWorkspace,
+              sidebarCollapsed: isWorkspaceSidebarCollapsed,
+              mode: editorStateRef.current.mode === 'split' ? 'split' : 'document',
+              recentEntries: workspaceRecentEntriesRef.current
+            })
+          : createPersistedWorkspaceSessionFromEditorState({
+              state: editorStateRef.current,
+              sidebarCollapsed: isWorkspaceSidebarCollapsed,
+              recentEntries: workspaceRecentEntriesRef.current
+            })
       const filteredSession = {
         ...session,
         recentEntries: filterPersistedRecentEntriesByRemovedIds(
@@ -765,7 +788,7 @@ export function App(): JSX.Element {
   }, [documentIntelligence])
 
   useEffect(() => {
-    if (!documentIntelligence || !hasLoadedWorkspaceSession) {
+    if (!documentIntelligence || !hasLoadedWorkspaceSession || isBrowsingWorkspaceWithoutMain) {
       return
     }
 
@@ -794,7 +817,12 @@ export function App(): JSX.Element {
         window.clearTimeout(compileTimeoutId)
       }
     }
-  }, [documentIntelligence, hasLoadedWorkspaceSession, compileRequestKey])
+  }, [
+    documentIntelligence,
+    hasLoadedWorkspaceSession,
+    isBrowsingWorkspaceWithoutMain,
+    compileRequestKey
+  ])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -1006,7 +1034,9 @@ export function App(): JSX.Element {
           </div>
         ) : null}
 
-        {shouldShowSplitSurface ? (
+        {isBrowsingWorkspaceWithoutMain ? (
+          <WorkspaceNoMainDocumentSurface workspace={browsingWorkspaceRecord} />
+        ) : shouldShowSplitSurface ? (
           <SplitSurface
             sourcePane={
               <SourcePane
@@ -2415,6 +2445,29 @@ function createIncrementalSvgRenderStateResult(
 interface DocumentInputBridgePlacement {
   pageIndex: number
   style: ReactCSSProperties
+}
+
+function WorkspaceNoMainDocumentSurface({
+  workspace
+}: {
+  workspace: PersistedWorkspaceRecord | null
+}): JSX.Element {
+  const title = workspace ? createPathBasename(workspace.rootPath) : 'Workspace'
+
+  return (
+    <section
+      className="documentSurface workspaceEmptyDocument"
+      aria-label="Workspace without a main file"
+      data-testid="workspace-empty-document"
+      data-preview-kind="workspace-empty"
+      tabIndex={-1}
+    >
+      <article className="workspaceEmptyState">
+        <strong>{title}</strong>
+        <span>Double-click a Typst file in Files to set the main file.</span>
+      </article>
+    </section>
+  )
 }
 
 function PreviewPane({

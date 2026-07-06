@@ -48,6 +48,51 @@ export function createPersistedWorkspaceSessionFromEditorState({
   }
 }
 
+export function createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
+  record,
+  sidebarCollapsed,
+  mode,
+  now = Date.now(),
+  recentEntries = []
+}: {
+  record: PersistedWorkspaceRecord
+  sidebarCollapsed: boolean
+  mode: PersistedEditorMode
+  now?: number
+  recentEntries?: PersistedRecentEntry[]
+}): PersistedWorkspaceSession {
+  const currentRecentEntry = createCurrentRecentEntry({
+    record,
+    recentEntries,
+    updatedAt: now
+  })
+
+  return {
+    version: 1,
+    updatedAt: now,
+    sidebarCollapsed,
+    currentWorkspaceRootPath: record.rootPath,
+    activeSourceFilePath: record.activeSourceFilePath,
+    mode,
+    workspaces: [record],
+    recentEntries: mergePersistedRecentEntries([currentRecentEntry, ...recentEntries])
+  }
+}
+
+export function createBrowsingWorkspaceRecordFromPersistedWorkspaceSession(
+  session: PersistedWorkspaceSession | null
+): PersistedWorkspaceRecord | null {
+  if (!session) {
+    return null
+  }
+
+  const record =
+    session.workspaces.find(
+      (workspace) => workspace.rootPath === session.currentWorkspaceRootPath
+    ) ?? session.workspaces[0]
+  return record && record.mainFilePath === null ? record : null
+}
+
 export function mergePersistedRecentEntries(
   entries: PersistedRecentEntry[],
   limit = 20
