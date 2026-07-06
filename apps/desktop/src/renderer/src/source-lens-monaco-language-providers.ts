@@ -5,11 +5,13 @@ import {
   createMonacoCodeActionList,
   createMonacoColorPresentations,
   createMonacoCompletionList,
+  createMonacoDefinitionLinks,
   createMonacoDocumentColors,
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
   createMonacoHover,
   createMonacoInlayHints,
+  createMonacoReferenceLocations,
   createMonacoSelectionRanges,
   createMonacoSignatureHelp,
   createMonacoTextEdits,
@@ -33,11 +35,13 @@ import {
   localizeSourceLensCodeActionsResponse,
   localizeSourceLensColorPresentationsResponse,
   localizeSourceLensCompletionResponse,
+  localizeSourceLensDefinitionResponse,
   localizeSourceLensDiagnosticMarkers,
   localizeSourceLensDocumentColorsResponse,
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
+  localizeSourceLensReferenceLocationsResponse,
   localizeSourceLensSemanticTokensResponse,
   localizeSourceLensSelectionRangesResponse,
   localizeSourceLensTextEditsResponse,
@@ -433,6 +437,71 @@ export function registerSourceLensMonacoLanguageProviders({
         } catch (error) {
           console.error('Source lens code action failed', error)
           return emptySourceLensMonacoCodeActionList()
+        }
+      }
+    }),
+    monaco.languages.registerDefinitionProvider('typst', {
+      async provideDefinition(model, position) {
+        const request = createSourceLensLanguageFeatureRequest({
+          model,
+          modelRef,
+          position,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestDefinition({
+            document: request.context.document,
+            offset: request.sourceOffset
+          })
+          return createMonacoDefinitionLinks({
+            response: localizeSourceLensDefinitionResponse({
+              context: request.context,
+              lensUri: model.uri.toString(),
+              response
+            }),
+            createResource: (uri) => monaco.Uri.parse(uri)
+          })
+        } catch (error) {
+          console.error('Source lens definition failed', error)
+          return []
+        }
+      }
+    }),
+    monaco.languages.registerReferenceProvider('typst', {
+      async provideReferences(model, position, context) {
+        const request = createSourceLensLanguageFeatureRequest({
+          model,
+          modelRef,
+          position,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestReferences({
+            document: request.context.document,
+            offset: request.sourceOffset,
+            includeDeclaration: context.includeDeclaration
+          })
+          return createMonacoReferenceLocations({
+            response: localizeSourceLensReferenceLocationsResponse({
+              context: request.context,
+              lensUri: model.uri.toString(),
+              response
+            }),
+            createResource: (uri) => monaco.Uri.parse(uri)
+          })
+        } catch (error) {
+          console.error('Source lens references failed', error)
+          return []
         }
       }
     }),
