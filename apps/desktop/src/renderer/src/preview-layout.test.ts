@@ -793,9 +793,12 @@ describe('Typst preview layout CSS', () => {
       'registerDocumentSemanticTokensProvider'
     )
     expect(sourceLensMonacoSource).toContain('requestSemanticTokens')
+    expect(sourceLensMonacoSource).toContain('requestSemanticTokensFullDelta')
+    expect(sourceLensMonacoSource).toContain('applySemanticTokenDeltaResponse')
     expect(sourceLensMonacoSource).toContain(
       'localizeSourceLensSemanticTokensResponse'
     )
+    expect(sourceLensMonacoSource).toContain('createMonacoSemanticTokens')
     expect(appSource).toContain('sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}')
     expect(sourceLensMonacoSource).toContain(
       'TINYMIST_COMPLETION_TRIGGER_CHARACTERS'

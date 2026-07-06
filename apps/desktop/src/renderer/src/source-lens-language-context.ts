@@ -171,7 +171,7 @@ export function localizeSourceLensSemanticTokensResponse({
 }: {
   context: SourceLensLanguageContext
   response: unknown
-}): { data: number[] } | null {
+}): { resultId?: string; data: number[] } | null {
   if (!isRecord(response) || !Array.isArray(response.data)) {
     return null
   }
@@ -238,6 +238,7 @@ export function localizeSourceLensSemanticTokensResponse({
   }
 
   return {
+    ...(typeof response.resultId === 'string' ? { resultId: response.resultId } : {}),
     data: encodeSemanticTokens(localizedTokens)
   }
 }

@@ -97,6 +97,72 @@ export function createMonacoSemanticTokens(
   }
 }
 
+export function applySemanticTokenDeltaResponse({
+  previousData,
+  response
+}: {
+  previousData: number[]
+  response: unknown
+}): { resultId?: string; data: number[] } | null {
+  if (isRecord(response) && Array.isArray(response.data)) {
+    const data = response.data
+    return data.every((token) => Number.isInteger(token) && token >= 0) &&
+      data.length % 5 === 0
+      ? {
+          ...(typeof response.resultId === 'string' ? { resultId: response.resultId } : {}),
+          data: [...data]
+        }
+      : null
+  }
+
+  if (
+    !previousData.every((token) => Number.isInteger(token) && token >= 0) ||
+    previousData.length % 5 !== 0 ||
+    !isRecord(response) ||
+    !Array.isArray(response.edits)
+  ) {
+    return null
+  }
+
+  const data = [...previousData]
+  for (const edit of response.edits) {
+    if (!isRecord(edit)) {
+      return null
+    }
+    if (
+      typeof edit.start !== 'number' ||
+      !Number.isInteger(edit.start) ||
+      edit.start < 0 ||
+      typeof edit.deleteCount !== 'number' ||
+      !Number.isInteger(edit.deleteCount) ||
+      edit.deleteCount < 0 ||
+      edit.start > data.length ||
+      edit.start + edit.deleteCount > data.length
+    ) {
+      return null
+    }
+
+    if (edit.data !== undefined) {
+      if (
+        !Array.isArray(edit.data) ||
+        !edit.data.every((token) => Number.isInteger(token) && token >= 0)
+      ) {
+        return null
+      }
+      data.splice(edit.start, edit.deleteCount, ...edit.data)
+    } else {
+      data.splice(edit.start, edit.deleteCount)
+    }
+  }
+
+  return data.length % 5 === 0
+    ? {
+        ...(typeof response.resultId === 'string' ? { resultId: response.resultId } : {}),
+        data
+      }
+    : null
+}
+
 function createMonacoSemanticTokenEdits(edits: unknown[]): MonacoSemanticTokenEdit[] | null {
   const monacoEdits: MonacoSemanticTokenEdit[] = []
   for (const edit of edits) {

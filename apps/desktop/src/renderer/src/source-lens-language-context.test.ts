@@ -587,6 +587,7 @@ describe('source lens language context', () => {
         }
       })
     ).toEqual({
+      resultId: 'full-draft-result',
       data: [0, 2, 2, 5, 0]
     })
   })

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
+  applySemanticTokenDeltaResponse,
   createMonacoSemanticTokens
 } from './source-editor-semantic-tokens'
 
@@ -135,5 +136,46 @@ describe('source editor semantic tokens', () => {
     expect(
       createMonacoSemanticTokens({ edits: [{ start: 0, deleteCount: 0, data: ['bad'] }] })
     ).toBeNull()
+  })
+
+  test('applies LSP semantic token delta edits to cached full token data', () => {
+    expect(
+      applySemanticTokenDeltaResponse({
+        previousData: [0, 0, 1, 2, 0, 0, 2, 3, 5, 1],
+        response: {
+          resultId: 'next',
+          edits: [
+            {
+              start: 5,
+              deleteCount: 5,
+              data: [0, 4, 2, 6, 0]
+            }
+          ]
+        }
+      })
+    ).toEqual({
+      resultId: 'next',
+      data: [0, 0, 1, 2, 0, 0, 4, 2, 6, 0]
+    })
+
+    expect(
+      applySemanticTokenDeltaResponse({
+        previousData: [0, 0, 1, 2, 0],
+        response: { edits: [{ start: 99, deleteCount: 0 }] }
+      })
+    ).toBeNull()
+
+    expect(
+      applySemanticTokenDeltaResponse({
+        previousData: [0, 0, 1, 2, 0],
+        response: {
+          resultId: 'full-next',
+          data: [0, 1, 2, 6, 0]
+        }
+      })
+    ).toEqual({
+      resultId: 'full-next',
+      data: [0, 1, 2, 6, 0]
+    })
   })
 })
