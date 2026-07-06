@@ -325,7 +325,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('runMonacoExternalSync')
   })
 
-  test('registers Monaco LSP providers only after the current source document has been synced to Tinymist', () => {
+  test('keeps Monaco LSP providers mounted while the current source document is resyncing to Tinymist', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
@@ -350,10 +350,17 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain(
       'isLanguageServiceDocumentSynced: boolean'
     )
+    expect(monacoSourceEditorUiSource).toContain('if (!languageServiceSession)')
     expect(monacoSourceEditorUiSource).toContain(
-      'if (!languageServiceSession || !isLanguageServiceDocumentSynced)'
+      '}, [languageServiceSession, sourceDocument.languageId])'
     )
     expect(monacoSourceEditorUiSource).toContain(
+      'languageServiceSession.client.getState().openDocuments[sourceDocument.uri]'
+    )
+    expect(monacoSourceEditorUiSource).not.toContain(
+      'if (!languageServiceSession || !isLanguageServiceDocumentSynced)'
+    )
+    expect(monacoSourceEditorUiSource).not.toContain(
       '[languageServiceSession, sourceDocument.languageId, isLanguageServiceDocumentSynced]'
     )
   })
@@ -506,6 +513,18 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).not.toContain('createTypstMonarchTokenizer')
     expect(monacoSourceEditorUiSource).not.toContain('wordBasedSuggestions: true')
     expect(monacoSourceEditorUiSource).not.toContain("wordWrap: 'off'")
+  })
+
+  test('keeps Monaco language feature providers mounted during LSP document resync', () => {
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).not.toContain(
+      'if (!languageServiceSession || !isLanguageServiceDocumentSynced)'
+    )
+    expect(monacoSourceEditorUiSource).not.toContain(
+      'sourceDocument.languageId, isLanguageServiceDocumentSynced'
+    )
+    expect(monacoSourceEditorUiSource).toContain('}, [languageServiceSession, sourceDocument.languageId])')
   })
 
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {

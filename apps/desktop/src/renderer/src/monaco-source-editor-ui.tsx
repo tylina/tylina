@@ -83,7 +83,6 @@ export function MonacoSourceEditor({
   sourceSelection,
   diagnosticMarkers,
   languageServiceSession,
-  isLanguageServiceDocumentSynced,
   isActive,
   onActivate,
   onChange,
@@ -250,7 +249,7 @@ export function MonacoSourceEditor({
   useEffect(() => {
     configureMonaco()
 
-    if (!languageServiceSession || !isLanguageServiceDocumentSynced) {
+    if (!languageServiceSession) {
       return
     }
 
@@ -803,7 +802,7 @@ export function MonacoSourceEditor({
         disposable.dispose()
       }
     }
-  }, [languageServiceSession, sourceDocument.languageId, isLanguageServiceDocumentSynced])
+  }, [languageServiceSession, sourceDocument.languageId])
 
   return <div ref={containerRef} className="monacoSourceEditor" data-testid="monaco-source-editor" />
 }
