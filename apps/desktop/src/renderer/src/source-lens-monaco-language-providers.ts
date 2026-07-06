@@ -36,19 +36,21 @@ import {
   localizeSourceLensCodeActionsResponse,
   localizeSourceLensColorPresentationsResponse,
   localizeSourceLensCompletionResponse,
-  localizeSourceLensDefinitionResponse,
   localizeSourceLensDiagnosticMarkers,
   localizeSourceLensDocumentColorsResponse,
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
-  localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensInlayHintsResponse,
-  localizeSourceLensReferenceLocationsResponse,
   localizeSourceLensSemanticTokensResponse,
   localizeSourceLensSelectionRangesResponse,
   localizeSourceLensTextEditsResponse,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
+import {
+  localizeSourceLensDefinitionResponse,
+  localizeSourceLensDocumentSymbolsResponse,
+  localizeSourceLensReferenceLocationsResponse
+} from './source-lens-language-navigation'
 
 export function registerSourceLensMonacoLanguageProviders({
   modelRef,

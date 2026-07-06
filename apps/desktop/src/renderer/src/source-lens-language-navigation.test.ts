@@ -3,12 +3,12 @@ import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import { createSourceEditorDocument } from './source-editor-model'
+import { createSourceLensLanguageContext } from './source-lens-language-context'
 import {
-  createSourceLensLanguageContext,
   localizeSourceLensDefinitionResponse,
   localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensReferenceLocationsResponse
-} from './source-lens-language-context'
+} from './source-lens-language-navigation'
 
 describe('source lens language navigation context', () => {
   test('localizes definition targets into the lens model only', () => {
