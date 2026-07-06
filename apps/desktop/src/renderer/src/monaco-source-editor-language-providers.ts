@@ -121,6 +121,7 @@ export function registerMonacoSourceEditorLanguageProviders({
         if (
           !lspItem ||
           !languageServiceSession ||
+          !languageServiceSession.supportsCompletionItemResolve() ||
           !languageServiceSession.client.getState().openDocuments[sourceDocument.uri]
         ) {
           return item

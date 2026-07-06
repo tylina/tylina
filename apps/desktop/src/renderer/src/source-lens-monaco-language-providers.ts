@@ -154,6 +154,7 @@ export function registerSourceLensMonacoLanguageProviders({
           !lspItem ||
           !context ||
           !session ||
+          !session.supportsCompletionItemResolve() ||
           !session.client.getState().openDocuments[context.document.uri]
         ) {
           return item

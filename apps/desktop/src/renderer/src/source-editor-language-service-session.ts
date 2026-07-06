@@ -21,6 +21,7 @@ import { createSourceEditorDocument, type SourceEditorDocument } from './source-
 
 export interface SourceEditorLanguageServiceSession {
   client: SourceEditorLanguageServiceClient
+  supportsCompletionItemResolve(): boolean
   syncDocument({
     workspace,
     document,
@@ -54,6 +55,7 @@ export function createSourceEditorLanguageServiceSession({
   let workspaceSessionGeneration = 0
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
   let pinnedMainFilePath: string | null = null
+  let supportsCompletionItemResolve = false
 
   async function ensureInitialized(workspace: WorkspaceState): Promise<WorkspaceSessionToken | null> {
     const languageServiceWorkspace = createSourceEditorLanguageServiceWorkspace(workspace)
@@ -71,16 +73,28 @@ export function createSourceEditorLanguageServiceSession({
       initializePromise = initializeSourceEditorLanguageService({
         transport,
         workspace: languageServiceWorkspace
-      }).catch((error: unknown) => {
-        if (
-          workspaceSessionGeneration === initializingGeneration &&
-          initializedWorkspaceRootUri === languageServiceWorkspace.rootUri
-        ) {
-          initializePromise = null
-          initializedWorkspaceRootUri = null
-        }
-        throw error
       })
+        .then((result: unknown) => {
+          if (
+            workspaceSessionGeneration === initializingGeneration &&
+            initializedWorkspaceRootUri === languageServiceWorkspace.rootUri
+          ) {
+            supportsCompletionItemResolve =
+              isCompletionItemResolveSupportedByInitializeResult(result)
+          }
+          return result
+        })
+        .catch((error: unknown) => {
+          if (
+            workspaceSessionGeneration === initializingGeneration &&
+            initializedWorkspaceRootUri === languageServiceWorkspace.rootUri
+          ) {
+            initializePromise = null
+            initializedWorkspaceRootUri = null
+            supportsCompletionItemResolve = false
+          }
+          throw error
+        })
     }
 
     const sessionToken = {
@@ -100,10 +114,15 @@ export function createSourceEditorLanguageServiceSession({
     pinnedMainFilePath = null
     initializePromise = null
     initializedWorkspaceRootUri = null
+    supportsCompletionItemResolve = false
   }
 
   return {
     client,
+
+    supportsCompletionItemResolve() {
+      return supportsCompletionItemResolve
+    },
 
     async syncDocument({ workspace, document, contentChanges }) {
       const sessionToken = await ensureInitialized(workspace)
@@ -169,6 +188,28 @@ export function createSourceEditorLanguageServiceSession({
       initializedWorkspaceRootUri === token.rootUri
     )
   }
+}
+
+function isCompletionItemResolveSupportedByInitializeResult(result: unknown): boolean {
+  if (!isRecord(result)) {
+    return false
+  }
+
+  const capabilities = result.capabilities
+  if (!isRecord(capabilities)) {
+    return false
+  }
+
+  const completionProvider = capabilities.completionProvider
+  if (!isRecord(completionProvider)) {
+    return false
+  }
+
+  return completionProvider.resolveProvider === true
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
 interface WorkspaceSessionToken {

@@ -675,6 +675,9 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorLanguageProvidersSource).toContain('requestCompletion')
     expect(monacoSourceEditorLanguageProvidersSource).toContain('resolveCompletionItem')
     expect(monacoSourceEditorLanguageProvidersSource).toContain('requestCompletionItemResolve')
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      '!languageServiceSession.supportsCompletionItemResolve()'
+    )
     expect(monacoSourceEditorLanguageProvidersSource).toContain('getMonacoCompletionLspItem')
     expect(monacoSourceEditorLanguageProvidersSource).toContain(
       'resolveMonacoCompletionSuggestion'
@@ -860,6 +863,9 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoSource).toContain('requestCompletion')
     expect(sourceLensMonacoSource).toContain('resolveCompletionItem')
     expect(sourceLensMonacoSource).toContain('requestCompletionItemResolve')
+    expect(sourceLensMonacoSource).toContain(
+      '!session.supportsCompletionItemResolve()'
+    )
     expect(sourceLensMonacoSource).toContain('getMonacoCompletionLspItem')
     expect(sourceLensMonacoSource).toContain('resolveMonacoCompletionSuggestion')
     expect(sourceLensMonacoSource).toContain('registerHoverProvider')

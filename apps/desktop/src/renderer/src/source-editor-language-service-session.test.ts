@@ -61,6 +61,59 @@ describe('source editor language service session', () => {
     ])
   })
 
+  test('tracks whether Tinymist supports completion item resolve', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValueOnce({
+      capabilities: {
+        completionProvider: {
+          resolveProvider: false
+        }
+      }
+    })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#rect()\n'
+      }
+    })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    expect(session.supportsCompletionItemResolve()).toBe(false)
+
+    await session.syncDocument({
+      workspace,
+      document: createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    })
+
+    expect(session.supportsCompletionItemResolve()).toBe(false)
+
+    vi.mocked(api.request).mockResolvedValueOnce({
+      capabilities: {
+        completionProvider: {
+          resolveProvider: true
+        }
+      }
+    })
+    const nextWorkspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: {
+        '/project/main.typ': '#circle()\n'
+      }
+    })
+
+    await session.syncDocument({
+      workspace: nextWorkspace,
+      document: createSourceEditorDocument({
+        workspace: nextWorkspace,
+        filePath: nextWorkspace.mainFilePath
+      })
+    })
+
+    expect(session.supportsCompletionItemResolve()).toBe(true)
+  })
+
   test('syncs imported workspace Typst files alongside the active source document', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
