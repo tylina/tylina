@@ -1007,9 +1007,12 @@ textarea {
 .sourceLensMonacoEditor {
   display: block;
   width: 100%;
-  height: min(240px, max(30px, calc(var(--source-lens-rows, 1) * 18px + 14px)));
+  height: min(
+    var(--source-lens-max-height, 360px),
+    max(30px, calc(var(--source-lens-rows, 1) * 18px + 14px))
+  );
   min-height: 30px;
-  max-height: 240px;
+  max-height: var(--source-lens-max-height, 360px);
   overflow: hidden;
   border: 0;
   border-radius: 5px;

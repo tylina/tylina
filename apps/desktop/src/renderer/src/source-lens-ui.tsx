@@ -13,9 +13,11 @@ import {
 } from './source-lens'
 import {
   createSourceLensEditorLayout,
+  createSourceLensEditorSizing,
   SOURCE_LENS_ACTION_GAP_PX,
   SOURCE_LENS_DOCUMENT_GAP_PX,
   SOURCE_LENS_DOCUMENT_MARGIN_PX,
+  SOURCE_LENS_MAX_HEIGHT_PX,
   type SourceLensEditorLayout
 } from './source-lens-layout'
 import { SourceLensMonacoEditor } from './source-lens-monaco-editor-ui'
@@ -97,26 +99,21 @@ export function SourceLensEditor({
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
   const [sourceLensLayout, setSourceLensLayout] =
     useState<SourceLensEditorLayout | null>(null)
-  const sourceLensLines = value.split('\n')
-  const sourceLensRowCount = Math.min(8, Math.max(1, sourceLensLines.length))
-  const sourceLensLongestLineLength = Math.max(
-    1,
-    ...sourceLensLines.map((line) => line.length)
-  )
-  const sourceLensWidthCh = Math.min(58, Math.max(12, sourceLensLongestLineLength + 2))
-  const sourceLensSize = sourceLensRowCount === 1 && !compileError ? 'inline' : 'block'
+  const sourceLensSizing = createSourceLensEditorSizing({ value, compileError })
   const sourceLensStyle: CSSProperties & {
     '--source-lens-width-ch': string
     '--source-lens-max-width': string
+    '--source-lens-max-height': string
   } = {
     left: sourceLensLayout ? `${sourceLensLayout.leftPx}px` : `${anchor.leftPercent}%`,
     top: sourceLensLayout ? `${sourceLensLayout.topPx}px` : `${anchor.topPercent}%`,
     opacity: sourceLensLayout ? undefined : 0,
     pointerEvents: sourceLensLayout ? undefined : 'none',
-    '--source-lens-width-ch': `${sourceLensWidthCh}ch`,
+    '--source-lens-width-ch': `${sourceLensSizing.widthCh}ch`,
     '--source-lens-max-width': sourceLensLayout
       ? `${sourceLensLayout.maxWidthPx}px`
-      : `calc(100% - ${SOURCE_LENS_DOCUMENT_MARGIN_PX * 2}px)`
+      : `calc(100% - ${SOURCE_LENS_DOCUMENT_MARGIN_PX * 2}px)`,
+    '--source-lens-max-height': `${SOURCE_LENS_MAX_HEIGHT_PX}px`
   }
 
   useLayoutEffect(() => {
@@ -206,8 +203,8 @@ export function SourceLensEditor({
     pageSize.width,
     pageSize.height,
     value,
-    sourceLensRowCount,
-    sourceLensWidthCh,
+    sourceLensSizing.rowCount,
+    sourceLensSizing.widthCh,
     compileError
   ])
 
@@ -218,7 +215,7 @@ export function SourceLensEditor({
       className="sourceLens"
       data-testid="source-lens"
       data-source-lens-horizontal={anchor.horizontalPlacement}
-      data-source-lens-size={sourceLensSize}
+      data-source-lens-size={sourceLensSizing.size}
       data-source-lens-vertical={
         sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement
       }
@@ -252,7 +249,7 @@ export function SourceLensEditor({
     >
       <SourceLensMonacoEditor
         value={value}
-        rowCount={sourceLensRowCount}
+        rowCount={sourceLensSizing.rowCount}
         initialSelection={initialSelection}
         shouldFocus={isSourceLensMeasured}
         autoTriggerSuggest={shouldAutoTriggerSourceLensSuggest(triggerKind)}

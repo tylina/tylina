@@ -476,7 +476,7 @@
 - [ ] Inline math lens 的 source caret/selection 与 rendered preview caret/selection 通过 provider/draft mapping 双向同步；点击或拖选 rendered math preview 能回到 lens 内 source offset/range。
 - [ ] Lens 定位必须避开当前 active edit range；不能遮挡正在编辑的文字、公式、图形或块。
 - [ ] Lens 宽度按内容和上下文自适应；短内容保持短而轻，超过最大宽度或可用空间时才折行或内部滚动。
-- [ ] 多行 lens 按内容行数自适应高度，超过最大行数后才显示内部滚动条。
+- [x] 多行 Monaco source lens 的代码级 sizing 已抽到 `source-lens-layout.ts`: 单行 lens 仍保持 inline，最长行控制宽度，多行 lens 最多显示 14 行并把最大高度提高到 360px，超过阈值后依赖 Monaco 内部滚动；已有 `source-lens-ui.test.ts` 覆盖。真实 Fletcher/CeTZ/长 code/script 视觉截图和滚动条体验仍由后续真实窗口验收覆盖。
 - [ ] Lens 可以被用户临时拖动避开内容；拖动只影响当前 editing session，不进入 source/history。
 - [ ] 小范围 source lens 可编辑数字、颜色、短字符串、inline math、函数参数；其中 inline math 优先走自动 lens，而不是只靠选区按钮。
 - [ ] 中等范围 source lens 可编辑 display math、table cell/caption、短 table/figure、theorem body、较小 CeTZ/Fletcher 调用；Theorion theorem body 已有真实窗口中英 source lens 实时预览和提交回写验证，其它中等块还未完成。

@@ -1064,7 +1064,7 @@ describe('Typst preview layout CSS', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
 
-    expect(sourceLensUiSource).toContain('data-source-lens-size={sourceLensSize}')
+    expect(sourceLensUiSource).toContain('data-source-lens-size={sourceLensSizing.size}')
     expect(sourceLensUiSource).toContain('data-testid="source-lens-commit"')
     expect(sourceLensUiSource).toContain('data-testid="source-lens-cancel"')
     expect(sourceLensUiSource).toContain('sourceLensActionCommit')

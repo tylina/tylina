@@ -3,6 +3,8 @@ import type { EditorState } from './editor-state'
 export const SOURCE_LENS_DOCUMENT_MARGIN_PX = 8
 export const SOURCE_LENS_DOCUMENT_GAP_PX = 8
 export const SOURCE_LENS_ACTION_GAP_PX = 6
+export const SOURCE_LENS_MAX_VISIBLE_ROWS = 14
+export const SOURCE_LENS_MAX_HEIGHT_PX = 360
 
 export interface SourceLensEditorLayoutInput {
   pageRect: { width: number; height: number }
@@ -22,6 +24,17 @@ export interface SourceLensEditorLayout {
   widthPx: number
   maxWidthPx: number
   verticalPlacement: 'above' | 'below'
+}
+
+export interface SourceLensEditorSizingInput {
+  value: string
+  compileError: string | null
+}
+
+export interface SourceLensEditorSizing {
+  rowCount: number
+  widthCh: number
+  size: 'inline' | 'block'
 }
 
 interface SourceLensVerticalCandidate {
@@ -93,6 +106,25 @@ export function createSourceLensEditorLayout({
     widthPx: width,
     maxWidthPx: maxWidth,
     verticalPlacement: verticalCandidate.placement
+  }
+}
+
+export function createSourceLensEditorSizing({
+  value,
+  compileError
+}: SourceLensEditorSizingInput): SourceLensEditorSizing {
+  const lines = value.split('\n')
+  const rowCount = Math.min(
+    SOURCE_LENS_MAX_VISIBLE_ROWS,
+    Math.max(1, lines.length)
+  )
+  const longestLineLength = Math.max(1, ...lines.map((line) => line.length))
+  const widthCh = Math.min(58, Math.max(12, longestLineLength + 2))
+
+  return {
+    rowCount,
+    widthCh,
+    size: rowCount === 1 && !compileError ? 'inline' : 'block'
   }
 }
 

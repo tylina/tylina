@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
-import { createSourceLensEditorLayout } from './source-lens-layout'
+import {
+  createSourceLensEditorLayout,
+  createSourceLensEditorSizing
+} from './source-lens-layout'
 
 describe('source lens editor layout', () => {
   test('prefers placing the lens above the selected document range', () => {
@@ -104,5 +107,28 @@ describe('source lens editor layout', () => {
     expect(layout.verticalPlacement).toBe('above')
     expect(layout.topPx).toBeLessThanOrEqual(1020 - 8 - 72)
     expect(layout.topPx).toBeGreaterThanOrEqual(608)
+  })
+
+  test('allows taller multi-line Monaco lenses without making single-line lenses block-sized', () => {
+    expect(
+      createSourceLensEditorSizing({
+        value: 'let x = 1',
+        compileError: null
+      })
+    ).toEqual({
+      rowCount: 1,
+      widthCh: 12,
+      size: 'inline'
+    })
+
+    expect(
+      createSourceLensEditorSizing({
+        value: Array.from({ length: 18 }, (_, index) => `line ${index}`).join('\n'),
+        compileError: null
+      })
+    ).toMatchObject({
+      rowCount: 14,
+      size: 'block'
+    })
   })
 })
