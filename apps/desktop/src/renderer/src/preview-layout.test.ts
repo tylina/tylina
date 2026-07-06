@@ -721,6 +721,13 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('requestSignatureHelp')
     expect(sourceLensMonacoEditorUiSource).toContain('createMonacoDiagnosticMarkerData')
     expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensDiagnosticMarkers')
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'registerDocumentSemanticTokensProvider'
+    )
+    expect(sourceLensMonacoEditorUiSource).toContain('requestSemanticTokens')
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'localizeSourceLensSemanticTokensResponse'
+    )
     expect(appSource).toContain('sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}')
     expect(sourceLensMonacoEditorUiSource).toContain(
       'TINYMIST_COMPLETION_TRIGGER_CHARACTERS'

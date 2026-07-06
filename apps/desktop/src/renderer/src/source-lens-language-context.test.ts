@@ -6,7 +6,8 @@ import { createSourceEditorDocument } from './source-editor-model'
 import {
   createSourceLensLanguageContext,
   localizeSourceLensCompletionResponse,
-  localizeSourceLensDiagnosticMarkers
+  localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensSemanticTokensResponse
 } from './source-lens-language-context'
 
 describe('source lens language context', () => {
@@ -280,5 +281,39 @@ describe('source lens language context', () => {
         code: 'E001'
       }
     ])
+  })
+
+  test('localizes semantic tokens from the full draft document into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n$ al $\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const replaceStart = document.text.indexOf('$ al $')
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + '$ al $'.length },
+      value: '$ al $',
+      selection: { start: '$ al'.length, end: '$ al'.length },
+      version: 3
+    })
+
+    expect(
+      localizeSourceLensSemanticTokensResponse({
+        context,
+        response: {
+          resultId: 'full-draft-result',
+          data: [
+            0, 0, 4, 2, 0,
+            1, 2, 2, 5, 0
+          ]
+        }
+      })
+    ).toEqual({
+      data: [0, 2, 2, 5, 0]
+    })
   })
 })

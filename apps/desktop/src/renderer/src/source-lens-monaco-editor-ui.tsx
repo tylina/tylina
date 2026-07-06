@@ -13,6 +13,11 @@ import {
   createMonacoSignatureHelp
 } from './monaco-source-editor-language-features'
 import {
+  TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
+  TINYMIST_SEMANTIC_TOKEN_TYPES,
+  createMonacoSemanticTokens
+} from './source-editor-semantic-tokens'
+import {
   configureMonaco,
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
   TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS,
@@ -24,6 +29,7 @@ import type { SourceEditorLanguageServiceSession } from './source-editor-languag
 import {
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensSemanticTokensResponse,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
 import {
@@ -404,6 +410,43 @@ export function SourceLensMonacoEditor({
             return null
           }
         }
+      }),
+      monaco.languages.registerDocumentSemanticTokensProvider('typst', {
+        getLegend() {
+          return {
+            tokenModifiers: [...TINYMIST_SEMANTIC_TOKEN_MODIFIERS],
+            tokenTypes: [...TINYMIST_SEMANTIC_TOKEN_TYPES]
+          }
+        },
+        async provideDocumentSemanticTokens(model) {
+          const context = languageContextRef.current
+          const session = languageServiceSessionRef.current
+          if (
+            model !== modelRef.current ||
+            !context ||
+            !session ||
+            !session.client.getState().openDocuments[context.document.uri]
+          ) {
+            return null
+          }
+
+          try {
+            const response = await session.client.requestSemanticTokens({
+              document: context.document
+            })
+            const localizedResponse = localizeSourceLensSemanticTokensResponse({
+              context,
+              response
+            })
+            return createMonacoSemanticTokens(localizedResponse, {
+              source: model.getValue()
+            })
+          } catch (error) {
+            console.error('Source lens semantic tokens failed', error)
+            return null
+          }
+        },
+        releaseDocumentSemanticTokens() {}
       })
     ]
 

@@ -162,6 +162,109 @@ export function localizeSourceLensDiagnosticMarkers({
   })
 }
 
+export function localizeSourceLensSemanticTokensResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): { data: number[] } | null {
+  if (!isRecord(response) || !Array.isArray(response.data)) {
+    return null
+  }
+
+  const data = response.data
+  if (!data.every((token) => Number.isInteger(token) && token >= 0) || data.length % 5 !== 0) {
+    return null
+  }
+
+  const localizedTokens: Array<{
+    line: number
+    start: number
+    length: number
+    tokenType: number
+    tokenModifiers: number
+  }> = []
+  let line = 0
+  let start = 0
+  for (let index = 0; index < data.length; index += 5) {
+    const deltaLine = data[index] as number
+    const deltaStart = data[index + 1] as number
+    const length = data[index + 2] as number
+    const tokenType = data[index + 3] as number
+    const tokenModifiers = data[index + 4] as number
+
+    if (deltaLine > 0) {
+      line += deltaLine
+      start = deltaStart
+    } else {
+      start += deltaStart
+    }
+
+    if (length <= 0) {
+      continue
+    }
+
+    const localSelection = context.toLocalSelection(
+      lspRangeToSourceSelection(context.document.text, {
+        start: { line, character: start },
+        end: { line, character: start + length }
+      })
+    )
+    if (!localSelection) {
+      continue
+    }
+
+    const localRange = sourceSelectionToLspRange(context.localText, localSelection)
+    if (localRange.start.line !== localRange.end.line) {
+      continue
+    }
+
+    const localLength = localRange.end.character - localRange.start.character
+    if (localLength <= 0) {
+      continue
+    }
+
+    localizedTokens.push({
+      line: localRange.start.line,
+      start: localRange.start.character,
+      length: localLength,
+      tokenType,
+      tokenModifiers
+    })
+  }
+
+  return {
+    data: encodeSemanticTokens(localizedTokens)
+  }
+}
+
+function encodeSemanticTokens(
+  tokens: Array<{
+    line: number
+    start: number
+    length: number
+    tokenType: number
+    tokenModifiers: number
+  }>
+): number[] {
+  const encoded: number[] = []
+  let previousLine = 0
+  let previousStart = 0
+  let hasPrevious = false
+  for (const token of tokens) {
+    const deltaLine = hasPrevious ? token.line - previousLine : token.line
+    const deltaStart =
+      hasPrevious && deltaLine === 0 ? token.start - previousStart : token.start
+    encoded.push(deltaLine, deltaStart, token.length, token.tokenType, token.tokenModifiers)
+    previousLine = token.line
+    previousStart = token.start
+    hasPrevious = true
+  }
+
+  return encoded
+}
+
 function localizeSourceLensCompletionTextEdit({
   context,
   textEdit
