@@ -6,6 +6,7 @@ import { createSourceEditorDocument } from './source-editor-model'
 import {
   createSourceLensLanguageContext,
   localizeSourceLensDefinitionResponse,
+  localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensReferenceLocationsResponse
 } from './source-lens-language-context'
 
@@ -142,6 +143,85 @@ describe('source lens language navigation context', () => {
       {
         uri: 'inmemory://tylina/source-lens/7.typ',
         range: {
+          start: { line: 0, character: 1 },
+          end: { line: 0, character: 6 }
+        }
+      }
+    ])
+  })
+
+  test('localizes document symbols inside the lens and promotes localized children', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n#alpha + #alpha\n#let beta = 2\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const value = '#alpha + #alpha'
+    const replaceStart = document.text.indexOf(value)
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + value.length },
+      value,
+      selection: { start: 1, end: 6 },
+      version: 7
+    })
+
+    expect(
+      localizeSourceLensDocumentSymbolsResponse({
+        context,
+        response: [
+          {
+            name: 'Document',
+            kind: 2,
+            range: {
+              start: { line: 0, character: 0 },
+              end: { line: 2, character: 13 }
+            },
+            selectionRange: {
+              start: { line: 0, character: 0 },
+              end: { line: 0, character: 4 }
+            },
+            children: [
+              {
+                name: 'alpha usage',
+                kind: 13,
+                range: {
+                  start: { line: 1, character: 0 },
+                  end: { line: 1, character: value.length }
+                },
+                selectionRange: {
+                  start: { line: 1, character: 1 },
+                  end: { line: 1, character: 6 }
+                }
+              },
+              {
+                name: 'beta',
+                kind: 13,
+                range: {
+                  start: { line: 2, character: 5 },
+                  end: { line: 2, character: 9 }
+                },
+                selectionRange: {
+                  start: { line: 2, character: 5 },
+                  end: { line: 2, character: 9 }
+                }
+              }
+            ]
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        name: 'alpha usage',
+        kind: 13,
+        range: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: value.length }
+        },
+        selectionRange: {
           start: { line: 0, character: 1 },
           end: { line: 0, character: 6 }
         }

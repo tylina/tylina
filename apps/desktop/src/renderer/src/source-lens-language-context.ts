@@ -354,6 +354,25 @@ export function localizeSourceLensReferenceLocationsResponse({
   })
 }
 
+export function localizeSourceLensDocumentSymbolsResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((symbol) =>
+    localizeSourceLensDocumentSymbol({
+      context,
+      symbol
+    })
+  )
+}
+
 export function localizeSourceLensDocumentColorsResponse({
   context,
   response
@@ -471,6 +490,55 @@ function localizeSourceLensDefinitionTarget({
   }
 
   return localizeSourceLensLocation({ context, lensUri, location: target })
+}
+
+function localizeSourceLensDocumentSymbol({
+  context,
+  symbol
+}: {
+  context: SourceLensLanguageContext
+  symbol: unknown
+}): Record<string, unknown>[] {
+  if (!isRecord(symbol)) {
+    return []
+  }
+
+  const children = Array.isArray(symbol.children)
+    ? symbol.children.flatMap((child) =>
+        localizeSourceLensDocumentSymbol({
+          context,
+          symbol: child
+        })
+      )
+    : []
+
+  if (!isLspRange(symbol.range) || !isLspRange(symbol.selectionRange)) {
+    return children
+  }
+
+  const range = localizeSourceLensLspRange({
+    context,
+    range: symbol.range
+  })
+  const selectionRange = localizeSourceLensLspRange({
+    context,
+    range: symbol.selectionRange
+  })
+  if (!range || !selectionRange) {
+    return children
+  }
+
+  const localized: Record<string, unknown> = {
+    ...symbol,
+    range,
+    selectionRange
+  }
+  if (children.length > 0) {
+    localized.children = children
+  } else {
+    delete localized.children
+  }
+  return [localized]
 }
 
 function localizeSourceLensLocation({

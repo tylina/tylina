@@ -9,6 +9,7 @@ import {
   createMonacoDocumentColors,
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
+  createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoInlayHints,
   createMonacoReferenceLocations,
@@ -40,6 +41,7 @@ import {
   localizeSourceLensDocumentColorsResponse,
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
+  localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensReferenceLocationsResponse,
   localizeSourceLensSemanticTokensResponse,
@@ -501,6 +503,35 @@ export function registerSourceLensMonacoLanguageProviders({
           })
         } catch (error) {
           console.error('Source lens references failed', error)
+          return []
+        }
+      }
+    }),
+    monaco.languages.registerDocumentSymbolProvider('typst', {
+      displayName: 'Tinymist',
+      async provideDocumentSymbols(model) {
+        const request = createSourceLensLanguageFeatureDocumentRequest({
+          model,
+          modelRef,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestDocumentSymbols({
+            document: request.context.document
+          })
+          return createMonacoDocumentSymbols({
+            response: localizeSourceLensDocumentSymbolsResponse({
+              context: request.context,
+              response
+            })
+          })
+        } catch (error) {
+          console.error('Source lens document symbols failed', error)
           return []
         }
       }
