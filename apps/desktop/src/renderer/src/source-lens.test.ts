@@ -25,10 +25,21 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  shouldAutoTriggerSourceLensSuggest,
   shouldFinishSourceLensOnBoundaryArrow
 } from './source-lens'
 
 describe('source lens triggers', () => {
+  test('auto-triggers Monaco suggestions only for semantic trigger lenses', () => {
+    expect(shouldAutoTriggerSourceLensSuggest('code')).toBe(true)
+    expect(shouldAutoTriggerSourceLensSuggest('reference')).toBe(true)
+    expect(shouldAutoTriggerSourceLensSuggest('inline-math')).toBe(false)
+    expect(shouldAutoTriggerSourceLensSuggest('label')).toBe(false)
+    expect(shouldAutoTriggerSourceLensSuggest('invisible-source')).toBe(false)
+    expect(shouldAutoTriggerSourceLensSuggest('provider-coarse')).toBe(false)
+    expect(shouldAutoTriggerSourceLensSuggest(undefined)).toBe(false)
+  })
+
   test('finishes the source lens only when arrow keys leave a collapsed text boundary', () => {
     expect(
       shouldFinishSourceLensOnBoundaryArrow({

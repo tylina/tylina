@@ -35,6 +35,12 @@ export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline'
 const LABEL_TRIGGER_DRAFT_VALUE = ' <_>'
 const LABEL_TRIGGER_DRAFT_SELECTION: SourceLensTextSelection = { start: 2, end: 3 }
 
+export function shouldAutoTriggerSourceLensSuggest(
+  triggerKind: SourceLensDraft['triggerKind'] | undefined
+): boolean {
+  return triggerKind === 'code' || triggerKind === 'reference'
+}
+
 export function applySourceLensTextInput({
   value,
   selection,

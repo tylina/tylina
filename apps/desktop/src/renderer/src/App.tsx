@@ -3213,6 +3213,7 @@ function PreviewPane({
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
                     initialSelection={sourceLensDraft.initialSelection}
+                    triggerKind={sourceLensDraft.triggerKind}
                     compileError={sourceLensError}
                     canCommit={canCommitSourceLensDraft}
                     languageContext={sourceLensLanguageContext}

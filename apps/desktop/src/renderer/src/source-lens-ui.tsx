@@ -6,7 +6,11 @@ import {
   type DocumentArrowDirection,
   type EditorState
 } from './editor-state'
-import type { SourceLensTextSelection } from './source-lens'
+import {
+  shouldAutoTriggerSourceLensSuggest,
+  type SourceLensDraft,
+  type SourceLensTextSelection
+} from './source-lens'
 import {
   createSourceLensEditorLayout,
   SOURCE_LENS_ACTION_GAP_PX,
@@ -59,6 +63,7 @@ export function SourceLensEditor({
   pageSize,
   value,
   initialSelection,
+  triggerKind,
   compileError,
   canCommit,
   languageContext,
@@ -73,6 +78,7 @@ export function SourceLensEditor({
   pageSize: { width: number; height: number }
   value: string
   initialSelection?: SourceLensTextSelection
+  triggerKind?: SourceLensDraft['triggerKind']
   compileError: string | null
   canCommit: boolean
   languageContext: SourceLensLanguageContext | null
@@ -247,6 +253,7 @@ export function SourceLensEditor({
         rowCount={sourceLensRowCount}
         initialSelection={initialSelection}
         shouldFocus={isSourceLensMeasured}
+        autoTriggerSuggest={shouldAutoTriggerSourceLensSuggest(triggerKind)}
         languageContext={languageContext}
         languageServiceSession={languageServiceSession}
         diagnosticMarkers={diagnosticMarkers}

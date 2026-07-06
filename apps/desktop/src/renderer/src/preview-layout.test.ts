@@ -825,6 +825,10 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createSourceLensLanguageContext')
     expect(appSource).toContain('sourceLensLanguageContext')
     expect(sourceLensUiSource).toContain('SourceLensMonacoEditor')
+    expect(appSource).toContain('triggerKind={sourceLensDraft.triggerKind}')
+    expect(sourceLensUiSource).toContain('shouldAutoTriggerSourceLensSuggest')
+    expect(sourceLensMonacoEditorUiSource).toContain('autoTriggerSuggest')
+    expect(sourceLensMonacoEditorUiSource).toContain('editor.action.triggerSuggest')
     expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
     expect(sourceLensMonacoEditorUiSource).toContain(
       'registerSourceLensMonacoLanguageProviders'

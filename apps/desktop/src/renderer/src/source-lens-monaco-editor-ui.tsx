@@ -29,6 +29,7 @@ export interface SourceLensMonacoEditorProps {
   rowCount: number
   initialSelection?: SourceLensTextSelection
   shouldFocus: boolean
+  autoTriggerSuggest: boolean
   languageContext: SourceLensLanguageContext | null
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
@@ -46,6 +47,7 @@ export function SourceLensMonacoEditor({
   rowCount,
   initialSelection,
   shouldFocus,
+  autoTriggerSuggest,
   languageContext,
   languageServiceSession,
   diagnosticMarkers,
@@ -60,6 +62,8 @@ export function SourceLensMonacoEditor({
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
   const applyingExternalChangeRef = useRef(false)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
+  const autoTriggerSuggestTimeoutRef = useRef<number | null>(null)
+  const hasAutoTriggeredSuggestRef = useRef(false)
   const languageContextRef = useRef<SourceLensLanguageContext | null>(languageContext)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef =
@@ -211,6 +215,10 @@ export function SourceLensMonacoEditor({
         disposable.dispose()
       }
       monaco.editor.setModelMarkers(model, SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER, [])
+      if (autoTriggerSuggestTimeoutRef.current !== null) {
+        window.clearTimeout(autoTriggerSuggestTimeoutRef.current)
+        autoTriggerSuggestTimeoutRef.current = null
+      }
       editor.dispose()
       model.dispose()
       editorRef.current = null
@@ -254,16 +262,25 @@ export function SourceLensMonacoEditor({
     editor.focus()
     if (initialSelection) {
       editor.setSelection(createMonacoSelectionFromSourceLensSelection(model, initialSelection))
-      return
+    } else {
+      editor.setSelection(
+        createMonacoSelectionFromSourceLensSelection(model, {
+          start: 0,
+          end: model.getValueLength()
+        })
+      )
     }
 
-    editor.setSelection(
-      createMonacoSelectionFromSourceLensSelection(model, {
-        start: 0,
-        end: model.getValueLength()
-      })
-    )
-  }, [initialSelection?.end, initialSelection?.start, shouldFocus])
+    if (autoTriggerSuggest && !hasAutoTriggeredSuggestRef.current) {
+      hasAutoTriggeredSuggestRef.current = true
+      autoTriggerSuggestTimeoutRef.current = window.setTimeout(() => {
+        autoTriggerSuggestTimeoutRef.current = null
+        if (editorRef.current === editor) {
+          editor.trigger('tylina-source-lens', 'editor.action.triggerSuggest', {})
+        }
+      }, 0)
+    }
+  }, [autoTriggerSuggest, initialSelection?.end, initialSelection?.start, shouldFocus])
 
   useEffect(() => {
     const model = modelRef.current
