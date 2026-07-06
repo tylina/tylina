@@ -17,6 +17,7 @@ import {
   createSourceEditorTextDocumentSelectionRangeParams,
   createSourceEditorTextDocumentSemanticTokensDeltaParams,
   createSourceEditorTextDocumentSemanticTokensParams,
+  createSourceEditorWorkspaceExecuteCommandParams,
   filterSourceEditorDiagnosticsForSelection,
   publishSourceEditorLanguageServiceDiagnostics,
   syncSourceEditorLanguageServiceDocument,
@@ -44,13 +45,15 @@ import {
   type SourceEditorTextDocumentRenameParams,
   type SourceEditorTextDocumentSelectionRangeParams,
   type SourceEditorTextDocumentSemanticTokensDeltaParams,
-  type SourceEditorTextDocumentSemanticTokensParams
+  type SourceEditorTextDocumentSemanticTokensParams,
+  type SourceEditorWorkspaceExecuteCommandParams
 } from './source-editor-language-service-bridge'
 import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
 
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
   | 'tinymist/fsChange'
+  | 'workspace/executeCommand'
   | 'textDocument/codeAction'
   | 'textDocument/colorPresentation'
   | 'textDocument/completion'
@@ -97,6 +100,7 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentSemanticTokensDeltaParams
       | SourceEditorTextDocumentSemanticTokensParams
       | SourceEditorFileSystemChangeParams
+      | SourceEditorWorkspaceExecuteCommandParams
       | unknown
   ): Promise<unknown>
 }
@@ -263,6 +267,13 @@ export interface SourceEditorLanguageServiceClient {
     params
   }: {
     params: SourceEditorFileSystemChangeParams
+  }): Promise<TResponse>
+  executeCommand<TResponse = unknown>({
+    command,
+    args
+  }: {
+    command: string
+    args?: unknown[]
   }): Promise<TResponse>
   publishDiagnostics({
     uri,
@@ -517,6 +528,15 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    executeCommand({ command, args }) {
+      return requestSourceEditorLanguageServiceExecuteCommand({
+        transport,
+        method: 'workspace/executeCommand',
+        command,
+        args
+      })
+    },
+
     publishDiagnostics({ uri, diagnostics }) {
       state = publishSourceEditorLanguageServiceDiagnostics({
         state,
@@ -528,6 +548,30 @@ export function createSourceEditorLanguageServiceClient({
       return document ? createSourceEditorDiagnosticMarkers({ document, diagnostics }) : []
     }
   }
+}
+
+async function requestSourceEditorLanguageServiceExecuteCommand<TResponse>({
+  transport,
+  method,
+  command,
+  args
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'workspace/executeCommand'
+  command: string
+  args?: unknown[]
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(
+    method,
+    createSourceEditorWorkspaceExecuteCommandParams({ command, args })
+  )
+  return response as TResponse
 }
 
 async function requestSourceEditorLanguageServiceFileSystemChange<TResponse>({

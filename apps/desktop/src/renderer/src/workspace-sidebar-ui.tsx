@@ -1,14 +1,22 @@
 import { useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import {
+  IconBook,
+  IconChevronDown,
+  IconDatabase,
+  IconFile,
+  IconFileDescription,
+  IconFileTypography,
   IconFolder,
   IconHierarchy,
   IconHistory,
   IconListTree,
+  IconPhoto,
   IconPlus,
   IconSearch,
   IconX
 } from '@tabler/icons-react'
+import type { Icon } from '@tabler/icons-react'
 
 import type {
   WorkspaceSidebarModel,
@@ -190,7 +198,15 @@ export function WorkspaceSidebar({
                         }
                         title={item.relativePath}
                       >
-                        <span className="workspaceFolderChevron" aria-hidden="true" />
+                        <span className="workspaceTreeIcon" aria-hidden="true">
+                          <IconChevronDown size={13} stroke={1.8} />
+                        </span>
+                        <span
+                          className="workspaceTreeIcon workspaceTreeIconFolder"
+                          aria-hidden="true"
+                        >
+                          <IconFolder size={15} stroke={1.7} />
+                        </span>
                         <span className="workspaceFileName">{item.name}</span>
                       </div>
                     ) : (
@@ -218,6 +234,17 @@ export function WorkspaceSidebar({
                           }
                         }}
                       >
+                        <span
+                          className="workspaceTreeIcon workspaceTreeIconFile"
+                          data-workspace-file-icon={item.canOpenAsMain ? 'typst' : 'file'}
+                          aria-hidden="true"
+                        >
+                          {item.canOpenAsMain ? (
+                            <IconFileTypography size={15} stroke={1.65} />
+                          ) : (
+                            <IconFile size={15} stroke={1.65} />
+                          )}
+                        </span>
                         <span className="workspaceFileName">{item.name}</span>
                         {item.isMain ? <span className="workspaceFileMain">main</span> : null}
                       </button>
@@ -233,6 +260,13 @@ export function WorkspaceSidebar({
                         key={resource.path}
                         title={resource.relativePath}
                       >
+                        <span
+                          className="workspaceTreeIcon workspaceTreeIconResource"
+                          data-workspace-resource-icon={resource.kind}
+                          aria-hidden="true"
+                        >
+                          {renderWorkspaceResourceIcon(resource.kind)}
+                        </span>
                         <span>{resource.name}</span>
                         <span>{resource.kind}</span>
                       </div>
@@ -359,6 +393,31 @@ function createRecentDeleteCopy(entry: WorkspaceSidebarRecentEntry): {
     confirmLabel: 'Remove from Recents',
     isDestructive: false
   }
+}
+
+function renderWorkspaceResourceIcon(
+  kind: WorkspaceSidebarModel['workspaces'][number]['resources'][number]['kind']
+): JSX.Element {
+  const ResourceIcon = createWorkspaceResourceIcon(kind)
+  return <ResourceIcon size={14} stroke={1.65} />
+}
+
+function createWorkspaceResourceIcon(
+  kind: WorkspaceSidebarModel['workspaces'][number]['resources'][number]['kind']
+): Icon {
+  if (kind === 'image') {
+    return IconPhoto
+  }
+
+  if (kind === 'data') {
+    return IconDatabase
+  }
+
+  if (kind === 'bibliography') {
+    return IconBook
+  }
+
+  return IconFileDescription
 }
 
 function isPointerNearWorkspaceSidebarChrome(

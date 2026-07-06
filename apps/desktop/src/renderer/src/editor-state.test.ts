@@ -2796,6 +2796,41 @@ After.
       source: depSource,
       sourceSelection: { start, end }
     })
+    expect(selected.workspace.mainFilePath).toBe('/untitled/main.typ')
+    expect(selected.source).toBe(mainSource)
+  })
+
+  test('document source range selection rejects package or external file locations', () => {
+    const mainSource = '#import "@preview/theorion:0.6.0": *\n#theorem[Title][Body]\n'
+    const packageFilePath =
+      '/Users/orangex4/Library/Caches/typst/packages/preview/theorion/0.6.0/lib.typ'
+    const packageSource = '#let theorem(title, body) = block(body)\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(mainSource), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Body</text></svg>'
+      }
+    ])
+    const selectedMain = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, mainSource.indexOf('Body'))
+    )
+
+    const rejected = applySelectedSourceRange(
+      selectedMain,
+      createSourceRangeForFileOffsets(
+        packageSource,
+        packageFilePath,
+        packageSource.indexOf('theorem')
+      )
+    )
+
+    expect(rejected).toBe(selectedMain)
+    expect(createSourcePaneState(rejected)).toMatchObject({
+      filePath: '/untitled/main.typ',
+      source: mainSource
+    })
   })
 
   test('source pane edits an imported file without rewriting the main source', () => {

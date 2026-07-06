@@ -82,6 +82,30 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
+  test('declares workspace executeCommand support for Tinymist pin main', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper/main.typ': '= Tylina\n'
+      }
+    })
+
+    expect(
+      createSourceEditorLanguageServiceInitializeParams(
+        createSourceEditorLanguageServiceWorkspace(workspace)
+      )
+    ).toMatchObject({
+      capabilities: {
+        workspace: {
+          executeCommand: {
+            dynamicRegistration: false
+          }
+        }
+      }
+    })
+  })
+
   test('declares signature help support for Tinymist initialize', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -406,6 +430,9 @@ describe('source editor language service IPC transport', () => {
           },
           workspace: {
             configuration: true,
+            executeCommand: {
+              dynamicRegistration: false
+            },
             workspaceFolders: true
           }
         },

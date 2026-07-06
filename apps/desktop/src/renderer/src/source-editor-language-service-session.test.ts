@@ -45,8 +45,11 @@ describe('source editor language service session', () => {
       ]
     })
 
-    expect(api.request).toHaveBeenCalledTimes(1)
-    expect(api.request).toHaveBeenCalledWith(
+    expect(vi.mocked(api.request).mock.calls.map(([message]) => message.method)).toEqual([
+      'initialize',
+      'workspace/executeCommand'
+    ])
+    expect(vi.mocked(api.request).mock.calls[0]?.[0]).toEqual(
       expect.objectContaining({
         method: 'initialize'
       })
@@ -100,6 +103,65 @@ describe('source editor language service session', () => {
     })
   })
 
+  test('pins the Tinymist main file after workspace documents are synced', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper/main.typ': '#import "chapter.typ": body\n#body\n',
+        '/Users/orangex4/workspace/paper/chapter.typ': '#let body = [Chapter]\n'
+      }
+    })
+    const switchedWorkspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/chapter.typ',
+      files: {
+        '/Users/orangex4/workspace/paper/main.typ': '#import "chapter.typ": body\n#body\n',
+        '/Users/orangex4/workspace/paper/chapter.typ': '#let body = [Chapter]\n'
+      }
+    })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({
+      workspace,
+      document: createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    })
+    await session.syncDocument({
+      workspace,
+      document: createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    })
+    await session.syncDocument({
+      workspace: switchedWorkspace,
+      document: createSourceEditorDocument({
+        workspace: switchedWorkspace,
+        filePath: switchedWorkspace.mainFilePath
+      })
+    })
+
+    const executeCommands = vi
+      .mocked(api.request)
+      .mock.calls.map(([message]) => message)
+      .filter((message) => message.method === 'workspace/executeCommand')
+    expect(executeCommands).toEqual([
+      {
+        method: 'workspace/executeCommand',
+        params: {
+          command: 'tinymist.pinMain',
+          arguments: ['/Users/orangex4/workspace/paper/main.typ']
+        }
+      },
+      {
+        method: 'workspace/executeCommand',
+        params: {
+          command: 'tinymist.pinMain',
+          arguments: ['/Users/orangex4/workspace/paper/chapter.typ']
+        }
+      }
+    ])
+  })
+
   test('syncs workspace resources through Tinymist fsChange after initialize', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
@@ -128,7 +190,8 @@ describe('source editor language service session', () => {
 
     expect(vi.mocked(api.request).mock.calls.map(([message]) => message.method)).toEqual([
       'initialize',
-      'tinymist/fsChange'
+      'tinymist/fsChange',
+      'workspace/executeCommand'
     ])
     expect(vi.mocked(api.request).mock.calls[1]?.[0]).toEqual({
       method: 'tinymist/fsChange',

@@ -107,6 +107,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
     }
     workspace: {
       configuration: true
+      executeCommand: {
+        dynamicRegistration: false
+      }
       workspaceFolders: true
     }
   }
@@ -242,6 +245,9 @@ export function createSourceEditorLanguageServiceInitializeParams(
       },
       workspace: {
         configuration: true,
+        executeCommand: {
+          dynamicRegistration: false
+        },
         workspaceFolders: true
       }
     },

@@ -134,6 +134,34 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes Tinymist executeCommand requests to transport without inventing responses', async () => {
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return null
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+
+    const result = await client.executeCommand({
+      command: 'tinymist.pinMain',
+      args: ['/Users/orangex4/workspace/paper/main.typ']
+    })
+
+    expect(result).toBeNull()
+    expect(requests).toEqual([
+      {
+        method: 'workspace/executeCommand',
+        params: {
+          command: 'tinymist.pinMain',
+          arguments: ['/Users/orangex4/workspace/paper/main.typ']
+        }
+      }
+    ])
+  })
+
   test('routes signature help requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -1114,6 +1142,9 @@ describe('source editor language service client', () => {
         }
       })
     ).rejects.toThrow('does not support request/response')
+    await expect(client.executeCommand({ command: 'tinymist.pinMain' })).rejects.toThrow(
+      'does not support request/response'
+    )
   })
 
   test('maps published diagnostics to source markers only for synced documents', async () => {

@@ -462,8 +462,8 @@ textarea {
 .workspaceFolderItem,
 .workspaceFileButton {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 5px;
   align-items: center;
   width: 100%;
   min-height: 26px;
@@ -476,19 +476,35 @@ textarea {
 }
 
 .workspaceFolderItem {
-  grid-template-columns: 10px minmax(0, 1fr);
+  grid-template-columns: 14px 18px minmax(0, 1fr);
   color: #727272;
   font-weight: 600;
   cursor: default;
 }
 
-.workspaceFolderChevron {
-  width: 6px;
-  height: 6px;
-  border-right: 1.4px solid currentColor;
-  border-bottom: 1.4px solid currentColor;
-  opacity: 0.78;
-  transform: rotate(45deg) translateY(-1px);
+.workspaceTreeIcon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  color: #9a9a9a;
+}
+
+.workspaceTreeIconFolder {
+  color: #888888;
+}
+
+.workspaceTreeIconFile {
+  color: #8f8f8f;
+}
+
+.workspaceFileButton[data-main='true'] .workspaceTreeIconFile {
+  color: #5d6f9f;
+}
+
+.workspaceTreeIconResource {
+  color: #909090;
 }
 
 .workspaceFileButton[data-active='true'] {
@@ -539,9 +555,10 @@ textarea {
 }
 
 .workspaceResourceItem {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
   padding: 3px 7px;
   color: #747474;
   font-size: 11px;

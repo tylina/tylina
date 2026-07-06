@@ -50,6 +50,11 @@ export interface SourceEditorFileChange {
   content: SourceEditorFileChangeContent
 }
 
+export interface SourceEditorWorkspaceExecuteCommandParams {
+  command: string
+  arguments?: unknown[]
+}
+
 export type SourceEditorFileChangeContent =
   | {
       type: 'ok'
@@ -299,6 +304,16 @@ export function createSourceEditorLanguageServiceWorkspace(
         contentsBase64: resource.contentsBase64
       }))
   }
+}
+
+export function createSourceEditorWorkspaceExecuteCommandParams({
+  command,
+  args
+}: {
+  command: string
+  args?: unknown[]
+}): SourceEditorWorkspaceExecuteCommandParams {
+  return args ? { command, arguments: args } : { command }
 }
 
 export function createSourceEditorTextDocumentChange({

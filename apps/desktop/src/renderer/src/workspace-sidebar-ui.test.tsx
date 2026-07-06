@@ -122,6 +122,112 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Workspaces')
   })
 
+  test('uses icon rows and separates source-file open from main-file switch in Files view', () => {
+    const onOpenSourceFile = vi.fn()
+    const onSwitchMainFile = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={{
+            isCollapsed: false,
+            recentEntries: [
+              createRecentEntry({
+                kind: 'workspace',
+                label: 'paper',
+                updatedAt: 20,
+                isActive: true
+              })
+            ],
+            workspaces: [
+              {
+                id: '/Users/orangex4/workspace/paper',
+                kind: 'project',
+                label: 'paper',
+                rootPath: '/Users/orangex4/workspace/paper',
+                isActive: true,
+                isVirtual: false,
+                hasUnsavedChanges: false,
+                sourceFileCount: 2,
+                resourceCount: 1,
+                mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+                files: [],
+                treeItems: [
+                  {
+                    kind: 'folder',
+                    path: '/Users/orangex4/workspace/paper/chapters',
+                    name: 'chapters',
+                    relativePath: 'chapters',
+                    depth: 0,
+                    isExpanded: true
+                  },
+                  {
+                    kind: 'file',
+                    path: '/Users/orangex4/workspace/paper/main.typ',
+                    name: 'main.typ',
+                    relativePath: 'main.typ',
+                    depth: 0,
+                    isMain: true,
+                    isActive: true,
+                    canOpenAsMain: true
+                  },
+                  {
+                    kind: 'file',
+                    path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+                    name: 'intro.typ',
+                    relativePath: 'chapters/intro.typ',
+                    depth: 1,
+                    isMain: false,
+                    isActive: false,
+                    canOpenAsMain: true
+                  }
+                ],
+                resources: [
+                  {
+                    path: '/Users/orangex4/workspace/paper/images/logo.svg',
+                    name: 'logo.svg',
+                    relativePath: 'images/logo.svg',
+                    kind: 'image'
+                  }
+                ]
+              }
+            ]
+          }}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={onOpenSourceFile}
+          onSwitchMainFile={onSwitchMainFile}
+        />
+      )
+    })
+
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Files')
+    expect(container.querySelector('.workspaceTreeIconFolder')).toBeTruthy()
+    expect(container.querySelectorAll('[data-workspace-file-icon="typst"]')).toHaveLength(2)
+    expect(container.querySelector('[data-workspace-resource-icon="image"]')).toBeTruthy()
+
+    click(container, '[title="chapters/intro.typ"]')
+    expect(onOpenSourceFile).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+    expect(onSwitchMainFile).not.toHaveBeenCalled()
+
+    doubleClick(container, '[title="chapters/intro.typ"]')
+    expect(onSwitchMainFile).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+  })
+
   test('skips Files in the sidebar view cycle when the active recent item is not a workspace', () => {
     const container = document.createElement('div')
     document.body.append(container)
@@ -372,6 +478,14 @@ function click(container: HTMLElement, selector: string): void {
   expect(element).toBeTruthy()
   act(() => {
     element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+}
+
+function doubleClick(container: HTMLElement, selector: string): void {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
   })
 }
 

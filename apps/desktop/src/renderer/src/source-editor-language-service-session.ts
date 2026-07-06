@@ -51,6 +51,7 @@ export function createSourceEditorLanguageServiceSession({
   })
   let initializePromise: Promise<unknown> | null = null
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
+  let pinnedMainFilePath: string | null = null
 
   async function ensureInitialized(workspace: WorkspaceState): Promise<void> {
     if (!initializePromise) {
@@ -83,6 +84,16 @@ export function createSourceEditorLanguageServiceSession({
         activeDocument: document,
         activeContentChanges: contentChanges
       })
+      await pinWorkspaceMainFile({
+        client,
+        workspace,
+        pinnedMainFilePathRef: {
+          get: () => pinnedMainFilePath,
+          set: (filePath) => {
+            pinnedMainFilePath = filePath
+          }
+        }
+      })
     },
 
     async closeDocument({ document }) {
@@ -101,6 +112,29 @@ export function createSourceEditorLanguageServiceSession({
       disconnectDiagnostics()
     }
   }
+}
+
+async function pinWorkspaceMainFile({
+  client,
+  workspace,
+  pinnedMainFilePathRef
+}: {
+  client: SourceEditorLanguageServiceClient
+  workspace: WorkspaceState
+  pinnedMainFilePathRef: {
+    get(): string | null
+    set(filePath: string): void
+  }
+}): Promise<void> {
+  if (pinnedMainFilePathRef.get() === workspace.mainFilePath) {
+    return
+  }
+
+  await client.executeCommand({
+    command: 'tinymist.pinMain',
+    args: [workspace.mainFilePath]
+  })
+  pinnedMainFilePathRef.set(workspace.mainFilePath)
 }
 
 type ResourceContentsFingerprint = string | null

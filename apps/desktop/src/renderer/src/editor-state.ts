@@ -2276,6 +2276,13 @@ export function applySelectedSourceRange(
   selectedSourceRange: SourceRange | null
 ): EditorState {
   if (
+    selectedSourceRange &&
+    !isWorkspaceEditableSourceRange(state.workspace, selectedSourceRange)
+  ) {
+    return state
+  }
+
+  if (
     isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
     !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
   ) {
@@ -2347,6 +2354,24 @@ export function applySourceEditorSelection(
   }
 }
 
+function isWorkspaceEditableSourceRange(
+  workspace: WorkspaceState,
+  selectedSourceRange: SourceRange
+): boolean {
+  const source = workspace.files[selectedSourceRange.filePath]?.contents
+  if (source === undefined) {
+    return false
+  }
+
+  return (
+    createSourceSelectionForRange({
+      source,
+      mainFilePath: selectedSourceRange.filePath,
+      selectedSourceRange
+    }) !== null
+  )
+}
+
 export function applySelectionLadderExpansion(
   state: EditorState,
   expandedSourceRange: SourceRange
@@ -2386,6 +2411,14 @@ export function applyDocumentDragSelection(
     focusRange: SourceRange
   }
 ): EditorState {
+  if (
+    !isWorkspaceEditableSourceRange(state.workspace, selectedSourceRange) ||
+    !isWorkspaceEditableSourceRange(state.workspace, anchorRange) ||
+    !isWorkspaceEditableSourceRange(state.workspace, focusRange)
+  ) {
+    return state
+  }
+
   const canContinueMainFileSelection =
     selectedSourceRange.filePath === state.workspace.mainFilePath &&
     anchorRange.filePath === state.workspace.mainFilePath &&
