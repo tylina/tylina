@@ -21,6 +21,38 @@ import {
 } from './source-editor-language-service-bridge'
 
 describe('source editor language service bridge', () => {
+  test('creates a timestamped draft workspace model for Monaco and Tinymist sync', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/drafts/20260706-154530',
+      mainFilePath: '/drafts/20260706-154530/main.typ',
+      files: {
+        '/drafts/20260706-154530/main.typ': '= Draft\n'
+      }
+    })
+
+    expect(createSourceEditorLanguageServiceWorkspace(workspace)).toEqual({
+      rootPath: '/drafts/20260706-154530',
+      rootUri: 'untitled:///drafts/20260706-154530',
+      mainFilePath: '/drafts/20260706-154530/main.typ',
+      mainFileUri: 'untitled:///drafts/20260706-154530/main.typ',
+      sourceRevision: 0,
+      workspaceFolders: [
+        {
+          uri: 'untitled:///drafts/20260706-154530',
+          name: '20260706-154530'
+        }
+      ],
+      memoryFiles: [
+        {
+          path: '/drafts/20260706-154530/main.typ',
+          uri: 'untitled:///drafts/20260706-154530/main.typ',
+          text: '= Draft\n'
+        }
+      ],
+      resources: []
+    })
+  })
+
   test('creates an untitled workspace model for Monaco and Tinymist language service sync', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',

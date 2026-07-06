@@ -169,8 +169,14 @@ export function createSourceEditorUri({
   const normalizedRoot = normalizeFilePath(workspace.rootPath)
   const normalizedPath = normalizeFilePath(filePath)
 
-  if (normalizedRoot === '/untitled' && normalizedPath.startsWith('/untitled/')) {
-    return `untitled:///${encodePathSegments(normalizedPath.slice('/untitled/'.length))}`
+  if (isUntitledDraftRootPath(normalizedRoot)) {
+    if (normalizedPath.startsWith('/drafts/')) {
+      return `untitled:///${encodePathSegments(normalizedPath.slice(1))}`
+    }
+
+    if (normalizedPath.startsWith('/untitled/')) {
+      return `untitled:///${encodePathSegments(normalizedPath.slice('/untitled/'.length))}`
+    }
   }
 
   if (normalizedPath.startsWith('/')) {
@@ -198,6 +204,11 @@ function clampTextOffset(offset: number, length: number): number {
 
 function normalizeFilePath(path: string): string {
   return path.replace(/\\/g, '/')
+}
+
+function isUntitledDraftRootPath(rootPath: string): boolean {
+  const normalizedRootPath = normalizeFilePath(rootPath).replace(/\/+$/u, '')
+  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
 }
 
 function encodePathSegments(path: string): string {

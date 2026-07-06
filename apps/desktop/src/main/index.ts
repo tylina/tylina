@@ -15,10 +15,20 @@ import {
   createWorkspacePersistenceService,
   registerWorkspacePersistenceIpc
 } from './workspace-persistence-service'
+import {
+  createTylinaUserDataDir,
+  createWorkspacePersistencePaths
+} from './workspace-persistence-paths'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
 const sourceEditorLanguageService = createSourceEditorLanguageService()
+const workspacePersistencePaths = createWorkspacePersistencePaths(
+  createTylinaUserDataDir({
+    appDataPath: app.getPath('appData'),
+    overridePath: process.env.TYLINA_USER_DATA_DIR
+  })
+)
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -32,7 +42,9 @@ registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
 registerWorkspacePersistenceIpc(
   ipcMain,
   createWorkspacePersistenceService({
-    sessionFilePath: join(app.getPath('userData'), 'session-v1.json'),
+    settingsFilePath: workspacePersistencePaths.settingsFilePath,
+    recentFilePath: workspacePersistencePaths.recentFilePath,
+    draftsDirPath: workspacePersistencePaths.draftsDirPath,
     selectTypstFile: async () => {
       const result = await dialog.showOpenDialog({
         title: 'Open Typst File',

@@ -7,21 +7,24 @@ import { describe, expect, test } from 'vitest'
 import type { PersistedWorkspaceSession } from '../shared/workspace-persistence'
 import { createWorkspacePersistenceService } from './workspace-persistence-service'
 
+const draftId = '20260706-154530'
+const draftRootPath = `/drafts/${draftId}`
+const draftMainFilePath = `${draftRootPath}/main.typ`
+
 const sessionFixture: PersistedWorkspaceSession = {
   version: 1,
   updatedAt: 123,
   sidebarCollapsed: true,
-  currentWorkspaceRootPath: '/untitled',
-  activeSourceFilePath: '/untitled/notes.typ',
+  currentWorkspaceRootPath: draftRootPath,
+  activeSourceFilePath: draftMainFilePath,
   mode: 'split',
   workspaces: [
     {
-      rootPath: '/untitled',
-      mainFilePath: '/untitled/main.typ',
-      activeSourceFilePath: '/untitled/notes.typ',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      activeSourceFilePath: draftMainFilePath,
       files: {
-        '/untitled/main.typ': { path: '/untitled/main.typ', contents: '= Main\n' },
-        '/untitled/notes.typ': { path: '/untitled/notes.typ', contents: '= Notes\n' }
+        [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' }
       },
       resources: {}
     }
@@ -29,8 +32,8 @@ const sessionFixture: PersistedWorkspaceSession = {
   recentEntries: [
     {
       kind: 'untitled',
-      rootPath: '/untitled',
-      mainFilePath: '/untitled/main.typ',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
       label: 'Untitled',
       updatedAt: 123
     }
@@ -41,7 +44,9 @@ describe('workspace persistence service', () => {
   test('returns null before a session file exists', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-session-missing-'))
     const service = createWorkspacePersistenceService({
-      sessionFilePath: join(dir, 'session-v1.json')
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
     })
 
     try {
@@ -53,31 +58,50 @@ describe('workspace persistence service', () => {
 
   test('saves and loads the persisted workspace session as app data JSON', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-session-roundtrip-'))
-    const sessionFilePath = join(dir, 'nested', 'session-v1.json')
-    const service = createWorkspacePersistenceService({ sessionFilePath })
+    const settingsFilePath = join(dir, 'v1', 'settings.json')
+    const recentFilePath = join(dir, 'v1', 'recent.json')
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath,
+      recentFilePath,
+      draftsDirPath
+    })
 
     try {
       await service.saveSession(sessionFixture)
 
       await expect(service.loadSession()).resolves.toEqual(sessionFixture)
-      await expect(readFile(sessionFilePath, 'utf8')).resolves.toContain(
-        '"/untitled/notes.typ"'
+      await expect(readFile(settingsFilePath, 'utf8')).resolves.toContain('"mode": "split"')
+      await expect(readFile(recentFilePath, 'utf8')).resolves.toContain(draftMainFilePath)
+      await expect(readFile(join(draftsDirPath, draftId, 'main.typ'), 'utf8')).resolves.toBe(
+        '= Main\n'
       )
+      await expect(
+        readFile(join(draftsDirPath, draftId, 'metadata.json'), 'utf8')
+      ).resolves.toContain('"title": null')
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  test('ignores corrupt or schema-invalid session files instead of crashing startup', async () => {
+  test('ignores corrupt or schema-invalid settings and recent files instead of crashing startup', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-session-invalid-'))
-    const sessionFilePath = join(dir, 'session-v1.json')
-    const service = createWorkspacePersistenceService({ sessionFilePath })
+    const settingsFilePath = join(dir, 'v1', 'settings.json')
+    const recentFilePath = join(dir, 'v1', 'recent.json')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath,
+      recentFilePath,
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
 
     try {
-      await writeFile(sessionFilePath, '{"version":1,"workspaces":[]', 'utf8')
+      await mkdir(join(dir, 'v1'), { recursive: true })
+      await writeFile(settingsFilePath, '{"version":1,', 'utf8')
+      await writeFile(recentFilePath, '{"version":1,"recentEntries":[]}', 'utf8')
       await expect(service.loadSession()).resolves.toBeNull()
 
-      await writeFile(sessionFilePath, '{"version":2,"workspaces":[]}', 'utf8')
+      await writeFile(settingsFilePath, '{"version":1,"sidebarCollapsed":true}', 'utf8')
+      await writeFile(recentFilePath, '{"version":2,"recentEntries":[]}', 'utf8')
       await expect(service.loadSession()).resolves.toBeNull()
     } finally {
       await rm(dir, { recursive: true, force: true })
@@ -87,9 +111,10 @@ describe('workspace persistence service', () => {
   test('opens a standalone typ file as a file recent entry with its containing folder as workspace root', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-file-'))
     const mainFilePath = join(dir, 'scratch.typ')
-    const sessionFilePath = join(dir, 'session-v1.json')
     const service = createWorkspacePersistenceService({
-      sessionFilePath,
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
       now: () => 0,
       selectTypstFile: async () => mainFilePath
     })
@@ -126,9 +151,10 @@ describe('workspace persistence service', () => {
     const mainFilePath = join(dir, 'main.typ')
     const chapterFilePath = join(dir, 'chapters', 'one.typ')
     const imagePath = join(dir, 'images', 'logo.svg')
-    const sessionFilePath = join(dir, 'session-v1.json')
     const service = createWorkspacePersistenceService({
-      sessionFilePath,
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
       now: () => 0,
       selectWorkspaceFolder: async () => dir
     })
@@ -175,7 +201,9 @@ describe('workspace persistence service', () => {
     const mainFilePath = join(dir, 'main.typ')
     const slidesFilePath = join(dir, 'slides.typ')
     const service = createWorkspacePersistenceService({
-      sessionFilePath: join(dir, 'session-v1.json'),
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
       now: () => 100
     })
 
@@ -210,6 +238,102 @@ describe('workspace persistence service', () => {
           updatedAt: 100
         }
       })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('opens a recent untitled draft from its isolated draft directory', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-recent-draft-'))
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath,
+      now: () => 100
+    })
+
+    try {
+      await mkdir(join(draftsDirPath, draftId), { recursive: true })
+      await writeFile(join(draftsDirPath, draftId, 'main.typ'), '= Draft\n', 'utf8')
+      await writeFile(
+        join(draftsDirPath, draftId, 'metadata.json'),
+        JSON.stringify(
+          {
+            version: 1,
+            kind: 'untitled',
+            rootPath: draftRootPath,
+            mainFilePath: draftMainFilePath,
+            label: 'Untitled',
+            title: null,
+            updatedAt: 20
+          },
+          null,
+          2
+        ),
+        'utf8'
+      )
+
+      await expect(
+        service.openRecentEntry({
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: 'Untitled',
+          updatedAt: 20
+        })
+      ).resolves.toEqual({
+        workspace: {
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          activeSourceFilePath: draftMainFilePath,
+          files: {
+            [draftMainFilePath]: { path: draftMainFilePath, contents: '= Draft\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: 'Untitled',
+          contentSummary: 'Draft',
+          updatedAt: 100
+        }
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps a custom draft title in metadata without using the storage id as UI title', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-draft-title-'))
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath
+    })
+    const titledSession: PersistedWorkspaceSession = {
+      ...sessionFixture,
+      recentEntries: [
+        {
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: '论文草稿',
+          updatedAt: 123
+        }
+      ]
+    }
+
+    try {
+      await service.saveSession(titledSession)
+
+      const metadata = await readFile(join(draftsDirPath, draftId, 'metadata.json'), 'utf8')
+      expect(metadata).toContain('"label": "论文草稿"')
+      expect(metadata).toContain('"title": "论文草稿"')
+      await expect(service.loadSession()).resolves.toEqual(titledSession)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

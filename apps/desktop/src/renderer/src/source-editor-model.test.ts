@@ -13,6 +13,24 @@ import {
 } from './source-editor-model'
 
 describe('source editor model', () => {
+  test('creates a stable draft Typst document model from a timestamped draft workspace', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/drafts/20260706-154530',
+      mainFilePath: '/drafts/20260706-154530/main.typ',
+      files: {
+        '/drafts/20260706-154530/main.typ': '= Draft\n'
+      }
+    })
+
+    expect(createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })).toEqual({
+      filePath: '/drafts/20260706-154530/main.typ',
+      uri: 'untitled:///drafts/20260706-154530/main.typ',
+      languageId: 'typst',
+      version: 1,
+      text: '= Draft\n'
+    })
+  })
+
   test('creates a stable untitled Typst document model from workspace state', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',

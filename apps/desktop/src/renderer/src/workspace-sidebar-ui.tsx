@@ -101,7 +101,7 @@ export function WorkspaceSidebar({
                     title={entry.mainFilePath}
                     onClick={() => {
                       onOpenRecentEntry(entry)
-                      setWorkspaceSidebarView('files')
+                      setWorkspaceSidebarView(entry.kind === 'workspace' ? 'files' : 'workspaces')
                     }}
                   >
                     <span className="workspaceRecentText">
@@ -118,6 +118,21 @@ export function WorkspaceSidebar({
                     </span>
                   </button>
                 ))}
+                <button
+                  className="workspaceRecentButton workspaceRecentCreateButton"
+                  data-workspace-action="new-draft-row"
+                  type="button"
+                  title="New untitled document"
+                  onClick={onCreateDraft}
+                >
+                  <span className="workspaceRecentText">
+                    <span className="workspaceRecentHeading">
+                      <span className="workspaceRecentTitle">New Untitled</span>
+                      <span className="workspaceRecentKind">Draft</span>
+                    </span>
+                    <span className="workspaceRecentPath">Create a local draft</span>
+                  </span>
+                </button>
               </div>
             </section>
           ) : workspaceSidebarView === 'files' ? (

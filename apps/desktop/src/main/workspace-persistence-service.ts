@@ -12,14 +12,18 @@ import {
 } from '../shared/workspace-persistence'
 
 export interface WorkspacePersistenceServiceOptions {
-  sessionFilePath: string
+  settingsFilePath: string
+  recentFilePath: string
+  draftsDirPath: string
   now?: () => number
   selectTypstFile?: () => Promise<string | null>
   selectWorkspaceFolder?: () => Promise<string | null>
 }
 
 export function createWorkspacePersistenceService({
-  sessionFilePath,
+  settingsFilePath,
+  recentFilePath,
+  draftsDirPath,
   now = Date.now,
   selectTypstFile = async () => null,
   selectWorkspaceFolder = async () => null
@@ -27,8 +31,15 @@ export function createWorkspacePersistenceService({
   return {
     async loadSession() {
       try {
-        const text = await readFile(sessionFilePath, 'utf8')
-        return parsePersistedWorkspaceSession(text)
+        const settings = parsePersistedWorkspaceSettings(
+          await readFile(settingsFilePath, 'utf8')
+        )
+        const recent = parsePersistedWorkspaceRecent(await readFile(recentFilePath, 'utf8'))
+        return await createPersistedWorkspaceSessionFromSplitFiles({
+          settings,
+          recent,
+          draftsDirPath
+        })
       } catch (error) {
         if (isNodeErrorCode(error, 'ENOENT')) {
           return null
@@ -38,10 +49,17 @@ export function createWorkspacePersistenceService({
     },
     async saveSession(session) {
       const normalizedSession = normalizePersistedWorkspaceSession(session)
-      await mkdir(dirname(sessionFilePath), { recursive: true })
-      const temporaryPath = `${sessionFilePath}.tmp`
-      await writeFile(temporaryPath, `${JSON.stringify(normalizedSession, null, 2)}\n`, 'utf8')
-      await rename(temporaryPath, sessionFilePath)
+      const splitState = createSplitWorkspacePersistenceState({
+        session: normalizedSession,
+        draftsDirPath
+      })
+      await writeJsonFile(settingsFilePath, splitState.settings)
+      await writeJsonFile(recentFilePath, splitState.recent)
+      for (const draft of splitState.drafts) {
+        await mkdir(draft.dirPath, { recursive: true })
+        await writeJsonFile(draft.metadataPath, draft.metadata)
+        await writeAtomicFile(draft.mainFilePath, draft.contents)
+      }
     },
     async openTypstFile() {
       const filePath = await selectTypstFile()
@@ -96,6 +114,13 @@ export function createWorkspacePersistenceService({
 
       if (normalizedEntry.kind === 'file') {
         const workspace = await createWorkspaceRecordFromTypstFile(normalizedEntry.mainFilePath)
+        return workspace ? createOpenResultFromRecentEntry(workspace, normalizedEntry, now()) : null
+      }
+
+      if (normalizedEntry.kind === 'untitled') {
+        const workspace = await readPersistedDraftWorkspace(
+          createDraftDirectoryPath(draftsDirPath, createDraftIdFromRootPath(normalizedEntry.rootPath))
+        )
         return workspace ? createOpenResultFromRecentEntry(workspace, normalizedEntry, now()) : null
       }
 
@@ -159,6 +184,246 @@ function createOpenResultFromRecentEntry(
       updatedAt
     }
   }
+}
+
+interface PersistedWorkspaceSettingsFile {
+  version: 1
+  updatedAt: number
+  sidebarCollapsed: boolean
+  currentWorkspaceRootPath: string
+  activeSourceFilePath: string
+  mode: PersistedWorkspaceSession['mode']
+}
+
+interface PersistedWorkspaceRecentFile {
+  version: 1
+  updatedAt: number
+  recentEntries: PersistedRecentEntry[]
+  workspaces: PersistedWorkspaceRecord[]
+}
+
+interface PersistedDraftFile {
+  dirPath: string
+  metadataPath: string
+  mainFilePath: string
+  contents: string
+  metadata: {
+    version: 1
+    kind: 'untitled'
+    rootPath: string
+    mainFilePath: string
+    label: string
+    title: string | null
+    updatedAt: number
+  }
+}
+
+function createSplitWorkspacePersistenceState({
+  session,
+  draftsDirPath
+}: {
+  session: PersistedWorkspaceSession
+  draftsDirPath: string
+}): {
+  settings: PersistedWorkspaceSettingsFile
+  recent: PersistedWorkspaceRecentFile
+  drafts: PersistedDraftFile[]
+} {
+  const drafts = session.workspaces
+    .filter((workspace) => isUntitledDraftRootPath(workspace.rootPath))
+    .map((workspace) => createPersistedDraftFile({ workspace, session, draftsDirPath }))
+
+  return {
+    settings: {
+      version: 1,
+      updatedAt: session.updatedAt,
+      sidebarCollapsed: session.sidebarCollapsed,
+      currentWorkspaceRootPath: session.currentWorkspaceRootPath,
+      activeSourceFilePath: session.activeSourceFilePath,
+      mode: session.mode
+    },
+    recent: {
+      version: 1,
+      updatedAt: session.updatedAt,
+      recentEntries: session.recentEntries,
+      workspaces: session.workspaces.filter(
+        (workspace) => !isUntitledDraftRootPath(workspace.rootPath)
+      )
+    },
+    drafts
+  }
+}
+
+function createPersistedDraftFile({
+  workspace,
+  session,
+  draftsDirPath
+}: {
+  workspace: PersistedWorkspaceRecord
+  session: PersistedWorkspaceSession
+  draftsDirPath: string
+}): PersistedDraftFile {
+  const contents = workspace.files[workspace.mainFilePath]?.contents ?? ''
+  const draftId = createDraftIdFromRootPath(workspace.rootPath)
+  const dirPath = createDraftDirectoryPath(draftsDirPath, draftId)
+
+  return {
+    dirPath,
+    metadataPath: join(dirPath, 'metadata.json'),
+    mainFilePath: join(dirPath, 'main.typ'),
+    contents,
+    metadata: {
+      version: 1,
+      kind: 'untitled',
+      rootPath: workspace.rootPath,
+      mainFilePath: workspace.mainFilePath,
+      label: createDraftDisplayTitle({ workspace, session }),
+      title: createDraftTitle({ workspace, session }),
+      updatedAt: session.updatedAt
+    }
+  }
+}
+
+async function createPersistedWorkspaceSessionFromSplitFiles({
+  settings,
+  recent,
+  draftsDirPath
+}: {
+  settings: PersistedWorkspaceSettingsFile
+  recent: PersistedWorkspaceRecentFile
+  draftsDirPath: string
+}): Promise<PersistedWorkspaceSession | null> {
+  const draftWorkspace = await readPersistedUntitledDraftWorkspace(draftsDirPath)
+  const workspaces = [...recent.workspaces, ...draftWorkspace]
+  if (workspaces.length === 0) {
+    return null
+  }
+
+  return normalizePersistedWorkspaceSession({
+    version: 1,
+    updatedAt: Math.max(settings.updatedAt, recent.updatedAt),
+    sidebarCollapsed: settings.sidebarCollapsed,
+    currentWorkspaceRootPath: settings.currentWorkspaceRootPath,
+    activeSourceFilePath: settings.activeSourceFilePath,
+    mode: settings.mode,
+    workspaces,
+    recentEntries: recent.recentEntries
+  })
+}
+
+async function readPersistedUntitledDraftWorkspace(
+  draftsDirPath: string
+): Promise<PersistedWorkspaceRecord[]> {
+  try {
+    const entries = await readdir(draftsDirPath, { withFileTypes: true })
+    const draftWorkspaces: PersistedWorkspaceRecord[] = []
+    for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name, 'en'))) {
+      if (!entry.isDirectory()) {
+        continue
+      }
+      const dirPath = join(draftsDirPath, entry.name)
+      const workspace = await readPersistedDraftWorkspace(dirPath)
+      if (workspace) {
+        draftWorkspaces.push(workspace)
+      }
+    }
+    return draftWorkspaces
+  } catch {
+    return []
+  }
+}
+
+async function readPersistedDraftWorkspace(
+  dirPath: string
+): Promise<PersistedWorkspaceRecord | null> {
+  try {
+    const metadata = parsePersistedDraftMetadata(
+      await readFile(join(dirPath, 'metadata.json'), 'utf8')
+    )
+    const contents = await readFile(join(dirPath, 'main.typ'), 'utf8')
+    return {
+      rootPath: metadata.rootPath,
+      mainFilePath: metadata.mainFilePath,
+      activeSourceFilePath: metadata.mainFilePath,
+      files: {
+        [metadata.mainFilePath]: {
+          path: metadata.mainFilePath,
+          contents
+        }
+      },
+      resources: {}
+    }
+  } catch {
+    return null
+  }
+}
+
+function parsePersistedWorkspaceSettings(text: string): PersistedWorkspaceSettingsFile {
+  const value = JSON.parse(text)
+  if (!isRecord(value) || value.version !== 1) {
+    throw new Error('Invalid Tylina workspace settings version')
+  }
+
+  return {
+    version: 1,
+    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
+    sidebarCollapsed: typeof value.sidebarCollapsed === 'boolean' ? value.sidebarCollapsed : true,
+    currentWorkspaceRootPath: asString(value.currentWorkspaceRootPath) ?? '/drafts/recovered',
+    activeSourceFilePath: asString(value.activeSourceFilePath) ?? '/drafts/recovered/main.typ',
+    mode: value.mode === 'split' ? 'split' : 'document'
+  }
+}
+
+function parsePersistedWorkspaceRecent(text: string): PersistedWorkspaceRecentFile {
+  const value = JSON.parse(text)
+  if (!isRecord(value) || value.version !== 1) {
+    throw new Error('Invalid Tylina workspace recent version')
+  }
+
+  return {
+    version: 1,
+    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
+    recentEntries: asArray(value.recentEntries)
+      .map(normalizeRecentEntry)
+      .filter((entry): entry is PersistedRecentEntry => Boolean(entry)),
+    workspaces: asArray(value.workspaces)
+      .map(normalizeWorkspaceRecord)
+      .filter((workspace): workspace is PersistedWorkspaceRecord => Boolean(workspace))
+  }
+}
+
+function parsePersistedDraftMetadata(text: string): PersistedDraftFile['metadata'] {
+  const value = JSON.parse(text)
+  if (
+    !isRecord(value) ||
+    value.version !== 1 ||
+    value.kind !== 'untitled' ||
+    !asString(value.rootPath) ||
+    !asString(value.mainFilePath)
+  ) {
+    throw new Error('Invalid Tylina draft metadata')
+  }
+
+  return {
+    version: 1,
+    kind: 'untitled',
+    rootPath: asString(value.rootPath) ?? '/drafts/recovered',
+    mainFilePath: asString(value.mainFilePath) ?? '/drafts/recovered/main.typ',
+    label: asString(value.label) ?? asString(value.title) ?? 'Untitled',
+    title: asNullableString(value.title),
+    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now()
+  }
+}
+
+async function writeJsonFile(path: string, value: unknown): Promise<void> {
+  await writeAtomicFile(path, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+async function writeAtomicFile(path: string, contents: string): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const temporaryPath = `${path}.tmp`
+  await writeFile(temporaryPath, contents, 'utf8')
+  await rename(temporaryPath, path)
 }
 
 async function createWorkspaceRecordFromTypstFile(
@@ -320,12 +585,59 @@ function comparePath(left: string, right: string): number {
   return left.localeCompare(right, 'en')
 }
 
-function parsePersistedWorkspaceSession(text: string): PersistedWorkspaceSession | null {
-  try {
-    return normalizePersistedWorkspaceSession(JSON.parse(text))
-  } catch {
+function normalizePath(path: string): string {
+  return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
+}
+
+function isUntitledDraftRootPath(rootPath: string): boolean {
+  const normalizedRootPath = normalizePath(rootPath)
+  return normalizedRootPath.startsWith('/drafts/')
+}
+
+function createDraftIdFromRootPath(rootPath: string): string {
+  const normalizedRootPath = normalizePath(rootPath)
+  const draftId = normalizedRootPath.slice('/drafts/'.length).split('/').filter(Boolean)[0]
+
+  return sanitizeDraftId(draftId ?? 'draft')
+}
+
+function createDraftDirectoryPath(draftsDirPath: string, draftId: string): string {
+  return join(draftsDirPath, sanitizeDraftId(draftId))
+}
+
+function createDraftDisplayTitle({
+  workspace,
+  session
+}: {
+  workspace: PersistedWorkspaceRecord
+  session: PersistedWorkspaceSession
+}): string {
+  return createDraftTitle({ workspace, session }) ?? 'Untitled'
+}
+
+function createDraftTitle({
+  workspace,
+  session
+}: {
+  workspace: PersistedWorkspaceRecord
+  session: PersistedWorkspaceSession
+}): string | null {
+  const existingEntry = session.recentEntries.find(
+    (entry) =>
+      entry.kind === 'untitled' &&
+      entry.rootPath === workspace.rootPath &&
+      entry.mainFilePath === workspace.mainFilePath
+  )
+
+  if (!existingEntry || existingEntry.label === 'Untitled') {
     return null
   }
+
+  return existingEntry.label
+}
+
+function sanitizeDraftId(draftId: string): string {
+  return draftId.replace(/[^0-9A-Za-z_-]/gu, '-').replace(/-+/gu, '-') || 'draft'
 }
 
 function normalizePersistedWorkspaceSession(value: unknown): PersistedWorkspaceSession {
@@ -513,6 +825,10 @@ function asArray(value: unknown): unknown[] {
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function asNullableString(value: unknown): string | null {
+  return value === null ? null : asString(value)
 }
 
 function asFiniteNumber(value: unknown): number | null {

@@ -23,7 +23,6 @@ import {
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 import {
   TYLINA_RENDERED_EVENT,
-  DEFAULT_MAIN_FILE_PATH,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applyDocumentBackspace,
@@ -71,6 +70,7 @@ import {
   createEditorCompileWorkspace,
   createInitialEditorState,
   createInitialLoadingEditorState,
+  initialSource,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
   createSelectedSourceText,
@@ -131,9 +131,9 @@ import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'
 import {
+  applyPersistedWorkspaceOpenResultToState,
   createEditorStateFromPersistedWorkspaceSession,
-  createPersistedWorkspaceSessionFromEditorState,
-  mergePersistedRecentEntries
+  createPersistedWorkspaceSessionFromEditorState
 } from './workspace-persistence-model'
 import type {
   PersistedRecentEntry,
@@ -206,6 +206,55 @@ function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }
+}
+
+function createWindowDocumentTitle(activeWorkspaceTitle: string): string {
+  const title = activeWorkspaceTitle.trim()
+  return title || 'Untitled'
+}
+
+function createDraftWorkspaceOpenResult({
+  source,
+  now
+}: {
+  source: string
+  now: number
+}): PersistedWorkspaceOpenResult {
+  const draftId = createDraftIdFromTimestamp(now)
+  const rootPath = `/drafts/${draftId}`
+  const mainFilePath = `${rootPath}/main.typ`
+
+  return {
+    workspace: {
+      rootPath,
+      mainFilePath,
+      activeSourceFilePath: mainFilePath,
+      files: {
+        [mainFilePath]: {
+          path: mainFilePath,
+          contents: source
+        }
+      },
+      resources: {}
+    },
+    recentEntry: {
+      kind: 'untitled',
+      rootPath,
+      mainFilePath,
+      label: 'Untitled',
+      contentSummary: null,
+      updatedAt: now
+    }
+  }
+}
+
+function createDraftIdFromTimestamp(timestamp: number): string {
+  const date = new Date(timestamp)
+  const pad = (value: number): string => String(value).padStart(2, '0')
+
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(
+    date.getHours()
+  )}${pad(date.getMinutes())}${pad(date.getSeconds())}`
 }
 
 function isPointerNearAppTitlebar(
@@ -305,7 +354,8 @@ export function App(): JSX.Element {
     activeWorkspaceRootPath: editorState.workspace.rootPath,
     activeFilePath: sourcePaneState.filePath,
     recentEntries: workspaceRecentEntries,
-    isCollapsed: isWorkspaceSidebarCollapsed
+    isCollapsed: isWorkspaceSidebarCollapsed,
+    locale: navigator.language
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   const activeWorkspaceTitle =
@@ -369,6 +419,10 @@ export function App(): JSX.Element {
       }
     }
   }, [])
+
+  useEffect(() => {
+    document.title = createWindowDocumentTitle(activeWorkspaceTitle)
+  }, [activeWorkspaceTitle])
 
   useEffect(() => {
     if (!sourceEditorLanguageService) {
@@ -478,6 +532,13 @@ export function App(): JSX.Element {
           )
           setIsWorkspaceSidebarCollapsed(session.sidebarCollapsed)
           persistWorkspaceSidebarCollapsedState(session.sidebarCollapsed)
+        } else {
+          applyPersistedWorkspaceOpenResult(
+            createDraftWorkspaceOpenResult({
+              source: initialSource,
+              now: Date.now()
+            })
+          )
         }
         setHasLoadedWorkspaceSession(true)
       })
@@ -828,11 +889,6 @@ export function App(): JSX.Element {
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
       <div className="appTitlebar" aria-label="Window controls">
-        <div className="appTitlebarCenter">
-          <button className="appTitlebarTitle" type="button" title={activeWorkspaceTitle}>
-            {activeWorkspaceTitle}
-          </button>
-        </div>
         <div className="appTitlebarControls">
           <button
             className="workspaceSidebarTopToggle"
@@ -1424,25 +1480,15 @@ export function App(): JSX.Element {
 
   function handleCreateDraftWorkspace(): void {
     const now = Date.now()
-    const entry: PersistedRecentEntry = {
-      kind: 'untitled',
-      rootPath: '/untitled',
-      mainFilePath: DEFAULT_MAIN_FILE_PATH,
-      label: 'Untitled',
-      updatedAt: now
-    }
-    setWorkspaceRecentEntries((entries) => mergePersistedRecentEntries([entry, ...entries]))
-    setEditorState(
-      documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
+    applyPersistedWorkspaceOpenResult(
+      createDraftWorkspaceOpenResult({
+        source: initialSource,
+        now
+      })
     )
   }
 
   function handleOpenRecentEntry(entry: PersistedRecentEntry): void {
-    if (entry.kind === 'untitled') {
-      handleCreateDraftWorkspace()
-      return
-    }
-
     if (!workspacePersistence) {
       return
     }
@@ -1458,27 +1504,16 @@ export function App(): JSX.Element {
   }
 
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
-    const recentEntries = mergePersistedRecentEntries([
-      result.recentEntry,
-      ...workspaceRecentEntriesRef.current
-    ])
-    const session = {
-      version: 1 as const,
-      updatedAt: result.recentEntry.updatedAt,
+    const applied = applyPersistedWorkspaceOpenResultToState({
+      result,
+      currentState: editorStateRef.current,
+      recentEntries: workspaceRecentEntriesRef.current,
       sidebarCollapsed: isWorkspaceSidebarCollapsed,
-      currentWorkspaceRootPath: result.workspace.rootPath,
-      activeSourceFilePath: result.workspace.activeSourceFilePath,
-      mode: editorStateRef.current.mode === 'split' ? ('split' as const) : ('document' as const),
-      workspaces: [result.workspace],
-      recentEntries
-    }
+      hasDocumentIntelligence: Boolean(documentIntelligence)
+    })
 
-    setWorkspaceRecentEntries(recentEntries)
-    setEditorState(
-      createEditorStateFromPersistedWorkspaceSession(session, {
-        hasDocumentIntelligence: Boolean(documentIntelligence)
-      })
-    )
+    setWorkspaceRecentEntries(applied.recentEntries)
+    setEditorState(applied.state)
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {

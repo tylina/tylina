@@ -293,6 +293,45 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('localizes the default Draft title without using the stable storage id as UI text', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/drafts/20260706-154530',
+      mainFilePath: '/drafts/20260706-154530/main.typ',
+      files: {
+        '/drafts/20260706-154530/main.typ': '= 草稿\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      activeWorkspaceRootPath: workspace.rootPath,
+      recentEntries: [
+        {
+          kind: 'untitled',
+          rootPath: workspace.rootPath,
+          mainFilePath: workspace.mainFilePath,
+          label: 'Untitled',
+          updatedAt: 20
+        }
+      ],
+      locale: 'zh-CN'
+    })
+
+    expect(model.recentEntries[0]).toEqual(
+      expect.objectContaining({
+        label: 'Untitled',
+        title: '未命名',
+        pathSummary: '/drafts/20260706-154530'
+      })
+    )
+    expect(model.workspaces[0]).toEqual(
+      expect.objectContaining({
+        label: '未命名',
+        rootPath: '/drafts/20260706-154530'
+      })
+    )
+  })
+
   test('switches a workspace main file without inventing a source revision', () => {
     const workspace = createWorkspaceState({
       rootPath: '/Users/orangex4/workspace/book',

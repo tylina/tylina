@@ -769,8 +769,12 @@ function setOpenDocument(
 
 function createSourceEditorRootUri(rootPath: string): string {
   const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
-  if (normalizedRoot === '/untitled') {
-    return 'untitled:///'
+  if (isUntitledDraftRootPath(normalizedRoot)) {
+    if (normalizedRoot === '/untitled') {
+      return 'untitled:///'
+    }
+
+    return `untitled:///${encodePathSegments(normalizedRoot.slice(1))}`
   }
 
   if (normalizedRoot.startsWith('/')) {
@@ -782,11 +786,25 @@ function createSourceEditorRootUri(rootPath: string): string {
 
 function createWorkspaceFolderName(rootPath: string): string {
   const normalizedRoot = normalizePath(rootPath).replace(/\/+$/u, '')
-  if (normalizedRoot === '/untitled') {
-    return 'Untitled'
+  if (isUntitledDraftRootPath(normalizedRoot)) {
+    return createDraftLabelFromRootPath(normalizedRoot)
   }
 
   return basename(normalizedRoot)
+}
+
+function isUntitledDraftRootPath(rootPath: string): boolean {
+  const normalizedRootPath = normalizePath(rootPath).replace(/\/+$/u, '')
+  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
+}
+
+function createDraftLabelFromRootPath(rootPath: string): string {
+  const normalizedRootPath = normalizePath(rootPath).replace(/\/+$/u, '')
+  if (normalizedRootPath === '/untitled') {
+    return 'Untitled'
+  }
+
+  return normalizedRootPath.slice('/drafts/'.length).split('/').filter(Boolean)[0] ?? 'Untitled'
 }
 
 function normalizeSelection(text: string, selection: SourceEditorSelection): SourceEditorSelection {

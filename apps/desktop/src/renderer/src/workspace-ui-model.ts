@@ -76,13 +76,15 @@ export function createWorkspaceSidebarModel({
   activeWorkspaceRootPath,
   activeFilePath,
   recentEntries,
-  isCollapsed = false
+  isCollapsed = false,
+  locale = 'en'
 }: {
   workspaces: WorkspaceState[]
   activeWorkspaceRootPath?: string
   activeFilePath?: string
   recentEntries?: PersistedRecentEntry[]
   isCollapsed?: boolean
+  locale?: string
 }): WorkspaceSidebarModel {
   const activeRootPath = activeWorkspaceRootPath ?? workspaces[0]?.rootPath
   const sidebarWorkspaces = workspaces.map((workspace) =>
@@ -90,7 +92,8 @@ export function createWorkspaceSidebarModel({
       workspace,
       isActive: workspace.rootPath === activeRootPath,
       activeFilePath:
-        workspace.rootPath === activeRootPath ? activeFilePath ?? workspace.mainFilePath : undefined
+        workspace.rootPath === activeRootPath ? activeFilePath ?? workspace.mainFilePath : undefined,
+      locale
     })
   )
 
@@ -100,7 +103,8 @@ export function createWorkspaceSidebarModel({
       recentEntries,
       sourceWorkspaces: workspaces,
       workspaces: sidebarWorkspaces,
-      activeRootPath
+      activeRootPath,
+      locale
     }),
     workspaces: sidebarWorkspaces
   }
@@ -131,15 +135,19 @@ export function setWorkspaceMainFile(
 function createWorkspaceSidebarWorkspace({
   workspace,
   isActive,
-  activeFilePath
+  activeFilePath,
+  locale
 }: {
   workspace: WorkspaceState
   isActive: boolean
   activeFilePath?: string
+  locale: string
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
   const activePath = activeFilePath ?? workspace.mainFilePath
-  const kind: WorkspaceSidebarKind = normalizedRoot === '/untitled' ? 'untitled' : 'project'
+  const kind: WorkspaceSidebarKind = isUntitledDraftRootPath(normalizedRoot)
+    ? 'untitled'
+    : 'project'
   const files = Object.keys(workspace.files).sort(compareWorkspacePaths)
   const resources = Object.values(workspace.resources).sort((a, b) =>
     compareWorkspacePaths(a.path, b.path)
@@ -148,7 +156,7 @@ function createWorkspaceSidebarWorkspace({
   return {
     id: workspace.rootPath,
     kind,
-    label: kind === 'untitled' ? 'Untitled' : basename(normalizedRoot),
+    label: kind === 'untitled' ? createDefaultDraftTitle(locale) : basename(normalizedRoot),
     rootPath: workspace.rootPath,
     isActive,
     isVirtual: kind === 'untitled',
@@ -256,12 +264,14 @@ function createWorkspaceSidebarRecentEntries({
   recentEntries,
   sourceWorkspaces,
   workspaces,
-  activeRootPath
+  activeRootPath,
+  locale
 }: {
   recentEntries: PersistedRecentEntry[] | undefined
   sourceWorkspaces: WorkspaceState[]
   workspaces: WorkspaceSidebarWorkspace[]
   activeRootPath: string | undefined
+  locale: string
 }): WorkspaceSidebarRecentEntry[] {
   const usesPersistedRecentEntries = Boolean(recentEntries && recentEntries.length > 0)
   const sourceEntries: PersistedRecentEntry[] = usesPersistedRecentEntries
@@ -276,11 +286,11 @@ function createWorkspaceSidebarRecentEntries({
 
   const activeMainFilePath = workspaces.find((workspace) => workspace.isActive)?.mainFilePath
   const entries = sourceEntries.map((entry) =>
-      createWorkspaceSidebarRecentEntry({
-        entry,
-        workspace: usesPersistedRecentEntries
-          ? undefined
-          : workspaces.find((workspace) => workspace.rootPath === entry.rootPath),
+    createWorkspaceSidebarRecentEntry({
+      entry,
+      workspace: usesPersistedRecentEntries
+        ? undefined
+        : workspaces.find((workspace) => workspace.rootPath === entry.rootPath),
         workspaceFileContents: createRecentEntryWorkspaceFileContents({
           entry,
           workspaces: sourceWorkspaces
@@ -288,7 +298,8 @@ function createWorkspaceSidebarRecentEntries({
         isActive: isRecentEntryActive(entry, {
           activeRootPath,
           activeMainFilePath
-      })
+      }),
+      locale
     })
   )
 
@@ -323,19 +334,22 @@ function createWorkspaceSidebarRecentEntry({
   entry,
   workspace,
   workspaceFileContents,
-  isActive
+  isActive,
+  locale
 }: {
   entry: PersistedRecentEntry
   workspace?: WorkspaceSidebarWorkspace
   workspaceFileContents?: string
   isActive: boolean
+  locale: string
 }): WorkspaceSidebarRecentEntry {
   const isDocumentEntry = entry.kind === 'file' || entry.kind === 'untitled'
+  const title = createRecentEntryTitle(entry, locale)
   return {
     id: `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`,
     kind: entry.kind,
     label: entry.label,
-    title: entry.label,
+    title,
     pathSummary: entry.rootPath,
     contentSummary: isDocumentEntry
       ? entry.contentSummary ?? createTypstSourceSummary(workspaceFileContents)
@@ -348,6 +362,18 @@ function createWorkspaceSidebarRecentEntry({
     isActive,
     updatedAt: entry.updatedAt
   }
+}
+
+function createRecentEntryTitle(entry: PersistedRecentEntry, locale: string): string {
+  if (entry.kind !== 'untitled') {
+    return entry.label
+  }
+
+  return entry.label === 'Untitled' ? createDefaultDraftTitle(locale) : entry.label
+}
+
+function createDefaultDraftTitle(locale: string): string {
+  return locale.toLowerCase().startsWith('zh') ? '未命名' : 'Untitled'
 }
 
 function createRecentEntryWorkspaceFileContents({
@@ -418,6 +444,11 @@ function compareWorkspacePaths(left: string, right: string): number {
 
 function normalizePath(path: string): string {
   return path.replace(/\\/g, '/')
+}
+
+function isUntitledDraftRootPath(rootPath: string): boolean {
+  const normalizedRootPath = normalizePath(rootPath).replace(/\/+$/u, '')
+  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
 }
 
 function basename(path: string): string {

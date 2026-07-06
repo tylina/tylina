@@ -9,23 +9,29 @@ import {
 } from './editor-state'
 import {
   createEditorStateFromPersistedWorkspaceSession,
-  createPersistedWorkspaceSessionFromEditorState
+  createPersistedWorkspaceSessionFromEditorState,
+  applyPersistedWorkspaceOpenResultToState
 } from './workspace-persistence-model'
+
+const draftId = '20260706-154530'
+const draftRootPath = `/drafts/${draftId}`
+const draftMainFilePath = `${draftRootPath}/main.typ`
+const draftNotesFilePath = `${draftRootPath}/notes.typ`
 
 describe('workspace persistence model', () => {
   test('serializes the active workspace, main file, active file, mode, and sidebar state', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/untitled',
-      mainFilePath: '/untitled/main.typ',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
       files: {
-        '/untitled/main.typ': '= Main\n',
-        '/untitled/notes.typ': '= Notes\n'
+        [draftMainFilePath]: '= Main\n',
+        [draftNotesFilePath]: '= Notes\n'
       }
     })
     const state = {
       ...createInitialEditorStateFromWorkspace(workspace),
       mode: 'split' as const,
-      activeSourceFilePath: '/untitled/notes.typ'
+      activeSourceFilePath: draftNotesFilePath
     }
 
     expect(
@@ -38,17 +44,17 @@ describe('workspace persistence model', () => {
       version: 1,
       updatedAt: 456,
       sidebarCollapsed: false,
-      currentWorkspaceRootPath: '/untitled',
-      activeSourceFilePath: '/untitled/notes.typ',
+      currentWorkspaceRootPath: draftRootPath,
+      activeSourceFilePath: draftNotesFilePath,
       mode: 'split',
       workspaces: [
         {
-          rootPath: '/untitled',
-          mainFilePath: '/untitled/main.typ',
-          activeSourceFilePath: '/untitled/notes.typ',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          activeSourceFilePath: draftNotesFilePath,
           files: {
-            '/untitled/main.typ': { path: '/untitled/main.typ', contents: '= Main\n' },
-            '/untitled/notes.typ': { path: '/untitled/notes.typ', contents: '= Notes\n' }
+            [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' },
+            [draftNotesFilePath]: { path: draftNotesFilePath, contents: '= Notes\n' }
           },
           resources: {}
         }
@@ -56,8 +62,8 @@ describe('workspace persistence model', () => {
       recentEntries: [
         {
           kind: 'untitled',
-          rootPath: '/untitled',
-          mainFilePath: '/untitled/main.typ',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
           label: 'Untitled',
           contentSummary: 'Main',
           updatedAt: 456
@@ -117,21 +123,46 @@ describe('workspace persistence model', () => {
     ])
   })
 
+  test('uses Untitled as the visible draft title instead of the stable draft id', () => {
+    const workspace = createWorkspaceState({
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      files: {
+        [draftMainFilePath]: '= Draft\n'
+      }
+    })
+
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state: createInitialEditorStateFromWorkspace(workspace),
+      sidebarCollapsed: true,
+      now: 60
+    })
+
+    expect(session.recentEntries[0]).toEqual({
+      kind: 'untitled',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      contentSummary: 'Draft',
+      updatedAt: 60
+    })
+  })
+
   test('restores an untitled draft into loading state without persisting rendered output', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/untitled',
-      mainFilePath: '/untitled/main.typ',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
       files: {
-        '/untitled/main.typ': '= Main\n',
-        '/untitled/notes.typ': '= Notes\n'
+        [draftMainFilePath]: '= Main\n',
+        [draftNotesFilePath]: '= Notes\n'
       }
     })
     const original = {
       ...switchEditorWorkspaceMainFile(
         createInitialLoadingEditorStateFromWorkspace(workspace),
-        '/untitled/notes.typ'
+        draftNotesFilePath
       ),
-      activeSourceFilePath: '/untitled/main.typ',
+      activeSourceFilePath: draftMainFilePath,
       mode: 'split' as const
     }
     const session = createPersistedWorkspaceSessionFromEditorState({
@@ -144,9 +175,9 @@ describe('workspace persistence model', () => {
       hasDocumentIntelligence: true
     })
 
-    expect(restored.workspace.rootPath).toBe('/untitled')
-    expect(restored.workspace.mainFilePath).toBe('/untitled/notes.typ')
-    expect(restored.activeSourceFilePath).toBe('/untitled/main.typ')
+    expect(restored.workspace.rootPath).toBe(draftRootPath)
+    expect(restored.workspace.mainFilePath).toBe(draftNotesFilePath)
+    expect(restored.activeSourceFilePath).toBe(draftMainFilePath)
     expect(restored.source).toBe('= Notes\n')
     expect(restored.mode).toBe('split')
     expect(restored.compileStatus).toBe('first-render-pending')
@@ -154,6 +185,105 @@ describe('workspace persistence model', () => {
     expect(restored.preview.svgPages).toEqual([])
     expect(restored.workspace.sourceRevision).toBe(0)
     expect(restored.workspace.renderGeneration).toBe(0)
+  })
+
+  test('applies opened draft, standalone file, and workspace results without changing their kind', () => {
+    const currentState = createInitialEditorStateFromWorkspace(
+      createWorkspaceState({
+        rootPath: draftRootPath,
+        mainFilePath: draftMainFilePath,
+        files: {
+          [draftMainFilePath]: '= Draft\n'
+        }
+      })
+    )
+
+    const fileMainPath = '/Users/orangex4/Desktop/scratch.typ'
+    const fileResult = applyPersistedWorkspaceOpenResultToState({
+      currentState,
+      sidebarCollapsed: true,
+      hasDocumentIntelligence: false,
+      recentEntries: [],
+      result: {
+        workspace: {
+          rootPath: '/Users/orangex4/Desktop',
+          mainFilePath: fileMainPath,
+          activeSourceFilePath: fileMainPath,
+          files: {
+            [fileMainPath]: { path: fileMainPath, contents: '= Scratch\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'file',
+          rootPath: fileMainPath,
+          mainFilePath: fileMainPath,
+          label: 'scratch.typ',
+          updatedAt: 10
+        }
+      }
+    })
+    expect(fileResult.state.workspace.rootPath).toBe('/Users/orangex4/Desktop')
+    expect(fileResult.recentEntries[0]?.kind).toBe('file')
+
+    const workspaceMainPath = '/Users/orangex4/workspace/book/main.typ'
+    const workspaceResult = applyPersistedWorkspaceOpenResultToState({
+      currentState: fileResult.state,
+      sidebarCollapsed: true,
+      hasDocumentIntelligence: false,
+      recentEntries: fileResult.recentEntries,
+      result: {
+        workspace: {
+          rootPath: '/Users/orangex4/workspace/book',
+          mainFilePath: workspaceMainPath,
+          activeSourceFilePath: workspaceMainPath,
+          files: {
+            [workspaceMainPath]: { path: workspaceMainPath, contents: '= Book\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: '/Users/orangex4/workspace/book',
+          mainFilePath: workspaceMainPath,
+          label: 'book',
+          updatedAt: 20
+        }
+      }
+    })
+    expect(workspaceResult.state.workspace.rootPath).toBe('/Users/orangex4/workspace/book')
+    expect(workspaceResult.recentEntries[0]?.kind).toBe('workspace')
+
+    const draftResult = applyPersistedWorkspaceOpenResultToState({
+      currentState: workspaceResult.state,
+      sidebarCollapsed: true,
+      hasDocumentIntelligence: false,
+      recentEntries: workspaceResult.recentEntries,
+      result: {
+        workspace: {
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          activeSourceFilePath: draftMainFilePath,
+          files: {
+            [draftMainFilePath]: { path: draftMainFilePath, contents: '= Draft\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: 'Untitled',
+          updatedAt: 30
+        }
+      }
+    })
+    expect(draftResult.state.workspace.rootPath).toBe(draftRootPath)
+    expect(draftResult.recentEntries.map((entry) => entry.kind)).toEqual([
+      'untitled',
+      'workspace',
+      'file'
+    ])
   })
 
   test('drops invalid persisted workspaces and falls back to the default initial state', () => {

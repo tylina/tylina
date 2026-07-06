@@ -3,6 +3,7 @@ import { createWorkspaceState, type WorkspaceState } from '@tylina/document-inte
 import type {
   PersistedEditorMode,
   PersistedRecentEntry,
+  PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
   PersistedWorkspaceSession
 } from '../../shared/workspace-persistence'
@@ -107,6 +108,47 @@ export function createEditorStateFromPersistedWorkspaceSession(
   }
 }
 
+export function applyPersistedWorkspaceOpenResultToState({
+  result,
+  currentState,
+  recentEntries,
+  sidebarCollapsed,
+  hasDocumentIntelligence
+}: {
+  result: PersistedWorkspaceOpenResult
+  currentState: EditorState
+  recentEntries: PersistedRecentEntry[]
+  sidebarCollapsed: boolean
+  hasDocumentIntelligence: boolean
+}): {
+  state: EditorState
+  recentEntries: PersistedRecentEntry[]
+  session: PersistedWorkspaceSession
+} {
+  const nextRecentEntries = mergePersistedRecentEntries([
+    result.recentEntry,
+    ...recentEntries
+  ])
+  const session: PersistedWorkspaceSession = {
+    version: 1,
+    updatedAt: result.recentEntry.updatedAt,
+    sidebarCollapsed,
+    currentWorkspaceRootPath: result.workspace.rootPath,
+    activeSourceFilePath: result.workspace.activeSourceFilePath,
+    mode: currentState.mode === 'split' ? 'split' : 'document',
+    workspaces: [result.workspace],
+    recentEntries: nextRecentEntries
+  }
+
+  return {
+    state: createEditorStateFromPersistedWorkspaceSession(session, {
+      hasDocumentIntelligence
+    }),
+    recentEntries: nextRecentEntries,
+    session
+  }
+}
+
 function createPersistedWorkspaceRecord({
   workspace,
   activeSourceFilePath
@@ -154,7 +196,7 @@ function createRecentEntryFromWorkspaceRecord(
   record: PersistedWorkspaceRecord,
   updatedAt: number
 ): PersistedRecentEntry {
-  const isUntitled = normalizePath(record.rootPath) === '/untitled'
+  const isUntitled = isUntitledDraftRootPath(record.rootPath)
 
   return {
     kind: isUntitled ? 'untitled' : 'workspace',
@@ -221,6 +263,11 @@ function createPersistedEditorMode(mode: EditorState['mode']): PersistedEditorMo
 
 function normalizePath(path: string): string {
   return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
+}
+
+function isUntitledDraftRootPath(rootPath: string): boolean {
+  const normalizedRootPath = normalizePath(rootPath)
+  return normalizedRootPath === '/untitled' || normalizedRootPath.startsWith('/drafts/')
 }
 
 function basename(path: string): string {
