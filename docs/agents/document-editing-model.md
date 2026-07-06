@@ -703,15 +703,17 @@ Source/Split 和 lens 都需要源码编辑能力，但不应该各自实现一�
 - Split 左侧和 lens/code-area 使用完整 source editor；Source-only 不再作为用户可切换产品模式。
 - Lens 使用同一 source editor 能力的轻量实例或嵌入形态，只加载当前 active edit range。
 - Active edit range 在 Source/Split 中表现为浅高亮和滚入可见，不需要额外 lens 按钮；如果当前输入焦点仍在 Split 右侧 Document surface，裸 Enter 仍按 Document surface 规则打开 selection lens。
-- Source editor 的 selection/caret 改变时，同步回 Document selection/caret；Document target 改变时，同步到 source editor 的 selection/caret。
+- Source editor 的 selection/caret 改变只能作为普通源码编辑器状态，最多驱动右侧 preview 的被动 mirror overlay；不能写入 Document target 状态机，也不能触发 Document 的 structure selection、source lens、invisible part lens/code area 或 placeholder anchor。Document target 改变时，可以同步到 source editor 的失焦 decoration/caret mirror。
 - Source editor 的同步是弱约束: 它可以把普通 source selection/caret 映射到右侧 preview，但不能要求左侧源码用户遵守 Document target 状态机。源码中允许出现暂时不可编译、未闭合 marker、跨结构 selection 和任意文本编辑；右侧 preview 在失败或无法映射时应保留上一版成功预览、显示轻量反馈或清除无法证明的 overlay。
 - 第一版 Monaco active range decoration 只在 Source editor 失焦时显示 Document/其它 surface 的 provider-backed source range: 非折叠 range 浅高亮，collapsed range 显示非交互 mirror caret；此时 Monaco native selection 只能收敛为 collapsed caret，不能把完整 mirror range 也作为 Monaco 原生 selection 显示出来。当 Source editor 获得焦点时，必须清除 decoration，让 Monaco 原生 caret、selection 和 IME 接管。这个 decoration 不是 source mapping provider，也不能用 DOM/文本匹配生成 range。
 
 Split 左右布局也是 view state，而不是 source state。第一版 Source/Document 分隔线已经可以用 pointer 或键盘调整 source pane ratio，并持久化为本地 view preference；拖拽不应写入 Typst source/history，也不应切换当前 active editing surface。后续 active range decoration、scroll sync、lens/Invisible strip 与 Source/Split 的联动仍要复用同一套 source editor primitives。
 
-Workspace UI 也要按 document-first 设计，而不是做成 IDE 左侧 explorer 的复制品。默认写作界面仍以 Document 为主；左侧 workspace 区域是可收起的低打扰侧栏，形态接近 Typora 的文件/工作区列表: 可以显示当前 untitled 工作区，也可以显示已打开 workspace/project；每个 workspace 下有轻量文件树，双击 `.typ` 切换当前 main file。打开项目后文件树帮助切换 main file、资源和依赖；未保存文档则先作为 untitled virtual workspace 工作，后续再保存或放入项目。这个 UI 必须服务 Monaco/Tinymist model: workspace root、file path、URI、main file、memory files/resources、package cache 和 source revision 都要有清晰状态，不要只为视觉上像文件树而维护另一套不可编译的 UI model。
+Workspace UI 也要按 document-first 设计，而不是做成 IDE 左侧 explorer 的复制品。默认写作界面仍以 Document 为主；左侧 workspace 区域是可收起的低打扰侧栏，形态接近 Typora 的文件/工作区列表。第一层不是文件树，而是 Workspaces/Recent: 最近打开过的 workspace 文件夹、单独打开的 `.typ` 文件和 untitled 未保存文档都在这里出现，并提供打开文件、打开文件夹和新建 untitled 的入口。选择真实 workspace/project 后才显示该 workspace 的轻量 file tree；单击 `.typ` 只打开/聚焦源码编辑面，双击 `.typ` 才切换当前 main file。打开项目后文件树帮助切换 main file、资源和依赖；未保存文档先作为 untitled virtual workspace 工作，后续再保存或放入项目。这个 UI 必须服务 Monaco/Tinymist model: workspace root、file path、URI、main file、memory files/resources、package cache 和 source revision 都要有清晰状态，不要只为视觉上像文件树而维护另一套不可编译的 UI model。
 
-当前已有第一版 workspace sidebar UI/main-file switch 纵向切片: 侧栏由右上角按钮打开/关闭，收起时左侧没有常驻 rail 或重复展开入口，Document-only 默认保持清爽；展开后左侧区域能显示当前 untitled workspace、`.typ` 文件和 resources，双击 `.typ` 文件通过 editor state 切换当前 main file，非 `.typ`/resource 不会被当作 main file。Document-only 和 Split 右侧 Document surface 继续复用同一套 Document 编辑逻辑，Source-only 不再作为用户模式入口。这只是 UI/state 起点，不代表真实打开/创建项目、文件树扫描、保存/恢复、资源/字体/package cache、diagnostics workspace 归属或多文件真实窗口操作完成。
+Workspace 持久化必须有可审计、可删除的边界。最近列表、untitled autosave/recovery、view preference 和真实文件保存不能散落在不可控缓存里。第一版可以用一个明确的 Tylina app data 子目录保存最近 workspace 列表和 untitled 草稿；文档要写明该目录、文件格式职责和删除后影响，方便后续如果设计不对就整体迁移或删除。真实文件 workspace 的 autosave 只把同一份 canonical source/resource state 写回对应磁盘文件，不改变 “Typst source 是唯一真实数据源”；untitled 的 autosave/recovery 也是一个明确的 virtual workspace state，不是隐藏的第二份文档。
+
+当前已有第一版 workspace sidebar UI/main-file switch 纵向切片: 侧栏由右上角按钮打开/关闭，收起时左侧没有常驻 rail 或重复展开入口，Document-only 默认保持清爽；展开后左侧区域能显示当前 untitled workspace、`.typ` 文件和 resources，双击 `.typ` 文件通过 editor state 切换当前 main file，非 `.typ`/resource 不会被当作 main file。Document-only 和 Split 右侧 Document surface 继续复用同一套 Document 编辑逻辑，Source-only 不再作为用户模式入口。这只是 UI/state 起点，不代表 Workspaces/Recent 第一层、真实打开文件夹、单独打开 `.typ`、创建/恢复 untitled、文件系统扫描、保存/自动保存、资源/字体/package cache、diagnostics workspace 归属或多文件真实窗口操作完成。
 
 LSP 能力原则:
 
