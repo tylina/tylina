@@ -116,6 +116,10 @@ import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'
 import {
+  createEditorStateFromPersistedWorkspaceSession,
+  createPersistedWorkspaceSessionFromEditorState
+} from './workspace-persistence-model'
+import {
   createLatestOnlyAsyncQueue,
   type LatestOnlyAsyncQueue
 } from './latest-only-async-queue'
@@ -188,6 +192,7 @@ function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
+  const workspacePersistence = window.tylina?.workspacePersistence
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
@@ -201,6 +206,9 @@ export function App(): JSX.Element {
   const sourceLensExitMoveRequestRef = useRef(0)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
+  )
+  const [hasLoadedWorkspaceSession, setHasLoadedWorkspaceSession] = useState(
+    () => !workspacePersistence
   )
   const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
     SourceEditorDiagnosticMarker[]
@@ -368,6 +376,72 @@ export function App(): JSX.Element {
   }, [editorState])
 
   useEffect(() => {
+    if (!workspacePersistence) {
+      setHasLoadedWorkspaceSession(true)
+      return
+    }
+
+    let cancelled = false
+
+    void workspacePersistence
+      .loadSession()
+      .then((session) => {
+        if (cancelled) {
+          return
+        }
+
+        if (session) {
+          setEditorState(
+            createEditorStateFromPersistedWorkspaceSession(session, {
+              hasDocumentIntelligence: Boolean(documentIntelligence)
+            })
+          )
+          setIsWorkspaceSidebarCollapsed(session.sidebarCollapsed)
+          persistWorkspaceSidebarCollapsedState(session.sidebarCollapsed)
+        }
+        setHasLoadedWorkspaceSession(true)
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error('Workspace session load failed', error)
+          setHasLoadedWorkspaceSession(true)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [documentIntelligence, workspacePersistence])
+
+  useEffect(() => {
+    if (!workspacePersistence || !hasLoadedWorkspaceSession) {
+      return
+    }
+
+    const saveTimeoutId = window.setTimeout(() => {
+      void workspacePersistence
+        .saveSession(
+          createPersistedWorkspaceSessionFromEditorState({
+            state: editorStateRef.current,
+            sidebarCollapsed: isWorkspaceSidebarCollapsed
+          })
+        )
+        .catch((error) => console.error('Workspace session save failed', error))
+    }, 250)
+
+    return () => {
+      window.clearTimeout(saveTimeoutId)
+    }
+  }, [
+    workspacePersistence,
+    hasLoadedWorkspaceSession,
+    editorState.workspace,
+    editorState.mode,
+    editorState.activeSourceFilePath,
+    isWorkspaceSidebarCollapsed
+  ])
+
+  useEffect(() => {
     if (!sourceLensDraft) {
       return
     }
@@ -493,7 +567,7 @@ export function App(): JSX.Element {
   }, [documentIntelligence])
 
   useEffect(() => {
-    if (!documentIntelligence) {
+    if (!documentIntelligence || !hasLoadedWorkspaceSession) {
       return
     }
 
@@ -522,7 +596,7 @@ export function App(): JSX.Element {
         window.clearTimeout(compileTimeoutId)
       }
     }
-  }, [documentIntelligence, compileRequestKey])
+  }, [documentIntelligence, hasLoadedWorkspaceSession, compileRequestKey])
 
   useEffect(() => {
     if (!documentIntelligence) {

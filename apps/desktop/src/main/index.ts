@@ -11,6 +11,10 @@ import {
   forwardSourceEditorLanguageServiceNotifications,
   registerSourceEditorLanguageServiceIpc
 } from './source-editor-language-service-ipc'
+import {
+  createWorkspacePersistenceService,
+  registerWorkspacePersistenceIpc
+} from './workspace-persistence-service'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -25,6 +29,12 @@ registerDocumentIntelligenceIpc(
   createDocumentIntelligenceService(createDefaultSidecarProcessOptions())
 )
 registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
+registerWorkspacePersistenceIpc(
+  ipcMain,
+  createWorkspacePersistenceService({
+    sessionFilePath: join(app.getPath('userData'), 'session-v1.json')
+  })
+)
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({

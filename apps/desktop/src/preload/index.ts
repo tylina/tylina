@@ -5,6 +5,7 @@ import {
   type TylinaApi
 } from '../shared/document-intelligence'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
+import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -67,6 +68,14 @@ const api: TylinaApi = {
           listener
         )
       }
+    }
+  },
+  workspacePersistence: {
+    loadSession() {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.loadSession)
+    },
+    saveSession(session) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, session)
     }
   }
 }

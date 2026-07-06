@@ -319,6 +319,35 @@ export function createInitialEditorState(source = initialSource): EditorState {
   }
 }
 
+export function createInitialEditorStateFromWorkspace(workspace: WorkspaceState): EditorState {
+  const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
+  const source =
+    runtimeWorkspace.files[runtimeWorkspace.mainFilePath]?.contents ?? initialSource
+  const rendered = createScaffoldPreview(runtimeWorkspace, source)
+
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    activeSourceFilePath: runtimeWorkspace.mainFilePath,
+    workspace: rendered.workspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'scaffold',
+    compileError: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: rendered.preview
+  }
+}
+
 export function createInitialLoadingEditorState(source = initialSource): EditorState {
   const workspace = createWorkspaceState({
     rootPath: '/untitled',
@@ -348,6 +377,56 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: createLoadingPreview(workspace)
+  }
+}
+
+export function createInitialLoadingEditorStateFromWorkspace(
+  workspace: WorkspaceState
+): EditorState {
+  const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
+  const source =
+    runtimeWorkspace.files[runtimeWorkspace.mainFilePath]?.contents ?? initialSource
+
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    activeSourceFilePath: runtimeWorkspace.mainFilePath,
+    workspace: runtimeWorkspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'first-render-pending',
+    compileError: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: createLoadingPreview(runtimeWorkspace)
+  }
+}
+
+function createRuntimeInitialWorkspace(workspace: WorkspaceState): WorkspaceState {
+  return {
+    ...workspace,
+    files: Object.fromEntries(
+      Object.entries(workspace.files).map(([path, file]) => [
+        path,
+        { path: file.path, contents: file.contents }
+      ])
+    ),
+    resources: Object.fromEntries(
+      Object.entries(workspace.resources).map(([path, resource]) => [
+        path,
+        { ...resource }
+      ])
+    ),
+    sourceRevision: 0,
+    renderGeneration: 0
   }
 }
 

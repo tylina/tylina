@@ -7,6 +7,7 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceApi } from './source-editor-language-service'
+import type { WorkspacePersistenceApi } from './workspace-persistence'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -130,4 +131,5 @@ export interface TylinaApi {
     ): Promise<DocumentTarget | null>
   }
   sourceEditorLanguageService: SourceEditorLanguageServiceApi
+  workspacePersistence: WorkspacePersistenceApi
 }
