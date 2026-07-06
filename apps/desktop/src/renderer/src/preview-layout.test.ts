@@ -32,7 +32,7 @@ const sharedDocumentIntelligencePath = join(
 )
 
 describe('Typst preview layout CSS', () => {
-  test('keeps rendered Typst pages flush with the viewport except page gaps', () => {
+  test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -40,12 +40,9 @@ describe('Typst preview layout CSS', () => {
       /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*padding: 0;/
     )
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
-    expect(styles).toMatch(/\.typstIncrementalPageHost \{[\s\S]*width: 100%;/)
-    expect(styles).toMatch(/\.typstIncrementalPageHost \{[\s\S]*gap: 8px;/)
-    expect(styles).toMatch(/\.typstIncrementalCanvasPage \{[\s\S]*background: #ffffff;/)
+    expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
     expect(appSource).toContain('aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`')
-    expect(styles).toContain(".typstPage:not(:last-child)")
-    expect(styles).toContain('margin-bottom: 8px;')
+    expect(styles).toContain(".typstPage:not(:last-child)::after")
     expect(styles).toContain('background: #fafafa;')
     expect(styles).not.toContain('max-width: calc(100vw - 32px);')
     expect(styles).not.toContain('width: 100vw;')
@@ -76,14 +73,22 @@ describe('Typst preview layout CSS', () => {
 
   test('keeps typst.ts semantic HTML layer out of the visible document rendering path', () => {
     const styles = readFileSync(stylesPath, 'utf8')
-    const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain('createIncrementalPageCanvasRenderer')
-    expect(appSource).toContain('typstIncrementalPageHost')
-    expect(styles).toContain('.typstIncrementalPageCanvas')
-    expect(styles).not.toContain('.typst-html-semantics')
-    expect(styles).not.toContain('foreignObject')
-    expect(styles).not.toContain('.typst-content-fallback')
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot foreignObject \{[\s\S]*visibility: hidden;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot foreignObject \* \{[\s\S]*visibility: hidden;[\s\S]*color: transparent;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-html-semantics \{[\s\S]*color: transparent;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-html-semantics span \{[\s\S]*color: transparent;[\s\S]*position: absolute;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-content-fallback \{[\s\S]*color: transparent;[\s\S]*background: transparent;/
+    )
   })
 
   test('makes the provider-backed caret blink without a hard-coded height', () => {
@@ -855,7 +860,7 @@ describe('Typst preview layout CSS', () => {
     expect(desktopBoundarySource).not.toContain('RenderedSvgPagePatch')
   })
 
-  test('rehydrates the incremental page renderer with a full frame after PreviewPane remounts', () => {
+  test('rehydrates the incremental SVG DOM with a full frame after PreviewPane remounts', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).toContain('handleIncrementalSvgRendererReset')
@@ -865,12 +870,12 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
-  test('keeps the incremental page host mounted during loading workspace switches', () => {
+  test('keeps the incremental SVG root mounted during loading workspace switches', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain('const shouldMountIncrementalPageHost =')
+    expect(appSource).toContain('const shouldMountIncrementalSvgRoot =')
     expect(appSource).toContain("previewKind === 'loading'")
-    expect(appSource).toContain('{shouldMountIncrementalPageHost ? (')
+    expect(appSource).toContain('{shouldMountIncrementalSvgRoot ? (')
   })
 
   test('does not surface incremental SVG DOM render errors as Typst compile failures', () => {
@@ -885,31 +890,31 @@ describe('Typst preview layout CSS', () => {
     expect(renderErrorHandlerMatch?.[0]).not.toContain('createCompileErrorSummary')
   })
 
-  test('drops the incremental page renderer before requesting full-frame recovery', () => {
+  test('drops the incremental SVG DOM renderer before requesting full-frame recovery', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const renderEffectCatchMatch = appSource.match(
       /void applyFrame\(\)\.catch\(\(error\) => \{[\s\S]*?\n    \}\)/u
     )
     const renderEffectCatchSource = renderEffectCatchMatch?.[0] ?? ''
 
-    expect(appSource).toContain('const resetIncrementalPageRenderer = ({')
-    expect(appSource).toContain('incrementalPageRendererRef.current = null')
+    expect(appSource).toContain('const resetIncrementalSvgDomRenderer = ({')
+    expect(appSource).toContain('incrementalSvgRendererRef.current = null')
     expect(appSource).toContain(
-      'incrementalPageRendererRef.current?.dispose({ releaseSession, clearRoot })'
+      'incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })'
     )
     expect(renderEffectCatchSource).toContain(
-      'resetIncrementalPageRenderer({ releaseSession: false, clearRoot: false })'
+      'resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })'
     )
     expect(
       renderEffectCatchSource.indexOf(
-        'resetIncrementalPageRenderer({ releaseSession: false, clearRoot: false })'
+        'resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })'
       )
     ).toBeLessThan(
       renderEffectCatchSource.indexOf('onIncrementalSvgRenderError')
     )
   })
 
-  test('keeps the incremental page renderer on full-frame rendering until page cache exists', () => {
+  test('keeps the incremental SVG DOM renderer on full-window rendering until page cache exists', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     expect(appSource).not.toContain('createPreviewIncrementalSvgRenderWindow')
@@ -1317,9 +1322,9 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createInitialLoadingEditorState')
     expect(appSource).toContain("data-testid=\"preview-loading\"")
     expect(appSource).toContain("data-testid=\"preview-first-render-error\"")
-    expect(appSource).toContain('const shouldMountIncrementalPageHost =')
+    expect(appSource).toContain('const shouldMountIncrementalSvgRoot =')
     expect(appSource).toContain("previewKind === 'loading'")
-    expect(appSource).toContain('{shouldMountIncrementalPageHost ? (')
+    expect(appSource).toContain('{shouldMountIncrementalSvgRoot ? (')
     expect(appSource).toContain("role=\"progressbar\"")
     expect(appSource).toContain('aria-label="Loading"')
     expect(appSource).toContain('<strong>Loading</strong>')
