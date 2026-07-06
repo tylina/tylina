@@ -2539,11 +2539,13 @@ function PreviewPane({
   }
 
   const resetIncrementalSvgDomRenderer = ({
-    releaseSession = true
+    releaseSession = true,
+    clearRoot = true
   }: {
     releaseSession?: boolean
+    clearRoot?: boolean
   } = {}): void => {
-    incrementalSvgRendererRef.current?.dispose({ releaseSession })
+    incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })
     incrementalSvgRendererRef.current = null
     incrementalSvgRenderJobKeyRef.current = null
     incrementalSvgRehydrateRequestKeyRef.current = null
@@ -2604,7 +2606,7 @@ function PreviewPane({
 
     void applyFrame().catch((error) => {
       if (!cancelled) {
-        resetIncrementalSvgDomRenderer({ releaseSession: false })
+        resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })
         onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
       }
     })

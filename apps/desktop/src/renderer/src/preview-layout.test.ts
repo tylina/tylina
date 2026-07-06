@@ -891,13 +891,15 @@ describe('Typst preview layout CSS', () => {
 
     expect(appSource).toContain('const resetIncrementalSvgDomRenderer = ({')
     expect(appSource).toContain('incrementalSvgRendererRef.current = null')
-    expect(appSource).toContain('incrementalSvgRendererRef.current?.dispose({ releaseSession })')
+    expect(appSource).toContain(
+      'incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })'
+    )
     expect(renderEffectCatchSource).toContain(
-      'resetIncrementalSvgDomRenderer({ releaseSession: false })'
+      'resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })'
     )
     expect(
       renderEffectCatchSource.indexOf(
-        'resetIncrementalSvgDomRenderer({ releaseSession: false })'
+        'resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })'
       )
     ).toBeLessThan(
       renderEffectCatchSource.indexOf('onIncrementalSvgRenderError')

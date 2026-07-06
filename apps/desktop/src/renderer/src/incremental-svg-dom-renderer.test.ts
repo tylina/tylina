@@ -320,7 +320,7 @@ describe('incremental SVG DOM renderer', () => {
     warnSpy.mockRestore()
   })
 
-  test('can abandon a borrowed render session during error recovery without freeing it', async () => {
+  test('can abandon a borrowed render session during error recovery without clearing the last SVG', async () => {
     let freeCalls = 0
     const fakeSession = {
       doc_width: 240,
@@ -353,13 +353,64 @@ describe('incremental SVG DOM renderer', () => {
       byteLength: 'new,frame'.length
     })
 
-    renderer.dispose({ releaseSession: false })
+    const svgElementBeforeDispose = rootElement.querySelector('svg')
+
+    renderer.dispose({ releaseSession: false, clearRoot: false })
 
     expect(freeCalls).toBe(0)
-    expect(rootElement.querySelector('svg')).toBeNull()
+    expect(rootElement.querySelector('svg')).toBe(svgElementBeforeDispose)
     await expect(renderer.renderWindow()).rejects.toThrow(
       'Cannot render an incremental SVG viewport after disposal'
     )
+  })
+
+  test('keeps the previous SVG visible while rendering a replacement new frame', async () => {
+    let currentFrameLabel = ''
+    const visibleSvgDuringRender: Array<string | null> = []
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 180,
+      pages_info: {
+        page_count: 1,
+        page: () => ({ width_pt: 240, height_pt: 180 })
+      },
+      free() {}
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: (_session: typeof fakeSession, _mode: string, payload: Uint8Array) => {
+        currentFrameLabel = new TextDecoder().decode(payload)
+      },
+      render_svg_diff: () => {
+        visibleSvgDuringRender.push(
+          rootElement.querySelector('svg')?.getAttribute('data-frame') ?? null
+        )
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" data-frame="${currentFrameLabel}"></svg>`
+      }
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,first'),
+      byteLength: 'new,first'.length
+    })
+    await renderer.applyFrame({
+      sourceRevision: 2,
+      frameKind: 'new',
+      frameBase64: btoa('new,second'),
+      byteLength: 'new,second'.length
+    })
+
+    expect(visibleSvgDuringRender).toEqual([null, 'first'])
+    expect(rootElement.querySelector('svg')?.getAttribute('data-frame')).toBe('second')
   })
 
   test('renders a full window once when an incremental frame changes document layout', async () => {

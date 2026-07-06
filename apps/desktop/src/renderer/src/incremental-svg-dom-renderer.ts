@@ -86,6 +86,7 @@ export interface IncrementalSvgDomRenderer {
 
 export interface IncrementalSvgDomRendererDisposeOptions {
   releaseSession?: boolean
+  clearRoot?: boolean
 }
 
 export interface IncrementalSvgDomRendererOptions {
@@ -118,7 +119,8 @@ export async function createIncrementalSvgDomRenderer({
     currentRenderWindow: IncrementalSvgRenderWindow,
     sourceRevision: number,
     frameKind: IncrementalSvgFrame['frameKind'],
-    layout: IncrementalSvgDocumentLayout
+    layout: IncrementalSvgDocumentLayout,
+    { replaceExistingSvg = false }: { replaceExistingSvg?: boolean } = {}
   ): IncrementalSvgDomRenderResult {
     const patchSvg = typstRenderer.render_svg_diff(
       currentSession,
@@ -127,7 +129,7 @@ export async function createIncrementalSvgDomRenderer({
       currentRenderWindow.hiX,
       currentRenderWindow.hiY
     )
-    applySvgPatch(rootElement, patchSvg)
+    applySvgPatch(rootElement, patchSvg, { replaceExisting: replaceExistingSvg })
 
     return {
       sourceRevision,
@@ -157,7 +159,6 @@ export async function createIncrementalSvgDomRenderer({
 
         const payload = decodeIncrementalSvgFramePayload(frame)
         if (frame.frameKind === 'new') {
-          rootElement.replaceChildren()
           initialized = false
           lastSourceRevision = null
           lastFrameKind = null
@@ -188,7 +189,8 @@ export async function createIncrementalSvgDomRenderer({
           frameRenderWindowForCurrentDocument,
           frame.sourceRevision,
           frame.frameKind,
-          layout
+          layout,
+          { replaceExistingSvg: frame.frameKind === 'new' }
         )
         rememberDocumentLayout(layout)
         return result
@@ -224,7 +226,9 @@ export async function createIncrementalSvgDomRenderer({
           freeRenderSession(sessionToFree)
         }
       }
-      rootElement.replaceChildren()
+      if (options.clearRoot ?? true) {
+        rootElement.replaceChildren()
+      }
       initialized = false
       lastSourceRevision = null
       lastFrameKind = null
@@ -372,7 +376,11 @@ function clampRenderWindowCoordinate(value: number, min: number, max: number): n
   return Math.max(min, Math.min(max, value))
 }
 
-function applySvgPatch(rootElement: HTMLElement, patchSvg: string): void {
+function applySvgPatch(
+  rootElement: HTMLElement,
+  patchSvg: string,
+  { replaceExisting = false }: { replaceExisting?: boolean } = {}
+): void {
   const template = document.createElement('template')
   template.innerHTML = patchSvg.trim()
   const nextSvg = template.content.firstElementChild
@@ -381,7 +389,7 @@ function applySvgPatch(rootElement: HTMLElement, patchSvg: string): void {
   }
 
   const previousSvg = rootElement.firstElementChild
-  if (previousSvg instanceof SVGElement) {
+  if (previousSvg instanceof SVGElement && !replaceExisting) {
     patchRoot(previousSvg, nextSvg)
     return
   }
