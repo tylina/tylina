@@ -51,8 +51,13 @@ export interface MonacoSemanticTokenEdits {
 
 export type MonacoSemanticTokensResponse = MonacoSemanticTokens | MonacoSemanticTokenEdits
 
+export interface MonacoSemanticTokensOptions {
+  source?: string
+}
+
 export function createMonacoSemanticTokens(
-  response: unknown
+  response: unknown,
+  options: MonacoSemanticTokensOptions = {}
 ): MonacoSemanticTokensResponse | null {
   if (!isRecord(response)) {
     return null
@@ -73,13 +78,20 @@ export function createMonacoSemanticTokens(
   }
 
   const data = response.data
-  if (!data.every((token) => Number.isInteger(token) && token >= 0)) {
+  if (!data.every((token) => Number.isInteger(token) && token >= 0) || data.length % 5 !== 0) {
     return null
   }
 
+  const validatedData =
+    typeof options.source === 'string'
+      ? filterTokensForSource(data, options.source)
+      : { data, changed: false }
+
   return {
-    ...(typeof response.resultId === 'string' ? { resultId: response.resultId } : {}),
-    data: Uint32Array.from(data)
+    ...(typeof response.resultId === 'string' && !validatedData.changed
+      ? { resultId: response.resultId }
+      : {}),
+    data: Uint32Array.from(validatedData.data)
   }
 }
 
@@ -124,6 +136,70 @@ function createMonacoSemanticTokenEdits(edits: unknown[]): MonacoSemanticTokenEd
   }
 
   return monacoEdits
+}
+
+function filterTokensForSource(
+  data: number[],
+  source: string
+): {
+  data: number[]
+  changed: boolean
+} {
+  const lineLengths = source.split(/\r\n|\r|\n/).map((line) => line.length)
+  const filtered: number[] = []
+  let changed = false
+  let line = 0
+  let start = 0
+  let keptLine = 0
+  let keptStart = 0
+  let keptLength = 0
+  let hasKept = false
+
+  for (let index = 0; index < data.length; index += 5) {
+    const deltaLine = data[index]
+    const deltaStart = data[index + 1]
+    const length = data[index + 2]
+    const tokenType = data[index + 3]
+    const tokenModifiers = data[index + 4]
+
+    if (deltaLine > 0) {
+      line += deltaLine
+      start = deltaStart
+    } else {
+      start += deltaStart
+    }
+
+    const lineLength = lineLengths[line]
+    const overlapsKeptToken =
+      hasKept && line === keptLine && start < keptStart + keptLength
+    if (
+      lineLength === undefined ||
+      length <= 0 ||
+      start + length > lineLength ||
+      overlapsKeptToken
+    ) {
+      changed = true
+      continue
+    }
+
+    const encodedDeltaLine = hasKept ? line - keptLine : line
+    const encodedDeltaStart =
+      hasKept && encodedDeltaLine === 0 ? start - keptStart : start
+    if (encodedDeltaLine !== deltaLine || encodedDeltaStart !== deltaStart) {
+      changed = true
+    }
+
+    filtered.push(encodedDeltaLine, encodedDeltaStart, length, tokenType, tokenModifiers)
+    keptLine = line
+    keptStart = start
+    keptLength = length
+    hasKept = true
+  }
+
+  return {
+    data: filtered,
+    changed
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

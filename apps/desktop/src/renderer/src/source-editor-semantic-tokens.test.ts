@@ -57,6 +57,28 @@ describe('source editor semantic tokens', () => {
     expect(createMonacoSemanticTokens({ data: ['not-a-number'] })).toBeNull()
   })
 
+  test('drops semantic tokens that Monaco cannot render for the current model', () => {
+    const semanticTokens = createMonacoSemanticTokens(
+      {
+        resultId: 'filtered',
+        data: [
+          0, 0, 3, 2, 0,
+          0, 2, 20, 5, 0,
+          1, 0, 4, 6, 0
+        ]
+      },
+      {
+        source: 'abc def\nnext line\n'
+      }
+    )
+
+    expect(semanticTokens?.resultId).toBeUndefined()
+    expect(semanticTokens && 'data' in semanticTokens ? Array.from(semanticTokens.data) : []).toEqual([
+      0, 0, 3, 2, 0,
+      1, 0, 4, 6, 0
+    ])
+  })
+
   test('maps LSP semantic token edits to Monaco Uint32Array edits without inventing data', () => {
     const semanticTokens = createMonacoSemanticTokens({
       resultId: '43',

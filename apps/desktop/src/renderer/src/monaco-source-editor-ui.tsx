@@ -782,7 +782,7 @@ export function MonacoSourceEditor({
                 : await request.languageServiceSession.client.requestSemanticTokens({
                     document: request.sourceDocument
                   })
-            return createMonacoSemanticTokens(response)
+            return createMonacoSemanticTokens(response, { source: model.getValue() })
           } catch (error) {
             console.error('Source editor semantic tokens failed', error)
             return null
