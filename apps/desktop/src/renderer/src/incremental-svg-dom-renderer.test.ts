@@ -7,7 +7,10 @@ import { resolve } from 'node:path'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createIncrementalSvgDomRenderer } from './incremental-svg-dom-renderer'
+import {
+  createIncrementalSvgDomRenderer,
+  createIncrementalSvgRenderWindowForViewport
+} from './incremental-svg-dom-renderer'
 
 const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
   .replace(/^\/@fs/, '')
@@ -88,4 +91,77 @@ describe('incremental SVG DOM renderer', () => {
     expect(rootElement.innerHTML).not.toBe(htmlBeforePatch)
     expect(rootElement.innerHTML.length).toBeGreaterThan(1000)
   }, 60_000)
+
+  test('passes the requested viewport window to typst.ts SVG diff rendering', async () => {
+    const renderSvgDiffCalls: Array<[number, number, number, number]> = []
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 180,
+      pages_info: {
+        page_count: 1,
+        page: () => ({ width_pt: 240, height_pt: 180 })
+      },
+      free() {}
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: (
+        _session: typeof fakeSession,
+        loX: number,
+        loY: number,
+        hiX: number,
+        hiY: number
+      ) => {
+        renderSvgDiffCalls.push([loX, loY, hiX, hiY])
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+      }
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never,
+      renderWindow: {
+        loX: 0,
+        loY: 120,
+        hiX: 240,
+        hiY: 360
+      }
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,frame'),
+      byteLength: 'new,frame'.length
+    })
+
+    expect(renderSvgDiffCalls).toEqual([[0, 120, 240, 360]])
+  })
+
+  test('converts the visible document viewport into a clamped typst render window', () => {
+    const renderWindow = createIncrementalSvgRenderWindowForViewport({
+      viewport: {
+        scrollLeft: 20,
+        scrollTop: 100,
+        clientWidth: 400,
+        clientHeight: 300
+      },
+      documentSize: {
+        width: 200,
+        height: 1000
+      },
+      renderedClientWidth: 400,
+      overscanPx: 40
+    })
+
+    expect(renderWindow).toEqual({
+      loX: 0,
+      loY: 30,
+      hiX: 200,
+      hiY: 220
+    })
+  })
 })

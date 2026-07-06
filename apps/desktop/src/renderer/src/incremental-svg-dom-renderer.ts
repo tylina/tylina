@@ -8,7 +8,7 @@ import { patchRoot } from '@myriaddreamin/typst.ts/render/svg/patch'
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 
 const frameSeparator = ','.charCodeAt(0)
-const fullWindow = {
+const fullRenderWindow = {
   loX: 0,
   loY: 0,
   hiX: 1e33,
@@ -40,8 +40,35 @@ export interface IncrementalSvgDomRenderResult {
   }
 }
 
+export interface IncrementalSvgRenderWindow {
+  loX: number
+  loY: number
+  hiX: number
+  hiY: number
+}
+
+export interface IncrementalSvgViewport {
+  scrollLeft: number
+  scrollTop: number
+  clientWidth: number
+  clientHeight: number
+}
+
+export interface IncrementalSvgRenderWindowForViewportInput {
+  viewport: IncrementalSvgViewport
+  documentSize: {
+    width: number
+    height: number
+  }
+  renderedClientWidth: number
+  overscanPx?: number
+}
+
 export interface IncrementalSvgDomRenderer {
-  applyFrame(frame: IncrementalSvgFrame): Promise<IncrementalSvgDomRenderResult>
+  applyFrame(
+    frame: IncrementalSvgFrame,
+    renderWindow?: IncrementalSvgRenderWindow
+  ): Promise<IncrementalSvgDomRenderResult>
   dispose(): void
 }
 
@@ -49,19 +76,22 @@ export interface IncrementalSvgDomRendererOptions {
   rootElement: HTMLElement
   wasmModule?: InitInput | null | undefined
   renderer?: TypstRenderer
+  renderWindow?: IncrementalSvgRenderWindow
 }
 
 export async function createIncrementalSvgDomRenderer({
   rootElement,
   wasmModule,
-  renderer
+  renderer,
+  renderWindow
 }: IncrementalSvgDomRendererOptions): Promise<IncrementalSvgDomRenderer> {
   const typstRenderer = renderer ?? (await getSharedTypstRenderer(wasmModule))
   let session: RenderSession | null = typstRenderer.create_session()
   let initialized = false
+  const defaultRenderWindow = renderWindow ?? fullRenderWindow
 
   return {
-    async applyFrame(frame) {
+    async applyFrame(frame, frameRenderWindow = defaultRenderWindow) {
       if (!session) {
         session = typstRenderer.create_session()
         initialized = false
@@ -79,10 +109,10 @@ export async function createIncrementalSvgDomRenderer({
       typstRenderer.manipulate_data(session, 'merge', payload)
       const patchSvg = typstRenderer.render_svg_diff(
         session,
-        fullWindow.loX,
-        fullWindow.loY,
-        fullWindow.hiX,
-        fullWindow.hiY
+        frameRenderWindow.loX,
+        frameRenderWindow.loY,
+        frameRenderWindow.hiX,
+        frameRenderWindow.hiY
       )
       applySvgPatch(rootElement, patchSvg)
       initialized = true
@@ -108,6 +138,46 @@ export async function createIncrementalSvgDomRenderer({
       rootElement.replaceChildren()
       initialized = false
     }
+  }
+}
+
+export function createIncrementalSvgRenderWindowForViewport({
+  viewport,
+  documentSize,
+  renderedClientWidth,
+  overscanPx = 0
+}: IncrementalSvgRenderWindowForViewportInput): IncrementalSvgRenderWindow {
+  if (
+    documentSize.width <= 0 ||
+    documentSize.height <= 0 ||
+    renderedClientWidth <= 0 ||
+    viewport.clientWidth <= 0 ||
+    viewport.clientHeight <= 0
+  ) {
+    return {
+      loX: 0,
+      loY: 0,
+      hiX: Math.max(0, documentSize.width),
+      hiY: Math.max(0, documentSize.height)
+    }
+  }
+
+  const scale = documentSize.width / renderedClientWidth
+  const overscan = Math.max(0, overscanPx)
+
+  return {
+    loX: clampRenderWindowCoordinate((viewport.scrollLeft - overscan) * scale, 0, documentSize.width),
+    loY: clampRenderWindowCoordinate((viewport.scrollTop - overscan) * scale, 0, documentSize.height),
+    hiX: clampRenderWindowCoordinate(
+      (viewport.scrollLeft + viewport.clientWidth + overscan) * scale,
+      0,
+      documentSize.width
+    ),
+    hiY: clampRenderWindowCoordinate(
+      (viewport.scrollTop + viewport.clientHeight + overscan) * scale,
+      0,
+      documentSize.height
+    )
   }
 }
 
@@ -164,6 +234,10 @@ function decodeBase64Bytes(base64: string): Uint8Array {
     bytes[index] = binary.charCodeAt(index)
   }
   return bytes
+}
+
+function clampRenderWindowCoordinate(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value))
 }
 
 function applySvgPatch(rootElement: HTMLElement, patchSvg: string): void {

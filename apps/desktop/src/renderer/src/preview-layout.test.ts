@@ -831,6 +831,18 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
+  test('passes a viewport render window to the incremental SVG DOM renderer', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('createIncrementalSvgRenderWindowForViewport')
+    expect(appSource).toContain('createPreviewIncrementalSvgRenderWindow')
+    expect(appSource).toContain(
+      'renderer.applyFrame(incrementalSvgRenderJob.frame, renderWindow)'
+    )
+    expect(appSource).toContain('scrollTop: documentSurface.scrollTop')
+    expect(appSource).toContain('renderedClientWidth: documentSurface.clientWidth')
+  })
+
   test('restores the source lens anchor selection when cancelling without a preview draft', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

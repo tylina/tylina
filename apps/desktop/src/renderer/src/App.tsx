@@ -99,8 +99,10 @@ import {
 } from './editor-state'
 import {
   createIncrementalSvgDomRenderer,
+  createIncrementalSvgRenderWindowForViewport,
   type IncrementalSvgDomRenderResult,
-  type IncrementalSvgDomRenderer
+  type IncrementalSvgDomRenderer,
+  type IncrementalSvgRenderWindow
 } from './incremental-svg-dom-renderer'
 import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
 import {
@@ -2229,6 +2231,42 @@ function createIncrementalSvgRenderStateResult(
   }
 }
 
+function createPreviewIncrementalSvgRenderWindow({
+  documentSurface,
+  svgPages
+}: {
+  documentSurface: HTMLElement
+  svgPages: EditorState['preview']['svgPages']
+}): IncrementalSvgRenderWindow | undefined {
+  if (svgPages.length === 0 || documentSurface.clientWidth <= 0) {
+    return undefined
+  }
+
+  const documentSize = svgPages.reduce(
+    (size, page) => ({
+      width: Math.max(size.width, page.pageSize.width),
+      height: size.height + page.pageSize.height
+    }),
+    { width: 0, height: 0 }
+  )
+
+  if (documentSize.width <= 0 || documentSize.height <= 0) {
+    return undefined
+  }
+
+  return createIncrementalSvgRenderWindowForViewport({
+    viewport: {
+      scrollLeft: documentSurface.scrollLeft,
+      scrollTop: documentSurface.scrollTop,
+      clientWidth: documentSurface.clientWidth,
+      clientHeight: documentSurface.clientHeight
+    },
+    documentSize,
+    renderedClientWidth: documentSurface.clientWidth,
+    overscanPx: Math.max(documentSurface.clientHeight, 320)
+  })
+}
+
 interface DocumentInputBridgePlacement {
   pageIndex: number
   style: ReactCSSProperties
@@ -2374,7 +2412,11 @@ function PreviewPane({
         incrementalSvgRendererRef.current ??
         (await createIncrementalSvgDomRenderer({ rootElement }))
       incrementalSvgRendererRef.current = renderer
-      const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame)
+      const documentSurface = documentSurfaceRef.current
+      const renderWindow = documentSurface
+        ? createPreviewIncrementalSvgRenderWindow({ documentSurface, svgPages })
+        : undefined
+      const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame, renderWindow)
       if (cancelled) {
         return
       }
@@ -2400,7 +2442,8 @@ function PreviewPane({
     incrementalSvgRenderJob,
     onIncrementalSvgRenderResult,
     onIncrementalSvgRenderError,
-    onIncrementalSvgRendererReset
+    onIncrementalSvgRendererReset,
+    svgPages
   ])
 
   useEffect(() => {
