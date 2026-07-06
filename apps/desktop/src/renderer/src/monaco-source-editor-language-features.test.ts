@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createMonacoInlayHints,
+  getMonacoInlayHintLspItem,
+  resolveMonacoInlayHint
+} from './monaco-source-editor-inlay-hints'
+import {
   createMonacoCodeActionList,
   createMonacoColorPresentations,
   createMonacoCompletionList,
@@ -11,13 +16,10 @@ import {
   createMonacoDocumentSymbols,
   createMonacoFoldingRanges,
   createMonacoHover,
-  createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   getMonacoCompletionLspItem,
-  getMonacoInlayHintLspItem,
   resolveMonacoCompletionSuggestion,
-  resolveMonacoInlayHint,
   createMonacoSelectionRanges,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit

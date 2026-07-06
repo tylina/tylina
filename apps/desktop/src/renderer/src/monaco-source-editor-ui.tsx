@@ -10,6 +10,12 @@ import {
   type MonacoDiagnosticMarkerData
 } from './monaco-source-editor-diagnostics'
 import {
+  createMonacoInlayHints,
+  getMonacoInlayHintLspItem,
+  resolveMonacoInlayHint,
+  type MonacoInlayHint
+} from './monaco-source-editor-inlay-hints'
+import {
   createMonacoCodeActionList,
   createMonacoColorPresentations,
   createMonacoCompletionList,
@@ -20,7 +26,6 @@ import {
   createMonacoDocumentSymbols,
   createMonacoFoldingRanges,
   createMonacoHover,
-  createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
@@ -28,11 +33,8 @@ import {
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
   getMonacoCompletionLspItem,
-  getMonacoInlayHintLspItem,
-  resolveMonacoInlayHint,
   resolveMonacoCompletionSuggestion,
-  type MonacoCompletionSuggestion,
-  type MonacoInlayHint
+  type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
 import {

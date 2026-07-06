@@ -1,6 +1,12 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
+  createMonacoInlayHints,
+  getMonacoInlayHintLspItem,
+  resolveMonacoInlayHint,
+  type MonacoInlayHint
+} from './monaco-source-editor-inlay-hints'
+import {
   createMonacoCodeActionList,
   createMonacoColorPresentations,
   createMonacoCompletionList,
@@ -9,7 +15,6 @@ import {
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
   createMonacoDocumentSymbols,
-  createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
@@ -17,11 +22,8 @@ import {
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
   getMonacoCompletionLspItem,
-  getMonacoInlayHintLspItem,
   resolveMonacoCompletionSuggestion,
-  resolveMonacoInlayHint,
-  type MonacoCompletionSuggestion,
-  type MonacoInlayHint
+  type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
 import {
