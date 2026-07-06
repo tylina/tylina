@@ -61,7 +61,7 @@ describe('workspace UI model', () => {
           updatedAt: 0
         },
         {
-          id: 'workspace:/Users/orangex4/workspace/paper:/Users/orangex4/workspace/paper/main.typ',
+          id: 'workspace:/Users/orangex4/workspace/paper',
           kind: 'workspace',
           label: 'paper',
           title: 'paper',
@@ -252,7 +252,7 @@ describe('workspace UI model', () => {
 
     expect(model.recentEntries).toEqual([
       {
-        id: 'workspace:/Users/orangex4/workspace/paper:/Users/orangex4/workspace/paper/main.typ',
+        id: 'workspace:/Users/orangex4/workspace/paper',
         kind: 'workspace',
         label: 'paper',
         title: 'paper',
@@ -309,6 +309,109 @@ describe('workspace UI model', () => {
     })
 
     expect(model.recentEntries).toEqual([])
+  })
+
+  test('shows a no-main workspace recent entry without inventing a main file', () => {
+    const model = createWorkspaceSidebarModel({
+      workspaces: [],
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath: '/Users/orangex4/workspace/book',
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 40
+        }
+      ]
+    })
+
+    expect(model.recentEntries).toEqual([
+      {
+        id: 'workspace:/Users/orangex4/workspace/book',
+        kind: 'workspace',
+        label: 'book',
+        title: 'book',
+        pathSummary: '/Users/orangex4/workspace/book',
+        contentSummary: null,
+        rootPath: '/Users/orangex4/workspace/book',
+        mainFilePath: null,
+        subtitle: 'No main file',
+        isActive: false,
+        updatedAt: 40
+      }
+    ])
+  })
+
+  test('shows a browsing workspace file tree before a main file is selected', () => {
+    const model = createWorkspaceSidebarModel({
+      workspaces: [],
+      browsingWorkspace: {
+        rootPath: '/Users/orangex4/workspace/book',
+        mainFilePath: null,
+        activeSourceFilePath: null,
+        files: {
+          '/Users/orangex4/workspace/book/main.typ': {
+            path: '/Users/orangex4/workspace/book/main.typ',
+            contents: '= Main\n'
+          },
+          '/Users/orangex4/workspace/book/chapters/one.typ': {
+            path: '/Users/orangex4/workspace/book/chapters/one.typ',
+            contents: '= One\n'
+          }
+        },
+        resources: {}
+      },
+      activeWorkspaceRootPath: '/Users/orangex4/workspace/book',
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath: '/Users/orangex4/workspace/book',
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 40
+        }
+      ]
+    })
+
+    expect(model.recentEntries[0]?.isActive).toBe(true)
+    expect(model.workspaces[0]).toEqual(
+      expect.objectContaining({
+        rootPath: '/Users/orangex4/workspace/book',
+        mainFilePath: null,
+        isActive: true,
+        sourceFileCount: 2
+      })
+    )
+    expect(model.workspaces[0]?.treeItems).toEqual([
+      {
+        kind: 'folder',
+        path: '/Users/orangex4/workspace/book/chapters',
+        name: 'chapters',
+        relativePath: 'chapters',
+        depth: 0,
+        isExpanded: true
+      },
+      {
+        kind: 'file',
+        path: '/Users/orangex4/workspace/book/chapters/one.typ',
+        name: 'one.typ',
+        relativePath: 'chapters/one.typ',
+        depth: 1,
+        isMain: false,
+        isActive: false,
+        canOpenAsMain: true
+      },
+      {
+        kind: 'file',
+        path: '/Users/orangex4/workspace/book/main.typ',
+        name: 'main.typ',
+        relativePath: 'main.typ',
+        depth: 0,
+        isMain: false,
+        isActive: false,
+        canOpenAsMain: true
+      }
+    ])
   })
 
   test('localizes the default Draft title without using the stable storage id as UI text', () => {

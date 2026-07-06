@@ -8,6 +8,7 @@ import {
   type PersistedWorkspaceOpenResult,
   type PersistedWorkspaceRecord,
   type PersistedWorkspaceSession,
+  type WorkspaceItemSelection,
   type WorkspacePersistenceApi
 } from '../shared/workspace-persistence'
 
@@ -16,6 +17,7 @@ export interface WorkspacePersistenceServiceOptions {
   recentFilePath: string
   draftsDirPath: string
   now?: () => number
+  selectWorkspaceItem?: () => Promise<WorkspaceItemSelection | null>
   selectTypstFile?: () => Promise<string | null>
   selectWorkspaceFolder?: () => Promise<string | null>
 }
@@ -25,6 +27,7 @@ export function createWorkspacePersistenceService({
   recentFilePath,
   draftsDirPath,
   now = Date.now,
+  selectWorkspaceItem = async () => null,
   selectTypstFile = async () => null,
   selectWorkspaceFolder = async () => null
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceApi {
@@ -61,50 +64,23 @@ export function createWorkspacePersistenceService({
         await writeAtomicFile(draft.mainFilePath, draft.contents)
       }
     },
+    async openWorkspaceItem() {
+      const selection = await selectWorkspaceItem()
+      if (!selection) {
+        return null
+      }
+
+      return selection.kind === 'workspace'
+        ? openWorkspaceFolderPath(selection.path, now)
+        : openTypstFilePath(selection.path, now)
+    },
     async openTypstFile() {
       const filePath = await selectTypstFile()
-      if (!filePath || !filePath.endsWith('.typ')) {
-        return null
-      }
-
-      const workspace = await createWorkspaceRecordFromTypstFile(filePath)
-      if (!workspace) {
-        return null
-      }
-
-      return {
-        workspace,
-        recentEntry: {
-          kind: 'file',
-          rootPath: filePath,
-          mainFilePath: filePath,
-          label: basename(filePath),
-          contentSummary: createTypstSourceSummary(workspace.files[filePath]?.contents),
-          updatedAt: now()
-        }
-      }
+      return filePath ? openTypstFilePath(filePath, now) : null
     },
     async openWorkspaceFolder() {
       const folderPath = await selectWorkspaceFolder()
-      if (!folderPath) {
-        return null
-      }
-
-      const workspace = await createWorkspaceRecordFromFolder(folderPath)
-      if (!workspace) {
-        return null
-      }
-
-      return {
-        workspace,
-        recentEntry: {
-          kind: 'workspace',
-          rootPath: folderPath,
-          mainFilePath: workspace.mainFilePath,
-          label: basename(folderPath),
-          updatedAt: now()
-        }
-      }
+      return folderPath ? openWorkspaceFolderPath(folderPath, now) : null
     },
     async openRecentEntry(entry) {
       const normalizedEntry = normalizeRecentEntry(entry)
@@ -113,6 +89,9 @@ export function createWorkspacePersistenceService({
       }
 
       if (normalizedEntry.kind === 'file') {
+        if (!normalizedEntry.mainFilePath) {
+          return null
+        }
         const workspace = await createWorkspaceRecordFromTypstFile(normalizedEntry.mainFilePath)
         return workspace ? createOpenResultFromRecentEntry(workspace, normalizedEntry, now()) : null
       }
@@ -128,22 +107,14 @@ export function createWorkspacePersistenceService({
       }
 
       if (normalizedEntry.kind === 'workspace') {
-        const workspace = await createWorkspaceRecordFromFolder(normalizedEntry.rootPath)
+        const workspace = await createWorkspaceRecordFromFolder(
+          normalizedEntry.rootPath,
+          normalizedEntry.mainFilePath
+        )
         if (!workspace) {
           return null
         }
-        const mainFilePath = workspace.files[normalizedEntry.mainFilePath]
-          ? normalizedEntry.mainFilePath
-          : workspace.mainFilePath
-        return createOpenResultFromRecentEntry(
-          {
-            ...workspace,
-            mainFilePath,
-            activeSourceFilePath: mainFilePath
-          },
-          normalizedEntry,
-          now()
-        )
+        return createOpenResultFromRecentEntry(workspace, normalizedEntry, now())
       }
 
       return null
@@ -176,6 +147,9 @@ export function registerWorkspacePersistenceIpc(
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, (_event, session: unknown) =>
     service.saveSession(normalizePersistedWorkspaceSession(session))
   )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceItem, () =>
+    service.openWorkspaceItem()
+  )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openTypstFile, () => service.openTypstFile())
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceFolder, () =>
     service.openWorkspaceFolder()
@@ -200,11 +174,58 @@ function createOpenResultFromRecentEntry(
       ...(entry.kind === 'file' || entry.kind === 'untitled'
         ? {
             contentSummary: createTypstSourceSummary(
-              workspace.files[workspace.mainFilePath]?.contents
+              workspace.mainFilePath ? workspace.files[workspace.mainFilePath]?.contents : undefined
             )
           }
         : {}),
       updatedAt
+    }
+  }
+}
+
+async function openTypstFilePath(
+  filePath: string,
+  now: () => number
+): Promise<PersistedWorkspaceOpenResult | null> {
+  if (!filePath.endsWith('.typ')) {
+    return null
+  }
+
+  const workspace = await createWorkspaceRecordFromTypstFile(filePath)
+  if (!workspace) {
+    return null
+  }
+
+  return {
+    workspace,
+    recentEntry: {
+      kind: 'file',
+      rootPath: filePath,
+      mainFilePath: filePath,
+      label: basename(filePath),
+      contentSummary: createTypstSourceSummary(workspace.files[filePath]?.contents),
+      updatedAt: now()
+    }
+  }
+}
+
+async function openWorkspaceFolderPath(
+  folderPath: string,
+  now: () => number
+): Promise<PersistedWorkspaceOpenResult | null> {
+  const workspace = await createWorkspaceRecordFromFolder(folderPath, null)
+  if (!workspace) {
+    return null
+  }
+
+  return {
+    workspace,
+    recentEntry: {
+      kind: 'workspace',
+      rootPath: folderPath,
+      mainFilePath: null,
+      label: basename(folderPath),
+      updatedAt: now()
     }
   }
 }
@@ -214,7 +235,7 @@ interface PersistedWorkspaceSettingsFile {
   updatedAt: number
   sidebarCollapsed: boolean
   currentWorkspaceRootPath: string
-  activeSourceFilePath: string
+  activeSourceFilePath: string | null
   mode: PersistedWorkspaceSession['mode']
 }
 
@@ -253,7 +274,7 @@ function createSplitWorkspacePersistenceState({
   drafts: PersistedDraftFile[]
 } {
   const drafts = session.workspaces
-    .filter((workspace) => isUntitledDraftRootPath(workspace.rootPath))
+    .filter(isPersistableDraftWorkspaceRecord)
     .map((workspace) => createPersistedDraftFile({ workspace, session, draftsDirPath }))
 
   return {
@@ -282,7 +303,7 @@ function createPersistedDraftFile({
   session,
   draftsDirPath
 }: {
-  workspace: PersistedWorkspaceRecord
+  workspace: PersistableDraftWorkspaceRecord
   session: PersistedWorkspaceSession
   draftsDirPath: string
 }): PersistedDraftFile {
@@ -305,6 +326,21 @@ function createPersistedDraftFile({
       updatedAt: session.updatedAt
     }
   }
+}
+
+type PersistableDraftWorkspaceRecord = PersistedWorkspaceRecord & {
+  mainFilePath: string
+  activeSourceFilePath: string
+}
+
+function isPersistableDraftWorkspaceRecord(
+  workspace: PersistedWorkspaceRecord
+): workspace is PersistableDraftWorkspaceRecord {
+  return (
+    isUntitledDraftRootPath(workspace.rootPath) &&
+    Boolean(workspace.mainFilePath) &&
+    Boolean(workspace.activeSourceFilePath)
+  )
 }
 
 async function createPersistedWorkspaceSessionFromSplitFiles({
@@ -469,7 +505,8 @@ async function createWorkspaceRecordFromTypstFile(
 }
 
 async function createWorkspaceRecordFromFolder(
-  rootPath: string
+  rootPath: string,
+  preferredMainFilePath: string | null
 ): Promise<PersistedWorkspaceRecord | null> {
   const entries = await scanWorkspaceFolder(rootPath)
   const typFiles = entries
@@ -477,11 +514,9 @@ async function createWorkspaceRecordFromFolder(
     .map((entry) => entry.path)
     .sort(comparePath)
   const mainFilePath =
-    typFiles.find((path) => basename(path).toLowerCase() === 'main.typ') ?? typFiles[0]
-
-  if (!mainFilePath) {
-    return null
-  }
+    preferredMainFilePath && typFiles.includes(preferredMainFilePath)
+      ? preferredMainFilePath
+      : null
 
   const files: PersistedWorkspaceRecord['files'] = {}
   for (const path of typFiles) {
@@ -680,10 +715,17 @@ function normalizePersistedWorkspaceSession(value: unknown): PersistedWorkspaceS
   const currentWorkspace =
     workspaces.find((workspace) => workspace.rootPath === currentWorkspaceRootPath) ??
     workspaces[0]
+  const requestedActiveSourceFilePath = asString(value.activeSourceFilePath)
   const activeSourceFilePath =
-    asString(value.activeSourceFilePath) ??
-    currentWorkspace.activeSourceFilePath ??
-    currentWorkspace.mainFilePath
+    requestedActiveSourceFilePath && currentWorkspace.files[requestedActiveSourceFilePath]
+      ? requestedActiveSourceFilePath
+      : currentWorkspace.activeSourceFilePath &&
+          currentWorkspace.files[currentWorkspace.activeSourceFilePath]
+        ? currentWorkspace.activeSourceFilePath
+        : currentWorkspace.mainFilePath &&
+            currentWorkspace.files[currentWorkspace.mainFilePath]
+          ? currentWorkspace.mainFilePath
+          : null
 
   return {
     version: 1,
@@ -705,20 +747,23 @@ function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceRecord | nu
   }
 
   const rootPath = asString(value.rootPath)
-  const mainFilePath = asString(value.mainFilePath)
-  if (!rootPath || !mainFilePath || !mainFilePath.endsWith('.typ')) {
+  const mainFilePath = asNullableString(value.mainFilePath)
+  if (!rootPath) {
     return null
   }
 
   const files = normalizeFiles(value.files)
-  if (!files[mainFilePath]) {
+  if (mainFilePath && (!mainFilePath.endsWith('.typ') || !files[mainFilePath])) {
     return null
   }
+  const activeSourceFilePath = asString(value.activeSourceFilePath)
+  const normalizedActiveSourceFilePath =
+    activeSourceFilePath && files[activeSourceFilePath] ? activeSourceFilePath : mainFilePath
 
   return {
     rootPath,
     mainFilePath,
-    activeSourceFilePath: asString(value.activeSourceFilePath) ?? mainFilePath,
+    activeSourceFilePath: normalizedActiveSourceFilePath,
     files,
     resources: normalizeResources(value.resources)
   }
@@ -731,14 +776,17 @@ function normalizeRecentEntry(value: unknown): PersistedRecentEntry | null {
 
   const kind = value.kind
   const rootPath = asString(value.rootPath)
-  const mainFilePath = asString(value.mainFilePath)
+  const mainFilePath = asNullableString(value.mainFilePath)
   const label = asString(value.label)
   if (
     (kind !== 'untitled' && kind !== 'workspace' && kind !== 'file') ||
     !rootPath ||
-    !mainFilePath ||
     !label
   ) {
+    return null
+  }
+
+  if (kind !== 'workspace' && !mainFilePath) {
     return null
   }
 

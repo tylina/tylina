@@ -14,7 +14,8 @@ import {
   applyPersistedWorkspaceOpenResultToState,
   createPersistedRecentEntryId,
   filterPersistedRecentEntriesByRemovedIds,
-  removePersistedRecentEntry
+  removePersistedRecentEntry,
+  selectNextPersistedRecentEntryAfterRemoval
 } from './workspace-persistence-model'
 
 const draftId = '20260706-154530'
@@ -402,6 +403,28 @@ describe('workspace persistence model', () => {
         mainFilePath: entries[0].mainFilePath
       })
     ).toEqual([entries[1]])
+  })
+
+  test('selects the next recent entry after removing the current one', () => {
+    const currentEntry = {
+      kind: 'workspace' as const,
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: null,
+      label: 'paper',
+      updatedAt: 30
+    }
+    const nextEntry = {
+      kind: 'untitled' as const,
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      updatedAt: 20
+    }
+
+    expect(
+      selectNextPersistedRecentEntryAfterRemoval([currentEntry, nextEntry], currentEntry)
+    ).toBe(nextEntry)
+    expect(selectNextPersistedRecentEntryAfterRemoval([currentEntry], currentEntry)).toBeNull()
   })
 
   test('keeps explicitly removed recent entries out of the next persisted session', () => {

@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 import {
-  IconChevronLeft,
-  IconFileText,
   IconFolder,
   IconHierarchy,
   IconHistory,
@@ -21,8 +19,7 @@ type WorkspaceSidebarView = 'workspaces' | 'files' | 'outline'
 
 export function WorkspaceSidebar({
   model,
-  onRequestOpenFile,
-  onRequestOpenFolder,
+  onRequestOpenItem,
   onCreateDraft,
   onOpenRecentEntry,
   onDeleteRecentEntry,
@@ -30,8 +27,7 @@ export function WorkspaceSidebar({
   onSwitchMainFile
 }: {
   model: WorkspaceSidebarModel
-  onRequestOpenFile: () => void
-  onRequestOpenFolder: () => void
+  onRequestOpenItem: () => Promise<'file' | 'workspace' | null>
   onCreateDraft: () => void
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
@@ -39,10 +35,14 @@ export function WorkspaceSidebar({
   onSwitchMainFile: (filePath: string) => void
 }): JSX.Element {
   const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
+  const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
+  const canShowFiles = activeRecentEntry?.kind === 'workspace'
   const [workspaceSidebarView, setWorkspaceSidebarView] =
     useState<WorkspaceSidebarView>('workspaces')
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
+  const [pendingDeleteRecentEntryId, setPendingDeleteRecentEntryId] = useState<string | null>(null)
+  const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
 
   return (
     <aside
@@ -61,25 +61,20 @@ export function WorkspaceSidebar({
       {model.isCollapsed ? null : (
         <div className="workspaceSidebarBody">
           <div className="workspaceSidebarHeader">
-            {workspaceSidebarView === 'workspaces' ? (
-              <span
-                className="workspaceSidebarChromeIcon"
-                data-sidebar-icon="recent"
-                aria-hidden="true"
-              >
-                <IconHistory size={16} stroke={1.8} />
-              </span>
-            ) : (
-              <button
-                className="workspaceSidebarBackButton workspaceSidebarChromeIcon"
-                data-sidebar-icon="back"
-                type="button"
-                aria-label="Back to Workspaces"
-                onClick={() => setWorkspaceSidebarView('workspaces')}
-              >
-                <IconChevronLeft size={17} stroke={1.9} />
-              </button>
-            )}
+            <button
+              className="workspaceSidebarViewToggle"
+              data-sidebar-view-toggle
+              type="button"
+              title={`Switch from ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+              aria-label={`Switch from ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+              onClick={() =>
+                setWorkspaceSidebarView((currentView) =>
+                  createNextWorkspaceSidebarView(currentView, { canShowFiles })
+                )
+              }
+            >
+              <ViewIcon size={16} stroke={1.8} aria-hidden="true" />
+            </button>
             <span className="workspaceSidebarTitle">
               {createWorkspaceSidebarTitle(workspaceSidebarView)}
             </span>
@@ -95,57 +90,61 @@ export function WorkspaceSidebar({
             <section className="workspaceSidebarRecent" aria-label="Recent workspaces">
               <div className="workspaceRecentList">
                 {model.recentEntries.map((entry) => (
-                  <div
-                    className="workspaceRecentItem"
+                  <WorkspaceRecentItem
+                    entry={entry}
+                    isPendingDelete={pendingDeleteRecentEntryId === entry.id}
                     key={entry.id}
-                    data-active={entry.isActive ? 'true' : 'false'}
-                  >
-                    <button
-                      className="workspaceRecentButton"
-                      data-recent-kind={entry.kind}
-                      data-active={entry.isActive ? 'true' : 'false'}
-                      disabled={entry.isActive}
-                      type="button"
-                      title={entry.mainFilePath}
-                      onClick={() => {
-                        if (entry.isActive) {
-                          return
-                        }
-                        onOpenRecentEntry(entry)
-                        setWorkspaceSidebarView(
-                          entry.kind === 'workspace' ? 'files' : 'workspaces'
-                        )
-                      }}
-                    >
-                      <span className="workspaceRecentText">
-                        <span className="workspaceRecentHeading">
-                          <span className="workspaceRecentTitle">{entry.title}</span>
-                          <span className="workspaceRecentKind">
-                            {createRecentKindLabel(entry.kind)}
-                          </span>
-                        </span>
-                        <span className="workspaceRecentPath">{entry.pathSummary}</span>
-                        {entry.contentSummary ? (
-                          <span className="workspaceRecentSummary">{entry.contentSummary}</span>
-                        ) : null}
-                      </span>
-                    </button>
-                    <button
-                      className="workspaceRecentDeleteButton"
-                      data-workspace-action="delete-recent"
-                      type="button"
-                      title={`Remove ${entry.title}`}
-                      aria-label={`Remove ${entry.title}`}
-                      onClick={() => onDeleteRecentEntry(entry)}
-                    >
-                      <IconX size={14} stroke={2} aria-hidden="true" />
-                    </button>
-                  </div>
+                    onCancelDelete={() => setPendingDeleteRecentEntryId(null)}
+                    onConfirmDelete={() => {
+                      setPendingDeleteRecentEntryId(null)
+                      onDeleteRecentEntry(entry)
+                    }}
+                    onOpen={() => {
+                      if (entry.isActive) {
+                        return
+                      }
+                      setPendingDeleteRecentEntryId(null)
+                      onOpenRecentEntry(entry)
+                      setWorkspaceSidebarView(entry.kind === 'workspace' ? 'files' : 'workspaces')
+                    }}
+                    onRequestDelete={() => setPendingDeleteRecentEntryId(entry.id)}
+                  />
                 ))}
+                <div className="workspaceRecentCreateSlot" aria-label="Create untitled draft">
+                  <button
+                    className="workspaceRecentCreateIconButton"
+                    data-workspace-action="new-draft"
+                    type="button"
+                    title="New untitled"
+                    aria-label="New untitled"
+                    onClick={() => {
+                      setPendingDeleteRecentEntryId(null)
+                      onCreateDraft()
+                    }}
+                  >
+                    <IconPlus size={17} stroke={1.9} aria-hidden="true" />
+                  </button>
+                  <button
+                    className="workspaceRecentCreateIconButton"
+                    data-workspace-action="open-item"
+                    type="button"
+                    title="Open Typst file or folder"
+                    aria-label="Open Typst file or folder"
+                    onClick={() => {
+                      void onRequestOpenItem().then((kind) => {
+                        if (kind === 'workspace') {
+                          setWorkspaceSidebarView('files')
+                        }
+                      })
+                    }}
+                  >
+                    <IconFolder size={16} stroke={1.8} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </section>
           ) : workspaceSidebarView === 'files' ? (
-            activeWorkspaces.map((workspace) => (
+            canShowFiles ? activeWorkspaces.map((workspace) => (
               <section
                 className="workspaceGroup"
                 data-workspace-kind={workspace.kind}
@@ -241,7 +240,7 @@ export function WorkspaceSidebar({
                   </div>
                 ) : null}
               </section>
-            ))
+            )) : null
           ) : (
             <section className="workspaceSidebarOutline" aria-label="Document outline">
               <div className="workspaceOutlineEmpty">
@@ -249,87 +248,117 @@ export function WorkspaceSidebar({
               </div>
             </section>
           )}
-          <div className="workspaceSidebarFooter">
-            <button
-              className="workspaceSidebarFooterButton workspaceActionButton"
-              data-workspace-action="new-draft"
-              type="button"
-              title="New draft"
-              aria-label="New draft"
-              onClick={onCreateDraft}
-            >
-              <IconPlus className="workspaceActionIcon" size={17} stroke={1.9} aria-hidden="true" />
-            </button>
-            <span className="workspaceSidebarFooterLabel">Documents</span>
-            <div className="workspaceSidebarActions" aria-label="Workspace actions">
-              <button
-                className="workspaceSidebarFooterButton workspaceActionButton"
-                data-sidebar-view="files"
-                data-active={workspaceSidebarView === 'files' ? 'true' : 'false'}
-                type="button"
-                title="Files"
-                aria-label="Files"
-                onClick={() => setWorkspaceSidebarView('files')}
-              >
-                <IconListTree
-                  className="workspaceActionIcon"
-                  size={17}
-                  stroke={1.8}
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                className="workspaceSidebarFooterButton workspaceActionButton"
-                data-sidebar-view="outline"
-                data-active={workspaceSidebarView === 'outline' ? 'true' : 'false'}
-                type="button"
-                title="Outline"
-                aria-label="Outline"
-                onClick={() => setWorkspaceSidebarView('outline')}
-              >
-                <IconHierarchy
-                  className="workspaceActionIcon"
-                  size={17}
-                  stroke={1.8}
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                className="workspaceSidebarFooterButton workspaceActionButton"
-                data-workspace-action="open-file"
-                type="button"
-                title="Open Typst file"
-                aria-label="Open Typst file"
-                onClick={onRequestOpenFile}
-              >
-                <IconFileText
-                  className="workspaceActionIcon"
-                  size={17}
-                  stroke={1.8}
-                  aria-hidden="true"
-                />
-              </button>
-              <button
-                className="workspaceSidebarFooterButton workspaceActionButton"
-                data-workspace-action="open-folder"
-                type="button"
-                title="Open folder"
-                aria-label="Open folder"
-                onClick={onRequestOpenFolder}
-              >
-                <IconFolder
-                  className="workspaceActionIcon"
-                  size={17}
-                  stroke={1.8}
-                  aria-hidden="true"
-                />
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </aside>
   )
+}
+
+function WorkspaceRecentItem({
+  entry,
+  isPendingDelete,
+  onCancelDelete,
+  onConfirmDelete,
+  onOpen,
+  onRequestDelete
+}: {
+  entry: WorkspaceSidebarRecentEntry
+  isPendingDelete: boolean
+  onCancelDelete: () => void
+  onConfirmDelete: () => void
+  onOpen: () => void
+  onRequestDelete: () => void
+}): JSX.Element {
+  const deleteCopy = createRecentDeleteCopy(entry)
+
+  return (
+    <div className="workspaceRecentItem" data-active={entry.isActive ? 'true' : 'false'}>
+      <button
+        className="workspaceRecentButton"
+        data-recent-kind={entry.kind}
+        data-active={entry.isActive ? 'true' : 'false'}
+        disabled={entry.isActive}
+        type="button"
+        title={entry.mainFilePath ?? entry.rootPath}
+        onClick={onOpen}
+      >
+        <span className="workspaceRecentText">
+          <span className="workspaceRecentHeading">
+            <span className="workspaceRecentTitle">{entry.title}</span>
+            <span className="workspaceRecentKind">{createRecentKindLabel(entry.kind)}</span>
+          </span>
+          <span className="workspaceRecentPath">{entry.pathSummary}</span>
+          {entry.contentSummary ? (
+            <span className="workspaceRecentSummary">{entry.contentSummary}</span>
+          ) : null}
+        </span>
+      </button>
+      <button
+        className="workspaceRecentDeleteButton"
+        data-workspace-action="delete-recent"
+        type="button"
+        title={`Remove ${entry.title}`}
+        aria-label={`Remove ${entry.title}`}
+        onClick={onRequestDelete}
+      >
+        <IconX size={14} stroke={2} aria-hidden="true" />
+      </button>
+      {isPendingDelete ? (
+        <div
+          className="workspaceRecentDeleteConfirm"
+          role="alertdialog"
+          aria-label={deleteCopy.title}
+        >
+          <span className="workspaceRecentDeleteConfirmText">
+            <strong>{deleteCopy.title}</strong>
+            <span>{deleteCopy.description}</span>
+          </span>
+          <span className="workspaceRecentDeleteConfirmActions">
+            <button
+              className="workspaceRecentDeleteConfirmButton"
+              data-workspace-action="cancel-delete-recent"
+              type="button"
+              onClick={onCancelDelete}
+            >
+              Cancel
+            </button>
+            <button
+              className="workspaceRecentDeleteConfirmButton"
+              data-destructive={deleteCopy.isDestructive ? 'true' : 'false'}
+              data-workspace-action="confirm-delete-recent"
+              type="button"
+              onClick={onConfirmDelete}
+            >
+              {deleteCopy.confirmLabel}
+            </button>
+          </span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function createRecentDeleteCopy(entry: WorkspaceSidebarRecentEntry): {
+  title: string
+  description: string
+  confirmLabel: string
+  isDestructive: boolean
+} {
+  if (entry.kind === 'untitled') {
+    return {
+      title: `Delete this ${entry.title}?`,
+      description: 'This removes the saved Tylina draft.',
+      confirmLabel: 'Delete',
+      isDestructive: true
+    }
+  }
+
+  return {
+    title: 'Remove from Recents?',
+    description: 'This does not delete files on disk.',
+    confirmLabel: 'Remove from Recents',
+    isDestructive: false
+  }
 }
 
 function isPointerNearWorkspaceSidebarChrome(
@@ -355,6 +384,33 @@ function createWorkspaceSidebarTitle(view: WorkspaceSidebarView): string {
   }
 
   return 'Workspaces'
+}
+
+function createNextWorkspaceSidebarView(
+  currentView: WorkspaceSidebarView,
+  { canShowFiles }: { canShowFiles: boolean }
+): WorkspaceSidebarView {
+  if (currentView === 'workspaces') {
+    return canShowFiles ? 'files' : 'outline'
+  }
+
+  if (currentView === 'files') {
+    return 'outline'
+  }
+
+  return 'workspaces'
+}
+
+function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof IconHistory {
+  if (view === 'files') {
+    return IconListTree
+  }
+
+  if (view === 'outline') {
+    return IconHierarchy
+  }
+
+  return IconHistory
 }
 
 function createWorkspaceGroupMetaLabel({

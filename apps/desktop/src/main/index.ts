@@ -45,6 +45,21 @@ registerWorkspacePersistenceIpc(
     settingsFilePath: workspacePersistencePaths.settingsFilePath,
     recentFilePath: workspacePersistencePaths.recentFilePath,
     draftsDirPath: workspacePersistencePaths.draftsDirPath,
+    selectWorkspaceItem: async () => {
+      const result = await dialog.showOpenDialog({
+        title: 'Open Typst File or Folder',
+        properties: ['openFile', 'openDirectory', 'createDirectory'],
+        filters: [{ name: 'Typst', extensions: ['typ'] }]
+      })
+      if (result.canceled) {
+        return null
+      }
+      const path = result.filePaths[0]
+      if (!path) {
+        return null
+      }
+      return path.endsWith('.typ') ? { kind: 'file', path } : { kind: 'workspace', path }
+    },
     selectTypstFile: async () => {
       const result = await dialog.showOpenDialog({
         title: 'Open Typst File',

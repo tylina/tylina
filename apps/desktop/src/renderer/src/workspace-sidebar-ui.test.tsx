@@ -41,8 +41,7 @@ describe('WorkspaceSidebar', () => {
             createRecentEntry({ kind: 'untitled', label: 'Untitled', updatedAt: 20 }),
             createRecentEntry({ kind: 'workspace', label: 'paper', updatedAt: 10 })
           ])}
-          onRequestOpenFile={vi.fn()}
-          onRequestOpenFolder={vi.fn()}
+          onRequestOpenItem={vi.fn()}
           onCreateDraft={onCreateDraft}
           onOpenRecentEntry={onOpenRecentEntry}
           onDeleteRecentEntry={onDeleteRecentEntry}
@@ -53,7 +52,16 @@ describe('WorkspaceSidebar', () => {
     })
 
     expect(screenText(container)).toContain('Workspaces')
+    expect(container.querySelectorAll('.workspaceSidebarHeader [data-sidebar-view-toggle]')).toHaveLength(1)
+    expect(container.querySelector('.workspaceSidebarHeader [data-sidebar-view-button]')).toBeNull()
+    expect(container.querySelector('.workspaceSidebarFooter')).toBeNull()
+    expect(screenText(container)).not.toContain('Documents')
     expect(container.querySelector('[data-workspace-action="new-draft-row"]')).toBeNull()
+    expect(container.querySelector('[data-workspace-action="open-file"]')).toBeNull()
+    expect(container.querySelector('[data-workspace-action="open-folder"]')).toBeNull()
+    expect(container.querySelector('.workspaceRecentCreateSlot [data-workspace-action="open-item"]')).toBeTruthy()
+    expect(container.querySelector('.workspaceSidebarHeader [data-workspace-action="new-draft"]')).toBeNull()
+    expect(container.querySelector('.workspaceRecentCreateSlot [data-workspace-action="new-draft"]')).toBeTruthy()
 
     click(container, '[data-recent-kind="file"]')
     expect(onOpenRecentEntry).toHaveBeenLastCalledWith(
@@ -62,7 +70,7 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Workspaces')
     expect(screenText(container)).not.toContain('Files')
 
-    click(container, '[data-workspace-action="new-draft"]')
+    click(container, '.workspaceRecentCreateSlot [data-workspace-action="new-draft"]')
     expect(onCreateDraft).toHaveBeenCalledTimes(1)
     expect(screenText(container)).toContain('Workspaces')
 
@@ -80,7 +88,72 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Files')
   })
 
-  test('removes a recent row through a separate icon without opening it', () => {
+  test('cycles the single sidebar view button without showing three permanent buttons', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({ kind: 'workspace', label: 'paper', updatedAt: 20, isActive: true })
+          ])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    expect(screenText(container)).toContain('Workspaces')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Files')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Outline')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Workspaces')
+  })
+
+  test('skips Files in the sidebar view cycle when the active recent item is not a workspace', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({ kind: 'file', label: 'scratch.typ', updatedAt: 20, isActive: true })
+          ])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    expect(screenText(container)).toContain('Workspaces')
+    click(container, '[data-sidebar-view-toggle]')
+    expect(screenText(container)).toContain('Outline')
+    expect(screenText(container)).not.toContain('Files')
+  })
+
+  test('asks for confirmation before removing a draft recent row', () => {
     const onOpenRecentEntry = vi.fn()
     const onDeleteRecentEntry = vi.fn()
     const container = document.createElement('div')
@@ -97,8 +170,7 @@ describe('WorkspaceSidebar', () => {
           model={createSidebarModel([
             createRecentEntry({ kind: 'untitled', label: 'Untitled', updatedAt: 20 })
           ])}
-          onRequestOpenFile={vi.fn()}
-          onRequestOpenFolder={vi.fn()}
+          onRequestOpenItem={vi.fn()}
           onCreateDraft={vi.fn()}
           onOpenRecentEntry={onOpenRecentEntry}
           onDeleteRecentEntry={onDeleteRecentEntry}
@@ -109,10 +181,72 @@ describe('WorkspaceSidebar', () => {
     })
 
     click(container, '[data-workspace-action="delete-recent"]')
+    expect(onDeleteRecentEntry).not.toHaveBeenCalled()
+    expect(screenText(container)).toContain('Delete this Untitled?')
+    expect(screenText(container)).toContain('Delete')
+    expect(
+      container
+        .querySelector('[data-workspace-action="confirm-delete-recent"]')
+        ?.getAttribute('data-destructive')
+    ).toBe('true')
+
+    click(container, '[data-workspace-action="cancel-delete-recent"]')
+    expect(onDeleteRecentEntry).not.toHaveBeenCalled()
+    expect(screenText(container)).not.toContain('Delete this Untitled?')
+
+    click(container, '[data-workspace-action="delete-recent"]')
+    click(container, '[data-workspace-action="confirm-delete-recent"]')
     expect(onDeleteRecentEntry).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'untitled', label: 'Untitled' })
     )
     expect(onOpenRecentEntry).not.toHaveBeenCalled()
+  })
+
+  test('confirms file and workspace removal as a Recents-only action', () => {
+    const onDeleteRecentEntry = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({
+              kind: 'workspace',
+              label: 'paper',
+              updatedAt: 20,
+              isActive: true
+            })
+          ])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={onDeleteRecentEntry}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    click(container, '[data-workspace-action="delete-recent"]')
+    expect(screenText(container)).toContain('Remove from Recents?')
+    expect(screenText(container)).toContain('This does not delete files on disk.')
+    expect(screenText(container)).toContain('Remove from Recents')
+    expect(
+      container
+        .querySelector('[data-workspace-action="confirm-delete-recent"]')
+        ?.getAttribute('data-destructive')
+    ).toBe('false')
+
+    click(container, '[data-workspace-action="confirm-delete-recent"]')
+    expect(onDeleteRecentEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'workspace', label: 'paper', isActive: true })
+    )
   })
 
   test('does not reopen the already active recent row', () => {
@@ -136,8 +270,7 @@ describe('WorkspaceSidebar', () => {
               isActive: true
             })
           ])}
-          onRequestOpenFile={vi.fn()}
-          onRequestOpenFolder={vi.fn()}
+          onRequestOpenItem={vi.fn()}
           onCreateDraft={vi.fn()}
           onOpenRecentEntry={onOpenRecentEntry}
           onDeleteRecentEntry={vi.fn()}
@@ -152,6 +285,43 @@ describe('WorkspaceSidebar', () => {
     click(container, '[data-recent-kind="workspace"]')
     expect(onOpenRecentEntry).not.toHaveBeenCalled()
     expect(screenText(container)).toContain('Workspaces')
+  })
+
+  test('opens the unified file-or-folder picker from the recent tail slot', async () => {
+    const onRequestOpenItem = vi.fn<() => Promise<'file' | 'workspace' | null>>()
+      .mockResolvedValueOnce('file')
+      .mockResolvedValueOnce('workspace')
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({ kind: 'workspace', label: 'paper', updatedAt: 20, isActive: true })
+          ])}
+          onRequestOpenItem={onRequestOpenItem}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="open-item"]')
+    expect(onRequestOpenItem).toHaveBeenCalledTimes(1)
+    expect(screenText(container)).toContain('Workspaces')
+
+    await clickAsync(container, '.workspaceRecentCreateSlot [data-workspace-action="open-item"]')
+    expect(onRequestOpenItem).toHaveBeenCalledTimes(2)
+    expect(screenText(container)).toContain('Files')
   })
 })
 
@@ -201,6 +371,14 @@ function click(container: HTMLElement, selector: string): void {
   const element = container.querySelector<HTMLElement>(selector)
   expect(element).toBeTruthy()
   act(() => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+}
+
+async function clickAsync(container: HTMLElement, selector: string): Promise<void> {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  await act(async () => {
     element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   })
 }

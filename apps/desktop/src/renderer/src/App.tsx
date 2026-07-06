@@ -70,7 +70,6 @@ import {
   createEditorCompileWorkspace,
   createInitialEditorState,
   createInitialLoadingEditorState,
-  initialSource,
   createRenderedEventDetail,
   createRenderedHitForPagePoint,
   createSelectedSourceText,
@@ -137,11 +136,14 @@ import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,
   filterPersistedRecentEntriesByRemovedIds,
-  removePersistedRecentEntry
+  mergePersistedRecentEntries,
+  removePersistedRecentEntry,
+  selectNextPersistedRecentEntryAfterRemoval
 } from './workspace-persistence-model'
 import type {
   PersistedRecentEntry,
-  PersistedWorkspaceOpenResult
+  PersistedWorkspaceOpenResult,
+  PersistedWorkspaceRecord
 } from '../../shared/workspace-persistence'
 import {
   createLatestOnlyAsyncQueue,
@@ -252,6 +254,44 @@ function createDraftWorkspaceOpenResult({
   }
 }
 
+function isBrowsingWorkspaceOpenResult(
+  result: PersistedWorkspaceOpenResult
+): result is PersistedWorkspaceOpenResult & {
+  workspace: PersistedWorkspaceRecord & { mainFilePath: null; activeSourceFilePath: null }
+} {
+  return result.recentEntry.kind === 'workspace' && result.workspace.mainFilePath === null
+}
+
+function createWorkspaceMainFileOpenResult({
+  workspace,
+  filePath,
+  now
+}: {
+  workspace: PersistedWorkspaceRecord
+  filePath: string
+  now: number
+}): PersistedWorkspaceOpenResult {
+  return {
+    workspace: {
+      ...workspace,
+      mainFilePath: filePath,
+      activeSourceFilePath: filePath
+    },
+    recentEntry: {
+      kind: 'workspace',
+      rootPath: workspace.rootPath,
+      mainFilePath: filePath,
+      label: createPathBasename(workspace.rootPath),
+      updatedAt: now
+    }
+  }
+}
+
+function createPathBasename(path: string): string {
+  const normalizedPath = path.replace(/\\/gu, '/').replace(/\/+$/u, '')
+  return normalizedPath.slice(normalizedPath.lastIndexOf('/') + 1) || normalizedPath
+}
+
 function createDraftIdFromTimestamp(timestamp: number): string {
   const date = new Date(timestamp)
   const pad = (value: number): string => String(value).padStart(2, '0')
@@ -302,6 +342,8 @@ export function App(): JSX.Element {
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
+  const [browsingWorkspaceRecord, setBrowsingWorkspaceRecord] =
+    useState<PersistedWorkspaceRecord | null>(null)
   const workspaceRecentEntriesRef = useRef(workspaceRecentEntries)
   workspaceRecentEntriesRef.current = workspaceRecentEntries
   const removedRecentEntryIdsRef = useRef<Set<string>>(new Set())
@@ -356,8 +398,11 @@ export function App(): JSX.Element {
   const sourcePaneState = createSourcePaneState(editorState)
   const workspaceSidebarModel = createWorkspaceSidebarModel({
     workspaces: [editorState.workspace],
-    activeWorkspaceRootPath: editorState.workspace.rootPath,
-    activeFilePath: sourcePaneState.filePath,
+    browsingWorkspace: browsingWorkspaceRecord,
+    activeWorkspaceRootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+    activeFilePath: browsingWorkspaceRecord
+      ? browsingWorkspaceRecord.activeSourceFilePath ?? undefined
+      : sourcePaneState.filePath,
     recentEntries: workspaceRecentEntries,
     isCollapsed: isWorkspaceSidebarCollapsed,
     locale: navigator.language
@@ -540,7 +585,7 @@ export function App(): JSX.Element {
         } else {
           applyPersistedWorkspaceOpenResult(
             createDraftWorkspaceOpenResult({
-              source: initialSource,
+              source: '',
               now: Date.now()
             })
           )
@@ -893,8 +938,7 @@ export function App(): JSX.Element {
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
-        onRequestOpenFile={handleRequestOpenFile}
-        onRequestOpenFolder={handleRequestOpenFolder}
+        onRequestOpenItem={handleRequestOpenItem}
         onCreateDraft={handleCreateDraftWorkspace}
         onOpenRecentEntry={handleOpenRecentEntry}
         onDeleteRecentEntry={handleDeleteRecentEntry}
@@ -1461,41 +1505,31 @@ export function App(): JSX.Element {
     setEditorState((currentState) => activateSourceEditingSurface(currentState))
   }
 
-  function handleRequestOpenFile(): void {
+  function handleRequestOpenItem(): Promise<'file' | 'workspace' | null> {
     if (!workspacePersistence) {
-      return
+      return Promise.resolve(null)
     }
 
-    void workspacePersistence
-      .openTypstFile()
+    return workspacePersistence
+      .openWorkspaceItem()
       .then((result) => {
         if (result) {
           applyPersistedWorkspaceOpenResult(result)
+          return result.recentEntry.kind === 'workspace' ? 'workspace' : 'file'
         }
+        return null
       })
-      .catch((error) => console.error('Open Typst file failed', error))
-  }
-
-  function handleRequestOpenFolder(): void {
-    if (!workspacePersistence) {
-      return
-    }
-
-    void workspacePersistence
-      .openWorkspaceFolder()
-      .then((result) => {
-        if (result) {
-          applyPersistedWorkspaceOpenResult(result)
-        }
+      .catch((error) => {
+        console.error('Open workspace item failed', error)
+        return null
       })
-      .catch((error) => console.error('Open workspace folder failed', error))
   }
 
   function handleCreateDraftWorkspace(): void {
     const now = Date.now()
     applyPersistedWorkspaceOpenResult(
       createDraftWorkspaceOpenResult({
-        source: initialSource,
+        source: '',
         now
       })
     )
@@ -1532,18 +1566,58 @@ export function App(): JSX.Element {
         .catch((error) => console.error('Delete recent workspace failed', error))
     }
 
-    if (entry.kind === 'untitled' && entry.isActive) {
-      applyPersistedWorkspaceOpenResult(
-        createDraftWorkspaceOpenResult({
-          source: initialSource,
-          now: Date.now()
-        })
+    if (entry.isActive) {
+      openNextRecentEntryOrEmptyDraft(
+        selectNextPersistedRecentEntryAfterRemoval(workspaceRecentEntriesRef.current, entry)
       )
     }
   }
 
+  function openNextRecentEntryOrEmptyDraft(nextEntry: PersistedRecentEntry | null): void {
+    if (!nextEntry || !workspacePersistence) {
+      openEmptyDraftWorkspace()
+      return
+    }
+
+    void workspacePersistence
+      .openRecentEntry(nextEntry)
+      .then((result) => {
+        if (result) {
+          applyPersistedWorkspaceOpenResult(result)
+          return
+        }
+
+        openEmptyDraftWorkspace()
+      })
+      .catch((error) => {
+        console.error('Open next recent workspace failed', error)
+        openEmptyDraftWorkspace()
+      })
+  }
+
+  function openEmptyDraftWorkspace(): void {
+    applyPersistedWorkspaceOpenResult(
+      createDraftWorkspaceOpenResult({
+        source: '',
+        now: Date.now()
+      })
+    )
+  }
+
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
     removedRecentEntryIdsRef.current.delete(createPersistedRecentEntryId(result.recentEntry))
+    if (isBrowsingWorkspaceOpenResult(result)) {
+      const nextRecentEntries = mergePersistedRecentEntries([
+        result.recentEntry,
+        ...workspaceRecentEntriesRef.current
+      ])
+      workspaceRecentEntriesRef.current = nextRecentEntries
+      setWorkspaceRecentEntries(nextRecentEntries)
+      setBrowsingWorkspaceRecord(result.workspace)
+      return
+    }
+
+    setBrowsingWorkspaceRecord(null)
     const applied = applyPersistedWorkspaceOpenResultToState({
       result,
       currentState: editorStateRef.current,
@@ -1557,10 +1631,29 @@ export function App(): JSX.Element {
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {
+    if (browsingWorkspaceRecord?.files[filePath]) {
+      applyPersistedWorkspaceOpenResult(
+        createWorkspaceMainFileOpenResult({
+          workspace: browsingWorkspaceRecord,
+          filePath,
+          now: Date.now()
+        })
+      )
+      return
+    }
+
     setEditorState((currentState) => switchEditorWorkspaceMainFile(currentState, filePath))
   }
 
   function handleOpenWorkspaceSourceFile(filePath: string): void {
+    if (browsingWorkspaceRecord?.files[filePath]) {
+      setBrowsingWorkspaceRecord({
+        ...browsingWorkspaceRecord,
+        activeSourceFilePath: filePath
+      })
+      return
+    }
+
     setEditorState((currentState) => openEditorSourceFile(currentState, filePath))
   }
 
@@ -3021,10 +3114,10 @@ function PreviewPane({
           </article>
         ) : (
           <article className="previewLoading" data-testid="preview-loading" role="status">
-            <div className="previewProgress" role="progressbar" aria-label="Loading Tylina">
+            <div className="previewProgress" role="progressbar" aria-label="Loading">
               <span />
             </div>
-            <strong>Loading Tylina</strong>
+            <strong>Loading</strong>
           </article>
         )
       ) : (

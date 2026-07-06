@@ -72,17 +72,28 @@ export function mergePersistedRecentEntries(
 export function createPersistedRecentEntryId(entry: {
   kind: PersistedRecentEntry['kind']
   rootPath: string
-  mainFilePath: string
+  mainFilePath: string | null
 }): string {
+  if (entry.kind === 'workspace') {
+    return `${entry.kind}:${entry.rootPath}`
+  }
+
   return `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
 }
 
 export function removePersistedRecentEntry(
   entries: PersistedRecentEntry[],
-  entryToRemove: { kind: PersistedRecentEntry['kind']; rootPath: string; mainFilePath: string }
+  entryToRemove: { kind: PersistedRecentEntry['kind']; rootPath: string; mainFilePath: string | null }
 ): PersistedRecentEntry[] {
   const idToRemove = createPersistedRecentEntryId(entryToRemove)
   return entries.filter((entry) => createPersistedRecentEntryId(entry) !== idToRemove)
+}
+
+export function selectNextPersistedRecentEntryAfterRemoval(
+  entries: PersistedRecentEntry[],
+  entryToRemove: { kind: PersistedRecentEntry['kind']; rootPath: string; mainFilePath: string | null }
+): PersistedRecentEntry | null {
+  return removePersistedRecentEntry(entries, entryToRemove)[0] ?? null
 }
 
 export function filterPersistedRecentEntriesByRemovedIds(
@@ -121,11 +132,12 @@ export function createEditorStateFromPersistedWorkspaceSession(
   const restoredState = hasDocumentIntelligence
     ? createInitialLoadingEditorStateFromWorkspace(workspace)
     : createInitialEditorStateFromWorkspace(workspace)
-  const activeSourceFilePath = workspace.files[session.activeSourceFilePath]
-    ? session.activeSourceFilePath
-    : workspace.files[record.activeSourceFilePath]
-      ? record.activeSourceFilePath
-      : workspace.mainFilePath
+  const activeSourceFilePath =
+    session.activeSourceFilePath && workspace.files[session.activeSourceFilePath]
+      ? session.activeSourceFilePath
+      : record.activeSourceFilePath && workspace.files[record.activeSourceFilePath]
+        ? record.activeSourceFilePath
+        : workspace.mainFilePath
 
   return {
     ...restoredState,
@@ -271,7 +283,11 @@ function createPersistedWorkspaceRecord({
 function createWorkspaceFromPersistedRecord(
   record: PersistedWorkspaceRecord
 ): WorkspaceState | null {
-  if (!record.mainFilePath.endsWith('.typ') || !record.files[record.mainFilePath]) {
+  if (
+    !record.mainFilePath ||
+    !record.mainFilePath.endsWith('.typ') ||
+    !record.files[record.mainFilePath]
+  ) {
     return null
   }
 
@@ -296,8 +312,12 @@ function createRecentEntryFromWorkspaceRecord(
     rootPath: record.rootPath,
     mainFilePath: record.mainFilePath,
     label: isUntitled ? 'Untitled' : basename(record.rootPath),
-    ...(isUntitled
-      ? { contentSummary: createTypstSourceSummary(record.files[record.mainFilePath]?.contents) }
+    ...(isUntitled && record.mainFilePath
+      ? {
+          contentSummary: createTypstSourceSummary(
+            record.files[record.mainFilePath]?.contents
+          )
+        }
       : {}),
     updatedAt
   }
@@ -322,7 +342,7 @@ function createCurrentRecentEntry({
         ...(existingEntry.kind === 'file' || existingEntry.kind === 'untitled'
           ? {
               contentSummary: createTypstSourceSummary(
-                record.files[record.mainFilePath]?.contents
+                record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
               )
             }
           : {}),
@@ -336,6 +356,9 @@ function isRecentEntryForWorkspaceRecord(
   record: PersistedWorkspaceRecord
 ): boolean {
   if (entry.mainFilePath !== record.mainFilePath) {
+    if (entry.kind === 'workspace') {
+      return entry.rootPath === record.rootPath
+    }
     return false
   }
 

@@ -1,5 +1,8 @@
 import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelligence'
-import type { PersistedRecentEntry } from '../../shared/workspace-persistence'
+import type {
+  PersistedRecentEntry,
+  PersistedWorkspaceRecord
+} from '../../shared/workspace-persistence'
 
 export type WorkspaceSidebarKind = 'untitled' | 'project'
 
@@ -17,7 +20,7 @@ export interface WorkspaceSidebarRecentEntry {
   pathSummary: string
   contentSummary: string | null
   rootPath: string
-  mainFilePath: string
+  mainFilePath: string | null
   subtitle: string
   isActive: boolean
   updatedAt: number
@@ -33,7 +36,7 @@ export interface WorkspaceSidebarWorkspace {
   hasUnsavedChanges: boolean
   sourceFileCount: number
   resourceCount: number
-  mainFilePath: string
+  mainFilePath: string | null
   files: WorkspaceSidebarFile[]
   treeItems: WorkspaceSidebarTreeItem[]
   resources: WorkspaceSidebarResource[]
@@ -73,6 +76,7 @@ export interface WorkspaceSidebarResource {
 
 export function createWorkspaceSidebarModel({
   workspaces,
+  browsingWorkspace,
   activeWorkspaceRootPath,
   activeFilePath,
   recentEntries,
@@ -80,22 +84,40 @@ export function createWorkspaceSidebarModel({
   locale = 'en'
 }: {
   workspaces: WorkspaceState[]
+  browsingWorkspace?: PersistedWorkspaceRecord | null
   activeWorkspaceRootPath?: string
   activeFilePath?: string
   recentEntries?: PersistedRecentEntry[]
   isCollapsed?: boolean
   locale?: string
 }): WorkspaceSidebarModel {
-  const activeRootPath = activeWorkspaceRootPath ?? workspaces[0]?.rootPath
-  const sidebarWorkspaces = workspaces.map((workspace) =>
-    createWorkspaceSidebarWorkspace({
-      workspace,
-      isActive: workspace.rootPath === activeRootPath,
-      activeFilePath:
-        workspace.rootPath === activeRootPath ? activeFilePath ?? workspace.mainFilePath : undefined,
-      locale
-    })
-  )
+  const activeRootPath =
+    activeWorkspaceRootPath ?? browsingWorkspace?.rootPath ?? workspaces[0]?.rootPath
+  const sidebarWorkspaces = [
+    ...workspaces.map((workspace) =>
+      createWorkspaceSidebarWorkspace({
+        workspace,
+        isActive: workspace.rootPath === activeRootPath,
+        activeFilePath:
+          workspace.rootPath === activeRootPath
+            ? activeFilePath ?? workspace.mainFilePath
+            : undefined,
+        locale
+      })
+    ),
+    ...(browsingWorkspace &&
+    !workspaces.some((workspace) => workspace.rootPath === browsingWorkspace.rootPath)
+      ? [
+          createWorkspaceSidebarWorkspaceFromRecord({
+            workspace: browsingWorkspace,
+            isActive: browsingWorkspace.rootPath === activeRootPath,
+            activeFilePath:
+              browsingWorkspace.rootPath === activeRootPath ? activeFilePath : undefined,
+            locale
+          })
+        ]
+      : [])
+  ]
 
   return {
     isCollapsed,
@@ -110,25 +132,51 @@ export function createWorkspaceSidebarModel({
   }
 }
 
-export function setWorkspaceMainFile(
-  workspace: WorkspaceState,
-  filePath: string
-): WorkspaceState {
-  if (!workspace.files[filePath]) {
-    throw new Error(`Cannot set missing workspace main file: ${filePath}`)
-  }
+type WorkspaceSidebarFileSource = Pick<
+  PersistedWorkspaceRecord,
+  'rootPath' | 'mainFilePath' | 'files' | 'resources'
+>
 
-  if (!filePath.endsWith('.typ')) {
-    throw new Error(`Workspace main file must be a Typst file: ${filePath}`)
-  }
-
-  if (workspace.mainFilePath === filePath) {
-    return workspace
-  }
+function createWorkspaceSidebarWorkspaceFromRecord({
+  workspace,
+  isActive,
+  activeFilePath,
+  locale
+}: {
+  workspace: PersistedWorkspaceRecord
+  isActive: boolean
+  activeFilePath?: string | null
+  locale: string
+}): WorkspaceSidebarWorkspace {
+  const normalizedRoot = normalizePath(workspace.rootPath)
+  const kind: WorkspaceSidebarKind = isUntitledDraftRootPath(normalizedRoot)
+    ? 'untitled'
+    : 'project'
+  const files = Object.keys(workspace.files).sort(compareWorkspacePaths)
+  const resources = Object.values(workspace.resources).sort((a, b) =>
+    compareWorkspacePaths(a.path, b.path)
+  )
+  const activePath =
+    activeFilePath && workspace.files[activeFilePath]
+      ? activeFilePath
+      : workspace.activeSourceFilePath && workspace.files[workspace.activeSourceFilePath]
+        ? workspace.activeSourceFilePath
+        : workspace.mainFilePath ?? undefined
 
   return {
-    ...workspace,
-    mainFilePath: filePath
+    id: workspace.rootPath,
+    kind,
+    label: kind === 'untitled' ? createDefaultDraftTitle(locale) : basename(normalizedRoot),
+    rootPath: workspace.rootPath,
+    isActive,
+    isVirtual: kind === 'untitled',
+    hasUnsavedChanges: kind === 'untitled',
+    sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
+    resourceCount: resources.length,
+    mainFilePath: workspace.mainFilePath,
+    files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
+    treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
+    resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
   }
 }
 
@@ -170,14 +218,36 @@ function createWorkspaceSidebarWorkspace({
   }
 }
 
+export function setWorkspaceMainFile(
+  workspace: WorkspaceState,
+  filePath: string
+): WorkspaceState {
+  if (!workspace.files[filePath]) {
+    throw new Error(`Cannot set missing workspace main file: ${filePath}`)
+  }
+
+  if (!filePath.endsWith('.typ')) {
+    throw new Error(`Workspace main file must be a Typst file: ${filePath}`)
+  }
+
+  if (workspace.mainFilePath === filePath) {
+    return workspace
+  }
+
+  return {
+    ...workspace,
+    mainFilePath: filePath
+  }
+}
+
 function createWorkspaceSidebarFile({
   workspace,
   path,
   activePath
 }: {
-  workspace: WorkspaceState
+  workspace: WorkspaceSidebarFileSource
   path: string
-  activePath: string
+  activePath?: string
 }): WorkspaceSidebarFile {
   const relativePath = createWorkspaceRelativePath(workspace.rootPath, path)
 
@@ -186,7 +256,7 @@ function createWorkspaceSidebarFile({
     name: basename(path),
     relativePath,
     depth: pathDepth(relativePath),
-    isMain: path === workspace.mainFilePath,
+    isMain: Boolean(workspace.mainFilePath) && path === workspace.mainFilePath,
     isActive: path === activePath,
     canOpenAsMain: path.endsWith('.typ')
   }
@@ -196,8 +266,8 @@ function createWorkspaceSidebarTreeItems({
   workspace,
   activePath
 }: {
-  workspace: WorkspaceState
-  activePath: string
+  workspace: WorkspaceSidebarFileSource
+  activePath?: string
 }): WorkspaceSidebarTreeItem[] {
   const items: WorkspaceSidebarTreeItem[] = []
   const emittedFolders = new Set<string>()
@@ -230,7 +300,7 @@ function createWorkspaceSidebarTreeFolder({
   workspace,
   relativePath
 }: {
-  workspace: WorkspaceState
+  workspace: WorkspaceSidebarFileSource
   relativePath: string
 }): WorkspaceSidebarTreeFolder {
   return {
@@ -247,7 +317,7 @@ function createWorkspaceSidebarResource({
   workspace,
   resource
 }: {
-  workspace: WorkspaceState
+  workspace: WorkspaceSidebarFileSource
   resource: WorkspaceResource
 }): WorkspaceSidebarResource {
   const relativePath = createWorkspaceRelativePath(workspace.rootPath, resource.path)
@@ -318,16 +388,18 @@ function isRecentEntryActive(
     activeMainFilePath
   }: {
     activeRootPath: string | undefined
-    activeMainFilePath: string | undefined
+    activeMainFilePath: string | null | undefined
   }
 ): boolean {
+  if (entry.kind === 'workspace') {
+    return entry.rootPath === activeRootPath
+  }
+
   if (!activeMainFilePath || entry.mainFilePath !== activeMainFilePath) {
     return false
   }
 
-  return entry.kind === 'file'
-    ? entry.rootPath === activeMainFilePath
-    : entry.rootPath === activeRootPath
+  return entry.rootPath === activeMainFilePath
 }
 
 function createWorkspaceSidebarRecentEntry({
@@ -346,7 +418,7 @@ function createWorkspaceSidebarRecentEntry({
   const isDocumentEntry = entry.kind === 'file' || entry.kind === 'untitled'
   const title = createRecentEntryTitle(entry, locale)
   return {
-    id: `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`,
+    id: createWorkspaceSidebarRecentEntryId(entry),
     kind: entry.kind,
     label: entry.label,
     title,
@@ -358,10 +430,18 @@ function createWorkspaceSidebarRecentEntry({
     mainFilePath: entry.mainFilePath,
     subtitle: workspace
       ? `${workspace.sourceFileCount} typ / ${workspace.resourceCount} resource${workspace.resourceCount === 1 ? '' : 's'}`
-      : basename(entry.mainFilePath),
+      : entry.mainFilePath
+        ? basename(entry.mainFilePath)
+        : 'No main file',
     isActive,
     updatedAt: entry.updatedAt
   }
+}
+
+function createWorkspaceSidebarRecentEntryId(entry: PersistedRecentEntry): string {
+  return entry.kind === 'workspace'
+    ? `${entry.kind}:${entry.rootPath}`
+    : `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
 }
 
 function createRecentEntryTitle(entry: PersistedRecentEntry, locale: string): string {
@@ -383,9 +463,13 @@ function createRecentEntryWorkspaceFileContents({
   entry: PersistedRecentEntry
   workspaces: WorkspaceState[]
 }): string | undefined {
-  return workspaces.find((workspace) => workspace.files[entry.mainFilePath])?.files[
-    entry.mainFilePath
-  ]?.contents
+  if (!entry.mainFilePath) {
+    return undefined
+  }
+
+  const mainFilePath = entry.mainFilePath
+  return workspaces.find((workspace) => workspace.files[mainFilePath])?.files[mainFilePath]
+    ?.contents
 }
 
 function createTypstSourceSummary(source: string | undefined): string | null {

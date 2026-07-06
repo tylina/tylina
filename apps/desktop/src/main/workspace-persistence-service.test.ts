@@ -146,7 +146,60 @@ describe('workspace persistence service', () => {
     }
   })
 
-  test('opens a workspace folder by scanning typ files and resources', async () => {
+  test('opens either a typ file or a workspace folder through the unified workspace item picker', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-item-'))
+    const filePath = join(dir, 'standalone.typ')
+    const folderPath = join(dir, 'paper')
+    const folderMainFilePath = join(folderPath, 'main.typ')
+    let selected:
+      | { kind: 'file'; path: string }
+      | { kind: 'workspace'; path: string }
+      | null = { kind: 'file', path: filePath }
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 0,
+      selectWorkspaceItem: async () => selected
+    })
+
+    try {
+      await mkdir(folderPath, { recursive: true })
+      await writeFile(filePath, '= Standalone\n', 'utf8')
+      await writeFile(folderMainFilePath, '= Main\n', 'utf8')
+
+      await expect(service.openWorkspaceItem()).resolves.toMatchObject({
+        workspace: {
+          rootPath: dir,
+          mainFilePath: filePath
+        },
+        recentEntry: {
+          kind: 'file',
+          rootPath: filePath,
+          mainFilePath: filePath,
+          label: 'standalone.typ'
+        }
+      })
+
+      selected = { kind: 'workspace', path: folderPath }
+      await expect(service.openWorkspaceItem()).resolves.toMatchObject({
+        workspace: {
+          rootPath: folderPath,
+          mainFilePath: null
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: folderPath,
+          mainFilePath: null,
+          label: 'paper'
+        }
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('opens a new workspace folder without choosing a main file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-folder-'))
     const mainFilePath = join(dir, 'main.typ')
     const chapterFilePath = join(dir, 'chapters', 'one.typ')
@@ -169,8 +222,8 @@ describe('workspace persistence service', () => {
       await expect(service.openWorkspaceFolder()).resolves.toEqual({
         workspace: {
           rootPath: dir,
-          mainFilePath,
-          activeSourceFilePath: mainFilePath,
+          mainFilePath: null,
+          activeSourceFilePath: null,
           files: {
             [chapterFilePath]: { path: chapterFilePath, contents: '= Chapter\n' },
             [mainFilePath]: { path: mainFilePath, contents: '= Main\n' }
@@ -186,7 +239,7 @@ describe('workspace persistence service', () => {
         recentEntry: {
           kind: 'workspace',
           rootPath: dir,
-          mainFilePath,
+          mainFilePath: null,
           label: dir.split('/').at(-1),
           updatedAt: 0
         }
@@ -234,6 +287,53 @@ describe('workspace persistence service', () => {
           kind: 'workspace',
           rootPath: dir,
           mainFilePath: slidesFilePath,
+          label: 'deck',
+          updatedAt: 100
+        }
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('opens a recent workspace without a recorded main file as a browsable folder', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-recent-folder-no-main-'))
+    const mainFilePath = join(dir, 'main.typ')
+    const slidesFilePath = join(dir, 'slides.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 100
+    })
+
+    try {
+      await writeFile(mainFilePath, '= Main\n', 'utf8')
+      await writeFile(slidesFilePath, '= Slides\n', 'utf8')
+
+      await expect(
+        service.openRecentEntry({
+          kind: 'workspace',
+          rootPath: dir,
+          mainFilePath: null,
+          label: 'deck',
+          updatedAt: 20
+        })
+      ).resolves.toEqual({
+        workspace: {
+          rootPath: dir,
+          mainFilePath: null,
+          activeSourceFilePath: null,
+          files: {
+            [mainFilePath]: { path: mainFilePath, contents: '= Main\n' },
+            [slidesFilePath]: { path: slidesFilePath, contents: '= Slides\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: dir,
+          mainFilePath: null,
           label: 'deck',
           updatedAt: 100
         }
