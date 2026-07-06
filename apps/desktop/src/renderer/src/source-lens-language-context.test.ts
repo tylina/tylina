@@ -376,6 +376,13 @@ describe('source lens language context', () => {
             }
           },
           {
+            title: 'Resolve later',
+            kind: 'quickfix',
+            data: {
+              resolveId: 'action-1'
+            }
+          },
+          {
             title: 'Outside only',
             edit: {
               changes: {
@@ -426,6 +433,13 @@ describe('source lens language context', () => {
               ]
             }
           ]
+        }
+      },
+      {
+        title: 'Resolve later',
+        kind: 'quickfix',
+        data: {
+          resolveId: 'action-1'
         }
       }
     ])

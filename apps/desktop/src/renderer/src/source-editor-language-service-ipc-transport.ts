@@ -26,7 +26,11 @@ export interface SourceEditorLanguageServiceInitializeParams {
   rootUri: string
   capabilities: {
     textDocument: {
-      codeAction: Record<string, never>
+      codeAction: {
+        resolveSupport: {
+          properties: ['edit', 'command']
+        }
+      }
       completion: {
         completionItem: {
           insertReplaceSupport: true,
@@ -168,7 +172,11 @@ export function createSourceEditorLanguageServiceInitializeParams(
     rootUri: workspace.rootUri,
     capabilities: {
       textDocument: {
-        codeAction: {},
+        codeAction: {
+          resolveSupport: {
+            properties: ['edit', 'command']
+          }
+        },
         completion: {
           completionItem: {
             insertReplaceSupport: true,

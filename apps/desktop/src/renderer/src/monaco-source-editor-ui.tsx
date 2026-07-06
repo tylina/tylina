@@ -32,8 +32,11 @@ import {
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
+  getMonacoCodeActionLspAction,
   getMonacoCompletionLspItem,
+  resolveMonacoCodeAction,
   resolveMonacoCompletionSuggestion,
+  type MonacoCodeAction,
   type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
@@ -825,6 +828,32 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor code action failed', error)
             return emptyMonacoCodeActionList()
+          }
+        },
+        async resolveCodeAction(action) {
+          const lspAction = getMonacoCodeActionLspAction(action)
+          const languageServiceSession = languageServiceSessionRef.current
+          const sourceDocument = sourceDocumentRef.current
+          if (
+            !lspAction ||
+            !languageServiceSession ||
+            !languageServiceSession.client.getState().openDocuments[sourceDocument.uri]
+          ) {
+            return action
+          }
+
+          try {
+            const response = await languageServiceSession.client.requestCodeActionResolve({
+              action: lspAction
+            })
+            return resolveMonacoCodeAction({
+              action: action as MonacoCodeAction<monaco.Uri>,
+              response,
+              createResource: (uri) => monaco.Uri.parse(uri)
+            }) as monaco.languages.CodeAction
+          } catch (error) {
+            console.error('Source editor code action resolve failed', error)
+            return action
           }
         }
       }),

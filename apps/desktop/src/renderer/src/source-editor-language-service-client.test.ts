@@ -626,6 +626,46 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes code action resolve requests to transport without changing the LSP action', async () => {
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return {
+          ...(params as Record<string, unknown>),
+          edit: {
+            changes: {}
+          }
+        }
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const action = {
+      title: 'Resolve later',
+      data: {
+        requestId: 'code-action-1'
+      }
+    }
+
+    await expect(client.requestCodeActionResolve({ action })).resolves.toEqual({
+      title: 'Resolve later',
+      data: {
+        requestId: 'code-action-1'
+      },
+      edit: {
+        changes: {}
+      }
+    })
+
+    expect(requests).toEqual([
+      {
+        method: 'codeAction/resolve',
+        params: action
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -1207,6 +1247,9 @@ describe('source editor language service client', () => {
     await expect(
       client.requestCodeActions({ document, range: { start: 1, end: 5 } })
     ).rejects.toThrow('does not support request/response')
+    await expect(client.requestCodeActionResolve({ action: { title: 'Fix' } })).rejects.toThrow(
+      'does not support request/response'
+    )
     await expect(client.requestSemanticTokens({ document })).rejects.toThrow(
       'does not support request/response'
     )

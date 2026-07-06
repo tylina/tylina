@@ -21,8 +21,11 @@ import {
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
+  getMonacoCodeActionLspAction,
   getMonacoCompletionLspItem,
+  resolveMonacoCodeAction,
   resolveMonacoCompletionSuggestion,
+  type MonacoCodeAction,
   type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
@@ -460,6 +463,41 @@ export function registerSourceLensMonacoLanguageProviders({
         } catch (error) {
           console.error('Source lens code action failed', error)
           return emptySourceLensMonacoCodeActionList()
+        }
+      },
+      async resolveCodeAction(action) {
+        const lspAction = getMonacoCodeActionLspAction(action)
+        const context = languageContextRef.current
+        const session = languageServiceSessionRef.current
+        const model = modelRef.current
+        if (
+          !lspAction ||
+          !context ||
+          !session ||
+          !model ||
+          !session.client.getState().openDocuments[context.document.uri]
+        ) {
+          return action
+        }
+
+        try {
+          const response = await session.client.requestCodeActionResolve({
+            action: lspAction
+          })
+          const localizedResponse = localizeSourceLensCodeActionsResponse({
+            context,
+            lensUri: model.uri.toString(),
+            response: [response]
+          })
+          const localizedAction = localizedResponse[0] ?? response
+          return resolveMonacoCodeAction({
+            action: action as MonacoCodeAction<monaco.Uri>,
+            response: localizedAction,
+            createResource: (uri) => monaco.Uri.parse(uri)
+          }) as monaco.languages.CodeAction
+        } catch (error) {
+          console.error('Source lens code action resolve failed', error)
+          return action
         }
       }
     }),

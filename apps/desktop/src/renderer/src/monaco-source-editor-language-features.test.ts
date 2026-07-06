@@ -18,7 +18,9 @@ import {
   createMonacoHover,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
+  getMonacoCodeActionLspAction,
   getMonacoCompletionLspItem,
+  resolveMonacoCodeAction,
   resolveMonacoCompletionSuggestion,
   createMonacoSelectionRanges,
   createMonacoTextEdits,
@@ -1192,6 +1194,13 @@ describe('Monaco source editor language features', () => {
             title: 'Run command'
           },
           {
+            title: 'Resolve later',
+            kind: 'quickfix',
+            data: {
+              resolveId: 'action-1'
+            }
+          },
+          {
             title: 123
           }
         ],
@@ -1232,9 +1241,67 @@ describe('Monaco source editor language features', () => {
             id: 'tinymist.commandOnly',
             title: 'Run command'
           }
+        },
+        {
+          title: 'Resolve later',
+          kind: 'quickfix'
         }
       ],
       dispose: expect.any(Function)
+    })
+
+    const unresolvedAction = createMonacoCodeActionList({
+      response: [
+        {
+          title: 'Resolve later',
+          data: {
+            resolveId: 'action-1'
+          }
+        }
+      ],
+      createResource: (uri) => uri
+    }).actions[0]
+
+    expect(getMonacoCodeActionLspAction(unresolvedAction)).toEqual({
+      title: 'Resolve later',
+      data: {
+        resolveId: 'action-1'
+      }
+    })
+
+    expect(
+      resolveMonacoCodeAction({
+        action: unresolvedAction,
+        response: {
+          title: 'Resolve later',
+          edit: {
+            changes: {
+              'untitled:///main.typ': [
+                {
+                  range: {
+                    start: { line: 0, character: 0 },
+                    end: { line: 0, character: 0 }
+                  },
+                  newText: '#import "@preview/example:0.1.0": rect\n'
+                }
+              ]
+            }
+          }
+        },
+        createResource: (uri) => uri
+      })
+    ).toMatchObject({
+      title: 'Resolve later',
+      edit: {
+        edits: [
+          {
+            resource: 'untitled:///main.typ',
+            textEdit: {
+              text: '#import "@preview/example:0.1.0": rect\n'
+            }
+          }
+        ]
+      }
     })
 
     expect(createMonacoCodeActionList({ response: null, createResource: (uri) => uri })).toEqual({

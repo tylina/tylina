@@ -421,11 +421,14 @@ export function localizeSourceLensCodeActionsResponse({
       lensUri,
       edit: action.edit
     })
-    if (!edit) {
+    if (!edit && action.edit !== undefined) {
+      return []
+    }
+    if (!edit && action.command !== undefined) {
       return []
     }
 
-    const localized: Record<string, unknown> = { ...action, edit }
+    const localized: Record<string, unknown> = edit ? { ...action, edit } : { ...action }
     delete localized.command
     return [localized]
   })

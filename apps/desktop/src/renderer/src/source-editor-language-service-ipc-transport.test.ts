@@ -327,7 +327,11 @@ describe('source editor language service IPC transport', () => {
         rootUri: 'untitled:///',
         capabilities: {
           textDocument: {
-            codeAction: {},
+            codeAction: {
+              resolveSupport: {
+                properties: ['edit', 'command']
+              }
+            },
             completion: {
               completionItem: {
                 insertReplaceSupport: true,

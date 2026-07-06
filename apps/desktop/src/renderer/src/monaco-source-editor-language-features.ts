@@ -42,6 +42,7 @@ export interface MonacoCompletionItemInsertTextRules {
 const SOURCE_EDITOR_LSP_COMPLETION_ITEM: unique symbol = Symbol(
   'sourceEditorLspCompletionItem'
 )
+const SOURCE_EDITOR_LSP_CODE_ACTION: unique symbol = Symbol('sourceEditorLspCodeAction')
 
 export interface MonacoCompletionList {
   suggestions: MonacoCompletionSuggestion[]
@@ -196,6 +197,7 @@ export interface MonacoCodeAction<Resource = string> {
   kind?: string
   isPreferred?: boolean
   disabled?: string
+  [SOURCE_EDITOR_LSP_CODE_ACTION]?: unknown
 }
 
 export interface MonacoCodeActionCommand {
@@ -632,6 +634,55 @@ export function createMonacoCodeActionList<Resource = string>({
   }
 }
 
+export function getMonacoCodeActionLspAction(item: unknown): unknown | null {
+  if (!isRecord(item) || !(SOURCE_EDITOR_LSP_CODE_ACTION in item)) {
+    return null
+  }
+
+  return item[SOURCE_EDITOR_LSP_CODE_ACTION]
+}
+
+export function resolveMonacoCodeAction<Resource = string>({
+  action,
+  response,
+  createResource
+}: {
+  action: MonacoCodeAction<Resource>
+  response: unknown
+  createResource: (uri: string) => Resource
+}): MonacoCodeAction<Resource> {
+  if (!isRecord(response)) {
+    return action
+  }
+
+  const resolved = createMonacoCodeAction({
+    action: response,
+    createResource
+  })
+  if (!resolved) {
+    return action
+  }
+
+  action.title = resolved.title
+  if (resolved.command !== undefined) {
+    action.command = resolved.command
+  }
+  if (resolved.edit !== undefined) {
+    action.edit = resolved.edit
+  }
+  if (resolved.kind !== undefined) {
+    action.kind = resolved.kind
+  }
+  if (resolved.isPreferred !== undefined) {
+    action.isPreferred = resolved.isPreferred
+  }
+  if (resolved.disabled !== undefined) {
+    action.disabled = resolved.disabled
+  }
+
+  return action
+}
+
 export function createMonacoWorkspaceEdit<Resource>({
   edit,
   createResource
@@ -999,11 +1050,10 @@ function createMonacoCodeAction<Resource>({
 
   const command = createMonacoCodeActionCommand(action)
   const edit = createMonacoWorkspaceEdit({ edit: action.edit, createResource })
-  if (!command && !edit) {
+  if (action.edit !== undefined && !edit) {
     return null
   }
-
-  return {
+  const monacoAction: MonacoCodeAction<Resource> = {
     title: action.title,
     ...(command ? { command } : {}),
     ...(edit ? { edit } : {}),
@@ -1011,6 +1061,11 @@ function createMonacoCodeAction<Resource>({
     ...(action.isPreferred === true ? { isPreferred: true } : {}),
     ...createOptionalDisabledReason(action.disabled)
   }
+  Object.defineProperty(monacoAction, SOURCE_EDITOR_LSP_CODE_ACTION, {
+    value: action
+  })
+
+  return monacoAction
 }
 
 function createMonacoCodeActionCommand(

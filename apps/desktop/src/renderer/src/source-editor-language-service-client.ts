@@ -52,6 +52,7 @@ import type { SourceEditorDocument, SourceEditorSelection } from './source-edito
 
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
+  | 'codeAction/resolve'
   | 'completionItem/resolve'
   | 'inlayHint/resolve'
   | 'tinymist/fsChange'
@@ -263,6 +264,11 @@ export interface SourceEditorLanguageServiceClient {
     range: SourceEditorSelection
     only?: string[]
     triggerKind?: 1 | 2
+  }): Promise<TResponse>
+  requestCodeActionResolve<TResponse = unknown>({
+    action
+  }: {
+    action: unknown
   }): Promise<TResponse>
   requestSemanticTokens<TResponse = unknown>({
     document
@@ -537,6 +543,14 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
+    requestCodeActionResolve({ action }) {
+      return requestSourceEditorLanguageServiceCodeActionResolve({
+        transport,
+        method: 'codeAction/resolve',
+        action
+      })
+    },
+
     requestSemanticTokens({ document }) {
       return requestSourceEditorLanguageServiceSemanticTokens({
         transport,
@@ -717,6 +731,25 @@ async function requestSourceEditorLanguageServiceCodeActions<TResponse>({
       triggerKind
     })
   )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceCodeActionResolve<TResponse>({
+  transport,
+  method,
+  action
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'codeAction/resolve'
+  action: unknown
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(method, action)
   return response as TResponse
 }
 
