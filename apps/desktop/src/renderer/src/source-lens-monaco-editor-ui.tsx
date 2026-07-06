@@ -85,6 +85,11 @@ export function SourceLensMonacoEditor({
   onCommitRef.current = onCommit
   onCancelRef.current = onCancel
   onRequestFinishRef.current = onRequestFinish
+  const isMonacoSuggestWidgetVisible = (): boolean =>
+    Boolean(
+      containerRef.current?.querySelector('.suggest-widget.visible') ||
+        document.querySelector('.suggest-widget.visible')
+    )
 
   useEffect(() => {
     configureMonaco()
@@ -180,6 +185,12 @@ export function SourceLensMonacoEditor({
         }
 
         if (key !== 'Enter') {
+          return
+        }
+
+        if (key === 'Enter' && isMonacoSuggestWidgetVisible()) {
+          event.preventDefault()
+          editor.trigger('tylina-source-lens', 'acceptSelectedSuggestion', {})
           return
         }
 

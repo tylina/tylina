@@ -831,6 +831,11 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('isLanguageServiceDocumentSynced')
     expect(sourceLensMonacoEditorUiSource).toContain('editor.action.triggerSuggest')
     expect(sourceLensMonacoEditorUiSource).toContain('!isLanguageServiceDocumentSynced')
+    expect(sourceLensMonacoEditorUiSource).toContain('isMonacoSuggestWidgetVisible')
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      "if (key === 'Enter' && isMonacoSuggestWidgetVisible())"
+    )
+    expect(sourceLensMonacoEditorUiSource).toContain('acceptSelectedSuggestion')
     expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
     expect(sourceLensMonacoEditorUiSource).toContain(
       'registerSourceLensMonacoLanguageProviders'
