@@ -5,8 +5,10 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createSourceEditorDocument } from './source-editor-model'
 import {
   createSourceLensLanguageContext,
+  localizeSourceLensColorPresentationsResponse,
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensDocumentColorsResponse,
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
@@ -541,6 +543,124 @@ describe('source lens language context', () => {
         },
         target: 'file:///untitled/data.txt',
         tooltip: 'Open data.txt'
+      }
+    ])
+  })
+
+  test('localizes document colors from the full draft document into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#set text(red)\n#rect(fill: rgb("#dbeafe"))\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const value = '#rect(fill: rgb("#dbeafe"))'
+    const replaceStart = document.text.indexOf(value)
+    const colorStart = '#rect(fill: rgb("'.length
+    const colorEnd = '#rect(fill: rgb("#dbeafe'.length
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: {
+        start: replaceStart,
+        end: replaceStart + value.length
+      },
+      value,
+      selection: { start: colorStart, end: colorEnd },
+      version: 3
+    })
+
+    expect(
+      localizeSourceLensDocumentColorsResponse({
+        context,
+        response: [
+          {
+            range: {
+              start: { line: 1, character: colorStart },
+              end: { line: 1, character: colorEnd }
+            },
+            color: { red: 0.86, green: 0.92, blue: 0.99, alpha: 1 }
+          },
+          {
+            range: {
+              start: { line: 0, character: '#set text('.length },
+              end: { line: 0, character: '#set text(red'.length }
+            },
+            color: { red: 1, green: 0, blue: 0, alpha: 1 }
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          start: { line: 0, character: colorStart },
+          end: { line: 0, character: colorEnd }
+        },
+        color: { red: 0.86, green: 0.92, blue: 0.99, alpha: 1 }
+      }
+    ])
+  })
+
+  test('localizes color presentation edits into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#set text(red)\n#rect(fill: rgb("#dbeafe"))\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const value = '#rect(fill: rgb("#dbeafe"))'
+    const replaceStart = document.text.indexOf(value)
+    const colorStart = '#rect(fill: '.length
+    const colorEnd = '#rect(fill: rgb("#dbeafe")'.length
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: {
+        start: replaceStart,
+        end: replaceStart + value.length
+      },
+      value,
+      selection: { start: colorStart, end: colorEnd },
+      version: 3
+    })
+
+    expect(
+      localizeSourceLensColorPresentationsResponse({
+        context,
+        response: [
+          {
+            label: 'rgb("#000000")',
+            textEdit: {
+              range: {
+                start: { line: 1, character: colorStart },
+                end: { line: 1, character: colorEnd }
+              },
+              newText: 'rgb("#000000")'
+            },
+            additionalTextEdits: [
+              {
+                range: {
+                  start: { line: 0, character: 0 },
+                  end: { line: 0, character: 0 }
+                },
+                newText: '#let palette = (:)\n'
+              }
+            ]
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        label: 'rgb("#000000")',
+        textEdit: {
+          range: {
+            start: { line: 0, character: colorStart },
+            end: { line: 0, character: colorEnd }
+          },
+          newText: 'rgb("#000000")'
+        }
       }
     ])
   })

@@ -307,6 +307,76 @@ export function localizeSourceLensDocumentLinksResponse({
   })
 }
 
+export function localizeSourceLensDocumentColorsResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((colorInfo) => {
+    if (!isRecord(colorInfo) || !isLspRange(colorInfo.range)) {
+      return []
+    }
+
+    const range = localizeSourceLensLspRange({
+      context,
+      range: colorInfo.range
+    })
+    return range ? [{ ...colorInfo, range }] : []
+  })
+}
+
+export function localizeSourceLensColorPresentationsResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((presentation) => {
+    if (!isRecord(presentation)) {
+      return []
+    }
+
+    const localized: Record<string, unknown> = { ...presentation }
+    const textEdit = localizeSourceLensCompletionTextEdit({
+      context,
+      textEdit: presentation.textEdit
+    })
+    if (textEdit) {
+      localized.textEdit = textEdit
+    } else {
+      delete localized.textEdit
+    }
+
+    const additionalTextEdits = Array.isArray(presentation.additionalTextEdits)
+      ? presentation.additionalTextEdits.flatMap((edit) => {
+          const localizedEdit = localizeSourceLensCompletionTextEdit({
+            context,
+            textEdit: edit
+          })
+          return localizedEdit ? [localizedEdit] : []
+        })
+      : []
+    if (additionalTextEdits.length > 0) {
+      localized.additionalTextEdits = additionalTextEdits
+    } else {
+      delete localized.additionalTextEdits
+    }
+
+    return [localized]
+  })
+}
+
 function localizeSourceLensInlayHint({
   context,
   hint

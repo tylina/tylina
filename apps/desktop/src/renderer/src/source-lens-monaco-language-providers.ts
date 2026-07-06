@@ -2,7 +2,9 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { createMonacoDiagnosticHoverContents } from './monaco-source-editor-diagnostics'
 import {
+  createMonacoColorPresentations,
   createMonacoCompletionList,
+  createMonacoDocumentColors,
   createMonacoDocumentHighlights,
   createMonacoDocumentLinks,
   createMonacoHover,
@@ -24,8 +26,10 @@ import {
   createMonacoSemanticTokens
 } from './source-editor-semantic-tokens'
 import {
+  localizeSourceLensColorPresentationsResponse,
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensDocumentColorsResponse,
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
@@ -269,6 +273,63 @@ export function registerSourceLensMonacoLanguageProviders({
         } catch (error) {
           console.error('Source lens document links failed', error)
           return { links: [] }
+        }
+      }
+    }),
+    monaco.languages.registerColorProvider('typst', {
+      async provideDocumentColors(model) {
+        const request = createSourceLensLanguageFeatureDocumentRequest({
+          model,
+          modelRef,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestDocumentColors({
+            document: request.context.document
+          })
+          return createMonacoDocumentColors({
+            response: localizeSourceLensDocumentColorsResponse({
+              context: request.context,
+              response
+            })
+          })
+        } catch (error) {
+          console.error('Source lens document colors failed', error)
+          return []
+        }
+      },
+      async provideColorPresentations(model, colorInfo) {
+        const request = createSourceLensLanguageFeatureRangeRequest({
+          model,
+          modelRef,
+          range: colorInfo.range,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestColorPresentations({
+            document: request.context.document,
+            color: colorInfo.color,
+            range: request.sourceRange
+          })
+          return createMonacoColorPresentations({
+            response: localizeSourceLensColorPresentationsResponse({
+              context: request.context,
+              response
+            })
+          })
+        } catch (error) {
+          console.error('Source lens color presentations failed', error)
+          return []
         }
       }
     }),
