@@ -7,6 +7,7 @@ import {
   createSourceLensLanguageContext,
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse
 } from './source-lens-language-context'
@@ -422,6 +423,69 @@ describe('source lens language context', () => {
           }
         ],
         paddingRight: true
+      }
+    ])
+  })
+
+  test('localizes document highlights from the full draft document into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let x = 1\n#x + #x\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const replaceStart = document.text.indexOf('#x + #x')
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + '#x + #x'.length },
+      value: '#x + #x',
+      selection: { start: 1, end: 2 },
+      version: 3
+    })
+
+    expect(
+      localizeSourceLensDocumentHighlightsResponse({
+        context,
+        response: [
+          {
+            range: {
+              start: { line: 1, character: 1 },
+              end: { line: 1, character: 2 }
+            },
+            kind: 2
+          },
+          {
+            range: {
+              start: { line: 1, character: 6 },
+              end: { line: 1, character: 7 }
+            },
+            kind: 2
+          },
+          {
+            range: {
+              start: { line: 0, character: 5 },
+              end: { line: 0, character: 6 }
+            },
+            kind: 3
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          start: { line: 0, character: 1 },
+          end: { line: 0, character: 2 }
+        },
+        kind: 2
+      },
+      {
+        range: {
+          start: { line: 0, character: 6 },
+          end: { line: 0, character: 7 }
+        },
+        kind: 2
       }
     ])
   })

@@ -9,6 +9,7 @@ import {
 } from './monaco-source-editor-diagnostics'
 import {
   createMonacoCompletionList,
+  createMonacoDocumentHighlights,
   createMonacoHover,
   createMonacoInlayHints,
   createMonacoSignatureHelp,
@@ -33,6 +34,7 @@ import type { SourceEditorLanguageServiceSession } from './source-editor-languag
 import {
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse,
   type SourceLensLanguageContext
@@ -464,6 +466,41 @@ export function SourceLensMonacoEditor({
           } catch (error) {
             console.error('Source lens signature help failed', error)
             return null
+          }
+        }
+      }),
+      monaco.languages.registerDocumentHighlightProvider('typst', {
+        async provideDocumentHighlights(model, position) {
+          const request = createSourceLensLanguageFeatureRequest({
+            model,
+            modelRef,
+            position,
+            languageContextRef,
+            languageServiceSessionRef
+          })
+          if (!request) {
+            return []
+          }
+
+          try {
+            const response = await request.session.client.requestDocumentHighlights({
+              document: request.context.document,
+              offset: request.sourceOffset
+            })
+            return createMonacoDocumentHighlights({
+              response: localizeSourceLensDocumentHighlightsResponse({
+                context: request.context,
+                response
+              }),
+              documentHighlightKinds: {
+                text: monaco.languages.DocumentHighlightKind.Text,
+                read: monaco.languages.DocumentHighlightKind.Read,
+                write: monaco.languages.DocumentHighlightKind.Write
+              }
+            })
+          } catch (error) {
+            console.error('Source lens document highlights failed', error)
+            return []
           }
         }
       }),
