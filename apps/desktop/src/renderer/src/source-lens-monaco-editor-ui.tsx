@@ -90,6 +90,15 @@ export function SourceLensMonacoEditor({
       containerRef.current?.querySelector('.suggest-widget.visible') ||
         document.querySelector('.suggest-widget.visible')
     )
+  const hideSourceLensMonacoOverlayWidgets = (): void => {
+    const editor = editorRef.current
+    if (!editor) {
+      return
+    }
+
+    editor.trigger('tylina-source-lens', 'hideSuggestWidget', {})
+    editor.trigger('tylina-source-lens', 'editor.action.hideHover', {})
+  }
 
   useEffect(() => {
     configureMonaco()
@@ -161,6 +170,7 @@ export function SourceLensMonacoEditor({
         const key = browserEvent.key
         if (key === 'Escape') {
           event.preventDefault()
+          hideSourceLensMonacoOverlayWidgets()
           onCancelRef.current()
           return
         }
@@ -180,6 +190,7 @@ export function SourceLensMonacoEditor({
           })
         ) {
           event.preventDefault()
+          hideSourceLensMonacoOverlayWidgets()
           onRequestFinishRef.current(createSourceLensBoundaryFinishDirection(key))
           return
         }
@@ -218,6 +229,7 @@ export function SourceLensMonacoEditor({
         }
 
         if (sourceLensEnterIntent === 'commit' && canCommitRef.current) {
+          hideSourceLensMonacoOverlayWidgets()
           onCommitRef.current()
         }
       })
@@ -232,6 +244,7 @@ export function SourceLensMonacoEditor({
         window.clearTimeout(autoTriggerSuggestTimeoutRef.current)
         autoTriggerSuggestTimeoutRef.current = null
       }
+      hideSourceLensMonacoOverlayWidgets()
       editor.dispose()
       model.dispose()
       editorRef.current = null
