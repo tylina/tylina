@@ -175,6 +175,72 @@ describe('source lens language context', () => {
     })
   })
 
+  test('keeps completion additional text edits that stay inside the lens range', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n$ al $\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const replaceStart = document.text.indexOf('$ al $')
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + '$ al $'.length },
+      value: '$ al $',
+      selection: { start: '$ al'.length, end: '$ al'.length },
+      version: 3
+    })
+
+    const localized = localizeSourceLensCompletionResponse({
+      context,
+      response: [
+        {
+          label: 'alpha',
+          textEdit: {
+            newText: 'alpha',
+            range: {
+              start: { line: 1, character: 2 },
+              end: { line: 1, character: 4 }
+            }
+          },
+          additionalTextEdits: [
+            {
+              newText: 'vec.',
+              range: {
+                start: { line: 1, character: 2 },
+                end: { line: 1, character: 2 }
+              }
+            }
+          ]
+        }
+      ]
+    })
+
+    expect(localized).toEqual([
+      {
+        label: 'alpha',
+        textEdit: {
+          newText: 'alpha',
+          range: {
+            start: { line: 0, character: 2 },
+            end: { line: 0, character: 4 }
+          }
+        },
+        additionalTextEdits: [
+          {
+            newText: 'vec.',
+            range: {
+              start: { line: 0, character: 2 },
+              end: { line: 0, character: 2 }
+            }
+          }
+        ]
+      }
+    ])
+  })
+
   test('drops completion edits outside the lens range instead of applying them to the local model', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
