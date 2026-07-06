@@ -253,7 +253,10 @@ describe('source editor language service IPC transport', () => {
       capabilities: {
         textDocument: {
           inlayHint: {
-            dynamicRegistration: false
+            dynamicRegistration: false,
+            resolveSupport: {
+              properties: ['tooltip', 'textEdits', 'label', 'paddingLeft', 'paddingRight']
+            }
           }
         }
       }
@@ -375,7 +378,10 @@ describe('source editor language service IPC transport', () => {
             },
             hover: {},
             inlayHint: {
-              dynamicRegistration: false
+              dynamicRegistration: false,
+              resolveSupport: {
+                properties: ['tooltip', 'textEdits', 'label', 'paddingLeft', 'paddingRight']
+              }
             },
             publishDiagnostics: {},
             rangeFormatting: {

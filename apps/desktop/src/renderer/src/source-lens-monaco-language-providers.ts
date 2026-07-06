@@ -17,8 +17,11 @@ import {
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
   getMonacoCompletionLspItem,
+  getMonacoInlayHintLspItem,
   resolveMonacoCompletionSuggestion,
-  type MonacoCompletionSuggestion
+  resolveMonacoInlayHint,
+  type MonacoCompletionSuggestion,
+  type MonacoInlayHint
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
 import {
@@ -688,6 +691,42 @@ export function registerSourceLensMonacoLanguageProviders({
         } catch (error) {
           console.error('Source lens inlay hints failed', error)
           return emptySourceLensMonacoInlayHintList()
+        }
+      },
+      async resolveInlayHint(hint) {
+        const lspHint = getMonacoInlayHintLspItem(hint)
+        const context = languageContextRef.current
+        const session = languageServiceSessionRef.current
+        if (
+          !lspHint ||
+          !context ||
+          !session ||
+          !session.client.getState().openDocuments[context.document.uri]
+        ) {
+          return hint
+        }
+
+        try {
+          const response = await session.client.requestInlayHintResolve({
+            hint: lspHint
+          })
+          const localizedResponse = localizeSourceLensInlayHintsResponse({
+            context,
+            response: [response]
+          })
+          const localizedHint = localizedResponse[0] ?? response
+          return resolveMonacoInlayHint({
+            hint: hint as MonacoInlayHint<monaco.languages.InlayHintKind, monaco.Uri>,
+            response: localizedHint,
+            inlayHintKinds: {
+              type: monaco.languages.InlayHintKind.Type,
+              parameter: monaco.languages.InlayHintKind.Parameter
+            },
+            createResource: (uri) => monaco.Uri.parse(uri)
+          }) as monaco.languages.InlayHint
+        } catch (error) {
+          console.error('Source lens inlay hint resolve failed', error)
+          return hint
         }
       }
     }),

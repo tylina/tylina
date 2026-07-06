@@ -15,7 +15,9 @@ import {
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
   getMonacoCompletionLspItem,
+  getMonacoInlayHintLspItem,
   resolveMonacoCompletionSuggestion,
+  resolveMonacoInlayHint,
   createMonacoSelectionRanges,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
@@ -181,6 +183,53 @@ describe('Monaco source editor language features', () => {
         createResource: (uri) => uri
       }).hints
     ).toEqual([])
+  })
+
+  test('keeps the original LSP inlay hint for resolve and merges resolved fields', () => {
+    const hints = createMonacoInlayHints({
+      response: [
+        {
+          position: { line: 0, character: 3 },
+          label: 'x:',
+          kind: 2,
+          data: {
+            resolveId: 'hint-1'
+          }
+        }
+      ],
+      inlayHintKinds: INLAY_HINT_KINDS,
+      createResource: (uri) => uri
+    })
+    const hint = hints.hints[0]
+
+    expect(getMonacoInlayHintLspItem(hint)).toEqual({
+      position: { line: 0, character: 3 },
+      label: 'x:',
+      kind: 2,
+      data: {
+        resolveId: 'hint-1'
+      }
+    })
+
+    expect(
+      resolveMonacoInlayHint({
+        hint,
+        response: {
+          position: { line: 0, character: 3 },
+          label: 'resolved x:',
+          kind: 2,
+          tooltip: 'Resolved tooltip',
+          paddingLeft: true
+        },
+        inlayHintKinds: INLAY_HINT_KINDS,
+        createResource: (uri) => uri
+      })
+    ).toMatchObject({
+      position: { lineNumber: 1, column: 4 },
+      label: 'resolved x:',
+      tooltip: { value: 'Resolved tooltip' },
+      paddingLeft: true
+    })
   })
 
   test('maps LSP document colors to Monaco color information without inventing ranges', () => {

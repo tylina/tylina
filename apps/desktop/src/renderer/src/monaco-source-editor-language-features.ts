@@ -42,6 +42,7 @@ export interface MonacoCompletionItemInsertTextRules {
 const SOURCE_EDITOR_LSP_COMPLETION_ITEM: unique symbol = Symbol(
   'sourceEditorLspCompletionItem'
 )
+const SOURCE_EDITOR_LSP_INLAY_HINT: unique symbol = Symbol('sourceEditorLspInlayHint')
 
 export interface MonacoCompletionList {
   suggestions: MonacoCompletionSuggestion[]
@@ -178,6 +179,7 @@ export interface MonacoInlayHint<Kind = unknown, Resource = string> {
   textEdits?: MonacoTextEdit[]
   paddingLeft?: boolean
   paddingRight?: boolean
+  [SOURCE_EDITOR_LSP_INLAY_HINT]?: unknown
 }
 
 export interface MonacoInlayHintList<Kind = unknown, Resource = string> {
@@ -601,6 +603,55 @@ export function createMonacoInlayHints<Kind, Resource = string>({
     hints,
     dispose() {}
   }
+}
+
+export function getMonacoInlayHintLspItem(item: unknown): unknown | null {
+  if (!isRecord(item) || !(SOURCE_EDITOR_LSP_INLAY_HINT in item)) {
+    return null
+  }
+
+  return item[SOURCE_EDITOR_LSP_INLAY_HINT]
+}
+
+export function resolveMonacoInlayHint<Kind, Resource = string>({
+  hint,
+  response,
+  inlayHintKinds,
+  createResource
+}: {
+  hint: MonacoInlayHint<Kind, Resource>
+  response: unknown
+  inlayHintKinds: MonacoInlayHintKinds<Kind>
+  createResource: (uri: string) => Resource
+}): MonacoInlayHint<Kind, Resource> {
+  const resolved = createMonacoInlayHints({
+    response: [response],
+    inlayHintKinds,
+    createResource
+  }).hints[0]
+  if (!resolved) {
+    return hint
+  }
+
+  hint.label = resolved.label
+  hint.position = resolved.position
+  if (resolved.kind !== undefined) {
+    hint.kind = resolved.kind
+  }
+  if (resolved.tooltip !== undefined) {
+    hint.tooltip = resolved.tooltip
+  }
+  if (resolved.textEdits !== undefined) {
+    hint.textEdits = resolved.textEdits
+  }
+  if (resolved.paddingLeft !== undefined) {
+    hint.paddingLeft = resolved.paddingLeft
+  }
+  if (resolved.paddingRight !== undefined) {
+    hint.paddingRight = resolved.paddingRight
+  }
+
+  return hint
 }
 
 export function createMonacoDocumentSymbols({
@@ -1096,6 +1147,10 @@ function createMonacoInlayHint<Kind, Resource>({
   if (typeof hint.paddingRight === 'boolean') {
     monacoHint.paddingRight = hint.paddingRight
   }
+
+  Object.defineProperty(monacoHint, SOURCE_EDITOR_LSP_INLAY_HINT, {
+    value: hint
+  })
 
   return monacoHint
 }

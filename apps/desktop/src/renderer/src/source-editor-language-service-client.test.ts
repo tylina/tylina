@@ -588,6 +588,44 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes inlay hint resolve requests to transport without changing the LSP hint', async () => {
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return {
+          ...(params as Record<string, unknown>),
+          tooltip: 'resolved inlay hint'
+        }
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const hint = {
+      position: { line: 1, character: 3 },
+      label: 'x:',
+      data: {
+        requestId: 'inlay-1'
+      }
+    }
+
+    await expect(client.requestInlayHintResolve({ hint })).resolves.toEqual({
+      position: { line: 1, character: 3 },
+      label: 'x:',
+      data: {
+        requestId: 'inlay-1'
+      },
+      tooltip: 'resolved inlay hint'
+    })
+
+    expect(requests).toEqual([
+      {
+        method: 'inlayHint/resolve',
+        params: hint
+      }
+    ])
+  })
+
   test('routes completion, hover, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests to transport without inventing responses', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -1126,6 +1164,9 @@ describe('source editor language service client', () => {
     await expect(
       client.requestInlayHints({ document, range: { start: 0, end: document.text.length } })
     ).rejects.toThrow('does not support request/response')
+    await expect(client.requestInlayHintResolve({ hint: { label: 'x:' } })).rejects.toThrow(
+      'does not support request/response'
+    )
     await expect(client.requestDefinition({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )

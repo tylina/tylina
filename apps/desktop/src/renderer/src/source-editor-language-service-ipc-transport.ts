@@ -75,6 +75,9 @@ export interface SourceEditorLanguageServiceInitializeParams {
       hover: Record<string, never>
       inlayHint: {
         dynamicRegistration: false
+        resolveSupport: {
+          properties: ['tooltip', 'textEdits', 'label', 'paddingLeft', 'paddingRight']
+        }
       }
       publishDiagnostics: Record<string, never>
       rangeFormatting: {
@@ -216,7 +219,10 @@ export function createSourceEditorLanguageServiceInitializeParams(
         },
         hover: {},
         inlayHint: {
-          dynamicRegistration: false
+          dynamicRegistration: false,
+          resolveSupport: {
+            properties: ['tooltip', 'textEdits', 'label', 'paddingLeft', 'paddingRight']
+          }
         },
         publishDiagnostics: {},
         rangeFormatting: {

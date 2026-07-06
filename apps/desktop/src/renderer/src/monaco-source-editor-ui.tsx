@@ -28,8 +28,11 @@ import {
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
   getMonacoCompletionLspItem,
+  getMonacoInlayHintLspItem,
+  resolveMonacoInlayHint,
   resolveMonacoCompletionSuggestion,
-  type MonacoCompletionSuggestion
+  type MonacoCompletionSuggestion,
+  type MonacoInlayHint
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
 import {
@@ -553,6 +556,36 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor inlay hints failed', error)
             return emptyMonacoInlayHintList()
+          }
+        },
+        async resolveInlayHint(hint) {
+          const lspHint = getMonacoInlayHintLspItem(hint)
+          const languageServiceSession = languageServiceSessionRef.current
+          const sourceDocument = sourceDocumentRef.current
+          if (
+            !lspHint ||
+            !languageServiceSession ||
+            !languageServiceSession.client.getState().openDocuments[sourceDocument.uri]
+          ) {
+            return hint
+          }
+
+          try {
+            const response = await languageServiceSession.client.requestInlayHintResolve({
+              hint: lspHint
+            })
+            return resolveMonacoInlayHint({
+              hint: hint as MonacoInlayHint<monaco.languages.InlayHintKind, monaco.Uri>,
+              response,
+              inlayHintKinds: {
+                type: monaco.languages.InlayHintKind.Type,
+                parameter: monaco.languages.InlayHintKind.Parameter
+              },
+              createResource: (uri) => monaco.Uri.parse(uri)
+            }) as monaco.languages.InlayHint
+          } catch (error) {
+            console.error('Source editor inlay hint resolve failed', error)
+            return hint
           }
         }
       }),

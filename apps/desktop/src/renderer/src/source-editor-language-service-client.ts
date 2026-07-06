@@ -53,6 +53,7 @@ import type { SourceEditorDocument, SourceEditorSelection } from './source-edito
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
   | 'completionItem/resolve'
+  | 'inlayHint/resolve'
   | 'tinymist/fsChange'
   | 'workspace/executeCommand'
   | 'textDocument/codeAction'
@@ -202,6 +203,11 @@ export interface SourceEditorLanguageServiceClient {
   }: {
     document: SourceEditorDocument
     range: SourceEditorSelection
+  }): Promise<TResponse>
+  requestInlayHintResolve<TResponse = unknown>({
+    hint
+  }: {
+    hint: unknown
   }): Promise<TResponse>
   requestFoldingRanges<TResponse = unknown>({
     document
@@ -457,6 +463,14 @@ export function createSourceEditorLanguageServiceClient({
         method: 'textDocument/inlayHint',
         document,
         range
+      })
+    },
+
+    requestInlayHintResolve({ hint }) {
+      return requestSourceEditorLanguageServiceInlayHintResolve({
+        transport,
+        method: 'inlayHint/resolve',
+        hint
       })
     },
 
@@ -841,6 +855,25 @@ async function requestSourceEditorLanguageServiceInlayHints<TResponse>({
     method,
     createSourceEditorTextDocumentInlayHintParams({ document, range })
   )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceInlayHintResolve<TResponse>({
+  transport,
+  method,
+  hint
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'inlayHint/resolve'
+  hint: unknown
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(method, hint)
   return response as TResponse
 }
 
