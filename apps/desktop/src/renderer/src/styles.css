@@ -992,43 +992,30 @@ textarea {
   position: absolute;
   z-index: 5;
   display: grid;
-  width: min(calc(var(--source-lens-width-ch, 24ch) + 34px), min(520px, calc(100% - 28px)));
-  min-width: min(180px, calc(100% - 28px));
-  max-width: min(520px, calc(100% - 28px));
+  width: min(calc(var(--source-lens-width-ch, 24ch) + 42px), var(--source-lens-max-width, calc(100% - 16px)));
+  min-width: min(180px, var(--source-lens-max-width, calc(100% - 16px)));
+  max-width: var(--source-lens-max-width, calc(100% - 16px));
   gap: 5px;
   padding: 6px;
   border: 1px solid rgba(117, 131, 155, 0.38);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.97);
+  background: #ffffff;
   box-shadow: 0 8px 24px rgba(20, 35, 65, 0.14);
   line-height: normal;
-  transform: translate(10px, 8px);
-}
-
-.sourceLens[data-source-lens-horizontal='left'] {
-  transform: translate(calc(-100% - 10px), 8px);
-}
-
-.sourceLens[data-source-lens-vertical='above'] {
-  transform: translate(10px, calc(-100% - 8px));
-}
-
-.sourceLens[data-source-lens-horizontal='left'][data-source-lens-vertical='above'] {
-  transform: translate(calc(-100% - 10px), calc(-100% - 8px));
 }
 
 .sourceLensTextarea {
   display: block;
   width: 100%;
   min-height: 28px;
-  max-height: 164px;
+  max-height: 240px;
   resize: none;
   border: 0;
   border-radius: 5px;
   outline: 0;
   padding: 5px 7px;
   color: #151923;
-  background: rgba(248, 250, 252, 0.92);
+  background: #f8fafc;
   font-family:
     ui-monospace,
     SFMono-Regular,
@@ -1060,11 +1047,6 @@ textarea {
   left: calc(100% + 6px);
   display: grid;
   gap: 5px;
-}
-
-.sourceLens[data-source-lens-horizontal='left'] .sourceLensActions {
-  right: calc(100% + 6px);
-  left: auto;
 }
 
 .sourceLensAction {

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 
 import {
@@ -12,6 +12,13 @@ import {
   shouldFinishSourceLensOnBoundaryArrow,
   type SourceLensTextSelection
 } from './source-lens'
+import {
+  createSourceLensEditorLayout,
+  SOURCE_LENS_ACTION_GAP_PX,
+  SOURCE_LENS_DOCUMENT_GAP_PX,
+  SOURCE_LENS_DOCUMENT_MARGIN_PX,
+  type SourceLensEditorLayout
+} from './source-lens-layout'
 
 export function SourceLensButton({
   anchorBox,
@@ -72,9 +79,13 @@ export function SourceLensEditor({
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const sourceLensRef = useRef<HTMLFormElement>(null)
+  const sourceLensActionsRef = useRef<HTMLDivElement>(null)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const pointerDownInsideRef = useRef(false)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
+  const [sourceLensLayout, setSourceLensLayout] =
+    useState<SourceLensEditorLayout | null>(null)
   const sourceLensLines = value.split('\n')
   const sourceLensRowCount = Math.min(8, Math.max(1, sourceLensLines.length))
   const sourceLensLongestLineLength = Math.max(
@@ -83,26 +94,127 @@ export function SourceLensEditor({
   )
   const sourceLensWidthCh = Math.min(58, Math.max(12, sourceLensLongestLineLength + 2))
   const sourceLensSize = sourceLensRowCount === 1 && !compileError ? 'inline' : 'block'
-  const sourceLensStyle: CSSProperties & { '--source-lens-width-ch': string } = {
-    left: `${anchor.leftPercent}%`,
-    top: `${anchor.topPercent}%`,
-    '--source-lens-width-ch': `${sourceLensWidthCh}ch`
+  const sourceLensStyle: CSSProperties & {
+    '--source-lens-width-ch': string
+    '--source-lens-max-width': string
+  } = {
+    left: sourceLensLayout ? `${sourceLensLayout.leftPx}px` : `${anchor.leftPercent}%`,
+    top: sourceLensLayout ? `${sourceLensLayout.topPx}px` : `${anchor.topPercent}%`,
+    opacity: sourceLensLayout ? undefined : 0,
+    pointerEvents: sourceLensLayout ? undefined : 'none',
+    '--source-lens-width-ch': `${sourceLensWidthCh}ch`,
+    '--source-lens-max-width': sourceLensLayout
+      ? `${sourceLensLayout.maxWidthPx}px`
+      : `calc(100% - ${SOURCE_LENS_DOCUMENT_MARGIN_PX * 2}px)`
   }
 
-  useEffect(() => {
-    const textarea = textareaRef.current
-    if (!textarea) {
+  useLayoutEffect(() => {
+    const sourceLens = sourceLensRef.current
+    const sourceLensActions = sourceLensActionsRef.current
+    const pageElement = sourceLens?.parentElement
+    if (!sourceLens || !pageElement) {
       return
     }
 
-    textarea.focus()
+    let animationFrame = 0
+    const measure = (): void => {
+      const sourceLensRect = sourceLens.getBoundingClientRect()
+      const sourceLensActionsRect = sourceLensActions?.getBoundingClientRect()
+      const pageRect = pageElement.getBoundingClientRect()
+      const documentSurfaceRect =
+        pageElement.closest('.documentSurface')?.getBoundingClientRect() ?? pageRect
+      const nextLayout = createSourceLensEditorLayout({
+        pageRect: {
+          width: pageRect.width,
+          height: pageRect.height
+        },
+        documentViewportRect: {
+          x: documentSurfaceRect.left - pageRect.left,
+          y: documentSurfaceRect.top - pageRect.top,
+          width: documentSurfaceRect.width,
+          height: documentSurfaceRect.height
+        },
+        pageSize,
+        anchorBox,
+        lensSize: {
+          width: sourceLensRect.width,
+          height: sourceLensRect.height
+        },
+        actionRailSize: sourceLensActionsRect
+          ? {
+              width: sourceLensActionsRect.width,
+              height: sourceLensActionsRect.height
+            }
+          : undefined,
+        marginPx: SOURCE_LENS_DOCUMENT_MARGIN_PX,
+        gapPx: SOURCE_LENS_DOCUMENT_GAP_PX,
+        actionGapPx: SOURCE_LENS_ACTION_GAP_PX
+      })
+
+      setSourceLensLayout((currentLayout) =>
+        currentLayout &&
+        currentLayout.leftPx === nextLayout.leftPx &&
+        currentLayout.topPx === nextLayout.topPx &&
+        currentLayout.widthPx === nextLayout.widthPx &&
+        currentLayout.maxWidthPx === nextLayout.maxWidthPx &&
+        currentLayout.verticalPlacement === nextLayout.verticalPlacement
+          ? currentLayout
+          : nextLayout
+      )
+    }
+    const scheduleMeasure = (): void => {
+      window.cancelAnimationFrame(animationFrame)
+      animationFrame = window.requestAnimationFrame(measure)
+    }
+
+    measure()
+
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(scheduleMeasure)
+    resizeObserver?.observe(sourceLens)
+    if (sourceLensActions) {
+      resizeObserver?.observe(sourceLensActions)
+    }
+    resizeObserver?.observe(pageElement)
+    const documentSurface = pageElement.closest('.documentSurface')
+    if (documentSurface instanceof Element) {
+      resizeObserver?.observe(documentSurface)
+    }
+    window.addEventListener('resize', scheduleMeasure)
+
+    return () => {
+      window.cancelAnimationFrame(animationFrame)
+      resizeObserver?.disconnect()
+      window.removeEventListener('resize', scheduleMeasure)
+    }
+  }, [
+    anchorBox.x,
+    anchorBox.y,
+    anchorBox.width,
+    anchorBox.height,
+    pageSize.width,
+    pageSize.height,
+    value,
+    sourceLensRowCount,
+    sourceLensWidthCh,
+    compileError
+  ])
+
+  const isSourceLensMeasured = sourceLensLayout !== null
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea || !isSourceLensMeasured) {
+      return
+    }
+
+    textarea.focus({ preventScroll: true })
     if (initialSelection) {
       textarea.setSelectionRange(initialSelection.start, initialSelection.end)
       return
     }
 
     textarea.select()
-  }, [initialSelection])
+  }, [initialSelection, isSourceLensMeasured])
 
   useEffect(() => {
     const selection = pendingSelectionRef.current
@@ -121,7 +233,10 @@ export function SourceLensEditor({
       data-testid="source-lens"
       data-source-lens-horizontal={anchor.horizontalPlacement}
       data-source-lens-size={sourceLensSize}
-      data-source-lens-vertical={anchor.verticalPlacement}
+      data-source-lens-vertical={
+        sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement
+      }
+      ref={sourceLensRef}
       style={sourceLensStyle}
       onBlur={(event) => {
         const nextTarget = event.relatedTarget
@@ -222,7 +337,7 @@ export function SourceLensEditor({
           {compileError}
         </p>
       ) : null}
-      <div className="sourceLensActions">
+      <div className="sourceLensActions" ref={sourceLensActionsRef}>
         <button
           className="sourceLensAction sourceLensActionCommit"
           data-testid="source-lens-commit"
