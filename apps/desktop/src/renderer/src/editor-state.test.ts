@@ -3917,6 +3917,32 @@ Second Touying English slide body.
     })
   })
 
+  test('keeps IME preedit compile failures out of the visible document error state', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const preedit = applyDocumentCompositionPreview(selected, 'ni')
+
+    const failed = markEditorCompileFailed(preedit, 'unreachable')
+
+    expect(preedit.pendingSourcePatch?.kind).toBe('document-composition-preview')
+    expect(failed.source).toBe('中文ni光标。\n')
+    expect(failed.pendingSourcePatch).toEqual(preedit.pendingSourcePatch)
+    expect(failed.compileStatus).toBe(preedit.compileStatus)
+    expect(failed.compileError).toBeNull()
+    expect(failed.preview).toBe(rendered.preview)
+  })
+
   test('cancels IME preedit without changing committed source or history', () => {
     const source = '中文光标。\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [

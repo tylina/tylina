@@ -2763,6 +2763,10 @@ export function markEditorCompiling(state: EditorState): EditorState {
 }
 
 export function markEditorCompileFailed(state: EditorState, compileError: string): EditorState {
+  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+    return markDocumentCompositionPreviewCompileFailed(state, state.pendingSourcePatch)
+  }
+
   if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
     return markDocumentAnchorPreviewCompileFailed(
       state,
@@ -2779,6 +2783,21 @@ export function markEditorCompileFailed(state: EditorState, compileError: string
   }
 
   return { ...state, compileStatus, compileError }
+}
+
+function markDocumentCompositionPreviewCompileFailed(
+  state: EditorState,
+  patch: DocumentCompositionPreviewPatch
+): EditorState {
+  if (state.compileStatus !== 'compiling' && state.compileError === null) {
+    return state
+  }
+
+  return {
+    ...state,
+    compileStatus: patch.originalCompileStatus,
+    compileError: null
+  }
 }
 
 function markDocumentAnchorPreviewCompileFailed(
