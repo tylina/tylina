@@ -54,6 +54,7 @@ export interface MonacoCompletionSuggestion {
   sortText?: string
   filterText?: string
   insertTextRules?: number
+  commitCharacters?: string[]
   additionalTextEdits?: MonacoTextEdit[]
   command?: MonacoCodeActionCommand
 }
@@ -265,6 +266,7 @@ interface LspCompletionItem {
   sortText?: unknown
   filterText?: unknown
   insertTextFormat?: unknown
+  commitCharacters?: unknown
   textEdit?: unknown
   additionalTextEdits?: unknown
   labelDetails?: unknown
@@ -292,6 +294,7 @@ export function createMonacoCompletionList({
       response: item.additionalTextEdits
     })
     const command = createMonacoCommand(item.command)
+    const commitCharacters = createMonacoCompletionCommitCharacters(item.commitCharacters)
     const insertText =
       textEdit?.text ?? (typeof item.insertText === 'string' ? item.insertText : item.label)
     const filterText = createMonacoCompletionFilterText({
@@ -315,6 +318,7 @@ export function createMonacoCompletionList({
         ...(item.insertTextFormat === 2 && completionItemInsertTextRules
           ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
           : {}),
+        ...(commitCharacters.length > 0 ? { commitCharacters } : {}),
         ...(additionalTextEdits.length > 0 ? { additionalTextEdits } : {}),
         ...(command ? { command } : {}),
         ...createOptionalDocumentation(item.documentation)
@@ -326,6 +330,17 @@ export function createMonacoCompletionList({
     suggestions,
     ...(lspList.isIncomplete ? { incomplete: true } : {})
   }
+}
+
+function createMonacoCompletionCommitCharacters(commitCharacters: unknown): string[] {
+  if (!Array.isArray(commitCharacters)) {
+    return []
+  }
+
+  return commitCharacters.filter(
+    (commitCharacter): commitCharacter is string =>
+      typeof commitCharacter === 'string' && commitCharacter.length > 0
+  )
 }
 
 function createMonacoCompletionFilterText({

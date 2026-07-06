@@ -56,7 +56,7 @@ describe('source editor language service IPC transport', () => {
     })
   })
 
-  test('declares completion insert/replace edit support for Tinymist initialize', () => {
+  test('declares completion edit and commit character support for Tinymist initialize', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -74,7 +74,8 @@ describe('source editor language service IPC transport', () => {
         textDocument: {
           completion: {
             completionItem: {
-              insertReplaceSupport: true
+              insertReplaceSupport: true,
+              commitCharactersSupport: true
             }
           }
         }
@@ -323,7 +324,8 @@ describe('source editor language service IPC transport', () => {
             codeAction: {},
             completion: {
               completionItem: {
-                insertReplaceSupport: true
+                insertReplaceSupport: true,
+                commitCharactersSupport: true
               }
             },
             definition: {

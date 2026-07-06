@@ -29,7 +29,8 @@ export interface SourceEditorLanguageServiceInitializeParams {
       codeAction: Record<string, never>
       completion: {
         completionItem: {
-          insertReplaceSupport: true
+          insertReplaceSupport: true,
+          commitCharactersSupport: true
         }
       }
       definition: {
@@ -164,7 +165,8 @@ export function createSourceEditorLanguageServiceInitializeParams(
         codeAction: {},
         completion: {
           completionItem: {
-            insertReplaceSupport: true
+            insertReplaceSupport: true,
+            commitCharactersSupport: true
           }
         },
         definition: {

@@ -838,6 +838,41 @@ describe('Monaco source editor language features', () => {
     })
   })
 
+  test('maps LSP completion commit characters to Monaco suggestions', () => {
+    const range = {
+      startLineNumber: 3,
+      startColumn: 4,
+      endLineNumber: 3,
+      endColumn: 7
+    }
+
+    expect(
+      createMonacoCompletionList({
+        response: {
+          items: [
+            {
+              label: 'alpha',
+              kind: 6,
+              commitCharacters: ['.', ')', 1, '']
+            }
+          ]
+        },
+        range,
+        completionItemKinds: COMPLETION_ITEM_KINDS
+      })
+    ).toEqual({
+      suggestions: [
+        {
+          label: 'alpha',
+          kind: 4,
+          insertText: 'alpha',
+          range,
+          commitCharacters: ['.', ')']
+        }
+      ]
+    })
+  })
+
   test('maps LSP completion commands to Monaco suggestion commands', () => {
     const range = {
       startLineNumber: 2,
