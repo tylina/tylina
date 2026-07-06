@@ -98,7 +98,6 @@ import {
 } from './editor-state'
 import {
   createIncrementalSvgDomRenderer,
-  typstSvgPageGapPt,
   type IncrementalSvgDomRenderResult,
   type IncrementalSvgDomRenderer
 } from './incremental-svg-dom-renderer'
@@ -2429,6 +2428,62 @@ function createDocumentInputBridgePlacement({
   return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
 }
 
+interface TypstPreviewDocumentSize {
+  width: number
+  height: number
+}
+
+function createTypstPreviewDocumentSize(
+  svgPages: EditorState['preview']['svgPages']
+): TypstPreviewDocumentSize | null {
+  if (svgPages.length === 0) {
+    return null
+  }
+
+  return svgPages.reduce(
+    (documentSize, page) => {
+      const pageOffset = getRenderedSvgPageOffset(page)
+
+      return {
+        width: Math.max(documentSize.width, pageOffset.x + page.pageSize.width, 1),
+        height: Math.max(documentSize.height, pageOffset.y + page.pageSize.height, 1)
+      }
+    },
+    { width: 1, height: 1 }
+  )
+}
+
+function createTypstPreviewStackStyle(
+  documentSize: TypstPreviewDocumentSize | null
+): ReactCSSProperties | undefined {
+  return documentSize
+    ? { aspectRatio: `${documentSize.width} / ${documentSize.height}` }
+    : undefined
+}
+
+function createTypstPageOverlayStyle({
+  page,
+  documentSize
+}: {
+  page: EditorState['preview']['svgPages'][number]
+  documentSize: TypstPreviewDocumentSize
+}): ReactCSSProperties {
+  const pageOffset = getRenderedSvgPageOffset(page)
+
+  return {
+    height: `${(page.pageSize.height / documentSize.height) * 100}%`,
+    left: `${(pageOffset.x / documentSize.width) * 100}%`,
+    top: `${(pageOffset.y / documentSize.height) * 100}%`,
+    width: `${(page.pageSize.width / documentSize.width) * 100}%`
+  }
+}
+
+function getRenderedSvgPageOffset(
+  page: Pick<EditorState['preview']['svgPages'][number], 'pageOffset'>
+): { x: number; y: number } {
+  return page.pageOffset ? { ...page.pageOffset } : { x: 0, y: 0 }
+}
+
 function createIncrementalSvgRenderStateResult(
   result: IncrementalSvgDomRenderResult
 ): IncrementalSvgRenderStateResult {
@@ -2571,6 +2626,8 @@ function PreviewPane({
     : inputBridgePlacement
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
+  const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
+  const typstPreviewStackStyle = createTypstPreviewStackStyle(typstPreviewDocumentSize)
 
   const cancelInputBridgeCompositionRelease = (): void => {
     if (inputBridgeCompositionReleaseFrameRef.current !== null) {
@@ -2796,14 +2853,16 @@ function PreviewPane({
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
       {shouldMountIncrementalSvgRoot ? (
-        <div
-          className="typstIncrementalSvgRoot"
-          data-testid="typst-incremental-svg-root"
-          ref={incrementalSvgRootRef}
-        />
-      ) : null}
-      {previewKind === 'typst' ? (
-        svgPages.map((page) => {
+        <div className="typstPreviewStack" style={typstPreviewStackStyle}>
+          {shouldMountIncrementalSvgRoot ? (
+            <div
+              className="typstIncrementalSvgRoot"
+              data-testid="typst-incremental-svg-root"
+              ref={incrementalSvgRootRef}
+            />
+          ) : null}
+          {previewKind === 'typst' && typstPreviewDocumentSize
+            ? svgPages.map((page) => {
             const overlaySelectionBoxes =
               sourceLensDraft?.anchorBoxes ?? selectedRenderedSelectionBoxes
             const pageSelectionBoxes = overlaySelectionBoxes.filter(
@@ -2819,10 +2878,10 @@ function PreviewPane({
                 : undefined
             const shouldRenderDocumentInputBridge =
               hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
-            const typstPageStyle = {
-              aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`,
-              '--typst-page-gap-width-ratio': `${typstSvgPageGapPt / Math.max(page.pageSize.width, 1)}`
-            } as ReactCSSProperties & Record<'--typst-page-gap-width-ratio', string>
+            const typstPageStyle = createTypstPageOverlayStyle({
+              page,
+              documentSize: typstPreviewDocumentSize
+            })
 
             return (
               <article
@@ -3056,7 +3115,10 @@ function PreviewPane({
               </article>
             )
           })
-      ) : previewKind === 'loading' ? (
+            : null}
+        </div>
+      ) : null}
+      {previewKind === 'typst' ? null : previewKind === 'loading' ? (
         compileStatus === 'first-render-failed' ? (
           <article
             className="previewFirstRenderError"

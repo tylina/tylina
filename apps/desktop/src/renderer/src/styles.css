@@ -849,18 +849,20 @@ textarea {
   }
 }
 
-.typstPage {
+.typstPreviewStack {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: none;
+  min-height: 100%;
+  line-height: 0;
+}
+
+.typstPage {
+  position: absolute;
+  z-index: 1;
   margin: 0;
   line-height: 0;
   background: transparent;
-}
-
-.typstPage:not(:last-child) {
-  margin-bottom: calc(100% * var(--typst-page-gap-width-ratio, 0));
 }
 
 .typstIncrementalSvgRoot {

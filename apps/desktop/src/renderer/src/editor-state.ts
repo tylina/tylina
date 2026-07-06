@@ -26,6 +26,7 @@ import {
   createSourceEditorDocument,
   type SourceEditorDocument
 } from './source-editor-model'
+import { typstSvgPageGapPt } from './preview-geometry'
 
 export type Mode = 'document' | 'source' | 'split'
 export type EditingSurface = 'document' | 'source'
@@ -1672,7 +1673,7 @@ export function applyRenderedSvgPages(
       pages: renderedSvgPages.map((page) => ({
         pageIndex: page.pageIndex,
         pageSize: { ...page.pageSize },
-        pageOffset: { x: 0, y: 0 }
+        pageOffset: getRenderedSvgPageOffset(page)
       }))
     })
 
@@ -1704,7 +1705,7 @@ export function applyRenderedSvgPages(
     pages: renderedSvgPages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
-      pageOffset: { x: 0, y: 0 }
+      pageOffset: getRenderedSvgPageOffset(page)
     }))
   })
 
@@ -1733,6 +1734,7 @@ export function applyIncrementalSvgRenderResult(
     result.pages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
+      pageOffset: { ...page.pageOffset },
       svg: ''
     }))
   )
@@ -1742,11 +1744,12 @@ function createRenderedSvgPagesWithReuse(
   previousPages: RenderedSvgPage[],
   nextPages: RenderedSvgPage[]
 ): RenderedSvgPage[] {
+  const normalizedNextPages = normalizeRenderedSvgPageOffsets(nextPages)
   const previousPageByIndex = new Map(
     previousPages.map((page) => [page.pageIndex, page] as const)
   )
 
-  return nextPages.map((page) => {
+  return normalizedNextPages.map((page) => {
     const previousPage = previousPageByIndex.get(page.pageIndex)
     if (previousPage && isSameRenderedSvgPage(previousPage, page)) {
       return previousPage
@@ -1755,18 +1758,48 @@ function createRenderedSvgPagesWithReuse(
     return {
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
+      pageOffset: getRenderedSvgPageOffset(page),
       svg: page.svg
     }
   })
 }
 
+function normalizeRenderedSvgPageOffsets(nextPages: RenderedSvgPage[]): RenderedSvgPage[] {
+  let nextPageY = 0
+
+  return nextPages.map((page, pageOrderIndex) => {
+    const pageOffset = page.pageOffset
+      ? { ...page.pageOffset }
+      : { x: 0, y: nextPageY + (pageOrderIndex === 0 ? 0 : typstSvgPageGapPt) }
+
+    nextPageY = pageOffset.y + page.pageSize.height
+
+    return {
+      ...page,
+      pageOffset
+    }
+  })
+}
+
 function isSameRenderedSvgPage(left: RenderedSvgPage, right: RenderedSvgPage): boolean {
+  const leftOffset = getRenderedSvgPageOffset(left)
+  const rightOffset = getRenderedSvgPageOffset(right)
+
   return (
     left.pageIndex === right.pageIndex &&
     left.pageSize.width === right.pageSize.width &&
     left.pageSize.height === right.pageSize.height &&
+    leftOffset.x === rightOffset.x &&
+    leftOffset.y === rightOffset.y &&
     left.svg === right.svg
   )
+}
+
+function getRenderedSvgPageOffset(page: Pick<RenderedSvgPage, 'pageOffset'>): {
+  x: number
+  y: number
+} {
+  return page.pageOffset ? { ...page.pageOffset } : { x: 0, y: 0 }
 }
 
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {

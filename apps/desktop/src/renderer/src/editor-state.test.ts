@@ -17,6 +17,7 @@ import {
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
+  applyIncrementalSvgRenderResult,
   applyDocumentPaste,
   applyDocumentTextInput,
   activateDocumentEditingSurface,
@@ -243,6 +244,42 @@ describe('desktop editor state', () => {
         }
       ]
     })
+  })
+
+  test('preserves incremental SVG page offsets in the preview state and render snapshot', () => {
+    const state = createInitialEditorState()
+    const nextState = applyIncrementalSvgRenderResult(state, {
+      sourceRevision: state.workspace.sourceRevision,
+      pages: [
+        {
+          pageIndex: 0,
+          pageSize: { width: 200, height: 100 },
+          pageOffset: { x: 0, y: 0 }
+        },
+        {
+          pageIndex: 1,
+          pageSize: { width: 180, height: 120 },
+          pageOffset: { x: 10, y: 105 }
+        }
+      ]
+    })
+
+    expect(nextState.preview.svgPages.map((page) => page.pageOffset)).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 105 }
+    ])
+    expect(createTestModeSnapshot(nextState).pageMetadata).toEqual([
+      {
+        pageIndex: 0,
+        pageSize: { width: 200, height: 100 },
+        pageOffset: { x: 0, y: 0 }
+      },
+      {
+        pageIndex: 1,
+        pageSize: { width: 180, height: 120 },
+        pageOffset: { x: 10, y: 105 }
+      }
+    ])
   })
 
   test('reuses unchanged rendered SVG page objects across successful renders', () => {

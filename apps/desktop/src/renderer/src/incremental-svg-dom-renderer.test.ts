@@ -162,10 +162,10 @@ describe('incremental SVG DOM renderer', () => {
       doc_height: 220,
       pages_info: {
         page_count: 2,
-        page: (pageIndex: number) =>
-          pageIndex === 0
-            ? { width_pt: 200, height_pt: 100 }
-            : { width_pt: 180, height_pt: 120 }
+          page: (pageIndex: number) =>
+            pageIndex === 0
+              ? { width_pt: 200, height_pt: 99.5 }
+              : { width_pt: 180, height_pt: 119.5 }
       },
       free() {}
     }

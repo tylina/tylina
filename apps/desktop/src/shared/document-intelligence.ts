@@ -41,6 +41,10 @@ export interface RenderedSvgPage {
     width: number
     height: number
   }
+  pageOffset?: {
+    x: number
+    y: number
+  }
   svg: string
 }
 

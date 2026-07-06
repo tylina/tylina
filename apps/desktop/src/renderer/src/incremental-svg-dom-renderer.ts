@@ -6,6 +6,7 @@ import initTypstRendererWasm, {
 import { patchRoot } from '@myriaddreamin/typst.ts/render/svg/patch'
 
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
+import { typstSvgPageGapPt } from './preview-geometry'
 
 const frameSeparator = ','.charCodeAt(0)
 const fullRenderWindow = {
@@ -14,7 +15,6 @@ const fullRenderWindow = {
   hiX: 1e33,
   hiY: 1e33
 }
-export const typstSvgPageGapPt = 5
 const typstSvgInnerRectUnit = 100
 
 let sharedRendererWasmInitPromise: Promise<void> | null = null
@@ -132,13 +132,14 @@ export async function createIncrementalSvgDomRenderer({
       currentRenderWindow.hiY
     )
     applySvgPatch(rootElement, patchSvg, { replaceExisting: replaceExistingSvg })
+    const renderedLayout = readDecoratedSvgDocumentLayout(rootElement) ?? layout
 
     return {
       sourceRevision,
       frameKind,
-      pageCount: layout.pageCount,
-      pages: layout.pages,
-      documentSize: layout.documentSize
+      pageCount: renderedLayout.pageCount,
+      pages: renderedLayout.pages,
+      documentSize: renderedLayout.documentSize
     }
   }
 
@@ -498,12 +499,83 @@ function removePreviousTypstSvgPageDecoration(svg: SVGElement): void {
   }
 }
 
+function readDecoratedSvgDocumentLayout(
+  rootElement: HTMLElement
+): IncrementalSvgDocumentLayout | null {
+  const svg = rootElement.firstElementChild
+  if (!(svg instanceof SVGElement)) {
+    return null
+  }
+
+  const pages = [...svg.querySelectorAll('.typst-page')]
+    .map((element, pageOrderIndex): IncrementalSvgPageInfo | null => {
+      if (!(element instanceof SVGElement)) {
+        return null
+      }
+
+      const pageIndex = Number.parseInt(
+        element.getAttribute('data-page-number') ?? String(pageOrderIndex),
+        10
+      )
+      const width = parseFiniteSvgNumber(element.getAttribute('data-page-width'))
+      const height = parseFiniteSvgNumber(element.getAttribute('data-page-height'))
+      const x = parseFiniteSvgCoordinate(element.getAttribute('data-x'))
+      const y = parseFiniteSvgCoordinate(element.getAttribute('data-y'))
+
+      if (
+        !Number.isInteger(pageIndex) ||
+        width === null ||
+        height === null ||
+        x === null ||
+        y === null
+      ) {
+        return null
+      }
+
+      return {
+        pageIndex,
+        pageSize: { width, height },
+        pageOffset: { x, y }
+      }
+    })
+    .filter((page): page is IncrementalSvgPageInfo => page !== null)
+
+  if (pages.length === 0) {
+    return null
+  }
+
+  const documentWidth =
+    parseFiniteSvgNumber(svg.getAttribute('data-width')) ??
+    Math.max(...pages.map((page) => page.pageOffset.x + page.pageSize.width), 1)
+  const documentHeight =
+    parseFiniteSvgNumber(svg.getAttribute('data-height')) ??
+    Math.max(...pages.map((page) => page.pageOffset.y + page.pageSize.height), 1)
+
+  return {
+    pageCount: pages.length,
+    pages,
+    documentSize: {
+      width: documentWidth,
+      height: documentHeight
+    }
+  }
+}
+
 function parseFiniteSvgNumber(value: string | null): number | null {
   if (!value) {
     return null
   }
   const number = Number.parseFloat(value)
   return Number.isFinite(number) && number > 0 ? number : null
+}
+
+function parseFiniteSvgCoordinate(value: string | null): number | null {
+  if (!value) {
+    return null
+  }
+
+  const number = Number.parseFloat(value)
+  return Number.isFinite(number) ? number : null
 }
 
 function formatSvgNumber(value: number): string {
