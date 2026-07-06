@@ -2510,6 +2510,8 @@ function PreviewPane({
     selectedRenderedPositions,
     svgPages
   })
+  const shouldMountIncrementalSvgRoot =
+    previewKind === 'typst' || previewKind === 'loading' || Boolean(incrementalSvgRenderJob)
   const activeInputBridgePlacement = isInputBridgeComposing
     ? (compositionInputBridgePlacement ?? inputBridgePlacement)
     : inputBridgePlacement
@@ -2739,7 +2741,7 @@ function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
-      {previewKind === 'typst' || incrementalSvgRenderJob ? (
+      {shouldMountIncrementalSvgRoot ? (
         <div
           className="typstIncrementalSvgRoot"
           data-testid="typst-incremental-svg-root"

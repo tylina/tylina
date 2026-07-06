@@ -870,6 +870,14 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
+  test('keeps the incremental SVG root mounted during loading workspace switches', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('const shouldMountIncrementalSvgRoot =')
+    expect(appSource).toContain("previewKind === 'loading'")
+    expect(appSource).toContain('{shouldMountIncrementalSvgRoot ? (')
+  })
+
   test('does not surface incremental SVG DOM render errors as Typst compile failures', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const renderErrorHandlerMatch = appSource.match(
@@ -1314,10 +1322,9 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createInitialLoadingEditorState')
     expect(appSource).toContain("data-testid=\"preview-loading\"")
     expect(appSource).toContain("data-testid=\"preview-first-render-error\"")
-    expect(appSource).toContain("previewKind === 'typst' || incrementalSvgRenderJob")
-    expect(appSource).not.toContain(
-      "previewKind === 'typst' || previewKind === 'loading' || incrementalSvgRenderJob"
-    )
+    expect(appSource).toContain('const shouldMountIncrementalSvgRoot =')
+    expect(appSource).toContain("previewKind === 'loading'")
+    expect(appSource).toContain('{shouldMountIncrementalSvgRoot ? (')
     expect(appSource).toContain("role=\"progressbar\"")
     expect(appSource).toContain('aria-label="Loading"')
     expect(appSource).toContain('<strong>Loading</strong>')
