@@ -107,6 +107,7 @@ export interface SourceEditorLanguageServiceTransport {
 
 export interface SourceEditorLanguageServiceClient {
   getState(): SourceEditorLanguageServiceState
+  resetState(): void
   syncDocument({
     document,
     contentChanges
@@ -297,6 +298,11 @@ export function createSourceEditorLanguageServiceClient({
   return {
     getState() {
       return state
+    },
+
+    resetState() {
+      state = { openDocuments: {} }
+      documentsByUri = {}
     },
 
     async syncDocument({ document, contentChanges }) {

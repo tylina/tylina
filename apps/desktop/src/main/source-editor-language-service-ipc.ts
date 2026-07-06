@@ -45,10 +45,23 @@ export function createSourceEditorLanguageService(
   let stopTransportNotifications: (() => void) | null = null
   let stopTransportRequests: (() => void) | null = null
   let initializePromise: Promise<unknown> | null = null
+  let initializeSessionKey: string | null = null
   let initializedNotificationSent = false
   const notificationHandlers = new Set<
     (notification: SourceEditorLanguageServiceServerNotification) => void
   >()
+
+  function disposeTransport(): void {
+    stopTransportNotifications?.()
+    stopTransportNotifications = null
+    stopTransportRequests?.()
+    stopTransportRequests = null
+    transport?.dispose()
+    transport = null
+    initializePromise = null
+    initializeSessionKey = null
+    initializedNotificationSent = false
+  }
 
   function getTransport(): TinymistLspTransport {
     if (!transport) {
@@ -74,10 +87,21 @@ export function createSourceEditorLanguageService(
   return {
     request(method, params) {
       if (method === 'initialize') {
+        const nextInitializeSessionKey = createInitializeSessionKey(params)
+        if (initializePromise && initializeSessionKey !== nextInitializeSessionKey) {
+          disposeTransport()
+        }
+
         if (!initializePromise) {
-          initializePromise = getTransport().request(method, params).catch((error: unknown) => {
-            initializePromise = null
-            initializedNotificationSent = false
+          initializeSessionKey = nextInitializeSessionKey
+          const initializingSessionKey = nextInitializeSessionKey
+          const initializeRequest = getTransport().request(method, params)
+          initializePromise = initializeRequest.catch((error: unknown) => {
+            if (initializeSessionKey === initializingSessionKey) {
+              initializePromise = null
+              initializeSessionKey = null
+              initializedNotificationSent = false
+            }
             throw error
           })
         }
@@ -105,17 +129,36 @@ export function createSourceEditorLanguageService(
       }
     },
     dispose() {
-      stopTransportNotifications?.()
-      stopTransportNotifications = null
-      stopTransportRequests?.()
-      stopTransportRequests = null
-      transport?.dispose()
-      transport = null
-      initializePromise = null
-      initializedNotificationSent = false
+      disposeTransport()
       notificationHandlers.clear()
     }
   }
+}
+
+function createInitializeSessionKey(params: unknown): string {
+  if (!isRecord(params)) {
+    return ''
+  }
+
+  const rootUri = typeof params.rootUri === 'string' ? params.rootUri : ''
+  const workspaceFolders = Array.isArray(params.workspaceFolders)
+    ? params.workspaceFolders.map(createWorkspaceFolderKey).join('\n')
+    : ''
+  return `${rootUri}\n${workspaceFolders}`
+}
+
+function createWorkspaceFolderKey(folder: unknown): string {
+  if (!isRecord(folder)) {
+    return ''
+  }
+
+  const uri = typeof folder.uri === 'string' ? folder.uri : ''
+  const name = typeof folder.name === 'string' ? folder.name : ''
+  return `${uri}\t${name}`
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
 export function handleTinymistServerRequest(request: LspJsonRpcMessage): unknown {

@@ -124,6 +124,109 @@ describe('source editor language service IPC', () => {
     expect(transport.notify).toHaveBeenCalledWith('initialized', {})
   })
 
+  test('restarts Tinymist transport when renderer initializes a different workspace root', async () => {
+    const firstTransport = {
+      request: vi.fn(async () => ({ capabilities: { hoverProvider: true } })),
+      notify: vi.fn(async () => undefined),
+      onNotification: vi.fn(() => vi.fn()),
+      onRequest: vi.fn(() => vi.fn()),
+      dispose: vi.fn()
+    }
+    const secondTransport = {
+      request: vi.fn(async () => ({ capabilities: { completionProvider: {} } })),
+      notify: vi.fn(async () => undefined),
+      onNotification: vi.fn(() => vi.fn()),
+      onRequest: vi.fn(() => vi.fn()),
+      dispose: vi.fn()
+    }
+    const createTransport = vi
+      .fn()
+      .mockReturnValueOnce(firstTransport)
+      .mockReturnValueOnce(secondTransport)
+    const service = createSourceEditorLanguageService(
+      { command: 'tinymist', args: ['lsp'] },
+      createTransport
+    )
+    const firstInitialize = {
+      rootUri: 'file:///Users/orangex4/workspace/paper-a',
+      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-a', name: 'paper-a' }]
+    }
+    const secondInitialize = {
+      rootUri: 'file:///Users/orangex4/workspace/paper-b',
+      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-b', name: 'paper-b' }]
+    }
+
+    await expect(service.request('initialize', firstInitialize)).resolves.toEqual({
+      capabilities: { hoverProvider: true }
+    })
+    await service.notify('initialized', {})
+    await expect(service.request('initialize', secondInitialize)).resolves.toEqual({
+      capabilities: { completionProvider: {} }
+    })
+    await service.notify('initialized', {})
+
+    expect(createTransport).toHaveBeenCalledTimes(2)
+    expect(firstTransport.request).toHaveBeenCalledWith('initialize', firstInitialize)
+    expect(secondTransport.request).toHaveBeenCalledWith('initialize', secondInitialize)
+    expect(firstTransport.notify).toHaveBeenCalledWith('initialized', {})
+    expect(secondTransport.notify).toHaveBeenCalledWith('initialized', {})
+    expect(firstTransport.dispose).toHaveBeenCalledTimes(1)
+    expect(secondTransport.dispose).not.toHaveBeenCalled()
+  })
+
+  test('does not let a delayed initialize failure clear a restarted Tinymist session', async () => {
+    const firstInitialize = createDeferred<unknown>()
+    const secondInitializeResult = { capabilities: { completionProvider: {} } }
+    const firstTransport = {
+      request: vi.fn(async () => firstInitialize.promise),
+      notify: vi.fn(async () => undefined),
+      onNotification: vi.fn(() => vi.fn()),
+      onRequest: vi.fn(() => vi.fn()),
+      dispose: vi.fn()
+    }
+    const secondTransport = {
+      request: vi.fn(async () => secondInitializeResult),
+      notify: vi.fn(async () => undefined),
+      onNotification: vi.fn(() => vi.fn()),
+      onRequest: vi.fn(() => vi.fn()),
+      dispose: vi.fn()
+    }
+    const createTransport = vi
+      .fn()
+      .mockReturnValueOnce(firstTransport)
+      .mockReturnValueOnce(secondTransport)
+    const service = createSourceEditorLanguageService(
+      { command: 'tinymist', args: ['lsp'] },
+      createTransport
+    )
+    const firstInitializeParams = {
+      rootUri: 'file:///Users/orangex4/workspace/paper-a',
+      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-a', name: 'paper-a' }]
+    }
+    const secondInitializeParams = {
+      rootUri: 'file:///Users/orangex4/workspace/paper-b',
+      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-b', name: 'paper-b' }]
+    }
+
+    const firstInitializeRequest = service
+      .request('initialize', firstInitializeParams)
+      .catch((error: unknown) => error)
+    await expect(service.request('initialize', secondInitializeParams)).resolves.toBe(
+      secondInitializeResult
+    )
+    firstInitialize.reject(new Error('old root failed'))
+    const firstError = await firstInitializeRequest
+
+    expect(firstError).toBeInstanceOf(Error)
+    expect((firstError as Error).message).toBe('old root failed')
+    await expect(service.request('initialize', secondInitializeParams)).resolves.toBe(
+      secondInitializeResult
+    )
+    expect(createTransport).toHaveBeenCalledTimes(2)
+    expect(firstTransport.dispose).toHaveBeenCalledTimes(1)
+    expect(secondTransport.request).toHaveBeenCalledTimes(1)
+  })
+
   test('registers request and notification handlers without exposing the LSP process to renderer code', async () => {
     const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
     const service: SourceEditorLanguageService = {
@@ -243,3 +346,17 @@ describe('source editor language service IPC', () => {
     expect(unsubscribe).toHaveBeenCalled()
   })
 })
+
+function createDeferred<T>(): {
+  promise: Promise<T>
+  resolve(value: T): void
+  reject(error: unknown): void
+} {
+  let resolve: (value: T) => void = () => undefined
+  let reject: (error: unknown) => void = () => undefined
+  const promise = new Promise<T>((innerResolve, innerReject) => {
+    resolve = innerResolve
+    reject = innerReject
+  })
+  return { promise, resolve, reject }
+}

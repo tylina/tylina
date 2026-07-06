@@ -50,40 +50,90 @@ export function createSourceEditorLanguageServiceSession({
     onDiagnosticMarkers
   })
   let initializePromise: Promise<unknown> | null = null
+  let initializedWorkspaceRootUri: string | null = null
+  let workspaceSessionGeneration = 0
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
   let pinnedMainFilePath: string | null = null
 
-  async function ensureInitialized(workspace: WorkspaceState): Promise<void> {
+  async function ensureInitialized(workspace: WorkspaceState): Promise<WorkspaceSessionToken | null> {
+    const languageServiceWorkspace = createSourceEditorLanguageServiceWorkspace(workspace)
+    if (
+      initializePromise &&
+      initializedWorkspaceRootUri !== languageServiceWorkspace.rootUri
+    ) {
+      resetLanguageServiceWorkspaceState()
+    }
+
     if (!initializePromise) {
+      workspaceSessionGeneration += 1
+      const initializingGeneration = workspaceSessionGeneration
+      initializedWorkspaceRootUri = languageServiceWorkspace.rootUri
       initializePromise = initializeSourceEditorLanguageService({
         transport,
-        workspace: createSourceEditorLanguageServiceWorkspace(workspace)
+        workspace: languageServiceWorkspace
+      }).catch((error: unknown) => {
+        if (
+          workspaceSessionGeneration === initializingGeneration &&
+          initializedWorkspaceRootUri === languageServiceWorkspace.rootUri
+        ) {
+          initializePromise = null
+          initializedWorkspaceRootUri = null
+        }
+        throw error
       })
     }
 
+    const sessionToken = {
+      generation: workspaceSessionGeneration,
+      rootUri: languageServiceWorkspace.rootUri
+    }
     await initializePromise
+    if (!isCurrentWorkspaceSession(sessionToken)) {
+      return null
+    }
+    return sessionToken
+  }
+
+  function resetLanguageServiceWorkspaceState(): void {
+    client.resetState()
+    syncedResourceContentsByUri.clear()
+    pinnedMainFilePath = null
+    initializePromise = null
+    initializedWorkspaceRootUri = null
   }
 
   return {
     client,
 
     async syncDocument({ workspace, document, contentChanges }) {
-      await ensureInitialized(workspace)
+      const sessionToken = await ensureInitialized(workspace)
+      if (!sessionToken) {
+        return
+      }
       await syncWorkspaceResources({
         client,
         workspace,
         syncedResourceContentsByUri
       })
+      if (!isCurrentWorkspaceSession(sessionToken)) {
+        return
+      }
       await closeStaleWorkspaceDocuments({
         client,
         documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document })
       })
+      if (!isCurrentWorkspaceSession(sessionToken)) {
+        return
+      }
       await syncWorkspaceDocuments({
         client,
         workspace,
         activeDocument: document,
         activeContentChanges: contentChanges
       })
+      if (!isCurrentWorkspaceSession(sessionToken)) {
+        return
+      }
       await pinWorkspaceMainFile({
         client,
         workspace,
@@ -112,6 +162,18 @@ export function createSourceEditorLanguageServiceSession({
       disconnectDiagnostics()
     }
   }
+
+  function isCurrentWorkspaceSession(token: WorkspaceSessionToken): boolean {
+    return (
+      workspaceSessionGeneration === token.generation &&
+      initializedWorkspaceRootUri === token.rootUri
+    )
+  }
+}
+
+interface WorkspaceSessionToken {
+  generation: number
+  rootUri: string
 }
 
 async function pinWorkspaceMainFile({

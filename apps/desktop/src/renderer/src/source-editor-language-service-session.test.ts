@@ -162,6 +162,164 @@ describe('source editor language service session', () => {
     ])
   })
 
+  test('reinitializes and reopens documents when the workspace root changes', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const firstWorkspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper-a',
+      mainFilePath: '/Users/orangex4/workspace/paper-a/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper-a/main.typ': '= Paper A\n'
+      }
+    })
+    const secondWorkspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper-b',
+      mainFilePath: '/Users/orangex4/workspace/paper-b/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper-b/main.typ': '= Paper B\n'
+      }
+    })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({
+      workspace: firstWorkspace,
+      document: createSourceEditorDocument({
+        workspace: firstWorkspace,
+        filePath: firstWorkspace.mainFilePath
+      })
+    })
+    await session.syncDocument({
+      workspace: secondWorkspace,
+      document: createSourceEditorDocument({
+        workspace: secondWorkspace,
+        filePath: secondWorkspace.mainFilePath
+      })
+    })
+
+    const requests = vi.mocked(api.request).mock.calls.map(([message]) => message)
+    expect(requests.map((message) => message.method)).toEqual([
+      'initialize',
+      'workspace/executeCommand',
+      'initialize',
+      'workspace/executeCommand'
+    ])
+    expect(requests[0]).toMatchObject({
+      method: 'initialize',
+      params: {
+        rootPath: '/Users/orangex4/workspace/paper-a',
+        rootUri: 'file:///Users/orangex4/workspace/paper-a'
+      }
+    })
+    expect(requests[2]).toMatchObject({
+      method: 'initialize',
+      params: {
+        rootPath: '/Users/orangex4/workspace/paper-b',
+        rootUri: 'file:///Users/orangex4/workspace/paper-b'
+      }
+    })
+    expect(vi.mocked(api.notify).mock.calls.map(([message]) => message.method)).toEqual([
+      'initialized',
+      'textDocument/didOpen',
+      'initialized',
+      'textDocument/didOpen'
+    ])
+    expect(vi.mocked(api.notify).mock.calls[3]?.[0]).toMatchObject({
+      method: 'textDocument/didOpen',
+      params: {
+        textDocument: {
+          uri: 'file:///Users/orangex4/workspace/paper-b/main.typ',
+          text: '= Paper B\n'
+        }
+      }
+    })
+  })
+
+  test('ignores delayed sync work from a previous workspace root', async () => {
+    const api = createLanguageServiceApi()
+    const firstInitialize = createDeferred<unknown>()
+    const secondInitialize = createDeferred<unknown>()
+    vi.mocked(api.request).mockImplementation(async (message) => {
+      if (message.method === 'initialize') {
+        const rootUri = getRequestRootUri(message)
+        if (rootUri === 'file:///Users/orangex4/workspace/paper-a') {
+          return firstInitialize.promise
+        }
+        if (rootUri === 'file:///Users/orangex4/workspace/paper-b') {
+          return secondInitialize.promise
+        }
+      }
+      return {}
+    })
+    const firstWorkspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper-a',
+      mainFilePath: '/Users/orangex4/workspace/paper-a/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper-a/main.typ': '= Paper A\n'
+      }
+    })
+    const secondWorkspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/workspace/paper-b',
+      mainFilePath: '/Users/orangex4/workspace/paper-b/main.typ',
+      files: {
+        '/Users/orangex4/workspace/paper-b/main.typ': '= Paper B\n'
+      }
+    })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    const firstSync = session.syncDocument({
+      workspace: firstWorkspace,
+      document: createSourceEditorDocument({
+        workspace: firstWorkspace,
+        filePath: firstWorkspace.mainFilePath
+      })
+    })
+    await Promise.resolve()
+    const secondSync = session.syncDocument({
+      workspace: secondWorkspace,
+      document: createSourceEditorDocument({
+        workspace: secondWorkspace,
+        filePath: secondWorkspace.mainFilePath
+      })
+    })
+
+    secondInitialize.resolve({})
+    await secondSync
+    firstInitialize.resolve({})
+    await firstSync
+
+    const didOpenNotifications = vi
+      .mocked(api.notify)
+      .mock.calls.map(([message]) => message)
+      .filter((message) => message.method === 'textDocument/didOpen')
+    expect(didOpenNotifications).toEqual([
+      {
+        method: 'textDocument/didOpen',
+        params: {
+          textDocument: {
+            uri: 'file:///Users/orangex4/workspace/paper-b/main.typ',
+            languageId: 'typst',
+            version: 1,
+            text: '= Paper B\n'
+          }
+        }
+      }
+    ])
+    expect(
+      vi
+        .mocked(api.request)
+        .mock.calls.map(([message]) => message)
+        .filter((message) => message.method === 'workspace/executeCommand')
+    ).toEqual([
+      {
+        method: 'workspace/executeCommand',
+        params: {
+          command: 'tinymist.pinMain',
+          arguments: ['/Users/orangex4/workspace/paper-b/main.typ']
+        }
+      }
+    ])
+  })
+
   test('syncs workspace resources through Tinymist fsChange after initialize', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
@@ -484,4 +642,28 @@ function emitNotification(
   for (const handler of api._notificationHandlers) {
     handler(notification)
   }
+}
+
+function createDeferred<T>(): {
+  promise: Promise<T>
+  resolve(value: T): void
+  reject(error: unknown): void
+} {
+  let resolve: (value: T) => void = () => undefined
+  let reject: (error: unknown) => void = () => undefined
+  const promise = new Promise<T>((innerResolve, innerReject) => {
+    resolve = innerResolve
+    reject = innerReject
+  })
+  return { promise, resolve, reject }
+}
+
+function getRequestRootUri(
+  message: Parameters<SourceEditorLanguageServiceApi['request']>[0]
+): string | null {
+  const params = message.params
+  if (typeof params !== 'object' || params === null || !('rootUri' in params)) {
+    return null
+  }
+  return typeof params.rootUri === 'string' ? params.rootUri : null
 }
