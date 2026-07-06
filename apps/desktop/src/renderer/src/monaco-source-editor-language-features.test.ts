@@ -7,8 +7,12 @@ import {
   resolveMonacoInlayHint
 } from './monaco-source-editor-inlay-hints'
 import {
-  createMonacoColorPresentations,
   createMonacoCompletionList,
+  getMonacoCompletionLspItem,
+  resolveMonacoCompletionSuggestion
+} from './monaco-source-editor-completion'
+import {
+  createMonacoColorPresentations,
   createMonacoDocumentColors,
   createMonacoDocumentLinks,
   createMonacoDefinitionLinks,
@@ -18,8 +22,6 @@ import {
   createMonacoHover,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
-  getMonacoCompletionLspItem,
-  resolveMonacoCompletionSuggestion,
   createMonacoSelectionRanges,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit

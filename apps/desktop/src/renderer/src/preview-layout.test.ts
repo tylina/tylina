@@ -15,6 +15,14 @@ const monacoSourceEditorLanguageProvidersPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'monaco-source-editor-language-providers.ts'
 )
+const monacoSourceEditorLanguageFeaturesPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'monaco-source-editor-language-features.ts'
+)
+const monacoSourceEditorCompletionPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'monaco-source-editor-completion.ts'
+)
 const monacoTypstConfigPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'monaco-typst-config.ts'
@@ -723,6 +731,39 @@ describe('Typst preview layout CSS', () => {
     expect(sourceUi).not.toContain('fakeHover')
     expect(sourceUi).not.toContain('fakeCodeAction')
     expect(sourceUi).not.toContain('fakeSemantic')
+  })
+
+  test('keeps Tinymist completion mapping in its own source and lens module', () => {
+    const monacoSourceEditorLanguageFeaturesSource = readFileSync(
+      monacoSourceEditorLanguageFeaturesPath,
+      'utf8'
+    )
+    const monacoSourceEditorCompletionSource = readFileSync(
+      monacoSourceEditorCompletionPath,
+      'utf8'
+    )
+    const monacoSourceEditorLanguageProvidersSource = readFileSync(
+      monacoSourceEditorLanguageProvidersPath,
+      'utf8'
+    )
+    const sourceLensMonacoLanguageProvidersSource = readFileSync(
+      sourceLensMonacoLanguageProvidersPath,
+      'utf8'
+    )
+
+    expect(monacoSourceEditorCompletionSource).toContain('createMonacoCompletionList')
+    expect(monacoSourceEditorCompletionSource).toContain(
+      'SOURCE_EDITOR_LSP_COMPLETION_ITEM'
+    )
+    expect(monacoSourceEditorLanguageFeaturesSource).not.toContain(
+      'SOURCE_EDITOR_LSP_COMPLETION_ITEM'
+    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+      "from './monaco-source-editor-completion'"
+    )
+    expect(sourceLensMonacoLanguageProvidersSource).toContain(
+      "from './monaco-source-editor-completion'"
+    )
   })
 
   test('makes Monaco Source editor readable while keeping completions and semantic tokens provider-backed', () => {

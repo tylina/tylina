@@ -16,8 +16,13 @@ import {
   type MonacoInlayHint
 } from './monaco-source-editor-inlay-hints'
 import {
-  createMonacoColorPresentations,
   createMonacoCompletionList,
+  getMonacoCompletionLspItem,
+  resolveMonacoCompletionSuggestion,
+  type MonacoCompletionSuggestion
+} from './monaco-source-editor-completion'
+import {
+  createMonacoColorPresentations,
   createMonacoDefinitionLinks,
   createMonacoDocumentColors,
   createMonacoDocumentHighlights,
@@ -30,10 +35,7 @@ import {
   createMonacoSelectionRanges,
   createMonacoSignatureHelp,
   createMonacoTextEdits,
-  createMonacoWorkspaceEdit,
-  getMonacoCompletionLspItem,
-  resolveMonacoCompletionSuggestion,
-  type MonacoCompletionSuggestion
+  createMonacoWorkspaceEdit
 } from './monaco-source-editor-language-features'
 import {
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
