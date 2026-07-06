@@ -1276,6 +1276,10 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createInitialLoadingEditorState')
     expect(appSource).toContain("data-testid=\"preview-loading\"")
     expect(appSource).toContain("data-testid=\"preview-first-render-error\"")
+    expect(appSource).toContain("previewKind === 'typst' || incrementalSvgRenderJob")
+    expect(appSource).not.toContain(
+      "previewKind === 'typst' || previewKind === 'loading' || incrementalSvgRenderJob"
+    )
     expect(appSource).toContain("role=\"progressbar\"")
     expect(appSource).toContain('aria-label="Loading"')
     expect(appSource).toContain('<strong>Loading</strong>')
@@ -1283,6 +1287,10 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).not.toContain('Loading Tylina')
     expect(appSource).toContain("editorState.preview.kind === 'typst'")
     expect(styles).toContain('.previewLoading')
+    expect(styles).toContain('position: absolute')
+    expect(styles).toContain('inset: 0')
+    expect(styles).toContain('z-index: 8')
+    expect(styles).toContain('background: #ffffff')
     expect(styles).toContain('.previewProgress')
     expect(styles).toContain('.previewFirstRenderError')
   })

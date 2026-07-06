@@ -2713,7 +2713,7 @@ function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
-      {previewKind === 'typst' || previewKind === 'loading' || incrementalSvgRenderJob ? (
+      {previewKind === 'typst' || incrementalSvgRenderJob ? (
         <div
           className="typstIncrementalSvgRoot"
           data-testid="typst-incremental-svg-root"
