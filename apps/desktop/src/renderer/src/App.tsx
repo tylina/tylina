@@ -903,11 +903,16 @@ export function App(): JSX.Element {
     setIncrementalSvgRenderJob((currentJob) =>
       currentJob?.request.queueKey === request.queueKey ? null : currentJob
     )
-    setEditorState((currentState) =>
-      canApplyEditorCompileResult(currentState, request)
-        ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
-        : currentState
-    )
+    if (request.baseSourceRevision !== null) {
+      compileQueueRef.current?.enqueue(
+        createEditorCompileQueueRequest(editorStateRef.current, {
+          forceFullRender: true
+        })
+      )
+      return
+    }
+
+    console.error('Incremental SVG render failed after full render reset', error)
   }
 
   const handleIncrementalSvgRendererReset = (): void => {
@@ -2533,12 +2538,21 @@ function PreviewPane({
     })
   }
 
+  const resetIncrementalSvgDomRenderer = ({
+    releaseSession = true
+  }: {
+    releaseSession?: boolean
+  } = {}): void => {
+    incrementalSvgRendererRef.current?.dispose({ releaseSession })
+    incrementalSvgRendererRef.current = null
+    incrementalSvgRenderJobKeyRef.current = null
+    incrementalSvgRehydrateRequestKeyRef.current = null
+  }
+
   useEffect(() => {
     return () => {
       cancelInputBridgeCompositionRelease()
-      incrementalSvgRendererRef.current?.dispose()
-      incrementalSvgRendererRef.current = null
-      incrementalSvgRenderJobKeyRef.current = null
+      resetIncrementalSvgDomRenderer()
     }
   }, [])
 
@@ -2590,6 +2604,7 @@ function PreviewPane({
 
     void applyFrame().catch((error) => {
       if (!cancelled) {
+        resetIncrementalSvgDomRenderer({ releaseSession: false })
         onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
       }
     })

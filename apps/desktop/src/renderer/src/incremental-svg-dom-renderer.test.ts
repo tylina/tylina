@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -145,6 +145,73 @@ describe('incremental SVG DOM renderer', () => {
     expect(renderSvgDiffCalls).toEqual([[0, 120, 240, 360]])
   })
 
+  test('keeps one typst.ts render session and applies full new frames through reset-current data', async () => {
+    const sessions: Array<{
+      id: number
+      doc_width: number
+      doc_height: number
+      pages_info: { page_count: number; page: () => { width_pt: number; height_pt: number } }
+      free: () => void
+    }> = []
+    const freedSessionIds: number[] = []
+    const resetSessionIds: number[] = []
+    const manipulateDataActions: string[] = []
+    const fakeRenderer = {
+      create_session: () => {
+        const session = {
+          id: sessions.length + 1,
+          doc_width: 240,
+          doc_height: 180,
+          pages_info: {
+            page_count: 1,
+            page: () => ({ width_pt: 240, height_pt: 180 })
+          },
+          free: () => {
+            freedSessionIds.push(session.id)
+          }
+        }
+        sessions.push(session)
+        return session
+      },
+      reset: (session: (typeof sessions)[number]) => {
+        resetSessionIds.push(session.id)
+      },
+      manipulate_data: (_session: (typeof sessions)[number], action: string) => {
+        manipulateDataActions.push(action)
+      },
+      render_svg_diff: () =>
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,first'),
+      byteLength: 'new,first'.length
+    })
+    await renderer.applyFrame({
+      sourceRevision: 2,
+      frameKind: 'new',
+      frameBase64: btoa('new,second'),
+      byteLength: 'new,second'.length
+    })
+
+    expect(sessions.map((session) => session.id)).toEqual([1])
+    expect(manipulateDataActions).toEqual(['reset', 'reset'])
+    expect(freedSessionIds).toEqual([])
+    expect(resetSessionIds).toEqual([])
+
+    renderer.dispose()
+
+    expect(freedSessionIds).toEqual([1])
+  })
+
   test('rerenders a new viewport window from the existing typst.ts render session', async () => {
     const manipulateDataCalls: string[] = []
     const renderSvgDiffCalls: Array<[number, number, number, number]> = []
@@ -160,8 +227,8 @@ describe('incremental SVG DOM renderer', () => {
     const fakeRenderer = {
       create_session: () => fakeSession,
       reset: () => undefined,
-      manipulate_data: () => {
-        manipulateDataCalls.push('merge')
+      manipulate_data: (_session: typeof fakeSession, action: string) => {
+        manipulateDataCalls.push(action)
       },
       render_svg_diff: (
         _session: typeof fakeSession,
@@ -204,12 +271,95 @@ describe('incremental SVG DOM renderer', () => {
       hiY: 360
     })
 
-    expect(manipulateDataCalls).toEqual(['merge'])
+    expect(manipulateDataCalls).toEqual(['reset'])
     expect(renderSvgDiffCalls).toEqual([
       [0, 0, 240, 180],
       [0, 160, 240, 360]
     ])
     expect(rootElement.querySelector('svg')).toBe(svgElementBeforeViewportRender)
+  })
+
+  test('detaches the render session on dispose even when wasm refuses immediate free', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 180,
+      pages_info: {
+        page_count: 1,
+        page: () => ({ width_pt: 240, height_pt: 180 })
+      },
+      free() {
+        throw new Error('borrowed')
+      }
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: () =>
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,frame'),
+      byteLength: 'new,frame'.length
+    })
+
+    expect(() => renderer.dispose()).not.toThrow()
+    expect(rootElement.querySelector('svg')).toBeNull()
+    await expect(renderer.renderWindow()).rejects.toThrow(
+      'Cannot render an incremental SVG viewport after disposal'
+    )
+    warnSpy.mockRestore()
+  })
+
+  test('can abandon a borrowed render session during error recovery without freeing it', async () => {
+    let freeCalls = 0
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 180,
+      pages_info: {
+        page_count: 1,
+        page: () => ({ width_pt: 240, height_pt: 180 })
+      },
+      free() {
+        freeCalls += 1
+      }
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: () =>
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,frame'),
+      byteLength: 'new,frame'.length
+    })
+
+    renderer.dispose({ releaseSession: false })
+
+    expect(freeCalls).toBe(0)
+    expect(rootElement.querySelector('svg')).toBeNull()
+    await expect(renderer.renderWindow()).rejects.toThrow(
+      'Cannot render an incremental SVG viewport after disposal'
+    )
   })
 
   test('renders a full window once when an incremental frame changes document layout', async () => {

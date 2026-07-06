@@ -870,6 +870,40 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
+  test('does not surface incremental SVG DOM render errors as Typst compile failures', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const renderErrorHandlerMatch = appSource.match(
+      /const handleIncrementalSvgRenderError = \([\s\S]*?\n  \}/u
+    )
+
+    expect(renderErrorHandlerMatch?.[0]).toContain('request.baseSourceRevision !== null')
+    expect(renderErrorHandlerMatch?.[0]).toContain('forceFullRender: true')
+    expect(renderErrorHandlerMatch?.[0]).not.toContain('markEditorCompileFailed')
+    expect(renderErrorHandlerMatch?.[0]).not.toContain('createCompileErrorSummary')
+  })
+
+  test('drops the incremental SVG DOM renderer before requesting full-frame recovery', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const renderEffectCatchMatch = appSource.match(
+      /void applyFrame\(\)\.catch\(\(error\) => \{[\s\S]*?\n    \}\)/u
+    )
+    const renderEffectCatchSource = renderEffectCatchMatch?.[0] ?? ''
+
+    expect(appSource).toContain('const resetIncrementalSvgDomRenderer = ({')
+    expect(appSource).toContain('incrementalSvgRendererRef.current = null')
+    expect(appSource).toContain('incrementalSvgRendererRef.current?.dispose({ releaseSession })')
+    expect(renderEffectCatchSource).toContain(
+      'resetIncrementalSvgDomRenderer({ releaseSession: false })'
+    )
+    expect(
+      renderEffectCatchSource.indexOf(
+        'resetIncrementalSvgDomRenderer({ releaseSession: false })'
+      )
+    ).toBeLessThan(
+      renderEffectCatchSource.indexOf('onIncrementalSvgRenderError')
+    )
+  })
+
   test('keeps the incremental SVG DOM renderer on full-window rendering until page cache exists', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
