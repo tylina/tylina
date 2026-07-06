@@ -512,26 +512,17 @@ function formatSvgNumber(value: number): string {
 
 function readIncrementalSvgDocumentLayout(session: RenderSession): IncrementalSvgDocumentLayout {
   const pagesInfo = session.pages_info
-  const pages: IncrementalSvgPageInfo[] = []
-  let yOffset = 0
+  const pageSizes: Array<{ pageIndex: number; width: number; height: number }> = []
 
   try {
     for (let pageIndex = 0; pageIndex < pagesInfo.page_count; pageIndex += 1) {
       const page = pagesInfo.page(pageIndex)
       try {
-        const pageHeight = page.height_pt
-        pages.push({
+        pageSizes.push({
           pageIndex,
-          pageSize: {
-            width: page.width_pt,
-            height: pageHeight
-          },
-          pageOffset: {
-            x: 0,
-            y: yOffset
-          }
+          width: page.width_pt,
+          height: page.height_pt
         })
-        yOffset += pageHeight
       } finally {
         page.free?.()
       }
@@ -540,12 +531,31 @@ function readIncrementalSvgDocumentLayout(session: RenderSession): IncrementalSv
     pagesInfo.free?.()
   }
 
+  const documentWidth = pageSizes.length > 0
+    ? Math.max(...pageSizes.map((page) => page.width), 1)
+    : Math.max(session.doc_width, 1)
+  let documentHeight = 0
+  const pages = pageSizes.map((page, pageOrderIndex): IncrementalSvgPageInfo => {
+    const x = (documentWidth - page.width) / 2
+    const y = documentHeight + (pageOrderIndex === 0 ? 0 : typstSvgPageGapPt)
+    documentHeight = y + page.height
+
+    return {
+      pageIndex: page.pageIndex,
+      pageSize: {
+        width: page.width,
+        height: page.height
+      },
+      pageOffset: { x, y }
+    }
+  })
+
   return {
     pageCount: pages.length,
     pages,
     documentSize: {
-      width: session.doc_width,
-      height: session.doc_height
+      width: documentWidth,
+      height: Math.max(session.doc_height, documentHeight)
     }
   }
 }

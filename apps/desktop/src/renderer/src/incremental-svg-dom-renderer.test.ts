@@ -85,6 +85,10 @@ describe('incremental SVG DOM renderer', () => {
 
     expect(firstFrame.frameKind).toBe('new')
     expect(firstRender.pageCount).toBe(2)
+    expect(firstRender.pages.map((page) => page.pageOffset)).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 125 }
+    ])
     expect(rootElement.querySelector('svg')).not.toBeNull()
     expect(rootElement.innerHTML.length).toBeGreaterThan(1000)
 
@@ -154,8 +158,8 @@ describe('incremental SVG DOM renderer', () => {
 
   test('decorates real SVG pages with Tinymist-style page placement and a 5pt page gap', async () => {
     const fakeSession = {
-      doc_width: 200,
-      doc_height: 225,
+      doc_width: 240,
+      doc_height: 220,
       pages_info: {
         page_count: 2,
         page: (pageIndex: number) =>
@@ -178,7 +182,7 @@ describe('incremental SVG DOM renderer', () => {
     })
     renderers.push(renderer)
 
-    await renderer.applyFrame({
+    const result = await renderer.applyFrame({
       sourceRevision: 1,
       frameKind: 'new',
       frameBase64: btoa('new,frame'),
@@ -189,6 +193,11 @@ describe('incremental SVG DOM renderer', () => {
     const pages = [...rootElement.querySelectorAll('.typst-page')]
     const pageBackgrounds = [...rootElement.querySelectorAll('.typst-page-inner')]
 
+    expect(result.documentSize).toEqual({ width: 200, height: 225 })
+    expect(result.pages.map((page) => page.pageOffset)).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 105 }
+    ])
     expect(svg?.getAttribute('viewBox')).toBe('0 0 200 225')
     expect(svg?.getAttribute('data-width')).toBe('200')
     expect(svg?.getAttribute('data-height')).toBe('225')
