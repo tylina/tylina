@@ -97,10 +97,10 @@ import {
   type SourceSelection
 } from './editor-state'
 import {
-  createIncrementalSvgDomRenderer,
-  type IncrementalSvgDomRenderResult,
-  type IncrementalSvgDomRenderer
-} from './incremental-svg-dom-renderer'
+  createIncrementalPageCanvasRenderer,
+  type IncrementalPageCanvasRenderer,
+  type IncrementalPageCanvasRenderResult
+} from './incremental-page-canvas-renderer'
 import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
 import {
   createCodeTriggerSourceLensDraft,
@@ -2399,7 +2399,7 @@ function createDocumentInputBridgePlacement({
 }
 
 function createIncrementalSvgRenderStateResult(
-  result: IncrementalSvgDomRenderResult
+  result: IncrementalPageCanvasRenderResult
 ): IncrementalSvgRenderStateResult {
   return {
     sourceRevision: result.sourceRevision,
@@ -2494,8 +2494,8 @@ function PreviewPane({
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
-  const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
-  const incrementalSvgRendererRef = useRef<IncrementalSvgDomRenderer | null>(null)
+  const incrementalPageHostRef = useRef<HTMLDivElement>(null)
+  const incrementalPageRendererRef = useRef<IncrementalPageCanvasRenderer | null>(null)
   const incrementalSvgRenderJobKeyRef = useRef<string | null>(null)
   const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
@@ -2510,7 +2510,7 @@ function PreviewPane({
     selectedRenderedPositions,
     svgPages
   })
-  const shouldMountIncrementalSvgRoot =
+  const shouldMountIncrementalPageHost =
     previewKind === 'typst' || previewKind === 'loading' || Boolean(incrementalSvgRenderJob)
   const activeInputBridgePlacement = isInputBridgeComposing
     ? (compositionInputBridgePlacement ?? inputBridgePlacement)
@@ -2540,15 +2540,15 @@ function PreviewPane({
     })
   }
 
-  const resetIncrementalSvgDomRenderer = ({
+  const resetIncrementalPageRenderer = ({
     releaseSession = true,
     clearRoot = true
   }: {
     releaseSession?: boolean
     clearRoot?: boolean
   } = {}): void => {
-    incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })
-    incrementalSvgRendererRef.current = null
+    incrementalPageRendererRef.current?.dispose({ releaseSession, clearRoot })
+    incrementalPageRendererRef.current = null
     incrementalSvgRenderJobKeyRef.current = null
     incrementalSvgRehydrateRequestKeyRef.current = null
   }
@@ -2556,7 +2556,7 @@ function PreviewPane({
   useEffect(() => {
     return () => {
       cancelInputBridgeCompositionRelease()
-      resetIncrementalSvgDomRenderer()
+      resetIncrementalPageRenderer()
     }
   }, [])
 
@@ -2569,13 +2569,13 @@ function PreviewPane({
       return
     }
 
-    const rootElement = incrementalSvgRootRef.current
+    const rootElement = incrementalPageHostRef.current
     if (!rootElement) {
       return
     }
 
     if (
-      !incrementalSvgRendererRef.current &&
+      !incrementalPageRendererRef.current &&
       incrementalSvgRenderJob.frame.frameKind !== 'new'
     ) {
       onIncrementalSvgRendererReset?.()
@@ -2590,9 +2590,9 @@ function PreviewPane({
     let cancelled = false
     const applyFrame = async (): Promise<void> => {
       const renderer =
-        incrementalSvgRendererRef.current ??
-        (await createIncrementalSvgDomRenderer({ rootElement }))
-      incrementalSvgRendererRef.current = renderer
+        incrementalPageRendererRef.current ??
+        (await createIncrementalPageCanvasRenderer({ rootElement }))
+      incrementalPageRendererRef.current = renderer
       const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame)
       if (cancelled) {
         return
@@ -2608,7 +2608,7 @@ function PreviewPane({
 
     void applyFrame().catch((error) => {
       if (!cancelled) {
-        resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })
+        resetIncrementalPageRenderer({ releaseSession: false, clearRoot: false })
         onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
       }
     })
@@ -2633,8 +2633,8 @@ function PreviewPane({
       return
     }
 
-    const rootElement = incrementalSvgRootRef.current
-    if (!rootElement || rootElement.querySelector('svg')) {
+    const rootElement = incrementalPageHostRef.current
+    if (!rootElement || rootElement.querySelector('.typstIncrementalCanvasPage')) {
       return
     }
 
@@ -2741,11 +2741,11 @@ function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
-      {shouldMountIncrementalSvgRoot ? (
+      {shouldMountIncrementalPageHost ? (
         <div
-          className="typstIncrementalSvgRoot"
-          data-testid="typst-incremental-svg-root"
-          ref={incrementalSvgRootRef}
+          className="typstIncrementalPageHost"
+          data-testid="typst-incremental-page-host"
+          ref={incrementalPageHostRef}
         />
       ) : null}
       {previewKind === 'typst' ? (
