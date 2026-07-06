@@ -41,6 +41,7 @@ describe('Typst preview layout CSS', () => {
     )
     expect(styles).toMatch(/\.typstPreviewStack \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
+    expect(styles.match(/\.typstPage \{[^}]+\}/)?.[0] ?? '').not.toContain('z-index:')
     expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
     expect(appSource).toContain('createTypstPreviewDocumentSize(svgPages)')
     expect(appSource).toContain('createTypstPageOverlayStyle({')
@@ -112,7 +113,8 @@ describe('Typst preview layout CSS', () => {
 
     expect(sourceCaretRule).toContain('position: absolute;')
     expect(sourceCaretRule).toContain('width: 2px;')
-    expect(sourceCaretRule).toContain('background: #111111;')
+    expect(sourceCaretRule).toContain('background: #ffffff;')
+    expect(sourceCaretRule).toContain('mix-blend-mode: difference;')
     expect(sourceCaretRule).toContain('animation: sourceCaretBlink 1.05s ease-in-out infinite;')
     expect(sourceCaretRule).toContain('transform: translateX(-50%) scaleY(1.12);')
     expect(sourceCaretRule).toContain('transform-origin: center;')

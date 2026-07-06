@@ -859,7 +859,6 @@ textarea {
 
 .typstPage {
   position: absolute;
-  z-index: 1;
   margin: 0;
   line-height: 0;
   background: transparent;
@@ -939,7 +938,8 @@ textarea {
   position: absolute;
   z-index: 2;
   width: 2px;
-  background: #111111;
+  background: #ffffff;
+  mix-blend-mode: difference;
   animation: sourceCaretBlink 1.05s ease-in-out infinite;
   pointer-events: none;
   transform: translateX(-50%) scaleY(1.12);
