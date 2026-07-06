@@ -62,6 +62,12 @@ interface IncrementalPageCanvasDocumentLayout {
   }
 }
 
+interface IncrementalPageCanvasPageRecord {
+  key: string
+  pageElement: HTMLDivElement
+  canvas: HTMLCanvasElement
+}
+
 export async function createIncrementalPageCanvasRenderer({
   rootElement,
   wasmModule,
@@ -73,6 +79,7 @@ export async function createIncrementalPageCanvasRenderer({
   let initialized = false
   let operationTail: Promise<void> = Promise.resolve()
   let disposed = false
+  const pageRecords = new Map<number, IncrementalPageCanvasPageRecord>()
 
   return {
     applyFrame(frame) {
@@ -100,16 +107,14 @@ export async function createIncrementalPageCanvasRenderer({
           payload
         )
         const layout = readIncrementalPageCanvasDocumentLayout(currentSession)
-        const nextHost = document.createDocumentFragment()
         await renderPageRecords({
-          fragment: nextHost,
           layout,
+          pageRecords,
           rootElement,
           session: currentSession,
           typstRenderer,
           usesInjectedRenderer
         })
-        rootElement.replaceChildren(nextHost)
         initialized = true
 
         return {
@@ -134,6 +139,7 @@ export async function createIncrementalPageCanvasRenderer({
       if (options.clearRoot ?? true) {
         rootElement.replaceChildren()
       }
+      pageRecords.clear()
       initialized = false
     }
   }
@@ -153,15 +159,15 @@ export async function createIncrementalPageCanvasRenderer({
 }
 
 async function renderPageRecords({
-  fragment,
   layout,
+  pageRecords,
   rootElement,
   session,
   typstRenderer,
   usesInjectedRenderer
 }: {
-  fragment: DocumentFragment
   layout: IncrementalPageCanvasDocumentLayout
+  pageRecords: Map<number, IncrementalPageCanvasPageRecord>
   rootElement: HTMLElement
   session: RenderSession
   typstRenderer: TypstRenderer
@@ -169,23 +175,32 @@ async function renderPageRecords({
 }): Promise<void> {
   const rootWidth = Math.max(1, rootElement.clientWidth || layout.documentSize.width || 1)
   const devicePixelRatio = Math.max(1, window.devicePixelRatio || 1)
+  const nextPageRecords = new Map<number, IncrementalPageCanvasPageRecord>()
+  const orderedPageElements: HTMLDivElement[] = []
 
   for (const page of layout.pages) {
     const pixelPerPt = clampCanvasPixelPerPt((rootWidth * devicePixelRatio) / page.pageSize.width)
     const canvasWidth = Math.max(1, Math.ceil(page.pageSize.width * pixelPerPt))
     const canvasHeight = Math.max(1, Math.ceil(page.pageSize.height * pixelPerPt))
-    const pageElement = document.createElement('div')
-    pageElement.className = 'typstIncrementalCanvasPage'
-    pageElement.dataset.pageIndex = String(page.pageIndex)
-    pageElement.style.aspectRatio = `${page.pageSize.width} / ${page.pageSize.height}`
-
-    const canvas = document.createElement('canvas')
-    canvas.className = 'typstIncrementalPageCanvas'
-    canvas.width = canvasWidth
-    canvas.height = canvasHeight
+    const key = createIncrementalPageCanvasPageRecordKey({
+      canvasHeight,
+      canvasWidth,
+      pageHeight: page.pageSize.height,
+      pageWidth: page.pageSize.width
+    })
+    const existingRecord = pageRecords.get(page.pageIndex)
+    const record =
+      existingRecord?.key === key
+        ? existingRecord
+        : createIncrementalPageCanvasPageRecord({
+            canvasHeight,
+            canvasWidth,
+            key,
+            page
+          })
     const context = usesInjectedRenderer
-      ? ({ canvas } as unknown as CanvasRenderingContext2D)
-      : canvas.getContext('2d')
+      ? ({ canvas: record.canvas } as unknown as CanvasRenderingContext2D)
+      : record.canvas.getContext('2d')
     if (!context) {
       throw new Error(`Cannot create a 2D canvas context for Typst page ${page.pageIndex}`)
     }
@@ -197,9 +212,58 @@ async function renderPageRecords({
     options.data_selection = 1
     await typstRenderer.render_page_to_canvas(session, context, options)
 
-    pageElement.append(canvas)
-    fragment.append(pageElement)
+    nextPageRecords.set(page.pageIndex, record)
+    orderedPageElements.push(record.pageElement)
   }
+
+  pageRecords.clear()
+  for (const [pageIndex, record] of nextPageRecords) {
+    pageRecords.set(pageIndex, record)
+  }
+  rootElement.replaceChildren(...orderedPageElements)
+}
+
+function createIncrementalPageCanvasPageRecord({
+  canvasHeight,
+  canvasWidth,
+  key,
+  page
+}: {
+  canvasHeight: number
+  canvasWidth: number
+  key: string
+  page: IncrementalPageCanvasPageInfo
+}): IncrementalPageCanvasPageRecord {
+  const pageElement = document.createElement('div')
+  pageElement.className = 'typstIncrementalCanvasPage'
+  pageElement.dataset.pageIndex = String(page.pageIndex)
+  pageElement.style.aspectRatio = `${page.pageSize.width} / ${page.pageSize.height}`
+
+  const canvas = document.createElement('canvas')
+  canvas.className = 'typstIncrementalPageCanvas'
+  canvas.width = canvasWidth
+  canvas.height = canvasHeight
+  pageElement.append(canvas)
+
+  return {
+    key,
+    pageElement,
+    canvas
+  }
+}
+
+function createIncrementalPageCanvasPageRecordKey({
+  canvasHeight,
+  canvasWidth,
+  pageHeight,
+  pageWidth
+}: {
+  canvasHeight: number
+  canvasWidth: number
+  pageHeight: number
+  pageWidth: number
+}): string {
+  return [pageWidth, pageHeight, canvasWidth, canvasHeight].join(':')
 }
 
 async function createBrowserTypstRenderer(
