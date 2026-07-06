@@ -21,6 +21,10 @@ const rendererWasm = readFileSync(
   resolve(repoRootPath, 'local/typst.ts/packages/renderer/pkg/typst_ts_renderer_bg.wasm')
 )
 
+function createPatchableSvg(dataWindow = ''): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" data-window="${dataWindow}"><defs class="glyph"></defs><defs class="clip-path"></defs><style data-reuse="1"></style><g data-key="page"><rect width="1" height="1"/></g></svg>`
+}
+
 describe('incremental SVG DOM renderer', () => {
   const renderers: Array<{ dispose(): void }> = []
   const sidecars: Array<{ dispose(): void }> = []
@@ -139,6 +143,73 @@ describe('incremental SVG DOM renderer', () => {
     })
 
     expect(renderSvgDiffCalls).toEqual([[0, 120, 240, 360]])
+  })
+
+  test('rerenders a new viewport window from the existing typst.ts render session', async () => {
+    const manipulateDataCalls: string[] = []
+    const renderSvgDiffCalls: Array<[number, number, number, number]> = []
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 480,
+      pages_info: {
+        page_count: 1,
+        page: () => ({ width_pt: 240, height_pt: 480 })
+      },
+      free() {}
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => {
+        manipulateDataCalls.push('merge')
+      },
+      render_svg_diff: (
+        _session: typeof fakeSession,
+        loX: number,
+        loY: number,
+        hiX: number,
+        hiY: number
+      ) => {
+        renderSvgDiffCalls.push([loX, loY, hiX, hiY])
+        return createPatchableSvg(`${loX},${loY},${hiX},${hiY}`)
+      }
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame(
+      {
+        sourceRevision: 1,
+        frameKind: 'new',
+        frameBase64: btoa('new,frame'),
+        byteLength: 'new,frame'.length
+      },
+      {
+        loX: 0,
+        loY: 0,
+        hiX: 240,
+        hiY: 180
+      }
+    )
+    const svgElementBeforeViewportRender = rootElement.querySelector('svg')
+
+    await renderer.renderWindow({
+      loX: 0,
+      loY: 160,
+      hiX: 240,
+      hiY: 360
+    })
+
+    expect(manipulateDataCalls).toEqual(['merge'])
+    expect(renderSvgDiffCalls).toEqual([
+      [0, 0, 240, 180],
+      [0, 160, 240, 360]
+    ])
+    expect(rootElement.querySelector('svg')).toBe(svgElementBeforeViewportRender)
   })
 
   test('converts the visible document viewport into a clamped typst render window', () => {

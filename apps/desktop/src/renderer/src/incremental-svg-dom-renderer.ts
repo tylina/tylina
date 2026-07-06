@@ -69,6 +69,9 @@ export interface IncrementalSvgDomRenderer {
     frame: IncrementalSvgFrame,
     renderWindow?: IncrementalSvgRenderWindow
   ): Promise<IncrementalSvgDomRenderResult>
+  renderWindow(
+    renderWindow?: IncrementalSvgRenderWindow
+  ): Promise<IncrementalSvgDomRenderResult>
   dispose(): void
 }
 
@@ -88,13 +91,45 @@ export async function createIncrementalSvgDomRenderer({
   const typstRenderer = renderer ?? (await getSharedTypstRenderer(wasmModule))
   let session: RenderSession | null = typstRenderer.create_session()
   let initialized = false
+  let lastSourceRevision: number | null = null
+  let lastFrameKind: IncrementalSvgFrame['frameKind'] | null = null
   const defaultRenderWindow = renderWindow ?? fullRenderWindow
+
+  function renderCurrentWindow(
+    currentSession: RenderSession,
+    currentRenderWindow: IncrementalSvgRenderWindow,
+    sourceRevision: number,
+    frameKind: IncrementalSvgFrame['frameKind']
+  ): IncrementalSvgDomRenderResult {
+    const patchSvg = typstRenderer.render_svg_diff(
+      currentSession,
+      currentRenderWindow.loX,
+      currentRenderWindow.loY,
+      currentRenderWindow.hiX,
+      currentRenderWindow.hiY
+    )
+    applySvgPatch(rootElement, patchSvg)
+
+    const pages = readIncrementalSvgPages(currentSession)
+    return {
+      sourceRevision,
+      frameKind,
+      pageCount: pages.length,
+      pages,
+      documentSize: {
+        width: currentSession.doc_width,
+        height: currentSession.doc_height
+      }
+    }
+  }
 
   return {
     async applyFrame(frame, frameRenderWindow = defaultRenderWindow) {
       if (!session) {
         session = typstRenderer.create_session()
         initialized = false
+        lastSourceRevision = null
+        lastFrameKind = null
       }
 
       const payload = decodeIncrementalSvgFramePayload(frame)
@@ -102,32 +137,36 @@ export async function createIncrementalSvgDomRenderer({
         typstRenderer.reset(session)
         rootElement.replaceChildren()
         initialized = false
+        lastSourceRevision = null
+        lastFrameKind = null
       } else if (!initialized) {
         throw new Error('Cannot apply diff-v1 SVG frame before a new frame')
       }
 
       typstRenderer.manipulate_data(session, 'merge', payload)
-      const patchSvg = typstRenderer.render_svg_diff(
-        session,
-        frameRenderWindow.loX,
-        frameRenderWindow.loY,
-        frameRenderWindow.hiX,
-        frameRenderWindow.hiY
-      )
-      applySvgPatch(rootElement, patchSvg)
       initialized = true
+      lastSourceRevision = frame.sourceRevision
+      lastFrameKind = frame.frameKind
 
-      const pages = readIncrementalSvgPages(session)
-      return {
-        sourceRevision: frame.sourceRevision,
-        frameKind: frame.frameKind,
-        pageCount: pages.length,
-        pages,
-        documentSize: {
-          width: session.doc_width,
-          height: session.doc_height
-        }
+      return renderCurrentWindow(
+        session,
+        frameRenderWindow,
+        frame.sourceRevision,
+        frame.frameKind
+      )
+    },
+
+    async renderWindow(windowRenderWindow = defaultRenderWindow) {
+      if (!session || !initialized || lastSourceRevision === null || !lastFrameKind) {
+        throw new Error('Cannot render an incremental SVG viewport before a new frame')
       }
+
+      return renderCurrentWindow(
+        session,
+        windowRenderWindow,
+        lastSourceRevision,
+        lastFrameKind
+      )
     },
 
     dispose() {
@@ -137,6 +176,8 @@ export async function createIncrementalSvgDomRenderer({
       }
       rootElement.replaceChildren()
       initialized = false
+      lastSourceRevision = null
+      lastFrameKind = null
     }
   }
 }
