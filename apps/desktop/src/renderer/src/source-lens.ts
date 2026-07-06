@@ -9,6 +9,7 @@ export interface SourceLensDraft {
   originalValue: string
   anchorBoxes: RenderedSelectionBox[]
   sourceRevision: number
+  languageVersion?: number
   initialSelection?: SourceLensTextSelection
   triggerKind?:
     | 'inline-math'

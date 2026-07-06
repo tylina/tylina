@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 
 import {
@@ -6,12 +6,7 @@ import {
   type DocumentArrowDirection,
   type EditorState
 } from './editor-state'
-import {
-  applySourceLensTextInput,
-  createSourceLensEnterKeyIntent,
-  shouldFinishSourceLensOnBoundaryArrow,
-  type SourceLensTextSelection
-} from './source-lens'
+import type { SourceLensTextSelection } from './source-lens'
 import {
   createSourceLensEditorLayout,
   SOURCE_LENS_ACTION_GAP_PX,
@@ -19,6 +14,9 @@ import {
   SOURCE_LENS_DOCUMENT_MARGIN_PX,
   type SourceLensEditorLayout
 } from './source-lens-layout'
+import { SourceLensMonacoEditor } from './source-lens-monaco-editor-ui'
+import type { SourceLensLanguageContext } from './source-lens-language-context'
+import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
 
 export function SourceLensButton({
   anchorBox,
@@ -62,6 +60,8 @@ export function SourceLensEditor({
   initialSelection,
   compileError,
   canCommit,
+  languageContext,
+  languageServiceSession,
   onChange,
   onCommit,
   onCancel,
@@ -73,15 +73,15 @@ export function SourceLensEditor({
   initialSelection?: SourceLensTextSelection
   compileError: string | null
   canCommit: boolean
+  languageContext: SourceLensLanguageContext | null
+  languageServiceSession: SourceEditorLanguageServiceSession | null
   onChange: (value: string) => void
   onCommit: () => void
   onCancel: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const sourceLensRef = useRef<HTMLFormElement>(null)
   const sourceLensActionsRef = useRef<HTMLDivElement>(null)
-  const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const pointerDownInsideRef = useRef(false)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
   const [sourceLensLayout, setSourceLensLayout] =
@@ -201,31 +201,6 @@ export function SourceLensEditor({
   ])
 
   const isSourceLensMeasured = sourceLensLayout !== null
-  useEffect(() => {
-    const textarea = textareaRef.current
-    if (!textarea || !isSourceLensMeasured) {
-      return
-    }
-
-    textarea.focus({ preventScroll: true })
-    if (initialSelection) {
-      textarea.setSelectionRange(initialSelection.start, initialSelection.end)
-      return
-    }
-
-    textarea.select()
-  }, [initialSelection, isSourceLensMeasured])
-
-  useEffect(() => {
-    const selection = pendingSelectionRef.current
-    const textarea = textareaRef.current
-    if (!selection || !textarea) {
-      return
-    }
-
-    pendingSelectionRef.current = null
-    textarea.setSelectionRange(selection.start, selection.end)
-  }, [value])
 
   return (
     <form
@@ -264,73 +239,18 @@ export function SourceLensEditor({
         }
       }}
     >
-      <textarea
-        className="sourceLensTextarea"
-        data-testid="source-lens-textarea"
-        ref={textareaRef}
-        rows={sourceLensRowCount}
-        spellCheck={false}
+      <SourceLensMonacoEditor
         value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          event.stopPropagation()
-          const sourceLensEnterIntent = createSourceLensEnterKeyIntent({
-            key: event.key,
-            altKey: event.altKey,
-            ctrlKey: event.ctrlKey,
-            metaKey: event.metaKey,
-            shiftKey: event.shiftKey
-          })
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            onCancel()
-            return
-          }
-
-          if (
-            (event.key === 'ArrowLeft' ||
-              event.key === 'ArrowRight' ||
-              event.key === 'ArrowUp' ||
-              event.key === 'ArrowDown') &&
-            shouldFinishSourceLensOnBoundaryArrow({
-              value: event.currentTarget.value,
-              selection: {
-                start: event.currentTarget.selectionStart,
-                end: event.currentTarget.selectionEnd
-              },
-              key: event.key
-            })
-          ) {
-            event.preventDefault()
-            onRequestFinish(createSourceLensBoundaryFinishDirection(event.key))
-            return
-          }
-
-          if (event.key === 'Enter') {
-            event.preventDefault()
-          }
-
-          if (sourceLensEnterIntent === 'insert-newline') {
-            const nextInput = applySourceLensTextInput({
-              value: event.currentTarget.value,
-              selection: {
-                start: event.currentTarget.selectionStart,
-                end: event.currentTarget.selectionEnd
-              },
-              text: '\n'
-            })
-            pendingSelectionRef.current = nextInput.selection
-            onChange(nextInput.value)
-            return
-          }
-
-          if (sourceLensEnterIntent === 'commit') {
-            if (canCommit) {
-              onCommit()
-            }
-            return
-          }
-        }}
+        rowCount={sourceLensRowCount}
+        initialSelection={initialSelection}
+        shouldFocus={isSourceLensMeasured}
+        languageContext={languageContext}
+        languageServiceSession={languageServiceSession}
+        canCommit={canCommit}
+        onChange={onChange}
+        onCommit={onCommit}
+        onCancel={onCancel}
+        onRequestFinish={onRequestFinish}
       />
       {compileError ? (
         <p className="sourceLensError" data-testid="source-lens-error">
@@ -365,19 +285,4 @@ export function SourceLensEditor({
       </div>
     </form>
   )
-}
-
-function createSourceLensBoundaryFinishDirection(
-  key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
-): DocumentArrowDirection {
-  switch (key) {
-    case 'ArrowLeft':
-      return 'left'
-    case 'ArrowRight':
-      return 'right'
-    case 'ArrowUp':
-      return 'up'
-    case 'ArrowDown':
-      return 'down'
-  }
 }

@@ -11,7 +11,15 @@ const monacoSourceEditorUiPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'monaco-source-editor-ui.tsx'
 )
+const monacoTypstConfigPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'monaco-typst-config.ts'
+)
 const sourceLensUiPath = join(dirname(fileURLToPath(import.meta.url)), 'source-lens-ui.tsx')
+const sourceLensMonacoEditorUiPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'source-lens-monaco-editor-ui.tsx'
+)
 const workspaceSidebarUiPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'workspace-sidebar-ui.tsx'
@@ -127,7 +135,8 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}`
+    const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('applySelectedRenderedSelectionBoxes')
     expect(appSource).toContain('renderedSelectionBoxesForSourceRange')
@@ -473,13 +482,14 @@ describe('Typst preview layout CSS', () => {
   test('uses Monaco as the SourcePane editor surface with source document model identity', () => {
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
     const desktopPackage = readFileSync(desktopPackagePath, 'utf8')
 
     expect(desktopPackage).toContain('"monaco-editor"')
     expect(sourcePaneUiSource).toContain("from './monaco-source-editor-ui'")
     expect(sourcePaneUiSource).toContain('<MonacoSourceEditor')
     expect(monacoSourceEditorUiSource).toContain("from 'monaco-editor/esm/vs/editor/editor.api.js'")
-    expect(monacoSourceEditorUiSource).toContain("editor.worker?worker")
+    expect(monacoTypstConfigSource).toContain("editor.worker?worker")
     expect(monacoSourceEditorUiSource).toContain('Uri.parse(sourceDocument.uri)')
     expect(monacoSourceEditorUiSource).toContain('editor.createModel')
     expect(monacoSourceEditorUiSource).toContain('model.setValue(source)')
@@ -557,7 +567,8 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}`
+    const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('sourceEditorDiagnosticMarkers')
     expect(appSource).toContain('onDiagnosticMarkers: setSourceEditorDiagnosticMarkers')
@@ -574,7 +585,8 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}`
+    const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
+    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('sourceEditorLanguageServiceSession')
     expect(sourceUi).toContain('languageServiceSession={sourceEditorLanguageServiceSession}')
@@ -624,9 +636,9 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('requestCodeActions')
     expect(monacoSourceEditorUiSource).toContain('requestSemanticTokens')
     expect(monacoSourceEditorUiSource).toContain('requestSemanticTokensFullDelta')
-    expect(monacoSourceEditorUiSource).toContain(
-      `const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = ['#', '(', '<', ',', '.', ':', '/', '"', '@']`
-    )
+    expect(monacoTypstConfigSource).toContain('TINYMIST_COMPLETION_TRIGGER_CHARACTERS')
+    expect(monacoTypstConfigSource).toContain("'#'")
+    expect(monacoTypstConfigSource).toContain("'@'")
     expect(monacoSourceEditorUiSource).toContain(
       'triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
     )
@@ -634,9 +646,7 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('triggerKind: 1')
     expect(monacoSourceEditorUiSource).toContain('triggerKind: 2')
     expect(monacoSourceEditorUiSource).toContain('triggerKind: 3')
-    expect(monacoSourceEditorUiSource).toContain(
-      `const TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS = ['(', ',', ':']`
-    )
+    expect(monacoTypstConfigSource).toContain('TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS')
     expect(monacoSourceEditorUiSource).toContain(
       'signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS'
     )
@@ -650,20 +660,21 @@ describe('Typst preview layout CSS', () => {
 
   test('makes Monaco Source editor readable while keeping completions and semantic tokens provider-backed', () => {
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+    const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
 
-    expect(monacoSourceEditorUiSource).toContain('TYLINA_TYPST_MONACO_THEME')
-    expect(monacoSourceEditorUiSource).toContain(
+    expect(monacoTypstConfigSource).toContain('TYLINA_TYPST_MONACO_THEME')
+    expect(monacoTypstConfigSource).toContain(
       "monaco-editor/esm/vs/editor/editor.all.js"
     )
-    expect(monacoSourceEditorUiSource).toContain('monaco.editor.defineTheme')
-    expect(monacoSourceEditorUiSource).toContain('monaco.editor.setTheme(TYLINA_TYPST_MONACO_THEME)')
-    expect(monacoSourceEditorUiSource).toContain('monaco.languages.setTokensProvider')
-    expect(monacoSourceEditorUiSource).toContain('createTinymistTextMateTokensProvider')
-    expect(monacoSourceEditorUiSource).toContain('loadTinymistOnigurumaWasm')
-    expect(monacoSourceEditorUiSource).toContain(
+    expect(monacoTypstConfigSource).toContain('monaco.editor.defineTheme')
+    expect(monacoTypstConfigSource).toContain('monaco.editor.setTheme(TYLINA_TYPST_MONACO_THEME)')
+    expect(monacoTypstConfigSource).toContain('monaco.languages.setTokensProvider')
+    expect(monacoTypstConfigSource).toContain('createTinymistTextMateTokensProvider')
+    expect(monacoTypstConfigSource).toContain('loadTinymistOnigurumaWasm')
+    expect(monacoTypstConfigSource).toContain(
       "tinymist-assets/out/typst.tmLanguage.json?raw"
     )
-    expect(monacoSourceEditorUiSource).toContain(
+    expect(monacoTypstConfigSource).toContain(
       "vscode-oniguruma/release/onig.wasm?url"
     )
     expect(monacoSourceEditorUiSource).toContain('theme: TYLINA_TYPST_MONACO_THEME')
@@ -672,8 +683,8 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain("wordWrap: 'on'")
     expect(monacoSourceEditorUiSource).toContain('suggestOnTriggerCharacters: true')
     expect(monacoSourceEditorUiSource).toContain('quickSuggestions:')
-    expect(monacoSourceEditorUiSource).not.toContain('setMonarchTokensProvider')
-    expect(monacoSourceEditorUiSource).not.toContain('createTypstMonarchTokenizer')
+    expect(monacoTypstConfigSource).not.toContain('setMonarchTokensProvider')
+    expect(monacoTypstConfigSource).not.toContain('createTypstMonarchTokenizer')
     expect(monacoSourceEditorUiSource).not.toContain('wordBasedSuggestions: true')
     expect(monacoSourceEditorUiSource).not.toContain("wordWrap: 'off'")
   })
@@ -690,6 +701,27 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('}, [languageServiceSession, sourceDocument.languageId])')
   })
 
+  test('uses Monaco and Tinymist context for source lens editing', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+    const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
+    const sourceLensMonacoEditorUiSource = readFileSync(
+      sourceLensMonacoEditorUiPath,
+      'utf8'
+    )
+
+    expect(appSource).toContain('createSourceLensLanguageContext')
+    expect(appSource).toContain('sourceLensLanguageContext')
+    expect(sourceLensUiSource).toContain('SourceLensMonacoEditor')
+    expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
+    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensCompletionResponse')
+    expect(sourceLensMonacoEditorUiSource).toContain('requestCompletion')
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
+    )
+    expect(sourceLensMonacoEditorUiSource).toContain('fixedOverflowWidgets: true')
+    expect(sourceLensMonacoEditorUiSource).toContain("lineNumbers: 'off'")
+  })
+
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
@@ -700,14 +732,21 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('closeWorkspaceDocuments()')
     expect(appSource).toContain('session.syncDocument')
     expect(appSource).toContain('workspace: editorState.workspace')
-    expect(appSource).toContain('document: sourcePaneState.document')
+    expect(appSource).toContain(
+      'const document = sourceLensLanguageContext?.document ?? sourcePaneState.document'
+    )
+    expect(appSource).toContain('document')
   })
 
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
     const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
-    const lensSource = `${appSource}\n${sourceLensUiSource}`
+    const sourceLensMonacoEditorUiSource = readFileSync(
+      sourceLensMonacoEditorUiPath,
+      'utf8'
+    )
+    const lensSource = `${appSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
 
     expect(appSource).toContain('sourceLensDraft')
     expect(appSource).toContain('handleOpenSourceLens')
@@ -753,10 +792,10 @@ describe('Typst preview layout CSS', () => {
       appSource.indexOf('event.altKey ||')
     )
     expect(appSource).toContain('initialSelection={sourceLensDraft.initialSelection}')
-    expect(sourceLensUiSource).toContain('applySourceLensTextInput')
-    expect(sourceLensUiSource).toContain('createSourceLensEnterKeyIntent')
-    expect(sourceLensUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
-    expect(sourceLensUiSource).toContain("sourceLensEnterIntent === 'commit'")
+    expect(sourceLensMonacoEditorUiSource).toContain('applySourceLensTextInput')
+    expect(sourceLensMonacoEditorUiSource).toContain('createSourceLensEnterKeyIntent')
+    expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
+    expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'commit'")
     expect(sourceLensUiSource).not.toContain('commitOnEnter')
     expect(sourceLensUiSource).not.toContain(
       "(event.metaKey || event.ctrlKey) && event.key === 'Enter'"
@@ -770,7 +809,7 @@ describe('Typst preview layout CSS', () => {
     expect(lensSource).toContain('documentViewportRect')
     expect(lensSource).toContain('actionRailSize')
     expect(lensSource).toContain('new ResizeObserver(scheduleMeasure)')
-    expect(lensSource).toContain('textarea.focus({ preventScroll: true })')
+    expect(lensSource).toContain('<SourceLensMonacoEditor')
     expect(lensSource).toContain('opacity: sourceLensLayout ? undefined : 0')
     expect(lensSource).toContain("pointerEvents: sourceLensLayout ? undefined : 'none'")
     expect(lensSource).toContain(
@@ -779,11 +818,11 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain("editorState.pendingSourcePatch?.kind === 'source-lens-preview'")
     expect(appSource).toContain('shouldShowCompileNotice')
     expect(appSource).toContain('!(sourceLensDraft && hasSourceLensPreviewDraft)')
-    expect(sourceLensUiSource).toContain("event.key === 'Escape'")
+    expect(lensSource).toContain("key === 'Escape'")
     expect(lensSource).not.toContain('dangerouslySetInnerHTML={{ __html: sourceLensDraft')
     expect(styles).toContain('.sourceLensButton')
     expect(styles).toContain('.sourceLens')
-    expect(styles).toContain('.sourceLensTextarea')
+    expect(styles).toContain('.sourceLensMonacoEditor')
     expect(styles).toContain('.sourceLensError')
     expect(styles).toContain('--source-lens-max-width')
     expect(styles).not.toContain(".sourceLens[data-source-lens-vertical='above']")
@@ -807,14 +846,18 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('border-radius: 999px;')
     expect(styles).not.toContain('padding: 6px 58px 6px 6px;')
     expect(styles).not.toContain(".sourceLens[data-source-lens-horizontal='left'] .sourceLensActions")
-    expect(styles).toContain('.sourceLensTextarea {\n  display: block;')
-    expect(styles).toContain('resize: none;')
+    expect(styles).toContain('.sourceLensMonacoEditor {\n  display: block;')
+    expect(styles).not.toContain('.sourceLensTextarea')
     expect(styles).toContain('width: min(')
   })
 
   test('finishes source lens edits on blur or boundary arrow without stale commits', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
+    const sourceLensMonacoEditorUiSource = readFileSync(
+      sourceLensMonacoEditorUiPath,
+      'utf8'
+    )
 
     expect(appSource).toContain('sourceLensPendingFinish')
     expect(appSource).toContain('requestSourceLensFinish')
@@ -830,12 +873,14 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('sourceLensError')
     expect(appSource).toContain('handleCancelSourceLens()')
     expect(sourceLensUiSource).toContain('onRequestFinish')
-    expect(sourceLensUiSource).toContain('createSourceLensBoundaryFinishDirection')
-    expect(sourceLensUiSource).toContain('onRequestFinish(createSourceLensBoundaryFinishDirection(event.key))')
+    expect(sourceLensMonacoEditorUiSource).toContain('createSourceLensBoundaryFinishDirection')
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'onRequestFinishRef.current(createSourceLensBoundaryFinishDirection(key))'
+    )
     expect(sourceLensUiSource).toContain('event.relatedTarget')
-    expect(sourceLensUiSource).toContain('shouldFinishSourceLensOnBoundaryArrow')
-    expect(sourceLensUiSource).toContain("event.key === 'ArrowUp'")
-    expect(sourceLensUiSource).toContain("event.key === 'ArrowDown'")
+    expect(sourceLensMonacoEditorUiSource).toContain('shouldFinishSourceLensOnBoundaryArrow')
+    expect(sourceLensMonacoEditorUiSource).toContain("key === 'ArrowUp'")
+    expect(sourceLensMonacoEditorUiSource).toContain("key === 'ArrowDown'")
   })
 
   test('opens trigger source lenses without immediately drafting invalid source', () => {
@@ -846,7 +891,7 @@ describe('Typst preview layout CSS', () => {
 
     expect(openDraftStart).toBeGreaterThan(0)
     expect(openDraftEnd).toBeGreaterThan(openDraftStart)
-    expect(openDraftSource).toContain('setSourceLensDraft(triggerDraft)')
+    expect(openDraftSource).toContain('createLanguageVersionedSourceLensDraft(triggerDraft)')
     expect(openDraftSource).not.toContain('applySourceLensPreviewDraft')
   })
 

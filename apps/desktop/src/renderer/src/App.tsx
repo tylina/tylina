@@ -123,6 +123,11 @@ import {
   type SourceEditorLanguageServiceSession
 } from './source-editor-language-service-session'
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
+import { createSourceEditorDocument } from './source-editor-model'
+import {
+  createSourceLensLanguageContext,
+  type SourceLensLanguageContext
+} from './source-lens-language-context'
 import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
@@ -323,6 +328,41 @@ function isPointerNearAppTitlebar(
   return clientY <= 82 && clientX >= Math.max(0, viewportWidth - 168)
 }
 
+function createSourceLensLanguageContextForDraft({
+  state,
+  draft
+}: {
+  state: EditorState
+  draft: SourceLensDraft | null
+}): SourceLensLanguageContext | null {
+  if (!draft || !state.workspace.files[draft.range.filePath]) {
+    return null
+  }
+
+  const document = createSourceEditorDocument({
+    workspace: state.workspace,
+    filePath: draft.range.filePath
+  })
+
+  return createSourceLensLanguageContext({
+    document,
+    replaceRange: {
+      start: draft.range.start.offset,
+      end: draft.range.end.offset
+    },
+    value: draft.value,
+    selection: draft.initialSelection ?? { start: 0, end: 0 },
+    version: state.workspace.sourceRevision + 2 + (draft.languageVersion ?? 0)
+  })
+}
+
+function createLanguageVersionedSourceLensDraft(draft: SourceLensDraft): SourceLensDraft {
+  return {
+    ...draft,
+    languageVersion: 1
+  }
+}
+
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
@@ -406,6 +446,10 @@ export function App(): JSX.Element {
     selectedSourceRange: editorState.selectedSourceRange
   })
   const sourcePaneState = createSourcePaneState(editorState)
+  const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
+    state: editorState,
+    draft: sourceLensDraft
+  })
   const workspaceSidebarModel = createWorkspaceSidebarModel({
     workspaces: [editorState.workspace],
     browsingWorkspace: browsingWorkspaceRecord,
@@ -515,7 +559,10 @@ export function App(): JSX.Element {
       return
     }
 
-    if (editorState.mode === 'document' || isBrowsingWorkspaceWithoutMain) {
+    if (
+      !sourceLensLanguageContext &&
+      (editorState.mode === 'document' || isBrowsingWorkspaceWithoutMain)
+    ) {
       const syncedDocument = syncedSourceEditorDocumentRef.current
       if (syncedDocument) {
         syncedSourceEditorDocumentRef.current = null
@@ -528,14 +575,14 @@ export function App(): JSX.Element {
       return
     }
 
-    const document = sourcePaneState.document
+    const document = sourceLensLanguageContext?.document ?? sourcePaneState.document
     let cancelled = false
 
     const syncSourceEditorDocument = async (): Promise<void> => {
       try {
         await session.syncDocument({
           workspace: editorState.workspace,
-          document: sourcePaneState.document
+          document
         })
         if (!cancelled) {
           const syncedDocument = { uri: document.uri, version: document.version }
@@ -561,6 +608,9 @@ export function App(): JSX.Element {
     editorState.workspace,
     isBrowsingWorkspaceWithoutMain,
     sourceEditorLanguageService,
+    sourceLensLanguageContext?.document.uri,
+    sourceLensLanguageContext?.document.version,
+    sourceLensLanguageContext?.document.text,
     sourcePaneState.document.uri,
     sourcePaneState.document.version,
     sourcePaneState.document.text
@@ -1077,6 +1127,8 @@ export function App(): JSX.Element {
                 sourceLensError={sourceLensError}
                 canCommitSourceLensDraft={canCommitSourceLensDraft}
                 canOpenSourceLens={canOpenSourceLens}
+                sourceLensLanguageContext={sourceLensLanguageContext}
+                sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
                 previewKind={editorState.preview.kind}
                 compileStatus={editorState.compileStatus}
                 compileError={editorState.compileError}
@@ -1136,6 +1188,8 @@ export function App(): JSX.Element {
             sourceLensError={sourceLensError}
             canCommitSourceLensDraft={canCommitSourceLensDraft}
             canOpenSourceLens={canOpenSourceLens}
+            sourceLensLanguageContext={sourceLensLanguageContext}
+            sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
             previewKind={editorState.preview.kind}
             compileStatus={editorState.compileStatus}
             compileError={editorState.compileError}
@@ -1300,7 +1354,7 @@ export function App(): JSX.Element {
   }
 
   function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
-    setSourceLensDraft(triggerDraft)
+    setSourceLensDraft(createLanguageVersionedSourceLensDraft(triggerDraft))
   }
 
   function openInvisibleSourceLensDraftIfNeeded(): void {
@@ -1313,7 +1367,7 @@ export function App(): JSX.Element {
       return
     }
 
-    setSourceLensDraft(invisibleSourceDraft)
+    setSourceLensDraft(createLanguageVersionedSourceLensDraft(invisibleSourceDraft))
   }
 
   function resolveLabelAttachTrigger(): void {
@@ -1492,13 +1546,13 @@ export function App(): JSX.Element {
       if (!sourceLensDraft) {
         const invisibleSourceDraft = createInvisibleSourceTargetSourceLensDraft(editorState)
         if (invisibleSourceDraft) {
-          setSourceLensDraft(invisibleSourceDraft)
+          setSourceLensDraft(createLanguageVersionedSourceLensDraft(invisibleSourceDraft))
           return
         }
 
         const providerCoarseDraft = createProviderCoarseTargetSourceLensDraft(editorState)
         if (providerCoarseDraft) {
-          setSourceLensDraft(providerCoarseDraft)
+          setSourceLensDraft(createLanguageVersionedSourceLensDraft(providerCoarseDraft))
           return
         }
       }
@@ -1736,7 +1790,7 @@ export function App(): JSX.Element {
   function handleOpenSourceLens(): void {
     const providerCoarseDraft = createProviderCoarseTargetSourceLensDraft(editorState)
     if (providerCoarseDraft) {
-      setSourceLensDraft(providerCoarseDraft)
+      setSourceLensDraft(createLanguageVersionedSourceLensDraft(providerCoarseDraft))
       return
     }
 
@@ -1753,7 +1807,8 @@ export function App(): JSX.Element {
       value: selectedWorkspaceSourceText,
       originalValue: selectedWorkspaceSourceText,
       anchorBoxes: editorState.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
-      sourceRevision: editorState.workspace.sourceRevision
+      sourceRevision: editorState.workspace.sourceRevision,
+      languageVersion: 1
     })
   }
 
@@ -1763,7 +1818,13 @@ export function App(): JSX.Element {
     }
 
     setSourceLensDraft((currentDraft) =>
-      currentDraft ? { ...currentDraft, value } : currentDraft
+      currentDraft
+        ? {
+            ...currentDraft,
+            value,
+            languageVersion: (currentDraft.languageVersion ?? 1) + 1
+          }
+        : currentDraft
     )
     setEditorState((currentState) =>
       applySourceLensPreviewDraft(currentState, {
@@ -2541,6 +2602,8 @@ function PreviewPane({
   sourceLensError,
   canCommitSourceLensDraft,
   canOpenSourceLens,
+  sourceLensLanguageContext,
+  sourceEditorLanguageServiceSession,
   previewKind,
   compileStatus,
   compileError,
@@ -2576,6 +2639,8 @@ function PreviewPane({
   sourceLensError: string | null
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
+  sourceLensLanguageContext: SourceLensLanguageContext | null
+  sourceEditorLanguageServiceSession: SourceEditorLanguageServiceSession | null
   previewKind: EditorState['preview']['kind']
   compileStatus: EditorState['compileStatus']
   compileError: string | null
@@ -3146,6 +3211,8 @@ function PreviewPane({
                     initialSelection={sourceLensDraft.initialSelection}
                     compileError={sourceLensError}
                     canCommit={canCommitSourceLensDraft}
+                    languageContext={sourceLensLanguageContext}
+                    languageServiceSession={sourceEditorLanguageServiceSession}
                     onChange={onChangeSourceLensDraft}
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}
