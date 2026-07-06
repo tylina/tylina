@@ -9,6 +9,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '1',
         currentValue: '1',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '中',
         hasSourceSelection: true
@@ -25,6 +26,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '中',
         currentValue: '中',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '中',
         hasSourceSelection: true
@@ -40,6 +42,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '',
         currentValue: ' ',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '中',
         hasSourceSelection: false
@@ -56,6 +59,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '',
         currentValue: '中 ',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '中',
         hasSourceSelection: true
@@ -63,6 +67,22 @@ describe('document input bridge', () => {
     ).toEqual({
       action: 'insert-text',
       text: ' '
+    })
+  })
+
+  test('does not turn the IME confirmation space into document text before compositionend', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: ' ',
+        currentValue: ' ',
+        compositionActive: true,
+        compositionJustEnded: false,
+        compositionCommitText: null,
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'ignore-active-composition-input'
     })
   })
 })

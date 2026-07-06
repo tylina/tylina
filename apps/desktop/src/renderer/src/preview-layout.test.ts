@@ -1001,6 +1001,8 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('applyDocumentCompositionPreview(currentState, text)')
     expect(appSource).toContain('applyDocumentCompositionCancel(currentState)')
     expect(appSource).toContain('nativeEvent.isComposing')
+    expect(appSource).toContain('isCompositionSessionInput')
+    expect(appSource).toContain('isInputBridgeComposing || isComposingInput')
     expect(appSource).toContain('scheduleInputBridgeCompositionRelease')
     expect(appSource).toContain('releaseInputBridgeCompositionPlacement')
     expect(styles).not.toContain(".documentInputBridge[data-composing='true']")

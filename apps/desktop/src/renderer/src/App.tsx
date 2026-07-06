@@ -360,6 +360,7 @@ export function App(): JSX.Element {
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
+  const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
   const sourceEditorLanguageServiceSessionRef =
@@ -1858,6 +1859,7 @@ export function App(): JSX.Element {
   }
 
   function handleDocumentCompositionStart(): void {
+    documentCompositionActiveRef.current = true
     documentCompositionCommitTextRef.current = null
     documentCompositionJustEndedRef.current = false
   }
@@ -1866,6 +1868,7 @@ export function App(): JSX.Element {
     event: ReactCompositionEvent<HTMLElement>
   ): void {
     const text = extractDocumentCompositionEndText(event)
+    documentCompositionActiveRef.current = false
     documentCompositionJustEndedRef.current = true
     if (!text) {
       documentCompositionCommitTextRef.current = null
@@ -1891,10 +1894,16 @@ export function App(): JSX.Element {
       inputType: typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : '',
       eventData: typeof nativeEvent.data === 'string' ? nativeEvent.data : '',
       currentValue: event.currentTarget.value,
+      compositionActive: documentCompositionActiveRef.current,
       compositionJustEnded: documentCompositionJustEndedRef.current,
       compositionCommitText: documentCompositionCommitTextRef.current,
       hasSourceSelection: Boolean(sourceSelection)
     })
+
+    if (resolution.action === 'ignore-active-composition-input') {
+      return
+    }
+
     event.currentTarget.value = ''
     documentCompositionJustEndedRef.current = false
     documentCompositionCommitTextRef.current = null
@@ -2885,11 +2894,13 @@ function PreviewPane({
                     onInput={(event) => {
                       event.stopPropagation()
                       const isComposingInput = (event.nativeEvent as InputEvent).isComposing
+                      const isCompositionSessionInput =
+                        isInputBridgeComposing || isComposingInput
                       onInput?.(event)
-                      if (!isComposingInput) {
+                      if (!isCompositionSessionInput) {
                         releaseInputBridgeCompositionPlacement()
                       }
-                      if (!onInput && !isComposingInput) {
+                      if (!onInput && !isCompositionSessionInput) {
                         event.currentTarget.value = ''
                       }
                     }}

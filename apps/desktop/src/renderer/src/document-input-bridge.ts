@@ -14,6 +14,9 @@ export type DocumentInputBridgeNonComposingInputAction =
       action: 'dedupe-composition-commit'
     }
   | {
+      action: 'ignore-active-composition-input'
+    }
+  | {
       action: 'ignore'
     }
 
@@ -21,17 +24,24 @@ export function resolveDocumentInputBridgeNonComposingInput({
   inputType,
   eventData,
   currentValue,
+  compositionActive = false,
   compositionJustEnded,
   compositionCommitText
 }: {
   inputType: string
   eventData: string
   currentValue: string
+  compositionActive?: boolean
   compositionJustEnded: boolean
   compositionCommitText: string | null
   hasSourceSelection: boolean
 }): DocumentInputBridgeNonComposingInputAction {
   const isExplicitCompositionInput = inputType.toLowerCase().includes('composition')
+
+  if (compositionActive && !compositionJustEnded && !isExplicitCompositionInput) {
+    return { action: 'ignore-active-composition-input' }
+  }
+
   const text = extractDocumentInputBridgeText({
     eventData,
     currentValue: stripStaleCompositionCommitPrefix({

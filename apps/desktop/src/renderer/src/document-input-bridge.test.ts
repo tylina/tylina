@@ -9,6 +9,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '',
         currentValue: '你',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '你',
         hasSourceSelection: true
@@ -22,6 +23,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '',
         currentValue: '你1',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '你',
         hasSourceSelection: true
@@ -35,6 +37,7 @@ describe('document input bridge', () => {
         inputType: 'insertText',
         eventData: '',
         currentValue: '你 ',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: '你',
         hasSourceSelection: true
@@ -48,10 +51,25 @@ describe('document input bridge', () => {
         inputType: 'insertCompositionText',
         eventData: '你',
         currentValue: '你',
+        compositionActive: false,
         compositionJustEnded: true,
         compositionCommitText: null,
         hasSourceSelection: true
       })
     ).toEqual({ action: 'commit-composition', text: '你' })
+  })
+
+  test('ignores a plain space input while the IME composition session is still active', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: ' ',
+        currentValue: ' ',
+        compositionActive: true,
+        compositionJustEnded: false,
+        compositionCommitText: null,
+        hasSourceSelection: true
+      })
+    ).toEqual({ action: 'ignore-active-composition-input' })
   })
 })
