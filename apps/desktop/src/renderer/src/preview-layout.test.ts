@@ -715,8 +715,18 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
     expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensCompletionResponse')
     expect(sourceLensMonacoEditorUiSource).toContain('requestCompletion')
+    expect(sourceLensMonacoEditorUiSource).toContain('registerHoverProvider')
+    expect(sourceLensMonacoEditorUiSource).toContain('requestHover')
+    expect(sourceLensMonacoEditorUiSource).toContain('registerSignatureHelpProvider')
+    expect(sourceLensMonacoEditorUiSource).toContain('requestSignatureHelp')
+    expect(sourceLensMonacoEditorUiSource).toContain('createMonacoDiagnosticMarkerData')
+    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensDiagnosticMarkers')
+    expect(appSource).toContain('sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}')
     expect(sourceLensMonacoEditorUiSource).toContain(
       'TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
+    )
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS'
     )
     expect(sourceLensMonacoEditorUiSource).toContain('fixedOverflowWidgets: true')
     expect(sourceLensMonacoEditorUiSource).toContain("lineNumbers: 'off'")

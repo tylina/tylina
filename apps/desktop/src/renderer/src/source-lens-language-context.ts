@@ -6,6 +6,7 @@ import {
   type SourceEditorSelection,
   type LspRange
 } from './source-editor-model'
+import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 
 export interface SourceLensLanguageContext {
   document: SourceEditorDocument
@@ -130,6 +131,35 @@ function localizeSourceLensCompletionItem({
   }
 
   return localized
+}
+
+export function localizeSourceLensDiagnosticMarkers({
+  context,
+  lensUri,
+  markers
+}: {
+  context: SourceLensLanguageContext
+  lensUri: string
+  markers: SourceEditorDiagnosticMarker[]
+}): SourceEditorDiagnosticMarker[] {
+  return markers.flatMap((marker) => {
+    if (marker.uri !== context.document.uri) {
+      return []
+    }
+
+    const sourceSelection = context.toLocalSelection(marker.sourceSelection)
+    if (!sourceSelection) {
+      return []
+    }
+
+    return [
+      {
+        ...marker,
+        uri: lensUri,
+        sourceSelection
+      }
+    ]
+  })
 }
 
 function localizeSourceLensCompletionTextEdit({

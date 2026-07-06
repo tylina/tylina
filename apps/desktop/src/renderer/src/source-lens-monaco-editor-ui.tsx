@@ -3,16 +3,27 @@ import type { CSSProperties, JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createMonacoCompletionList } from './monaco-source-editor-language-features'
+import {
+  createMonacoDiagnosticHoverContents,
+  createMonacoDiagnosticMarkerData
+} from './monaco-source-editor-diagnostics'
+import {
+  createMonacoCompletionList,
+  createMonacoHover,
+  createMonacoSignatureHelp
+} from './monaco-source-editor-language-features'
 import {
   configureMonaco,
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
+  TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS,
   TYLINA_TYPST_MONACO_THEME
 } from './monaco-typst-config'
 import type { DocumentArrowDirection } from './editor-state'
+import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
 import {
   localizeSourceLensCompletionResponse,
+  localizeSourceLensDiagnosticMarkers,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
 import {
@@ -29,6 +40,7 @@ export interface SourceLensMonacoEditorProps {
   shouldFocus: boolean
   languageContext: SourceLensLanguageContext | null
   languageServiceSession: SourceEditorLanguageServiceSession | null
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
   canCommit: boolean
   onChange: (value: string) => void
   onCommit: () => void
@@ -45,6 +57,7 @@ export function SourceLensMonacoEditor({
   shouldFocus,
   languageContext,
   languageServiceSession,
+  diagnosticMarkers,
   canCommit,
   onChange,
   onCommit,
@@ -57,6 +70,7 @@ export function SourceLensMonacoEditor({
   const applyingExternalChangeRef = useRef(false)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const languageContextRef = useRef<SourceLensLanguageContext | null>(languageContext)
+  const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef =
     useRef<SourceEditorLanguageServiceSession | null>(languageServiceSession)
   const canCommitRef = useRef(canCommit)
@@ -67,6 +81,7 @@ export function SourceLensMonacoEditor({
   const modelUriRef = useRef<string | null>(null)
 
   languageContextRef.current = languageContext
+  diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
   canCommitRef.current = canCommit
   onChangeRef.current = onChange
@@ -204,6 +219,7 @@ export function SourceLensMonacoEditor({
       for (const disposable of disposables) {
         disposable.dispose()
       }
+      monaco.editor.setModelMarkers(model, SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER, [])
       editor.dispose()
       model.dispose()
       editorRef.current = null
@@ -259,68 +275,142 @@ export function SourceLensMonacoEditor({
   }, [initialSelection?.end, initialSelection?.start, shouldFocus])
 
   useEffect(() => {
+    const model = modelRef.current
+    if (!model) {
+      return
+    }
+
+    applySourceLensDiagnosticMarkers({
+      model,
+      context: languageContext,
+      diagnosticMarkers
+    })
+  }, [diagnosticMarkers, languageContext])
+
+  useEffect(() => {
     configureMonaco()
 
-    const disposable = monaco.languages.registerCompletionItemProvider('typst', {
-      triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
-      async provideCompletionItems(model, position, completionContext) {
-        if (model !== modelRef.current) {
-          return { suggestions: [] }
-        }
-
-        const context = languageContextRef.current
-        const session = languageServiceSessionRef.current
-        if (
-          !context ||
-          !session ||
-          !session.client.getState().openDocuments[context.document.uri]
-        ) {
-          return { suggestions: [] }
-        }
-
-        const localOffset = model.getOffsetAt(position)
-        const sourceOffset = context.toSourceSelection({
-          start: localOffset,
-          end: localOffset
-        }).start
-
-        try {
-          const response = await session.client.requestCompletion({
-            document: context.document,
-            offset: sourceOffset,
-            context: createSourceEditorCompletionContextFromMonaco(completionContext)
+    const disposables = [
+      monaco.languages.registerCompletionItemProvider('typst', {
+        triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
+        async provideCompletionItems(model, position, completionContext) {
+          const request = createSourceLensLanguageFeatureRequest({
+            model,
+            modelRef,
+            position,
+            languageContextRef,
+            languageServiceSessionRef
           })
-          return createMonacoCompletionList({
-            response: localizeSourceLensCompletionResponse({ context, response }),
-            range: createMonacoCompletionRange(model, position),
-            completionItemKinds: {
-              class: monaco.languages.CompletionItemKind.Class,
-              file: monaco.languages.CompletionItemKind.File,
-              function: monaco.languages.CompletionItemKind.Function,
-              keyword: monaco.languages.CompletionItemKind.Keyword,
-              method: monaco.languages.CompletionItemKind.Method,
-              module: monaco.languages.CompletionItemKind.Module,
-              property: monaco.languages.CompletionItemKind.Property,
-              reference: monaco.languages.CompletionItemKind.Reference,
-              snippet: monaco.languages.CompletionItemKind.Snippet,
-              text: monaco.languages.CompletionItemKind.Text,
-              value: monaco.languages.CompletionItemKind.Value,
-              variable: monaco.languages.CompletionItemKind.Variable
-            },
-            completionItemInsertTextRules: {
-              insertAsSnippet:
-                monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
-            }
-          })
-        } catch (error) {
-          console.error('Source lens completion failed', error)
-          return { suggestions: [] }
+          if (!request) {
+            return { suggestions: [] }
+          }
+
+          try {
+            const response = await request.session.client.requestCompletion({
+              document: request.context.document,
+              offset: request.sourceOffset,
+              context: createSourceEditorCompletionContextFromMonaco(completionContext)
+            })
+            return createMonacoCompletionList({
+              response: localizeSourceLensCompletionResponse({
+                context: request.context,
+                response
+              }),
+              range: createMonacoCompletionRange(model, position),
+              completionItemKinds: {
+                class: monaco.languages.CompletionItemKind.Class,
+                file: monaco.languages.CompletionItemKind.File,
+                function: monaco.languages.CompletionItemKind.Function,
+                keyword: monaco.languages.CompletionItemKind.Keyword,
+                method: monaco.languages.CompletionItemKind.Method,
+                module: monaco.languages.CompletionItemKind.Module,
+                property: monaco.languages.CompletionItemKind.Property,
+                reference: monaco.languages.CompletionItemKind.Reference,
+                snippet: monaco.languages.CompletionItemKind.Snippet,
+                text: monaco.languages.CompletionItemKind.Text,
+                value: monaco.languages.CompletionItemKind.Value,
+                variable: monaco.languages.CompletionItemKind.Variable
+              },
+              completionItemInsertTextRules: {
+                insertAsSnippet:
+                  monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+              }
+            })
+          } catch (error) {
+            console.error('Source lens completion failed', error)
+            return { suggestions: [] }
+          }
         }
-      }
-    })
+      }),
+      monaco.languages.registerHoverProvider('typst', {
+        async provideHover(model, position) {
+          const request = createSourceLensLanguageFeatureRequest({
+            model,
+            modelRef,
+            position,
+            languageContextRef,
+            languageServiceSessionRef
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.session.client.requestHover({
+              document: request.context.document,
+              offset: request.sourceOffset
+            })
+            return createSourceLensHover({
+              response,
+              model,
+              context: request.context,
+              diagnosticMarkers: diagnosticMarkersRef.current,
+              localOffset: model.getOffsetAt(position)
+            })
+          } catch (error) {
+            console.error('Source lens hover failed', error)
+            return createSourceLensHover({
+              response: null,
+              model,
+              context: request.context,
+              diagnosticMarkers: diagnosticMarkersRef.current,
+              localOffset: model.getOffsetAt(position)
+            })
+          }
+        }
+      }),
+      monaco.languages.registerSignatureHelpProvider('typst', {
+        signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS,
+        async provideSignatureHelp(model, position) {
+          const request = createSourceLensLanguageFeatureRequest({
+            model,
+            modelRef,
+            position,
+            languageContextRef,
+            languageServiceSessionRef
+          })
+          if (!request) {
+            return null
+          }
+
+          try {
+            const response = await request.session.client.requestSignatureHelp({
+              document: request.context.document,
+              offset: request.sourceOffset
+            })
+            return createMonacoSignatureHelp({ response })
+          } catch (error) {
+            console.error('Source lens signature help failed', error)
+            return null
+          }
+        }
+      })
+    ]
 
     return () => {
-      disposable.dispose()
+      for (const disposable of disposables) {
+        disposable.dispose()
+      }
     }
   }, [])
 
@@ -333,6 +423,84 @@ export function SourceLensMonacoEditor({
       style={{ '--source-lens-rows': String(rowCount) } as CSSProperties}
     />
   )
+}
+
+const SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-lens-lsp'
+
+function applySourceLensDiagnosticMarkers({
+  model,
+  context,
+  diagnosticMarkers
+}: {
+  model: monaco.editor.ITextModel
+  context: SourceLensLanguageContext | null
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
+}): void {
+  if (!context) {
+    monaco.editor.setModelMarkers(model, SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER, [])
+    return
+  }
+
+  const markers = localizeSourceLensDiagnosticMarkers({
+    context,
+    lensUri: model.uri.toString(),
+    markers: diagnosticMarkers
+  })
+
+  monaco.editor.setModelMarkers(
+    model,
+    SOURCE_LENS_DIAGNOSTIC_MARKER_OWNER,
+    createMonacoDiagnosticMarkerData({
+      model,
+      markers,
+      severity: {
+        error: monaco.MarkerSeverity.Error,
+        warning: monaco.MarkerSeverity.Warning,
+        information: monaco.MarkerSeverity.Info,
+        hint: monaco.MarkerSeverity.Hint
+      },
+      uri: model.uri.toString()
+    }).map((marker) => ({
+      ...marker,
+      code: marker.code === undefined ? undefined : String(marker.code)
+    }))
+  )
+}
+
+function createSourceLensHover({
+  response,
+  model,
+  context,
+  diagnosticMarkers,
+  localOffset
+}: {
+  response: unknown
+  model: monaco.editor.ITextModel
+  context: SourceLensLanguageContext
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
+  localOffset: number
+}): monaco.languages.Hover | null {
+  const lensUri = model.uri.toString()
+  const localizedDiagnosticMarkers = localizeSourceLensDiagnosticMarkers({
+    context,
+    lensUri,
+    markers: diagnosticMarkers
+  })
+  const diagnosticContents = createMonacoDiagnosticHoverContents({
+    markers: localizedDiagnosticMarkers,
+    offset: localOffset,
+    uri: lensUri
+  })
+  const lspHover = createMonacoHover({ response, range: undefined })
+  const contents = [...diagnosticContents, ...(lspHover?.contents ?? [])]
+  if (contents.length === 0) {
+    return null
+  }
+
+  return {
+    contents,
+    ...(lspHover?.range ? { range: lspHover.range } : {})
+  }
 }
 
 function createSourceEditorCompletionContextFromMonaco(
@@ -352,6 +520,52 @@ function createSourceEditorCompletionContextFromMonaco(
       return { triggerKind: 3 }
     default:
       return { triggerKind: 1 }
+  }
+}
+
+function createSourceLensLanguageFeatureRequest({
+  model,
+  modelRef,
+  position,
+  languageContextRef,
+  languageServiceSessionRef
+}: {
+  model: monaco.editor.ITextModel
+  modelRef: { current: monaco.editor.ITextModel | null }
+  position: monaco.Position
+  languageContextRef: { current: SourceLensLanguageContext | null }
+  languageServiceSessionRef: {
+    current: SourceEditorLanguageServiceSession | null
+  }
+}): {
+  context: SourceLensLanguageContext
+  session: SourceEditorLanguageServiceSession
+  sourceOffset: number
+} | null {
+  if (model !== modelRef.current) {
+    return null
+  }
+
+  const context = languageContextRef.current
+  const session = languageServiceSessionRef.current
+  if (
+    !context ||
+    !session ||
+    !session.client.getState().openDocuments[context.document.uri]
+  ) {
+    return null
+  }
+
+  const localOffset = model.getOffsetAt(position)
+  const sourceOffset = context.toSourceSelection({
+    start: localOffset,
+    end: localOffset
+  }).start
+
+  return {
+    context,
+    session,
+    sourceOffset
   }
 }
 

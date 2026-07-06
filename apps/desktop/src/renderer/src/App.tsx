@@ -1129,6 +1129,7 @@ export function App(): JSX.Element {
                 canOpenSourceLens={canOpenSourceLens}
                 sourceLensLanguageContext={sourceLensLanguageContext}
                 sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
+                sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
                 previewKind={editorState.preview.kind}
                 compileStatus={editorState.compileStatus}
                 compileError={editorState.compileError}
@@ -1190,6 +1191,7 @@ export function App(): JSX.Element {
             canOpenSourceLens={canOpenSourceLens}
             sourceLensLanguageContext={sourceLensLanguageContext}
             sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
+            sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
             previewKind={editorState.preview.kind}
             compileStatus={editorState.compileStatus}
             compileError={editorState.compileError}
@@ -2604,6 +2606,7 @@ function PreviewPane({
   canOpenSourceLens,
   sourceLensLanguageContext,
   sourceEditorLanguageServiceSession,
+  sourceEditorDiagnosticMarkers,
   previewKind,
   compileStatus,
   compileError,
@@ -2641,6 +2644,7 @@ function PreviewPane({
   canOpenSourceLens: boolean
   sourceLensLanguageContext: SourceLensLanguageContext | null
   sourceEditorLanguageServiceSession: SourceEditorLanguageServiceSession | null
+  sourceEditorDiagnosticMarkers: SourceEditorDiagnosticMarker[]
   previewKind: EditorState['preview']['kind']
   compileStatus: EditorState['compileStatus']
   compileError: string | null
@@ -3213,6 +3217,7 @@ function PreviewPane({
                     canCommit={canCommitSourceLensDraft}
                     languageContext={sourceLensLanguageContext}
                     languageServiceSession={sourceEditorLanguageServiceSession}
+                    diagnosticMarkers={sourceEditorDiagnosticMarkers}
                     onChange={onChangeSourceLensDraft}
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}

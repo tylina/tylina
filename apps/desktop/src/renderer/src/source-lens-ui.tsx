@@ -16,6 +16,7 @@ import {
 } from './source-lens-layout'
 import { SourceLensMonacoEditor } from './source-lens-monaco-editor-ui'
 import type { SourceLensLanguageContext } from './source-lens-language-context'
+import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
 import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
 
 export function SourceLensButton({
@@ -62,6 +63,7 @@ export function SourceLensEditor({
   canCommit,
   languageContext,
   languageServiceSession,
+  diagnosticMarkers,
   onChange,
   onCommit,
   onCancel,
@@ -75,6 +77,7 @@ export function SourceLensEditor({
   canCommit: boolean
   languageContext: SourceLensLanguageContext | null
   languageServiceSession: SourceEditorLanguageServiceSession | null
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
   onChange: (value: string) => void
   onCommit: () => void
   onCancel: () => void
@@ -246,6 +249,7 @@ export function SourceLensEditor({
         shouldFocus={isSourceLensMeasured}
         languageContext={languageContext}
         languageServiceSession={languageServiceSession}
+        diagnosticMarkers={diagnosticMarkers}
         canCommit={canCommit}
         onChange={onChange}
         onCommit={onCommit}

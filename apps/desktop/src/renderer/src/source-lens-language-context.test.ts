@@ -5,7 +5,8 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createSourceEditorDocument } from './source-editor-model'
 import {
   createSourceLensLanguageContext,
-  localizeSourceLensCompletionResponse
+  localizeSourceLensCompletionResponse,
+  localizeSourceLensDiagnosticMarkers
 } from './source-lens-language-context'
 
 describe('source lens language context', () => {
@@ -211,6 +212,72 @@ describe('source lens language context', () => {
     expect(localized).toEqual([
       {
         label: 'alpha'
+      }
+    ])
+  })
+
+  test('localizes diagnostics from the full draft document into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n$ al $\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const replaceStart = document.text.indexOf('$ al $')
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + '$ al $'.length },
+      value: '$ al $',
+      selection: { start: '$ al'.length, end: '$ al'.length },
+      version: 3
+    })
+
+    expect(
+      localizeSourceLensDiagnosticMarkers({
+        context,
+        lensUri: 'inmemory://tylina/source-lens/1.typ',
+        markers: [
+          {
+            uri: context.document.uri,
+            sourceSelection: {
+              start: replaceStart + 2,
+              end: replaceStart + 4
+            },
+            severity: 'error',
+            message: 'Unknown variable',
+            source: 'tinymist',
+            code: 'E001'
+          },
+          {
+            uri: context.document.uri,
+            sourceSelection: {
+              start: 0,
+              end: 4
+            },
+            severity: 'warning',
+            message: 'Outside lens'
+          },
+          {
+            uri: 'untitled:///other.typ',
+            sourceSelection: {
+              start: replaceStart + 2,
+              end: replaceStart + 4
+            },
+            severity: 'hint',
+            message: 'Wrong file'
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        uri: 'inmemory://tylina/source-lens/1.typ',
+        sourceSelection: { start: 2, end: 4 },
+        severity: 'error',
+        message: 'Unknown variable',
+        source: 'tinymist',
+        code: 'E001'
       }
     ])
   })
