@@ -1041,6 +1041,42 @@ describe('source editor language service client', () => {
     ])
   })
 
+  test('routes completion item resolve requests to transport without changing the LSP item', async () => {
+    const requests: Array<{ method: string; params: unknown }> = []
+    const transport: SourceEditorLanguageServiceTransport = {
+      notify() {},
+      async request(method, params) {
+        requests.push({ method, params })
+        return {
+          ...(params as Record<string, unknown>),
+          detail: 'resolved detail'
+        }
+      }
+    }
+    const client = createSourceEditorLanguageServiceClient({ transport })
+    const item = {
+      label: 'alpha',
+      data: {
+        requestId: 'completion-1'
+      }
+    }
+
+    await expect(client.requestCompletionItemResolve({ item })).resolves.toEqual({
+      label: 'alpha',
+      data: {
+        requestId: 'completion-1'
+      },
+      detail: 'resolved detail'
+    })
+
+    expect(requests).toEqual([
+      {
+        method: 'completionItem/resolve',
+        params: item
+      }
+    ])
+  })
+
   test('fails completion, hover, signature help, document highlights, document links, folding ranges, document colors, color presentations, inlay hints, definition, references, document symbols, selection ranges, rename, formatting, code action, and semantic tokens requests when no request transport exists', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
@@ -1059,6 +1095,9 @@ describe('source editor language service client', () => {
     await expect(client.requestCompletion({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )
+    await expect(
+      client.requestCompletionItemResolve({ item: { label: 'rect' } })
+    ).rejects.toThrow('does not support request/response')
     await expect(client.requestHover({ document, offset: 1 })).rejects.toThrow(
       'does not support request/response'
     )

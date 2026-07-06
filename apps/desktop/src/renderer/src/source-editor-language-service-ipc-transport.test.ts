@@ -75,7 +75,10 @@ describe('source editor language service IPC transport', () => {
           completion: {
             completionItem: {
               insertReplaceSupport: true,
-              commitCharactersSupport: true
+              commitCharactersSupport: true,
+              resolveSupport: {
+                properties: ['detail', 'documentation', 'additionalTextEdits']
+              }
             }
           }
         }
@@ -325,7 +328,10 @@ describe('source editor language service IPC transport', () => {
             completion: {
               completionItem: {
                 insertReplaceSupport: true,
-                commitCharactersSupport: true
+                commitCharactersSupport: true,
+                resolveSupport: {
+                  properties: ['detail', 'documentation', 'additionalTextEdits']
+                }
               }
             },
             definition: {

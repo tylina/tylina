@@ -30,7 +30,10 @@ export interface SourceEditorLanguageServiceInitializeParams {
       completion: {
         completionItem: {
           insertReplaceSupport: true,
-          commitCharactersSupport: true
+          commitCharactersSupport: true,
+          resolveSupport: {
+            properties: ['detail', 'documentation', 'additionalTextEdits']
+          }
         }
       }
       definition: {
@@ -166,7 +169,10 @@ export function createSourceEditorLanguageServiceInitializeParams(
         completion: {
           completionItem: {
             insertReplaceSupport: true,
-            commitCharactersSupport: true
+            commitCharactersSupport: true,
+            resolveSupport: {
+              properties: ['detail', 'documentation', 'additionalTextEdits']
+            }
           }
         },
         definition: {

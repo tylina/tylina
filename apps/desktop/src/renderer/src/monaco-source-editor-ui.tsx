@@ -26,7 +26,10 @@ import {
   createMonacoSelectionRanges,
   createMonacoSignatureHelp,
   createMonacoTextEdits,
-  createMonacoWorkspaceEdit
+  createMonacoWorkspaceEdit,
+  getMonacoCompletionLspItem,
+  resolveMonacoCompletionSuggestion,
+  type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
@@ -283,6 +286,50 @@ export function MonacoSourceEditor({
           } catch (error) {
             console.error('Source editor completion failed', error)
             return { suggestions: [] }
+          }
+        },
+        async resolveCompletionItem(item) {
+          const lspItem = getMonacoCompletionLspItem(item)
+          const languageServiceSession = languageServiceSessionRef.current
+          const sourceDocument = sourceDocumentRef.current
+          if (
+            !lspItem ||
+            !languageServiceSession ||
+            !languageServiceSession.client.getState().openDocuments[sourceDocument.uri]
+          ) {
+            return item
+          }
+
+          try {
+            const response =
+              await languageServiceSession.client.requestCompletionItemResolve({
+                item: lspItem
+              })
+            return resolveMonacoCompletionSuggestion({
+              suggestion: item as MonacoCompletionSuggestion,
+              response,
+              completionItemKinds: {
+                class: monaco.languages.CompletionItemKind.Class,
+                file: monaco.languages.CompletionItemKind.File,
+                function: monaco.languages.CompletionItemKind.Function,
+                keyword: monaco.languages.CompletionItemKind.Keyword,
+                method: monaco.languages.CompletionItemKind.Method,
+                module: monaco.languages.CompletionItemKind.Module,
+                property: monaco.languages.CompletionItemKind.Property,
+                reference: monaco.languages.CompletionItemKind.Reference,
+                snippet: monaco.languages.CompletionItemKind.Snippet,
+                text: monaco.languages.CompletionItemKind.Text,
+                value: monaco.languages.CompletionItemKind.Value,
+                variable: monaco.languages.CompletionItemKind.Variable
+              },
+              completionItemInsertTextRules: {
+                insertAsSnippet:
+                  monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+              }
+            }) as monaco.languages.CompletionItem
+          } catch (error) {
+            console.error('Source editor completion resolve failed', error)
+            return item
           }
         }
       }),

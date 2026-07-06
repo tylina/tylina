@@ -39,6 +39,10 @@ export interface MonacoCompletionItemInsertTextRules {
   insertAsSnippet: number
 }
 
+const SOURCE_EDITOR_LSP_COMPLETION_ITEM: unique symbol = Symbol(
+  'sourceEditorLspCompletionItem'
+)
+
 export interface MonacoCompletionList {
   suggestions: MonacoCompletionSuggestion[]
   incomplete?: boolean
@@ -57,6 +61,7 @@ export interface MonacoCompletionSuggestion {
   commitCharacters?: string[]
   additionalTextEdits?: MonacoTextEdit[]
   command?: MonacoCodeActionCommand
+  [SOURCE_EDITOR_LSP_COMPLETION_ITEM]?: unknown
 }
 
 export interface MonacoHover {
@@ -303,33 +308,94 @@ export function createMonacoCompletionList({
       filterText: item.filterText
     })
 
-    return [
-      {
-        label: createMonacoCompletionLabel({
-          label: item.label,
-          labelDetails: item.labelDetails
-        }),
-        kind: createMonacoCompletionItemKind(item.kind, completionItemKinds),
-        insertText,
-        range: textEdit?.range ?? range,
-        ...(typeof item.detail === 'string' ? { detail: item.detail } : {}),
-        ...(typeof item.sortText === 'string' ? { sortText: item.sortText } : {}),
-        ...(filterText !== undefined ? { filterText } : {}),
-        ...(item.insertTextFormat === 2 && completionItemInsertTextRules
-          ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
-          : {}),
-        ...(commitCharacters.length > 0 ? { commitCharacters } : {}),
-        ...(additionalTextEdits.length > 0 ? { additionalTextEdits } : {}),
-        ...(command ? { command } : {}),
-        ...createOptionalDocumentation(item.documentation)
-      }
-    ]
+    const suggestion: MonacoCompletionSuggestion = {
+      label: createMonacoCompletionLabel({
+        label: item.label,
+        labelDetails: item.labelDetails
+      }),
+      kind: createMonacoCompletionItemKind(item.kind, completionItemKinds),
+      insertText,
+      range: textEdit?.range ?? range,
+      ...(typeof item.detail === 'string' ? { detail: item.detail } : {}),
+      ...(typeof item.sortText === 'string' ? { sortText: item.sortText } : {}),
+      ...(filterText !== undefined ? { filterText } : {}),
+      ...(item.insertTextFormat === 2 && completionItemInsertTextRules
+        ? { insertTextRules: completionItemInsertTextRules.insertAsSnippet }
+        : {}),
+      ...(commitCharacters.length > 0 ? { commitCharacters } : {}),
+      ...(additionalTextEdits.length > 0 ? { additionalTextEdits } : {}),
+      ...(command ? { command } : {}),
+      ...createOptionalDocumentation(item.documentation)
+    }
+    Object.defineProperty(suggestion, SOURCE_EDITOR_LSP_COMPLETION_ITEM, {
+      value: item
+    })
+
+    return [suggestion]
   })
 
   return {
     suggestions,
     ...(lspList.isIncomplete ? { incomplete: true } : {})
   }
+}
+
+export function getMonacoCompletionLspItem(item: unknown): unknown | null {
+  if (!isRecord(item) || !(SOURCE_EDITOR_LSP_COMPLETION_ITEM in item)) {
+    return null
+  }
+
+  return item[SOURCE_EDITOR_LSP_COMPLETION_ITEM]
+}
+
+export function resolveMonacoCompletionSuggestion({
+  suggestion,
+  response,
+  completionItemKinds,
+  completionItemInsertTextRules
+}: {
+  suggestion: MonacoCompletionSuggestion
+  response: unknown
+  completionItemKinds: MonacoCompletionItemKinds
+  completionItemInsertTextRules?: MonacoCompletionItemInsertTextRules
+}): MonacoCompletionSuggestion {
+  const resolved = createMonacoCompletionList({
+    response: [response],
+    range: createMonacoCompletionFallbackRange(suggestion.range),
+    completionItemKinds,
+    completionItemInsertTextRules
+  }).suggestions[0]
+  if (!resolved) {
+    return suggestion
+  }
+
+  if (resolved.detail !== undefined) {
+    suggestion.detail = resolved.detail
+  }
+  if (resolved.documentation !== undefined) {
+    suggestion.documentation = resolved.documentation
+  }
+  if (resolved.commitCharacters !== undefined) {
+    suggestion.commitCharacters = resolved.commitCharacters
+  }
+  if (resolved.additionalTextEdits !== undefined) {
+    suggestion.additionalTextEdits = resolved.additionalTextEdits
+  }
+  if (resolved.command !== undefined) {
+    suggestion.command = resolved.command
+  }
+
+  return suggestion
+}
+
+function createMonacoCompletionFallbackRange(
+  range: MonacoCompletionSuggestionRange
+): MonacoCompletionRange {
+  if ('insert' in range) {
+    return range.insert
+  }
+
+  return range
 }
 
 function createMonacoCompletionCommitCharacters(commitCharacters: unknown): string[] {

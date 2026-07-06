@@ -14,6 +14,8 @@ import {
   createMonacoInlayHints,
   createMonacoPrepareRename,
   createMonacoReferenceLocations,
+  getMonacoCompletionLspItem,
+  resolveMonacoCompletionSuggestion,
   createMonacoSelectionRanges,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
@@ -870,6 +872,106 @@ describe('Monaco source editor language features', () => {
           commitCharacters: ['.', ')']
         }
       ]
+    })
+  })
+
+  test('keeps original LSP completion items for later resolve without exposing metadata', () => {
+    const lspItem = {
+      label: 'alpha',
+      data: {
+        requestId: 'completion-1'
+      }
+    }
+    const list = createMonacoCompletionList({
+      response: {
+        items: [lspItem]
+      },
+      range: {
+        startLineNumber: 3,
+        startColumn: 4,
+        endLineNumber: 3,
+        endColumn: 7
+      },
+      completionItemKinds: COMPLETION_ITEM_KINDS
+    })
+
+    expect(getMonacoCompletionLspItem(list.suggestions[0])).toBe(lspItem)
+    expect(Object.keys(list.suggestions[0])).not.toContain('__sourceEditorLspCompletionItem')
+  })
+
+  test('merges resolved LSP completion fields into the existing Monaco suggestion', () => {
+    const list = createMonacoCompletionList({
+      response: {
+        items: [
+          {
+            label: 'alpha',
+            insertText: 'alpha'
+          }
+        ]
+      },
+      range: {
+        startLineNumber: 3,
+        startColumn: 4,
+        endLineNumber: 3,
+        endColumn: 7
+      },
+      completionItemKinds: COMPLETION_ITEM_KINDS
+    })
+    const suggestion = list.suggestions[0]
+
+    expect(
+      resolveMonacoCompletionSuggestion({
+        suggestion,
+        response: {
+          label: 'alpha',
+          detail: 'math symbol',
+          documentation: {
+            kind: 'markdown',
+            value: '**alpha**'
+          },
+          additionalTextEdits: [
+            {
+              range: {
+                start: { line: 0, character: 0 },
+                end: { line: 0, character: 0 }
+              },
+              newText: '#let alpha = 1\n'
+            }
+          ]
+        },
+        completionItemKinds: COMPLETION_ITEM_KINDS
+      })
+    ).toEqual({
+      label: 'alpha',
+      kind: 1,
+      insertText: 'alpha',
+      range: {
+        startLineNumber: 3,
+        startColumn: 4,
+        endLineNumber: 3,
+        endColumn: 7
+      },
+      detail: 'math symbol',
+      documentation: {
+        value: '**alpha**'
+      },
+      additionalTextEdits: [
+        {
+          range: {
+            startLineNumber: 1,
+            startColumn: 1,
+            endLineNumber: 1,
+            endColumn: 1
+          },
+          text: '#let alpha = 1\n'
+        }
+      ]
+    })
+    expect(suggestion.range).toEqual({
+      startLineNumber: 3,
+      startColumn: 4,
+      endLineNumber: 3,
+      endColumn: 7
     })
   })
 

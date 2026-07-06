@@ -10,7 +10,10 @@ import {
 import {
   createMonacoCompletionList,
   createMonacoHover,
-  createMonacoSignatureHelp
+  createMonacoSignatureHelp,
+  getMonacoCompletionLspItem,
+  resolveMonacoCompletionSuggestion,
+  type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
@@ -345,6 +348,57 @@ export function SourceLensMonacoEditor({
           } catch (error) {
             console.error('Source lens completion failed', error)
             return { suggestions: [] }
+          }
+        },
+        async resolveCompletionItem(item) {
+          const lspItem = getMonacoCompletionLspItem(item)
+          const context = languageContextRef.current
+          const session = languageServiceSessionRef.current
+          if (
+            !lspItem ||
+            !context ||
+            !session ||
+            !session.client.getState().openDocuments[context.document.uri]
+          ) {
+            return item
+          }
+
+          try {
+            const response = await session.client.requestCompletionItemResolve({
+              item: lspItem
+            })
+            const localizedResponse = localizeSourceLensCompletionResponse({
+              context,
+              response: [response]
+            })
+            const localizedItem = Array.isArray(localizedResponse)
+              ? localizedResponse[0]
+              : response
+            return resolveMonacoCompletionSuggestion({
+              suggestion: item as MonacoCompletionSuggestion,
+              response: localizedItem ?? response,
+              completionItemKinds: {
+                class: monaco.languages.CompletionItemKind.Class,
+                file: monaco.languages.CompletionItemKind.File,
+                function: monaco.languages.CompletionItemKind.Function,
+                keyword: monaco.languages.CompletionItemKind.Keyword,
+                method: monaco.languages.CompletionItemKind.Method,
+                module: monaco.languages.CompletionItemKind.Module,
+                property: monaco.languages.CompletionItemKind.Property,
+                reference: monaco.languages.CompletionItemKind.Reference,
+                snippet: monaco.languages.CompletionItemKind.Snippet,
+                text: monaco.languages.CompletionItemKind.Text,
+                value: monaco.languages.CompletionItemKind.Value,
+                variable: monaco.languages.CompletionItemKind.Variable
+              },
+              completionItemInsertTextRules: {
+                insertAsSnippet:
+                  monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+              }
+            }) as monaco.languages.CompletionItem
+          } catch (error) {
+            console.error('Source lens completion resolve failed', error)
+            return item
           }
         }
       }),

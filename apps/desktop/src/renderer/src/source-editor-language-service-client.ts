@@ -52,6 +52,7 @@ import type { SourceEditorDocument, SourceEditorSelection } from './source-edito
 
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'
+  | 'completionItem/resolve'
   | 'tinymist/fsChange'
   | 'workspace/executeCommand'
   | 'textDocument/codeAction'
@@ -128,6 +129,11 @@ export interface SourceEditorLanguageServiceClient {
     document: SourceEditorDocument
     offset: number
     context?: SourceEditorCompletionContext
+  }): Promise<TResponse>
+  requestCompletionItemResolve<TResponse = unknown>({
+    item
+  }: {
+    item: unknown
   }): Promise<TResponse>
   requestHover<TResponse = unknown>({
     document,
@@ -346,6 +352,14 @@ export function createSourceEditorLanguageServiceClient({
         document,
         offset,
         context
+      })
+    },
+
+    requestCompletionItemResolve({ item }) {
+      return requestSourceEditorLanguageServiceCompletionItemResolve({
+        transport,
+        method: 'completionItem/resolve',
+        item
       })
     },
 
@@ -634,6 +648,25 @@ async function requestSourceEditorLanguageServiceCompletion<TResponse>({
     method,
     createSourceEditorTextDocumentCompletionParams({ document, offset, context })
   )
+  return response as TResponse
+}
+
+async function requestSourceEditorLanguageServiceCompletionItemResolve<TResponse>({
+  transport,
+  method,
+  item
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'completionItem/resolve'
+  item: unknown
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+
+  const response = await transport.request(method, item)
   return response as TResponse
 }
 
