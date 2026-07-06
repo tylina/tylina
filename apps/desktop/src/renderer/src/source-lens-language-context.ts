@@ -559,7 +559,7 @@ function localizeSourceLensSelectionRangeChain({
   return localized
 }
 
-function localizeSourceLensWorkspaceEdit({
+export function localizeSourceLensWorkspaceEdit({
   context,
   lensUri,
   edit

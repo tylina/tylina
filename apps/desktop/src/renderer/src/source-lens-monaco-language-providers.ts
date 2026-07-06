@@ -12,10 +12,12 @@ import {
   createMonacoDocumentSymbols,
   createMonacoHover,
   createMonacoInlayHints,
+  createMonacoPrepareRename,
   createMonacoReferenceLocations,
   createMonacoSelectionRanges,
   createMonacoSignatureHelp,
   createMonacoTextEdits,
+  createMonacoWorkspaceEdit,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion,
   type MonacoCompletionSuggestion
@@ -49,7 +51,9 @@ import {
 import {
   localizeSourceLensDefinitionResponse,
   localizeSourceLensDocumentSymbolsResponse,
-  localizeSourceLensReferenceLocationsResponse
+  localizeSourceLensPrepareRenameResponse,
+  localizeSourceLensReferenceLocationsResponse,
+  localizeSourceLensRenameWorkspaceEdit
 } from './source-lens-language-navigation'
 
 export function registerSourceLensMonacoLanguageProviders({
@@ -535,6 +539,75 @@ export function registerSourceLensMonacoLanguageProviders({
         } catch (error) {
           console.error('Source lens document symbols failed', error)
           return []
+        }
+      }
+    }),
+    monaco.languages.registerRenameProvider('typst', {
+      async resolveRenameLocation(model, position) {
+        const request = createSourceLensLanguageFeatureRequest({
+          model,
+          modelRef,
+          position,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return null
+        }
+
+        try {
+          const response = await request.session.client.requestPrepareRename({
+            document: request.context.document,
+            offset: request.sourceOffset
+          })
+          const renameLocation = createMonacoPrepareRename({
+            response: localizeSourceLensPrepareRenameResponse({
+              context: request.context,
+              response
+            })
+          })
+          if (!renameLocation) {
+            return null
+          }
+
+          return {
+            range: renameLocation.range,
+            text: renameLocation.placeholder ?? model.getValueInRange(renameLocation.range)
+          }
+        } catch (error) {
+          console.error('Source lens prepare rename failed', error)
+          return null
+        }
+      },
+      async provideRenameEdits(model, position, newName) {
+        const request = createSourceLensLanguageFeatureRequest({
+          model,
+          modelRef,
+          position,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return null
+        }
+
+        try {
+          const response = await request.session.client.requestRename({
+            document: request.context.document,
+            offset: request.sourceOffset,
+            newName
+          })
+          return createMonacoWorkspaceEdit({
+            edit: localizeSourceLensRenameWorkspaceEdit({
+              context: request.context,
+              lensUri: model.uri.toString(),
+              edit: response
+            }),
+            createResource: (uri) => monaco.Uri.parse(uri)
+          })
+        } catch (error) {
+          console.error('Source lens rename failed', error)
+          return null
         }
       }
     }),

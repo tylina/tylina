@@ -1,8 +1,8 @@
-import type { LspRange } from './source-editor-model'
 import {
   isLspRange,
   isRecord,
   localizeSourceLensLspRange,
+  localizeSourceLensWorkspaceEdit,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
 
@@ -70,6 +70,43 @@ export function localizeSourceLensDocumentSymbolsResponse({
       symbol
     })
   )
+}
+
+export function localizeSourceLensPrepareRenameResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown | null {
+  if (isRecord(response) && isLspRange(response.range)) {
+    const range = localizeSourceLensLspRange({
+      context,
+      range: response.range
+    })
+    return range ? { ...response, range } : null
+  }
+
+  if (isLspRange(response)) {
+    return localizeSourceLensLspRange({
+      context,
+      range: response
+    })
+  }
+
+  return null
+}
+
+export function localizeSourceLensRenameWorkspaceEdit({
+  context,
+  lensUri,
+  edit
+}: {
+  context: SourceLensLanguageContext
+  lensUri: string
+  edit: unknown
+}): Record<string, unknown> | null {
+  return localizeSourceLensWorkspaceEdit({ context, lensUri, edit })
 }
 
 function localizeSourceLensDefinitionTarget({
@@ -207,7 +244,7 @@ function localizeSourceLensOptionalTargetRange({
     return
   }
 
-  const localizedRange = localizeSourceLensLspRange({ context, range: range as LspRange })
+  const localizedRange = localizeSourceLensLspRange({ context, range })
   if (localizedRange) {
     target[key] = localizedRange
   } else {
