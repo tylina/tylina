@@ -1,9 +1,12 @@
 import {
   createSourceEditorDraftDocument,
   lspRangeToSourceSelection,
+  lspPositionToSourceOffset,
+  sourceOffsetToLspPosition,
   sourceSelectionToLspRange,
   type SourceEditorDocument,
   type SourceEditorSelection,
+  type LspPosition,
   type LspRange
 } from './source-editor-model'
 import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
@@ -239,6 +242,104 @@ export function localizeSourceLensSemanticTokensResponse({
   }
 }
 
+export function localizeSourceLensInlayHintsResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((hint) => {
+    const localized = localizeSourceLensInlayHint({ context, hint })
+    return localized ? [localized] : []
+  })
+}
+
+function localizeSourceLensInlayHint({
+  context,
+  hint
+}: {
+  context: SourceLensLanguageContext
+  hint: unknown
+}): Record<string, unknown> | null {
+  if (!isRecord(hint) || !isLspPosition(hint.position)) {
+    return null
+  }
+
+  const position = localizeSourceLensLspPosition({
+    context,
+    position: hint.position
+  })
+  if (!position) {
+    return null
+  }
+
+  const localized: Record<string, unknown> = { ...hint, position }
+
+  if (Array.isArray(hint.label)) {
+    localized.label = hint.label.map((labelPart) =>
+      localizeSourceLensInlayHintLabelPart({ context, labelPart })
+    )
+  }
+
+  const textEdits = Array.isArray(hint.textEdits)
+    ? hint.textEdits.flatMap((edit) => {
+        const localizedEdit = localizeSourceLensCompletionTextEdit({
+          context,
+          textEdit: edit
+        })
+        return localizedEdit ? [localizedEdit] : []
+      })
+    : []
+  if (textEdits.length > 0) {
+    localized.textEdits = textEdits
+  } else {
+    delete localized.textEdits
+  }
+
+  return localized
+}
+
+function localizeSourceLensInlayHintLabelPart({
+  context,
+  labelPart
+}: {
+  context: SourceLensLanguageContext
+  labelPart: unknown
+}): unknown {
+  if (!isRecord(labelPart)) {
+    return labelPart
+  }
+
+  const localized = { ...labelPart }
+  if (!isRecord(labelPart.location)) {
+    return localized
+  }
+
+  const uri = labelPart.location.uri
+  const range = labelPart.location.range
+  if (uri !== context.document.uri || !isLspRange(range)) {
+    delete localized.location
+    return localized
+  }
+
+  const localizedRange = localizeSourceLensLspRange({ context, range })
+  if (!localizedRange) {
+    delete localized.location
+    return localized
+  }
+
+  localized.location = {
+    ...labelPart.location,
+    range: localizedRange
+  }
+  return localized
+}
+
 function encodeSemanticTokens(
   tokens: Array<{
     line: number
@@ -302,6 +403,31 @@ function localizeSourceLensLspRange({
   return localSelection
     ? sourceSelectionToLspRange(context.localText, localSelection)
     : null
+}
+
+function localizeSourceLensLspPosition({
+  context,
+  position
+}: {
+  context: SourceLensLanguageContext
+  position: LspPosition
+}): LspPosition | null {
+  const sourceOffset = lspPositionToSourceOffset(context.document.text, position)
+  const localSelection = context.toLocalSelection({
+    start: sourceOffset,
+    end: sourceOffset
+  })
+  return localSelection
+    ? sourceOffsetToLspPosition(context.localText, localSelection.start)
+    : null
+}
+
+function isLspPosition(value: unknown): value is LspPosition {
+  return (
+    isRecord(value) &&
+    typeof value.line === 'number' &&
+    typeof value.character === 'number'
+  )
 }
 
 function isLspRange(value: unknown): value is LspRange {

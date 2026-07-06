@@ -727,6 +727,9 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('requestHover')
     expect(sourceLensMonacoEditorUiSource).toContain('registerSignatureHelpProvider')
     expect(sourceLensMonacoEditorUiSource).toContain('requestSignatureHelp')
+    expect(sourceLensMonacoEditorUiSource).toContain('registerInlayHintsProvider')
+    expect(sourceLensMonacoEditorUiSource).toContain('requestInlayHints')
+    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensInlayHintsResponse')
     expect(sourceLensMonacoEditorUiSource).toContain('createMonacoDiagnosticMarkerData')
     expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensDiagnosticMarkers')
     expect(sourceLensMonacoEditorUiSource).toContain(

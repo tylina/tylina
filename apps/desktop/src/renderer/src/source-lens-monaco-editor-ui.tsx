@@ -10,6 +10,7 @@ import {
 import {
   createMonacoCompletionList,
   createMonacoHover,
+  createMonacoInlayHints,
   createMonacoSignatureHelp,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion,
@@ -32,6 +33,7 @@ import type { SourceEditorLanguageServiceSession } from './source-editor-languag
 import {
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
+  localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
@@ -465,6 +467,41 @@ export function SourceLensMonacoEditor({
           }
         }
       }),
+      monaco.languages.registerInlayHintsProvider('typst', {
+        async provideInlayHints(model, range) {
+          const request = createSourceLensLanguageFeatureRangeRequest({
+            model,
+            modelRef,
+            range,
+            languageContextRef,
+            languageServiceSessionRef
+          })
+          if (!request) {
+            return emptySourceLensMonacoInlayHintList()
+          }
+
+          try {
+            const response = await request.session.client.requestInlayHints({
+              document: request.context.document,
+              range: request.sourceRange
+            })
+            return createMonacoInlayHints({
+              response: localizeSourceLensInlayHintsResponse({
+                context: request.context,
+                response
+              }),
+              inlayHintKinds: {
+                type: monaco.languages.InlayHintKind.Type,
+                parameter: monaco.languages.InlayHintKind.Parameter
+              },
+              createResource: (uri) => monaco.Uri.parse(uri)
+            })
+          } catch (error) {
+            console.error('Source lens inlay hints failed', error)
+            return emptySourceLensMonacoInlayHintList()
+          }
+        }
+      }),
       monaco.languages.registerDocumentSemanticTokensProvider('typst', {
         getLegend() {
           return {
@@ -663,6 +700,65 @@ function createSourceLensLanguageFeatureRequest({
     context,
     session,
     sourceOffset
+  }
+}
+
+function createSourceLensLanguageFeatureRangeRequest({
+  model,
+  modelRef,
+  range,
+  languageContextRef,
+  languageServiceSessionRef
+}: {
+  model: monaco.editor.ITextModel
+  modelRef: { current: monaco.editor.ITextModel | null }
+  range: monaco.IRange
+  languageContextRef: { current: SourceLensLanguageContext | null }
+  languageServiceSessionRef: {
+    current: SourceEditorLanguageServiceSession | null
+  }
+}): {
+  context: SourceLensLanguageContext
+  session: SourceEditorLanguageServiceSession
+  sourceRange: { start: number; end: number }
+} | null {
+  if (model !== modelRef.current) {
+    return null
+  }
+
+  const context = languageContextRef.current
+  const session = languageServiceSessionRef.current
+  if (
+    !context ||
+    !session ||
+    !session.client.getState().openDocuments[context.document.uri]
+  ) {
+    return null
+  }
+
+  const start = model.getOffsetAt({
+    lineNumber: range.startLineNumber,
+    column: range.startColumn
+  })
+  const end = model.getOffsetAt({
+    lineNumber: range.endLineNumber,
+    column: range.endColumn
+  })
+
+  return {
+    context,
+    session,
+    sourceRange: context.toSourceSelection({
+      start: Math.min(start, end),
+      end: Math.max(start, end)
+    })
+  }
+}
+
+function emptySourceLensMonacoInlayHintList(): monaco.languages.InlayHintList {
+  return {
+    hints: [],
+    dispose() {}
   }
 }
 
