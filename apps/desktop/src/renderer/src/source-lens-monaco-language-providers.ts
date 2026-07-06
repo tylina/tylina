@@ -10,6 +10,7 @@ import {
   createMonacoDocumentLinks,
   createMonacoHover,
   createMonacoInlayHints,
+  createMonacoSelectionRanges,
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   getMonacoCompletionLspItem,
@@ -38,6 +39,7 @@ import {
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse,
+  localizeSourceLensSelectionRangesResponse,
   localizeSourceLensTextEditsResponse,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
@@ -431,6 +433,41 @@ export function registerSourceLensMonacoLanguageProviders({
         } catch (error) {
           console.error('Source lens code action failed', error)
           return emptySourceLensMonacoCodeActionList()
+        }
+      }
+    }),
+    monaco.languages.registerSelectionRangeProvider('typst', {
+      async provideSelectionRanges(model, positions) {
+        const request = createSourceLensLanguageFeatureDocumentRequest({
+          model,
+          modelRef,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestSelectionRanges({
+            document: request.context.document,
+            offsets: positions.map((position) => {
+              const localOffset = model.getOffsetAt(position)
+              return request.context.toSourceSelection({
+                start: localOffset,
+                end: localOffset
+              }).start
+            })
+          })
+          return createMonacoSelectionRanges({
+            response: localizeSourceLensSelectionRangesResponse({
+              context: request.context,
+              response
+            })
+          })
+        } catch (error) {
+          console.error('Source lens selection ranges failed', error)
+          return []
         }
       }
     }),

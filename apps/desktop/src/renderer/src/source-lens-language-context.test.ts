@@ -14,6 +14,7 @@ import {
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse,
+  localizeSourceLensSelectionRangesResponse,
   localizeSourceLensTextEditsResponse
 } from './source-lens-language-context'
 
@@ -425,6 +426,66 @@ describe('source lens language context', () => {
               ]
             }
           ]
+        }
+      }
+    ])
+  })
+
+  test('localizes selection range parent chains and truncates outside parents', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let x = 1\n#rect([Text])\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const value = '#rect([Text])'
+    const replaceStart = document.text.indexOf(value)
+    const textStart = value.indexOf('Text')
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + value.length },
+      value,
+      selection: { start: textStart, end: textStart },
+      version: 6
+    })
+
+    expect(
+      localizeSourceLensSelectionRangesResponse({
+        context,
+        response: [
+          {
+            range: {
+              start: { line: 1, character: textStart },
+              end: { line: 1, character: textStart + 'Text'.length }
+            },
+            parent: {
+              range: {
+                start: { line: 1, character: 0 },
+                end: { line: 1, character: value.length }
+              },
+              parent: {
+                range: {
+                  start: { line: 0, character: 0 },
+                  end: { line: 1, character: value.length }
+                }
+              }
+            }
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          start: { line: 0, character: textStart },
+          end: { line: 0, character: textStart + 'Text'.length }
+        },
+        parent: {
+          range: {
+            start: { line: 0, character: 0 },
+            end: { line: 0, character: value.length }
+          }
         }
       }
     ])

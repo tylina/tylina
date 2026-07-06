@@ -430,6 +430,22 @@ export function localizeSourceLensCodeActionsResponse({
   })
 }
 
+export function localizeSourceLensSelectionRangesResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.map((selectionRange) =>
+    localizeSourceLensSelectionRangeChain({ context, selectionRange })
+  )
+}
+
 function localizeSourceLensInlayHint({
   context,
   hint
@@ -507,6 +523,38 @@ function localizeSourceLensInlayHintLabelPart({
   localized.location = {
     ...labelPart.location,
     range: localizedRange
+  }
+  return localized
+}
+
+function localizeSourceLensSelectionRangeChain({
+  context,
+  selectionRange
+}: {
+  context: SourceLensLanguageContext
+  selectionRange: unknown
+}): Record<string, unknown> | null {
+  if (!isRecord(selectionRange) || !isLspRange(selectionRange.range)) {
+    return null
+  }
+
+  const range = localizeSourceLensLspRange({ context, range: selectionRange.range })
+  if (!range) {
+    return null
+  }
+
+  const parent = localizeSourceLensSelectionRangeChain({
+    context,
+    selectionRange: selectionRange.parent
+  })
+  const localized: Record<string, unknown> = {
+    ...selectionRange,
+    range
+  }
+  if (parent) {
+    localized.parent = parent
+  } else {
+    delete localized.parent
   }
   return localized
 }
