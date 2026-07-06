@@ -204,6 +204,9 @@ async function createRendererBenchSession() {
   const rootElement = document.createElement('div')
   const session = typstRenderer.create_session()
   let initialized = false
+  let lastPageCount = null
+  let lastDocumentWidth = null
+  let lastDocumentHeight = null
 
   function renderFrame(frame) {
     const startedAt = performance.now()
@@ -212,15 +215,27 @@ async function createRendererBenchSession() {
       typstRenderer.reset(session)
       rootElement.replaceChildren()
       initialized = false
+      lastPageCount = null
+      lastDocumentWidth = null
+      lastDocumentHeight = null
     } else if (!initialized) {
       throw new Error('Cannot render diff-v1 before a new frame')
     }
 
     typstRenderer.manipulate_data(session, 'merge', payload)
     initialized = true
-    const hiY = Math.min(session.doc_height, 900)
-    const patchSvg = typstRenderer.render_svg_diff(session, 0, 0, session.doc_width, hiY)
+    const renderWindow = hasDocumentLayoutChanged(session)
+      ? { loX: 0, loY: 0, hiX: 1e33, hiY: 1e33 }
+      : { loX: 0, loY: 0, hiX: session.doc_width, hiY: Math.min(session.doc_height, 900) }
+    const patchSvg = typstRenderer.render_svg_diff(
+      session,
+      renderWindow.loX,
+      renderWindow.loY,
+      renderWindow.hiX,
+      renderWindow.hiY
+    )
     applySvgPatch(rootElement, patchRoot, patchSvg)
+    rememberDocumentLayout(session)
 
     return {
       durationMs: performance.now() - startedAt,
@@ -233,6 +248,21 @@ async function createRendererBenchSession() {
   function dispose() {
     session.free()
     rootElement.replaceChildren()
+  }
+
+  function hasDocumentLayoutChanged(currentSession) {
+    return (
+      lastPageCount !== null &&
+      (lastPageCount !== currentSession.pages_info.page_count ||
+        lastDocumentWidth !== currentSession.doc_width ||
+        lastDocumentHeight !== currentSession.doc_height)
+    )
+  }
+
+  function rememberDocumentLayout(currentSession) {
+    lastPageCount = currentSession.pages_info.page_count
+    lastDocumentWidth = currentSession.doc_width
+    lastDocumentHeight = currentSession.doc_height
   }
 
   return { renderFrame, dispose }

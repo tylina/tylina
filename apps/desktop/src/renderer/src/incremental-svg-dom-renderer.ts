@@ -93,6 +93,9 @@ export async function createIncrementalSvgDomRenderer({
   let initialized = false
   let lastSourceRevision: number | null = null
   let lastFrameKind: IncrementalSvgFrame['frameKind'] | null = null
+  let lastPageCount: number | null = null
+  let lastDocumentWidth: number | null = null
+  let lastDocumentHeight: number | null = null
   const defaultRenderWindow = renderWindow ?? fullRenderWindow
 
   function renderCurrentWindow(
@@ -139,21 +142,30 @@ export async function createIncrementalSvgDomRenderer({
         initialized = false
         lastSourceRevision = null
         lastFrameKind = null
+        lastPageCount = null
+        lastDocumentWidth = null
+        lastDocumentHeight = null
       } else if (!initialized) {
         throw new Error('Cannot apply diff-v1 SVG frame before a new frame')
       }
 
       typstRenderer.manipulate_data(session, 'merge', payload)
+      const documentLayoutChanged = hasDocumentLayoutChanged(session)
+      const frameRenderWindowForCurrentDocument = documentLayoutChanged
+        ? fullRenderWindow
+        : frameRenderWindow
       initialized = true
       lastSourceRevision = frame.sourceRevision
       lastFrameKind = frame.frameKind
 
-      return renderCurrentWindow(
+      const result = renderCurrentWindow(
         session,
-        frameRenderWindow,
+        frameRenderWindowForCurrentDocument,
         frame.sourceRevision,
         frame.frameKind
       )
+      rememberDocumentLayout(session)
+      return result
     },
 
     async renderWindow(windowRenderWindow = defaultRenderWindow) {
@@ -178,7 +190,25 @@ export async function createIncrementalSvgDomRenderer({
       initialized = false
       lastSourceRevision = null
       lastFrameKind = null
+      lastPageCount = null
+      lastDocumentWidth = null
+      lastDocumentHeight = null
     }
+  }
+
+  function hasDocumentLayoutChanged(currentSession: RenderSession): boolean {
+    return (
+      lastPageCount !== null &&
+      (lastPageCount !== currentSession.pages_info.page_count ||
+        lastDocumentWidth !== currentSession.doc_width ||
+        lastDocumentHeight !== currentSession.doc_height)
+    )
+  }
+
+  function rememberDocumentLayout(currentSession: RenderSession): void {
+    lastPageCount = currentSession.pages_info.page_count
+    lastDocumentWidth = currentSession.doc_width
+    lastDocumentHeight = currentSession.doc_height
   }
 }
 

@@ -212,6 +212,97 @@ describe('incremental SVG DOM renderer', () => {
     expect(rootElement.querySelector('svg')).toBe(svgElementBeforeViewportRender)
   })
 
+  test('renders a full window once when an incremental frame changes document layout', async () => {
+    const renderSvgDiffCalls: Array<[number, number, number, number]> = []
+    const textDecoder = new TextDecoder()
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 480,
+      pageCount: 1,
+      pages_info: {
+        get page_count() {
+          return fakeSession.pageCount
+        },
+        page: () => ({ width_pt: 240, height_pt: fakeSession.doc_height })
+      },
+      free() {}
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: (_session: typeof fakeSession, _mode: string, payload: Uint8Array) => {
+        const payloadText = textDecoder.decode(payload)
+        if (payloadText === 'two-pages') {
+          fakeSession.doc_height = 960
+          fakeSession.pageCount = 2
+        } else {
+          fakeSession.doc_height = 480
+          fakeSession.pageCount = 1
+        }
+      },
+      render_svg_diff: (
+        _session: typeof fakeSession,
+        loX: number,
+        loY: number,
+        hiX: number,
+        hiY: number
+      ) => {
+        renderSvgDiffCalls.push([loX, loY, hiX, hiY])
+        return createPatchableSvg(`${loX},${loY},${hiX},${hiY}`)
+      }
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+    const viewportWindow = {
+      loX: 0,
+      loY: 0,
+      hiX: 240,
+      hiY: 180
+    }
+
+    await renderer.applyFrame(
+      {
+        sourceRevision: 1,
+        frameKind: 'new',
+        frameBase64: btoa('new,one-page'),
+        byteLength: 'new,one-page'.length
+      },
+      viewportWindow
+    )
+    await renderer.applyFrame(
+      {
+        sourceRevision: 2,
+        frameKind: 'diff-v1',
+        frameBase64: btoa('diff-v1,two-pages'),
+        byteLength: 'diff-v1,two-pages'.length
+      },
+      viewportWindow
+    )
+    await renderer.applyFrame(
+      {
+        sourceRevision: 3,
+        frameKind: 'diff-v1',
+        frameBase64: btoa('diff-v1,one-page'),
+        byteLength: 'diff-v1,one-page'.length
+      },
+      viewportWindow
+    )
+
+    expect(renderSvgDiffCalls[0]).toEqual([0, 0, 240, 180])
+    expect(renderSvgDiffCalls[1]?.[0]).toBe(0)
+    expect(renderSvgDiffCalls[1]?.[1]).toBe(0)
+    expect(renderSvgDiffCalls[1]?.[2]).toBeGreaterThan(1e20)
+    expect(renderSvgDiffCalls[1]?.[3]).toBeGreaterThan(1e20)
+    expect(renderSvgDiffCalls[2]?.[0]).toBe(0)
+    expect(renderSvgDiffCalls[2]?.[1]).toBe(0)
+    expect(renderSvgDiffCalls[2]?.[2]).toBeGreaterThan(1e20)
+    expect(renderSvgDiffCalls[2]?.[3]).toBeGreaterThan(1e20)
+  })
+
   test('converts the visible document viewport into a clamped typst render window', () => {
     const renderWindow = createIncrementalSvgRenderWindowForViewport({
       viewport: {
