@@ -74,6 +74,7 @@ import {
   updateEditorSourceFile
 } from './editor-state'
 import type { EditorState } from './editor-state'
+import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
 
 describe('desktop editor state', () => {
   test('starts as an explicit scaffold preview rather than a real Typst preview', () => {
@@ -3915,6 +3916,37 @@ Second Touying English slide body.
     expect(committed.history.undoStack[0]).not.toMatchObject({
       patch: { after: expect.stringContaining('ni') }
     })
+  })
+
+  test('dedupes stale pinyin echo after confirming IME input in an existing document', () => {
+    const source = '中文光标。\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>中文光标。</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('光标')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+    const preedit = applyDocumentCompositionPreview(selected, 'ni')
+    const finalDraft = applyDocumentCompositionCommit(preedit, '你')
+    const resolution = resolveDocumentInputBridgeNonComposingInput({
+      inputType: 'insertText',
+      eventData: '你',
+      currentValue: 'ni你',
+      compositionJustEnded: true,
+      compositionCommitText: '你',
+      compositionPreeditText: 'ni',
+      hasSourceSelection: true
+    })
+
+    expect(preedit.source).toBe('中文ni光标。\n')
+    expect(finalDraft.source).toBe('中文你光标。\n')
+    expect(resolution).toEqual({ action: 'dedupe-composition-commit' })
   })
 
   test('cancels IME preedit without changing committed source or history', () => {

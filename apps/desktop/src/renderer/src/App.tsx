@@ -361,6 +361,7 @@ export function App(): JSX.Element {
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
+  const documentCompositionPreeditTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
   const sourceEditorLanguageServiceSessionRef =
     useRef<SourceEditorLanguageServiceSession | null>(null)
@@ -1859,6 +1860,7 @@ export function App(): JSX.Element {
 
   function handleDocumentCompositionStart(): void {
     documentCompositionCommitTextRef.current = null
+    documentCompositionPreeditTextRef.current = null
     documentCompositionJustEndedRef.current = false
   }
 
@@ -1883,6 +1885,7 @@ export function App(): JSX.Element {
     const nativeEvent = event.nativeEvent as InputEvent
     if (nativeEvent.isComposing) {
       const text = extractDocumentInputBridgeText(event)
+      documentCompositionPreeditTextRef.current = text
       setEditorState((currentState) => applyDocumentCompositionPreview(currentState, text))
       return
     }
@@ -1893,11 +1896,13 @@ export function App(): JSX.Element {
       currentValue: event.currentTarget.value,
       compositionJustEnded: documentCompositionJustEndedRef.current,
       compositionCommitText: documentCompositionCommitTextRef.current,
+      compositionPreeditText: documentCompositionPreeditTextRef.current,
       hasSourceSelection: Boolean(sourceSelection)
     })
     event.currentTarget.value = ''
     documentCompositionJustEndedRef.current = false
     documentCompositionCommitTextRef.current = null
+    documentCompositionPreeditTextRef.current = null
 
     if (resolution.action === 'cancel-composition') {
       setEditorState((currentState) => applyDocumentCompositionCancel(currentState))

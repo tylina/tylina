@@ -16,6 +16,20 @@ describe('document input bridge', () => {
     ).toEqual({ action: 'dedupe-composition-commit' })
   })
 
+  test('dedupes a stale preedit prefix followed by the IME commit echo', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: '你',
+        currentValue: 'ni你',
+        compositionJustEnded: true,
+        compositionCommitText: '你',
+        compositionPreeditText: 'ni',
+        hasSourceSelection: true
+      })
+    ).toEqual({ action: 'dedupe-composition-commit' })
+  })
+
   test('keeps the first ordinary character typed immediately after an IME commit', () => {
     expect(
       resolveDocumentInputBridgeNonComposingInput({

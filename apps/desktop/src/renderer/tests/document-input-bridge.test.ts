@@ -34,6 +34,22 @@ describe('document input bridge', () => {
     })
   })
 
+  test('deduplicates stale preedit text plus the composition commit echo', () => {
+    expect(
+      resolveDocumentInputBridgeNonComposingInput({
+        inputType: 'insertText',
+        eventData: '中',
+        currentValue: 'zhong中',
+        compositionJustEnded: true,
+        compositionCommitText: '中',
+        compositionPreeditText: 'zhong',
+        hasSourceSelection: true
+      })
+    ).toEqual({
+      action: 'dedupe-composition-commit'
+    })
+  })
+
   test('keeps a typed space after composition as normal input even when the render selection is stale', () => {
     expect(
       resolveDocumentInputBridgeNonComposingInput({
