@@ -397,6 +397,39 @@ export function localizeSourceLensTextEditsResponse({
   })
 }
 
+export function localizeSourceLensCodeActionsResponse({
+  context,
+  lensUri,
+  response
+}: {
+  context: SourceLensLanguageContext
+  lensUri: string
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((action) => {
+    if (!isRecord(action)) {
+      return []
+    }
+
+    const edit = localizeSourceLensWorkspaceEdit({
+      context,
+      lensUri,
+      edit: action.edit
+    })
+    if (!edit) {
+      return []
+    }
+
+    const localized: Record<string, unknown> = { ...action, edit }
+    delete localized.command
+    return [localized]
+  })
+}
+
 function localizeSourceLensInlayHint({
   context,
   hint
@@ -476,6 +509,103 @@ function localizeSourceLensInlayHintLabelPart({
     range: localizedRange
   }
   return localized
+}
+
+function localizeSourceLensWorkspaceEdit({
+  context,
+  lensUri,
+  edit
+}: {
+  context: SourceLensLanguageContext
+  lensUri: string
+  edit: unknown
+}): Record<string, unknown> | null {
+  if (!isRecord(edit)) {
+    return null
+  }
+
+  const changes = localizeSourceLensWorkspaceEditChanges({
+    context,
+    lensUri,
+    changes: edit.changes
+  })
+  const documentChanges = localizeSourceLensWorkspaceEditDocumentChanges({
+    context,
+    lensUri,
+    documentChanges: edit.documentChanges
+  })
+  if (!changes && documentChanges.length === 0) {
+    return null
+  }
+
+  return {
+    ...(changes ? { changes } : {}),
+    ...(documentChanges.length > 0 ? { documentChanges } : {})
+  }
+}
+
+function localizeSourceLensWorkspaceEditChanges({
+  context,
+  lensUri,
+  changes
+}: {
+  context: SourceLensLanguageContext
+  lensUri: string
+  changes: unknown
+}): Record<string, unknown[]> | null {
+  if (!isRecord(changes) || !Array.isArray(changes[context.document.uri])) {
+    return null
+  }
+
+  const textEdits = localizeSourceLensTextEditsResponse({
+    context,
+    response: changes[context.document.uri]
+  })
+  return textEdits.length > 0 ? { [lensUri]: textEdits } : null
+}
+
+function localizeSourceLensWorkspaceEditDocumentChanges({
+  context,
+  lensUri,
+  documentChanges
+}: {
+  context: SourceLensLanguageContext
+  lensUri: string
+  documentChanges: unknown
+}): unknown[] {
+  if (!Array.isArray(documentChanges)) {
+    return []
+  }
+
+  return documentChanges.flatMap((documentChange) => {
+    if (!isRecord(documentChange) || !isRecord(documentChange.textDocument)) {
+      return []
+    }
+
+    const uri = documentChange.textDocument.uri
+    if (uri !== context.document.uri || !Array.isArray(documentChange.edits)) {
+      return []
+    }
+
+    const edits = localizeSourceLensTextEditsResponse({
+      context,
+      response: documentChange.edits
+    })
+    if (edits.length === 0) {
+      return []
+    }
+
+    return [
+      {
+        ...documentChange,
+        textDocument: {
+          ...documentChange.textDocument,
+          uri: lensUri
+        },
+        edits
+      }
+    ]
+  })
 }
 
 function encodeSemanticTokens(

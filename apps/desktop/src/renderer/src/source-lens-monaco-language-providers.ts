@@ -2,6 +2,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { createMonacoDiagnosticHoverContents } from './monaco-source-editor-diagnostics'
 import {
+  createMonacoCodeActionList,
   createMonacoColorPresentations,
   createMonacoCompletionList,
   createMonacoDocumentColors,
@@ -28,6 +29,7 @@ import {
   createMonacoSemanticTokens
 } from './source-editor-semantic-tokens'
 import {
+  localizeSourceLensCodeActionsResponse,
   localizeSourceLensColorPresentationsResponse,
   localizeSourceLensCompletionResponse,
   localizeSourceLensDiagnosticMarkers,
@@ -398,6 +400,40 @@ export function registerSourceLensMonacoLanguageProviders({
         }
       }
     }),
+    monaco.languages.registerCodeActionProvider('typst', {
+      async provideCodeActions(model, range, context) {
+        const request = createSourceLensLanguageFeatureRangeRequest({
+          model,
+          modelRef,
+          range,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return emptySourceLensMonacoCodeActionList()
+        }
+
+        try {
+          const response = await request.session.client.requestCodeActions({
+            document: request.context.document,
+            range: request.sourceRange,
+            ...(context.only ? { only: [context.only] } : {}),
+            ...(context.trigger ? { triggerKind: context.trigger as 1 | 2 } : {})
+          })
+          return createMonacoCodeActionList({
+            response: localizeSourceLensCodeActionsResponse({
+              context: request.context,
+              lensUri: model.uri.toString(),
+              response
+            }),
+            createResource: (uri) => monaco.Uri.parse(uri)
+          })
+        } catch (error) {
+          console.error('Source lens code action failed', error)
+          return emptySourceLensMonacoCodeActionList()
+        }
+      }
+    }),
     monaco.languages.registerInlayHintsProvider('typst', {
       async provideInlayHints(model, range) {
         const request = createSourceLensLanguageFeatureRangeRequest({
@@ -666,6 +702,13 @@ function createSourceLensLanguageFeatureDocumentRequest({
 function emptySourceLensMonacoInlayHintList(): monaco.languages.InlayHintList {
   return {
     hints: [],
+    dispose() {}
+  }
+}
+
+function emptySourceLensMonacoCodeActionList(): monaco.languages.CodeActionList {
+  return {
+    actions: [],
     dispose() {}
   }
 }
