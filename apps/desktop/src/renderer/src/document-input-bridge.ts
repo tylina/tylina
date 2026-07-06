@@ -22,27 +22,20 @@ export function resolveDocumentInputBridgeNonComposingInput({
   eventData,
   currentValue,
   compositionJustEnded,
-  compositionCommitText,
-  compositionPreeditText = null
+  compositionCommitText
 }: {
   inputType: string
   eventData: string
   currentValue: string
   compositionJustEnded: boolean
   compositionCommitText: string | null
-  compositionPreeditText?: string | null
   hasSourceSelection: boolean
 }): DocumentInputBridgeNonComposingInputAction {
   const isExplicitCompositionInput = inputType.toLowerCase().includes('composition')
-  const stalePreeditStrippedValue = stripStaleCompositionPreeditPrefix({
-    currentValue,
-    compositionJustEnded,
-    compositionPreeditText
-  })
   const text = extractDocumentInputBridgeText({
     eventData,
     currentValue: stripStaleCompositionCommitPrefix({
-      currentValue: stalePreeditStrippedValue,
+      currentValue,
       compositionJustEnded,
       compositionCommitText,
       isExplicitCompositionInput
@@ -99,27 +92,6 @@ function stripStaleCompositionCommitPrefix({
   }
 
   return currentValue.slice(compositionCommitText.length)
-}
-
-function stripStaleCompositionPreeditPrefix({
-  currentValue,
-  compositionJustEnded,
-  compositionPreeditText
-}: {
-  currentValue: string
-  compositionJustEnded: boolean
-  compositionPreeditText: string | null
-}): string {
-  if (
-    !compositionJustEnded ||
-    !compositionPreeditText ||
-    !currentValue.startsWith(compositionPreeditText) ||
-    currentValue === compositionPreeditText
-  ) {
-    return currentValue
-  }
-
-  return currentValue.slice(compositionPreeditText.length)
 }
 
 function extractDocumentInputBridgeText({
