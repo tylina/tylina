@@ -20,6 +20,10 @@ const sourceLensMonacoEditorUiPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'source-lens-monaco-editor-ui.tsx'
 )
+const sourceLensMonacoLanguageProvidersPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'source-lens-monaco-language-providers.ts'
+)
 const workspaceSidebarUiPath = join(
   dirname(fileURLToPath(import.meta.url)),
   'workspace-sidebar-ui.tsx'
@@ -712,46 +716,54 @@ describe('Typst preview layout CSS', () => {
       sourceLensMonacoEditorUiPath,
       'utf8'
     )
+    const sourceLensMonacoLanguageProvidersSource = readFileSync(
+      sourceLensMonacoLanguageProvidersPath,
+      'utf8'
+    )
+    const sourceLensMonacoSource = `${sourceLensMonacoEditorUiSource}\n${sourceLensMonacoLanguageProvidersSource}`
 
     expect(appSource).toContain('createSourceLensLanguageContext')
     expect(appSource).toContain('sourceLensLanguageContext')
     expect(sourceLensUiSource).toContain('SourceLensMonacoEditor')
     expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
-    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensCompletionResponse')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestCompletion')
-    expect(sourceLensMonacoEditorUiSource).toContain('resolveCompletionItem')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestCompletionItemResolve')
-    expect(sourceLensMonacoEditorUiSource).toContain('getMonacoCompletionLspItem')
-    expect(sourceLensMonacoEditorUiSource).toContain('resolveMonacoCompletionSuggestion')
-    expect(sourceLensMonacoEditorUiSource).toContain('registerHoverProvider')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestHover')
-    expect(sourceLensMonacoEditorUiSource).toContain('registerSignatureHelpProvider')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestSignatureHelp')
-    expect(sourceLensMonacoEditorUiSource).toContain('registerDocumentHighlightProvider')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestDocumentHighlights')
     expect(sourceLensMonacoEditorUiSource).toContain(
+      'registerSourceLensMonacoLanguageProviders'
+    )
+    expect(sourceLensMonacoSource).toContain('localizeSourceLensCompletionResponse')
+    expect(sourceLensMonacoSource).toContain('requestCompletion')
+    expect(sourceLensMonacoSource).toContain('resolveCompletionItem')
+    expect(sourceLensMonacoSource).toContain('requestCompletionItemResolve')
+    expect(sourceLensMonacoSource).toContain('getMonacoCompletionLspItem')
+    expect(sourceLensMonacoSource).toContain('resolveMonacoCompletionSuggestion')
+    expect(sourceLensMonacoSource).toContain('registerHoverProvider')
+    expect(sourceLensMonacoSource).toContain('requestHover')
+    expect(sourceLensMonacoSource).toContain('registerSignatureHelpProvider')
+    expect(sourceLensMonacoSource).toContain('requestSignatureHelp')
+    expect(sourceLensMonacoSource).toContain('registerDocumentHighlightProvider')
+    expect(sourceLensMonacoSource).toContain('requestDocumentHighlights')
+    expect(sourceLensMonacoSource).toContain(
       'localizeSourceLensDocumentHighlightsResponse'
     )
-    expect(sourceLensMonacoEditorUiSource).toContain('registerLinkProvider')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestDocumentLinks')
-    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensDocumentLinksResponse')
-    expect(sourceLensMonacoEditorUiSource).toContain('registerInlayHintsProvider')
-    expect(sourceLensMonacoEditorUiSource).toContain('requestInlayHints')
-    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensInlayHintsResponse')
-    expect(sourceLensMonacoEditorUiSource).toContain('createMonacoDiagnosticMarkerData')
-    expect(sourceLensMonacoEditorUiSource).toContain('localizeSourceLensDiagnosticMarkers')
-    expect(sourceLensMonacoEditorUiSource).toContain(
+    expect(sourceLensMonacoSource).toContain('registerLinkProvider')
+    expect(sourceLensMonacoSource).toContain('requestDocumentLinks')
+    expect(sourceLensMonacoSource).toContain('localizeSourceLensDocumentLinksResponse')
+    expect(sourceLensMonacoSource).toContain('registerInlayHintsProvider')
+    expect(sourceLensMonacoSource).toContain('requestInlayHints')
+    expect(sourceLensMonacoSource).toContain('localizeSourceLensInlayHintsResponse')
+    expect(sourceLensMonacoSource).toContain('createMonacoDiagnosticMarkerData')
+    expect(sourceLensMonacoSource).toContain('localizeSourceLensDiagnosticMarkers')
+    expect(sourceLensMonacoSource).toContain(
       'registerDocumentSemanticTokensProvider'
     )
-    expect(sourceLensMonacoEditorUiSource).toContain('requestSemanticTokens')
-    expect(sourceLensMonacoEditorUiSource).toContain(
+    expect(sourceLensMonacoSource).toContain('requestSemanticTokens')
+    expect(sourceLensMonacoSource).toContain(
       'localizeSourceLensSemanticTokensResponse'
     )
     expect(appSource).toContain('sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}')
-    expect(sourceLensMonacoEditorUiSource).toContain(
+    expect(sourceLensMonacoSource).toContain(
       'TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
     )
-    expect(sourceLensMonacoEditorUiSource).toContain(
+    expect(sourceLensMonacoSource).toContain(
       'TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS'
     )
     expect(sourceLensMonacoEditorUiSource).toContain('fixedOverflowWidgets: true')
