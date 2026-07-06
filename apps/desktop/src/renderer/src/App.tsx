@@ -98,6 +98,7 @@ import {
 } from './editor-state'
 import {
   createIncrementalSvgDomRenderer,
+  typstSvgPageGapPt,
   type IncrementalSvgDomRenderResult,
   type IncrementalSvgDomRenderer
 } from './incremental-svg-dom-renderer'
@@ -2765,15 +2766,17 @@ function PreviewPane({
                 : undefined
             const shouldRenderDocumentInputBridge =
               hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
+            const typstPageStyle = {
+              aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`,
+              '--typst-page-gap-ratio': `${typstSvgPageGapPt / Math.max(page.pageSize.height, 1)}`
+            } as ReactCSSProperties & Record<'--typst-page-gap-ratio', string>
 
             return (
               <article
                 className="typstPage"
                 data-page-index={page.pageIndex}
                 key={page.pageIndex}
-                style={{
-                  aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`
-                }}
+                style={typstPageStyle}
                 onPointerDown={(event) => {
                   if (event.button !== 0 || (!onPagePoint && !onPageDragStart)) {
                     return

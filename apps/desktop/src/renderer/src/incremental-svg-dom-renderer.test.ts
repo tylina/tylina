@@ -25,6 +25,13 @@ function createPatchableSvg(dataWindow = ''): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" data-window="${dataWindow}"><defs class="glyph"></defs><defs class="clip-path"></defs><style data-reuse="1"></style><g data-key="page"><rect width="1" height="1"/></g></svg>`
 }
 
+function createTwoPageTypstSvg(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" data-width="240" data-height="240">
+    <g class="typst-page" data-page-width="200" data-page-height="100"><text>one</text></g>
+    <g class="typst-page" data-page-width="180" data-page-height="120"><text>two</text></g>
+  </svg>`
+}
+
 describe('incremental SVG DOM renderer', () => {
   const renderers: Array<{ dispose(): void }> = []
   const sidecars: Array<{ dispose(): void }> = []
@@ -143,6 +150,62 @@ describe('incremental SVG DOM renderer', () => {
     })
 
     expect(renderSvgDiffCalls).toEqual([[0, 120, 240, 360]])
+  })
+
+  test('decorates real SVG pages with Tinymist-style page placement and a 5pt page gap', async () => {
+    const fakeSession = {
+      doc_width: 200,
+      doc_height: 225,
+      pages_info: {
+        page_count: 2,
+        page: (pageIndex: number) =>
+          pageIndex === 0
+            ? { width_pt: 200, height_pt: 100 }
+            : { width_pt: 180, height_pt: 120 }
+      },
+      free() {}
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: () => createTwoPageTypstSvg()
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,frame'),
+      byteLength: 'new,frame'.length
+    })
+
+    const svg = rootElement.querySelector('svg')
+    const pages = [...rootElement.querySelectorAll('.typst-page')]
+    const pageBackgrounds = [...rootElement.querySelectorAll('.typst-page-inner')]
+
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 200 225')
+    expect(svg?.getAttribute('data-width')).toBe('200')
+    expect(svg?.getAttribute('data-height')).toBe('225')
+    expect(svg?.getAttribute('height')).toBe('225')
+    expect(pages.map((page) => page.getAttribute('transform'))).toEqual([
+      'translate(0, 0)',
+      'translate(10, 105)'
+    ])
+    expect(pages.map((page) => page.getAttribute('data-y'))).toEqual(['0', '105'])
+    expect(pageBackgrounds.map((rect) => rect.getAttribute('fill'))).toEqual([
+      'white',
+      'white'
+    ])
+    expect(pageBackgrounds.map((rect) => rect.getAttribute('height'))).toEqual([
+      '10000',
+      '12000'
+    ])
   })
 
   test('keeps one typst.ts render session and applies full new frames through reset-current data', async () => {

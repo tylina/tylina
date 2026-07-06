@@ -14,6 +14,8 @@ const fullRenderWindow = {
   hiX: 1e33,
   hiY: 1e33
 }
+export const typstSvgPageGapPt = 5
+const typstSvgInnerRectUnit = 100
 
 let sharedRendererWasmInitPromise: Promise<void> | null = null
 
@@ -391,10 +393,121 @@ function applySvgPatch(
   const previousSvg = rootElement.firstElementChild
   if (previousSvg instanceof SVGElement && !replaceExisting) {
     patchRoot(previousSvg, nextSvg)
+    decorateTypstSvgPages(previousSvg)
     return
   }
 
+  decorateTypstSvgPages(nextSvg)
   rootElement.replaceChildren(nextSvg)
+}
+
+function decorateTypstSvgPages(svg: SVGElement): void {
+  removePreviousTypstSvgPageDecoration(svg)
+
+  const pages = [...svg.children]
+    .filter((element): element is SVGElement => element instanceof SVGElement)
+    .filter((element) => element.classList.contains('typst-page'))
+    .map((element, index) => {
+      const width = parseFiniteSvgNumber(element.getAttribute('data-page-width'))
+      const height = parseFiniteSvgNumber(element.getAttribute('data-page-height'))
+      return width && height ? { element, index, width, height } : null
+    })
+    .filter((page): page is {
+      element: SVGElement
+      index: number
+      width: number
+      height: number
+    } => page !== null)
+
+  if (pages.length === 0) {
+    return
+  }
+
+  const documentWidth = Math.max(...pages.map((page) => page.width), 1)
+  let documentHeight = 0
+  const firstPageElement = pages[0].element
+  let firstBackground: SVGRectElement | null = null
+
+  for (const [pageOrderIndex, page] of pages.entries()) {
+    const x = (documentWidth - page.width) / 2
+    const y = documentHeight + (pageOrderIndex === 0 ? 0 : typstSvgPageGapPt)
+    const translate = `translate(${formatSvgNumber(x)}, ${formatSvgNumber(y)})`
+
+    const background = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    background.setAttribute('class', 'typst-page-inner')
+    background.setAttribute('data-page-number', String(page.index))
+    background.setAttribute('data-page-width', formatSvgNumber(page.width))
+    background.setAttribute('data-page-height', formatSvgNumber(page.height))
+    background.setAttribute('width', formatSvgNumber(Math.floor(page.width * typstSvgInnerRectUnit)))
+    background.setAttribute('height', formatSvgNumber(Math.floor(page.height * typstSvgInnerRectUnit)))
+    background.setAttribute('x', '0')
+    background.setAttribute('y', '0')
+    background.setAttribute('transform', `${translate} scale(0.01)`)
+    background.setAttribute('fill', 'white')
+    svg.insertBefore(background, firstPageElement)
+    firstBackground ??= background
+
+    const clipPath = document.createElementNS('http://www.w3.org/2000/svg', 'clipPath')
+    const clipRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    clipRect.setAttribute('x', '0')
+    clipRect.setAttribute('y', '0')
+    clipRect.setAttribute('width', formatSvgNumber(page.width))
+    clipRect.setAttribute('height', formatSvgNumber(page.height))
+    const clipId = `typst-page-clip-${page.index}`
+    clipPath.setAttribute('id', clipId)
+    clipPath.setAttribute('data-tylina-svg-page-decoration', 'clip')
+    clipPath.appendChild(clipRect)
+    svg.insertBefore(clipPath, firstPageElement)
+
+    page.element.setAttribute('transform', translate)
+    page.element.setAttribute('data-x', formatSvgNumber(x))
+    page.element.setAttribute('data-y', formatSvgNumber(y))
+    page.element.setAttribute('data-page-number', String(page.index))
+    page.element.setAttribute('clip-path', `url(#${clipId})`)
+
+    documentHeight = y + page.height
+  }
+
+  if (firstBackground) {
+    const outerRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+    outerRect.setAttribute('class', 'typst-page-outer')
+    outerRect.setAttribute('data-page-width', formatSvgNumber(documentWidth))
+    outerRect.setAttribute('data-page-height', formatSvgNumber(Math.ceil(documentHeight)))
+    outerRect.setAttribute('width', formatSvgNumber(documentWidth))
+    outerRect.setAttribute('height', formatSvgNumber(Math.ceil(documentHeight)))
+    outerRect.setAttribute('x', '0')
+    outerRect.setAttribute('y', '0')
+    outerRect.setAttribute('fill', 'none')
+    svg.insertBefore(outerRect, firstBackground)
+  }
+
+  svg.setAttribute('viewBox', `0 0 ${formatSvgNumber(documentWidth)} ${formatSvgNumber(documentHeight)}`)
+  svg.setAttribute('width', formatSvgNumber(Math.ceil(documentWidth)))
+  svg.setAttribute('height', formatSvgNumber(Math.ceil(documentHeight)))
+  svg.setAttribute('data-width', formatSvgNumber(documentWidth))
+  svg.setAttribute('data-height', formatSvgNumber(documentHeight))
+}
+
+function removePreviousTypstSvgPageDecoration(svg: SVGElement): void {
+  for (const element of [
+    ...svg.querySelectorAll(
+      '.typst-page-inner, .typst-page-outer, clipPath[data-tylina-svg-page-decoration="clip"]'
+    )
+  ]) {
+    element.remove()
+  }
+}
+
+function parseFiniteSvgNumber(value: string | null): number | null {
+  if (!value) {
+    return null
+  }
+  const number = Number.parseFloat(value)
+  return Number.isFinite(number) && number > 0 ? number : null
+}
+
+function formatSvgNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(3)))
 }
 
 function readIncrementalSvgDocumentLayout(session: RenderSession): IncrementalSvgDocumentLayout {
