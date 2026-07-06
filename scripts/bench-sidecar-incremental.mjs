@@ -5,6 +5,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
+import {
+  createDurationSummary,
+  formatDurationSummary,
+  parseSampleCount
+} from './bench-sidecar-incremental-utils.mjs'
+
 const repoRoot = resolve(import.meta.dirname, '..')
 const requireFromDesktop = createRequire(resolve(repoRoot, 'apps/desktop/package.json'))
 const sidecarCommand =
@@ -28,6 +34,7 @@ const fixtures = [
     path: 'local/github/compiled/templates/maxchang3__touying-simpl-cau/examples/main.typ'
   }
 ]
+const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES)
 
 function createRustWorkspace(source, sourceRevision = 0) {
   return {
@@ -413,8 +420,30 @@ async function renderedPosition(sidecar, source, offset, label) {
   return { label, durationMs, positions: result.positions?.length ?? 0 }
 }
 
-function formatMs(value) {
-  return `${value.toFixed(1)}ms`
+async function measureSamples(count, measure) {
+  const rowsByLabel = new Map()
+  for (let sampleIndex = 0; sampleIndex < count; sampleIndex += 1) {
+    const rows = await measure()
+    for (const row of rows) {
+      const rowsWithSameLabel = rowsByLabel.get(row.label) ?? []
+      rowsWithSameLabel.push(row)
+      rowsByLabel.set(row.label, rowsWithSameLabel)
+    }
+  }
+
+  return Array.from(rowsByLabel.values(), summarizeBenchmarkRows)
+}
+
+function summarizeBenchmarkRows(rows) {
+  const firstRow = rows[0]
+  if (!firstRow) {
+    throw new Error('Cannot summarize an empty benchmark row set')
+  }
+
+  return {
+    ...firstRow,
+    durationSummary: createDurationSummary(rows.map((row) => row.durationMs))
+  }
 }
 
 for (const fixture of fixtures) {
@@ -429,26 +458,29 @@ for (const fixture of fixtures) {
   console.log(`\n${fixture.name}`)
   console.log(`path=${relative(repoRoot, fixturePath)}`)
   console.log(`sourceBytes=${Buffer.byteLength(source, 'utf8')}`)
+  console.log(`samples=${sampleCount}`)
 
   try {
-    const frameRows = await measureCompileToIncrementalSvgFrame(source)
+    const frameRows = await measureSamples(sampleCount, () =>
+      measureCompileToIncrementalSvgFrame(source)
+    )
     for (const row of frameRows) {
       console.log(
-        `compileToIncrementalSvgFrame ${row.label}: ${formatMs(row.durationMs)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, frameBytes=${row.frameBytes}, frameBase64Bytes=${row.frameBase64Bytes}`
+        `compileToIncrementalSvgFrame ${row.label}: ${formatDurationSummary(row.durationSummary)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, frameBytes=${row.frameBytes}, frameBase64Bytes=${row.frameBase64Bytes}`
       )
     }
 
-    const renderRows = await measureRendererViewportPatch(source)
+    const renderRows = await measureSamples(sampleCount, () => measureRendererViewportPatch(source))
     for (const row of renderRows) {
       console.log(
-        `rendererViewportPatch ${row.label}: ${formatMs(row.durationMs)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, pageCount=${row.pageCount}, documentHeight=${row.documentHeight.toFixed(1)}, domBytes=${row.domBytes}`
+        `rendererViewportPatch ${row.label}: ${formatDurationSummary(row.durationSummary)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, pageCount=${row.pageCount}, documentHeight=${row.documentHeight.toFixed(1)}, domBytes=${row.domBytes}`
       )
     }
 
-    const positionRows = await measurePositionQuery(source)
+    const positionRows = await measureSamples(sampleCount, () => measurePositionQuery(source))
     for (const row of positionRows) {
       console.log(
-        `sourcePosition ${row.label}: ${formatMs(row.durationMs)}, positions=${row.positions}`
+        `sourcePosition ${row.label}: ${formatDurationSummary(row.durationSummary)}, positions=${row.positions}`
       )
     }
   } catch (error) {
