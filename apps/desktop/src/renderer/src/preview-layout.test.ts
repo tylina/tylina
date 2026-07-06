@@ -435,6 +435,20 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getPositionAt')
   })
 
+  test('keeps the active Document caret, selection, or lens visible while navigating pages', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain("from './document-scroll'")
+    expect(appSource).toContain('createDocumentScrollAdjustment')
+    expect(appSource).toContain('createDocumentScrollTargetFromClientRects')
+    expect(appSource).toContain('queryDocumentScrollTargetRects')
+    expect(appSource).toContain('documentSurface.scrollTo({')
+    expect(appSource).toContain("behavior: 'auto'")
+    expect(appSource).toContain('selectedRenderedPositions')
+    expect(appSource).toContain('selectedRenderedSelectionBoxes')
+    expect(appSource).toContain('sourceLensDraft')
+  })
+
   test('renders SourcePane through a Monaco adapter instead of textarea mirror DOM', () => {
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
 

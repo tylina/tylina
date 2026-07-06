@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type {
   ClipboardEvent as ReactClipboardEvent,
   CompositionEvent as ReactCompositionEvent,
@@ -150,6 +150,11 @@ import {
   type LatestOnlyAsyncQueue
 } from './latest-only-async-queue'
 import {
+  createDocumentScrollAdjustment,
+  createDocumentScrollTargetFromClientRects,
+  queryDocumentScrollTargetRects
+} from './document-scroll'
+import {
   canApplyEditorCompileResult,
   createEditorCompileQueueRequest,
   type EditorCompileQueueRequest
@@ -182,6 +187,7 @@ interface IncrementalSvgRenderJob {
 }
 
 const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
+const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
 
 function createInitialWorkspaceSidebarCollapsedState(): boolean {
   try {
@@ -2766,6 +2772,62 @@ function PreviewPane({
     incrementalSvgRenderJob,
     onIncrementalSvgRendererReset,
     svgPages
+  ])
+
+  useLayoutEffect(() => {
+    if (previewKind !== 'typst' || !hasDocumentInputBridge) {
+      return
+    }
+
+    const documentSurface = documentSurfaceRef.current
+    if (
+      !documentSurface ||
+      documentSurface.clientWidth <= 0 ||
+      documentSurface.clientHeight <= 0
+    ) {
+      return
+    }
+
+    const targetRects = queryDocumentScrollTargetRects(documentSurface)
+    const target = createDocumentScrollTargetFromClientRects({
+      viewport: {
+        scrollLeft: documentSurface.scrollLeft,
+        scrollTop: documentSurface.scrollTop,
+        clientWidth: documentSurface.clientWidth,
+        clientHeight: documentSurface.clientHeight
+      },
+      viewportRect: documentSurface.getBoundingClientRect(),
+      targetRects
+    })
+    if (!target) {
+      return
+    }
+
+    const adjustment = createDocumentScrollAdjustment({
+      viewport: {
+        scrollLeft: documentSurface.scrollLeft,
+        scrollTop: documentSurface.scrollTop,
+        clientWidth: documentSurface.clientWidth,
+        clientHeight: documentSurface.clientHeight
+      },
+      target,
+      marginPx: DOCUMENT_SCROLL_REVEAL_MARGIN_PX
+    })
+    if (!adjustment) {
+      return
+    }
+
+    documentSurface.scrollTo({
+      left: adjustment.scrollLeft,
+      top: adjustment.scrollTop,
+      behavior: 'auto'
+    })
+  }, [
+    previewKind,
+    hasDocumentInputBridge,
+    sourceLensDraft,
+    selectedRenderedPositions,
+    selectedRenderedSelectionBoxes
   ])
 
   useEffect(() => {
