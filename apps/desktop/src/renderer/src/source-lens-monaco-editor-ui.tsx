@@ -31,6 +31,7 @@ export interface SourceLensMonacoEditorProps {
   shouldFocus: boolean
   autoTriggerSuggest: boolean
   languageContext: SourceLensLanguageContext | null
+  isLanguageServiceDocumentSynced: boolean
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   canCommit: boolean
@@ -49,6 +50,7 @@ export function SourceLensMonacoEditor({
   shouldFocus,
   autoTriggerSuggest,
   languageContext,
+  isLanguageServiceDocumentSynced,
   languageServiceSession,
   diagnosticMarkers,
   canCommit,
@@ -271,16 +273,35 @@ export function SourceLensMonacoEditor({
       )
     }
 
-    if (autoTriggerSuggest && !hasAutoTriggeredSuggestRef.current) {
-      hasAutoTriggeredSuggestRef.current = true
-      autoTriggerSuggestTimeoutRef.current = window.setTimeout(() => {
-        autoTriggerSuggestTimeoutRef.current = null
-        if (editorRef.current === editor) {
-          editor.trigger('tylina-source-lens', 'editor.action.triggerSuggest', {})
-        }
-      }, 0)
+  }, [initialSelection?.end, initialSelection?.start, shouldFocus])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (
+      !autoTriggerSuggest ||
+      !isLanguageServiceDocumentSynced ||
+      !shouldFocus ||
+      !editor ||
+      hasAutoTriggeredSuggestRef.current
+    ) {
+      return
     }
-  }, [autoTriggerSuggest, initialSelection?.end, initialSelection?.start, shouldFocus])
+
+    hasAutoTriggeredSuggestRef.current = true
+    autoTriggerSuggestTimeoutRef.current = window.setTimeout(() => {
+      autoTriggerSuggestTimeoutRef.current = null
+      if (editorRef.current === editor) {
+        editor.trigger('tylina-source-lens', 'editor.action.triggerSuggest', {})
+      }
+    }, 0)
+
+    return () => {
+      if (autoTriggerSuggestTimeoutRef.current !== null) {
+        window.clearTimeout(autoTriggerSuggestTimeoutRef.current)
+        autoTriggerSuggestTimeoutRef.current = null
+      }
+    }
+  }, [autoTriggerSuggest, isLanguageServiceDocumentSynced, shouldFocus])
 
   useEffect(() => {
     const model = modelRef.current

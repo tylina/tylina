@@ -828,7 +828,9 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('triggerKind={sourceLensDraft.triggerKind}')
     expect(sourceLensUiSource).toContain('shouldAutoTriggerSourceLensSuggest')
     expect(sourceLensMonacoEditorUiSource).toContain('autoTriggerSuggest')
+    expect(sourceLensMonacoEditorUiSource).toContain('isLanguageServiceDocumentSynced')
     expect(sourceLensMonacoEditorUiSource).toContain('editor.action.triggerSuggest')
+    expect(sourceLensMonacoEditorUiSource).toContain('!isLanguageServiceDocumentSynced')
     expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
     expect(sourceLensMonacoEditorUiSource).toContain(
       'registerSourceLensMonacoLanguageProviders'
@@ -1554,7 +1556,7 @@ describe('Typst preview layout CSS', () => {
     )
   })
 
-  test('does not clear document feedback when a page click has no provider range yet', () => {
+  test('uses placeholder anchor fallback for empty-document provider misses', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const clickStart = appSource.indexOf('function handlePreviewPagePoint')
     const clickSource = appSource.slice(
@@ -1563,7 +1565,10 @@ describe('Typst preview layout CSS', () => {
     )
 
     expect(clickStart).toBeGreaterThan(0)
-    expect(clickSource).toContain('if (!range) {\n            return currentState\n          }')
+    expect(appSource).toContain('applyDocumentProviderMissPlaceholderAnchor')
+    expect(clickSource).toContain(
+      'return applyDocumentProviderMissPlaceholderAnchor(currentState)'
+    )
     expect(clickSource).toContain('applySelectedSourceRange(currentState, range)')
   })
 

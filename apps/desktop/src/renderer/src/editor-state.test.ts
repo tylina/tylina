@@ -12,6 +12,7 @@ import {
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentInsertLineBelow,
+  applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
@@ -1221,6 +1222,24 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'Alpha\n\u00A0\nBeta\n'
     )
+  })
+
+  test('uses a preview-only anchor when a provider miss happens in an empty document', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+
+    const anchored = applyDocumentProviderMissPlaceholderAnchor(rendered)
+    const compileWorkspace = createEditorCompileWorkspace(anchored)
+
+    expect(anchored.source).toBe('')
+    expect(anchored.selectedSourceRange).toEqual(createSourceRangeForOffsets(anchored, 0))
+    expect(anchored.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe('\u00A0')
   })
 
   test('uses a preview-only anchor after typing trailing whitespace in document text', () => {

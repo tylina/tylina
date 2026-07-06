@@ -37,6 +37,7 @@ import {
   applyDocumentInsertLineBelow,
   applyDocumentCaretMappingResult,
   applyDocumentPaste,
+  applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentSelectionMove,
   applyDocumentShiftClickSelection,
   applyDocumentTargetMoveIntent,
@@ -450,6 +451,11 @@ export function App(): JSX.Element {
     state: editorState,
     draft: sourceLensDraft
   })
+  const isSourceLensLanguageServiceDocumentSynced = Boolean(
+    sourceLensLanguageContext &&
+      syncedSourceEditorDocument?.uri === sourceLensLanguageContext.document.uri &&
+      syncedSourceEditorDocument.version === sourceLensLanguageContext.document.version
+  )
   const workspaceSidebarModel = createWorkspaceSidebarModel({
     workspaces: [editorState.workspace],
     browsingWorkspace: browsingWorkspaceRecord,
@@ -1128,6 +1134,9 @@ export function App(): JSX.Element {
                 canCommitSourceLensDraft={canCommitSourceLensDraft}
                 canOpenSourceLens={canOpenSourceLens}
                 sourceLensLanguageContext={sourceLensLanguageContext}
+                isSourceLensLanguageServiceDocumentSynced={
+                  isSourceLensLanguageServiceDocumentSynced
+                }
                 sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
                 sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
                 previewKind={editorState.preview.kind}
@@ -1190,6 +1199,9 @@ export function App(): JSX.Element {
             canCommitSourceLensDraft={canCommitSourceLensDraft}
             canOpenSourceLens={canOpenSourceLens}
             sourceLensLanguageContext={sourceLensLanguageContext}
+            isSourceLensLanguageServiceDocumentSynced={
+              isSourceLensLanguageServiceDocumentSynced
+            }
             sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
             sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
             previewKind={editorState.preview.kind}
@@ -2267,7 +2279,7 @@ export function App(): JSX.Element {
           }
 
           if (!range) {
-            return currentState
+            return applyDocumentProviderMissPlaceholderAnchor(currentState)
           }
 
           return applySelectedSourceRange(currentState, range)
@@ -2605,6 +2617,7 @@ function PreviewPane({
   canCommitSourceLensDraft,
   canOpenSourceLens,
   sourceLensLanguageContext,
+  isSourceLensLanguageServiceDocumentSynced,
   sourceEditorLanguageServiceSession,
   sourceEditorDiagnosticMarkers,
   previewKind,
@@ -2643,6 +2656,7 @@ function PreviewPane({
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
   sourceLensLanguageContext: SourceLensLanguageContext | null
+  isSourceLensLanguageServiceDocumentSynced: boolean
   sourceEditorLanguageServiceSession: SourceEditorLanguageServiceSession | null
   sourceEditorDiagnosticMarkers: SourceEditorDiagnosticMarker[]
   previewKind: EditorState['preview']['kind']
@@ -3217,6 +3231,9 @@ function PreviewPane({
                     compileError={sourceLensError}
                     canCommit={canCommitSourceLensDraft}
                     languageContext={sourceLensLanguageContext}
+                    isLanguageServiceDocumentSynced={
+                      isSourceLensLanguageServiceDocumentSynced
+                    }
                     languageServiceSession={sourceEditorLanguageServiceSession}
                     diagnosticMarkers={sourceEditorDiagnosticMarkers}
                     onChange={onChangeSourceLensDraft}

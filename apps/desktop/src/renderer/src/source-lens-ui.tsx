@@ -67,6 +67,7 @@ export function SourceLensEditor({
   compileError,
   canCommit,
   languageContext,
+  isLanguageServiceDocumentSynced,
   languageServiceSession,
   diagnosticMarkers,
   onChange,
@@ -82,6 +83,7 @@ export function SourceLensEditor({
   compileError: string | null
   canCommit: boolean
   languageContext: SourceLensLanguageContext | null
+  isLanguageServiceDocumentSynced: boolean
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   onChange: (value: string) => void
@@ -255,6 +257,7 @@ export function SourceLensEditor({
         shouldFocus={isSourceLensMeasured}
         autoTriggerSuggest={shouldAutoTriggerSourceLensSuggest(triggerKind)}
         languageContext={languageContext}
+        isLanguageServiceDocumentSynced={isLanguageServiceDocumentSynced}
         languageServiceSession={languageServiceSession}
         diagnosticMarkers={diagnosticMarkers}
         canCommit={canCommit}
