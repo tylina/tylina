@@ -17,6 +17,11 @@ import {
 } from './monaco-source-editor-inlay-hints'
 import {
   createMonacoCodeActionList,
+  getMonacoCodeActionLspAction,
+  resolveMonacoCodeAction,
+  type MonacoCodeAction
+} from './monaco-source-editor-code-actions'
+import {
   createMonacoColorPresentations,
   createMonacoCompletionList,
   createMonacoDefinitionLinks,
@@ -32,11 +37,8 @@ import {
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit,
-  getMonacoCodeActionLspAction,
   getMonacoCompletionLspItem,
-  resolveMonacoCodeAction,
   resolveMonacoCompletionSuggestion,
-  type MonacoCodeAction,
   type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
 import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
