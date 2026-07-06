@@ -377,6 +377,26 @@ export function localizeSourceLensColorPresentationsResponse({
   })
 }
 
+export function localizeSourceLensTextEditsResponse({
+  context,
+  response
+}: {
+  context: SourceLensLanguageContext
+  response: unknown
+}): unknown[] {
+  if (!Array.isArray(response)) {
+    return []
+  }
+
+  return response.flatMap((edit) => {
+    const localizedEdit = localizeSourceLensCompletionTextEdit({
+      context,
+      textEdit: edit
+    })
+    return localizedEdit ? [localizedEdit] : []
+  })
+}
+
 function localizeSourceLensInlayHint({
   context,
   hint

@@ -12,7 +12,8 @@ import {
   localizeSourceLensDocumentHighlightsResponse,
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
-  localizeSourceLensSemanticTokensResponse
+  localizeSourceLensSemanticTokensResponse,
+  localizeSourceLensTextEditsResponse
 } from './source-lens-language-context'
 
 describe('source lens language context', () => {
@@ -218,6 +219,56 @@ describe('source lens language context', () => {
     expect(localized).toEqual([
       {
         label: 'alpha'
+      }
+    ])
+  })
+
+  test('localizes formatting text edits from the full draft document into the lens model', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let x=1\n#rect( fill: blue )\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const value = '#rect( fill: blue )'
+    const replaceStart = document.text.indexOf(value)
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + value.length },
+      value,
+      selection: { start: value.length, end: value.length },
+      version: 4
+    })
+
+    expect(
+      localizeSourceLensTextEditsResponse({
+        context,
+        response: [
+          {
+            range: {
+              start: { line: 1, character: 0 },
+              end: { line: 1, character: value.length }
+            },
+            newText: '#rect(fill: blue)'
+          },
+          {
+            range: {
+              start: { line: 0, character: 0 },
+              end: { line: 0, character: '#let x=1'.length }
+            },
+            newText: '#let x = 1'
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        range: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: value.length }
+        },
+        newText: '#rect(fill: blue)'
       }
     ])
   })

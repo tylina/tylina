@@ -10,10 +10,12 @@ import {
   createMonacoHover,
   createMonacoInlayHints,
   createMonacoSignatureHelp,
+  createMonacoTextEdits,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion,
   type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
+import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
 import {
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
   TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS
@@ -34,6 +36,7 @@ import {
   localizeSourceLensDocumentLinksResponse,
   localizeSourceLensInlayHintsResponse,
   localizeSourceLensSemanticTokensResponse,
+  localizeSourceLensTextEditsResponse,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
 
@@ -329,6 +332,68 @@ export function registerSourceLensMonacoLanguageProviders({
           })
         } catch (error) {
           console.error('Source lens color presentations failed', error)
+          return []
+        }
+      }
+    }),
+    monaco.languages.registerDocumentFormattingEditProvider('typst', {
+      async provideDocumentFormattingEdits(model, options) {
+        const request = createSourceLensLanguageFeatureRangeRequest({
+          model,
+          modelRef,
+          range: model.getFullModelRange(),
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestRangeFormatting({
+            document: request.context.document,
+            range: request.sourceRange,
+            options: createSourceEditorFormattingOptions(options)
+          })
+          return createMonacoTextEdits({
+            response: localizeSourceLensTextEditsResponse({
+              context: request.context,
+              response
+            })
+          })
+        } catch (error) {
+          console.error('Source lens formatting failed', error)
+          return []
+        }
+      }
+    }),
+    monaco.languages.registerDocumentRangeFormattingEditProvider('typst', {
+      async provideDocumentRangeFormattingEdits(model, range, options) {
+        const request = createSourceLensLanguageFeatureRangeRequest({
+          model,
+          modelRef,
+          range,
+          languageContextRef,
+          languageServiceSessionRef
+        })
+        if (!request) {
+          return []
+        }
+
+        try {
+          const response = await request.session.client.requestRangeFormatting({
+            document: request.context.document,
+            range: request.sourceRange,
+            options: createSourceEditorFormattingOptions(options)
+          })
+          return createMonacoTextEdits({
+            response: localizeSourceLensTextEditsResponse({
+              context: request.context,
+              response
+            })
+          })
+        } catch (error) {
+          console.error('Source lens range formatting failed', error)
           return []
         }
       }

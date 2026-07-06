@@ -31,6 +31,7 @@ import {
   resolveMonacoCompletionSuggestion,
   type MonacoCompletionSuggestion
 } from './monaco-source-editor-language-features'
+import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
@@ -1124,18 +1125,6 @@ function emptyMonacoInlayHintList(): monaco.languages.InlayHintList {
   return {
     hints: [],
     dispose() {}
-  }
-}
-
-function createSourceEditorFormattingOptions(
-  options: monaco.languages.FormattingOptions
-): {
-  tabSize: number
-  insertSpaces: boolean
-} {
-  return {
-    tabSize: options.tabSize,
-    insertSpaces: options.insertSpaces
   }
 }
 
