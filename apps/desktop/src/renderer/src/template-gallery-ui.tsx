@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
 import {
+  IconAdjustmentsHorizontal,
+  IconCategory,
   IconFilePlus,
   IconFolderPlus,
   IconSearch,
@@ -156,7 +158,10 @@ export function TemplateGalleryModal({
     <div className="templateGalleryOverlay" role="dialog" aria-modal="true">
       <section className="templateGalleryWindow" aria-label="Configure new project">
         <header className="templateGalleryHeader">
-          <h1>Configure new project</h1>
+          <div>
+            <h1>Templates</h1>
+            <p>Start from a Typst Universe template</p>
+          </div>
           <button
             className="templateGalleryCloseButton"
             type="button"
@@ -167,8 +172,27 @@ export function TemplateGalleryModal({
           </button>
         </header>
         <div className="templateGalleryBody">
+          <aside className="templateGalleryLibrary" aria-label="Template collections">
+            <div className="templateGalleryLibraryTitle">
+              <IconCategory size={17} stroke={1.9} aria-hidden="true" />
+              <span>Collections</span>
+            </div>
+            <div className="templateGalleryCategoryList">
+              {filterOptions.categories.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  data-active={category === option ? 'true' : 'false'}
+                  onClick={() => setCategory(option)}
+                >
+                  <span>{formatTemplateOption(option)}</span>
+                  <span>{countTemplatesInCategory(catalog, option)}</span>
+                </button>
+              ))}
+            </div>
+          </aside>
           <section className="templateGalleryCatalog" aria-label="Templates">
-            <div className="templateGalleryFilters">
+            <div className="templateGalleryFilters" aria-label="Template filters">
               <label className="templateGallerySearch">
                 <IconSearch size={17} stroke={1.8} aria-hidden="true" />
                 <input
@@ -178,40 +202,37 @@ export function TemplateGalleryModal({
                   onInput={(event) => setSearch(event.currentTarget.value)}
                 />
               </label>
-              <select
-                aria-label="Template category"
-                value={category}
-                onChange={(event) => setCategory(event.currentTarget.value)}
-              >
-                {filterOptions.categories.map((option) => (
-                  <option key={option} value={option}>
-                    {formatTemplateOption(option)}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Template discipline"
-                value={discipline}
-                onChange={(event) => setDiscipline(event.currentTarget.value)}
-              >
-                {filterOptions.disciplines.map((option) => (
-                  <option key={option} value={option}>
-                    {formatTemplateOption(option)}
-                  </option>
-                ))}
-              </select>
-              <button
-                className="templateGalleryFavoriteFilter"
-                data-active={favoritesOnly ? 'true' : 'false'}
-                type="button"
-                title="Show favorite templates"
-                aria-label="Show favorite templates"
-                onClick={() => setFavoritesOnly((isActive) => !isActive)}
-              >
-                <IconStar size={17} stroke={1.8} aria-hidden="true" />
-              </button>
+              <div className="templateGalleryFilterTools">
+                <IconAdjustmentsHorizontal size={17} stroke={1.8} aria-hidden="true" />
+                <select
+                  aria-label="Template discipline"
+                  value={discipline}
+                  onChange={(event) => setDiscipline(event.currentTarget.value)}
+                >
+                  {filterOptions.disciplines.map((option) => (
+                    <option key={option} value={option}>
+                      {formatTemplateOption(option)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="templateGalleryFavoriteFilter"
+                  data-active={favoritesOnly ? 'true' : 'false'}
+                  type="button"
+                  title="Show favorite templates"
+                  aria-label="Show favorite templates"
+                  onClick={() => setFavoritesOnly((isActive) => !isActive)}
+                >
+                  <IconStar size={16} stroke={1.9} aria-hidden="true" />
+                  <span>Favorites</span>
+                </button>
+              </div>
             </div>
-            <div className="templateGalleryGrid" data-status={status}>
+            <div className="templateGalleryResultsHeader">
+              <span>{filteredCatalog.length} templates</span>
+              <span>{formatTemplateOption(category)}</span>
+            </div>
+            <div className="templateGalleryList" data-status={status}>
               {status === 'loading' ? <div className="templateGalleryStateText">Loading</div> : null}
               {status === 'failed' ? (
                 <div className="templateGalleryStateText">{error ?? 'Failed to load templates'}</div>
@@ -229,19 +250,26 @@ export function TemplateGalleryModal({
                       onClick={() => setSelectedSpec(template.spec)}
                     >
                       <TemplateThumbnail template={template} />
-                      <span className="templateGalleryCardTitle">
-                        <IconStar
-                          className={
-                            favoriteSpecs.has(template.spec)
-                              ? 'templateGalleryCardStar isFavorite'
-                              : 'templateGalleryCardStar'
-                          }
-                          size={16}
-                          stroke={1.8}
-                          aria-hidden="true"
-                        />
-                        {template.name}
+                      <span className="templateGalleryCardText">
+                        <span className="templateGalleryCardTitle">{template.name}</span>
+                        <span className="templateGalleryCardDescription">
+                          {template.description || 'Typst template'}
+                        </span>
+                        <span className="templateGalleryCardMeta">
+                          <span>v{template.version}</span>
+                          <span>{template.categories[0] ?? 'template'}</span>
+                        </span>
                       </span>
+                      <IconStar
+                        className={
+                          favoriteSpecs.has(template.spec)
+                            ? 'templateGalleryCardStar isFavorite'
+                            : 'templateGalleryCardStar'
+                        }
+                        size={17}
+                        stroke={1.8}
+                        aria-hidden="true"
+                      />
                     </button>
                   ))
                 : null}
@@ -352,4 +380,11 @@ function formatTemplateOption(value: string): string {
     .split('-')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ')
+}
+
+function countTemplatesInCategory(catalog: TemplateCatalogPackage[], category: string): number {
+  if (category === 'all') {
+    return catalog.length
+  }
+  return catalog.filter((template) => template.categories.includes(category)).length
 }

@@ -57,7 +57,7 @@ describe('TemplateGalleryModal', () => {
     })
 
     expect(api.loadCatalog).toHaveBeenCalledTimes(1)
-    expect(screenText(container)).toContain('Configure new project')
+    expect(screenText(container)).toContain('Templates')
     expect(screenText(container)).toContain('slides')
     expect(screenText(container)).toContain('Presentation deck')
 
