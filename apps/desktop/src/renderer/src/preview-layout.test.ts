@@ -838,10 +838,10 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('hideSourceLensMonacoOverlayWidgets')
     expect(sourceLensMonacoEditorUiSource).toContain('hideSuggestWidget')
     expect(sourceLensMonacoEditorUiSource).toContain('editor.action.hideHover')
-    expect(sourceLensMonacoEditorUiSource).toContain(
+    expect(sourceLensMonacoEditorUiSource).not.toContain(
       "if (key === 'Enter' && isMonacoSuggestWidgetVisible())"
     )
-    expect(sourceLensMonacoEditorUiSource).toContain('acceptSelectedSuggestion')
+    expect(sourceLensMonacoEditorUiSource).not.toContain('acceptSelectedSuggestion')
     expect(sourceLensMonacoEditorUiSource).toContain('configureMonaco')
     expect(sourceLensMonacoEditorUiSource).toContain(
       'registerSourceLensMonacoLanguageProviders'
@@ -1029,6 +1029,7 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'commit'")
     expect(sourceLensMonacoEditorUiSource).toContain('onRequestFinishRef.current()')
+    expect(sourceLensMonacoEditorUiSource).toContain('browserEvent.stopPropagation()')
     expect(sourceLensMonacoEditorUiSource).not.toContain('canCommitRef')
     expect(sourceLensMonacoEditorUiSource).not.toContain('onCommitRef')
     expect(sourceLensUiSource).not.toContain('commitOnEnter')
@@ -1119,7 +1120,6 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('requestAnimationFrame')
     expect(appSource).toContain('isSourceLensKeyboardEventTarget(event)')
     expect(sourceLensMonacoEditorUiSource).not.toContain('event.stopPropagation()')
-    expect(sourceLensMonacoEditorUiSource).not.toContain('browserEvent.stopPropagation()')
     expect(sourceLensMonacoEditorUiSource).toContain("key === 'ArrowUp'")
     expect(sourceLensMonacoEditorUiSource).toContain("key === 'ArrowDown'")
   })

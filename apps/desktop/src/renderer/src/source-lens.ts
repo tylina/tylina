@@ -41,6 +41,36 @@ export function shouldAutoTriggerSourceLensSuggest(
   return triggerKind === 'code' || triggerKind === 'reference'
 }
 
+export function shouldCancelSourceLensOnBackspace({
+  key,
+  value
+}: {
+  key: string
+  value: string
+}): boolean {
+  return key === 'Backspace' && value.length === 0
+}
+
+export function shouldApplySourceLensExternalValue({
+  modelValue,
+  externalValue,
+  lastLocalValue
+}: {
+  modelValue: string
+  externalValue: string
+  lastLocalValue: string | null
+}): boolean {
+  if (modelValue === externalValue) {
+    return false
+  }
+
+  if (lastLocalValue !== null && modelValue === lastLocalValue) {
+    return false
+  }
+
+  return true
+}
+
 export function canCommitSourceLensDraftValue({
   draft,
   hasSuccessfulPreviewDraft

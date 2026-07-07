@@ -20,6 +20,8 @@ import { registerSourceLensMonacoLanguageProviders } from './source-lens-monaco-
 import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
+  shouldApplySourceLensExternalValue,
+  shouldCancelSourceLensOnBackspace,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   type SourceLensBoundaryArrowKey,
   type SourceLensTextSelection
@@ -68,6 +70,7 @@ export function SourceLensMonacoEditor({
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef =
     useRef<SourceEditorLanguageServiceSession | null>(languageServiceSession)
+  const lastLocalValueRef = useRef<string | null>(null)
   const onChangeRef = useRef(onChange)
   const onCancelRef = useRef(onCancel)
   const onRequestFinishRef = useRef(onRequestFinish)
@@ -208,7 +211,9 @@ export function SourceLensMonacoEditor({
     const disposables = [
       editor.onDidChangeModelContent(() => {
         if (!applyingExternalChangeRef.current) {
-          onChangeRef.current(model.getValue())
+          const nextValue = model.getValue()
+          lastLocalValueRef.current = nextValue
+          onChangeRef.current(nextValue)
         }
       }),
       editor.onKeyDown((event) => {
@@ -216,6 +221,19 @@ export function SourceLensMonacoEditor({
         const key = browserEvent.key
         if (key === 'Escape') {
           event.preventDefault()
+          hideSourceLensMonacoOverlayWidgets()
+          onCancelRef.current()
+          return
+        }
+
+        if (
+          shouldCancelSourceLensOnBackspace({
+            key,
+            value: model.getValue()
+          })
+        ) {
+          event.preventDefault()
+          browserEvent.stopPropagation()
           hideSourceLensMonacoOverlayWidgets()
           onCancelRef.current()
           return
@@ -243,13 +261,8 @@ export function SourceLensMonacoEditor({
           return
         }
 
-        if (key === 'Enter' && isMonacoSuggestWidgetVisible()) {
-          event.preventDefault()
-          editor.trigger('tylina-source-lens', 'acceptSelectedSuggestion', {})
-          return
-        }
-
         event.preventDefault()
+        browserEvent.stopPropagation()
         const sourceLensEnterIntent = createSourceLensEnterKeyIntent({
           key,
           altKey: browserEvent.altKey,
@@ -275,6 +288,7 @@ export function SourceLensMonacoEditor({
         if (sourceLensEnterIntent === 'commit') {
           hideSourceLensMonacoOverlayWidgets()
           onRequestFinishRef.current()
+          return
         }
       })
     ]
@@ -302,13 +316,28 @@ export function SourceLensMonacoEditor({
 
   useEffect(() => {
     const model = modelRef.current
-    if (!model || model.getValue() === value) {
+    if (!model) {
+      return
+    }
+
+    const modelValue = model.getValue()
+    if (
+      !shouldApplySourceLensExternalValue({
+        modelValue,
+        externalValue: value,
+        lastLocalValue: lastLocalValueRef.current
+      })
+    ) {
+      if (modelValue === value && lastLocalValueRef.current === value) {
+        lastLocalValueRef.current = null
+      }
       return
     }
 
     applyingExternalChangeRef.current = true
     try {
       model.setValue(value)
+      lastLocalValueRef.current = null
     } finally {
       applyingExternalChangeRef.current = false
     }

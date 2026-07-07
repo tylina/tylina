@@ -27,6 +27,8 @@ import {
   createReferenceTriggerSourceLensDraft,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
+  shouldApplySourceLensExternalValue,
+  shouldCancelSourceLensOnBackspace,
   shouldAutoTriggerSourceLensSuggest,
   shouldFinishSourceLensOnBoundaryArrow,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
@@ -249,6 +251,27 @@ describe('source lens triggers', () => {
         shiftKey: false
       })
     ).toBeNull()
+  })
+
+  test('only exits the source lens on Backspace when the lens content is empty', () => {
+    expect(
+      shouldCancelSourceLensOnBackspace({
+        key: 'Backspace',
+        value: ''
+      })
+    ).toBe(true)
+    expect(
+      shouldCancelSourceLensOnBackspace({
+        key: 'Backspace',
+        value: '$x$'
+      })
+    ).toBe(false)
+    expect(
+      shouldCancelSourceLensOnBackspace({
+        key: 'Delete',
+        value: ''
+      })
+    ).toBe(false)
   })
 
   test('does not commit changed trigger lens drafts before a successful preview exists', () => {
@@ -898,6 +921,32 @@ describe('source lens triggers', () => {
         draft: newerDraft
       })
     ).toBe(false)
+  })
+
+  test('does not apply stale external lens values over the latest local Monaco edit', () => {
+    expect(
+      shouldApplySourceLensExternalValue({
+        modelValue: '$x$',
+        externalValue: '$xy$',
+        lastLocalValue: '$x$'
+      })
+    ).toBe(false)
+
+    expect(
+      shouldApplySourceLensExternalValue({
+        modelValue: '$x$',
+        externalValue: '$x$',
+        lastLocalValue: '$x$'
+      })
+    ).toBe(false)
+
+    expect(
+      shouldApplySourceLensExternalValue({
+        modelValue: '$x$',
+        externalValue: '$z$',
+        lastLocalValue: null
+      })
+    ).toBe(true)
   })
 
 })
