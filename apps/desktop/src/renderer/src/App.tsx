@@ -116,7 +116,6 @@ import {
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   shouldPreviewSourceLensDraftBeforeFinish,
-  shouldScheduleSourceLensExitMove,
   type SourceLensDraft
 } from './source-lens'
 import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
@@ -1989,8 +1988,7 @@ export function App(): JSX.Element {
       return
     }
 
-    scheduleSourceLensExitMove(
-      draft,
+    scheduleInvisibleSourceLensExitMove(
       exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
     )
 
@@ -2062,7 +2060,7 @@ export function App(): JSX.Element {
         hasPreviewDraft: hasSourceLensPreviewDraft
       })
     ) {
-      scheduleSourceLensExitMove(draft, exitDirection)
+      scheduleInvisibleSourceLensExitMove(exitDirection)
       setEditorState((currentState) =>
         applySourceLensPreviewDraft(currentState, {
           range: draft.range,
@@ -2074,20 +2072,17 @@ export function App(): JSX.Element {
     }
 
     if (sourceLensError) {
-      scheduleSourceLensExitMove(draft, exitDirection)
+      scheduleInvisibleSourceLensExitMove(exitDirection)
       handleCancelSourceLens()
       return
     }
 
-    scheduleSourceLensExitMove(draft, exitDirection)
+    scheduleInvisibleSourceLensExitMove(exitDirection)
     setSourceLensPendingFinish(true)
   }
 
-  function scheduleSourceLensExitMove(
-    draft: SourceLensDraft | null,
-    direction?: DocumentArrowDirection
-  ): void {
-    if (!direction || !shouldScheduleSourceLensExitMove(draft)) {
+  function scheduleInvisibleSourceLensExitMove(direction?: DocumentArrowDirection): void {
+    if (!direction || sourceLensDraft?.triggerKind !== 'invisible-source') {
       return
     }
 
