@@ -66,7 +66,6 @@ export function SourceLensEditor({
   value,
   initialSelection,
   triggerKind,
-  compileError,
   canCommit,
   languageContext,
   isLanguageServiceDocumentSynced,
@@ -82,7 +81,6 @@ export function SourceLensEditor({
   value: string
   initialSelection?: SourceLensTextSelection
   triggerKind?: SourceLensDraft['triggerKind']
-  compileError: string | null
   canCommit: boolean
   languageContext: SourceLensLanguageContext | null
   isLanguageServiceDocumentSynced: boolean
@@ -99,7 +97,7 @@ export function SourceLensEditor({
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
   const [sourceLensLayout, setSourceLensLayout] =
     useState<SourceLensEditorLayout | null>(null)
-  const sourceLensSizing = createSourceLensEditorSizing({ value, compileError })
+  const sourceLensSizing = createSourceLensEditorSizing({ value })
   const sourceLensStyle: CSSProperties & {
     '--source-lens-width-ch': string
     '--source-lens-max-width': string
@@ -205,7 +203,6 @@ export function SourceLensEditor({
     value,
     sourceLensSizing.rowCount,
     sourceLensSizing.widthCh,
-    compileError
   ])
 
   const isSourceLensMeasured = sourceLensLayout !== null
@@ -263,11 +260,6 @@ export function SourceLensEditor({
         onCancel={onCancel}
         onRequestFinish={onRequestFinish}
       />
-      {compileError ? (
-        <p className="sourceLensError" data-testid="source-lens-error">
-          {compileError}
-        </p>
-      ) : null}
       <div className="sourceLensActions" ref={sourceLensActionsRef}>
         <button
           className="sourceLensAction sourceLensActionCommit"

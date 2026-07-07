@@ -283,6 +283,12 @@ export function SourceLensMonacoEditor({
         if (sourceLensEnterIntent === 'commit' && canCommitRef.current) {
           hideSourceLensMonacoOverlayWidgets()
           onCommitRef.current()
+          return
+        }
+
+        if (sourceLensEnterIntent === 'commit' && !canCommitRef.current) {
+          hideSourceLensMonacoOverlayWidgets()
+          onRequestFinishRef.current()
         }
       })
     ]

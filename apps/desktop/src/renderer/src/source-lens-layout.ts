@@ -28,7 +28,6 @@ export interface SourceLensEditorLayout {
 
 export interface SourceLensEditorSizingInput {
   value: string
-  compileError: string | null
 }
 
 export interface SourceLensEditorSizing {
@@ -110,8 +109,7 @@ export function createSourceLensEditorLayout({
 }
 
 export function createSourceLensEditorSizing({
-  value,
-  compileError
+  value
 }: SourceLensEditorSizingInput): SourceLensEditorSizing {
   const lines = value.split('\n')
   const rowCount = Math.min(
@@ -124,7 +122,7 @@ export function createSourceLensEditorSizing({
   return {
     rowCount,
     widthCh,
-    size: rowCount === 1 && !compileError ? 'inline' : 'block'
+    size: rowCount === 1 ? 'inline' : 'block'
   }
 }
 

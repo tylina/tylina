@@ -559,8 +559,7 @@ export function App(): JSX.Element {
   const shouldShowCompileNotice =
     !isBrowsingWorkspaceWithoutMain &&
     editorState.compileStatus === 'failed' &&
-    editorState.compileError &&
-    !(sourceLensDraft && hasSourceLensPreviewDraft)
+    editorState.compileError
 
   useEffect(() => {
     return () => {
@@ -1214,7 +1213,6 @@ export function App(): JSX.Element {
                 selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
                 sourceLensDraft={sourceLensDraft}
                 documentFocusRequest={sourceLensFocusReturnRequest}
-                sourceLensError={sourceLensError}
                 canCommitSourceLensDraft={canCommitSourceLensDraft}
                 canOpenSourceLens={canOpenSourceLens}
                 sourceLensLanguageContext={sourceLensLanguageContext}
@@ -1279,7 +1277,6 @@ export function App(): JSX.Element {
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             sourceLensDraft={sourceLensDraft}
             documentFocusRequest={sourceLensFocusReturnRequest}
-            sourceLensError={sourceLensError}
             canCommitSourceLensDraft={canCommitSourceLensDraft}
             canOpenSourceLens={canOpenSourceLens}
             sourceLensLanguageContext={sourceLensLanguageContext}
@@ -2802,7 +2799,6 @@ function PreviewPane({
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
   documentFocusRequest = 0,
-  sourceLensError,
   canCommitSourceLensDraft,
   canOpenSourceLens,
   sourceLensLanguageContext,
@@ -2841,7 +2837,6 @@ function PreviewPane({
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
   documentFocusRequest?: number
-  sourceLensError: string | null
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
   sourceLensLanguageContext: SourceLensLanguageContext | null
@@ -3417,7 +3412,6 @@ function PreviewPane({
                     value={sourceLensDraft.value}
                     initialSelection={sourceLensDraft.initialSelection}
                     triggerKind={sourceLensDraft.triggerKind}
-                    compileError={sourceLensError}
                     canCommit={canCommitSourceLensDraft}
                     languageContext={sourceLensLanguageContext}
                     isLanguageServiceDocumentSynced={

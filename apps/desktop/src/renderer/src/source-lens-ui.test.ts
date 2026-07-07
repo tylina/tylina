@@ -112,8 +112,7 @@ describe('source lens editor layout', () => {
   test('allows taller multi-line Monaco lenses without making single-line lenses block-sized', () => {
     expect(
       createSourceLensEditorSizing({
-        value: 'let x = 1',
-        compileError: null
+        value: 'let x = 1'
       })
     ).toEqual({
       rowCount: 1,
@@ -123,8 +122,7 @@ describe('source lens editor layout', () => {
 
     expect(
       createSourceLensEditorSizing({
-        value: Array.from({ length: 18 }, (_, index) => `line ${index}`).join('\n'),
-        compileError: null
+        value: Array.from({ length: 18 }, (_, index) => `line ${index}`).join('\n')
       })
     ).toMatchObject({
       rowCount: 14,

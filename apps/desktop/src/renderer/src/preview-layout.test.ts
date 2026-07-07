@@ -1028,6 +1028,12 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('createSourceLensEnterKeyIntent')
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'commit'")
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      "sourceLensEnterIntent === 'commit' && canCommitRef.current"
+    )
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      "sourceLensEnterIntent === 'commit' && !canCommitRef.current"
+    )
     expect(sourceLensUiSource).not.toContain('commitOnEnter')
     expect(sourceLensUiSource).not.toContain(
       "(event.metaKey || event.ctrlKey) && event.key === 'Enter'"
@@ -1035,7 +1041,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('sourceLensDraft ? [] : selectedRenderedPositions')
     expect(lensSource).toContain('data-testid="source-lens-button"')
     expect(lensSource).toContain('data-testid="source-lens"')
-    expect(lensSource).toContain('data-testid="source-lens-error"')
+    expect(lensSource).not.toContain('data-testid="source-lens-error"')
     expect(lensSource).toContain('createSourceLensEditorLayout')
     expect(lensSource).toContain('getBoundingClientRect()')
     expect(lensSource).toContain('documentViewportRect')
@@ -1049,13 +1055,13 @@ describe('Typst preview layout CSS', () => {
     )
     expect(appSource).toContain("editorState.pendingSourcePatch?.kind === 'source-lens-preview'")
     expect(appSource).toContain('shouldShowCompileNotice')
-    expect(appSource).toContain('!(sourceLensDraft && hasSourceLensPreviewDraft)')
+    expect(appSource).not.toContain('!(sourceLensDraft && hasSourceLensPreviewDraft)')
     expect(lensSource).toContain("key === 'Escape'")
     expect(lensSource).not.toContain('dangerouslySetInnerHTML={{ __html: sourceLensDraft')
     expect(styles).toContain('.sourceLensButton')
     expect(styles).toContain('.sourceLens')
     expect(styles).toContain('.sourceLensMonacoEditor')
-    expect(styles).toContain('.sourceLensError')
+    expect(styles).not.toContain('.sourceLensError')
     expect(styles).toContain('--source-lens-max-width')
     expect(styles).not.toContain(".sourceLens[data-source-lens-vertical='above']")
   })

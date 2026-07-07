@@ -1046,13 +1046,6 @@ textarea {
   background: rgba(15, 23, 42, 0.26);
 }
 
-.sourceLensError {
-  margin: 0;
-  color: #a1361c;
-  font-size: 12px;
-  line-height: 1.35;
-}
-
 .sourceLensActions {
   position: absolute;
   top: 0;
