@@ -1110,7 +1110,13 @@ describe('Typst preview layout CSS', () => {
       'onRequestFinishRef.current(createSourceLensBoundaryFinishDirection(key))'
     )
     expect(sourceLensUiSource).toContain('event.relatedTarget')
-    expect(sourceLensMonacoEditorUiSource).toContain('shouldFinishSourceLensOnBoundaryArrow')
+    expect(sourceLensMonacoEditorUiSource).toContain(
+      'shouldRequestSourceLensBoundaryFinishAfterArrow'
+    )
+    expect(sourceLensMonacoEditorUiSource).toContain('requestAnimationFrame')
+    expect(appSource).toContain('isSourceLensKeyboardEventTarget(event)')
+    expect(sourceLensMonacoEditorUiSource).not.toContain('event.stopPropagation()')
+    expect(sourceLensMonacoEditorUiSource).not.toContain('browserEvent.stopPropagation()')
     expect(sourceLensMonacoEditorUiSource).toContain("key === 'ArrowUp'")
     expect(sourceLensMonacoEditorUiSource).toContain("key === 'ArrowDown'")
   })

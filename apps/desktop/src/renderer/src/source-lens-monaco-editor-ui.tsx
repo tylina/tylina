@@ -20,7 +20,8 @@ import { registerSourceLensMonacoLanguageProviders } from './source-lens-monaco-
 import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
-  shouldFinishSourceLensOnBoundaryArrow,
+  shouldRequestSourceLensBoundaryFinishAfterArrow,
+  type SourceLensBoundaryArrowKey,
   type SourceLensTextSelection
 } from './source-lens'
 
@@ -65,6 +66,7 @@ export function SourceLensMonacoEditor({
   const applyingExternalChangeRef = useRef(false)
   const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const autoTriggerSuggestTimeoutRef = useRef<number | null>(null)
+  const boundaryArrowFrameRef = useRef<number | null>(null)
   const hasAutoTriggeredSuggestRef = useRef(false)
   const languageContextRef = useRef<SourceLensLanguageContext | null>(languageContext)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
@@ -98,6 +100,59 @@ export function SourceLensMonacoEditor({
 
     editor.trigger('tylina-source-lens', 'hideSuggestWidget', {})
     editor.trigger('tylina-source-lens', 'editor.action.hideHover', {})
+  }
+  const scheduleBoundaryFinishAfterArrow = ({
+    editor,
+    model,
+    key,
+    beforeSelection,
+    altKey,
+    ctrlKey,
+    metaKey,
+    shiftKey,
+    suggestWidgetVisible
+  }: {
+    editor: monaco.editor.IStandaloneCodeEditor
+    model: monaco.editor.ITextModel
+    key: SourceLensBoundaryArrowKey
+    beforeSelection: SourceLensTextSelection
+    altKey: boolean
+    ctrlKey: boolean
+    metaKey: boolean
+    shiftKey: boolean
+    suggestWidgetVisible: boolean
+  }): void => {
+    if (boundaryArrowFrameRef.current !== null) {
+      window.cancelAnimationFrame(boundaryArrowFrameRef.current)
+    }
+
+    boundaryArrowFrameRef.current = window.requestAnimationFrame(() => {
+      boundaryArrowFrameRef.current = null
+      if (editorRef.current !== editor || modelRef.current !== model) {
+        return
+      }
+
+      const afterSelection = createSourceLensSelectionFromMonacoSelection(
+        model,
+        editor.getSelection()
+      )
+      if (
+        shouldRequestSourceLensBoundaryFinishAfterArrow({
+          value: model.getValue(),
+          beforeSelection,
+          afterSelection,
+          key,
+          altKey,
+          ctrlKey,
+          metaKey,
+          shiftKey,
+          suggestWidgetVisible: suggestWidgetVisible || isMonacoSuggestWidgetVisible()
+        })
+      ) {
+        hideSourceLensMonacoOverlayWidgets()
+        onRequestFinishRef.current(createSourceLensBoundaryFinishDirection(key))
+      }
+    })
   }
 
   useEffect(() => {
@@ -165,7 +220,6 @@ export function SourceLensMonacoEditor({
         }
       }),
       editor.onKeyDown((event) => {
-        event.stopPropagation()
         const browserEvent = event.browserEvent
         const key = browserEvent.key
         if (key === 'Escape') {
@@ -175,23 +229,21 @@ export function SourceLensMonacoEditor({
           return
         }
 
-        if (
-          (key === 'ArrowLeft' ||
-            key === 'ArrowRight' ||
-            key === 'ArrowUp' ||
-            key === 'ArrowDown') &&
-          shouldFinishSourceLensOnBoundaryArrow({
-            value: model.getValue(),
-            selection: createSourceLensSelectionFromMonacoSelection(
+        if (isSourceLensBoundaryArrowKey(key)) {
+          scheduleBoundaryFinishAfterArrow({
+            editor,
+            model,
+            key,
+            beforeSelection: createSourceLensSelectionFromMonacoSelection(
               model,
               editor.getSelection()
             ),
-            key
+            altKey: browserEvent.altKey,
+            ctrlKey: browserEvent.ctrlKey,
+            metaKey: browserEvent.metaKey,
+            shiftKey: browserEvent.shiftKey,
+            suggestWidgetVisible: isMonacoSuggestWidgetVisible()
           })
-        ) {
-          event.preventDefault()
-          hideSourceLensMonacoOverlayWidgets()
-          onRequestFinishRef.current(createSourceLensBoundaryFinishDirection(key))
           return
         }
 
@@ -243,6 +295,10 @@ export function SourceLensMonacoEditor({
       if (autoTriggerSuggestTimeoutRef.current !== null) {
         window.clearTimeout(autoTriggerSuggestTimeoutRef.current)
         autoTriggerSuggestTimeoutRef.current = null
+      }
+      if (boundaryArrowFrameRef.current !== null) {
+        window.cancelAnimationFrame(boundaryArrowFrameRef.current)
+        boundaryArrowFrameRef.current = null
       }
       hideSourceLensMonacoOverlayWidgets()
       editor.dispose()
@@ -461,6 +517,15 @@ function createSourceLensBoundaryFinishDirection(
     case 'ArrowDown':
       return 'down'
   }
+}
+
+function isSourceLensBoundaryArrowKey(key: string): key is SourceLensBoundaryArrowKey {
+  return (
+    key === 'ArrowLeft' ||
+    key === 'ArrowRight' ||
+    key === 'ArrowUp' ||
+    key === 'ArrowDown'
+  )
 }
 
 function clampTextOffset(offset: number, length: number): number {

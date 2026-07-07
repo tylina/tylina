@@ -28,6 +28,7 @@ import {
   canCommitSourceLensDraftValue,
   shouldAutoTriggerSourceLensSuggest,
   shouldFinishSourceLensOnBoundaryArrow,
+  shouldRequestSourceLensBoundaryFinishAfterArrow,
   shouldPreviewSourceLensDraftBeforeFinish
 } from './source-lens'
 import type { SourceLensDraft } from './source-lens'
@@ -107,6 +108,74 @@ describe('source lens triggers', () => {
         key: 'ArrowDown'
       })
     ).toBe(true)
+  })
+
+  test('lets Monaco handle source lens arrow editing before requesting a boundary finish', () => {
+    expect(
+      shouldRequestSourceLensBoundaryFinishAfterArrow({
+        value: '$x$',
+        beforeSelection: { start: 1, end: 1 },
+        afterSelection: { start: 2, end: 2 },
+        key: 'ArrowRight',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        suggestWidgetVisible: false
+      })
+    ).toBe(false)
+    expect(
+      shouldRequestSourceLensBoundaryFinishAfterArrow({
+        value: '$x$',
+        beforeSelection: { start: 3, end: 3 },
+        afterSelection: { start: 3, end: 3 },
+        key: 'ArrowRight',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        suggestWidgetVisible: false
+      })
+    ).toBe(true)
+    expect(
+      shouldRequestSourceLensBoundaryFinishAfterArrow({
+        value: '$x$',
+        beforeSelection: { start: 0, end: 3 },
+        afterSelection: { start: 3, end: 3 },
+        key: 'ArrowRight',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        suggestWidgetVisible: false
+      })
+    ).toBe(false)
+    expect(
+      shouldRequestSourceLensBoundaryFinishAfterArrow({
+        value: '$x$',
+        beforeSelection: { start: 3, end: 3 },
+        afterSelection: { start: 3, end: 3 },
+        key: 'ArrowRight',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: true,
+        suggestWidgetVisible: false
+      })
+    ).toBe(false)
+    expect(
+      shouldRequestSourceLensBoundaryFinishAfterArrow({
+        value: '$x$',
+        beforeSelection: { start: 1, end: 1 },
+        afterSelection: { start: 1, end: 1 },
+        key: 'ArrowUp',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        suggestWidgetVisible: true
+      })
+    ).toBe(false)
   })
 
   test('inserts a newline into the source lens draft at the current selection', () => {

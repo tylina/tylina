@@ -993,6 +993,7 @@ collapsed Document selection has no rendered caret
 - 多行 lens 按内容行数自适应高度，超过最大行数才显示内部滚动。
 - Lens 默认出现在 active edit range 上方或最近不遮挡的位置，空间不足时翻转；可临时拖动避让内容，拖动不进入 source/history。
 - Lens 旁只保留两个小圆形浮动 icon: check 确认、x 取消；不要标题栏、说明文字、重 toolbar、属性面板或大 modal。
+- Lens 内部是正常 source editor surface: ArrowLeft/Right/Up/Down、Shift+Arrow、Primary/Option+Arrow 等必须先交给 Monaco/Tinymist editor 处理 caret、selection、word/line movement 和 suggest widget；只有裸方向键在 Monaco 处理后 selection 没有变化且仍处于真实边界时，才按该方向离开 lens 并回到 Document target resolution。不能在 keydown 阶段用 `preventDefault` 抢走正常编辑。
 - Enter/check 只有在最新 draft 真实编译成功时确认；Escape/x 取消并恢复打开前 source、preview、selection/caret 和 history。
 - Focus 离开或点击其它位置时，如果最新 draft 成功就确认，失败就取消；不能用旧成功 preview 提交当前 pending/failed draft。
 

@@ -1571,6 +1571,10 @@ export function App(): JSX.Element {
       return
     }
 
+    if (isSourceLensKeyboardEventTarget(event)) {
+      return
+    }
+
     if (isUndoShortcut(event)) {
       event.preventDefault()
       setEditorState((currentState) => applyEditorHistoryUndo(currentState))
@@ -2536,6 +2540,13 @@ function isDocumentInputBridgeTarget(event: KeyboardEvent<HTMLElement>): boolean
   return (
     event.target instanceof HTMLTextAreaElement &&
     event.target.classList.contains('documentInputBridge')
+  )
+}
+
+function isSourceLensKeyboardEventTarget(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    event.target instanceof Element &&
+    Boolean(event.target.closest('[data-testid="source-lens"]'))
   )
 }
 

@@ -143,6 +143,49 @@ export function shouldFinishSourceLensOnBoundaryArrow({
   return key === 'ArrowUp' ? !beforeCaret.includes('\n') : !afterCaret.includes('\n')
 }
 
+export function shouldRequestSourceLensBoundaryFinishAfterArrow({
+  value,
+  beforeSelection,
+  afterSelection,
+  key,
+  altKey,
+  ctrlKey,
+  metaKey,
+  shiftKey,
+  suggestWidgetVisible
+}: {
+  value: string
+  beforeSelection: SourceLensTextSelection
+  afterSelection: SourceLensTextSelection
+  key: SourceLensBoundaryArrowKey
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+  shiftKey: boolean
+  suggestWidgetVisible: boolean
+}): boolean {
+  if (altKey || ctrlKey || metaKey || shiftKey || suggestWidgetVisible) {
+    return false
+  }
+
+  const before = normalizeSourceLensTextSelection(beforeSelection, value.length)
+  const after = normalizeSourceLensTextSelection(afterSelection, value.length)
+  if (
+    before.start !== before.end ||
+    after.start !== after.end ||
+    before.start !== after.start ||
+    before.end !== after.end
+  ) {
+    return false
+  }
+
+  return shouldFinishSourceLensOnBoundaryArrow({
+    value,
+    selection: after,
+    key
+  })
+}
+
 export function createInlineMathTriggerSourceLensDraft(
   state: EditorState
 ): SourceLensDraft | null {
@@ -377,6 +420,18 @@ function createSelectionLabelTriggerSourceLensDraft(
     sourceRevision: state.workspace.sourceRevision,
     initialSelection: LABEL_TRIGGER_DRAFT_SELECTION,
     triggerKind: 'label'
+  }
+}
+
+function normalizeSourceLensTextSelection(
+  selection: SourceLensTextSelection,
+  length: number
+): SourceLensTextSelection {
+  const start = clampTextOffset(selection.start, length)
+  const end = clampTextOffset(selection.end, length)
+  return {
+    start: Math.min(start, end),
+    end: Math.max(start, end)
   }
 }
 
