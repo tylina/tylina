@@ -519,11 +519,13 @@ impl CompiledMappingSnapshot {
             }
         }
 
-        let Some(leaf) = document_target_leaf_at(&root, source.text(), source_offset) else {
+        let Some(leaf) = document_target_leaf_at(&root, source_offset) else {
             return Ok(None);
         };
 
-        if leaf.kind() == SyntaxKind::Text && !is_raw_text_leaf(&leaf) {
+        if leaf.kind() == SyntaxKind::Text
+            && has_exact_rendered_text_caret_for_source_offset(&doc, &source, source_offset)
+        {
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(&source, &file_path, source_offset)?,
@@ -808,11 +810,11 @@ fn document_deletion_target_for_context(
         return Ok(None);
     }
 
-    let Some(leaf) = document_target_leaf_at(root, source.text(), probe_offset) else {
+    let Some(leaf) = document_target_leaf_at(root, probe_offset) else {
         return Ok(None);
     };
 
-    if leaf.kind() == SyntaxKind::Text && !is_raw_text_leaf(&leaf) {
+    if leaf.kind() == SyntaxKind::Text {
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, probe_offset)?,
@@ -844,7 +846,12 @@ fn document_target_for_semantic_node(
     if !allow_visible_boundary
         && (source_offset == range.start || source_offset == range.end)
         && !is_intrinsically_invisible
-        && !is_line_start_visible_structure_boundary(source.text(), source_offset, &range, kind)
+        && !is_line_start_visible_structure_boundary(
+            source.text(),
+            source_offset,
+            &range,
+            kind,
+        )
     {
         return Ok(None);
     }
@@ -1166,31 +1173,10 @@ fn is_document_text_leaf(node: &LinkedNode) -> bool {
     matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
 }
 
-fn is_raw_text_leaf(node: &LinkedNode) -> bool {
-    let mut current = Some(node.clone());
-    while let Some(current_node) = current {
-        if current_node.kind() == SyntaxKind::Raw {
-            return true;
-        }
-
-        current = current_node.parent().cloned();
-    }
-
-    false
-}
-
-fn document_target_leaf_at<'a>(
-    root: &'a LinkedNode<'a>,
-    source_text: &str,
-    cursor: usize,
-) -> Option<LinkedNode<'a>> {
+fn document_target_leaf_at<'a>(root: &'a LinkedNode<'a>, cursor: usize) -> Option<LinkedNode<'a>> {
     if let Some(text_leaf) = root.leaf_at(cursor, Side::Before).filter(|node| {
         node.range().end == cursor && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
     }) {
-        return Some(text_leaf);
-    }
-
-    if let Some(text_leaf) = trailing_same_line_space_text_leaf(root, source_text, cursor) {
         return Some(text_leaf);
     }
 
@@ -1212,32 +1198,6 @@ fn document_target_leaf_at<'a>(
     }
 
     Some(leaf)
-}
-
-fn trailing_same_line_space_text_leaf<'a>(
-    root: &'a LinkedNode<'a>,
-    source_text: &str,
-    cursor: usize,
-) -> Option<LinkedNode<'a>> {
-    let space = root.leaf_at(cursor, Side::Before)?;
-    if space.kind() != SyntaxKind::Space || space.range().end != cursor {
-        return None;
-    }
-
-    let range = space.range();
-    if source_text
-        .get(range.start..range.end)
-        .is_none_or(|text| text.contains('\n'))
-    {
-        return None;
-    }
-
-    let previous = space.prev_leaf()?;
-    if previous.kind() == SyntaxKind::Text {
-        Some(previous)
-    } else {
-        None
-    }
 }
 
 fn document_target_boundary_node_for_deletion<'a>(
@@ -1602,6 +1562,69 @@ fn rendered_caret_positions_for_source_offset(
     }
 
     positions
+}
+
+fn has_exact_rendered_text_caret_for_source_offset(
+    document: &TypstDocument,
+    source: &Source,
+    cursor: usize,
+) -> bool {
+    fn is_jumpable_text(node: &LinkedNode) -> bool {
+        matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+    }
+
+    let root = LinkedNode::new(source.root());
+    let Some(node) = root
+        .leaf_at(cursor, Side::Before)
+        .filter(is_jumpable_text)
+        .or_else(|| root.leaf_at(cursor, Side::After).filter(is_jumpable_text))
+    else {
+        return false;
+    };
+
+    let TypstDocument::Paged(paged_doc) = document else {
+        return false;
+    };
+
+    let span = node.span();
+    let offset = cursor.saturating_sub(node.offset());
+    paged_doc
+        .pages()
+        .iter()
+        .any(|page| find_exact_caret_in_frame(&page.frame, span, offset).is_some())
+}
+
+fn find_exact_caret_in_frame(frame: &Frame, span: Span, offset: usize) -> Option<(Point, Abs)> {
+    for &(mut pos, ref item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                if let Some((point, height)) = find_exact_caret_in_frame(&group.frame, span, offset)
+                {
+                    return Some((point + pos, height));
+                }
+            }
+            FrameItem::Text(text) => {
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    if glyph.span.0 == span {
+                        let glyph_start = glyph.span.1 as usize;
+                        let glyph_end = glyph_start + glyph.range().len();
+                        if (glyph_start..=glyph_end).contains(&offset) {
+                            let mut point =
+                                cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
+                            point.y = text_caret_bottom_y(text, pos.y);
+                            return Some((point, text.size));
+                        }
+                    }
+
+                    pos.x += width;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
 }
 
 fn rendered_markup_marker_positions_for_source_offset(
