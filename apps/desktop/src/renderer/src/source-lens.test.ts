@@ -25,6 +25,7 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
@@ -38,6 +39,40 @@ import {
 import type { SourceLensDraft } from './source-lens'
 
 describe('source lens triggers', () => {
+  test('keeps source lens editor sessions stable while editing one draft', () => {
+    const source = 'Alpha $x$ Beta\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha x Beta</text></svg>'
+      }
+    ])
+    const mathStart = source.indexOf('$x$')
+    const mathEnd = mathStart + '$x$'.length
+    const range = createSourceRangeForOffsets(rendered, mathStart, mathEnd)
+    const draft: SourceLensDraft = {
+      range,
+      value: '$x$',
+      originalValue: '$x$',
+      anchorBoxes: [{ pageIndex: 0, x: 120, y: 96, width: 12, height: 16 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      triggerKind: 'inline-math'
+    }
+
+    expect(createSourceLensDraftSessionKey({ ...draft, value: '$xy$' })).toBe(
+      createSourceLensDraftSessionKey({ ...draft, languageVersion: 2 })
+    )
+    expect(createSourceLensDraftSessionKey({
+      ...draft,
+      range: createSourceRangeForOffsets(rendered, mathStart + 1, mathEnd)
+    })).not.toBe(createSourceLensDraftSessionKey(draft))
+    expect(createSourceLensDraftSessionKey({
+      ...draft,
+      sourceRevision: rendered.workspace.sourceRevision + 1
+    })).not.toBe(createSourceLensDraftSessionKey(draft))
+  })
+
   test('auto-triggers Monaco suggestions only for semantic trigger lenses', () => {
     expect(shouldAutoTriggerSourceLensSuggest('code')).toBe(true)
     expect(shouldAutoTriggerSourceLensSuggest('reference')).toBe(true)

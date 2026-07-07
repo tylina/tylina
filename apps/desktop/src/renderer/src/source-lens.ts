@@ -130,6 +130,19 @@ export function createSourceLensDraftReplacement(draft: SourceLensDraft): string
   return `${draft.replacementPrefix ?? ''}${draft.value}${draft.replacementSuffix ?? ''}`
 }
 
+export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string {
+  return [
+    draft.range.filePath,
+    draft.range.start.offset,
+    draft.range.end.offset,
+    draft.sourceRevision,
+    draft.triggerKind ?? 'manual',
+    draft.originalValue,
+    draft.replacementPrefix ?? '',
+    draft.replacementSuffix ?? ''
+  ].join('\u001f')
+}
+
 export function shouldPreviewSourceLensDraftBeforeFinish({
   draft,
   hasPreviewDraft

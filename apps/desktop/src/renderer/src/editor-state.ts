@@ -1463,7 +1463,9 @@ export function applySourceLensPreviewDraft(
     replacement: string
   }
 ): EditorState {
-  const activePatch = isSourceLensPreviewPatch(state.pendingSourcePatch)
+  const activePatch =
+    isSourceLensPreviewPatch(state.pendingSourcePatch) &&
+    isSameSourceRange(state.pendingSourcePatch.sourceRange, range)
     ? state.pendingSourcePatch
     : null
   const filePath = activePatch?.filePath ?? range.filePath

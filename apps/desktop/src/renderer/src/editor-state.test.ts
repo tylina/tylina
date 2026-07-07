@@ -2816,6 +2816,55 @@ After.
     )
   })
 
+  test('source lens preview starts a fresh patch when the replacement range changes', () => {
+    const source = 'Alpha Beta Gamma\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha Beta Gamma</text></svg>'
+      }
+    ])
+    const alphaRange = createSourceRangeForOffsets(
+      rendered,
+      source.indexOf('Alpha'),
+      source.indexOf('Alpha') + 'Alpha'.length
+    )
+    const gammaRange = createSourceRangeForOffsets(
+      rendered,
+      source.indexOf('Gamma'),
+      source.indexOf('Gamma') + 'Gamma'.length
+    )
+    const alphaSelected = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, alphaRange),
+      [{ pageIndex: 0, x: 72, y: 96, width: 38, height: 16 }]
+    )
+    const alphaDraft = applySourceLensPreviewDraft(alphaSelected, {
+      range: alphaRange,
+      replacement: 'First'
+    })
+    const gammaSelected = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(alphaDraft, gammaRange),
+      [{ pageIndex: 0, x: 156, y: 96, width: 48, height: 16 }]
+    )
+
+    const gammaDraft = applySourceLensPreviewDraft(gammaSelected, {
+      range: gammaRange,
+      replacement: 'Last'
+    })
+
+    expect(gammaDraft.pendingSourcePatch).toMatchObject({
+      kind: 'source-lens-preview',
+      sourceRange: gammaRange,
+      originalSelectedRenderedSelectionBoxes: [
+        { pageIndex: 0, x: 156, y: 96, width: 48, height: 16 }
+      ]
+    })
+    expect(createEditorCompileWorkspace(gammaDraft).files[
+      gammaDraft.workspace.mainFilePath
+    ]?.contents).toBe('Alpha Beta Last\n')
+  })
+
   test('source pane follows an imported file source range instead of showing the main file', () => {
     const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
     const depFilePath = '/untitled/dep.typ'

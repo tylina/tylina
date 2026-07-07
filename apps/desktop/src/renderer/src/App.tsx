@@ -111,6 +111,7 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
@@ -3430,6 +3431,7 @@ function PreviewPane({
                 onCancelSourceLens &&
                 onRequestSourceLensFinish ? (
                   <SourceLensEditor
+                    key={createSourceLensDraftSessionKey(sourceLensDraft)}
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
