@@ -2815,6 +2815,35 @@ function createTypstPageOverlayStyle({
   }
 }
 
+function createSourceLensAvoidanceBoxes({
+  anchorPage,
+  boxes,
+  pages
+}: {
+  anchorPage: EditorState['preview']['svgPages'][number]
+  boxes: EditorState['selectedRenderedSelectionBoxes']
+  pages: EditorState['preview']['svgPages']
+}): EditorState['selectedRenderedSelectionBoxes'] {
+  const anchorPageOffset = getRenderedSvgPageOffset(anchorPage)
+
+  return boxes.flatMap((box) => {
+    const boxPage = pages.find((page) => page.pageIndex === box.pageIndex)
+    if (!boxPage) {
+      return []
+    }
+
+    const boxPageOffset = getRenderedSvgPageOffset(boxPage)
+    return [
+      {
+        ...box,
+        pageIndex: anchorPage.pageIndex,
+        x: box.x + boxPageOffset.x - anchorPageOffset.x,
+        y: box.y + boxPageOffset.y - anchorPageOffset.y
+      }
+    ]
+  })
+}
+
 function getRenderedSvgPageOffset(
   page: Pick<EditorState['preview']['svgPages'][number], 'pageOffset'>
 ): { x: number; y: number } {
@@ -3271,6 +3300,13 @@ function PreviewPane({
               overlaySelectionBoxes[0]?.pageIndex === page.pageIndex
                 ? overlaySelectionBoxes[0]
                 : null
+            const sourceLensAvoidanceBoxes = sourceLensAnchorBox
+              ? createSourceLensAvoidanceBoxes({
+                  anchorPage: page,
+                  boxes: overlaySelectionBoxes,
+                  pages: svgPages
+                })
+              : []
             const documentInputBridgeStyle =
               activeInputBridgePlacement?.pageIndex === page.pageIndex
                 ? activeInputBridgePlacement.style
@@ -3479,6 +3515,7 @@ function PreviewPane({
                   <SourceLensEditor
                     key={createSourceLensDraftSessionKey(sourceLensDraft)}
                     anchorBox={sourceLensAnchorBox}
+                    selectionBoxes={sourceLensAvoidanceBoxes}
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
                     initialSelection={sourceLensDraft.initialSelection}

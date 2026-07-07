@@ -3,14 +3,16 @@ import type { EditorState } from './editor-state'
 export const SOURCE_LENS_DOCUMENT_MARGIN_PX = 8
 export const SOURCE_LENS_DOCUMENT_GAP_PX = 8
 export const SOURCE_LENS_ACTION_GAP_PX = 6
-export const SOURCE_LENS_MAX_VISIBLE_ROWS = 14
-export const SOURCE_LENS_MAX_HEIGHT_PX = 360
+const SOURCE_LENS_MIN_VISIBLE_HEIGHT_PX = 36
+export const SOURCE_LENS_MAX_VISIBLE_ROWS = 28
+export const SOURCE_LENS_MAX_HEIGHT_PX = 560
 
 export interface SourceLensEditorLayoutInput {
   pageRect: { width: number; height: number }
   documentViewportRect?: { x: number; y: number; width: number; height: number }
   pageSize: { width: number; height: number }
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
+  avoidanceBoxes?: EditorState['selectedRenderedSelectionBoxes']
   lensSize: { width: number; height: number }
   actionRailSize?: { width: number; height: number }
   marginPx: number
@@ -23,6 +25,7 @@ export interface SourceLensEditorLayout {
   topPx: number
   widthPx: number
   maxWidthPx: number
+  maxHeightPx: number
   verticalPlacement: 'above' | 'below'
 }
 
@@ -38,10 +41,12 @@ export interface SourceLensEditorSizing {
 
 interface SourceLensVerticalCandidate {
   placement: SourceLensEditorLayout['verticalPlacement']
-  preferredTopPx: number
   topPx: number
+  maxHeightPx: number
+  heightPx: number
   overlapPx: number
-  availableGapPx: number
+  availableHeightPx: number
+  isViable: boolean
 }
 
 export function createSourceLensEditorLayout({
@@ -49,6 +54,7 @@ export function createSourceLensEditorLayout({
   documentViewportRect,
   pageSize,
   anchorBox,
+  avoidanceBoxes,
   lensSize,
   actionRailSize,
   marginPx,
@@ -59,18 +65,10 @@ export function createSourceLensEditorLayout({
   const gap = Math.max(0, gapPx)
   const pageWidth = Math.max(1, pageRect.width)
   const pageHeight = Math.max(1, pageRect.height)
-  const viewportLeft = clamp(documentViewportRect?.x ?? 0, 0, pageWidth)
-  const viewportTop = clamp(documentViewportRect?.y ?? 0, 0, pageHeight)
-  const viewportRight = clamp(
-    viewportLeft + Math.max(1, documentViewportRect?.width ?? pageWidth),
-    viewportLeft,
-    pageWidth
-  )
-  const viewportBottom = clamp(
-    viewportTop + Math.max(1, documentViewportRect?.height ?? pageHeight),
-    viewportTop,
-    pageHeight
-  )
+  const viewportLeft = documentViewportRect?.x ?? 0
+  const viewportTop = documentViewportRect?.y ?? 0
+  const viewportRight = viewportLeft + Math.max(1, documentViewportRect?.width ?? pageWidth)
+  const viewportBottom = viewportTop + Math.max(1, documentViewportRect?.height ?? pageHeight)
   const actionRailWidth = Math.max(0, actionRailSize?.width ?? 0)
   const actionRailHeight = Math.max(0, actionRailSize?.height ?? 0)
   const actionGap = actionRailWidth > 0 ? Math.max(0, actionGapPx) : 0
@@ -84,8 +82,17 @@ export function createSourceLensEditorLayout({
   const scaleY = pageHeight / Math.max(1, pageSize.height)
   const selectionLeft = anchorBox.x * scaleX
   const selectionRight = (anchorBox.x + anchorBox.width) * scaleX
-  const selectionTop = (anchorBox.y - anchorBox.height) * scaleY
-  const selectionBottom = anchorBox.y * scaleY
+  const verticalAvoidanceBoxes = avoidanceBoxes ?? []
+  const visibleAvoidanceBoxes = verticalAvoidanceBoxes.filter((box) => {
+    const boxTop = (box.y - box.height) * scaleY
+    const boxBottom = box.y * scaleY
+    return boxBottom >= viewportTop && boxTop <= viewportBottom
+  })
+  const selectionBoundsBoxes =
+    visibleAvoidanceBoxes.length > 0 ? visibleAvoidanceBoxes : [anchorBox]
+  const selectionTop =
+    Math.min(...selectionBoundsBoxes.map((box) => box.y - box.height)) * scaleY
+  const selectionBottom = Math.max(...selectionBoundsBoxes.map((box) => box.y)) * scaleY
   const preferredLeft = selectionLeft
   const visualWidth = width + actionGap + actionRailWidth
   const left = clamp(preferredLeft, viewportLeft + margin, viewportRight - margin - visualWidth)
@@ -104,6 +111,7 @@ export function createSourceLensEditorLayout({
     topPx: verticalCandidate.topPx,
     widthPx: width,
     maxWidthPx: maxWidth,
+    maxHeightPx: verticalCandidate.maxHeightPx,
     verticalPlacement: verticalCandidate.placement
   }
 }
@@ -112,12 +120,18 @@ export function createSourceLensEditorSizing({
   value
 }: SourceLensEditorSizingInput): SourceLensEditorSizing {
   const lines = value.split('\n')
-  const rowCount = Math.min(
-    SOURCE_LENS_MAX_VISIBLE_ROWS,
-    Math.max(1, lines.length)
-  )
   const longestLineLength = Math.max(1, ...lines.map((line) => line.length))
   const widthCh = Math.min(58, Math.max(12, longestLineLength + 2))
+  const rowCount = Math.min(
+    SOURCE_LENS_MAX_VISIBLE_ROWS,
+    Math.max(
+      1,
+      lines.reduce(
+        (count, line) => count + Math.max(1, Math.ceil(Math.max(1, line.length) / widthCh)),
+        0
+      )
+    )
+  )
 
   return {
     rowCount,
@@ -145,72 +159,75 @@ function chooseSourceLensVerticalCandidate({
 }): SourceLensVerticalCandidate {
   const above = createSourceLensVerticalCandidate({
     placement: 'above',
-    preferredTopPx: selectionTop - gap - height,
-    availableGapPx: selectionTop - viewportTop,
     viewportTop,
     viewportBottom,
     margin,
+    gap,
     height,
     selectionTop,
     selectionBottom
   })
   const below = createSourceLensVerticalCandidate({
     placement: 'below',
-    preferredTopPx: selectionBottom + gap,
-    availableGapPx: viewportBottom - selectionBottom,
     viewportTop,
     viewportBottom,
     margin,
+    gap,
     height,
     selectionTop,
     selectionBottom
   })
 
-  if (above.overlapPx === 0 && below.overlapPx !== 0) {
-    return above
-  }
-  if (below.overlapPx === 0 && above.overlapPx !== 0) {
+  if (below.isViable && below.overlapPx === 0) {
     return below
   }
-  if (above.overlapPx !== below.overlapPx) {
-    return above.overlapPx < below.overlapPx ? above : below
-  }
-  if (above.overlapPx === 0) {
+  if (above.isViable && above.overlapPx === 0) {
     return above
   }
 
-  return above.availableGapPx >= below.availableGapPx ? above : below
+  if (above.overlapPx !== below.overlapPx) {
+    return above.overlapPx < below.overlapPx ? above : below
+  }
+
+  return below.availableHeightPx >= above.availableHeightPx ? below : above
 }
 
 function createSourceLensVerticalCandidate({
   placement,
-  preferredTopPx,
-  availableGapPx,
   viewportTop,
   viewportBottom,
   margin,
+  gap,
   height,
   selectionTop,
   selectionBottom
 }: {
   placement: SourceLensEditorLayout['verticalPlacement']
-  preferredTopPx: number
-  availableGapPx: number
   viewportTop: number
   viewportBottom: number
   margin: number
+  gap: number
   height: number
   selectionTop: number
   selectionBottom: number
 }): SourceLensVerticalCandidate {
-  const topPx = clamp(preferredTopPx, viewportTop + margin, viewportBottom - margin - height)
+  const sideTop = placement === 'above' ? viewportTop + margin : selectionBottom + gap
+  const sideBottom = placement === 'above' ? selectionTop - gap : viewportBottom - margin
+  const availableHeightPx = Math.max(0, sideBottom - sideTop)
+  const heightPx = Math.max(1, Math.min(height, Math.max(1, availableHeightPx)))
+  const topPx =
+    placement === 'above'
+      ? Math.max(viewportTop + margin, sideBottom - heightPx)
+      : Math.min(sideTop, viewportBottom - margin - heightPx)
 
   return {
     placement,
-    preferredTopPx,
     topPx,
-    availableGapPx,
-    overlapPx: getIntervalOverlapPx(topPx, topPx + height, selectionTop, selectionBottom)
+    maxHeightPx: Math.max(1, availableHeightPx),
+    heightPx,
+    availableHeightPx,
+    overlapPx: getIntervalOverlapPx(topPx, topPx + heightPx, selectionTop, selectionBottom),
+    isViable: availableHeightPx >= SOURCE_LENS_MIN_VISIBLE_HEIGHT_PX
   }
 }
 

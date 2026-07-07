@@ -6,7 +6,7 @@ import {
 } from './source-lens-layout'
 
 describe('source lens editor layout', () => {
-  test('prefers placing the lens above the selected document range', () => {
+  test('prefers placing the lens below the selected document range', () => {
     const layout = createSourceLensEditorLayout({
       pageRect: { width: 640, height: 800 },
       pageSize: { width: 320, height: 400 },
@@ -16,8 +16,8 @@ describe('source lens editor layout', () => {
       gapPx: 8
     })
 
-    expect(layout.verticalPlacement).toBe('above')
-    expect(layout.topPx).toBe(320)
+    expect(layout.verticalPlacement).toBe('below')
+    expect(layout.topPx).toBe(448)
   })
 
   test('uses the lower side when the selected range is too close to the top edge', () => {
@@ -46,6 +46,95 @@ describe('source lens editor layout', () => {
 
     expect(layout.verticalPlacement).toBe('below')
     expect(layout.topPx).toBeGreaterThanOrEqual(42 + 8)
+  })
+
+  test('places a lower lens below every selected document box instead of only the anchor box', () => {
+    const layout = createSourceLensEditorLayout({
+      pageRect: { width: 640, height: 260 },
+      pageSize: { width: 640, height: 260 },
+      anchorBox: { pageIndex: 0, x: 120, y: 120, width: 80, height: 20 },
+      avoidanceBoxes: [
+        { pageIndex: 0, x: 120, y: 120, width: 80, height: 20 },
+        { pageIndex: 0, x: 120, y: 180, width: 160, height: 20 }
+      ],
+      lensSize: { width: 260, height: 56 },
+      marginPx: 8,
+      gapPx: 8
+    })
+
+    expect(layout.verticalPlacement).toBe('below')
+    expect(layout.topPx).toBe(188)
+    expect(layout.maxHeightPx).toBe(64)
+  })
+
+  test('keeps a tall lens below when the lower visible band can contain a scrollable lens', () => {
+    const layout = createSourceLensEditorLayout({
+      pageRect: { width: 640, height: 420 },
+      pageSize: { width: 640, height: 420 },
+      anchorBox: { pageIndex: 0, x: 120, y: 260, width: 80, height: 20 },
+      lensSize: { width: 260, height: 360 },
+      marginPx: 8,
+      gapPx: 8
+    })
+
+    expect(layout.verticalPlacement).toBe('below')
+    expect(layout.topPx).toBe(268)
+    expect(layout.maxHeightPx).toBe(144)
+  })
+
+  test('uses the document viewport below the current page instead of clamping to the page', () => {
+    const layout = createSourceLensEditorLayout({
+      pageRect: { width: 640, height: 420 },
+      documentViewportRect: { x: 0, y: 0, width: 640, height: 720 },
+      pageSize: { width: 640, height: 420 },
+      anchorBox: { pageIndex: 0, x: 120, y: 400, width: 80, height: 20 },
+      lensSize: { width: 260, height: 180 },
+      marginPx: 8,
+      gapPx: 8
+    })
+
+    expect(layout.verticalPlacement).toBe('below')
+    expect(layout.topPx).toBe(408)
+    expect(layout.maxHeightPx).toBe(304)
+  })
+
+  test('places a lower lens below visible selection boxes that extend past the anchor page', () => {
+    const layout = createSourceLensEditorLayout({
+      pageRect: { width: 640, height: 420 },
+      documentViewportRect: { x: 0, y: 0, width: 640, height: 840 },
+      pageSize: { width: 640, height: 420 },
+      anchorBox: { pageIndex: 0, x: 120, y: 400, width: 80, height: 20 },
+      avoidanceBoxes: [
+        { pageIndex: 0, x: 120, y: 400, width: 80, height: 20 },
+        { pageIndex: 1, x: 120, y: 500, width: 160, height: 20 }
+      ],
+      lensSize: { width: 260, height: 180 },
+      marginPx: 8,
+      gapPx: 8
+    })
+
+    expect(layout.verticalPlacement).toBe('below')
+    expect(layout.topPx).toBe(508)
+    expect(layout.maxHeightPx).toBe(324)
+  })
+
+  test('ignores selection boxes outside the current document viewport when placing the lens', () => {
+    const layout = createSourceLensEditorLayout({
+      pageRect: { width: 640, height: 420 },
+      documentViewportRect: { x: 0, y: 0, width: 640, height: 520 },
+      pageSize: { width: 640, height: 420 },
+      anchorBox: { pageIndex: 0, x: 120, y: 360, width: 80, height: 20 },
+      avoidanceBoxes: [
+        { pageIndex: 0, x: 120, y: 360, width: 80, height: 20 },
+        { pageIndex: 3, x: 120, y: 920, width: 160, height: 20 }
+      ],
+      lensSize: { width: 260, height: 80 },
+      marginPx: 8,
+      gapPx: 8
+    })
+
+    expect(layout.verticalPlacement).toBe('below')
+    expect(layout.topPx).toBe(368)
   })
 
   test('keeps an upper lens above the selected range instead of covering it', () => {
@@ -125,8 +214,17 @@ describe('source lens editor layout', () => {
         value: Array.from({ length: 18 }, (_, index) => `line ${index}`).join('\n')
       })
     ).toMatchObject({
-      rowCount: 14,
+      rowCount: 18,
       size: 'block'
     })
+  })
+
+  test('estimates soft-wrapped long source lens lines as multiple visible rows', () => {
+    const sizing = createSourceLensEditorSizing({
+      value: 'let very-long-source-lens-line = "' + 'x'.repeat(120) + '"'
+    })
+
+    expect(sizing.rowCount).toBeGreaterThan(1)
+    expect(sizing.size).toBe('block')
   })
 })

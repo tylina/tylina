@@ -62,6 +62,7 @@ export function SourceLensButton({
 
 export function SourceLensEditor({
   anchorBox,
+  selectionBoxes,
   pageSize,
   value,
   initialSelection,
@@ -77,6 +78,7 @@ export function SourceLensEditor({
   onRequestFinish
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
+  selectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   pageSize: { width: number; height: number }
   value: string
   initialSelection?: SourceLensTextSelection
@@ -95,6 +97,10 @@ export function SourceLensEditor({
   const sourceLensActionsRef = useRef<HTMLDivElement>(null)
   const pointerDownInsideRef = useRef(false)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
+  const selectionBoxesKey =
+    selectionBoxes
+      ?.map((box) => `${box.pageIndex}:${box.x}:${box.y}:${box.width}:${box.height}`)
+      .join('|') ?? ''
   const [sourceLensLayout, setSourceLensLayout] =
     useState<SourceLensEditorLayout | null>(null)
   const sourceLensSizing = createSourceLensEditorSizing({ value })
@@ -111,7 +117,9 @@ export function SourceLensEditor({
     '--source-lens-max-width': sourceLensLayout
       ? `${sourceLensLayout.maxWidthPx}px`
       : `calc(100% - ${SOURCE_LENS_DOCUMENT_MARGIN_PX * 2}px)`,
-    '--source-lens-max-height': `${SOURCE_LENS_MAX_HEIGHT_PX}px`
+    '--source-lens-max-height': sourceLensLayout
+      ? `${sourceLensLayout.maxHeightPx}px`
+      : `${SOURCE_LENS_MAX_HEIGHT_PX}px`
   }
 
   useLayoutEffect(() => {
@@ -142,6 +150,7 @@ export function SourceLensEditor({
         },
         pageSize,
         anchorBox,
+        avoidanceBoxes: selectionBoxes,
         lensSize: {
           width: sourceLensRect.width,
           height: sourceLensRect.height
@@ -163,6 +172,7 @@ export function SourceLensEditor({
         currentLayout.topPx === nextLayout.topPx &&
         currentLayout.widthPx === nextLayout.widthPx &&
         currentLayout.maxWidthPx === nextLayout.maxWidthPx &&
+        currentLayout.maxHeightPx === nextLayout.maxHeightPx &&
         currentLayout.verticalPlacement === nextLayout.verticalPlacement
           ? currentLayout
           : nextLayout
@@ -198,6 +208,7 @@ export function SourceLensEditor({
     anchorBox.y,
     anchorBox.width,
     anchorBox.height,
+    selectionBoxesKey,
     pageSize.width,
     pageSize.height,
     value,

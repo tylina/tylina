@@ -1044,6 +1044,7 @@ describe('Typst preview layout CSS', () => {
     expect(lensSource).toContain('createSourceLensEditorLayout')
     expect(lensSource).toContain('getBoundingClientRect()')
     expect(lensSource).toContain('documentViewportRect')
+    expect(appSource).toContain('createSourceLensAvoidanceBoxes')
     expect(lensSource).toContain('actionRailSize')
     expect(lensSource).toContain('new ResizeObserver(scheduleMeasure)')
     expect(lensSource).toContain('<SourceLensMonacoEditor')
