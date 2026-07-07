@@ -470,8 +470,11 @@ function createTextCaretTriggerSourceLensDraft(
     return null
   }
 
+  const triggerRange =
+    createDocumentAnchorTriggerRange(state, replacementRange, triggerKind) ?? replacementRange
+
   return {
-    range: replacementRange,
+    range: triggerRange,
     value,
     originalValue,
     ...(replacementPrefix ? { replacementPrefix } : {}),
@@ -489,6 +492,68 @@ function createTextCaretTriggerSourceLensDraft(
     initialSelection,
     triggerKind
   }
+}
+
+function createDocumentAnchorTriggerRange(
+  state: EditorState,
+  range: SourceRange,
+  triggerKind: NonNullable<SourceLensDraft['triggerKind']>
+): SourceRange | null {
+  if (
+    triggerKind !== 'code' ||
+    state.pendingSourcePatch?.kind !== 'document-anchor-preview' ||
+    !isSameCollapsedSourceRange(state.pendingSourcePatch.selectedSourceRange, range)
+  ) {
+    return null
+  }
+
+  const source = state.workspace.files[range.filePath]?.contents
+  if (source === undefined) {
+    return null
+  }
+
+  const insertionOffset = createEmptyLineAnchorTriggerInsertionOffset(source, range.start.offset)
+  if (insertionOffset === null || insertionOffset === range.start.offset) {
+    return null
+  }
+
+  return createSourceRangeForSelection({
+    source,
+    mainFilePath: range.filePath,
+    selection: { start: insertionOffset, end: insertionOffset }
+  })
+}
+
+function createEmptyLineAnchorTriggerInsertionOffset(
+  source: string,
+  offset: number
+): number | null {
+  if (!Number.isInteger(offset) || offset < 0 || offset > source.length) {
+    return null
+  }
+
+  const lineStart = source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+  const nextLineBreak = source.indexOf('\n', offset)
+  const lineEnd = nextLineBreak === -1 ? source.length : nextLineBreak
+  if (lineStart !== offset || lineEnd !== offset) {
+    return null
+  }
+
+  const nextOffset = nextLineBreak === -1 ? source.length : nextLineBreak + 1
+  if (nextOffset >= source.length || source[nextOffset] !== '\n') {
+    return null
+  }
+
+  return nextOffset
+}
+
+function isSameCollapsedSourceRange(left: SourceRange, right: SourceRange): boolean {
+  return (
+    left.filePath === right.filePath &&
+    left.start.offset === left.end.offset &&
+    right.start.offset === right.end.offset &&
+    left.start.offset === right.start.offset
+  )
 }
 
 function isCollapsedSourceRange(range: SourceRange): boolean {

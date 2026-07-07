@@ -7,6 +7,7 @@ import {
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
+  applyDocumentCaretMove,
   commitSourceLensPreviewDraft,
   createDocumentTargetMoveIntent,
   createEditorCompileWorkspace,
@@ -571,6 +572,185 @@ describe('source lens triggers', () => {
     expect(createEditorCompileWorkspace(previewed).files[
       previewed.workspace.mainFilePath
     ]?.contents).toBe('Text\n\n#let x = 1\n== Title\n')
+  })
+
+  test('inserts trigger lens draft preview at a collapsed caret without replacing surrounding newlines', () => {
+    const source = '= Tylina\n\nText\n\n\n== Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const insertionOffset = source.indexOf('Text') + 'Text\n'.length
+    const insertionRange = createSourceRangeForOffsets(rendered, insertionOffset)
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, insertionRange),
+      [{ pageIndex: 0, x: 96, y: 120, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(selected)
+    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+    const previewed = editedDraft
+      ? applySourceLensPreviewDraft(selected, {
+          range: editedDraft.range,
+          replacement: createSourceLensDraftReplacement(editedDraft)
+        })
+      : selected
+    const draftSource =
+      createEditorCompileWorkspace(previewed).files[previewed.workspace.mainFilePath]?.contents
+
+    expect(insertionRange.start.offset).toBe(insertionRange.end.offset)
+    expect(draft?.range).toEqual(insertionRange)
+    expect(draftSource).toBe('= Tylina\n\nText\n#let x = 1\n\n== Title\n')
+  })
+
+  test('creates code and math trigger lenses from exactly the collapsed caret range', () => {
+    const source = '= Tylina\n\nText\n\n\n== Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const caretOffset = source.indexOf('Text') + 'Text\n'.length
+    const caretRange = createSourceRangeForOffsets(rendered, caretOffset)
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, caretRange),
+      [{ pageIndex: 0, x: 96, y: 120, height: 16, kind: 'text' }]
+    )
+
+    const codeDraft = createCodeTriggerSourceLensDraft(selected)
+    const mathDraft = createInlineMathTriggerSourceLensDraft(selected)
+
+    expect(caretRange.start.offset).toBe(caretRange.end.offset)
+    expect(codeDraft).toMatchObject({
+      range: caretRange,
+      value: '#',
+      originalValue: '',
+      initialSelection: { start: 1, end: 1 },
+      triggerKind: 'code'
+    })
+    expect(mathDraft).toMatchObject({
+      range: caretRange,
+      value: '$$',
+      originalValue: '',
+      initialSelection: { start: 1, end: 1 },
+      triggerKind: 'inline-math'
+    })
+    expect(createEditorCompileWorkspace(selected).files[
+      selected.workspace.mainFilePath
+    ]?.contents).toBe(source)
+  })
+
+  test('uses the empty-line placeholder anchor as the collapsed code trigger insertion range', () => {
+    const source = '= Tylina\n\nText\n\n\n== Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const textEndOffset = source.indexOf('Text') + 'Text'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, textEndOffset)),
+      [{ pageIndex: 0, x: 120, y: 120, height: 16, kind: 'text' }]
+    )
+    const emptyLineAnchor = applySelectedRenderedPositions(
+      applyDocumentCaretMove(selected, 'down'),
+      [{ pageIndex: 0, x: 96, y: 144, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(emptyLineAnchor)
+    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+    const previewed = editedDraft
+      ? applySourceLensPreviewDraft(emptyLineAnchor, {
+          range: editedDraft.range,
+          replacement: createSourceLensDraftReplacement(editedDraft)
+        })
+      : emptyLineAnchor
+
+    expect(draft?.range.start.offset).toBe(source.indexOf('\n\n\n==') + '\n\n'.length)
+    expect(createEditorCompileWorkspace(previewed).files[
+      previewed.workspace.mainFilePath
+    ]?.contents).toBe('= Tylina\n\nText\n\n#let x = 1\n== Title\n')
+  })
+
+  test('commits a successful code trigger lens preview at the original collapsed insertion range', () => {
+    const source = '= Tylina\n\nText\n\n\n== Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const textEndOffset = source.indexOf('Text') + 'Text'.length
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, textEndOffset)),
+      [{ pageIndex: 0, x: 120, y: 120, height: 16, kind: 'text' }]
+    )
+    const emptyLineAnchor = applySelectedRenderedPositions(
+      applyDocumentCaretMove(selected, 'down'),
+      [{ pageIndex: 0, x: 96, y: 144, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(emptyLineAnchor)
+    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+    const previewed = editedDraft
+      ? applySourceLensPreviewDraft(emptyLineAnchor, {
+          range: editedDraft.range,
+          replacement: createSourceLensDraftReplacement(editedDraft)
+        })
+      : emptyLineAnchor
+    const successfulPreview = applyRenderedSvgPages(previewed, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(successfulPreview)
+
+    expect(committed.source).toBe('= Tylina\n\nText\n\n#let x = 1\n== Title\n')
+    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(
+      committed.source
+    )
+    expect(committed.pendingSourcePatch).toBeNull()
+  })
+
+  test('repeated trigger lens draft previews keep using the original collapsed range', () => {
+    const source = '= Tylina\n\nText\n\n\n== Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const insertionOffset = source.indexOf('Text') + 'Text\n'.length
+    const range = createSourceRangeForOffsets(rendered, insertionOffset)
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, range),
+      [{ pageIndex: 0, x: 96, y: 120, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(selected)
+    const first = draft
+      ? applySourceLensPreviewDraft(selected, {
+          range: draft.range,
+          replacement: '#let x'
+        })
+      : selected
+    const second = draft
+      ? applySourceLensPreviewDraft(first, {
+          range: draft.range,
+          replacement: '#let x = 1'
+        })
+      : first
+
+    expect(createEditorCompileWorkspace(second).files[
+      second.workspace.mainFilePath
+    ]?.contents).toBe('= Tylina\n\nText\n#let x = 1\n\n== Title\n')
   })
 
   test('does not create a label trigger draft for a plain paragraph text caret', () => {
