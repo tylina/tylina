@@ -1489,6 +1489,9 @@ export function applySourceLensPreviewDraft(
     originalSource.slice(0, selection.start) +
     replacement +
     originalSource.slice(selection.end)
+  if (activePatch && nextSource === activePatch.draftSource) {
+    return state
+  }
   if (!activePatch && nextSource === originalSource) {
     return state
   }

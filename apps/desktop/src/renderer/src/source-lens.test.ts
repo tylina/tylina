@@ -812,6 +812,41 @@ describe('source lens triggers', () => {
     expect(committed.selectedRenderedSelectionBoxes).toEqual([])
   })
 
+  test('keeps a successful source lens preview committable when the same draft is applied again', () => {
+    const source = 'Alpha $x$ Beta'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha x Beta</text></svg>'
+      }
+    ])
+    const mathStart = source.indexOf('$x$')
+    const mathEnd = mathStart + '$x$'.length
+    const range = createSourceRangeForOffsets(rendered, mathStart, mathEnd)
+    const previewed = applySourceLensPreviewDraft(rendered, {
+      range,
+      replacement: '$y$'
+    })
+    const successfulPreview = applyRenderedSvgPages(previewed, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha y Beta</text></svg>'
+      }
+    ])
+
+    const appliedAgain = applySourceLensPreviewDraft(successfulPreview, {
+      range,
+      replacement: '$y$'
+    })
+    const committed = commitSourceLensPreviewDraft(appliedAgain)
+
+    expect(appliedAgain.compileStatus).toBe('success')
+    expect(committed.source).toBe('Alpha $y$ Beta')
+    expect(committed.pendingSourcePatch).toBeNull()
+  })
+
 })
 
 function createSourceRangeForOffsets(
