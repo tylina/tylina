@@ -47,6 +47,18 @@ export function shouldAutoTriggerSourceLensSuggest(
   return triggerKind === 'code' || triggerKind === 'reference'
 }
 
+export function shouldResolveDocumentTargetAfterSourceLensExit(
+  triggerKind: SourceLensDraft['triggerKind'] | undefined
+): boolean {
+  return (
+    triggerKind === 'code' ||
+    triggerKind === 'inline-math' ||
+    triggerKind === 'reference' ||
+    triggerKind === 'label' ||
+    triggerKind === 'invisible-source'
+  )
+}
+
 export function shouldCancelSourceLensOnBackspace({
   key,
   value
