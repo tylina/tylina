@@ -665,7 +665,7 @@ export function createDocumentCaretMoveTargetRange(
   })
 }
 
-function createDocumentTargetBoundaryMoveRange(
+export function createDocumentTargetBoundaryMoveRange(
   state: EditorState,
   range: SourceRange,
   direction: DocumentArrowDirection
@@ -880,7 +880,13 @@ export function canApplyDocumentTargetMoveResolution(
   const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
   const hasResolvableDocumentSurface =
     currentState.compileStatus === 'success' ||
-    isDocumentAnchorPreviewPatch(currentState.pendingSourcePatch)
+    isDocumentAnchorPreviewPatch(currentState.pendingSourcePatch) ||
+    (
+      currentState.compileStatus === 'compiling' &&
+      currentState.preview.kind === 'typst' &&
+      currentState.preview.snapshot.renderGeneration === currentWorkspace.renderGeneration &&
+      currentState.preview.snapshot.sourceRevision === currentWorkspace.sourceRevision
+    )
 
   return (
     createEditorCompileRequestKey(currentState) === requestKey &&
