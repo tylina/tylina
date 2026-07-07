@@ -59,9 +59,18 @@ export function createWorkspacePersistenceService({
       await writeJsonFile(settingsFilePath, splitState.settings)
       await writeJsonFile(recentFilePath, splitState.recent)
       for (const draft of splitState.drafts) {
+        await rm(draft.dirPath, { recursive: true, force: true })
         await mkdir(draft.dirPath, { recursive: true })
         await writeJsonFile(draft.metadataPath, draft.metadata)
-        await writeAtomicFile(draft.mainFilePath, draft.contents)
+        for (const file of draft.files) {
+          await writeAtomicFile(file.storagePath, file.contents)
+        }
+        for (const resource of draft.resources) {
+          await writeAtomicBufferFile(
+            resource.storagePath,
+            Buffer.from(resource.contentsBase64, 'base64')
+          )
+        }
       }
     },
     async openWorkspaceItem() {
@@ -249,13 +258,20 @@ interface PersistedWorkspaceRecentFile {
 interface PersistedDraftFile {
   dirPath: string
   metadataPath: string
-  mainFilePath: string
-  contents: string
+  files: Array<{
+    storagePath: string
+    contents: string
+  }>
+  resources: Array<{
+    storagePath: string
+    contentsBase64: string
+  }>
   metadata: {
     version: 1
     kind: 'untitled'
     rootPath: string
     mainFilePath: string
+    activeSourceFilePath: string
     label: string
     title: string | null
     updatedAt: number
@@ -307,20 +323,38 @@ function createPersistedDraftFile({
   session: PersistedWorkspaceSession
   draftsDirPath: string
 }): PersistedDraftFile {
-  const contents = workspace.files[workspace.mainFilePath]?.contents ?? ''
   const draftId = createDraftIdFromRootPath(workspace.rootPath)
   const dirPath = createDraftDirectoryPath(draftsDirPath, draftId)
+  const files = Object.values(workspace.files).flatMap((file) => {
+    const storagePath = createDraftStoragePath({
+      dirPath,
+      rootPath: workspace.rootPath,
+      virtualPath: file.path
+    })
+    return storagePath ? [{ storagePath, contents: file.contents }] : []
+  })
+  const resources = Object.values(workspace.resources).flatMap((resource) => {
+    const storagePath = createDraftStoragePath({
+      dirPath,
+      rootPath: workspace.rootPath,
+      virtualPath: resource.path
+    })
+    return storagePath && resource.contentsBase64
+      ? [{ storagePath, contentsBase64: resource.contentsBase64 }]
+      : []
+  })
 
   return {
     dirPath,
     metadataPath: join(dirPath, 'metadata.json'),
-    mainFilePath: join(dirPath, 'main.typ'),
-    contents,
+    files,
+    resources,
     metadata: {
       version: 1,
       kind: 'untitled',
       rootPath: workspace.rootPath,
       mainFilePath: workspace.mainFilePath,
+      activeSourceFilePath: workspace.activeSourceFilePath,
       label: createDraftDisplayTitle({ workspace, session }),
       title: createDraftTitle({ workspace, session }),
       updatedAt: session.updatedAt
@@ -399,18 +433,44 @@ async function readPersistedDraftWorkspace(
     const metadata = parsePersistedDraftMetadata(
       await readFile(join(dirPath, 'metadata.json'), 'utf8')
     )
-    const contents = await readFile(join(dirPath, 'main.typ'), 'utf8')
+    const entries = await scanPersistedDraftFolder({
+      dirPath,
+      rootPath: metadata.rootPath
+    })
+    const files: PersistedWorkspaceRecord['files'] = {}
+    const resources: PersistedWorkspaceRecord['resources'] = {}
+    for (const entry of entries) {
+      if (entry.virtualPath.endsWith('.typ')) {
+        files[entry.virtualPath] = {
+          path: entry.virtualPath,
+          contents: await readFile(entry.storagePath, 'utf8')
+        }
+        continue
+      }
+
+      const resourceKind = createWorkspaceResourceKind(entry.virtualPath)
+      if (!resourceKind) {
+        continue
+      }
+      resources[entry.virtualPath] = {
+        path: entry.virtualPath,
+        kind: resourceKind,
+        contentsBase64: (await readFile(entry.storagePath)).toString('base64')
+      }
+    }
+
+    if (!files[metadata.mainFilePath]) {
+      return null
+    }
+
     return {
       rootPath: metadata.rootPath,
       mainFilePath: metadata.mainFilePath,
-      activeSourceFilePath: metadata.mainFilePath,
-      files: {
-        [metadata.mainFilePath]: {
-          path: metadata.mainFilePath,
-          contents
-        }
-      },
-      resources: {}
+      activeSourceFilePath: files[metadata.activeSourceFilePath]
+        ? metadata.activeSourceFilePath
+        : metadata.mainFilePath,
+      files,
+      resources
     }
   } catch {
     return null
@@ -468,6 +528,10 @@ function parsePersistedDraftMetadata(text: string): PersistedDraftFile['metadata
     kind: 'untitled',
     rootPath: asString(value.rootPath) ?? '/drafts/recovered',
     mainFilePath: asString(value.mainFilePath) ?? '/drafts/recovered/main.typ',
+    activeSourceFilePath:
+      asString(value.activeSourceFilePath) ??
+      asString(value.mainFilePath) ??
+      '/drafts/recovered/main.typ',
     label: asString(value.label) ?? asString(value.title) ?? 'Untitled',
     title: asNullableString(value.title),
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now()
@@ -482,6 +546,13 @@ async function writeAtomicFile(path: string, contents: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const temporaryPath = `${path}.tmp`
   await writeFile(temporaryPath, contents, 'utf8')
+  await rename(temporaryPath, path)
+}
+
+async function writeAtomicBufferFile(path: string, contents: Uint8Array): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const temporaryPath = `${path}.tmp`
+  await writeFile(temporaryPath, contents)
   await rename(temporaryPath, path)
 }
 
@@ -661,6 +732,101 @@ function createDraftIdFromRootPath(rootPath: string): string {
 
 function createDraftDirectoryPath(draftsDirPath: string, draftId: string): string {
   return join(draftsDirPath, sanitizeDraftId(draftId))
+}
+
+function createDraftStoragePath({
+  dirPath,
+  rootPath,
+  virtualPath
+}: {
+  dirPath: string
+  rootPath: string
+  virtualPath: string
+}): string | null {
+  const normalizedRootPath = normalizePath(rootPath)
+  const normalizedVirtualPath = normalizePath(virtualPath)
+  if (
+    normalizedVirtualPath !== normalizedRootPath &&
+    !normalizedVirtualPath.startsWith(`${normalizedRootPath}/`)
+  ) {
+    return null
+  }
+
+  const relativePath = normalizedVirtualPath
+    .slice(normalizedRootPath.length)
+    .replace(/^\/+/u, '')
+  if (!relativePath || relativePath.split('/').some((part) => part === '..')) {
+    return null
+  }
+
+  return join(dirPath, ...relativePath.split('/'))
+}
+
+interface PersistedDraftFolderEntry {
+  storagePath: string
+  virtualPath: string
+}
+
+async function scanPersistedDraftFolder({
+  dirPath,
+  rootPath
+}: {
+  dirPath: string
+  rootPath: string
+}): Promise<PersistedDraftFolderEntry[]> {
+  const entries: PersistedDraftFolderEntry[] = []
+  await scanPersistedDraftFolderInto({
+    dirPath,
+    rootPath: normalizePath(rootPath),
+    relativeParts: [],
+    entries
+  })
+  return entries.sort((left, right) => comparePath(left.virtualPath, right.virtualPath))
+}
+
+async function scanPersistedDraftFolderInto({
+  dirPath,
+  rootPath,
+  relativeParts,
+  entries
+}: {
+  dirPath: string
+  rootPath: string
+  relativeParts: string[]
+  entries: PersistedDraftFolderEntry[]
+}): Promise<void> {
+  const currentPath = join(dirPath, ...relativeParts)
+  const directoryEntries = await readdir(currentPath, { withFileTypes: true })
+  for (const entry of directoryEntries.sort((left, right) =>
+    left.name.localeCompare(right.name, 'en')
+  )) {
+    if (relativeParts.length === 0 && entry.name === 'metadata.json') {
+      continue
+    }
+    if (entry.name.endsWith('.tmp')) {
+      continue
+    }
+
+    const nextRelativeParts = [...relativeParts, entry.name]
+    if (entry.isDirectory()) {
+      await scanPersistedDraftFolderInto({
+        dirPath,
+        rootPath,
+        relativeParts: nextRelativeParts,
+        entries
+      })
+      continue
+    }
+
+    if (!entry.isFile()) {
+      continue
+    }
+
+    entries.push({
+      storagePath: join(dirPath, ...nextRelativeParts),
+      virtualPath: `${rootPath}/${nextRelativeParts.join('/')}`
+    })
+  }
 }
 
 function createDraftDisplayTitle({

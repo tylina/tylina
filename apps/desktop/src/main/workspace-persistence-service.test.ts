@@ -84,6 +84,94 @@ describe('workspace persistence service', () => {
     }
   })
 
+  test('saves and loads an untitled draft template as a whole directory', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-template-draft-roundtrip-'))
+    const settingsFilePath = join(dir, 'v1', 'settings.json')
+    const recentFilePath = join(dir, 'v1', 'recent.json')
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath,
+      recentFilePath,
+      draftsDirPath
+    })
+    const templateSession: PersistedWorkspaceSession = {
+      ...sessionFixture,
+      workspaces: [
+        {
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          activeSourceFilePath: `${draftRootPath}/sections/intro.typ`,
+          files: {
+            [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' },
+            [`${draftRootPath}/sections/intro.typ`]: {
+              path: `${draftRootPath}/sections/intro.typ`,
+              contents: 'Intro\n'
+            }
+          },
+          resources: {
+            [`${draftRootPath}/images/logo.svg`]: {
+              path: `${draftRootPath}/images/logo.svg`,
+              kind: 'image',
+              contentsBase64: Buffer.from('<svg />').toString('base64')
+            },
+            [`${draftRootPath}/data/table.csv`]: {
+              path: `${draftRootPath}/data/table.csv`,
+              kind: 'data',
+              contentsBase64: Buffer.from('x,y\n').toString('base64')
+            }
+          }
+        }
+      ]
+    }
+
+    try {
+      await service.saveSession(templateSession)
+
+      await expect(readFile(join(draftsDirPath, draftId, 'main.typ'), 'utf8')).resolves.toBe(
+        '= Main\n'
+      )
+      await expect(
+        readFile(join(draftsDirPath, draftId, 'sections', 'intro.typ'), 'utf8')
+      ).resolves.toBe('Intro\n')
+      await expect(
+        readFile(join(draftsDirPath, draftId, 'images', 'logo.svg'), 'utf8')
+      ).resolves.toBe('<svg />')
+      await expect(
+        readFile(join(draftsDirPath, draftId, 'data', 'table.csv'), 'utf8')
+      ).resolves.toBe('x,y\n')
+      await expect(service.loadSession()).resolves.toMatchObject({
+        workspaces: [
+          {
+            rootPath: draftRootPath,
+            mainFilePath: draftMainFilePath,
+            activeSourceFilePath: `${draftRootPath}/sections/intro.typ`,
+            files: {
+              [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' },
+              [`${draftRootPath}/sections/intro.typ`]: {
+                path: `${draftRootPath}/sections/intro.typ`,
+                contents: 'Intro\n'
+              }
+            },
+            resources: {
+              [`${draftRootPath}/images/logo.svg`]: {
+                path: `${draftRootPath}/images/logo.svg`,
+                kind: 'image',
+                contentsBase64: Buffer.from('<svg />').toString('base64')
+              },
+              [`${draftRootPath}/data/table.csv`]: {
+                path: `${draftRootPath}/data/table.csv`,
+                kind: 'data',
+                contentsBase64: Buffer.from('x,y\n').toString('base64')
+              }
+            }
+          }
+        ]
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('ignores corrupt or schema-invalid settings and recent files instead of crashing startup', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-session-invalid-'))
     const settingsFilePath = join(dir, 'v1', 'settings.json')

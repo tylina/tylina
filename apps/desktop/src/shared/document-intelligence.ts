@@ -8,6 +8,7 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceApi } from './source-editor-language-service'
+import type { TemplateGalleryApi } from './template-gallery'
 import type { WorkspacePersistenceApi } from './workspace-persistence'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
@@ -133,4 +134,5 @@ export interface TylinaApi {
   }
   sourceEditorLanguageService: SourceEditorLanguageServiceApi
   workspacePersistence: WorkspacePersistenceApi
+  templateGallery: TemplateGalleryApi
 }

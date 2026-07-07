@@ -5,6 +5,7 @@ import {
   type TylinaApi
 } from '../shared/document-intelligence'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
+import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 
 const api: TylinaApi = {
@@ -94,6 +95,32 @@ const api: TylinaApi = {
     },
     deleteRecentEntry(entry) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, entry)
+    }
+  },
+  templateGallery: {
+    loadCatalog() {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadCatalog)
+    },
+    loadState() {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadState)
+    },
+    setFavorite(template, isFavorite) {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.setFavorite, template, isFavorite)
+    },
+    initializeAsDraft(template) {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.initializeAsDraft, template)
+    },
+    initializeInFolder(template) {
+      return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.initializeInFolder, template)
+    },
+    onShowBrowser(handler) {
+      const listener = (_event: IpcRendererEvent, payload: unknown): void => {
+        handler((payload as Parameters<typeof handler>[0]) ?? null)
+      }
+      ipcRenderer.on(TEMPLATE_GALLERY_CHANNELS.showBrowser, listener)
+      return () => {
+        ipcRenderer.removeListener(TEMPLATE_GALLERY_CHANNELS.showBrowser, listener)
+      }
     }
   }
 }
