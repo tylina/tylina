@@ -380,15 +380,16 @@ function isPendingAnchoredSourceLensTriggerKey(
 
 function createSourceLensTriggerDraftForKey(
   state: EditorState,
-  key: PendingAnchoredSourceLensTriggerKey
+  key: PendingAnchoredSourceLensTriggerKey,
+  options: { range?: SourceRange } = {}
 ): SourceLensDraft | null {
   switch (key) {
     case '$':
-      return createInlineMathTriggerSourceLensDraft(state)
+      return createInlineMathTriggerSourceLensDraft(state, options)
     case '#':
-      return createCodeTriggerSourceLensDraft(state)
+      return createCodeTriggerSourceLensDraft(state, options)
     case '@':
-      return createReferenceTriggerSourceLensDraft(state)
+      return createReferenceTriggerSourceLensDraft(state, options)
   }
 }
 
@@ -805,8 +806,7 @@ export function App(): JSX.Element {
     if (
       !isDocumentEditingSurfaceActive ||
       editorState.workspace.sourceRevision !==
-        pendingAnchoredSourceLensTrigger.sourceRevision ||
-      !isSameSourceRange(editorState.selectedSourceRange, pendingAnchoredSourceLensTrigger.range)
+        pendingAnchoredSourceLensTrigger.sourceRevision
     ) {
       updatePendingAnchoredSourceLensTrigger(null)
       return
@@ -814,7 +814,8 @@ export function App(): JSX.Element {
 
     const triggerDraft = createSourceLensTriggerDraftForKey(
       editorState,
-      pendingAnchoredSourceLensTrigger.key
+      pendingAnchoredSourceLensTrigger.key,
+      { range: pendingAnchoredSourceLensTrigger.range }
     )
     if (!triggerDraft) {
       return

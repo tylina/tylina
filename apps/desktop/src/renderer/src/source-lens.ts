@@ -34,6 +34,10 @@ export type SourceLensBoundaryArrowKey =
   | 'ArrowDown'
 export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline'
 
+export interface SourceLensTriggerOptions {
+  range?: SourceRange
+}
+
 const LABEL_TRIGGER_DRAFT_VALUE = ' <_>'
 const LABEL_TRIGGER_DRAFT_SELECTION: SourceLensTextSelection = { start: 2, end: 3 }
 
@@ -258,29 +262,38 @@ export function shouldRequestSourceLensBoundaryFinishAfterArrow({
 }
 
 export function createInlineMathTriggerSourceLensDraft(
-  state: EditorState
+  state: EditorState,
+  options: SourceLensTriggerOptions = {}
 ): SourceLensDraft | null {
   return createTextCaretTriggerSourceLensDraft(state, {
     value: '$$',
     initialSelection: { start: 1, end: 1 },
-    triggerKind: 'inline-math'
+    triggerKind: 'inline-math',
+    range: options.range
   })
 }
 
-export function createCodeTriggerSourceLensDraft(state: EditorState): SourceLensDraft | null {
+export function createCodeTriggerSourceLensDraft(
+  state: EditorState,
+  options: SourceLensTriggerOptions = {}
+): SourceLensDraft | null {
   return createTextCaretTriggerSourceLensDraft(state, {
     value: '#',
     initialSelection: { start: 1, end: 1 },
     triggerKind: 'code',
-    replacementSuffix: createCodeTriggerLineBoundarySuffix(state)
+    range: options.range
   })
 }
 
-export function createReferenceTriggerSourceLensDraft(state: EditorState): SourceLensDraft | null {
+export function createReferenceTriggerSourceLensDraft(
+  state: EditorState,
+  options: SourceLensTriggerOptions = {}
+): SourceLensDraft | null {
   return createTextCaretTriggerSourceLensDraft(state, {
     value: '@',
     initialSelection: { start: 1, end: 1 },
-    triggerKind: 'reference'
+    triggerKind: 'reference',
+    range: options.range
   })
 }
 
@@ -428,7 +441,8 @@ function createTextCaretTriggerSourceLensDraft(
     replacementPrefix,
     replacementSuffix,
     initialSelection,
-    triggerKind
+    triggerKind,
+    range
   }: {
     value: string
     originalValue?: string
@@ -436,13 +450,15 @@ function createTextCaretTriggerSourceLensDraft(
     replacementSuffix?: string
     initialSelection: SourceLensTextSelection
     triggerKind: NonNullable<SourceLensDraft['triggerKind']>
+    range?: SourceRange
   }
 ): SourceLensDraft | null {
+  const replacementRange = range ?? state.selectedSourceRange
   if (
     !isDocumentEditingSurfaceActive(state) ||
     state.compileStatus !== 'success' ||
-    !state.selectedSourceRange ||
-    !isCollapsedSourceRange(state.selectedSourceRange)
+    !replacementRange ||
+    !isCollapsedSourceRange(replacementRange)
   ) {
     return null
   }
@@ -455,7 +471,7 @@ function createTextCaretTriggerSourceLensDraft(
   }
 
   return {
-    range: state.selectedSourceRange,
+    range: replacementRange,
     value,
     originalValue,
     ...(replacementPrefix ? { replacementPrefix } : {}),
@@ -473,45 +489,6 @@ function createTextCaretTriggerSourceLensDraft(
     initialSelection,
     triggerKind
   }
-}
-
-function createCodeTriggerLineBoundarySuffix(state: EditorState): string {
-  const range = state.selectedSourceRange
-  if (!range || !isCollapsedSourceRange(range)) {
-    return ''
-  }
-
-  const source =
-    state.workspace.files[range.filePath]?.contents ??
-    (range.filePath === state.workspace.mainFilePath ? state.source : undefined)
-  if (source === undefined) {
-    return ''
-  }
-
-  const offset = range.start.offset
-  const nextCharacter = source[offset]
-  if (nextCharacter === '\n' || nextCharacter === '\r') {
-    return ''
-  }
-
-  const lineStart = lineStartOffset(source, offset)
-  const lineEnd = lineEndOffset(source, offset)
-  const lineBeforeCaret = source.slice(lineStart, offset)
-  const lineAfterCaret = source.slice(offset, lineEnd)
-  if (lineBeforeCaret.trim().length > 0 || lineAfterCaret.trim().length === 0) {
-    return ''
-  }
-
-  return '\n'
-}
-
-function lineStartOffset(source: string, offset: number): number {
-  return source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
-}
-
-function lineEndOffset(source: string, offset: number): number {
-  const nextNewline = source.indexOf('\n', offset)
-  return nextNewline === -1 ? source.length : nextNewline
 }
 
 function isCollapsedSourceRange(range: SourceRange): boolean {

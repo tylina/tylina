@@ -218,6 +218,8 @@ Lens 打开后:
 
 自动 trigger lens 的关键边界是“不要先污染 source 再靠编译失败回滚”。在普通 Document caret 下输入 `$`、`#`、`@` 或在可附着对象/selection 后输入 `<` 时，Tylina 应先根据 provider/source context 判断是否进入 math、code/script、reference/citation 或 label 入口；一旦确认需要 lens，就创建 lens-local draft，例如 `$<caret>$`、`#<caret>`、`@<caret>` 或 label chip/lens，而不是把半截 marker 写进主 Document source。主 Document 继续显示触发前最后一次成功渲染；只有 lens draft 编译成功并被确认后，才形成 committed source patch 和 history。Escape、取消按钮、失败后离开 lens 都必须恢复到触发前状态，不留下 `$`、`#`、`@` 或 `<` 的半截源码。Source/Split 左侧 source editor 和 workspace canonical file 也不能显示 lens draft；它们显示的仍是 committed source，只有 lens editor 和 compile workspace 使用 draft source。
 
+自动 trigger lens 还必须把真实 replacement range 当成一等数据保存。`$`、`#`、`@` 触发时的 source insertion/replacement range 应来自当次 provider/caret/placeholder target resolution 的原始结果；后续为了显示 caret 而插入的 preview-only placeholder anchor、重新编译后的 rendered position、或选区高亮状态，都不能重新推断或改写 lens 要替换的 source range。lens preview 和 commit 只能替换这个原始 range；如果出现 `Text\n\n<caret>\n== Title` 中输入 `#let x = 1` 后变成 `#let x = 1== Title` 这类吞掉后续换行的结果，说明 replacement range 或 anchor 状态机错了，不能用“检测下一行是标题就补换行”这类 source-line 特判修补。正确修复是让 trigger lens 持有并测试原始 anchored range，placeholder 只负责提供可见 caret/anchor。
+
 ### Lens UI 规格
 
 Lens UI 是写作体验的一部分，必须简洁、美观、克制。它不是 IDE 面板、属性检查器或大块 modal，也不应该靠标题栏、说明文字、重 toolbar 或一排文字按钮解释自己。用户应感觉它只是当前文档位置旁边临时出现的一个轻量输入槽。

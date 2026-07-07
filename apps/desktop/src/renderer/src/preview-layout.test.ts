@@ -1137,6 +1137,15 @@ describe('Typst preview layout CSS', () => {
     expect(openDraftSource).not.toContain('applySourceLensPreviewDraft')
   })
 
+  test('keeps anchored source lens trigger replacement range separate from placeholder state', () => {
+    const appSource = readFileSync(appPath, 'utf8')
+
+    expect(appSource).toContain('{ range: pendingAnchoredSourceLensTrigger.range }')
+    expect(appSource).not.toContain(
+      '!isSameSourceRange(editorState.selectedSourceRange, pendingAnchoredSourceLensTrigger.range)'
+    )
+  })
+
   test('restores the Document input bridge focus after source lens finish', () => {
     const appSource = readFileSync(appPath, 'utf8')
 

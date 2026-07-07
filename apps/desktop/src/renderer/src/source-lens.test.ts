@@ -541,37 +541,36 @@ describe('source lens triggers', () => {
     ]?.contents).toBe('#rect[text]#rect[new]\n')
   })
 
-  test('keeps code trigger lens replacements separated from the next block at line start', () => {
-    const source = 'Intro\n== 标题\n'
+  test('uses the original anchored range for code trigger replacements after placeholder rendering', () => {
+    const source = 'Text\n\n\n== Title\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
         pageIndex: 0,
         pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Intro</text><text>标题</text></svg>'
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text><text>Title</text></svg>'
       }
     ])
+    const insertionOffset = 'Text\n\n'.length
     const headingStart = source.indexOf('==')
-    const selected = applySelectedRenderedPositions(
+    const insertionRange = createSourceRangeForOffsets(rendered, insertionOffset)
+    const visualState = applySelectedRenderedPositions(
       applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, headingStart)),
       [{ pageIndex: 0, x: 72, y: 120, height: 16, kind: 'text' }]
     )
-    const draft = createCodeTriggerSourceLensDraft(selected)
+
+    const draft = createCodeTriggerSourceLensDraft(visualState, { range: insertionRange })
     const editedDraft = draft && { ...draft, value: '#let x = 1' }
     const previewed = editedDraft
-      ? applySourceLensPreviewDraft(selected, {
+      ? applySourceLensPreviewDraft(visualState, {
           range: editedDraft.range,
           replacement: createSourceLensDraftReplacement(editedDraft)
         })
-      : selected
+      : visualState
 
-    expect(draft).toMatchObject({
-      value: '#',
-      replacementSuffix: '\n',
-      triggerKind: 'code'
-    })
+    expect(draft?.range.start.offset).toBe(insertionOffset)
     expect(createEditorCompileWorkspace(previewed).files[
       previewed.workspace.mainFilePath
-    ]?.contents).toBe('Intro\n#let x = 1\n== 标题\n')
+    ]?.contents).toBe('Text\n\n#let x = 1\n== Title\n')
   })
 
   test('does not create a label trigger draft for a plain paragraph text caret', () => {
