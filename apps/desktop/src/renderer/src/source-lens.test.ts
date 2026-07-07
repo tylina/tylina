@@ -28,7 +28,6 @@ import {
   createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
-  shouldResolveDocumentTargetAfterSourceLensExit,
   shouldApplySourceLensExternalValue,
   shouldCancelSourceLensOnBackspace,
   shouldAutoTriggerSourceLensSuggest,
@@ -47,16 +46,6 @@ describe('source lens triggers', () => {
     expect(shouldAutoTriggerSourceLensSuggest('invisible-source')).toBe(false)
     expect(shouldAutoTriggerSourceLensSuggest('provider-coarse')).toBe(false)
     expect(shouldAutoTriggerSourceLensSuggest(undefined)).toBe(false)
-  })
-
-  test('resolves the next Document target after auto trigger and invisible source lens exits', () => {
-    expect(shouldResolveDocumentTargetAfterSourceLensExit('code')).toBe(true)
-    expect(shouldResolveDocumentTargetAfterSourceLensExit('inline-math')).toBe(true)
-    expect(shouldResolveDocumentTargetAfterSourceLensExit('reference')).toBe(true)
-    expect(shouldResolveDocumentTargetAfterSourceLensExit('label')).toBe(true)
-    expect(shouldResolveDocumentTargetAfterSourceLensExit('invisible-source')).toBe(true)
-    expect(shouldResolveDocumentTargetAfterSourceLensExit('provider-coarse')).toBe(false)
-    expect(shouldResolveDocumentTargetAfterSourceLensExit(undefined)).toBe(false)
   })
 
   test('finishes the source lens only when arrow keys leave a collapsed text boundary', () => {

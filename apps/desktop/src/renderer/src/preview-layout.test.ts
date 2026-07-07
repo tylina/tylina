@@ -1101,8 +1101,6 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('setSourceLensPendingFinish(true)')
     expect(appSource).toContain('sourceLensExitMoveDirectionRef')
     expect(appSource).toContain('sourceLensExitMoveRequestRef')
-    expect(appSource).toContain('shouldResolveDocumentTargetAfterSourceLensExit')
-    expect(appSource).toContain('scheduleSourceLensExitMove')
     expect(appSource).toContain(
       "exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'"
     )
