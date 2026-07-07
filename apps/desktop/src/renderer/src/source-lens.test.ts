@@ -19,6 +19,7 @@ import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
   createCodeTriggerSourceLensDraft,
+  createDocumentTargetSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
   createLabelAttachTargetSourceLensDraft,
@@ -36,7 +37,8 @@ import {
   shouldExitClosedSourceLensInvisibleTarget,
   shouldFinishSourceLensOnBoundaryArrow,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
-  shouldPreviewSourceLensDraftBeforeFinish
+  shouldPreviewSourceLensDraftBeforeFinish,
+  shouldUseDocumentTargetSourceLensExitMove
 } from './source-lens'
 import type { SourceLensDraft } from './source-lens'
 
@@ -73,6 +75,13 @@ describe('source lens triggers', () => {
       ...draft,
       sourceRevision: rendered.workspace.sourceRevision + 1
     })).not.toBe(createSourceLensDraftSessionKey(draft))
+  })
+
+  test('uses document target exit movement for invisible and provider coarse lenses', () => {
+    expect(shouldUseDocumentTargetSourceLensExitMove('invisible-source')).toBe(true)
+    expect(shouldUseDocumentTargetSourceLensExitMove('provider-coarse')).toBe(true)
+    expect(shouldUseDocumentTargetSourceLensExitMove('inline-math')).toBe(false)
+    expect(shouldUseDocumentTargetSourceLensExitMove(undefined)).toBe(false)
   })
 
   test('auto-triggers Monaco suggestions only for semantic trigger lenses', () => {
@@ -928,7 +937,7 @@ describe('source lens triggers', () => {
     expect(createInvisibleSourceTargetSourceLensDraft(invisibleTarget)).toBeNull()
   })
 
-  test('creates a source lens draft from a provider-backed coarse target', () => {
+  test('creates a source-target lens draft from a provider-backed coarse target', () => {
     const source =
       '#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -960,6 +969,11 @@ describe('source lens triggers', () => {
     const coarseBoxes = [{ pageIndex: 0, x: 72, y: 120, width: 100, height: 20 }]
     const withBoxes = applySelectedRenderedSelectionBoxes(coarseTarget, coarseBoxes)
 
+    expect(coarseTarget.documentInvisibleSourceTarget).toBeNull()
+    expect(coarseTarget.documentProviderCoarseTarget?.range).toEqual(
+      createSourceRangeForOffsets(rendered, rawStart, rawEnd)
+    )
+    expect(createInvisibleSourceTargetSourceLensDraft(withBoxes)).toBeNull()
     expect(createProviderCoarseTargetSourceLensDraft(withBoxes)).toEqual({
       range: createSourceRangeForOffsets(rendered, rawStart, rawEnd),
       value: '```mermaid\ngraph TD\nA-->B\n```',
@@ -968,6 +982,7 @@ describe('source lens triggers', () => {
       sourceRevision: rendered.workspace.sourceRevision,
       triggerKind: 'provider-coarse'
     })
+    expect(createDocumentTargetSourceLensDraft(withBoxes)?.triggerKind).toBe('provider-coarse')
   })
 
   test('creates a provider coarse source lens draft before remapped selection boxes arrive', () => {
@@ -1009,7 +1024,12 @@ describe('source lens triggers', () => {
         })
       ) ?? selected
 
+    expect(coarseTarget.documentInvisibleSourceTarget).toBeNull()
+    expect(coarseTarget.documentProviderCoarseTarget?.range).toEqual(
+      createSourceRangeForOffsets(rendered, rawStart, rawEnd)
+    )
     expect(coarseTarget.selectedRenderedSelectionBoxes).toEqual([])
+    expect(createInvisibleSourceTargetSourceLensDraft(coarseTarget)).toBeNull()
     expect(createProviderCoarseTargetSourceLensDraft(coarseTarget)).toEqual({
       range: createSourceRangeForOffsets(rendered, rawStart, rawEnd),
       value: '```mermaid\ngraph TD\nA-->B\n```',
@@ -1018,6 +1038,7 @@ describe('source lens triggers', () => {
       sourceRevision: rendered.workspace.sourceRevision,
       triggerKind: 'provider-coarse'
     })
+    expect(createDocumentTargetSourceLensDraft(coarseTarget)?.triggerKind).toBe('provider-coarse')
   })
 
   test('clears stale invisible source feedback after committing its source lens draft', () => {

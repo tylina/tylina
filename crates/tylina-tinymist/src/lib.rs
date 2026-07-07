@@ -858,7 +858,7 @@ fn document_target_for_semantic_node(
     if !allow_visible_boundary
         && (source_offset == range.start || source_offset == range.end)
         && !is_intrinsically_invisible
-        && !is_line_start_visible_structure_boundary(source.text(), source_offset, &range, kind)
+        && !is_line_start_document_target_boundary(source.text(), source_offset, &range, kind)
     {
         return Ok(None);
     }
@@ -913,13 +913,13 @@ fn document_target_kind_for_node_range(
     }
 }
 
-fn is_line_start_visible_structure_boundary(
+fn is_line_start_document_target_boundary(
     source_text: &str,
     source_offset: usize,
     range: &Range<usize>,
     kind: DocumentTargetKind,
 ) -> bool {
-    if kind != DocumentTargetKind::VisibleStructure {
+    if kind == DocumentTargetKind::Text {
         return false;
     }
 

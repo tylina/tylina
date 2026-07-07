@@ -649,7 +649,7 @@ After figure.
     expect(invisibleState?.selectedRenderedSelectionBoxes).toEqual([])
   })
 
-  test('keeps provider coarse targets separate from visible structure selections', () => {
+  test('keeps provider coarse feedback semantic while sharing source lens behavior', () => {
     const source = '#unknown-package-rendered-output[Coarse text]\nAfter.\n'
     const rendered = renderSource(source)
     const coarseStart = source.indexOf('#unknown')
@@ -672,6 +672,7 @@ After figure.
       sourceRange(rendered, coarseStart, coarseEnd)
     )
     expect(coarseState?.documentStructureSelectionReturnTarget).toBeNull()
+    expect(coarseState?.documentInvisibleSourceTarget).toBeNull()
     expect(coarseState?.documentProviderCoarseTarget).toEqual({
       enteredByDirection: 'up',
       range: sourceRange(rendered, coarseStart, coarseEnd),

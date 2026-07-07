@@ -106,11 +106,10 @@ import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-reso
 import {
   createClosedSourceLensCommitTarget,
   createCodeTriggerSourceLensDraft,
+  createDocumentTargetSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
-  createInvisibleSourceTargetSourceLensDraft,
   createLabelAttachTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
-  createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
@@ -119,6 +118,7 @@ import {
   hasSuccessfulSourceLensPreviewDraftForValue,
   shouldExitClosedSourceLensInvisibleTarget,
   shouldPreviewSourceLensDraftBeforeFinish,
+  shouldUseDocumentTargetSourceLensExitMove,
   type ClosedSourceLensCommitTarget,
   type SourceLensDraft
 } from './source-lens'
@@ -891,7 +891,7 @@ export function App(): JSX.Element {
   ])
 
   useEffect(() => {
-    openInvisibleSourceLensDraftIfNeeded()
+    openDocumentTargetSourceLensDraftIfNeeded()
   }, [
     editorState.mode,
     editorState.activeEditingSurface,
@@ -901,6 +901,10 @@ export function App(): JSX.Element {
     editorState.documentInvisibleSourceTarget?.range.start.offset,
     editorState.documentInvisibleSourceTarget?.range.end.offset,
     editorState.documentInvisibleSourceTarget?.anchorBoxes.length,
+    editorState.documentProviderCoarseTarget?.range.filePath,
+    editorState.documentProviderCoarseTarget?.range.start.offset,
+    editorState.documentProviderCoarseTarget?.range.end.offset,
+    editorState.documentProviderCoarseTarget?.anchorBoxes.length,
     sourceLensDraft
   ])
 
@@ -1534,17 +1538,17 @@ export function App(): JSX.Element {
     return true
   }
 
-  function openInvisibleSourceLensDraftIfNeeded(): void {
+  function openDocumentTargetSourceLensDraftIfNeeded(): void {
     if (sourceLensDraft || sourceLensExitMoveRequestRef.current !== 0) {
       return
     }
 
-    const invisibleSourceDraft = createInvisibleSourceTargetSourceLensDraft(editorState)
-    if (!invisibleSourceDraft) {
+    const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
+    if (!documentTargetDraft) {
       return
     }
 
-    setSourceLensDraft(createLanguageVersionedSourceLensDraft(invisibleSourceDraft))
+    setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
   }
 
   function resolveLabelAttachTrigger(): void {
@@ -1734,15 +1738,9 @@ export function App(): JSX.Element {
       }
 
       if (!sourceLensDraft) {
-        const invisibleSourceDraft = createInvisibleSourceTargetSourceLensDraft(editorState)
-        if (invisibleSourceDraft) {
-          setSourceLensDraft(createLanguageVersionedSourceLensDraft(invisibleSourceDraft))
-          return
-        }
-
-        const providerCoarseDraft = createProviderCoarseTargetSourceLensDraft(editorState)
-        if (providerCoarseDraft) {
-          setSourceLensDraft(createLanguageVersionedSourceLensDraft(providerCoarseDraft))
+        const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
+        if (documentTargetDraft) {
+          setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
           return
         }
       }
@@ -1978,9 +1976,9 @@ export function App(): JSX.Element {
   }
 
   function handleOpenSourceLens(): void {
-    const providerCoarseDraft = createProviderCoarseTargetSourceLensDraft(editorState)
-    if (providerCoarseDraft) {
-      setSourceLensDraft(createLanguageVersionedSourceLensDraft(providerCoarseDraft))
+    const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
+    if (documentTargetDraft) {
+      setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
       return
     }
 
@@ -2029,7 +2027,7 @@ export function App(): JSX.Element {
       return
     }
 
-    scheduleInvisibleSourceLensExitMove(
+    scheduleDocumentTargetSourceLensExitMove(
       exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
     )
 
@@ -2108,7 +2106,7 @@ export function App(): JSX.Element {
         hasPreviewDraft: hasSourceLensPreviewDraft
       })
     ) {
-      scheduleInvisibleSourceLensExitMove(exitDirection)
+      scheduleDocumentTargetSourceLensExitMove(exitDirection)
       setEditorState((currentState) =>
         applySourceLensPreviewDraft(currentState, {
           range: draft.range,
@@ -2120,17 +2118,17 @@ export function App(): JSX.Element {
     }
 
     if (sourceLensError) {
-      scheduleInvisibleSourceLensExitMove(exitDirection)
+      scheduleDocumentTargetSourceLensExitMove(exitDirection)
       handleCancelSourceLens()
       return
     }
 
-    scheduleInvisibleSourceLensExitMove(exitDirection)
+    scheduleDocumentTargetSourceLensExitMove(exitDirection)
     setSourceLensPendingFinish(true)
   }
 
-  function scheduleInvisibleSourceLensExitMove(direction?: DocumentArrowDirection): void {
-    if (!direction || sourceLensDraft?.triggerKind !== 'invisible-source') {
+  function scheduleDocumentTargetSourceLensExitMove(direction?: DocumentArrowDirection): void {
+    if (!direction || !shouldUseDocumentTargetSourceLensExitMove(sourceLensDraft?.triggerKind)) {
       return
     }
 

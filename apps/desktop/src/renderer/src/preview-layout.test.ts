@@ -993,7 +993,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createInlineMathTriggerSourceLensDraft')
     expect(appSource).toContain('createCodeTriggerSourceLensDraft')
     expect(appSource).toContain('createReferenceTriggerSourceLensDraft')
-    expect(appSource).toContain('createInvisibleSourceTargetSourceLensDraft')
+    expect(appSource).toContain('createDocumentTargetSourceLensDraft')
     expect(appSource).toContain('createLabelTriggerSourceLensDraft')
     expect(appSource).toContain("from './source-lens-ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
@@ -1128,7 +1128,7 @@ describe('Typst preview layout CSS', () => {
   test('opens trigger source lenses without immediately drafting invalid source', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const openDraftStart = appSource.indexOf('function openSourceLensDraft')
-    const openDraftEnd = appSource.indexOf('function openInvisibleSourceLensDraftIfNeeded')
+    const openDraftEnd = appSource.indexOf('function openDocumentTargetSourceLensDraftIfNeeded')
     const openDraftSource = appSource.slice(openDraftStart, openDraftEnd)
 
     expect(openDraftStart).toBeGreaterThan(0)
@@ -1423,13 +1423,13 @@ describe('Typst preview layout CSS', () => {
     expect(newlineBranches.some((index) => index > lensBranch)).toBe(true)
   })
 
-  test('routes Enter on invisible document targets to the source lens before newline insertion', () => {
+  test('routes Enter on source-backed document targets to the source lens before newline insertion', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
     const enterBranch = appSource.indexOf("if (event.key === 'Enter')")
     const enterBranchSource = appSource.slice(enterBranch, appSource.indexOf("if (isDocumentArrowKey(event.key))"))
-    const invisibleLensBranch = enterBranchSource.indexOf(
-      'createInvisibleSourceTargetSourceLensDraft(editorState)'
+    const documentTargetLensBranch = enterBranchSource.indexOf(
+      'createDocumentTargetSourceLensDraft(editorState)'
     )
     const selectionLensBranch = enterBranchSource.indexOf('shouldOpenDocumentSelectionLensOnEnter')
     const finalNewlineBranch = enterBranchSource.lastIndexOf(
@@ -1437,17 +1437,17 @@ describe('Typst preview layout CSS', () => {
     )
 
     expect(enterBranch).toBeGreaterThan(0)
-    expect(invisibleLensBranch).toBeGreaterThan(0)
-    expect(selectionLensBranch).toBeGreaterThan(invisibleLensBranch)
+    expect(documentTargetLensBranch).toBeGreaterThan(0)
+    expect(selectionLensBranch).toBeGreaterThan(documentTargetLensBranch)
     expect(finalNewlineBranch).toBeGreaterThan(selectionLensBranch)
   })
 
-  test('auto-opens source lens when document navigation reaches an invisible source target', () => {
+  test('auto-opens source lens when document navigation reaches a source-backed target', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain('openInvisibleSourceLensDraftIfNeeded')
+    expect(appSource).toContain('openDocumentTargetSourceLensDraftIfNeeded')
     expect(appSource).toMatch(
-      /useEffect\(\(\) => \{[\s\S]*openInvisibleSourceLensDraftIfNeeded\(\)[\s\S]*documentInvisibleSourceTarget/
+      /useEffect\(\(\) => \{[\s\S]*openDocumentTargetSourceLensDraftIfNeeded\(\)[\s\S]*documentInvisibleSourceTarget[\s\S]*documentProviderCoarseTarget/
     )
   })
 

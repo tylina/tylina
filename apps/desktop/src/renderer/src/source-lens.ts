@@ -492,6 +492,19 @@ export function createProviderCoarseTargetSourceLensDraft(
   }
 }
 
+export function createDocumentTargetSourceLensDraft(state: EditorState): SourceLensDraft | null {
+  return (
+    createInvisibleSourceTargetSourceLensDraft(state) ??
+    createProviderCoarseTargetSourceLensDraft(state)
+  )
+}
+
+export function shouldUseDocumentTargetSourceLensExitMove(
+  triggerKind: SourceLensDraft['triggerKind'] | undefined
+): boolean {
+  return triggerKind === 'invisible-source' || triggerKind === 'provider-coarse'
+}
+
 function createBlockSourceLensEditableValue(sourceText: string): {
   value: string
   replacementPrefix: string

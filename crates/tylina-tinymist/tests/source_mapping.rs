@@ -1829,6 +1829,25 @@ fn resolves_line_start_document_structure_boundary_and_interior_as_structure() {
 }
 
 #[test]
+fn resolves_line_start_spacing_call_boundary_as_document_target() {
+    let source = "Alpha\n#v(.6em)\nBeta\n";
+    let spacing_start = source.find("#v").expect("fixture has spacing call");
+    let spacing_end = source.find("\nBeta").expect("fixture has text after spacing");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, spacing_start)
+        .expect("document target query should run")
+        .expect("line-start spacing call should resolve as a document target");
+
+    assert_ne!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, spacing_start);
+    assert_eq!(target.range.end.offset, spacing_end);
+}
+
+#[test]
 fn resolves_text_adjacent_structure_boundary_as_text_caret() {
     let source = "ABC#rect(width: 40pt, height: 20pt)\n";
     let text_boundary = source.find("#rect").expect("fixture has rect");
