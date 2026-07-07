@@ -27,6 +27,12 @@ export interface SourceLensTextSelection {
   end: number
 }
 
+export interface ClosedSourceLensCommitTarget {
+  filePath: string
+  offset: number
+  sourceRevision: number
+}
+
 export type SourceLensBoundaryArrowKey =
   | 'ArrowLeft'
   | 'ArrowRight'
@@ -128,6 +134,62 @@ export function hasSuccessfulSourceLensPreviewDraftForValue({
 
 export function createSourceLensDraftReplacement(draft: SourceLensDraft): string {
   return `${draft.replacementPrefix ?? ''}${draft.value}${draft.replacementSuffix ?? ''}`
+}
+
+export function createClosedSourceLensCommitTarget({
+  draft,
+  replacement,
+  sourceRevision
+}: {
+  draft: SourceLensDraft
+  replacement: string
+  sourceRevision: number
+}): ClosedSourceLensCommitTarget {
+  return {
+    filePath: draft.range.filePath,
+    offset: draft.range.start.offset + replacement.length,
+    sourceRevision
+  }
+}
+
+export function matchesClosedSourceLensCommitTarget({
+  commitTarget,
+  sourceRevision,
+  selectedSourceRange
+}: {
+  commitTarget: ClosedSourceLensCommitTarget | null
+  sourceRevision: number
+  selectedSourceRange: SourceRange | null
+}): boolean {
+  return Boolean(
+    commitTarget &&
+      selectedSourceRange &&
+      isCollapsedSourceRange(selectedSourceRange) &&
+      commitTarget.sourceRevision === sourceRevision &&
+      commitTarget.filePath === selectedSourceRange.filePath &&
+      commitTarget.offset === selectedSourceRange.start.offset
+  )
+}
+
+export function shouldExitClosedSourceLensInvisibleTarget({
+  commitTarget,
+  sourceRevision,
+  selectedSourceRange,
+  target
+}: {
+  commitTarget: ClosedSourceLensCommitTarget | null
+  sourceRevision: number
+  selectedSourceRange: SourceRange | null
+  target: DocumentTarget | null
+}): boolean {
+  return (
+    target?.kind === 'invisibleSource' &&
+    matchesClosedSourceLensCommitTarget({
+      commitTarget,
+      sourceRevision,
+      selectedSourceRange
+    })
+  )
 }
 
 export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string {

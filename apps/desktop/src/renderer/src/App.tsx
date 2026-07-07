@@ -104,6 +104,7 @@ import {
 } from './incremental-svg-dom-renderer'
 import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
 import {
+  createClosedSourceLensCommitTarget,
   createCodeTriggerSourceLensDraft,
   createInlineMathTriggerSourceLensDraft,
   createInvisibleSourceTargetSourceLensDraft,
@@ -113,9 +114,12 @@ import {
   createReferenceTriggerSourceLensDraft,
   createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
+  matchesClosedSourceLensCommitTarget,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
+  shouldExitClosedSourceLensInvisibleTarget,
   shouldPreviewSourceLensDraftBeforeFinish,
+  type ClosedSourceLensCommitTarget,
   type SourceLensDraft
 } from './source-lens'
 import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
@@ -422,6 +426,8 @@ export function App(): JSX.Element {
   const pendingAnchoredSourceLensTriggerRef =
     useRef<PendingAnchoredSourceLensTrigger | null>(null)
   pendingAnchoredSourceLensTriggerRef.current = pendingAnchoredSourceLensTrigger
+  const closedSourceLensCommitTargetRef =
+    useRef<ClosedSourceLensCommitTarget | null>(null)
   const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
   const sourceLensExitMoveRequestRef = useRef(0)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
@@ -1021,6 +1027,41 @@ export function App(): JSX.Element {
       .then((result) => {
         if (cancelled) {
           return
+        }
+
+        const currentStateBeforeMapping = editorStateRef.current
+        const canApplyMappingToCurrentState =
+          createEditorCompileRequestKey(currentStateBeforeMapping) === mappingRequestKey &&
+          createEditorCompileWorkspace(currentStateBeforeMapping).renderGeneration ===
+            workspace.renderGeneration &&
+          createEditorCompileWorkspace(currentStateBeforeMapping).sourceRevision ===
+            workspace.sourceRevision &&
+          currentStateBeforeMapping.compileStatus === 'success' &&
+          currentStateBeforeMapping.preview.kind === 'typst' &&
+          isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
+
+        if (canApplyMappingToCurrentState) {
+          const closedSourceLensCommitTarget = closedSourceLensCommitTargetRef.current
+          if (
+            result.kind === 'target' &&
+            shouldExitClosedSourceLensInvisibleTarget({
+              commitTarget: closedSourceLensCommitTarget,
+              sourceRevision: currentStateBeforeMapping.workspace.sourceRevision,
+              selectedSourceRange: currentStateBeforeMapping.selectedSourceRange,
+              target: result.target
+            })
+          ) {
+            closedSourceLensCommitTargetRef.current = null
+            sourceLensExitMoveDirectionRef.current = 'right'
+          } else if (
+            matchesClosedSourceLensCommitTarget({
+              commitTarget: closedSourceLensCommitTarget,
+              sourceRevision: currentStateBeforeMapping.workspace.sourceRevision,
+              selectedSourceRange: currentStateBeforeMapping.selectedSourceRange
+            })
+          ) {
+            closedSourceLensCommitTargetRef.current = null
+          }
         }
 
         setEditorState((currentState) => {
@@ -1993,6 +2034,7 @@ export function App(): JSX.Element {
     )
 
     if (draft.value === draft.originalValue) {
+      closedSourceLensCommitTargetRef.current = null
       setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
@@ -2012,10 +2054,16 @@ export function App(): JSX.Element {
       return
     }
 
+    const replacement = createSourceLensDraftReplacement(draft)
+    closedSourceLensCommitTargetRef.current = createClosedSourceLensCommitTarget({
+      draft,
+      replacement,
+      sourceRevision: editorStateRef.current.workspace.sourceRevision + 1
+    })
     setEditorState((currentState) => {
       const draftedState = applySourceLensPreviewDraft(currentState, {
         range: draft.range,
-        replacement: createSourceLensDraftReplacement(draft)
+        replacement
       })
 
       return commitSourceLensPreviewDraft(draftedState)

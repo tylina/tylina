@@ -25,6 +25,7 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  createClosedSourceLensCommitTarget,
   createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
@@ -32,6 +33,7 @@ import {
   shouldApplySourceLensExternalValue,
   shouldCancelSourceLensOnBackspace,
   shouldAutoTriggerSourceLensSuggest,
+  shouldExitClosedSourceLensInvisibleTarget,
   shouldFinishSourceLensOnBoundaryArrow,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   shouldPreviewSourceLensDraftBeforeFinish
@@ -606,6 +608,96 @@ describe('source lens triggers', () => {
     expect(createEditorCompileWorkspace(previewed).files[
       previewed.workspace.mainFilePath
     ]?.contents).toBe('Text\n\n#let x = 1\n== Title\n')
+
+    const successfulPreview = applyRenderedSvgPages(previewed, [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const committed = commitSourceLensPreviewDraft(successfulPreview)
+
+    expect(committed.source).toBe('Text\n\n#let x = 1\n== Title\n')
+    expect(committed.pendingSourcePatch).toBeNull()
+    expect(committed.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(committed, insertionOffset + '#let x = 1'.length)
+    )
+  })
+
+  test('moves out after a closed lens only when the provider reports invisible source', () => {
+    const source = 'Text\n\n\n== Title\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text><text>Title</text></svg>'
+      }
+    ])
+    const insertionOffset = 'Text\n\n'.length
+    const insertionRange = createSourceRangeForOffsets(rendered, insertionOffset)
+    const visualState = applySelectedRenderedPositions(
+      applySelectedSourceRange(
+        rendered,
+        createSourceRangeForOffsets(rendered, source.indexOf('=='))
+      ),
+      [{ pageIndex: 0, x: 72, y: 120, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(visualState, { range: insertionRange })
+    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+
+    expect(editedDraft).not.toBeNull()
+
+    const commitTarget = createClosedSourceLensCommitTarget({
+      draft: editedDraft as SourceLensDraft,
+      replacement: createSourceLensDraftReplacement(editedDraft as SourceLensDraft),
+      sourceRevision: rendered.workspace.sourceRevision + 1
+    })
+    const committedSource = 'Text\n\n#let x = 1\n== Title\n'
+    const committed = createInitialEditorState(committedSource)
+    const selectedSourceRange = createSourceRangeForOffsets(
+      committed,
+      insertionOffset + '#let x = 1'.length
+    )
+    const invisibleRange = createSourceRangeForOffsets(
+      committed,
+      insertionOffset,
+      insertionOffset + '#let x = 1'.length + 1
+    )
+
+    expect(
+      shouldExitClosedSourceLensInvisibleTarget({
+        commitTarget,
+        sourceRevision: rendered.workspace.sourceRevision + 1,
+        selectedSourceRange,
+        target: {
+          kind: 'invisibleSource',
+          range: invisibleRange
+        }
+      })
+    ).toBe(true)
+    expect(
+      shouldExitClosedSourceLensInvisibleTarget({
+        commitTarget,
+        sourceRevision: rendered.workspace.sourceRevision + 1,
+        selectedSourceRange,
+        target: {
+          kind: 'visibleStructure',
+          range: invisibleRange
+        }
+      })
+    ).toBe(false)
+    expect(
+      shouldExitClosedSourceLensInvisibleTarget({
+        commitTarget,
+        sourceRevision: rendered.workspace.sourceRevision + 1,
+        selectedSourceRange: createSourceRangeForOffsets(committed, insertionOffset),
+        target: {
+          kind: 'invisibleSource',
+          range: invisibleRange
+        }
+      })
+    ).toBe(false)
   })
 
   test('does not create a label trigger draft for a plain paragraph text caret', () => {
