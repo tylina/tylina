@@ -1,5 +1,7 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import type { MenuItemConstructorOptions } from 'electron'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import {
   createDefaultSidecarProcessOptions,
@@ -19,16 +21,25 @@ import {
   createTylinaUserDataDir,
   createWorkspacePersistencePaths
 } from './workspace-persistence-paths'
+import {
+  createTemplateGalleryService,
+  registerTemplateGalleryIpc
+} from './template-gallery-service'
+import { createTemplateGallerySubmenu } from './template-gallery-menu'
+import { TEMPLATE_GALLERY_CHANNELS, type TemplateRecentEntry } from '../shared/template-gallery'
+import { createTinymistClientConfiguration } from '../shared/tinymist-client-config'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
 const sourceEditorLanguageService = createSourceEditorLanguageService()
+const templateLanguageService = createSourceEditorLanguageService()
 const workspacePersistencePaths = createWorkspacePersistencePaths(
   createTylinaUserDataDir({
     appDataPath: app.getPath('appData'),
     overridePath: process.env.TYLINA_USER_DATA_DIR
   })
 )
+let templateLanguageServiceInitializePromise: Promise<unknown> | null = null
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -77,6 +88,25 @@ registerWorkspacePersistenceIpc(
     }
   })
 )
+const templateGalleryService = createTemplateGalleryService({
+  templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
+  draftsDirPath: workspacePersistencePaths.draftsDirPath,
+  selectTemplateProjectFolder: async () => {
+    const result = await dialog.showOpenDialog({
+      title: 'Create Typst Project from Template',
+      properties: ['openDirectory', 'createDirectory']
+    })
+    return result.canceled ? null : result.filePaths[0] ?? null
+  },
+  executeTinymistCommand: async (command, args) => {
+    await ensureTemplateLanguageServiceInitialized()
+    return templateLanguageService.request('workspace/executeCommand', {
+      command,
+      arguments: args
+    })
+  }
+})
+registerTemplateGalleryIpc(ipcMain, templateGalleryService, () => refreshApplicationMenu())
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -118,6 +148,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  void refreshApplicationMenu()
   createWindow()
 
   app.on('activate', () => {
@@ -135,4 +166,100 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   sourceEditorLanguageService.dispose?.()
+  templateLanguageService.dispose?.()
 })
+
+async function ensureTemplateLanguageServiceInitialized(): Promise<void> {
+  if (!templateLanguageServiceInitializePromise) {
+    const rootPath = workspacePersistencePaths.versionDir
+    const rootUri = pathToFileURL(`${rootPath}/`).toString()
+    templateLanguageServiceInitializePromise = templateLanguageService
+      .request('initialize', {
+        processId: null,
+        rootPath,
+        rootUri,
+        capabilities: {
+          workspace: {
+            configuration: true,
+            executeCommand: {
+              dynamicRegistration: false
+            },
+            workspaceFolders: true
+          }
+        },
+        initializationOptions: createTinymistClientConfiguration(),
+        workspaceFolders: [{ uri: rootUri, name: 'Tylina Templates' }]
+      })
+      .then(async (result) => {
+        await templateLanguageService.notify('initialized', {})
+        return result
+      })
+      .catch((error) => {
+        templateLanguageServiceInitializePromise = null
+        throw error
+      })
+  }
+
+  await templateLanguageServiceInitializePromise
+}
+
+async function refreshApplicationMenu(): Promise<void> {
+  const state = await templateGalleryService.loadState().catch(() => null)
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(createApplicationMenuTemplate(state?.recentTemplates ?? []))
+  )
+}
+
+function createApplicationMenuTemplate(
+  recentTemplates: TemplateRecentEntry[]
+): MenuItemConstructorOptions[] {
+  const templatesSubmenu = createTemplateGallerySubmenu({
+    recentTemplates,
+    onOpenGallery: () => showTemplateGallery(null),
+    onOpenRecentTemplate: (template) => showTemplateGallery({ spec: template.spec })
+  })
+
+  return [
+    ...(process.platform === 'darwin'
+      ? [
+          {
+            label: app.name,
+            submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }]
+          } satisfies MenuItemConstructorOptions
+        ]
+      : []),
+    {
+      label: 'File',
+      submenu: [{ role: process.platform === 'darwin' ? 'close' : 'quit' }]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' }
+      ]
+    },
+    {
+      label: 'Templates',
+      submenu: templatesSubmenu
+    },
+    {
+      label: 'View',
+      submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }]
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'minimize' }, { role: 'zoom' }]
+    }
+  ]
+}
+
+function showTemplateGallery(payload: { spec?: string } | null): void {
+  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  targetWindow?.webContents.send(TEMPLATE_GALLERY_CHANNELS.showBrowser, payload)
+}

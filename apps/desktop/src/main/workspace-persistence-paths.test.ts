@@ -27,7 +27,9 @@ describe('workspace persistence paths', () => {
         versionDir: '/Users/orangex4/Library/Application Support/Tylina/v1',
         settingsFilePath: '/Users/orangex4/Library/Application Support/Tylina/v1/settings.json',
         recentFilePath: '/Users/orangex4/Library/Application Support/Tylina/v1/recent.json',
-        draftsDirPath: '/Users/orangex4/Library/Application Support/Tylina/v1/drafts'
+        draftsDirPath: '/Users/orangex4/Library/Application Support/Tylina/v1/drafts',
+        templateStateFilePath:
+          '/Users/orangex4/Library/Application Support/Tylina/v1/templates.json'
       })
   })
 })

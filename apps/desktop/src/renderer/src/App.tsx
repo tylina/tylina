@@ -140,6 +140,7 @@ import {
 } from './source-lens-language-context'
 import { SourcePane } from './source-pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
+import { TemplateGalleryModal } from './template-gallery-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'
 import type { WorkspaceSidebarRecentEntry } from './workspace-ui-model'
@@ -408,6 +409,7 @@ export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
   const workspacePersistence = window.tylina?.workspacePersistence
+  const templateGallery = window.tylina?.templateGallery
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
@@ -438,6 +440,9 @@ export function App(): JSX.Element {
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
+  const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
+  const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
+    useState<string | null>(null)
   const [browsingWorkspaceRecord, setBrowsingWorkspaceRecord] =
     useState<PersistedWorkspaceRecord | null>(null)
   const browsingWorkspaceRecordRef = useRef(browsingWorkspaceRecord)
@@ -585,6 +590,17 @@ export function App(): JSX.Element {
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
   }, [activeWorkspaceTitle])
+
+  useEffect(() => {
+    if (!templateGallery) {
+      return
+    }
+
+    return templateGallery.onShowBrowser((payload) => {
+      setTemplateGalleryInitialSelectedSpec(payload?.spec ?? null)
+      setIsTemplateGalleryOpen(true)
+    })
+  }, [templateGallery])
 
   useEffect(() => {
     if (!sourceEditorLanguageService) {
@@ -1385,6 +1401,15 @@ export function App(): JSX.Element {
           />
         )}
       </div>
+      {templateGallery ? (
+        <TemplateGalleryModal
+          api={templateGallery}
+          initialSelectedSpec={templateGalleryInitialSelectedSpec}
+          isOpen={isTemplateGalleryOpen}
+          onClose={() => setIsTemplateGalleryOpen(false)}
+          onOpenResult={applyPersistedWorkspaceOpenResult}
+        />
+      ) : null}
     </main>
   )
 
