@@ -1526,6 +1526,7 @@ export function applySourceLensPreviewDraft(
     ...state,
     source: state.source,
     pendingSourcePatch,
+    compileStatus: 'compiling',
     compileError: null,
     selectedSourceRange: range,
     selectionLadderStack: [],

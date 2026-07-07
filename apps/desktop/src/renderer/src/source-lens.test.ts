@@ -25,9 +25,12 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  canCommitSourceLensDraftValue,
   shouldAutoTriggerSourceLensSuggest,
-  shouldFinishSourceLensOnBoundaryArrow
+  shouldFinishSourceLensOnBoundaryArrow,
+  shouldPreviewSourceLensDraftBeforeFinish
 } from './source-lens'
+import type { SourceLensDraft } from './source-lens'
 
 describe('source lens triggers', () => {
   test('auto-triggers Monaco suggestions only for semantic trigger lenses', () => {
@@ -176,6 +179,100 @@ describe('source lens triggers', () => {
         shiftKey: false
       })
     ).toBeNull()
+  })
+
+  test('does not commit changed trigger lens drafts before a successful preview exists', () => {
+    const draft: SourceLensDraft = {
+      range: {
+        filePath: '/untitled/main.typ',
+        start: { path: '/untitled/main.typ', offset: 0, line: 0, column: 0 },
+        end: { path: '/untitled/main.typ', offset: 0, line: 0, column: 0 }
+      },
+      value: '#',
+      originalValue: '',
+      anchorBoxes: [{ pageIndex: 0, x: 72, y: 96, width: 2, height: 16 }],
+      sourceRevision: 1,
+      triggerKind: 'code'
+    }
+    const unchangedDraft: SourceLensDraft = {
+      ...draft,
+      value: 'English',
+      originalValue: 'English',
+      triggerKind: undefined
+    }
+
+    expect(
+      canCommitSourceLensDraftValue({
+        draft,
+        hasSuccessfulPreviewDraft: false
+      })
+    ).toBe(false)
+    expect(
+      shouldPreviewSourceLensDraftBeforeFinish({
+        draft,
+        hasPreviewDraft: false
+      })
+    ).toBe(true)
+    expect(
+      canCommitSourceLensDraftValue({
+        draft,
+        hasSuccessfulPreviewDraft: true
+      })
+    ).toBe(true)
+    expect(
+      canCommitSourceLensDraftValue({
+        draft: unchangedDraft,
+        hasSuccessfulPreviewDraft: false
+      })
+    ).toBe(true)
+    expect(
+      shouldPreviewSourceLensDraftBeforeFinish({
+        draft,
+        hasPreviewDraft: true
+      })
+    ).toBe(false)
+  })
+
+  test('opens trigger lenses from placeholder anchors without writing trigger text into source', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState(''), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }
+    ])
+    const emptyCaret = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, 0)
+    )
+
+    expect(createCodeTriggerSourceLensDraft(emptyCaret)).toBeNull()
+
+    const anchored = applyDocumentTargetMoveIntent(emptyCaret, {
+      kind: 'placeholder-anchor',
+      range: createSourceRangeForOffsets(emptyCaret, 0)
+    })
+    expect(anchored?.source).toBe('')
+    expect(anchored?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(
+      createEditorCompileWorkspace(anchored ?? emptyCaret).files[
+        emptyCaret.workspace.mainFilePath
+      ]?.contents
+    ).toBe('\u00A0')
+
+    const mapped = applySelectedRenderedPositions(anchored ?? emptyCaret, [
+      { pageIndex: 0, x: 72, y: 96, height: 16, kind: 'text' }
+    ])
+
+    expect(createCodeTriggerSourceLensDraft(mapped)).toEqual({
+      range: createSourceRangeForOffsets(mapped, 0),
+      value: '#',
+      originalValue: '',
+      anchorBoxes: [{ pageIndex: 0, x: 72, y: 96, width: 2, height: 16 }],
+      sourceRevision: mapped.workspace.sourceRevision,
+      initialSelection: { start: 1, end: 1 },
+      triggerKind: 'code'
+    })
   })
 
   test('creates an inline math trigger draft from a provider-backed document text caret', () => {

@@ -111,6 +111,8 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  canCommitSourceLensDraftValue,
+  shouldPreviewSourceLensDraftBeforeFinish,
   type SourceLensDraft
 } from './source-lens'
 import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
@@ -364,6 +366,34 @@ function createLanguageVersionedSourceLensDraft(draft: SourceLensDraft): SourceL
   }
 }
 
+type PendingAnchoredSourceLensTriggerKey = '$' | '#' | '@'
+
+function isPendingAnchoredSourceLensTriggerKey(
+  key: string
+): key is PendingAnchoredSourceLensTriggerKey {
+  return key === '$' || key === '#' || key === '@'
+}
+
+function createSourceLensTriggerDraftForKey(
+  state: EditorState,
+  key: PendingAnchoredSourceLensTriggerKey
+): SourceLensDraft | null {
+  switch (key) {
+    case '$':
+      return createInlineMathTriggerSourceLensDraft(state)
+    case '#':
+      return createCodeTriggerSourceLensDraft(state)
+    case '@':
+      return createReferenceTriggerSourceLensDraft(state)
+  }
+}
+
+interface PendingAnchoredSourceLensTrigger {
+  key: PendingAnchoredSourceLensTriggerKey
+  range: SourceRange
+  sourceRevision: number
+}
+
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
@@ -375,10 +405,17 @@ export function App(): JSX.Element {
   editorStateRef.current = editorState
   const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
+  const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
+  sourceLensDraftRef.current = sourceLensDraft
   const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
     useState<IncrementalSvgRenderJob | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
+  const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
+    useState<PendingAnchoredSourceLensTrigger | null>(null)
+  const pendingAnchoredSourceLensTriggerRef =
+    useRef<PendingAnchoredSourceLensTrigger | null>(null)
+  pendingAnchoredSourceLensTriggerRef.current = pendingAnchoredSourceLensTrigger
   const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
   const sourceLensExitMoveRequestRef = useRef(0)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
@@ -510,8 +547,10 @@ export function App(): JSX.Element {
     editorState.compileStatus === 'success' &&
     editorState.preview.snapshot.sourceRevision === editorState.workspace.sourceRevision + 1
   const canCommitSourceLensDraft =
-    Boolean(sourceLensDraft) &&
-    (!hasSourceLensPreviewDraft || hasSuccessfulSourceLensPreviewDraft)
+    canCommitSourceLensDraftValue({
+      draft: sourceLensDraft,
+      hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraft
+    })
   const sourceLensError =
     sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
       ? editorState.compileError
@@ -736,6 +775,7 @@ export function App(): JSX.Element {
       !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
     ) {
       setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
+      sourceLensDraftRef.current = null
       setSourceLensDraft(null)
     }
   }, [
@@ -745,6 +785,50 @@ export function App(): JSX.Element {
     editorState.selectedSourceRange?.filePath,
     editorState.selectedSourceRange?.start.offset,
     editorState.selectedSourceRange?.end.offset,
+    sourceLensDraft
+  ])
+
+  useEffect(() => {
+    if (!pendingAnchoredSourceLensTrigger) {
+      return
+    }
+
+    if (sourceLensDraft) {
+      updatePendingAnchoredSourceLensTrigger(null)
+      return
+    }
+
+    if (
+      !isDocumentEditingSurfaceActive ||
+      editorState.workspace.sourceRevision !==
+        pendingAnchoredSourceLensTrigger.sourceRevision ||
+      !isSameSourceRange(editorState.selectedSourceRange, pendingAnchoredSourceLensTrigger.range)
+    ) {
+      updatePendingAnchoredSourceLensTrigger(null)
+      return
+    }
+
+    const triggerDraft = createSourceLensTriggerDraftForKey(
+      editorState,
+      pendingAnchoredSourceLensTrigger.key
+    )
+    if (!triggerDraft) {
+      return
+    }
+
+    updatePendingAnchoredSourceLensTrigger(null)
+    openSourceLensDraft(triggerDraft)
+  }, [
+    editorState.compileStatus,
+    editorState.mode,
+    editorState.activeEditingSurface,
+    editorState.workspace.sourceRevision,
+    editorState.selectedSourceRange?.filePath,
+    editorState.selectedSourceRange?.start.offset,
+    editorState.selectedSourceRange?.end.offset,
+    editorState.selectedRenderedPositions.length,
+    isDocumentEditingSurfaceActive,
+    pendingAnchoredSourceLensTrigger,
     sourceLensDraft
   ])
 
@@ -1368,7 +1452,41 @@ export function App(): JSX.Element {
   }
 
   function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
-    setSourceLensDraft(createLanguageVersionedSourceLensDraft(triggerDraft))
+    const nextDraft = createLanguageVersionedSourceLensDraft(triggerDraft)
+    updatePendingAnchoredSourceLensTrigger(null)
+    sourceLensDraftRef.current = nextDraft
+    setSourceLensDraft(nextDraft)
+  }
+
+  function updatePendingAnchoredSourceLensTrigger(
+    trigger: PendingAnchoredSourceLensTrigger | null
+  ): void {
+    pendingAnchoredSourceLensTriggerRef.current = trigger
+    setPendingAnchoredSourceLensTrigger(trigger)
+  }
+
+  function requestAnchoredSourceLensTrigger(
+    key: PendingAnchoredSourceLensTriggerKey
+  ): boolean {
+    const sourceState = editorStateRef.current
+    const range =
+      sourceState.selectedSourceRange ?? createEmptyDocumentStartSourceRange(sourceState)
+    if (!range || range.start.offset !== range.end.offset) {
+      return false
+    }
+
+    updatePendingAnchoredSourceLensTrigger({
+      key,
+      range,
+      sourceRevision: sourceState.workspace.sourceRevision
+    })
+    setEditorState((currentState) =>
+      applyDocumentTargetMoveIntent(currentState, {
+        kind: 'placeholder-anchor',
+        range
+      }) ?? currentState
+    )
+    return true
   }
 
   function openInvisibleSourceLensDraftIfNeeded(): void {
@@ -1501,6 +1619,24 @@ export function App(): JSX.Element {
     }
 
     if (
+      isPendingAnchoredSourceLensTriggerKey(event.key) &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !sourceLensDraft
+    ) {
+      event.preventDefault()
+      const triggerDraft = createSourceLensTriggerDraftForKey(editorState, event.key)
+      if (triggerDraft) {
+        openSourceLensDraft(triggerDraft)
+        return
+      }
+
+      requestAnchoredSourceLensTrigger(event.key)
+      return
+    }
+
+    if (
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
@@ -1510,28 +1646,19 @@ export function App(): JSX.Element {
     }
 
     if (
-      (event.key === '$' || event.key === '#' || event.key === '@' || event.key === '<') &&
+      event.key === '<' &&
       !sourceLensDraft
     ) {
-      const triggerDraft =
-        event.key === '$'
-          ? createInlineMathTriggerSourceLensDraft(editorState)
-          : event.key === '#'
-            ? createCodeTriggerSourceLensDraft(editorState)
-            : event.key === '@'
-              ? createReferenceTriggerSourceLensDraft(editorState)
-              : createLabelTriggerSourceLensDraft(editorState)
+      const triggerDraft = createLabelTriggerSourceLensDraft(editorState)
       if (triggerDraft) {
         event.preventDefault()
         openSourceLensDraft(triggerDraft)
         return
       }
 
-      if (event.key === '<') {
-        event.preventDefault()
-        resolveLabelAttachTrigger()
-        return
-      }
+      event.preventDefault()
+      resolveLabelAttachTrigger()
+      return
     }
 
     if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event)) {
@@ -1859,6 +1986,7 @@ export function App(): JSX.Element {
 
     if (sourceLensDraft.value === sourceLensDraft.originalValue) {
       setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
+      sourceLensDraftRef.current = null
       setSourceLensDraft(null)
       requestSourceLensFocusReturn()
       return
@@ -1876,12 +2004,14 @@ export function App(): JSX.Element {
 
       return commitSourceLensPreviewDraft(draftedState)
     })
+    sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     requestSourceLensFocusReturn()
   }
 
   function handleCancelSourceLens(): void {
     setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
+    sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     setSourceLensPendingFinish(false)
     requestSourceLensFocusReturn()
@@ -1896,6 +2026,23 @@ export function App(): JSX.Element {
 
     if (canCommitSourceLensDraft) {
       handleCommitSourceLens(direction)
+      return
+    }
+
+    if (
+      shouldPreviewSourceLensDraftBeforeFinish({
+        draft: sourceLensDraft,
+        hasPreviewDraft: hasSourceLensPreviewDraft
+      })
+    ) {
+      scheduleInvisibleSourceLensExitMove(exitDirection)
+      setEditorState((currentState) =>
+        applySourceLensPreviewDraft(currentState, {
+          range: sourceLensDraft.range,
+          replacement: sourceLensDraft.value
+        })
+      )
+      setSourceLensPendingFinish(true)
       return
     }
 
@@ -2024,6 +2171,15 @@ export function App(): JSX.Element {
     documentCompositionJustEndedRef.current = false
     documentCompositionCommitTextRef.current = null
 
+    const pendingAnchoredTrigger = pendingAnchoredSourceLensTriggerRef.current
+    if (
+      resolution.action === 'insert-text' &&
+      (resolution.text === pendingAnchoredTrigger?.key ||
+        isPendingAnchoredSourceLensTriggerKey(resolution.text))
+    ) {
+      return
+    }
+
     if (resolution.action === 'cancel-composition') {
       setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
       return
@@ -2068,6 +2224,10 @@ export function App(): JSX.Element {
     clientPoint,
     shiftKey
   }: PreviewPagePointerPoint): void {
+    if (sourceLensDraftRef.current) {
+      return
+    }
+
     documentDragRequestIdRef.current += 1
     documentDragLastAppliedRequestIdRef.current = 0
     documentDragAnchorRef.current = {
@@ -2081,7 +2241,7 @@ export function App(): JSX.Element {
   }
 
   function handlePreviewPageDragMove(point: PreviewPagePointerPoint): void {
-    if (!documentIntelligence) {
+    if (sourceLensDraftRef.current || !documentIntelligence) {
       return
     }
 
@@ -2113,7 +2273,8 @@ export function App(): JSX.Element {
   }
 
   function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void {
-    if (!documentIntelligence) {
+    if (sourceLensDraftRef.current || !documentIntelligence) {
+      documentDragAnchorRef.current = null
       return
     }
 
@@ -2266,6 +2427,10 @@ export function App(): JSX.Element {
   }
 
   function handlePreviewPagePoint(point: PreviewPagePoint): void {
+    if (sourceLensDraftRef.current) {
+      return
+    }
+
     const sourceState = editorState
 
     void resolveSourceRangeForPagePoint(sourceState, point)
@@ -2326,6 +2491,19 @@ function isSameSourceRange(
     left.start.offset === right.start.offset &&
     left.end.offset === right.end.offset
   )
+}
+
+function createEmptyDocumentStartSourceRange(state: EditorState): SourceRange | null {
+  if (state.source.length > 0) {
+    return null
+  }
+
+  const path = state.workspace.mainFilePath
+  return {
+    filePath: path,
+    start: { path, offset: 0, line: 0, column: 0 },
+    end: { path, offset: 0, line: 0, column: 0 }
+  }
 }
 
 function extractDocumentInputBridgeText(

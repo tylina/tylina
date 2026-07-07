@@ -41,6 +41,30 @@ export function shouldAutoTriggerSourceLensSuggest(
   return triggerKind === 'code' || triggerKind === 'reference'
 }
 
+export function canCommitSourceLensDraftValue({
+  draft,
+  hasSuccessfulPreviewDraft
+}: {
+  draft: SourceLensDraft | null
+  hasSuccessfulPreviewDraft: boolean
+}): boolean {
+  if (!draft) {
+    return false
+  }
+
+  return !hasSourceLensDraftChanged(draft) || hasSuccessfulPreviewDraft
+}
+
+export function shouldPreviewSourceLensDraftBeforeFinish({
+  draft,
+  hasPreviewDraft
+}: {
+  draft: SourceLensDraft | null
+  hasPreviewDraft: boolean
+}): boolean {
+  return Boolean(draft && hasSourceLensDraftChanged(draft) && !hasPreviewDraft)
+}
+
 export function applySourceLensTextInput({
   value,
   selection,
@@ -312,6 +336,10 @@ function createTextCaretTriggerSourceLensDraft(
 
 function isCollapsedSourceRange(range: SourceRange): boolean {
   return range.start.offset === range.end.offset
+}
+
+function hasSourceLensDraftChanged(draft: SourceLensDraft): boolean {
+  return draft.value !== draft.originalValue
 }
 
 function isDocumentEditingSurfaceActive(state: EditorState): boolean {

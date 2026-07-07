@@ -3145,6 +3145,8 @@ After.
       replacement: 'English edited 中文'
     })
 
+    expect(draft.compileStatus).toBe('compiling')
+
     const previewed = applyRenderedSvgPages(draft, [
       {
         pageIndex: 0,
