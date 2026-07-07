@@ -7,6 +7,8 @@ export interface SourceLensDraft {
   range: SourceRange
   value: string
   originalValue: string
+  replacementPrefix?: string
+  replacementSuffix?: string
   anchorBoxes: RenderedSelectionBox[]
   sourceRevision: number
   languageVersion?: number
@@ -114,10 +116,14 @@ export function hasSuccessfulSourceLensPreviewDraftForValue({
 
   const expectedDraftSource =
     patch.originalSource.slice(0, selection.start) +
-    draft.value +
+    createSourceLensDraftReplacement(draft) +
     patch.originalSource.slice(selection.end)
 
   return patch.draftSource === expectedDraftSource
+}
+
+export function createSourceLensDraftReplacement(draft: SourceLensDraft): string {
+  return `${draft.replacementPrefix ?? ''}${draft.value}${draft.replacementSuffix ?? ''}`
 }
 
 export function shouldPreviewSourceLensDraftBeforeFinish({
@@ -265,7 +271,8 @@ export function createCodeTriggerSourceLensDraft(state: EditorState): SourceLens
   return createTextCaretTriggerSourceLensDraft(state, {
     value: '#',
     initialSelection: { start: 1, end: 1 },
-    triggerKind: 'code'
+    triggerKind: 'code',
+    replacementSuffix: createCodeTriggerLineBoundarySuffix(state)
   })
 }
 
@@ -337,11 +344,13 @@ export function createInvisibleSourceTargetSourceLensDraft(
     return null
   }
 
-  const value = source.slice(selection.start, selection.end)
+  const editable = createBlockSourceLensEditableValue(source.slice(selection.start, selection.end))
   return {
     range: target.range,
-    value,
-    originalValue: value,
+    value: editable.value,
+    originalValue: editable.value,
+    ...(editable.replacementPrefix ? { replacementPrefix: editable.replacementPrefix } : {}),
+    ...(editable.replacementSuffix ? { replacementSuffix: editable.replacementSuffix } : {}),
     anchorBoxes: target.anchorBoxes.map((box) => ({ ...box })),
     sourceRevision: state.workspace.sourceRevision,
     triggerKind: 'invisible-source'
@@ -382,14 +391,32 @@ export function createProviderCoarseTargetSourceLensDraft(
     return null
   }
 
-  const value = source.slice(selection.start, selection.end)
+  const editable = createBlockSourceLensEditableValue(source.slice(selection.start, selection.end))
   return {
     range: target.range,
-    value,
-    originalValue: value,
+    value: editable.value,
+    originalValue: editable.value,
+    ...(editable.replacementPrefix ? { replacementPrefix: editable.replacementPrefix } : {}),
+    ...(editable.replacementSuffix ? { replacementSuffix: editable.replacementSuffix } : {}),
     anchorBoxes,
     sourceRevision: state.workspace.sourceRevision,
     triggerKind: 'provider-coarse'
+  }
+}
+
+function createBlockSourceLensEditableValue(sourceText: string): {
+  value: string
+  replacementPrefix: string
+  replacementSuffix: string
+} {
+  const trailingLineBreakMatch = sourceText.match(/(?:\r\n|\n|\r)+$/u)
+  const replacementSuffix = trailingLineBreakMatch?.[0] ?? ''
+  return {
+    value: replacementSuffix
+      ? sourceText.slice(0, sourceText.length - replacementSuffix.length)
+      : sourceText,
+    replacementPrefix: '',
+    replacementSuffix
   }
 }
 
@@ -398,11 +425,15 @@ function createTextCaretTriggerSourceLensDraft(
   {
     value,
     originalValue = '',
+    replacementPrefix,
+    replacementSuffix,
     initialSelection,
     triggerKind
   }: {
     value: string
     originalValue?: string
+    replacementPrefix?: string
+    replacementSuffix?: string
     initialSelection: SourceLensTextSelection
     triggerKind: NonNullable<SourceLensDraft['triggerKind']>
   }
@@ -427,6 +458,8 @@ function createTextCaretTriggerSourceLensDraft(
     range: state.selectedSourceRange,
     value,
     originalValue,
+    ...(replacementPrefix ? { replacementPrefix } : {}),
+    ...(replacementSuffix ? { replacementSuffix } : {}),
     anchorBoxes: [
       {
         pageIndex: caretPosition.pageIndex,
@@ -440,6 +473,45 @@ function createTextCaretTriggerSourceLensDraft(
     initialSelection,
     triggerKind
   }
+}
+
+function createCodeTriggerLineBoundarySuffix(state: EditorState): string {
+  const range = state.selectedSourceRange
+  if (!range || !isCollapsedSourceRange(range)) {
+    return ''
+  }
+
+  const source =
+    state.workspace.files[range.filePath]?.contents ??
+    (range.filePath === state.workspace.mainFilePath ? state.source : undefined)
+  if (source === undefined) {
+    return ''
+  }
+
+  const offset = range.start.offset
+  const nextCharacter = source[offset]
+  if (nextCharacter === '\n' || nextCharacter === '\r') {
+    return ''
+  }
+
+  const lineStart = lineStartOffset(source, offset)
+  const lineEnd = lineEndOffset(source, offset)
+  const lineBeforeCaret = source.slice(lineStart, offset)
+  const lineAfterCaret = source.slice(offset, lineEnd)
+  if (lineBeforeCaret.trim().length > 0 || lineAfterCaret.trim().length === 0) {
+    return ''
+  }
+
+  return '\n'
+}
+
+function lineStartOffset(source: string, offset: number): number {
+  return source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+}
+
+function lineEndOffset(source: string, offset: number): number {
+  const nextNewline = source.indexOf('\n', offset)
+  return nextNewline === -1 ? source.length : nextNewline
 }
 
 function isCollapsedSourceRange(range: SourceRange): boolean {

@@ -25,6 +25,7 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   shouldApplySourceLensExternalValue,
@@ -512,6 +513,67 @@ describe('source lens triggers', () => {
     )
   })
 
+  test('keeps code trigger lens replacements inline without synthetic newlines', () => {
+    const source = '#rect[text]\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>text</text></svg>'
+      }
+    ])
+    const caretOffset = source.indexOf('\n')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, caretOffset)),
+      [{ pageIndex: 0, x: 142, y: 96, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(selected)
+    const editedDraft = draft && { ...draft, value: '#rect[new]' }
+    const previewed = editedDraft
+      ? applySourceLensPreviewDraft(selected, {
+          range: editedDraft.range,
+          replacement: createSourceLensDraftReplacement(editedDraft)
+        })
+      : selected
+
+    expect(createEditorCompileWorkspace(previewed).files[
+      previewed.workspace.mainFilePath
+    ]?.contents).toBe('#rect[text]#rect[new]\n')
+  })
+
+  test('keeps code trigger lens replacements separated from the next block at line start', () => {
+    const source = 'Intro\n== 标题\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Intro</text><text>标题</text></svg>'
+      }
+    ])
+    const headingStart = source.indexOf('==')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, headingStart)),
+      [{ pageIndex: 0, x: 72, y: 120, height: 16, kind: 'text' }]
+    )
+    const draft = createCodeTriggerSourceLensDraft(selected)
+    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+    const previewed = editedDraft
+      ? applySourceLensPreviewDraft(selected, {
+          range: editedDraft.range,
+          replacement: createSourceLensDraftReplacement(editedDraft)
+        })
+      : selected
+
+    expect(draft).toMatchObject({
+      value: '#',
+      replacementSuffix: '\n',
+      triggerKind: 'code'
+    })
+    expect(createEditorCompileWorkspace(previewed).files[
+      previewed.workspace.mainFilePath
+    ]?.contents).toBe('Intro\n#let x = 1\n== 标题\n')
+  })
+
   test('does not create a label trigger draft for a plain paragraph text caret', () => {
     const source = 'Before after.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -661,6 +723,55 @@ describe('source lens triggers', () => {
       sourceRevision: rendered.workspace.sourceRevision,
       triggerKind: 'invisible-source'
     })
+  })
+
+  test('keeps an invisible source trailing newline as replacement suffix', () => {
+    const source = '#let x = 0\n== 标题\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>标题</text></svg>'
+      }
+    ])
+    const letStart = source.indexOf('#let')
+    const letEndWithNewline = source.indexOf('==')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, letStart)),
+      [{ pageIndex: 0, x: 72, y: 96, height: 16, kind: 'text' }]
+    )
+    const invisibleTarget =
+      applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: createSourceRangeForOffsets(rendered, letStart),
+          direction: 'down',
+          target: {
+            kind: 'invisibleSource',
+            range: createSourceRangeForOffsets(rendered, letStart, letEndWithNewline)
+          }
+        })
+      ) ?? selected
+
+    const draft = createInvisibleSourceTargetSourceLensDraft(invisibleTarget)
+    expect(draft).toMatchObject({
+      value: '#let x = 0',
+      originalValue: '#let x = 0',
+      replacementSuffix: '\n',
+      triggerKind: 'invisible-source'
+    })
+
+    const editedDraft = draft && { ...draft, value: '#let x = 1' }
+    const previewed = editedDraft
+      ? applySourceLensPreviewDraft(invisibleTarget, {
+          range: editedDraft.range,
+          replacement: createSourceLensDraftReplacement(editedDraft)
+        })
+      : invisibleTarget
+
+    expect(createEditorCompileWorkspace(previewed).files[
+      previewed.workspace.mainFilePath
+    ]?.contents).toBe('#let x = 1\n== 标题\n')
   })
 
   test('does not create an invisible source lens draft without rendered positioning', () => {

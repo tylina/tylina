@@ -1030,6 +1030,7 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'commit'")
     expect(sourceLensMonacoEditorUiSource).toContain('onRequestFinishRef.current()')
     expect(sourceLensMonacoEditorUiSource).toContain('browserEvent.stopPropagation()')
+    expect(sourceLensUiSource).toContain('onKeyDown={(event) => event.stopPropagation()}')
     expect(sourceLensMonacoEditorUiSource).not.toContain('canCommitRef')
     expect(sourceLensMonacoEditorUiSource).not.toContain('onCommitRef')
     expect(sourceLensUiSource).not.toContain('commitOnEnter')

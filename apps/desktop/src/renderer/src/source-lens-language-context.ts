@@ -24,26 +24,36 @@ export function createSourceLensLanguageContext({
   document,
   replaceRange,
   value,
+  replacementPrefix = '',
+  replacementSuffix = '',
   selection,
   version
 }: {
   document: SourceEditorDocument
   replaceRange: SourceEditorSelection
   value: string
+  replacementPrefix?: string
+  replacementSuffix?: string
   selection: SourceEditorSelection
   version: number
 }): SourceLensLanguageContext {
   const normalizedReplaceRange = normalizeSelection(document.text, replaceRange)
+  const normalizedLocalSelection = normalizeSelection(value, selection)
+  const replacementValue = `${replacementPrefix}${value}${replacementSuffix}`
+  const sourceValueStart = normalizedReplaceRange.start + replacementPrefix.length
   const draft = createSourceEditorDraftDocument({
     document,
     replaceRange: normalizedReplaceRange,
-    value,
-    selection,
+    value: replacementValue,
+    selection: {
+      start: replacementPrefix.length + normalizedLocalSelection.start,
+      end: replacementPrefix.length + normalizedLocalSelection.end
+    },
     version
   })
   const sourceValueRange = {
-    start: normalizedReplaceRange.start,
-    end: normalizedReplaceRange.start + value.length
+    start: sourceValueStart,
+    end: sourceValueStart + value.length
   }
 
   return {

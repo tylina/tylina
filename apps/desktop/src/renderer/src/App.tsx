@@ -111,6 +111,7 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
+  createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   shouldPreviewSourceLensDraftBeforeFinish,
@@ -355,6 +356,8 @@ function createSourceLensLanguageContextForDraft({
       end: draft.range.end.offset
     },
     value: draft.value,
+    replacementPrefix: draft.replacementPrefix,
+    replacementSuffix: draft.replacementSuffix,
     selection: draft.initialSelection ?? { start: 0, end: 0 },
     version: state.workspace.sourceRevision + 2 + (draft.languageVersion ?? 0)
   })
@@ -1972,7 +1975,7 @@ export function App(): JSX.Element {
     setEditorState((currentState) =>
       applySourceLensPreviewDraft(currentState, {
         range: nextDraft.range,
-        replacement: value
+        replacement: createSourceLensDraftReplacement(nextDraft)
       })
     )
   }
@@ -2010,7 +2013,7 @@ export function App(): JSX.Element {
     setEditorState((currentState) => {
       const draftedState = applySourceLensPreviewDraft(currentState, {
         range: draft.range,
-        replacement: draft.value
+        replacement: createSourceLensDraftReplacement(draft)
       })
 
       return commitSourceLensPreviewDraft(draftedState)
@@ -2059,7 +2062,7 @@ export function App(): JSX.Element {
       setEditorState((currentState) =>
         applySourceLensPreviewDraft(currentState, {
           range: draft.range,
-          replacement: draft.value
+          replacement: createSourceLensDraftReplacement(draft)
         })
       )
       setSourceLensPendingFinish(true)

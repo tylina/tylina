@@ -236,6 +236,7 @@ export function SourceLensEditor({
         }, 0)
         event.stopPropagation()
       }}
+      onKeyDown={(event) => event.stopPropagation()}
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()

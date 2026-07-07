@@ -52,6 +52,41 @@ describe('source lens language context', () => {
     })
   })
 
+  test('keeps preserved lens affixes out of local Tinymist range mapping', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let x = 0\n== 标题\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: 0, end: '#let x = 0\n'.length },
+      value: '#let x = 1',
+      replacementSuffix: '\n',
+      selection: { start: '#let x = 1'.length, end: '#let x = 1'.length },
+      version: 2
+    })
+
+    expect(context.document.text).toBe('#let x = 1\n== 标题\n')
+    expect(context.sourceSelection).toEqual({
+      start: '#let x = 1'.length,
+      end: '#let x = 1'.length
+    })
+    expect(
+      context.toLocalSelection({
+        start: '#let x = 1'.length,
+        end: '#let x = 1\n'.length
+      })
+    ).toBeNull()
+    expect(context.toSourceSelection({ start: 0, end: '#let'.length })).toEqual({
+      start: 0,
+      end: '#let'.length
+    })
+  })
+
   test('maps Tinymist source ranges back into lens-local ranges only inside the draft span', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
