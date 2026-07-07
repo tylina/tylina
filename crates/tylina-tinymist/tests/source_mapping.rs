@@ -1847,6 +1847,26 @@ fn resolves_text_adjacent_structure_boundary_as_text_caret() {
 }
 
 #[test]
+fn resolves_trailing_whitespace_inside_visible_structure_text_as_text_caret() {
+    let source = "#rect(fill: blue)[test ]\nAfter.\n";
+    let trailing_space_boundary = source
+        .find("]\nAfter.")
+        .expect("fixture has closing bracket");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, trailing_space_boundary)
+        .expect("document target query should run")
+        .expect("trailing whitespace should stay in the text leaf");
+
+    assert_eq!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, trailing_space_boundary);
+    assert_eq!(target.range.end.offset, trailing_space_boundary);
+}
+
+#[test]
 fn resolves_invisible_source_boundaries_as_invisible_targets() {
     let source = "#set text(red)\nAlpha\n";
     let set_start = source.find("#set").expect("fixture has set rule");

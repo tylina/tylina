@@ -55,6 +55,6 @@ export async function resolveDocumentCollapsedSourceFeedback({
 
   return {
     kind: 'target',
-    target
+    target: null
   }
 }
