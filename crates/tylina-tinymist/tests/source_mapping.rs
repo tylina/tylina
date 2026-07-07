@@ -1794,7 +1794,7 @@ fn resolves_theorion_attached_title_body_entry_from_origin() {
 }
 
 #[test]
-fn resolves_document_structure_boundaries_as_empty_targets_and_interior_as_structure() {
+fn resolves_line_start_document_structure_boundary_and_interior_as_structure() {
     let source = "Alpha\n#rect(width: 40pt, height: 20pt)\nBeta\n";
     let rect_start = source.find("#rect").expect("fixture has rect");
     let rect_interior = rect_start + "#".len();
@@ -1805,7 +1805,8 @@ fn resolves_document_structure_boundaries_as_empty_targets_and_interior_as_struc
 
     let start_target = snapshot
         .document_target_for_source_offset(MAIN_FILE, rect_start)
-        .expect("document target query should run");
+        .expect("document target query should run")
+        .expect("rect line-start boundary target should resolve");
     let interior_target = snapshot
         .document_target_for_source_offset(MAIN_FILE, rect_interior)
         .expect("document target query should run")
@@ -1814,8 +1815,12 @@ fn resolves_document_structure_boundaries_as_empty_targets_and_interior_as_struc
         .document_target_for_source_offset(MAIN_FILE, rect_end)
         .expect("document target query should run");
 
-    assert!(start_target.is_none());
     assert!(end_target.is_none());
+    assert_eq!(start_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[start_target.range.start.offset..start_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
     assert_eq!(interior_target.kind.as_str(), "visibleStructure");
     assert_eq!(
         &source[interior_target.range.start.offset..interior_target.range.end.offset],

@@ -842,14 +842,20 @@ fn document_target_for_semantic_node(
     }
 
     let is_intrinsically_invisible = is_intrinsically_invisible_document_target_node(target_node);
+    let kind = document_target_kind_for_node_range(doc, source, target_node, &range);
     if !allow_visible_boundary
         && (source_offset == range.start || source_offset == range.end)
         && !is_intrinsically_invisible
+        && !is_line_start_visible_structure_boundary(
+            source.text(),
+            source_offset,
+            &range,
+            kind,
+        )
     {
         return Ok(None);
     }
 
-    let kind = document_target_kind_for_node_range(doc, source, target_node, &range);
     if kind == DocumentTargetKind::InvisibleSource {
         range = expand_contiguous_invisible_document_target_range(doc, source, target_node, range);
     }
@@ -891,6 +897,26 @@ fn document_target_kind_for_node_range(
     } else {
         DocumentTargetKind::ProviderCoarse
     }
+}
+
+fn is_line_start_visible_structure_boundary(
+    source_text: &str,
+    source_offset: usize,
+    range: &Range<usize>,
+    kind: DocumentTargetKind,
+) -> bool {
+    if kind != DocumentTargetKind::VisibleStructure {
+        return false;
+    }
+
+    if source_offset != range.start {
+        return false;
+    }
+
+    let (line_start, _) = source_line_bounds(source_text, source_offset);
+    source_text[line_start..source_offset]
+        .chars()
+        .all(char::is_whitespace)
 }
 
 fn expand_contiguous_invisible_document_target_range(

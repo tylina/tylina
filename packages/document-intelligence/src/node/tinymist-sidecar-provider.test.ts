@@ -187,6 +187,58 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('resolves only line-start visible structure boundaries through the real sidecar client', async () => {
+    const source =
+      'Intro\n== 列表\nAlpha #rect(width: 40pt, height: 20pt) Omega\n  #rect(width: 20pt, height: 10pt)\nAfter.\n'
+    const headingStart = source.indexOf('==')
+    const headingEnd = source.indexOf('\nAlpha')
+    const inlineRectStart = source.indexOf('#rect(width: 40pt')
+    const indentedRectStart = source.indexOf('#rect(width: 20pt')
+    const indentedRectEnd = source.indexOf('\nAfter.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const headingTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: headingStart
+      })
+      const inlineRectTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: inlineRectStart
+      })
+      const indentedRectTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: indentedRectStart
+      })
+
+      expect(headingTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(headingTarget?.range.start.offset, headingTarget?.range.end.offset)).toBe(
+        source.slice(headingStart, headingEnd)
+      )
+      expect(inlineRectTarget).toBeNull()
+      expect(indentedRectTarget?.kind).toBe('visibleStructure')
+      expect(
+        source.slice(indentedRectTarget?.range.start.offset, indentedRectTarget?.range.end.offset)
+      ).toBe(source.slice(indentedRectStart, indentedRectEnd))
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('preserves document delete intent when resolving sidecar document targets', async () => {
     const source = `= Tylina
 
