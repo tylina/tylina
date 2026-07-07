@@ -55,6 +55,41 @@ export function canCommitSourceLensDraftValue({
   return !hasSourceLensDraftChanged(draft) || hasSuccessfulPreviewDraft
 }
 
+export function hasSuccessfulSourceLensPreviewDraftForValue({
+  state,
+  draft
+}: {
+  state: EditorState
+  draft: SourceLensDraft | null
+}): boolean {
+  const patch = state.pendingSourcePatch
+  if (
+    !draft ||
+    patch?.kind !== 'source-lens-preview' ||
+    patch.filePath !== draft.range.filePath ||
+    state.compileStatus !== 'success' ||
+    state.preview.snapshot.sourceRevision !== state.workspace.sourceRevision + 1
+  ) {
+    return false
+  }
+
+  const selection = createSourceSelectionForRange({
+    source: patch.originalSource,
+    mainFilePath: patch.filePath,
+    selectedSourceRange: draft.range
+  })
+  if (!selection) {
+    return false
+  }
+
+  const expectedDraftSource =
+    patch.originalSource.slice(0, selection.start) +
+    draft.value +
+    patch.originalSource.slice(selection.end)
+
+  return patch.draftSource === expectedDraftSource
+}
+
 export function shouldPreviewSourceLensDraftBeforeFinish({
   draft,
   hasPreviewDraft

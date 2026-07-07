@@ -1028,12 +1028,9 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensMonacoEditorUiSource).toContain('createSourceLensEnterKeyIntent')
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'commit'")
-    expect(sourceLensMonacoEditorUiSource).toContain(
-      "sourceLensEnterIntent === 'commit' && canCommitRef.current"
-    )
-    expect(sourceLensMonacoEditorUiSource).toContain(
-      "sourceLensEnterIntent === 'commit' && !canCommitRef.current"
-    )
+    expect(sourceLensMonacoEditorUiSource).toContain('onRequestFinishRef.current()')
+    expect(sourceLensMonacoEditorUiSource).not.toContain('canCommitRef')
+    expect(sourceLensMonacoEditorUiSource).not.toContain('onCommitRef')
     expect(sourceLensUiSource).not.toContain('commitOnEnter')
     expect(sourceLensUiSource).not.toContain(
       "(event.metaKey || event.ctrlKey) && event.key === 'Enter'"

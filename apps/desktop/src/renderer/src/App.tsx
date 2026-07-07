@@ -112,6 +112,7 @@ import {
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   canCommitSourceLensDraftValue,
+  hasSuccessfulSourceLensPreviewDraftForValue,
   shouldPreviewSourceLensDraftBeforeFinish,
   type SourceLensDraft
 } from './source-lens'
@@ -543,9 +544,10 @@ export function App(): JSX.Element {
   const hasSourceLensPreviewDraft =
     editorState.pendingSourcePatch?.kind === 'source-lens-preview'
   const hasSuccessfulSourceLensPreviewDraft =
-    hasSourceLensPreviewDraft &&
-    editorState.compileStatus === 'success' &&
-    editorState.preview.snapshot.sourceRevision === editorState.workspace.sourceRevision + 1
+    hasSuccessfulSourceLensPreviewDraftForValue({
+      state: editorState,
+      draft: sourceLensDraft
+    })
   const canCommitSourceLensDraft =
     canCommitSourceLensDraftValue({
       draft: sourceLensDraft,
@@ -1955,29 +1957,29 @@ export function App(): JSX.Element {
   }
 
   function handleChangeSourceLensDraft(value: string): void {
-    if (!sourceLensDraft) {
+    const draft = sourceLensDraftRef.current
+    if (!draft) {
       return
     }
 
-    setSourceLensDraft((currentDraft) =>
-      currentDraft
-        ? {
-            ...currentDraft,
-            value,
-            languageVersion: (currentDraft.languageVersion ?? 1) + 1
-          }
-        : currentDraft
-    )
+    const nextDraft = {
+      ...draft,
+      value,
+      languageVersion: (draft.languageVersion ?? 1) + 1
+    }
+    sourceLensDraftRef.current = nextDraft
+    setSourceLensDraft(nextDraft)
     setEditorState((currentState) =>
       applySourceLensPreviewDraft(currentState, {
-        range: sourceLensDraft.range,
+        range: nextDraft.range,
         replacement: value
       })
     )
   }
 
   function handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void {
-    if (!sourceLensDraft) {
+    const draft = sourceLensDraftRef.current
+    if (!draft) {
       return
     }
 
@@ -1985,7 +1987,7 @@ export function App(): JSX.Element {
       exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
     )
 
-    if (sourceLensDraft.value === sourceLensDraft.originalValue) {
+    if (draft.value === draft.originalValue) {
       setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
@@ -1993,14 +1995,22 @@ export function App(): JSX.Element {
       return
     }
 
-    if (!canCommitSourceLensDraft) {
+    if (
+      !canCommitSourceLensDraftValue({
+        draft,
+        hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
+          state: editorStateRef.current,
+          draft
+        })
+      })
+    ) {
       return
     }
 
     setEditorState((currentState) => {
       const draftedState = applySourceLensPreviewDraft(currentState, {
-        range: sourceLensDraft.range,
-        replacement: sourceLensDraft.value
+        range: draft.range,
+        replacement: draft.value
       })
 
       return commitSourceLensPreviewDraft(draftedState)
@@ -2019,28 +2029,37 @@ export function App(): JSX.Element {
   }
 
   function requestSourceLensFinish(direction?: DocumentArrowDirection): void {
-    if (!sourceLensDraft) {
+    const draft = sourceLensDraftRef.current
+    if (!draft) {
       return
     }
 
     const exitDirection = direction ?? 'down'
 
-    if (canCommitSourceLensDraft) {
+    if (
+      canCommitSourceLensDraftValue({
+        draft,
+        hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
+          state: editorStateRef.current,
+          draft
+        })
+      })
+    ) {
       handleCommitSourceLens(direction)
       return
     }
 
     if (
       shouldPreviewSourceLensDraftBeforeFinish({
-        draft: sourceLensDraft,
+        draft,
         hasPreviewDraft: hasSourceLensPreviewDraft
       })
     ) {
       scheduleInvisibleSourceLensExitMove(exitDirection)
       setEditorState((currentState) =>
         applySourceLensPreviewDraft(currentState, {
-          range: sourceLensDraft.range,
-          replacement: sourceLensDraft.value
+          range: draft.range,
+          replacement: draft.value
         })
       )
       setSourceLensPendingFinish(true)

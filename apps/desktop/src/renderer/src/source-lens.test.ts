@@ -26,6 +26,7 @@ import {
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   canCommitSourceLensDraftValue,
+  hasSuccessfulSourceLensPreviewDraftForValue,
   shouldAutoTriggerSourceLensSuggest,
   shouldFinishSourceLensOnBoundaryArrow,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
@@ -845,6 +846,58 @@ describe('source lens triggers', () => {
     expect(appliedAgain.compileStatus).toBe('success')
     expect(committed.source).toBe('Alpha $y$ Beta')
     expect(committed.pendingSourcePatch).toBeNull()
+  })
+
+  test('does not treat a stale successful preview as committable for a newer lens value', () => {
+    const source = 'Alpha $x$ Beta'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha x Beta</text></svg>'
+      }
+    ])
+    const mathStart = source.indexOf('$x$')
+    const mathEnd = mathStart + '$x$'.length
+    const range = createSourceRangeForOffsets(rendered, mathStart, mathEnd)
+    const draft: SourceLensDraft = {
+      range,
+      value: '$xy$',
+      originalValue: '$x$',
+      anchorBoxes: [{ pageIndex: 0, x: 120, y: 96, width: 12, height: 16 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      triggerKind: 'inline-math'
+    }
+    const successfulPreview = applyRenderedSvgPages(
+      applySourceLensPreviewDraft(rendered, {
+        range,
+        replacement: draft.value
+      }),
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha xy Beta</text></svg>'
+        }
+      ]
+    )
+    const newerDraft = {
+      ...draft,
+      value: '$x$'
+    }
+
+    expect(
+      hasSuccessfulSourceLensPreviewDraftForValue({
+        state: successfulPreview,
+        draft
+      })
+    ).toBe(true)
+    expect(
+      hasSuccessfulSourceLensPreviewDraftForValue({
+        state: successfulPreview,
+        draft: newerDraft
+      })
+    ).toBe(false)
   })
 
 })

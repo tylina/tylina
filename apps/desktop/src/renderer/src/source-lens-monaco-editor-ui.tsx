@@ -35,9 +35,7 @@ export interface SourceLensMonacoEditorProps {
   isLanguageServiceDocumentSynced: boolean
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
-  canCommit: boolean
   onChange: (value: string) => void
-  onCommit: () => void
   onCancel: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }
@@ -54,9 +52,7 @@ export function SourceLensMonacoEditor({
   isLanguageServiceDocumentSynced,
   languageServiceSession,
   diagnosticMarkers,
-  canCommit,
   onChange,
-  onCommit,
   onCancel,
   onRequestFinish
 }: SourceLensMonacoEditorProps): JSX.Element {
@@ -72,9 +68,7 @@ export function SourceLensMonacoEditor({
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef =
     useRef<SourceEditorLanguageServiceSession | null>(languageServiceSession)
-  const canCommitRef = useRef(canCommit)
   const onChangeRef = useRef(onChange)
-  const onCommitRef = useRef(onCommit)
   const onCancelRef = useRef(onCancel)
   const onRequestFinishRef = useRef(onRequestFinish)
   const modelUriRef = useRef<string | null>(null)
@@ -82,9 +76,7 @@ export function SourceLensMonacoEditor({
   languageContextRef.current = languageContext
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
-  canCommitRef.current = canCommit
   onChangeRef.current = onChange
-  onCommitRef.current = onCommit
   onCancelRef.current = onCancel
   onRequestFinishRef.current = onRequestFinish
   const isMonacoSuggestWidgetVisible = (): boolean =>
@@ -280,13 +272,7 @@ export function SourceLensMonacoEditor({
           return
         }
 
-        if (sourceLensEnterIntent === 'commit' && canCommitRef.current) {
-          hideSourceLensMonacoOverlayWidgets()
-          onCommitRef.current()
-          return
-        }
-
-        if (sourceLensEnterIntent === 'commit' && !canCommitRef.current) {
+        if (sourceLensEnterIntent === 'commit') {
           hideSourceLensMonacoOverlayWidgets()
           onRequestFinishRef.current()
         }
