@@ -47,6 +47,12 @@ export function shouldAutoTriggerSourceLensSuggest(
   return triggerKind === 'code' || triggerKind === 'reference'
 }
 
+export function shouldScheduleSourceLensExitMove(
+  draft: SourceLensDraft | null
+): boolean {
+  return draft?.triggerKind === 'invisible-source' || draft?.triggerKind === 'code'
+}
+
 export function shouldCancelSourceLensOnBackspace({
   key,
   value

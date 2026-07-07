@@ -32,6 +32,7 @@ import {
   shouldApplySourceLensExternalValue,
   shouldCancelSourceLensOnBackspace,
   shouldAutoTriggerSourceLensSuggest,
+  shouldScheduleSourceLensExitMove,
   shouldFinishSourceLensOnBoundaryArrow,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   shouldPreviewSourceLensDraftBeforeFinish
@@ -81,6 +82,34 @@ describe('source lens triggers', () => {
     expect(shouldAutoTriggerSourceLensSuggest('invisible-source')).toBe(false)
     expect(shouldAutoTriggerSourceLensSuggest('provider-coarse')).toBe(false)
     expect(shouldAutoTriggerSourceLensSuggest(undefined)).toBe(false)
+  })
+
+  test('moves out of invisible-producing source lenses after finishing', () => {
+    const source = '#let x = 1\nText\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text></svg>'
+      }
+    ])
+    const range = createSourceRangeForOffsets(rendered, source.indexOf('Text'))
+    const draft: SourceLensDraft = {
+      range,
+      value: '#let x = 1',
+      originalValue: '#',
+      anchorBoxes: [{ pageIndex: 0, x: 72, y: 96, width: 2, height: 16 }],
+      sourceRevision: rendered.workspace.sourceRevision,
+      triggerKind: 'code'
+    }
+
+    expect(shouldScheduleSourceLensExitMove(draft)).toBe(true)
+    expect(shouldScheduleSourceLensExitMove({ ...draft, triggerKind: 'invisible-source' })).toBe(
+      true
+    )
+    expect(shouldScheduleSourceLensExitMove({ ...draft, triggerKind: 'inline-math' })).toBe(false)
+    expect(shouldScheduleSourceLensExitMove({ ...draft, triggerKind: 'reference' })).toBe(false)
+    expect(shouldScheduleSourceLensExitMove(null)).toBe(false)
   })
 
   test('finishes the source lens only when arrow keys leave a collapsed text boundary', () => {
