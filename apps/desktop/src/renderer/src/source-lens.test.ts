@@ -7,15 +7,10 @@ import {
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
-  canApplyDocumentTargetMoveResolution,
   commitSourceLensPreviewDraft,
-  createDocumentTargetBoundaryMoveRange,
   createDocumentTargetMoveIntent,
-  createDocumentTargetMoveWorkspace,
   createEditorCompileWorkspace,
-  createEditorCompileRequestKey,
   createInitialEditorState,
-  markEditorCompiling,
   setEditorMode,
   activateDocumentEditingSurface
 } from './editor-state'
@@ -30,7 +25,6 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
-  createSourceLensCommittedReplacementRange,
   createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
@@ -52,94 +46,6 @@ describe('source lens triggers', () => {
     expect(shouldAutoTriggerSourceLensSuggest('invisible-source')).toBe(false)
     expect(shouldAutoTriggerSourceLensSuggest('provider-coarse')).toBe(false)
     expect(shouldAutoTriggerSourceLensSuggest(undefined)).toBe(false)
-  })
-
-  test('tracks the committed replacement range for trigger lens exits', () => {
-    const source = 'Text\n\n\n== Title\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text><text>Title</text></svg>'
-      }
-    ])
-    const insertionOffset = 'Text\n\n'.length
-    const insertionRange = createSourceRangeForOffsets(rendered, insertionOffset)
-    const visualState = applySelectedRenderedPositions(
-      applySelectedSourceRange(rendered, insertionRange),
-      [{ pageIndex: 0, x: 72, y: 112, height: 16, kind: 'text' }]
-    )
-    const draft = createCodeTriggerSourceLensDraft(visualState, { range: insertionRange })
-    const editedDraft = draft && { ...draft, value: '#let x = 1' }
-
-    const committedRange = editedDraft
-      ? createSourceLensCommittedReplacementRange(visualState, editedDraft)
-      : null
-
-    expect(committedRange?.start.offset).toBe(insertionOffset)
-    expect(committedRange?.end.offset).toBe(insertionOffset + '#let x = 1'.length)
-  })
-
-  test('moves out of a committed invisible trigger range from its boundary', () => {
-    const source = 'Text\n\n#let x = 1\n== Title\n'
-    const insertedStart = 'Text\n\n'.length
-    const insertedEnd = insertedStart + '#let x = 1'.length
-    const state = createInitialEditorState(source)
-    const insertedRange = createSourceRangeForOffsets(state, insertedStart, insertedEnd)
-
-    const boundaryRange = createDocumentTargetBoundaryMoveRange(state, insertedRange, 'right')
-
-    expect(boundaryRange?.start.offset).toBe(insertedEnd + '\n'.length)
-    expect(source.slice(boundaryRange?.start.offset ?? 0).startsWith('== Title')).toBe(true)
-  })
-
-  test('allows trigger lens boundary resolution while recompiling an already rendered commit', () => {
-    const source = 'Text\n\n\n== Title\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text><text>Title</text></svg>'
-      }
-    ])
-    const insertionOffset = 'Text\n'.length
-    const insertionRange = createSourceRangeForOffsets(rendered, insertionOffset)
-    const visualState = applySelectedRenderedPositions(
-      applySelectedSourceRange(rendered, insertionRange),
-      [{ pageIndex: 0, x: 72, y: 96, height: 16, kind: 'text' }]
-    )
-    const draft = createCodeTriggerSourceLensDraft(visualState, { range: insertionRange })
-    const editedDraft = draft && { ...draft, value: '#let x = 1' }
-
-    const previewed =
-      editedDraft &&
-      applyRenderedSvgPages(
-        applySourceLensPreviewDraft(visualState, {
-          range: editedDraft.range,
-          replacement: createSourceLensDraftReplacement(editedDraft)
-        }),
-        [
-          {
-            pageIndex: 0,
-            pageSize: { width: 595, height: 842 },
-            svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text><text>Title</text></svg>'
-          }
-        ]
-      )
-    const committed = previewed ? commitSourceLensPreviewDraft(previewed) : null
-    const compilingCommitted = committed ? markEditorCompiling(committed) : null
-    const requestKey = committed ? createEditorCompileRequestKey(committed) : ''
-    const workspace = committed ? createDocumentTargetMoveWorkspace(committed) : rendered.workspace
-
-    expect(committed?.source).toBe('Text\n#let x = 1\n\n== Title\n')
-    expect(
-      compilingCommitted &&
-        canApplyDocumentTargetMoveResolution(compilingCommitted, {
-          requestKey,
-          workspace,
-          previousRange: committed?.selectedSourceRange ?? null
-        })
-    ).toBe(true)
   })
 
   test('finishes the source lens only when arrow keys leave a collapsed text boundary', () => {

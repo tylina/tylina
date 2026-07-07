@@ -130,42 +130,6 @@ export function createSourceLensDraftReplacement(draft: SourceLensDraft): string
   return `${draft.replacementPrefix ?? ''}${draft.value}${draft.replacementSuffix ?? ''}`
 }
 
-export function createSourceLensCommittedReplacementRange(
-  state: EditorState,
-  draft: SourceLensDraft
-): SourceRange | null {
-  const originalSource =
-    state.workspace.files[draft.range.filePath]?.contents ??
-    (draft.range.filePath === state.workspace.mainFilePath ? state.source : undefined)
-  if (originalSource === undefined) {
-    return null
-  }
-
-  const selection = createSourceSelectionForRange({
-    source: originalSource,
-    mainFilePath: draft.range.filePath,
-    selectedSourceRange: draft.range
-  })
-  if (!selection) {
-    return null
-  }
-
-  const replacement = createSourceLensDraftReplacement(draft)
-  const committedSource =
-    originalSource.slice(0, selection.start) +
-    replacement +
-    originalSource.slice(selection.end)
-
-  return createSourceRangeForSelection({
-    source: committedSource,
-    mainFilePath: draft.range.filePath,
-    selection: {
-      start: selection.start,
-      end: selection.start + replacement.length
-    }
-  })
-}
-
 export function shouldPreviewSourceLensDraftBeforeFinish({
   draft,
   hasPreviewDraft

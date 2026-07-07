@@ -62,7 +62,6 @@ import {
   createPagePointFromClientPoint,
   createDocumentDeletionTargetContext,
   createDocumentDeletionTargetProbeRange,
-  createDocumentTargetBoundaryMoveRange,
   createDocumentCaretMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
@@ -112,7 +111,6 @@ import {
   createLabelTriggerSourceLensDraft,
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
-  createSourceLensCommittedReplacementRange,
   createSourceLensDraftReplacement,
   canCommitSourceLensDraftValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
@@ -424,7 +422,6 @@ export function App(): JSX.Element {
     useRef<PendingAnchoredSourceLensTrigger | null>(null)
   pendingAnchoredSourceLensTriggerRef.current = pendingAnchoredSourceLensTrigger
   const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
-  const sourceLensExitMoveRangeRef = useRef<SourceRange | null>(null)
   const sourceLensExitMoveRequestRef = useRef(0)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
@@ -870,28 +867,14 @@ export function App(): JSX.Element {
       return
     }
 
-    const exitRange = sourceLensExitMoveRangeRef.current
     sourceLensExitMoveDirectionRef.current = null
-    sourceLensExitMoveRangeRef.current = null
     const requestId = sourceLensExitMoveRequestRef.current + 1
     sourceLensExitMoveRequestRef.current = requestId
-    const onSettled = (): void => {
+    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, 'character', () => {
       if (sourceLensExitMoveRequestRef.current === requestId) {
         sourceLensExitMoveRequestRef.current = 0
       }
-    }
-
-    if (exitRange) {
-      resolveDocumentTargetMoveFromRangeBoundary(
-        editorStateRef.current,
-        exitRange,
-        direction,
-        onSettled
-      )
-      return
-    }
-
-    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, 'character', onSettled)
+    })
   }, [
     sourceLensDraft,
     editorState.workspace.sourceRevision,
@@ -1398,60 +1381,6 @@ export function App(): JSX.Element {
         filePath: candidateRange.filePath,
         offset: candidateRange.start.offset,
         context
-      })
-      .then((target) => {
-        setEditorState((currentState) => {
-          if (!canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })) {
-            return currentState
-          }
-
-          const intent = createDocumentTargetMoveIntent({
-            candidateRange,
-            direction,
-            target
-          })
-
-          return applyDocumentTargetMoveIntent(currentState, intent) ?? currentState
-        })
-      })
-      .catch(() => undefined)
-      .finally(() => onSettled?.())
-  }
-
-  function resolveDocumentTargetMoveFromRangeBoundary(
-    sourceState: EditorState,
-    range: SourceRange,
-    direction: DocumentArrowDirection,
-    onSettled?: () => void
-  ): void {
-    if (!documentIntelligence) {
-      onSettled?.()
-      return
-    }
-
-    const candidateRange = createDocumentTargetBoundaryMoveRange(
-      sourceState,
-      range,
-      direction
-    )
-    if (!candidateRange) {
-      onSettled?.()
-      return
-    }
-
-    const workspace = createDocumentTargetMoveWorkspace(sourceState)
-    const requestKey = createEditorCompileRequestKey(sourceState)
-    const previousRange = sourceState.selectedSourceRange
-
-    void documentIntelligence
-      .documentTargetForSourceOffset({
-        workspace,
-        filePath: candidateRange.filePath,
-        offset: candidateRange.start.offset
       })
       .then((target) => {
         setEditorState((currentState) => {
@@ -2058,11 +1987,11 @@ export function App(): JSX.Element {
       return
     }
 
-    const resolvedExitDirection =
+    scheduleInvisibleSourceLensExitMove(
       exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
+    )
 
     if (draft.value === draft.originalValue) {
-      scheduleSourceLensBoundaryExitMove(draft, resolvedExitDirection, draft.range)
       setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
@@ -2081,16 +2010,6 @@ export function App(): JSX.Element {
     ) {
       return
     }
-
-    const committedReplacementRange = createSourceLensCommittedReplacementRange(
-      editorStateRef.current,
-      draft
-    )
-    scheduleSourceLensBoundaryExitMove(
-      draft,
-      resolvedExitDirection,
-      committedReplacementRange
-    )
 
     setEditorState((currentState) => {
       const draftedState = applySourceLensPreviewDraft(currentState, {
@@ -2140,7 +2059,7 @@ export function App(): JSX.Element {
         hasPreviewDraft: hasSourceLensPreviewDraft
       })
     ) {
-      rememberSourceLensExitDirection(draft, exitDirection)
+      scheduleInvisibleSourceLensExitMove(exitDirection)
       setEditorState((currentState) =>
         applySourceLensPreviewDraft(currentState, {
           range: draft.range,
@@ -2152,49 +2071,21 @@ export function App(): JSX.Element {
     }
 
     if (sourceLensError) {
-      if (draft.triggerKind === 'invisible-source') {
-        scheduleSourceLensBoundaryExitMove(draft, exitDirection, draft.range)
-      }
+      scheduleInvisibleSourceLensExitMove(exitDirection)
       handleCancelSourceLens()
       return
     }
 
-    rememberSourceLensExitDirection(draft, exitDirection)
+    scheduleInvisibleSourceLensExitMove(exitDirection)
     setSourceLensPendingFinish(true)
   }
 
-  function rememberSourceLensExitDirection(
-    draft: SourceLensDraft,
-    direction?: DocumentArrowDirection
-  ): void {
-    if (!direction || !shouldUseSourceLensBoundaryExit(draft)) {
+  function scheduleInvisibleSourceLensExitMove(direction?: DocumentArrowDirection): void {
+    if (!direction || sourceLensDraft?.triggerKind !== 'invisible-source') {
       return
     }
 
     sourceLensExitMoveDirectionRef.current = direction
-  }
-
-  function scheduleSourceLensBoundaryExitMove(
-    draft: SourceLensDraft,
-    direction: DocumentArrowDirection | undefined,
-    range: SourceRange | null
-  ): void {
-    if (!direction || !range || !shouldUseSourceLensBoundaryExit(draft)) {
-      return
-    }
-
-    sourceLensExitMoveDirectionRef.current = direction
-    sourceLensExitMoveRangeRef.current = range
-  }
-
-  function shouldUseSourceLensBoundaryExit(draft: SourceLensDraft): boolean {
-    return (
-      draft.triggerKind === 'code' ||
-      draft.triggerKind === 'inline-math' ||
-      draft.triggerKind === 'reference' ||
-      draft.triggerKind === 'label' ||
-      draft.triggerKind === 'invisible-source'
-    )
   }
 
   function requestSourceLensFocusReturn(): void {
