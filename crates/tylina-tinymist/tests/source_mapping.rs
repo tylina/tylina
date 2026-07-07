@@ -1847,6 +1847,62 @@ fn resolves_text_adjacent_structure_boundary_as_text_caret() {
 }
 
 #[test]
+fn does_not_upgrade_visible_text_slot_trailing_space_to_structure_selection() {
+    let source = "#rect(fill: blue)[test ]\nAfter.\n";
+    let text_slot_boundary = source.find("]\nAfter.").expect("fixture has rect body end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, text_slot_boundary)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "trailing whitespace in a visible text slot should fall through to placeholder anchor, not structure selection: {target:?}"
+    );
+}
+
+#[test]
+fn does_not_upgrade_visible_text_slot_inner_space_to_structure_selection() {
+    let source = "#rect[test  test]\nAfter.\n";
+    let text_slot_space = source.find("  test").expect("fixture has inner text-space") + 1;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, text_slot_space)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "inner whitespace in a visible text slot should fall through to placeholder anchor, not structure selection: {target:?}"
+    );
+}
+
+#[test]
+fn does_not_upgrade_figure_caption_trailing_space_to_structure_selection() {
+    let source = "#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption ],\n) <fig:rect>\nAfter.\n";
+    let caption_boundary = source
+        .find("],\n) <fig:rect>")
+        .expect("fixture has caption body end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, caption_boundary)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "caption trailing whitespace should stay a text-slot placeholder anchor, not select the whole figure: {target:?}"
+    );
+}
+
+#[test]
 fn resolves_invisible_source_boundaries_as_invisible_targets() {
     let source = "#set text(red)\nAlpha\n";
     let set_start = source.find("#set").expect("fixture has set rule");

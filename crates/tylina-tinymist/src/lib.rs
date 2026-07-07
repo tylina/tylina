@@ -542,6 +542,7 @@ impl CompiledMappingSnapshot {
             &target_node,
             source_offset,
             false,
+            true,
         )
     }
 
@@ -572,6 +573,7 @@ impl CompiledMappingSnapshot {
             &target_node,
             source_offset,
             true,
+            false,
         )?
         else {
             return Ok(None);
@@ -795,6 +797,7 @@ fn document_deletion_target_for_context(
             &target_node,
             caret_offset,
             true,
+            true,
         );
     }
 
@@ -825,7 +828,15 @@ fn document_deletion_target_for_context(
         return Ok(None);
     };
 
-    document_target_for_semantic_node(source, file_path, doc, &target_node, probe_offset, false)
+    document_target_for_semantic_node(
+        source,
+        file_path,
+        doc,
+        &target_node,
+        probe_offset,
+        false,
+        true,
+    )
 }
 
 fn document_target_for_semantic_node(
@@ -835,6 +846,7 @@ fn document_target_for_semantic_node(
     target_node: &LinkedNode,
     source_offset: usize,
     allow_visible_boundary: bool,
+    allow_text_slot_placeholder: bool,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let mut range = document_target_source_range(target_node);
     if range.start == range.end {
@@ -846,12 +858,14 @@ fn document_target_for_semantic_node(
     if !allow_visible_boundary
         && (source_offset == range.start || source_offset == range.end)
         && !is_intrinsically_invisible
-        && !is_line_start_visible_structure_boundary(
-            source.text(),
-            source_offset,
-            &range,
-            kind,
-        )
+        && !is_line_start_visible_structure_boundary(source.text(), source_offset, &range, kind)
+    {
+        return Ok(None);
+    }
+
+    if allow_text_slot_placeholder
+        && kind == DocumentTargetKind::VisibleStructure
+        && is_visible_text_slot_without_rendered_caret(source.text(), target_node, source_offset)
     {
         return Ok(None);
     }
@@ -917,6 +931,70 @@ fn is_line_start_visible_structure_boundary(
     source_text[line_start..source_offset]
         .chars()
         .all(char::is_whitespace)
+}
+
+fn is_visible_text_slot_without_rendered_caret(
+    source_text: &str,
+    target_node: &LinkedNode,
+    source_offset: usize,
+) -> bool {
+    let target_range = document_target_source_range(target_node);
+    if !source_range_contains_cursor_or_end(&target_range, source_offset) {
+        return false;
+    }
+
+    let Some(before_leaf) = target_node.leaf_at(source_offset, Side::Before) else {
+        return false;
+    };
+
+    if is_plain_text_leaf_inside_range(&before_leaf, &target_range)
+        && source_range_contains_cursor_or_end(&before_leaf.range(), source_offset)
+    {
+        return true;
+    }
+
+    if is_same_line_text_slot_space(source_text, &before_leaf, &target_range, source_offset) {
+        return true;
+    }
+
+    target_node
+        .leaf_at(source_offset, Side::After)
+        .is_some_and(|after_leaf| {
+            is_same_line_text_slot_space(source_text, &after_leaf, &target_range, source_offset)
+        })
+}
+
+fn is_same_line_text_slot_space(
+    source_text: &str,
+    leaf: &LinkedNode,
+    target_range: &Range<usize>,
+    source_offset: usize,
+) -> bool {
+    if leaf.kind() != SyntaxKind::Space
+        || !source_range_contains_cursor_or_end(&leaf.range(), source_offset)
+    {
+        return false;
+    }
+
+    let space_range = leaf.range();
+    if source_text
+        .get(space_range.start..space_range.end)
+        .is_none_or(|text| text.contains('\n'))
+    {
+        return false;
+    }
+
+    leaf.prev_leaf()
+        .is_some_and(|previous_leaf| is_plain_text_leaf_inside_range(&previous_leaf, target_range))
+        || leaf
+            .next_leaf()
+            .is_some_and(|next_leaf| is_plain_text_leaf_inside_range(&next_leaf, target_range))
+}
+
+fn is_plain_text_leaf_inside_range(leaf: &LinkedNode, range: &Range<usize>) -> bool {
+    leaf.kind() == SyntaxKind::Text
+        && range.start <= leaf.range().start
+        && leaf.range().end <= range.end
 }
 
 fn expand_contiguous_invisible_document_target_range(
