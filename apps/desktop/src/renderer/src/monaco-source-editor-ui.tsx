@@ -86,6 +86,7 @@ export function MonacoSourceEditor({
       automaticLayout: true,
       fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
       fontSize: 13,
+      inlayHints: { enabled: 'off' },
       lineNumbers: 'on',
       minimap: { enabled: false },
       model,

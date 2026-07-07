@@ -578,6 +578,12 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('background: rgba(15, 23, 42, 0.28);')
   })
 
+  test('keeps Source pane inlay hints hidden until their refresh behavior is stable', () => {
+    const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).toContain("inlayHints: { enabled: 'off' }")
+  })
+
   test('emits Source pane selection changes from Monaco cursor selection updates', () => {
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
 
