@@ -60,6 +60,8 @@ describe('TemplateGalleryModal', () => {
     expect(screenText(container)).toContain('Templates')
     expect(screenText(container)).toContain('slides')
     expect(screenText(container)).toContain('Presentation deck')
+    expect(screenText(container)).toContain('Open as Draft')
+    expect(screenText(container)).toContain('Open with Folder')
 
     await act(async () => {
       input(container, '[data-template-search]', 'paper')
@@ -68,12 +70,16 @@ describe('TemplateGalleryModal', () => {
     expect(screenText(container)).not.toContain('slides')
 
     await act(async () => {
-      click(container, '[data-template-favorite]')
+      click(container, '[data-template-card-favorite="@preview/paper:1.0.0"]')
     })
     expect(api.setFavorite).toHaveBeenCalledWith(
       expect.objectContaining({ spec: '@preview/paper:1.0.0' }),
       true
     )
+    expect(
+      container.querySelector('.templateGalleryCardStar.isFavorite')?.getAttribute('fill')
+    ).toBe('currentColor')
+    expect(screenText(container)).toContain('paper')
 
     await act(async () => {
       click(container, '[data-template-action="draft"]')

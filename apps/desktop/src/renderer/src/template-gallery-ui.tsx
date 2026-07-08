@@ -128,7 +128,14 @@ export function TemplateGalleryModal({
     if (!selectedTemplate) {
       return
     }
-    setState(await api.setFavorite(selectedTemplate, !isSelectedFavorite))
+    await toggleTemplateFavorite(selectedTemplate, !isSelectedFavorite)
+  }
+
+  async function toggleTemplateFavorite(
+    template: TemplateCatalogPackage,
+    nextIsFavorite: boolean
+  ): Promise<void> {
+    setState(await api.setFavorite(template, nextIsFavorite))
   }
 
   async function initializeSelectedTemplate(kind: 'draft' | 'folder'): Promise<void> {
@@ -241,103 +248,135 @@ export function TemplateGalleryModal({
                 <div className="templateGalleryStateText">No templates</div>
               ) : null}
               {status === 'ready'
-                ? filteredCatalog.map((template) => (
-                    <button
-                      className="templateGalleryCard"
-                      data-selected={selectedTemplate?.spec === template.spec ? 'true' : 'false'}
-                      key={template.spec}
-                      type="button"
-                      onClick={() => setSelectedSpec(template.spec)}
-                    >
-                      <TemplateThumbnail template={template} />
-                      <span className="templateGalleryCardText">
-                        <span className="templateGalleryCardTitle">{template.name}</span>
-                        <span className="templateGalleryCardDescription">
-                          {template.description || 'Typst template'}
-                        </span>
-                        <span className="templateGalleryCardMeta">
-                          <span>v{template.version}</span>
-                          <span>{template.categories[0] ?? 'template'}</span>
-                        </span>
-                      </span>
-                      <IconStar
-                        className={
-                          favoriteSpecs.has(template.spec)
-                            ? 'templateGalleryCardStar isFavorite'
-                            : 'templateGalleryCardStar'
+                ? filteredCatalog.map((template) => {
+                    const isFavorite = favoriteSpecs.has(template.spec)
+
+                    return (
+                      <div
+                        className="templateGalleryCard"
+                        data-selected={
+                          selectedTemplate?.spec === template.spec ? 'true' : 'false'
                         }
-                        size={17}
-                        stroke={1.8}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  ))
+                        key={template.spec}
+                      >
+                        <button
+                          className="templateGalleryCardMain"
+                          type="button"
+                          onClick={() => setSelectedSpec(template.spec)}
+                        >
+                          <TemplateThumbnail template={template} />
+                          <span className="templateGalleryCardText">
+                            <span className="templateGalleryCardTitle">{template.name}</span>
+                            <span className="templateGalleryCardDescription">
+                              {template.description || 'Typst template'}
+                            </span>
+                            <span className="templateGalleryCardMeta">
+                              <span>v{template.version}</span>
+                              <span>{template.categories[0] ?? 'template'}</span>
+                            </span>
+                          </span>
+                        </button>
+                        <button
+                          className="templateGalleryCardFavoriteButton"
+                          data-template-card-favorite={template.spec}
+                          data-active={isFavorite ? 'true' : 'false'}
+                          type="button"
+                          title={isFavorite ? 'Remove favorite' : 'Add favorite'}
+                          aria-label={isFavorite ? 'Remove favorite' : 'Add favorite'}
+                          onClick={() => {
+                            void toggleTemplateFavorite(template, !isFavorite)
+                          }}
+                        >
+                          <IconStar
+                            className={
+                              isFavorite
+                                ? 'templateGalleryCardStar isFavorite'
+                                : 'templateGalleryCardStar'
+                            }
+                            fill={isFavorite ? 'currentColor' : 'none'}
+                            size={17}
+                            stroke={1.8}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </div>
+                    )
+                  })
                 : null}
             </div>
           </section>
           <aside className="templateGalleryDetail" aria-label="Template details">
             {selectedTemplate ? (
               <>
-                <TemplateThumbnail template={selectedTemplate} large />
-                <div className="templateGalleryDetailTitleRow">
-                  <div>
-                    <h2>{selectedTemplate.name}</h2>
-                    <span>v{selectedTemplate.version}</span>
-                  </div>
-                  <button
-                    className="templateGalleryFavoriteButton"
-                    data-template-favorite
-                    data-active={isSelectedFavorite ? 'true' : 'false'}
-                    type="button"
-                    title={isSelectedFavorite ? 'Remove favorite' : 'Add favorite'}
-                    aria-label={isSelectedFavorite ? 'Remove favorite' : 'Add favorite'}
-                    onClick={() => {
-                      void toggleFavorite()
-                    }}
-                  >
-                    <IconStar size={19} stroke={1.8} aria-hidden="true" />
-                  </button>
+                <div className="templateGalleryDetailPreview">
+                  <TemplateThumbnail template={selectedTemplate} large />
                 </div>
-                <p className="templateGalleryDescription">{selectedTemplate.description}</p>
-                <dl className="templateGalleryMeta">
-                  <div>
-                    <dt>Authors</dt>
-                    <dd>{selectedTemplate.authors.join(', ') || 'Unknown'}</dd>
+                <div className="templateGalleryDetailInfo">
+                  <div className="templateGalleryDetailTitleRow">
+                    <div>
+                      <h2>{selectedTemplate.name}</h2>
+                      <span>v{selectedTemplate.version}</span>
+                    </div>
+                    <button
+                      className="templateGalleryFavoriteButton"
+                      data-template-favorite
+                      data-active={isSelectedFavorite ? 'true' : 'false'}
+                      type="button"
+                      title={isSelectedFavorite ? 'Remove favorite' : 'Add favorite'}
+                      aria-label={isSelectedFavorite ? 'Remove favorite' : 'Add favorite'}
+                      onClick={() => {
+                        void toggleFavorite()
+                      }}
+                    >
+                      <IconStar
+                        fill={isSelectedFavorite ? 'currentColor' : 'none'}
+                        size={19}
+                        stroke={1.8}
+                        aria-hidden="true"
+                      />
+                    </button>
                   </div>
-                  <div>
-                    <dt>License</dt>
-                    <dd>{selectedTemplate.license || 'Unknown'}</dd>
+                  <p className="templateGalleryDescription">{selectedTemplate.description}</p>
+                  <dl className="templateGalleryMeta">
+                    <div>
+                      <dt>Authors</dt>
+                      <dd>{selectedTemplate.authors.join(', ') || 'Unknown'}</dd>
+                    </div>
+                    <div>
+                      <dt>License</dt>
+                      <dd>{selectedTemplate.license || 'Unknown'}</dd>
+                    </div>
+                    <div>
+                      <dt>Categories</dt>
+                      <dd>{selectedTemplate.categories.join(', ') || 'None'}</dd>
+                    </div>
+                  </dl>
+                  <div className="templateGalleryActions">
+                    <button
+                      data-template-action="draft"
+                      type="button"
+                      disabled={Boolean(pendingAction)}
+                      onClick={() => {
+                        void initializeSelectedTemplate('draft')
+                      }}
+                    >
+                      <IconFilePlus size={18} stroke={1.8} aria-hidden="true" />
+                      <span>{pendingAction === 'draft' ? 'Opening' : 'Open as Draft'}</span>
+                    </button>
+                    <button
+                      data-template-action="folder"
+                      type="button"
+                      disabled={Boolean(pendingAction)}
+                      onClick={() => {
+                        void initializeSelectedTemplate('folder')
+                      }}
+                    >
+                      <IconFolderPlus size={18} stroke={1.8} aria-hidden="true" />
+                      <span>{pendingAction === 'folder' ? 'Creating' : 'Open with Folder'}</span>
+                    </button>
                   </div>
-                  <div>
-                    <dt>Categories</dt>
-                    <dd>{selectedTemplate.categories.join(', ') || 'None'}</dd>
-                  </div>
-                </dl>
-                <div className="templateGalleryActions">
-                  <button
-                    data-template-action="draft"
-                    type="button"
-                    disabled={Boolean(pendingAction)}
-                    onClick={() => {
-                      void initializeSelectedTemplate('draft')
-                    }}
-                  >
-                    <IconFilePlus size={18} stroke={1.8} aria-hidden="true" />
-                    <span>{pendingAction === 'draft' ? 'Opening' : 'Open as Untitled'}</span>
-                  </button>
-                  <button
-                    data-template-action="folder"
-                    type="button"
-                    disabled={Boolean(pendingAction)}
-                    onClick={() => {
-                      void initializeSelectedTemplate('folder')
-                    }}
-                  >
-                    <IconFolderPlus size={18} stroke={1.8} aria-hidden="true" />
-                    <span>{pendingAction === 'folder' ? 'Creating' : 'Save to Folder'}</span>
-                  </button>
+                  {error ? <p className="templateGalleryError">{error}</p> : null}
                 </div>
-                {error ? <p className="templateGalleryError">{error}</p> : null}
               </>
             ) : (
               <div className="templateGalleryStateText">Select a template</div>
