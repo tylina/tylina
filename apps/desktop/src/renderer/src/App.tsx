@@ -7,11 +7,6 @@ import type {
   KeyboardEvent,
   PointerEvent as ReactPointerEvent
 } from 'react'
-import {
-  IconColumns2,
-  IconLayoutSidebarLeftCollapse,
-  IconLayoutSidebarLeftExpand
-} from '@tabler/icons-react'
 
 import {
   resolveSourceRangeForHit as resolveHitWithProvider,
@@ -188,6 +183,11 @@ import {
   isUndoShortcut
 } from './document/keyboard-shortcuts'
 import {
+  AppTitlebar,
+  createWindowDocumentTitle,
+  isPointerNearAppTitlebar
+} from './app/chrome'
+import {
   createInitialWhitespaceHintDisplayState,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
@@ -199,36 +199,9 @@ import {
   isBrowsingWorkspaceOpenResult
 } from './workspace/open-result'
 
-const nextProductMode: Record<Mode, Mode> = {
-  document: 'split',
-  source: 'split',
-  split: 'document'
-}
-
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
   renderGeneration: number
   sourceRevision: number
-}
-
-function createWindowDocumentTitle(activeWorkspaceTitle: string): string {
-  const title = activeWorkspaceTitle.trim()
-  return title || 'Untitled'
-}
-
-function isPointerNearAppTitlebar(
-  clientX: number,
-  clientY: number,
-  viewportWidth: number
-): boolean {
-  if (clientY < 0) {
-    return false
-  }
-
-  if (clientY <= 58) {
-    return true
-  }
-
-  return clientY <= 82 && clientX >= Math.max(0, viewportWidth - 168)
 }
 
 export function App(): JSX.Element {
@@ -1046,42 +1019,12 @@ export function App(): JSX.Element {
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
       />
-      <div className="appTitlebar" aria-label="Window controls">
-        <div className="appTitlebarControls">
-          <button
-            className="workspaceSidebarTopToggle"
-            type="button"
-            title={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
-            aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
-            onClick={() =>
-              setIsWorkspaceSidebarCollapsed((isCollapsed) => {
-                const nextIsCollapsed = !isCollapsed
-                persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
-                return nextIsCollapsed
-              })
-            }
-          >
-            {isWorkspaceSidebarCollapsed ? (
-              <IconLayoutSidebarLeftExpand size={17} stroke={1.8} aria-hidden="true" />
-            ) : (
-              <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />
-            )}
-          </button>
-          <button
-            className="modeButton"
-            type="button"
-            title={`Current mode: ${editorState.mode}. Click to switch.`}
-            aria-label={`Switch editor mode. Current mode: ${editorState.mode}.`}
-            onClick={() =>
-              setEditorState((currentState) =>
-                setEditorMode(currentState, nextProductMode[currentState.mode])
-              )
-            }
-          >
-            <IconColumns2 size={17} stroke={1.8} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <AppTitlebar
+        editorMode={editorState.mode}
+        isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
+        onToggleWorkspaceSidebar={handleToggleWorkspaceSidebar}
+        onSwitchMode={handleSwitchProductMode}
+      />
       <div className="editorShell">
         {shouldShowCompileNotice ? (
           <div className="compileNotice" data-testid="compile-notice" role="status">
@@ -1666,6 +1609,18 @@ export function App(): JSX.Element {
 
   function handleActivateSourceSurface(): void {
     setEditorState((currentState) => activateSourceEditingSurface(currentState))
+  }
+
+  function handleToggleWorkspaceSidebar(): void {
+    setIsWorkspaceSidebarCollapsed((isCollapsed) => {
+      const nextIsCollapsed = !isCollapsed
+      persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
+      return nextIsCollapsed
+    })
+  }
+
+  function handleSwitchProductMode(mode: Mode): void {
+    setEditorState((currentState) => setEditorMode(currentState, mode))
   }
 
   function handleRequestOpenItem(): Promise<'file' | 'workspace' | null> {

@@ -16,6 +16,7 @@ const previewPanePath = join(rendererSrcPath, 'document/preview-pane.tsx')
 const previewGeometryPath = join(rendererSrcPath, 'preview/geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
+const appChromePath = join(rendererSrcPath, 'app/chrome.tsx')
 const sourcePaneUiPath = join(rendererSrcPath, 'source-editor/pane-ui.tsx')
 const monacoSourceEditorUiPath = join(rendererSrcPath, 'source-editor/monaco/ui.tsx')
 const monacoSourceEditorLanguageProvidersPath = join(
@@ -220,7 +221,8 @@ describe('Typst preview layout CSS', () => {
 
   test('exposes only Document and Split as user-facing mode toggle targets', () => {
     const appSource = readFileSync(appPath, 'utf8')
-    const productModeCycle = appSource.match(
+    const appChromeSource = readFileSync(appChromePath, 'utf8')
+    const productModeCycle = appChromeSource.match(
       /const nextProductMode: Record<Mode, Mode> = \{[\s\S]+?\n\}/
     )?.[0] ?? ''
 
@@ -228,8 +230,8 @@ describe('Typst preview layout CSS', () => {
     expect(productModeCycle).toContain("split: 'document'")
     expect(productModeCycle).toContain("source: 'split'")
     expect(productModeCycle).not.toContain("document: 'source'")
-    expect(appSource).not.toContain('nextMode[currentState.mode]')
-    expect(appSource).not.toContain("editorState.mode === 'source' ?")
+    expect(appChromeSource).not.toContain('nextMode[currentState.mode]')
+    expect(appChromeSource).not.toContain("editorState.mode === 'source' ?")
     expect(appSource).toContain('shouldShowSplitSurface')
     expect(appSource).toContain(
       "const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'"
@@ -238,6 +240,7 @@ describe('Typst preview layout CSS', () => {
 
   test('renders a collapsible Typora-like workspace sidebar from the workspace model', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const appChromeSource = readFileSync(appChromePath, 'utf8')
     const appPreferencesSource = readFileSync(appPreferencesPath, 'utf8')
     const styles = readFileSync(stylesPath, 'utf8')
     const workspaceSidebarUiSource = readFileSync(workspaceSidebarUiPath, 'utf8')
@@ -251,28 +254,30 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('switchEditorWorkspaceMainFile')
     expect(appSource).toContain('workspaceSidebarModel')
     expect(appSource).toContain('createInitialWorkspaceSidebarCollapsedState')
+    expect(appSource).toContain("from './app/chrome'")
     expect(appPreferencesSource).toContain('WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY')
     expect(appPreferencesSource).toContain('return true')
     expect(appPreferencesSource).toContain('window.localStorage.setItem(')
     expect(appPreferencesSource).toContain('String(isCollapsed)')
     expect(appSource).toContain("data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}")
-    expect(appSource).toContain('workspaceSidebarTopToggle')
-    expect(appSource).not.toContain('workspaceSidebarTopToggleIcon')
-    expect(appSource).toContain("aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}")
+    expect(appChromeSource).toContain('workspaceSidebarTopToggle')
+    expect(appChromeSource).not.toContain('workspaceSidebarTopToggleIcon')
+    expect(appChromeSource).toContain("aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}")
     expect(appSource).toContain('<WorkspaceSidebar')
+    expect(appSource).toContain('<AppTitlebar')
     expect(appSource).toContain('onRequestOpenItem')
     expect(appSource).toContain('openWorkspaceItem')
     expect(appSource).not.toContain('onRequestOpenFile')
     expect(appSource).not.toContain('onRequestOpenFolder')
     expect(appSource).toContain('onCreateDraft')
-    expect(appSource).toContain('appTitlebar')
+    expect(appChromeSource).toContain('appTitlebar')
     expect(appSource).toContain('createWindowDocumentTitle')
     expect(appSource).toContain('document.title = createWindowDocumentTitle(activeWorkspaceTitle)')
     expect(appSource).toContain('data-titlebar-revealed')
     expect(appSource).toContain('handleAppPointerMove')
     expect(appSource).toContain('isPointerNearAppTitlebar')
     expect(appSource).toContain('titlebarRevealTimeoutRef')
-    expect(appSource.indexOf('workspaceSidebarTopToggle')).toBeLessThan(
+    expect(appSource.indexOf('<AppTitlebar')).toBeLessThan(
       appSource.indexOf('{shouldShowCompileNotice')
     )
     expect(appSource).toContain('onSwitchMainFile')
@@ -392,7 +397,7 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toContain('.appTitlebar')
     expect(styles).not.toContain('.appTitlebarCenter')
     expect(styles).not.toContain('.appTitlebarTitle')
-    expect(appSource).not.toContain('className="appTitlebarTitle"')
+    expect(appChromeSource).not.toContain('className="appTitlebarTitle"')
     expect(styles).toContain('.appTitlebarControls')
     expect(titlebarButtonStyles).toContain('opacity: 0;')
     expect(styles).toContain(".app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle")
