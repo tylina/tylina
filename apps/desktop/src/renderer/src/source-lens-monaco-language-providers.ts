@@ -6,19 +6,19 @@ import {
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint,
   type MonacoInlayHint
-} from './monaco-source-editor-inlay-hints'
+} from './source-editor/monaco/inlay-hints'
 import {
   createMonacoCodeActionList,
   getMonacoCodeActionLspAction,
   resolveMonacoCodeAction,
   type MonacoCodeAction
-} from './monaco-source-editor-code-actions'
+} from './source-editor/monaco/code-actions'
 import {
   createMonacoCompletionList,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion,
   type MonacoCompletionSuggestion
-} from './monaco-source-editor-completion'
+} from './source-editor/monaco/completion'
 import {
   createMonacoColorPresentations,
   createMonacoDefinitionLinks,
@@ -32,20 +32,20 @@ import {
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
-} from './monaco-source-editor-language-features'
-import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
+} from './source-editor/monaco/language-features'
+import { createSourceEditorFormattingOptions } from './source-editor/monaco/formatting'
 import {
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
   TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS
-} from './monaco-typst-config'
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
+} from './source-editor/monaco/typst-config'
+import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
   applySemanticTokenDeltaResponse,
   createMonacoSemanticTokens
-} from './source-editor-semantic-tokens'
+} from './source-editor/semantic-tokens'
 import {
   localizeSourceLensCodeActionsResponse,
   localizeSourceLensColorPresentationsResponse,

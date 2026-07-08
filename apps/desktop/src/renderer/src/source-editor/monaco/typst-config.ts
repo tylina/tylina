@@ -2,11 +2,11 @@ import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import typstTextMateGrammar from './tinymist-assets/out/typst.tmLanguage.json?raw'
+import typstTextMateGrammar from '../../tinymist-assets/out/typst.tmLanguage.json?raw'
 import {
   createTinymistTextMateTokensProvider,
   loadTinymistOnigurumaWasm
-} from './tinymist-textmate-tokenizer'
+} from './textmate-tokenizer'
 import tinymistOnigurumaWasmUrl from 'vscode-oniguruma/release/onig.wasm?url'
 
 export const TYLINA_TYPST_MONACO_THEME = 'tylina-typst'

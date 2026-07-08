@@ -4,7 +4,7 @@ import {
   createMonacoCodeActionList,
   getMonacoCodeActionLspAction,
   resolveMonacoCodeAction
-} from '../../src/renderer/src/monaco-source-editor-code-actions'
+} from '../../../../src/renderer/src/source-editor/monaco/code-actions'
 
 describe('Monaco source editor code actions', () => {
   test('maps LSP code actions to Monaco actions without inventing unsupported edits', () => {

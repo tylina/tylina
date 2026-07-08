@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createSourceEditorDocument } from '../../src/renderer/src/source-editor-model'
+import { createSourceEditorDocument } from '../../src/renderer/src/source-editor/model'
 import { createSourceLensLanguageContext } from '../../src/renderer/src/source-lens-language-context'
 import {
   localizeSourceLensPrepareRenameResponse,

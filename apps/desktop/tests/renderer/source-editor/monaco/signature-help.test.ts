@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import * as languageFeatures from '../../src/renderer/src/monaco-source-editor-language-features'
+import * as languageFeatures from '../../../../src/renderer/src/source-editor/monaco/language-features'
 
 const createMonacoSignatureHelp = (
   languageFeatures as {

@@ -3,22 +3,22 @@ import type { JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import type { SourceSelection } from './editor-state'
+import type { SourceSelection } from '../../editor-state'
 import {
   createMonacoDiagnosticMarkerData,
   type MonacoDiagnosticMarkerData
-} from './monaco-source-editor-diagnostics'
-import { registerMonacoSourceEditorLanguageProviders } from './monaco-source-editor-language-providers'
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
+} from './diagnostics'
+import { registerMonacoSourceEditorLanguageProviders } from './language-providers'
+import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../language-service/session'
 import {
   createSourceEditorNativeSelection,
   type SourceEditorDocument
-} from './source-editor-model'
+} from '../model'
 import {
   configureMonaco,
   TYLINA_TYPST_MONACO_THEME
-} from './monaco-typst-config'
+} from './typst-config'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument

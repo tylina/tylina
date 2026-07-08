@@ -22,8 +22,8 @@ import {
 } from './source-lens-layout'
 import { SourceLensMonacoEditor } from './source-lens-monaco-editor-ui'
 import type { SourceLensLanguageContext } from './source-lens-language-context'
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
+import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
 
 export function SourceLensButton({
   anchorBox,

@@ -8,7 +8,7 @@ import {
   type MonacoCompletionRange,
   type MonacoMarkdownString,
   type MonacoTextEdit
-} from './monaco-source-editor-language-features'
+} from './language-features'
 
 export type MonacoCompletionSuggestionRange =
   | MonacoCompletionRange

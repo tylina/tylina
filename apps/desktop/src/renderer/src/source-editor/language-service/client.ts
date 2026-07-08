@@ -47,8 +47,8 @@ import {
   type SourceEditorTextDocumentSemanticTokensDeltaParams,
   type SourceEditorTextDocumentSemanticTokensParams,
   type SourceEditorWorkspaceExecuteCommandParams
-} from './source-editor-language-service-bridge'
-import type { SourceEditorDocument, SourceEditorSelection } from './source-editor-model'
+} from './bridge'
+import type { SourceEditorDocument, SourceEditorSelection } from '../model'
 
 export type SourceEditorLanguageServiceRequestMethod =
   | 'initialize'

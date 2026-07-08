@@ -10,7 +10,7 @@ import {
   type MonacoMarkdownString,
   type MonacoPosition,
   type MonacoTextEdit
-} from './monaco-source-editor-language-features'
+} from './language-features'
 
 const SOURCE_EDITOR_LSP_INLAY_HINT: unique symbol = Symbol('sourceEditorLspInlayHint')
 

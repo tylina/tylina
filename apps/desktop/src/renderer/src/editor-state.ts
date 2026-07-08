@@ -25,7 +25,7 @@ import type {
 import {
   createSourceEditorDocument,
   type SourceEditorDocument
-} from './source-editor-model'
+} from './source-editor/model'
 import { typstSvgPageGapPt } from './preview-geometry'
 export {
   createDocumentWhitespaceHint,

@@ -3,15 +3,15 @@ import type { CSSProperties, JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createMonacoDiagnosticMarkerData } from './monaco-source-editor-diagnostics'
+import { createMonacoDiagnosticMarkerData } from './source-editor/monaco/diagnostics'
 import {
   configureMonaco,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_MONACO_THEME
-} from './monaco-typst-config'
+} from './source-editor/monaco/typst-config'
 import type { DocumentArrowDirection } from './editor-state'
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
+import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
 import {
   localizeSourceLensDiagnosticMarkers,
   type SourceLensLanguageContext

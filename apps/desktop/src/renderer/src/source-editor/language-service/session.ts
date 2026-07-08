@@ -1,23 +1,23 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
-import type { SourceEditorLanguageServiceApi } from '../../shared/source-editor-language-service'
+import type { SourceEditorLanguageServiceApi } from '../../../../shared/source-editor-language-service'
 import {
   createSourceEditorLanguageServiceWorkspace,
   type SourceEditorDiagnosticMarker,
   type SourceEditorFileChange,
   type SourceEditorMemoryResource,
   type SourceEditorTextDocumentContentChange
-} from './source-editor-language-service-bridge'
+} from './bridge'
 import {
   createSourceEditorLanguageServiceClient,
   type SourceEditorLanguageServiceClient
-} from './source-editor-language-service-client'
+} from './client'
 import {
   connectSourceEditorLanguageServiceDiagnostics,
   createSourceEditorLanguageServiceIpcTransport,
   initializeSourceEditorLanguageService
-} from './source-editor-language-service-ipc-transport'
-import { createSourceEditorDocument, type SourceEditorDocument } from './source-editor-model'
+} from './ipc-transport'
+import { createSourceEditorDocument, type SourceEditorDocument } from '../model'
 
 export interface SourceEditorLanguageServiceSession {
   client: SourceEditorLanguageServiceClient

@@ -8,7 +8,7 @@ import {
   type LspRange,
   type SourceEditorDocument,
   type SourceEditorSelection
-} from './source-editor-model'
+} from '../model'
 
 export interface SourceEditorLanguageServiceWorkspace {
   rootPath: string

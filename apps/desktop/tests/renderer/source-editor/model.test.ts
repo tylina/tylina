@@ -10,7 +10,7 @@ import {
   lspRangeToSourceSelection,
   sourceOffsetToLspPosition,
   sourceSelectionToLspRange
-} from '../../src/renderer/src/source-editor-model'
+} from '../../../src/renderer/src/source-editor/model'
 
 describe('source editor model', () => {
   test('creates a stable draft Typst document model from a timestamped draft workspace', () => {

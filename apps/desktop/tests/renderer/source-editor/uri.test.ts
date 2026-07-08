@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createMonacoSourceEditorUriKey } from '../../src/renderer/src/source-editor-uri'
+import { createMonacoSourceEditorUriKey } from '../../../src/renderer/src/source-editor/uri'
 
 describe('source editor URI helpers', () => {
   test('matches Monaco normalized untitled URIs with source editor document URIs', () => {

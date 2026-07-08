@@ -141,14 +141,14 @@ import { SplitSurface } from './split-surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
   type SourceEditorLanguageServiceSession
-} from './source-editor-language-service-session'
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import { createSourceEditorDocument } from './source-editor-model'
+} from './source-editor/language-service/session'
+import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
+import { createSourceEditorDocument } from './source-editor/model'
 import {
   createSourceLensLanguageContext,
   type SourceLensLanguageContext
 } from './source-lens-language-context'
-import { SourcePane } from './source-pane-ui'
+import { SourcePane } from './source-editor/pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
 import { TemplateGalleryModal } from './template-gallery-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'

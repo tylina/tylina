@@ -1,6 +1,6 @@
 import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import type { SourceEditorFormattingOptions } from './source-editor-language-service-bridge'
+import type { SourceEditorFormattingOptions } from '../language-service/bridge'
 
 export function createSourceEditorFormattingOptions(
   options: monaco.languages.FormattingOptions

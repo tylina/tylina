@@ -3,12 +3,12 @@ import { createRequire } from 'node:module'
 
 import { describe, expect, test } from 'vitest'
 
-import typstGrammar from '../../src/renderer/src/tinymist-assets/out/typst.tmLanguage.json?raw'
+import typstGrammar from '../../../../src/renderer/src/tinymist-assets/out/typst.tmLanguage.json?raw'
 import {
   createTinymistTextMateTokensProvider,
   loadTinymistOnigurumaWasm,
   mapTinymistTextMateScopesToMonacoToken
-} from '../../src/renderer/src/tinymist-textmate-tokenizer'
+} from '../../../../src/renderer/src/source-editor/monaco/textmate-tokenizer'
 
 const require = createRequire(import.meta.url)
 

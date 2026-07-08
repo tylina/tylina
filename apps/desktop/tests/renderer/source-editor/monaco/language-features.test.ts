@@ -5,12 +5,12 @@ import {
   createMonacoInlayHints,
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint
-} from '../../src/renderer/src/monaco-source-editor-inlay-hints'
+} from '../../../../src/renderer/src/source-editor/monaco/inlay-hints'
 import {
   createMonacoCompletionList,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion
-} from '../../src/renderer/src/monaco-source-editor-completion'
+} from '../../../../src/renderer/src/source-editor/monaco/completion'
 import {
   createMonacoColorPresentations,
   createMonacoDocumentColors,
@@ -25,7 +25,7 @@ import {
   createMonacoSelectionRanges,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
-} from '../../src/renderer/src/monaco-source-editor-language-features'
+} from '../../../../src/renderer/src/source-editor/monaco/language-features'
 
 const COMPLETION_ITEM_KINDS = {
   class: 12,

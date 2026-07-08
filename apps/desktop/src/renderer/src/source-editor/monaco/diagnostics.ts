@@ -1,4 +1,4 @@
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
+import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
 
 export interface MonacoDiagnosticModelLike {
   getValueLength(): number

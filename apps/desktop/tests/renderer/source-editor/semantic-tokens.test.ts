@@ -5,7 +5,7 @@ import {
   TINYMIST_SEMANTIC_TOKEN_TYPES,
   applySemanticTokenDeltaResponse,
   createMonacoSemanticTokens
-} from '../../src/renderer/src/source-editor-semantic-tokens'
+} from '../../../src/renderer/src/source-editor/semantic-tokens'
 
 describe('source editor semantic tokens', () => {
   test('uses the Tinymist semantic token legend order', () => {

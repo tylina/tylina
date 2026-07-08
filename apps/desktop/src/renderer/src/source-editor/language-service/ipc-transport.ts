@@ -1,24 +1,24 @@
 import type {
   SourceEditorLanguageServiceApi,
   SourceEditorLanguageServiceServerNotification
-} from '../../shared/source-editor-language-service'
+} from '../../../../shared/source-editor-language-service'
 import {
   createTinymistClientConfiguration,
   type TinymistClientConfiguration
-} from '../../shared/tinymist-client-config'
+} from '../../../../shared/tinymist-client-config'
 import type {
   SourceEditorDiagnosticMarker,
   SourceEditorLanguageServiceDiagnostic,
   SourceEditorLanguageServiceWorkspace
-} from './source-editor-language-service-bridge'
+} from './bridge'
 import type {
   SourceEditorLanguageServiceClient,
   SourceEditorLanguageServiceTransport
-} from './source-editor-language-service-client'
+} from './client'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES
-} from './source-editor-semantic-tokens'
+} from '../semantic-tokens'
 
 export interface SourceEditorLanguageServiceInitializeParams {
   processId: null

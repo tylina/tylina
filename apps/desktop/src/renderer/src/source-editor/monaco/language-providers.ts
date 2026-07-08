@@ -5,22 +5,22 @@ import {
   getMonacoCodeActionLspAction,
   resolveMonacoCodeAction,
   type MonacoCodeAction
-} from './monaco-source-editor-code-actions'
-import { createMonacoDiagnosticHoverContents } from './monaco-source-editor-diagnostics'
-import { createSourceEditorFormattingOptions } from './monaco-source-editor-formatting'
+} from './code-actions'
+import { createMonacoDiagnosticHoverContents } from './diagnostics'
+import { createSourceEditorFormattingOptions } from './formatting'
 import {
   createMonacoInlayHintCache,
   createMonacoInlayHints,
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint,
   type MonacoInlayHint
-} from './monaco-source-editor-inlay-hints'
+} from './inlay-hints'
 import {
   createMonacoCompletionList,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion,
   type MonacoCompletionSuggestion
-} from './monaco-source-editor-completion'
+} from './completion'
 import {
   createMonacoColorPresentations,
   createMonacoDefinitionLinks,
@@ -36,21 +36,21 @@ import {
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
-} from './monaco-source-editor-language-features'
+} from './language-features'
 import {
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
   TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS
-} from './monaco-typst-config'
-import type { SourceEditorDiagnosticMarker } from './source-editor-language-service-bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor-language-service-session'
-import type { SourceEditorDocument } from './source-editor-model'
-import { isSameMonacoSourceEditorUri } from './source-editor-uri'
+} from './typst-config'
+import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../language-service/session'
+import type { SourceEditorDocument } from '../model'
+import { isSameMonacoSourceEditorUri } from '../uri'
 import {
   createMonacoSemanticTokens,
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES
-} from './source-editor-semantic-tokens'
-import type { SourceSelection } from './editor-state'
+} from '../semantic-tokens'
+import type { SourceSelection } from '../../editor-state'
 
 export function registerMonacoSourceEditorLanguageProviders({
   languageId,

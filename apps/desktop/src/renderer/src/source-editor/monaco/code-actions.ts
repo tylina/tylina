@@ -4,7 +4,7 @@ import {
   isRecord,
   type MonacoCodeActionCommand,
   type MonacoWorkspaceEdit
-} from './monaco-source-editor-language-features'
+} from './language-features'
 
 const SOURCE_EDITOR_LSP_CODE_ACTION: unique symbol = Symbol('sourceEditorLspCodeAction')
 

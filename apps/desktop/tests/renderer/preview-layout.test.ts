@@ -14,21 +14,21 @@ const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document-keyboard-s
 const previewGeometryPath = join(rendererSrcPath, 'preview-geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
-const sourcePaneUiPath = join(rendererSrcPath, 'source-pane-ui.tsx')
-const monacoSourceEditorUiPath = join(rendererSrcPath, 'monaco-source-editor-ui.tsx')
+const sourcePaneUiPath = join(rendererSrcPath, 'source-editor/pane-ui.tsx')
+const monacoSourceEditorUiPath = join(rendererSrcPath, 'source-editor/monaco/ui.tsx')
 const monacoSourceEditorLanguageProvidersPath = join(
   rendererSrcPath,
-  'monaco-source-editor-language-providers.ts'
+  'source-editor/monaco/language-providers.ts'
 )
 const monacoSourceEditorLanguageFeaturesPath = join(
   rendererSrcPath,
-  'monaco-source-editor-language-features.ts'
+  'source-editor/monaco/language-features.ts'
 )
 const monacoSourceEditorCompletionPath = join(
   rendererSrcPath,
-  'monaco-source-editor-completion.ts'
+  'source-editor/monaco/completion.ts'
 )
-const monacoTypstConfigPath = join(rendererSrcPath, 'monaco-typst-config.ts')
+const monacoTypstConfigPath = join(rendererSrcPath, 'source-editor/monaco/typst-config.ts')
 const sourceLensUiPath = join(rendererSrcPath, 'source-lens-ui.tsx')
 const sourceLensMonacoEditorUiPath = join(rendererSrcPath, 'source-lens-monaco-editor-ui.tsx')
 const sourceLensMonacoLanguageProvidersPath = join(
@@ -495,7 +495,7 @@ describe('Typst preview layout CSS', () => {
     const appSource = readFileSync(appPath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
 
-    expect(appSource).toContain("from './source-pane-ui'")
+    expect(appSource).toContain("from './source-editor/pane-ui'")
     expect(sourcePaneUiSource).toContain('sourceDocument: SourceEditorDocument')
     expect(sourcePaneUiSource).toContain('data-source-uri={sourceDocument.uri}')
     expect(sourcePaneUiSource).toContain('data-source-language={sourceDocument.languageId}')
@@ -509,7 +509,7 @@ describe('Typst preview layout CSS', () => {
     const desktopPackage = readFileSync(desktopPackagePath, 'utf8')
 
     expect(desktopPackage).toContain('"monaco-editor"')
-    expect(sourcePaneUiSource).toContain("from './monaco-source-editor-ui'")
+    expect(sourcePaneUiSource).toContain("from './monaco/ui'")
     expect(sourcePaneUiSource).toContain('<MonacoSourceEditor')
     expect(monacoSourceEditorUiSource).toContain("from 'monaco-editor/esm/vs/editor/editor.api.js'")
     expect(monacoTypstConfigSource).toContain("editor.worker?worker")
@@ -770,11 +770,9 @@ describe('Typst preview layout CSS', () => {
     expect(monacoSourceEditorLanguageFeaturesSource).not.toContain(
       'SOURCE_EDITOR_LSP_COMPLETION_ITEM'
     )
-    expect(monacoSourceEditorLanguageProvidersSource).toContain(
-      "from './monaco-source-editor-completion'"
-    )
+    expect(monacoSourceEditorLanguageProvidersSource).toContain("from './completion'")
     expect(sourceLensMonacoLanguageProvidersSource).toContain(
-      "from './monaco-source-editor-completion'"
+      "from './source-editor/monaco/completion'"
     )
   })
 
@@ -966,7 +964,7 @@ describe('Typst preview layout CSS', () => {
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain("from './source-editor-language-service-session'")
+    expect(appSource).toContain("from './source-editor/language-service/session'")
     expect(appSource).toContain('window.tylina?.sourceEditorLanguageService')
     expect(appSource).toContain('createSourceEditorLanguageServiceSession')
     expect(appSource).toContain("editorState.mode === 'document'")
