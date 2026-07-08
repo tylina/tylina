@@ -41,7 +41,6 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createDocumentCaretMoveTargetRange,
-  createDocumentWhitespaceHint,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createSourceSelectionForRange,
@@ -1299,60 +1298,6 @@ describe('desktop editor state', () => {
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'AB \u00A0\n'
     )
-  })
-
-  test('describes repeated spaces before the document caret for a compact visual hint', () => {
-    const state = createInitialEditorState('Alpha   \n')
-    const selected = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, 'Alpha   '.length)
-    )
-
-    expect(createDocumentWhitespaceHint(selected)).toEqual({
-      kind: 'spaces',
-      count: 3,
-      label: '3␣'
-    })
-  })
-
-  test('does not describe a single trailing space as a visual hint', () => {
-    const state = createInitialEditorState('Alpha \n')
-    const selected = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, 'Alpha '.length)
-    )
-
-    expect(createDocumentWhitespaceHint(selected)).toBeNull()
-  })
-
-  test('describes consecutive blank lines before the document caret for a compact visual hint', () => {
-    const source = 'Alpha\n\n\nBeta\n'
-    const state = createInitialEditorState(source)
-    const selected = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('Beta'))
-    )
-
-    expect(createDocumentWhitespaceHint(selected)).toEqual({
-      kind: 'blank-lines',
-      count: 2,
-      label: '2↵'
-    })
-  })
-
-  test('omits the leading one for a single blank line visual hint', () => {
-    const source = 'Alpha\n\nBeta\n'
-    const state = createInitialEditorState(source)
-    const selected = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, source.indexOf('Beta'))
-    )
-
-    expect(createDocumentWhitespaceHint(selected)).toEqual({
-      kind: 'blank-lines',
-      count: 1,
-      label: '↵'
-    })
   })
 
   test('keeps Shift+Enter replacement distinct from Command+Enter line-below insertion', () => {

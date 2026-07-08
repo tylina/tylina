@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createDocumentPointerEndAction } from '../src/document-pointer-interaction'
+import { createDocumentPointerEndAction } from '../../src/renderer/src/document-pointer-interaction'
 
 const anchor = {
   clientPoint: { x: 120, y: 140 },

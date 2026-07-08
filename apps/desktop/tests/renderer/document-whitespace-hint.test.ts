@@ -1,0 +1,91 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  createDocumentWhitespaceHint,
+  type DocumentWhitespaceHintState
+} from '../../src/renderer/src/document-whitespace-hint'
+
+const mainFilePath = '/untitled/main.typ'
+
+describe('document whitespace hint', () => {
+  test('describes repeated spaces before the document caret for a compact visual hint', () => {
+    const source = 'Alpha   \n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, 'Alpha   '.length))).toEqual({
+      kind: 'spaces',
+      count: 3,
+      label: '3␣'
+    })
+  })
+
+  test('does not describe a single trailing space as a visual hint', () => {
+    const source = 'Alpha \n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, 'Alpha '.length))).toBeNull()
+  })
+
+  test('describes consecutive blank lines before the document caret for a compact visual hint', () => {
+    const source = 'Alpha\n\n\nBeta\n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, source.indexOf('Beta')))).toEqual({
+      kind: 'blank-lines',
+      count: 2,
+      label: '2↵'
+    })
+  })
+
+  test('omits the leading one for a single blank line visual hint', () => {
+    const source = 'Alpha\n\nBeta\n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, source.indexOf('Beta')))).toEqual({
+      kind: 'blank-lines',
+      count: 1,
+      label: '↵'
+    })
+  })
+
+  test('does not describe whitespace while the source editor owns split focus', () => {
+    const source = 'Alpha   \n'
+
+    expect(
+      createDocumentWhitespaceHint({
+        ...stateAt(source, 'Alpha   '.length),
+        mode: 'split',
+        activeEditingSurface: 'source'
+      })
+    ).toBeNull()
+  })
+})
+
+function stateAt(source: string, offset: number): DocumentWhitespaceHintState {
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    workspace: {
+      mainFilePath
+    },
+    selectedSourceRange: {
+      filePath: mainFilePath,
+      start: sourcePosition(source, offset),
+      end: sourcePosition(source, offset)
+    }
+  }
+}
+
+function sourcePosition(source: string, offset: number): {
+  path: string
+  offset: number
+  line: number
+  column: number
+} {
+  const before = source.slice(0, offset)
+  const lines = before.split('\n')
+
+  return {
+    path: mainFilePath,
+    offset,
+    line: lines.length - 1,
+    column: lines.at(-1)?.length ?? 0
+  }
+}
