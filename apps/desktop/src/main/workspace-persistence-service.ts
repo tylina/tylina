@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import {
   WORKSPACE_PERSISTENCE_CHANNELS,
@@ -11,6 +11,19 @@ import {
   type WorkspaceItemSelection,
   type WorkspacePersistenceApi
 } from '../shared/workspace-persistence'
+import {
+  createTypstSourceSummary,
+  createWorkspaceResourceKind,
+  isNodeErrorCode,
+  normalizePersistedWorkspaceSession,
+  normalizeRecentEntry,
+  parsePersistedDraftMetadata,
+  parsePersistedWorkspaceRecent,
+  parsePersistedWorkspaceSettings,
+  type PersistedDraftMetadata,
+  type PersistedWorkspaceRecentFile,
+  type PersistedWorkspaceSettingsFile
+} from './workspace-persistence-normalization'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -239,22 +252,6 @@ async function openWorkspaceFolderPath(
   }
 }
 
-interface PersistedWorkspaceSettingsFile {
-  version: 1
-  updatedAt: number
-  sidebarCollapsed: boolean
-  currentWorkspaceRootPath: string
-  activeSourceFilePath: string | null
-  mode: PersistedWorkspaceSession['mode']
-}
-
-interface PersistedWorkspaceRecentFile {
-  version: 1
-  updatedAt: number
-  recentEntries: PersistedRecentEntry[]
-  workspaces: PersistedWorkspaceRecord[]
-}
-
 interface PersistedDraftFile {
   dirPath: string
   metadataPath: string
@@ -266,16 +263,7 @@ interface PersistedDraftFile {
     storagePath: string
     contentsBase64: string
   }>
-  metadata: {
-    version: 1
-    kind: 'untitled'
-    rootPath: string
-    mainFilePath: string
-    activeSourceFilePath: string
-    label: string
-    title: string | null
-    updatedAt: number
-  }
+  metadata: PersistedDraftMetadata
 }
 
 function createSplitWorkspacePersistenceState({
@@ -477,67 +465,6 @@ async function readPersistedDraftWorkspace(
   }
 }
 
-function parsePersistedWorkspaceSettings(text: string): PersistedWorkspaceSettingsFile {
-  const value = JSON.parse(text)
-  if (!isRecord(value) || value.version !== 1) {
-    throw new Error('Invalid Tylina workspace settings version')
-  }
-
-  return {
-    version: 1,
-    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
-    sidebarCollapsed: typeof value.sidebarCollapsed === 'boolean' ? value.sidebarCollapsed : true,
-    currentWorkspaceRootPath: asString(value.currentWorkspaceRootPath) ?? '/drafts/recovered',
-    activeSourceFilePath: asString(value.activeSourceFilePath) ?? '/drafts/recovered/main.typ',
-    mode: value.mode === 'split' ? 'split' : 'document'
-  }
-}
-
-function parsePersistedWorkspaceRecent(text: string): PersistedWorkspaceRecentFile {
-  const value = JSON.parse(text)
-  if (!isRecord(value) || value.version !== 1) {
-    throw new Error('Invalid Tylina workspace recent version')
-  }
-
-  return {
-    version: 1,
-    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
-    recentEntries: asArray(value.recentEntries)
-      .map(normalizeRecentEntry)
-      .filter((entry): entry is PersistedRecentEntry => Boolean(entry)),
-    workspaces: asArray(value.workspaces)
-      .map(normalizeWorkspaceRecord)
-      .filter((workspace): workspace is PersistedWorkspaceRecord => Boolean(workspace))
-  }
-}
-
-function parsePersistedDraftMetadata(text: string): PersistedDraftFile['metadata'] {
-  const value = JSON.parse(text)
-  if (
-    !isRecord(value) ||
-    value.version !== 1 ||
-    value.kind !== 'untitled' ||
-    !asString(value.rootPath) ||
-    !asString(value.mainFilePath)
-  ) {
-    throw new Error('Invalid Tylina draft metadata')
-  }
-
-  return {
-    version: 1,
-    kind: 'untitled',
-    rootPath: asString(value.rootPath) ?? '/drafts/recovered',
-    mainFilePath: asString(value.mainFilePath) ?? '/drafts/recovered/main.typ',
-    activeSourceFilePath:
-      asString(value.activeSourceFilePath) ??
-      asString(value.mainFilePath) ??
-      '/drafts/recovered/main.typ',
-    label: asString(value.label) ?? asString(value.title) ?? 'Untitled',
-    title: asNullableString(value.title),
-    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now()
-  }
-}
-
 async function writeJsonFile(path: string, value: unknown): Promise<void> {
   await writeAtomicFile(path, `${JSON.stringify(value, null, 2)}\n`)
 }
@@ -671,43 +598,6 @@ function shouldSkipWorkspaceDirectory(name: string): boolean {
     name === 'build' ||
     name === 'out'
   )
-}
-
-function createWorkspaceResourceKind(
-  path: string
-): PersistedWorkspaceRecord['resources'][string]['kind'] | null {
-  const extension = extname(path).toLowerCase()
-  if (
-    extension === '.svg' ||
-    extension === '.png' ||
-    extension === '.jpg' ||
-    extension === '.jpeg' ||
-    extension === '.gif' ||
-    extension === '.webp'
-  ) {
-    return 'image'
-  }
-  if (extension === '.bib') {
-    return 'bibliography'
-  }
-  if (
-    extension === '.csv' ||
-    extension === '.json' ||
-    extension === '.toml' ||
-    extension === '.yaml' ||
-    extension === '.yml'
-  ) {
-    return 'data'
-  }
-  if (
-    extension === '.ttf' ||
-    extension === '.otf' ||
-    extension === '.woff' ||
-    extension === '.woff2'
-  ) {
-    return 'font'
-  }
-  return null
 }
 
 function comparePath(left: string, right: string): number {
@@ -862,220 +752,4 @@ function createDraftTitle({
 
 function sanitizeDraftId(draftId: string): string {
   return draftId.replace(/[^0-9A-Za-z_-]/gu, '-').replace(/-+/gu, '-') || 'draft'
-}
-
-function normalizePersistedWorkspaceSession(value: unknown): PersistedWorkspaceSession {
-  if (!isRecord(value) || value.version !== 1) {
-    throw new Error('Invalid Tylina workspace session version')
-  }
-
-  const workspaces = asArray(value.workspaces)
-    .map(normalizeWorkspaceRecord)
-    .filter((workspace): workspace is PersistedWorkspaceRecord => Boolean(workspace))
-  if (workspaces.length === 0) {
-    throw new Error('Invalid Tylina workspace session: missing workspaces')
-  }
-
-  const currentWorkspaceRootPath =
-    asString(value.currentWorkspaceRootPath) ?? workspaces[0]?.rootPath
-  const currentWorkspace =
-    workspaces.find((workspace) => workspace.rootPath === currentWorkspaceRootPath) ??
-    workspaces[0]
-  const requestedActiveSourceFilePath = asString(value.activeSourceFilePath)
-  const activeSourceFilePath =
-    requestedActiveSourceFilePath && currentWorkspace.files[requestedActiveSourceFilePath]
-      ? requestedActiveSourceFilePath
-      : currentWorkspace.activeSourceFilePath &&
-          currentWorkspace.files[currentWorkspace.activeSourceFilePath]
-        ? currentWorkspace.activeSourceFilePath
-        : currentWorkspace.mainFilePath &&
-            currentWorkspace.files[currentWorkspace.mainFilePath]
-          ? currentWorkspace.mainFilePath
-          : null
-
-  return {
-    version: 1,
-    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
-    sidebarCollapsed: typeof value.sidebarCollapsed === 'boolean' ? value.sidebarCollapsed : true,
-    currentWorkspaceRootPath: currentWorkspace.rootPath,
-    activeSourceFilePath,
-    mode: value.mode === 'split' ? 'split' : 'document',
-    workspaces,
-    recentEntries: asArray(value.recentEntries)
-      .map(normalizeRecentEntry)
-      .filter((entry): entry is PersistedRecentEntry => Boolean(entry))
-  }
-}
-
-function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceRecord | null {
-  if (!isRecord(value)) {
-    return null
-  }
-
-  const rootPath = asString(value.rootPath)
-  const mainFilePath = asNullableString(value.mainFilePath)
-  if (!rootPath) {
-    return null
-  }
-
-  const files = normalizeFiles(value.files)
-  if (mainFilePath && (!mainFilePath.endsWith('.typ') || !files[mainFilePath])) {
-    return null
-  }
-  const activeSourceFilePath = asString(value.activeSourceFilePath)
-  const normalizedActiveSourceFilePath =
-    activeSourceFilePath && files[activeSourceFilePath] ? activeSourceFilePath : mainFilePath
-
-  return {
-    rootPath,
-    mainFilePath,
-    activeSourceFilePath: normalizedActiveSourceFilePath,
-    files,
-    resources: normalizeResources(value.resources)
-  }
-}
-
-function normalizeRecentEntry(value: unknown): PersistedRecentEntry | null {
-  if (!isRecord(value)) {
-    return null
-  }
-
-  const kind = value.kind
-  const rootPath = asString(value.rootPath)
-  const mainFilePath = asNullableString(value.mainFilePath)
-  const label = asString(value.label)
-  if (
-    (kind !== 'untitled' && kind !== 'workspace' && kind !== 'file') ||
-    !rootPath ||
-    !label
-  ) {
-    return null
-  }
-
-  if (kind !== 'workspace' && !mainFilePath) {
-    return null
-  }
-
-  return {
-    kind,
-    rootPath,
-    mainFilePath,
-    label,
-    ...(typeof value.contentSummary === 'string'
-      ? { contentSummary: value.contentSummary }
-      : {}),
-    updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now()
-  }
-}
-
-function createTypstSourceSummary(source: string | undefined): string | null {
-  if (!source) {
-    return null
-  }
-
-  const firstContentLine = source
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0 && !line.startsWith('//'))
-  if (!firstContentLine) {
-    return null
-  }
-
-  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
-}
-
-function stripTypstPreviewMarker(line: string): string {
-  const heading = line.match(/^=+\s+(.+)$/u)
-  if (heading) {
-    return heading[1].trim()
-  }
-
-  const listItem = line.match(/^[-+]\s+(.+)$/u)
-  if (listItem) {
-    return listItem[1].trim()
-  }
-
-  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
-  if (termItem) {
-    const term = termItem[1].trim()
-    const description = termItem[2].trim()
-    return description ? `${term}: ${description}` : term
-  }
-
-  return line
-}
-
-function normalizeFiles(value: unknown): PersistedWorkspaceRecord['files'] {
-  if (!isRecord(value)) {
-    return {}
-  }
-
-  const files: PersistedWorkspaceRecord['files'] = {}
-  for (const [path, file] of Object.entries(value)) {
-    if (!isRecord(file) || file.path !== path || typeof file.contents !== 'string') {
-      continue
-    }
-    files[path] = { path, contents: file.contents }
-  }
-  return files
-}
-
-function normalizeResources(value: unknown): PersistedWorkspaceRecord['resources'] {
-  if (!isRecord(value)) {
-    return {}
-  }
-
-  const resources: PersistedWorkspaceRecord['resources'] = {}
-  for (const [path, resource] of Object.entries(value)) {
-    if (!isRecord(resource) || resource.path !== path || typeof resource.kind !== 'string') {
-      continue
-    }
-    if (!isWorkspaceResourceKind(resource.kind)) {
-      continue
-    }
-    resources[path] = {
-      path,
-      kind: resource.kind,
-      ...(typeof resource.contentsBase64 === 'string'
-        ? { contentsBase64: resource.contentsBase64 }
-        : {})
-    }
-  }
-  return resources
-}
-
-function isWorkspaceResourceKind(
-  kind: string
-): kind is PersistedWorkspaceRecord['resources'][string]['kind'] {
-  return (
-    kind === 'image' ||
-    kind === 'data' ||
-    kind === 'bibliography' ||
-    kind === 'font' ||
-    kind === 'other'
-  )
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
-
-function asString(value: unknown): string | null {
-  return typeof value === 'string' && value.length > 0 ? value : null
-}
-
-function asNullableString(value: unknown): string | null {
-  return value === null ? null : asString(value)
-}
-
-function asFiniteNumber(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isNodeErrorCode(error: unknown, code: string): boolean {
-  return isRecord(error) && error.code === code
 }
