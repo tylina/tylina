@@ -105,7 +105,7 @@ import {
   type IncrementalSvgDomRenderResult,
   type IncrementalSvgDomRenderer
 } from './incremental-svg-dom-renderer'
-import { resolveDocumentCollapsedSourceFeedback } from './document-feedback-resolution'
+import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
 import {
   createClosedSourceLensCommitTarget,
   createCodeTriggerSourceLensDraft,
@@ -132,11 +132,11 @@ import {
   extractDocumentInputBridgeText,
   resolveDocumentInputBridgeNonComposingInput,
   type DocumentInputBridgePlacement
-} from './document-input-bridge'
+} from './document/input-bridge'
 import {
   createDocumentPointerEndAction,
   isDocumentDragPastClickTolerance
-} from './document-pointer-interaction'
+} from './document/pointer-interaction'
 import { SplitSurface } from './split-surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
@@ -179,7 +179,7 @@ import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects,
   queryDocumentScrollTargetRects
-} from './document-scroll'
+} from './document/scroll'
 import {
   canApplyEditorCompileResult,
   createEditorCompileQueueRequest,
@@ -196,7 +196,7 @@ import {
   isShrinkSelectionShortcut,
   isSourceLensKeyboardEventTarget,
   isUndoShortcut
-} from './document-keyboard-shortcuts'
+} from './document/keyboard-shortcuts'
 import {
   createInitialWhitespaceHintDisplayState,
   createInitialWorkspaceSidebarCollapsedState,

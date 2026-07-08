@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createDocumentWhitespaceHint,
   type DocumentWhitespaceHintState
-} from '../../src/renderer/src/document-whitespace-hint'
+} from '../../../src/renderer/src/document/whitespace-hint'
 
 const mainFilePath = '/untitled/main.typ'
 

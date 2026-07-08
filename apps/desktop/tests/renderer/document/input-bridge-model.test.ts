@@ -8,7 +8,7 @@ import {
   extractDocumentCompositionEndText,
   extractDocumentInputBridgeText,
   resolveDocumentInputBridgeNonComposingInput
-} from '../../src/renderer/src/document-input-bridge'
+} from '../../../src/renderer/src/document/input-bridge'
 
 describe('document input bridge', () => {
   test('dedupes the browser input echo after an IME composition commit', () => {

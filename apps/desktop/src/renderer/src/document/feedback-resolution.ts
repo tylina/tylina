@@ -1,6 +1,6 @@
 import type { DocumentTarget, WorkspaceState } from '@tylina/document-intelligence'
 
-import type { RenderedPosition, TylinaApi } from '../../shared/document-intelligence'
+import type { RenderedPosition, TylinaApi } from '../../../shared/document-intelligence'
 
 export type DocumentCollapsedSourceFeedbackProvider = Pick<
   TylinaApi['documentIntelligence'],

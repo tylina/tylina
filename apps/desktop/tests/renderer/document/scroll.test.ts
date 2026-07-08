@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects
-} from '../../src/renderer/src/document-scroll'
+} from '../../../src/renderer/src/document/scroll'
 
 describe('document scroll visibility', () => {
   test('scrolls only far enough to reveal a caret below the visible viewport', () => {

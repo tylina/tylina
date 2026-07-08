@@ -30,7 +30,7 @@ import { typstSvgPageGapPt } from './preview-geometry'
 export {
   createDocumentWhitespaceHint,
   type DocumentWhitespaceHint
-} from './document-whitespace-hint'
+} from './document/whitespace-hint'
 
 export type Mode = 'document' | 'source' | 'split'
 export type EditingSurface = 'document' | 'source'

@@ -14,7 +14,7 @@ import {
   isSourceLensKeyboardEventTarget,
   isUndoShortcut,
   type KeyboardShortcutEvent
-} from '../../src/renderer/src/document-keyboard-shortcuts'
+} from '../../../src/renderer/src/document/keyboard-shortcuts'
 
 describe('document keyboard shortcuts', () => {
   test('recognizes undo and redo shortcuts without treating Alt as primary', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { resolveDocumentInputBridgeNonComposingInput } from '../../src/renderer/src/document-input-bridge'
+import { resolveDocumentInputBridgeNonComposingInput } from '../../../src/renderer/src/document/input-bridge'
 
 describe('document input bridge', () => {
   test('treats the first plain character after a composition commit as normal input when no commit echo arrives', () => {

@@ -1,4 +1,4 @@
-import type { DocumentArrowDirection } from './editor-state'
+import type { DocumentArrowDirection } from '../editor-state'
 
 export type DocumentArrowKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
 

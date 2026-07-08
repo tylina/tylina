@@ -10,7 +10,7 @@ const mainSrcPath = join(desktopRootPath, 'src/main')
 const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
 const appPreferencesPath = join(rendererSrcPath, 'app-preferences.ts')
-const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document-keyboard-shortcuts.ts')
+const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document/keyboard-shortcuts.ts')
 const previewGeometryPath = join(rendererSrcPath, 'preview-geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
@@ -470,7 +470,7 @@ describe('Typst preview layout CSS', () => {
   test('keeps the active Document caret, selection, or lens visible while navigating pages', () => {
     const appSource = readFileSync(appPath, 'utf8')
 
-    expect(appSource).toContain("from './document-scroll'")
+    expect(appSource).toContain("from './document/scroll'")
     expect(appSource).toContain('createDocumentScrollAdjustment')
     expect(appSource).toContain('createDocumentScrollTargetFromClientRects')
     expect(appSource).toContain('queryDocumentScrollTargetRects')
