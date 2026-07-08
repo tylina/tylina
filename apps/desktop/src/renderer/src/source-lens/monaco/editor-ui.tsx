@@ -3,20 +3,20 @@ import type { CSSProperties, JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createMonacoDiagnosticMarkerData } from './source-editor/monaco/diagnostics'
+import { createMonacoDiagnosticMarkerData } from '../../source-editor/monaco/diagnostics'
 import {
   configureMonaco,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_MONACO_THEME
-} from './source-editor/monaco/typst-config'
-import type { DocumentArrowDirection } from './editor-state'
-import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
+} from '../../source-editor/monaco/typst-config'
+import type { DocumentArrowDirection } from '../../editor-state'
+import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../../source-editor/language-service/session'
 import {
   localizeSourceLensDiagnosticMarkers,
   type SourceLensLanguageContext
-} from './source-lens-language-context'
-import { registerSourceLensMonacoLanguageProviders } from './source-lens-monaco-language-providers'
+} from '../language-context'
+import { registerSourceLensMonacoLanguageProviders } from './language-providers'
 import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
@@ -25,7 +25,7 @@ import {
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   type SourceLensBoundaryArrowKey,
   type SourceLensTextSelection
-} from './source-lens'
+} from '../model'
 
 export interface SourceLensMonacoEditorProps {
   value: string

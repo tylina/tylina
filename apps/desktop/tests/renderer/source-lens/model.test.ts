@@ -13,8 +13,8 @@ import {
   createInitialEditorState,
   setEditorMode,
   activateDocumentEditingSurface
-} from '../../src/renderer/src/editor-state'
-import type { EditorState } from '../../src/renderer/src/editor-state'
+} from '../../../src/renderer/src/editor-state'
+import type { EditorState } from '../../../src/renderer/src/editor-state'
 import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
@@ -39,8 +39,8 @@ import {
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   shouldPreviewSourceLensDraftBeforeFinish,
   shouldUseDocumentTargetSourceLensExitMove
-} from '../../src/renderer/src/source-lens'
-import type { SourceLensDraft } from '../../src/renderer/src/source-lens'
+} from '../../../src/renderer/src/source-lens/model'
+import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 
 describe('source lens triggers', () => {
   test('keeps source lens editor sessions stable while editing one draft', () => {

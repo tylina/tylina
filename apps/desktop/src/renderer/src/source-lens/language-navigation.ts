@@ -4,7 +4,7 @@ import {
   localizeSourceLensLspRange,
   localizeSourceLensWorkspaceEdit,
   type SourceLensLanguageContext
-} from './source-lens-language-context'
+} from './language-context'
 
 export function localizeSourceLensDefinitionResponse({
   context,

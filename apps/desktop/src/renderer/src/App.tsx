@@ -124,7 +124,7 @@ import {
   shouldUseDocumentTargetSourceLensExitMove,
   type ClosedSourceLensCommitTarget,
   type SourceLensDraft
-} from './source-lens'
+} from './source-lens/model'
 import {
   createDocumentInputBridgePlacement,
   createDocumentInputBridgeStyle,
@@ -147,9 +147,9 @@ import { createSourceEditorDocument } from './source-editor/model'
 import {
   createSourceLensLanguageContext,
   type SourceLensLanguageContext
-} from './source-lens-language-context'
+} from './source-lens/language-context'
 import { SourcePane } from './source-editor/pane-ui'
-import { SourceLensButton, SourceLensEditor } from './source-lens-ui'
+import { SourceLensButton, SourceLensEditor } from './source-lens/ui'
 import { TemplateGalleryModal } from './template-gallery-ui'
 import { WorkspaceSidebar } from './workspace-sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace-ui-model'

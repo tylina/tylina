@@ -29,11 +29,11 @@ const monacoSourceEditorCompletionPath = join(
   'source-editor/monaco/completion.ts'
 )
 const monacoTypstConfigPath = join(rendererSrcPath, 'source-editor/monaco/typst-config.ts')
-const sourceLensUiPath = join(rendererSrcPath, 'source-lens-ui.tsx')
-const sourceLensMonacoEditorUiPath = join(rendererSrcPath, 'source-lens-monaco-editor-ui.tsx')
+const sourceLensUiPath = join(rendererSrcPath, 'source-lens/ui.tsx')
+const sourceLensMonacoEditorUiPath = join(rendererSrcPath, 'source-lens/monaco/editor-ui.tsx')
 const sourceLensMonacoLanguageProvidersPath = join(
   rendererSrcPath,
-  'source-lens-monaco-language-providers.ts'
+  'source-lens/monaco/language-providers.ts'
 )
 const workspaceSidebarUiPath = join(rendererSrcPath, 'workspace-sidebar-ui.tsx')
 const splitLayoutPath = join(rendererSrcPath, 'split-layout.ts')
@@ -772,7 +772,7 @@ describe('Typst preview layout CSS', () => {
     )
     expect(monacoSourceEditorLanguageProvidersSource).toContain("from './completion'")
     expect(sourceLensMonacoLanguageProvidersSource).toContain(
-      "from './source-editor/monaco/completion'"
+      "from '../../source-editor/monaco/completion'"
     )
   })
 
@@ -1002,7 +1002,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createReferenceTriggerSourceLensDraft')
     expect(appSource).toContain('createDocumentTargetSourceLensDraft')
     expect(appSource).toContain('createLabelTriggerSourceLensDraft')
-    expect(appSource).toContain("from './source-lens-ui'")
+    expect(appSource).toContain("from './source-lens/ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
       appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
     )

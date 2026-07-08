@@ -5,12 +5,12 @@ import {
   createSourceLensOverlayAnchor,
   type DocumentArrowDirection,
   type EditorState
-} from './editor-state'
+} from '../editor-state'
 import {
   shouldAutoTriggerSourceLensSuggest,
   type SourceLensDraft,
   type SourceLensTextSelection
-} from './source-lens'
+} from './model'
 import {
   createSourceLensEditorLayout,
   createSourceLensEditorSizing,
@@ -19,11 +19,11 @@ import {
   SOURCE_LENS_DOCUMENT_MARGIN_PX,
   SOURCE_LENS_MAX_HEIGHT_PX,
   type SourceLensEditorLayout
-} from './source-lens-layout'
-import { SourceLensMonacoEditor } from './source-lens-monaco-editor-ui'
-import type { SourceLensLanguageContext } from './source-lens-language-context'
-import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
+} from './layout'
+import { SourceLensMonacoEditor } from './monaco/editor-ui'
+import type { SourceLensLanguageContext } from './language-context'
+import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 
 export function SourceLensButton({
   anchorBox,

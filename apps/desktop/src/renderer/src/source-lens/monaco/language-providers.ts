@@ -6,19 +6,19 @@ import {
   getMonacoInlayHintLspItem,
   resolveMonacoInlayHint,
   type MonacoInlayHint
-} from './source-editor/monaco/inlay-hints'
+} from '../../source-editor/monaco/inlay-hints'
 import {
   createMonacoCodeActionList,
   getMonacoCodeActionLspAction,
   resolveMonacoCodeAction,
   type MonacoCodeAction
-} from './source-editor/monaco/code-actions'
+} from '../../source-editor/monaco/code-actions'
 import {
   createMonacoCompletionList,
   getMonacoCompletionLspItem,
   resolveMonacoCompletionSuggestion,
   type MonacoCompletionSuggestion
-} from './source-editor/monaco/completion'
+} from '../../source-editor/monaco/completion'
 import {
   createMonacoColorPresentations,
   createMonacoDefinitionLinks,
@@ -32,20 +32,20 @@ import {
   createMonacoSignatureHelp,
   createMonacoTextEdits,
   createMonacoWorkspaceEdit
-} from './source-editor/monaco/language-features'
-import { createSourceEditorFormattingOptions } from './source-editor/monaco/formatting'
+} from '../../source-editor/monaco/language-features'
+import { createSourceEditorFormattingOptions } from '../../source-editor/monaco/formatting'
 import {
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
   TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS
-} from './source-editor/monaco/typst-config'
-import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
+} from '../../source-editor/monaco/typst-config'
+import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../../source-editor/language-service/session'
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
   applySemanticTokenDeltaResponse,
   createMonacoSemanticTokens
-} from './source-editor/semantic-tokens'
+} from '../../source-editor/semantic-tokens'
 import {
   localizeSourceLensCodeActionsResponse,
   localizeSourceLensColorPresentationsResponse,
@@ -58,14 +58,14 @@ import {
   localizeSourceLensSelectionRangesResponse,
   localizeSourceLensTextEditsResponse,
   type SourceLensLanguageContext
-} from './source-lens-language-context'
+} from '../language-context'
 import {
   localizeSourceLensDefinitionResponse,
   localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensPrepareRenameResponse,
   localizeSourceLensReferenceLocationsResponse,
   localizeSourceLensRenameWorkspaceEdit
-} from './source-lens-language-navigation'
+} from '../language-navigation'
 import {
   createMonacoCompletionRange,
   createSourceEditorCompletionContextFromMonaco,
@@ -75,7 +75,7 @@ import {
   createSourceLensLanguageFeatureRequest,
   emptySourceLensMonacoCodeActionList,
   emptySourceLensMonacoInlayHintList
-} from './source-lens-monaco-language-provider-helpers'
+} from './language-provider-helpers'
 
 export function registerSourceLensMonacoLanguageProviders({
   languageId,

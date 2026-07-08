@@ -8,8 +8,8 @@ import {
   type SourceEditorSelection,
   type LspPosition,
   type LspRange
-} from './source-editor/model'
-import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
+} from '../source-editor/model'
+import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 
 export interface SourceLensLanguageContext {
   document: SourceEditorDocument

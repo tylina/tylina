@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createSourceLensEditorLayout,
   createSourceLensEditorSizing
-} from '../../src/renderer/src/source-lens-layout'
+} from '../../../src/renderer/src/source-lens/layout'
 
 describe('source lens editor layout', () => {
   test('prefers placing the lens below the selected document range', () => {

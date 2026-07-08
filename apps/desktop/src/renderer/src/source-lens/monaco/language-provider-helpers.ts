@@ -1,13 +1,13 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import { createMonacoDiagnosticHoverContents } from './source-editor/monaco/diagnostics'
-import { createMonacoHover } from './source-editor/monaco/language-features'
-import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
-import type { SourceEditorLanguageServiceSession } from './source-editor/language-service/session'
+import { createMonacoDiagnosticHoverContents } from '../../source-editor/monaco/diagnostics'
+import { createMonacoHover } from '../../source-editor/monaco/language-features'
+import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../../source-editor/language-service/session'
 import {
   localizeSourceLensDiagnosticMarkers,
   type SourceLensLanguageContext
-} from './source-lens-language-context'
+} from '../language-context'
 
 export function createSourceLensHover({
   response,
