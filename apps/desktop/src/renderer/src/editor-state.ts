@@ -781,8 +781,27 @@ export function createDocumentTargetMoveIntent({
 
 export function createDocumentTargetMoveWorkspace(state: EditorState): WorkspaceState {
   return isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
-    ? state.workspace
+    ? createCanonicalDocumentTargetWorkspace(state)
     : createEditorCompileWorkspace(state)
+}
+
+function createCanonicalDocumentTargetWorkspace(state: EditorState): WorkspaceState {
+  const mainFile = state.workspace.files[state.workspace.mainFilePath]
+  if (mainFile?.contents === state.source) {
+    return state.workspace
+  }
+
+  return {
+    ...state.workspace,
+    files: {
+      ...state.workspace.files,
+      [state.workspace.mainFilePath]: {
+        path: state.workspace.mainFilePath,
+        contents: state.source
+      }
+    },
+    sourceRevision: state.workspace.sourceRevision + 1
+  }
 }
 
 export function createDocumentDeletionTargetProbeRange(
@@ -846,8 +865,7 @@ export function applyDocumentDeletionTargetResolution(
     !selection ||
     selection.start !== selection.end ||
     !target ||
-    target.kind === 'text' ||
-    isDocumentDeletingHorizontalWhitespace(state, selection, direction)
+    target.kind === 'text'
   ) {
     return direction === 'backspace' ? applyDocumentBackspace(state) : applyDocumentDelete(state)
   }
@@ -874,30 +892,6 @@ export function applyDocumentDeletionTargetResolution(
     state,
     target.range,
     createDocumentStructureSelectionOrigin(state, enteredByDirection, selectedSourceRange)
-  )
-}
-
-function isDocumentDeletingHorizontalWhitespace(
-  state: EditorState,
-  selection: SourceSelection,
-  direction: DocumentDeletionDirection
-): boolean {
-  if (direction === 'backspace') {
-    if (selection.start === 0) {
-      return false
-    }
-
-    return isHorizontalWhitespace(
-      state.source.slice(previousSourceOffset(state.source, selection.start), selection.start)
-    )
-  }
-
-  if (selection.end === state.source.length) {
-    return false
-  }
-
-  return isHorizontalWhitespace(
-    state.source.slice(selection.end, nextSourceOffset(state.source, selection.end))
   )
 }
 

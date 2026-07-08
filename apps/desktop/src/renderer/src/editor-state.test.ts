@@ -9,7 +9,6 @@ import {
   applyDocumentCompositionPreview,
   applyDocumentCut,
   applyDocumentDelete,
-  applyDocumentDeletionTargetResolution,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
   applyDocumentInsertLineBelow,
@@ -1299,44 +1298,6 @@ describe('desktop editor state', () => {
     expect(draft.source).not.toContain('\u00A0')
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'AB \u00A0\n'
-    )
-  })
-
-  test('backspace deletes ordinary trailing spaces before invisible source instead of opening a lens', () => {
-    const source = 'English Typst preview sample.  \n#let x = 1\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>English Typst preview sample.</text></svg>'
-      }
-    ])
-    const caretOffset = source.indexOf('\n#let')
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, caretOffset)
-    )
-    const invisibleStart = caretOffset - 1
-    const invisibleEnd = source.indexOf(' 1')
-    const staleProviderTarget = {
-      kind: 'invisibleSource' as const,
-      range: createSourceRangeForOffsets(rendered, invisibleStart, invisibleEnd)
-    }
-
-    const draft = applyDocumentDeletionTargetResolution(
-      selected,
-      'backspace',
-      staleProviderTarget
-    )
-    const compileWorkspace = createEditorCompileWorkspace(draft)
-
-    expect(draft.source).toBe('English Typst preview sample. \n#let x = 1\n')
-    expect(draft.selectedSourceRange).toEqual(createSourceRangeForOffsets(draft, caretOffset - 1))
-    expect(draft.documentInvisibleSourceTarget).toBeNull()
-    expect(draft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
-    expect(draft.source).not.toContain('\u00A0')
-    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
-      'English Typst preview sample. \u00A0\n#let x = 1\n'
     )
   })
 

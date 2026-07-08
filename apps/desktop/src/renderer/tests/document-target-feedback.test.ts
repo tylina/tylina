@@ -5,6 +5,7 @@ import {
   applyDocumentCaretMappingResult,
   applyDocumentDeletionTargetResolution,
   applyDocumentStructureSelectionRange,
+  applyDocumentTextInput,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
@@ -501,6 +502,43 @@ After figure.
         previousRange: emptyLineAnchor.selectedSourceRange
       })
     ).toBe(true)
+  })
+
+  test('uses canonical draft source for provider queries while a text-input anchor preview is pending', () => {
+    const source = 'English Typst preview sample.\n#let x = 1\n'
+    const rendered = renderSource(source)
+    const paragraphEnd = source.indexOf('\n#let')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, paragraphEnd)),
+      [{ pageIndex: 0, x: 240, y: 96, height: 16, kind: 'text' }]
+    )
+    const firstSpace = applyDocumentTextInput(selected, ' ')
+    const secondSpace = applyDocumentTextInput(firstSpace, ' ')
+    const targetWorkspace = createDocumentTargetMoveWorkspace(secondSpace)
+    const compileWorkspace = createEditorCompileWorkspace(secondSpace)
+
+    expect(secondSpace.source).toBe('English Typst preview sample.  \n#let x = 1\n')
+    expect(secondSpace.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(targetWorkspace.files[targetWorkspace.mainFilePath]?.contents).toBe(
+      secondSpace.source
+    )
+    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
+      'English Typst preview sample.  \u00A0\n#let x = 1\n'
+    )
+
+    const firstEnter = applyDocumentTextInput(selected, '\n')
+    const secondEnter = applyDocumentTextInput(firstEnter, '\n')
+    const enterTargetWorkspace = createDocumentTargetMoveWorkspace(secondEnter)
+    const enterCompileWorkspace = createEditorCompileWorkspace(secondEnter)
+
+    expect(secondEnter.source).toBe('English Typst preview sample.\n\n\n#let x = 1\n')
+    expect(secondEnter.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(enterTargetWorkspace.files[enterTargetWorkspace.mainFilePath]?.contents).toBe(
+      secondEnter.source
+    )
+    expect(enterCompileWorkspace.files[enterCompileWorkspace.mainFilePath]?.contents).toBe(
+      'English Typst preview sample.\n\n\u00A0\n#let x = 1\n'
+    )
   })
 
   test('keeps feedback through heading Down Down into a visible structure boundary', () => {
