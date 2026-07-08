@@ -1,0 +1,39 @@
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export function createLayoutTestPaths() {
+  const desktopRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
+  const rendererSrcPath = join(desktopRootPath, 'src/renderer/src')
+  const mainSrcPath = join(desktopRootPath, 'src/main')
+  const sharedSrcPath = join(desktopRootPath, 'src/shared')
+
+  return {
+    appPreferencesPath: join(rendererSrcPath, 'app/preferences.ts'),
+    documentKeyboardShortcutsPath: join(rendererSrcPath, 'document/keyboard-shortcuts.ts'),
+    documentInputBridgePath: join(rendererSrcPath, 'document/input-bridge.ts'),
+    previewPanePath: join(rendererSrcPath, 'document/preview-pane.tsx'),
+    previewGeometryPath: join(rendererSrcPath, 'preview/geometry.ts'),
+    stylesPath: join(rendererSrcPath, 'styles.css'),
+    appPath: join(rendererSrcPath, 'App.tsx'),
+    appChromePath: join(rendererSrcPath, 'app/chrome.tsx'),
+    sourcePaneUiPath: join(rendererSrcPath, 'source-editor/pane-ui.tsx'),
+    monacoSourceEditorUiPath: join(rendererSrcPath, 'source-editor/monaco/ui.tsx'),
+    monacoSourceEditorLanguageProvidersPath: join(rendererSrcPath, 'source-editor/monaco/language-providers.ts'),
+    monacoSourceEditorLanguageFeaturesPath: join(rendererSrcPath, 'source-editor/monaco/language-features.ts'),
+    monacoSourceEditorCompletionPath: join(rendererSrcPath, 'source-editor/monaco/completion.ts'),
+    monacoTypstConfigPath: join(rendererSrcPath, 'source-editor/monaco/typst-config.ts'),
+    sourceLensUiPath: join(rendererSrcPath, 'source-lens/ui.tsx'),
+    sourceLensAppBridgePath: join(rendererSrcPath, 'source-lens/app-bridge.ts'),
+    sourceLensMonacoEditorUiPath: join(rendererSrcPath, 'source-lens/monaco/editor-ui.tsx'),
+    sourceLensMonacoLanguageProvidersPath: join(rendererSrcPath, 'source-lens/monaco/language-providers.ts'),
+    workspaceSidebarUiPath: join(rendererSrcPath, 'workspace/sidebar-ui.tsx'),
+    splitLayoutPath: join(rendererSrcPath, 'split/layout.ts'),
+    splitSurfaceUiPath: join(rendererSrcPath, 'split/surface-ui.tsx'),
+    desktopPackagePath: join(desktopRootPath, 'package.json'),
+    mainIndexPath: join(mainSrcPath, 'index.ts'),
+    mainDocumentIntelligenceServicePath: join(mainSrcPath, 'document-intelligence/service.ts'),
+    preloadIndexPath: join(desktopRootPath, 'src/preload/index.ts'),
+    rendererIndexPath: join(desktopRootPath, 'src/renderer/index.html'),
+    sharedDocumentIntelligencePath: join(sharedSrcPath, 'document-intelligence.ts')
+  }
+}

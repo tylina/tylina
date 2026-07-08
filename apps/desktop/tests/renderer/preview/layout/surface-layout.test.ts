@@ -1,0 +1,140 @@
+import { readFileSync } from 'node:fs'
+
+import { describe, expect, test } from 'vitest'
+
+import { createLayoutTestPaths } from './helpers'
+
+const paths = createLayoutTestPaths()
+
+describe('Typst preview layout CSS: surface layout', () => {
+  test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
+    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const previewGeometrySource = readFileSync(paths.previewGeometryPath, 'utf8')
+
+    expect(styles).toMatch(
+      /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*padding: 0;/
+    )
+    expect(styles).toMatch(/\.typstPreviewStack \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
+    expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
+    expect(styles.match(/\.typstPage \{[^}]+\}/)?.[0] ?? '').not.toContain('z-index:')
+    expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
+    expect(previewPaneSource).toContain('createTypstPreviewDocumentSize(svgPages)')
+    expect(previewPaneSource).toContain('createTypstPageOverlayStyle({')
+    expect(previewGeometrySource).toContain('pageOffset.y + page.pageSize.height')
+    expect(previewGeometrySource).toContain(
+      'top: `${(pageOffset.y / documentSize.height) * 100}%`'
+    )
+    expect(styles).not.toContain('.typstPage:not(:last-child)')
+    expect(styles).not.toContain('margin-bottom: calc(100% * var(--typst-page-gap-width-ratio, 0));')
+    expect(styles).not.toContain(".typstPage:not(:last-child)::after")
+    expect(styles).not.toContain('height: 8px;')
+    expect(styles).not.toContain('max-width: calc(100vw - 32px);')
+    expect(styles).not.toContain('width: 100vw;')
+    expect(styles).not.toContain('margin: 0 auto 12px;')
+  })
+
+  test('keeps Electron remote debugging behind a dev-only environment switch', () => {
+    const mainSource = readFileSync(paths.mainIndexPath, 'utf8')
+
+    expect(mainSource).toContain('TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT')
+    expect(mainSource).toContain("app.commandLine.appendSwitch('remote-debugging-port'")
+    expect(mainSource).toContain('if (isDev && remoteDebuggingPort)')
+  })
+
+  test('does not pin rendered Typst pages to their intrinsic point width', () => {
+    const appSource = readFileSync(paths.appPath, 'utf8')
+
+    expect(appSource).not.toContain('style={{ width: page.pageSize.width }}')
+  })
+
+  test('keeps typst.ts semantic HTML layer out of the visible document rendering path', () => {
+    const styles = readFileSync(paths.stylesPath, 'utf8')
+
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot foreignObject \{[\s\S]*visibility: hidden;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot foreignObject \* \{[\s\S]*visibility: hidden;[\s\S]*color: transparent;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-html-semantics \{[\s\S]*color: transparent;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-html-semantics span \{[\s\S]*color: transparent;[\s\S]*position: absolute;/
+    )
+    expect(styles).toMatch(
+      /\.typstIncrementalSvgRoot \.typst-content-fallback \{[\s\S]*color: transparent;[\s\S]*background: transparent;/
+    )
+  })
+
+  test('renders inactive Source/Split active ranges as Monaco decorations, not active editor focus', () => {
+    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).toContain('activeRangeDecorationsRef')
+    expect(monacoSourceEditorUiSource).toContain('createDecorationsCollection')
+    expect(monacoSourceEditorUiSource).toContain('applyMonacoActiveSourceRangeDecoration')
+    expect(monacoSourceEditorUiSource).toContain('createMonacoActiveSourceRangeDecorations')
+    expect(monacoSourceEditorUiSource).toContain("inlineClassName: 'tylinaActiveSourceRange'")
+    expect(monacoSourceEditorUiSource).toContain("className: 'tylinaActiveSourceRangeLine'")
+    expect(monacoSourceEditorUiSource).toContain("className: 'tylinaInactiveSourceCaret'")
+    expect(monacoSourceEditorUiSource).toContain('showIfCollapsed: true')
+    expect(monacoSourceEditorUiSource).toContain('activeRangeDecorations.clear()')
+    expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRange')
+    expect(styles).toContain('.monacoSourceEditor .tylinaActiveSourceRangeLine')
+    expect(styles).toContain('.monacoSourceEditor .tylinaInactiveSourceCaret')
+    expect(styles).not.toContain('margin-left: -1px;')
+  })
+
+  test('keeps selected source ranges visible when Source or Split mode opens', () => {
+    const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
+
+    expect(monacoSourceEditorUiSource).toContain('revealRangeInCenterIfOutsideViewport')
+    expect(monacoSourceEditorUiSource).toContain('model.getPositionAt')
+  })
+
+  test('routes primary left and right arrows through semantic document boundary movement', () => {
+    const appSource = readFileSync(paths.appPath, 'utf8')
+
+    expect(appSource).toContain('isDocumentBoundaryMoveShortcut')
+    expect(appSource).toContain("applyDocumentSelectionMove(currentState, direction, 'word')")
+    expect(appSource).toContain("resolveDocumentTargetMove(direction, 'word')")
+
+    const boundaryShortcut = appSource.indexOf('if (isDocumentBoundaryMoveShortcut(event)')
+    const modifierEarlyReturn = appSource.indexOf(
+      'event.altKey ||\n      event.ctrlKey ||\n      event.metaKey'
+    )
+    const boundaryBlock = appSource.slice(
+      boundaryShortcut,
+      appSource.indexOf('if (\n      event.altKey', boundaryShortcut)
+    )
+
+    expect(boundaryShortcut).toBeGreaterThan(0)
+    expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
+    expect(boundaryBlock).toContain('resolveDocumentTargetMove')
+    expect(boundaryBlock).not.toContain('applyDocumentCaretMove')
+  })
+
+  test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
+    const appSource = readFileSync(paths.appPath, 'utf8')
+    const mappingStart = appSource.indexOf(
+      'const renderedMappingPromise = shouldResolveSelection'
+    )
+    const mappingSource = appSource.slice(
+      mappingStart,
+      appSource.indexOf(
+        'return () => {\n      cancelled = true',
+        mappingStart
+      )
+    )
+
+    expect(mappingStart).toBeGreaterThan(0)
+    expect(appSource).toContain('resolveDocumentCollapsedSourceFeedback')
+    expect(mappingSource).toContain('resolveDocumentCollapsedSourceFeedback')
+    expect(mappingSource).toContain('applyDocumentCaretMappingResult')
+    expect(mappingSource).not.toContain('pickDocumentStructureFallbackRange')
+    expect(mappingSource).not.toContain('selectionLadderForSourceRange')
+    expect(mappingSource).not.toContain("kind: 'structure-selection'")
+  })
+})
