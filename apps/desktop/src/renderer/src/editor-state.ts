@@ -842,7 +842,13 @@ export function applyDocumentDeletionTargetResolution(
   target: DocumentTarget | null
 ): EditorState {
   const selection = createEditableDocumentSelection(state)
-  if (!selection || selection.start !== selection.end || !target || target.kind === 'text') {
+  if (
+    !selection ||
+    selection.start !== selection.end ||
+    !target ||
+    target.kind === 'text' ||
+    isDocumentDeletingHorizontalWhitespace(state, selection, direction)
+  ) {
     return direction === 'backspace' ? applyDocumentBackspace(state) : applyDocumentDelete(state)
   }
 
@@ -868,6 +874,30 @@ export function applyDocumentDeletionTargetResolution(
     state,
     target.range,
     createDocumentStructureSelectionOrigin(state, enteredByDirection, selectedSourceRange)
+  )
+}
+
+function isDocumentDeletingHorizontalWhitespace(
+  state: EditorState,
+  selection: SourceSelection,
+  direction: DocumentDeletionDirection
+): boolean {
+  if (direction === 'backspace') {
+    if (selection.start === 0) {
+      return false
+    }
+
+    return isHorizontalWhitespace(
+      state.source.slice(previousSourceOffset(state.source, selection.start), selection.start)
+    )
+  }
+
+  if (selection.end === state.source.length) {
+    return false
+  }
+
+  return isHorizontalWhitespace(
+    state.source.slice(selection.end, nextSourceOffset(state.source, selection.end))
   )
 }
 

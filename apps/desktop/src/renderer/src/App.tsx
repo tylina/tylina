@@ -1568,7 +1568,7 @@ export function App(): JSX.Element {
       .documentTargetForSourceOffset({
         workspace,
         filePath: sourceState.selectedSourceRange.filePath,
-        offset: sourceState.selectedSourceRange.start.offset,
+        offset: probeRange.start.offset,
         context
       })
       .then((target) => {

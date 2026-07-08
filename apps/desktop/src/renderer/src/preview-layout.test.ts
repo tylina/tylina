@@ -1511,6 +1511,17 @@ describe('Typst preview layout CSS', () => {
     expect(deleteBlock).toContain("resolveDocumentDeletion('delete')")
     expect(backspaceBlock).not.toContain('applyDocumentBackspace')
     expect(deleteBlock).not.toContain('applyDocumentDelete')
+
+    const deletionStart = appSource.indexOf(
+      'function resolveDocumentDeletion(direction: DocumentDeletionDirection)'
+    )
+    const deletionBlock = appSource.slice(
+      deletionStart,
+      appSource.indexOf('function openSourceLensDraft', deletionStart)
+    )
+    expect(deletionStart).toBeGreaterThan(0)
+    expect(deletionBlock).toContain('offset: probeRange.start.offset')
+    expect(deletionBlock).not.toContain('offset: sourceState.selectedSourceRange.start.offset')
   })
 
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
