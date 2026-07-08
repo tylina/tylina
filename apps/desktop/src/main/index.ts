@@ -1,6 +1,5 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import {
   createDefaultSidecarProcessOptions,
@@ -23,6 +22,7 @@ import {
   createTemplateGalleryService,
   registerTemplateGalleryIpc
 } from './template-gallery/service'
+import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
 import { createApplicationMenuTemplate } from './application/menu'
 import { createMainWindow } from './application/window'
 import {
@@ -37,7 +37,6 @@ import {
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
-import { createTinymistClientConfiguration } from '../shared/tinymist-client-config'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -50,7 +49,6 @@ const workspacePersistencePaths = createWorkspacePersistencePaths(
   })
 )
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
-let templateLanguageServiceInitializePromise: Promise<unknown> | null = null
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -76,13 +74,10 @@ const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   selectTemplateProjectFolder,
-  executeTinymistCommand: async (command, args) => {
-    await ensureTemplateLanguageServiceInitialized()
-    return templateLanguageService.request('workspace/executeCommand', {
-      command,
-      arguments: args
-    })
-  }
+  executeTinymistCommand: createTemplateTinymistCommandExecutor({
+    service: templateLanguageService,
+    rootPath: workspacePersistencePaths.versionDir
+  })
 })
 registerTemplateGalleryIpc(ipcMain, templateGalleryService, () => refreshApplicationMenu())
 ipcMain.handle(
@@ -127,40 +122,6 @@ app.on('before-quit', () => {
   sourceEditorLanguageService.dispose?.()
   templateLanguageService.dispose?.()
 })
-
-async function ensureTemplateLanguageServiceInitialized(): Promise<void> {
-  if (!templateLanguageServiceInitializePromise) {
-    const rootPath = workspacePersistencePaths.versionDir
-    const rootUri = pathToFileURL(`${rootPath}/`).toString()
-    templateLanguageServiceInitializePromise = templateLanguageService
-      .request('initialize', {
-        processId: null,
-        rootPath,
-        rootUri,
-        capabilities: {
-          workspace: {
-            configuration: true,
-            executeCommand: {
-              dynamicRegistration: false
-            },
-            workspaceFolders: true
-          }
-        },
-        initializationOptions: createTinymistClientConfiguration(),
-        workspaceFolders: [{ uri: rootUri, name: 'Tylina Templates' }]
-      })
-      .then(async (result) => {
-        await templateLanguageService.notify('initialized', {})
-        return result
-      })
-      .catch((error) => {
-        templateLanguageServiceInitializePromise = null
-        throw error
-      })
-  }
-
-  await templateLanguageServiceInitializePromise
-}
 
 async function refreshApplicationMenu(): Promise<void> {
   const state = await templateGalleryService.loadMenuState().catch(() => null)
