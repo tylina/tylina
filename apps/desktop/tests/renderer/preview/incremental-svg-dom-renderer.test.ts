@@ -10,9 +10,9 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import {
   createIncrementalSvgDomRenderer,
   createIncrementalSvgRenderWindowForViewport
-} from '../../src/renderer/src/incremental-svg-dom-renderer'
+} from '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
   .replace(/^\/@fs/, '')
 const mainFilePath = '/workspace/main.typ'
 const sidecarCommand = process.env.TYLINA_TINYMIST_SIDECAR

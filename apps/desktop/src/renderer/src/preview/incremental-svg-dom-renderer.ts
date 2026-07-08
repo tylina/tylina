@@ -5,8 +5,8 @@ import initTypstRendererWasm, {
 } from '@myriaddreamin/typst-ts-renderer'
 import { patchRoot } from '@myriaddreamin/typst.ts/render/svg/patch'
 
-import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
-import { typstSvgPageGapPt } from './preview-geometry'
+import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
+import { typstSvgPageGapPt } from './geometry'
 
 const frameSeparator = ','.charCodeAt(0)
 const fullRenderWindow = {

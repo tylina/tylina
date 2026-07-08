@@ -4,14 +4,14 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, test } from 'vitest'
 
-const desktopRootPath = fileURLToPath(new URL('../../', import.meta.url))
+const desktopRootPath = fileURLToPath(new URL('../../../', import.meta.url))
 const rendererSrcPath = join(desktopRootPath, 'src/renderer/src')
 const mainSrcPath = join(desktopRootPath, 'src/main')
 const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
 const appPreferencesPath = join(rendererSrcPath, 'app-preferences.ts')
 const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document/keyboard-shortcuts.ts')
-const previewGeometryPath = join(rendererSrcPath, 'preview-geometry.ts')
+const previewGeometryPath = join(rendererSrcPath, 'preview/geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
 const sourcePaneUiPath = join(rendererSrcPath, 'source-editor/pane-ui.tsx')

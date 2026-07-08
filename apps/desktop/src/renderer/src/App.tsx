@@ -104,7 +104,7 @@ import {
   createIncrementalSvgDomRenderer,
   type IncrementalSvgDomRenderResult,
   type IncrementalSvgDomRenderer
-} from './incremental-svg-dom-renderer'
+} from './preview/incremental-svg-dom-renderer'
 import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
 import {
   createClosedSourceLensCommitTarget,
@@ -208,7 +208,7 @@ import {
   createTypstPreviewDocumentSize,
   createTypstPreviewStackStyle,
   getRenderedSvgPageOffset
-} from './preview-geometry'
+} from './preview/geometry'
 import {
   createDraftWorkspaceOpenResult,
   createPathBasename,
