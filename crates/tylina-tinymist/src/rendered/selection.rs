@@ -8,12 +8,11 @@ use typst::{
 };
 
 use crate::{
-    rendered_caret_positions_for_source_offset,
+    rendered::{rendered_caret_positions_for_source_offset, text_caret_bottom_y},
     source::{
         normalize_source_range, range_contains_range, range_intersects, selection_probe_offset,
         source_range_with_leading_code_marker,
     },
-    text_caret_bottom_y,
     types::RenderedSelectionBox,
 };
 

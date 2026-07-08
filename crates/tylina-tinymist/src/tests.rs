@@ -1,6 +1,10 @@
 use std::path::Path;
 
 use super::*;
+use typst::{
+    layout::{Frame, FrameItem, Point},
+    syntax::{FileId, Source},
+};
 
 const MAIN_FILE: &str = "/workspace/main.typ";
 
