@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import { createTemplateGallerySubmenu } from '../../src/main/template-gallery/menu'
+import { createTemplateGallerySubmenu } from '../../../src/main/template-gallery/menu'
 
 describe('template gallery menu', () => {
   test('opens the gallery first, then lists favorites before recent templates', () => {

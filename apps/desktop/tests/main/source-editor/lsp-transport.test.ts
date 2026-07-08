@@ -13,9 +13,9 @@ import {
   encodeLspJsonRpcMessage,
   type LspJsonRpcMessage,
   type SpawnedLspProcess
-} from '../../src/main/source-editor/lsp-transport'
+} from '../../../src/main/source-editor/lsp-transport'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
 
 describe('source editor LSP transport', () => {
   afterEach(() => {

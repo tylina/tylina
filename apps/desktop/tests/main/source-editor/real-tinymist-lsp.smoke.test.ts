@@ -8,13 +8,13 @@ import { describe, expect, test } from 'vitest'
 import {
   createTinymistClientConfiguration,
   createTinymistWorkspaceConfigurationResponse
-} from '../../src/shared/tinymist-client-config'
+} from '../../../src/shared/tinymist-client-config'
 import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport,
   type LspJsonRpcMessage,
   type TinymistLspTransport
-} from '../../src/main/source-editor/lsp-transport'
+} from '../../../src/main/source-editor/lsp-transport'
 
 const shouldRunRealSmoke = process.env.TYLINA_REAL_TINYMIST_LSP_SMOKE === '1'
 const smoke = shouldRunRealSmoke ? describe : describe.skip

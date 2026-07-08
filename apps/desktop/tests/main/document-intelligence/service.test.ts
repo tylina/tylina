@@ -2,13 +2,13 @@ import { describe, expect, test, vi } from 'vitest'
 
 import { createRenderedHit, createWorkspaceState } from '@tylina/document-intelligence'
 
-import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../../src/shared/document-intelligence'
+import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../../../src/shared/document-intelligence'
 import {
   createDocumentIntelligenceService,
   registerDocumentIntelligenceIpc
-} from '../../src/main/document-intelligence/service'
+} from '../../../src/main/document-intelligence/service'
 
-const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
 const mainFilePath = '/workspace/main.typ'
 const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
   x: position.x,

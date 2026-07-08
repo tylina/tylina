@@ -1,7 +1,7 @@
 import type { MenuItemConstructorOptions } from 'electron'
 import { describe, expect, test, vi } from 'vitest'
 
-import { createApplicationMenuTemplate } from '../../src/main/application/menu'
+import { createApplicationMenuTemplate } from '../../../src/main/application/menu'
 
 describe('application menu', () => {
   test('wires template and whitespace actions into the top-level menu', () => {

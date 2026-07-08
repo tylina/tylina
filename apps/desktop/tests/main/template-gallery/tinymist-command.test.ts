@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import { createTemplateTinymistCommandExecutor } from '../../src/main/template-gallery/tinymist-command'
-import type { SourceEditorLanguageService } from '../../src/main/source-editor/language-service-ipc'
+import { createTemplateTinymistCommandExecutor } from '../../../src/main/template-gallery/tinymist-command'
+import type { SourceEditorLanguageService } from '../../../src/main/source-editor/language-service-ipc'
 
 describe('template gallery tinymist command executor', () => {
   test('initializes the template workspace once before executing commands', async () => {

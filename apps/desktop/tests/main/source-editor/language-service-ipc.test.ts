@@ -3,13 +3,13 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS,
   type SourceEditorLanguageServiceServerNotification
-} from '../../src/shared/source-editor-language-service'
+} from '../../../src/shared/source-editor-language-service'
 import {
   createSourceEditorLanguageService,
   forwardSourceEditorLanguageServiceNotifications,
   registerSourceEditorLanguageServiceIpc,
   type SourceEditorLanguageService
-} from '../../src/main/source-editor/language-service-ipc'
+} from '../../../src/main/source-editor/language-service-ipc'
 
 describe('source editor language service IPC', () => {
   test('starts the Tinymist transport lazily when renderer sends LSP traffic', async () => {
