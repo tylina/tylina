@@ -375,7 +375,7 @@
   width: 82px;
   height: 102px;
   place-items: center;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .templateGalleryThumbnail[data-large='true'] {
@@ -386,10 +386,13 @@
 }
 
 .templateGalleryThumbnail img {
+  box-sizing: border-box;
   width: auto;
   height: auto;
   max-width: 100%;
   max-height: 100%;
+  max-inline-size: 100%;
+  max-block-size: 100%;
   border: 1px solid rgba(214, 218, 226, 0.92);
   border-radius: 3px;
   object-fit: contain;
