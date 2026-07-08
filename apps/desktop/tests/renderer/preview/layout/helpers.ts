@@ -20,6 +20,7 @@ export function createLayoutTestPaths() {
     sourcePaneUiPath: join(rendererSrcPath, 'source-editor/pane-ui.tsx'),
     monacoSourceEditorUiPath: join(rendererSrcPath, 'source-editor/monaco/ui.tsx'),
     monacoSourceEditorLanguageProvidersPath: join(rendererSrcPath, 'source-editor/monaco/language-providers.ts'),
+    monacoSourceEditorLanguageProviderHelpersPath: join(rendererSrcPath, 'source-editor/monaco/language-provider-helpers.ts'),
     monacoSourceEditorLanguageFeaturesPath: join(rendererSrcPath, 'source-editor/monaco/language-features.ts'),
     monacoSourceEditorCompletionPath: join(rendererSrcPath, 'source-editor/monaco/completion.ts'),
     monacoTypstConfigPath: join(rendererSrcPath, 'source-editor/monaco/typst-config.ts'),

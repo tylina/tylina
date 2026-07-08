@@ -171,6 +171,10 @@ describe('Typst preview layout CSS: source editor', () => {
       paths.monacoSourceEditorLanguageProvidersPath,
       'utf8'
     )
+    const monacoSourceEditorLanguageProviderHelpersSource = readFileSync(
+      paths.monacoSourceEditorLanguageProviderHelpersPath,
+      'utf8'
+    )
     const monacoTypstConfigSource = readFileSync(paths.monacoTypstConfigPath, 'utf8')
     const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoSourceEditorLanguageProvidersSource}\n${monacoTypstConfigSource}`
 
@@ -193,7 +197,7 @@ describe('Typst preview layout CSS: source editor', () => {
       'createSourceEditorCompletionContextFromMonaco'
     )
     expect(monacoSourceEditorLanguageProvidersSource).toContain('registerHoverProvider')
-    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+    expect(monacoSourceEditorLanguageProviderHelpersSource).toContain(
       'createMonacoDiagnosticHoverContents'
     )
     expect(monacoSourceEditorLanguageProvidersSource).toContain(
@@ -270,12 +274,12 @@ describe('Typst preview layout CSS: source editor', () => {
     expect(monacoSourceEditorLanguageProvidersSource).toContain(
       'triggerCharacters: TINYMIST_COMPLETION_TRIGGER_CHARACTERS'
     )
-    expect(monacoSourceEditorLanguageProvidersSource).toContain(
+    expect(monacoSourceEditorLanguageProviderHelpersSource).toContain(
       'monaco.languages.CompletionTriggerKind.Invoke'
     )
-    expect(monacoSourceEditorLanguageProvidersSource).toContain('triggerKind: 1')
-    expect(monacoSourceEditorLanguageProvidersSource).toContain('triggerKind: 2')
-    expect(monacoSourceEditorLanguageProvidersSource).toContain('triggerKind: 3')
+    expect(monacoSourceEditorLanguageProviderHelpersSource).toContain('triggerKind: 1')
+    expect(monacoSourceEditorLanguageProviderHelpersSource).toContain('triggerKind: 2')
+    expect(monacoSourceEditorLanguageProviderHelpersSource).toContain('triggerKind: 3')
     expect(monacoTypstConfigSource).toContain('TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS')
     expect(monacoSourceEditorLanguageProvidersSource).toContain(
       'signatureHelpTriggerCharacters: TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS'
