@@ -163,6 +163,7 @@ function createState(favoriteTemplateSpecs: string[]): TemplateGalleryState {
     version: 1,
     updatedAt: 1,
     favoriteTemplateSpecs,
+    favoriteTemplates: [],
     recentTemplates: []
   }
 }
@@ -176,7 +177,8 @@ function createApi(
     loadState: vi.fn(async () => state),
     setFavorite: vi.fn(async (_template, isFavorite) => ({
       ...state,
-      favoriteTemplateSpecs: isFavorite ? [catalog[0].spec] : []
+      favoriteTemplateSpecs: isFavorite ? [catalog[0].spec] : [],
+      favoriteTemplates: []
     })),
     initializeAsDraft: vi.fn(async () => ({ workspace: 'draft-result' }) as never),
     initializeInFolder: vi.fn(async () => ({ workspace: 'folder-result' }) as never),

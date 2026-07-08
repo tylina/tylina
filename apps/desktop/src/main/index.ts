@@ -26,7 +26,7 @@ import {
   registerTemplateGalleryIpc
 } from './template-gallery-service'
 import { createTemplateGallerySubmenu } from './template-gallery-menu'
-import { TEMPLATE_GALLERY_CHANNELS, type TemplateRecentEntry } from '../shared/template-gallery'
+import { TEMPLATE_GALLERY_CHANNELS, type TemplateGalleryState } from '../shared/template-gallery'
 import { createTinymistClientConfiguration } from '../shared/tinymist-client-config'
 
 const isDev = !app.isPackaged
@@ -206,17 +206,16 @@ async function ensureTemplateLanguageServiceInitialized(): Promise<void> {
 async function refreshApplicationMenu(): Promise<void> {
   const state = await templateGalleryService.loadState().catch(() => null)
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate(createApplicationMenuTemplate(state?.recentTemplates ?? []))
+    Menu.buildFromTemplate(createApplicationMenuTemplate(state ?? null))
   )
 }
 
-function createApplicationMenuTemplate(
-  recentTemplates: TemplateRecentEntry[]
-): MenuItemConstructorOptions[] {
+function createApplicationMenuTemplate(state: TemplateGalleryState | null): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
-    recentTemplates,
+    favoriteTemplates: state?.favoriteTemplates ?? [],
+    recentTemplates: state?.recentTemplates ?? [],
     onOpenGallery: () => showTemplateGallery(null),
-    onOpenRecentTemplate: (template) => showTemplateGallery({ spec: template.spec })
+    onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec })
   })
 
   return [

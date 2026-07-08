@@ -106,6 +106,7 @@ export function createTemplateGalleryService({
     async setFavorite(template, isFavorite) {
       const state = await loadState()
       const favoriteSpecs = new Set(state.favoriteTemplateSpecs)
+      const favoriteEntry = createTemplateRecentEntry(template, now())
       if (isFavorite) {
         favoriteSpecs.add(template.spec)
       } else {
@@ -117,7 +118,10 @@ export function createTemplateGalleryService({
         updatedAt: now(),
         favoriteTemplateSpecs: [...favoriteSpecs].sort((left, right) =>
           left.localeCompare(right, 'en')
-        )
+        ),
+        favoriteTemplates: isFavorite
+          ? mergeTemplateRecents([favoriteEntry, ...state.favoriteTemplates], 24)
+          : state.favoriteTemplates.filter((entry) => entry.spec !== template.spec)
       })
     },
     async initializeAsDraft(template) {
@@ -340,6 +344,12 @@ function normalizeTemplateGalleryState(
     favoriteTemplateSpecs: asStringArray(parsed.favoriteTemplateSpecs).sort((left, right) =>
       left.localeCompare(right, 'en')
     ),
+    favoriteTemplates: mergeTemplateRecents(
+      asArray(parsed.favoriteTemplates)
+        .map(normalizeTemplateRecentEntry)
+        .filter((entry): entry is TemplateRecentEntry => Boolean(entry)),
+      24
+    ),
     recentTemplates: asArray(parsed.recentTemplates)
       .map(normalizeTemplateRecentEntry)
       .filter((entry): entry is TemplateRecentEntry => Boolean(entry))
@@ -356,6 +366,7 @@ function createDefaultTemplateGalleryState(updatedAt: number): TemplateGallerySt
     version: 1,
     updatedAt,
     favoriteTemplateSpecs: [],
+    favoriteTemplates: [],
     recentTemplates: []
   }
 }

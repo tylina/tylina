@@ -26,6 +26,7 @@ const defaultTemplateGalleryState: TemplateGalleryState = {
   version: 1,
   updatedAt: 0,
   favoriteTemplateSpecs: [],
+  favoriteTemplates: [],
   recentTemplates: []
 }
 

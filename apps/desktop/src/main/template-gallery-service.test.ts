@@ -162,6 +162,13 @@ describe('template gallery service', () => {
 
     await expect(service.loadState()).resolves.toMatchObject({
       favoriteTemplateSpecs: ['@preview/example-paper:1.2.0'],
+      favoriteTemplates: [
+        {
+          spec: '@preview/example-paper:1.2.0',
+          name: 'example-paper',
+          version: '1.2.0'
+        }
+      ],
       recentTemplates: [
         {
           spec: '@preview/example-paper:1.2.0',

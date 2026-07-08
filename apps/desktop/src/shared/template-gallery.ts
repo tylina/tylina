@@ -44,6 +44,7 @@ export interface TemplateGalleryState {
   version: 1
   updatedAt: number
   favoriteTemplateSpecs: string[]
+  favoriteTemplates: TemplateRecentEntry[]
   recentTemplates: TemplateRecentEntry[]
 }
 

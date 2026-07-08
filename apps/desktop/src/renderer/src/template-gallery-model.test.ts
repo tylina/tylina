@@ -113,6 +113,7 @@ function createState(favoriteTemplateSpecs: string[]): TemplateGalleryState {
     version: 1,
     updatedAt: 1,
     favoriteTemplateSpecs,
+    favoriteTemplates: [],
     recentTemplates: []
   }
 }
