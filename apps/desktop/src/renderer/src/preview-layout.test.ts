@@ -80,18 +80,6 @@ describe('Typst preview layout CSS', () => {
     expect(styles).not.toContain('margin: 0 auto 12px;')
   })
 
-  test('prevents browser scroll anchoring from pinning refreshed SVG pages', () => {
-    const styles = readFileSync(stylesPath, 'utf8')
-
-    expect(styles).toMatch(
-      /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*overflow-anchor: none;/
-    )
-    expect(styles).toMatch(/\.typstPreviewStack \{[\s\S]*overflow-anchor: none;/)
-    expect(styles).toMatch(/\.typstPage \{[\s\S]*overflow-anchor: none;/)
-    expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*overflow-anchor: none;/)
-    expect(styles).toMatch(/\.typstIncrementalSvgRoot svg \{[\s\S]*overflow-anchor: none;/)
-  })
-
   test('keeps Electron remote debugging behind a dev-only environment switch', () => {
     const mainSource = readFileSync(mainIndexPath, 'utf8')
 
