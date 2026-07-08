@@ -32,6 +32,7 @@ const monacoSourceEditorCompletionPath = join(
 )
 const monacoTypstConfigPath = join(rendererSrcPath, 'source-editor/monaco/typst-config.ts')
 const sourceLensUiPath = join(rendererSrcPath, 'source-lens/ui.tsx')
+const sourceLensAppBridgePath = join(rendererSrcPath, 'source-lens/app-bridge.ts')
 const sourceLensMonacoEditorUiPath = join(rendererSrcPath, 'source-lens/monaco/editor-ui.tsx')
 const sourceLensMonacoLanguageProvidersPath = join(
   rendererSrcPath,
@@ -985,12 +986,13 @@ describe('Typst preview layout CSS', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
     const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const sourceLensAppBridgeSource = readFileSync(sourceLensAppBridgePath, 'utf8')
     const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
     const sourceLensMonacoEditorUiSource = readFileSync(
       sourceLensMonacoEditorUiPath,
       'utf8'
     )
-    const lensSource = `${appSource}\n${previewPaneSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
+    const lensSource = `${appSource}\n${sourceLensAppBridgeSource}\n${previewPaneSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
 
     expect(appSource).toContain('sourceLensDraft')
     expect(appSource).toContain('handleOpenSourceLens')
@@ -1002,19 +1004,17 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('cancelSourceLensPreviewDraft')
     expect(appSource).toContain('applyDocumentInsertLineBelow')
     expect(appSource).toContain('isDocumentInsertLineBelowShortcut')
-    expect(appSource).toContain('createInlineMathTriggerSourceLensDraft')
-    expect(appSource).toContain('createCodeTriggerSourceLensDraft')
-    expect(appSource).toContain('createReferenceTriggerSourceLensDraft')
+    expect(appSource).toContain('createSourceLensTriggerDraftForKey')
+    expect(sourceLensAppBridgeSource).toContain('createInlineMathTriggerSourceLensDraft')
+    expect(sourceLensAppBridgeSource).toContain('createCodeTriggerSourceLensDraft')
+    expect(sourceLensAppBridgeSource).toContain('createReferenceTriggerSourceLensDraft')
     expect(appSource).toContain('createDocumentTargetSourceLensDraft')
     expect(appSource).toContain('createLabelTriggerSourceLensDraft')
     expect(previewPaneSource).toContain("from '../source-lens/ui'")
-    expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
-      appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
-    )
-    expect(appSource.indexOf("event.key === '#'")).toBeLessThan(
-      appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
-    )
-    expect(appSource.indexOf("event.key === '@'")).toBeLessThan(
+    expect(sourceLensAppBridgeSource).toContain("key === '$'")
+    expect(sourceLensAppBridgeSource).toContain("key === '#'")
+    expect(sourceLensAppBridgeSource).toContain("key === '@'")
+    expect(appSource.indexOf('isPendingAnchoredSourceLensTriggerKey(event.key)')).toBeLessThan(
       appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
     )
     expect(appSource.indexOf("event.key === '<'")).toBeLessThan(

@@ -96,12 +96,9 @@ import {
 import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
 import {
   createClosedSourceLensCommitTarget,
-  createCodeTriggerSourceLensDraft,
   createDocumentTargetSourceLensDraft,
-  createInlineMathTriggerSourceLensDraft,
   createLabelAttachTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
-  createReferenceTriggerSourceLensDraft,
   createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
   matchesClosedSourceLensCommitTarget,
@@ -128,11 +125,17 @@ import {
   type SourceEditorLanguageServiceSession
 } from './source-editor/language-service/session'
 import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
-import { createSourceEditorDocument } from './source-editor/model'
 import {
-  createSourceLensLanguageContext,
-  type SourceLensLanguageContext
-} from './source-lens/language-context'
+  createEmptyDocumentStartSourceRange,
+  createLanguageVersionedSourceLensDraft,
+  createSourceLensLanguageContextForDraft,
+  createSourceLensTriggerDraftForKey,
+  isPendingAnchoredSourceLensTriggerKey,
+  isSameSourceRange,
+  pickNextSelectionLadderRange,
+  type PendingAnchoredSourceLensTrigger,
+  type PendingAnchoredSourceLensTriggerKey
+} from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
@@ -226,72 +229,6 @@ function isPointerNearAppTitlebar(
   }
 
   return clientY <= 82 && clientX >= Math.max(0, viewportWidth - 168)
-}
-
-function createSourceLensLanguageContextForDraft({
-  state,
-  draft
-}: {
-  state: EditorState
-  draft: SourceLensDraft | null
-}): SourceLensLanguageContext | null {
-  if (!draft || !state.workspace.files[draft.range.filePath]) {
-    return null
-  }
-
-  const document = createSourceEditorDocument({
-    workspace: state.workspace,
-    filePath: draft.range.filePath
-  })
-
-  return createSourceLensLanguageContext({
-    document,
-    replaceRange: {
-      start: draft.range.start.offset,
-      end: draft.range.end.offset
-    },
-    value: draft.value,
-    replacementPrefix: draft.replacementPrefix,
-    replacementSuffix: draft.replacementSuffix,
-    selection: draft.initialSelection ?? { start: 0, end: 0 },
-    version: state.workspace.sourceRevision + 2 + (draft.languageVersion ?? 0)
-  })
-}
-
-function createLanguageVersionedSourceLensDraft(draft: SourceLensDraft): SourceLensDraft {
-  return {
-    ...draft,
-    languageVersion: 1
-  }
-}
-
-type PendingAnchoredSourceLensTriggerKey = '$' | '#' | '@'
-
-function isPendingAnchoredSourceLensTriggerKey(
-  key: string
-): key is PendingAnchoredSourceLensTriggerKey {
-  return key === '$' || key === '#' || key === '@'
-}
-
-function createSourceLensTriggerDraftForKey(
-  state: EditorState,
-  key: PendingAnchoredSourceLensTriggerKey,
-  options: { range?: SourceRange } = {}
-): SourceLensDraft | null {
-  switch (key) {
-    case '$':
-      return createInlineMathTriggerSourceLensDraft(state, options)
-    case '#':
-      return createCodeTriggerSourceLensDraft(state, options)
-    case '@':
-      return createReferenceTriggerSourceLensDraft(state, options)
-  }
-}
-
-interface PendingAnchoredSourceLensTrigger {
-  key: PendingAnchoredSourceLensTriggerKey
-  range: SourceRange
-  sourceRevision: number
 }
 
 export function App(): JSX.Element {
@@ -2495,52 +2432,4 @@ export function App(): JSX.Element {
       currentSourceRevision: sourceState.preview.snapshot.sourceRevision
     }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
   }
-}
-
-function isSameSourceRange(
-  left: EditorState['selectedSourceRange'],
-  right: NonNullable<EditorState['selectedSourceRange']>
-): boolean {
-  return (
-    left?.filePath === right.filePath &&
-    left.start.offset === right.start.offset &&
-    left.end.offset === right.end.offset
-  )
-}
-
-function createEmptyDocumentStartSourceRange(state: EditorState): SourceRange | null {
-  if (state.source.length > 0) {
-    return null
-  }
-
-  const path = state.workspace.mainFilePath
-  return {
-    filePath: path,
-    start: { path, offset: 0, line: 0, column: 0 },
-    end: { path, offset: 0, line: 0, column: 0 }
-  }
-}
-
-function pickNextSelectionLadderRange(
-  currentRange: SourceRange,
-  ranges: SourceRange[]
-): SourceRange | null {
-  return ranges.find((range) => isStrictlyLargerSourceRange(range, currentRange)) ?? null
-}
-
-function isStrictlyLargerSourceRange(candidate: SourceRange, current: SourceRange): boolean {
-  if (candidate.filePath !== current.filePath) {
-    return false
-  }
-
-  const candidateStart = Math.min(candidate.start.offset, candidate.end.offset)
-  const candidateEnd = Math.max(candidate.start.offset, candidate.end.offset)
-  const currentStart = Math.min(current.start.offset, current.end.offset)
-  const currentEnd = Math.max(current.start.offset, current.end.offset)
-
-  return (
-    candidateStart <= currentStart &&
-    currentEnd <= candidateEnd &&
-    (candidateStart < currentStart || currentEnd < candidateEnd)
-  )
 }
