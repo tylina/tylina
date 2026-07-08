@@ -1,0 +1,507 @@
+.workspaceSidebar {
+  position: relative;
+  z-index: 6;
+  display: flex;
+  width: 264px;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid #eeeeef;
+  color: #242424;
+  background: #fafafa;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.workspaceSidebar[data-collapsed='true'] {
+  display: none;
+}
+
+.workspaceSidebarBody {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 0;
+}
+
+.workspaceSidebarHeader {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 40px;
+  align-items: center;
+  height: 52px;
+  border-bottom: 1px solid #ededed;
+}
+
+.workspaceSidebarViewToggle {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-self: center;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: #777777;
+  background: transparent;
+  cursor: default;
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    color 120ms ease,
+    background 120ms ease;
+}
+
+.workspaceSidebar[data-chrome-revealed='true'] .workspaceSidebarViewToggle,
+.workspaceSidebar:focus-within .workspaceSidebarViewToggle {
+  opacity: 1;
+}
+
+.workspaceSidebarViewToggle:hover {
+  color: #333333;
+  background: transparent;
+}
+
+.workspaceSidebarTitle {
+  min-width: 0;
+  overflow: hidden;
+  color: #404040;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceSidebarChromeIcon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-self: center;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #666666;
+  background: transparent;
+  cursor: default;
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    background 120ms ease;
+}
+
+.workspaceSidebarChromeIcon:hover {
+  background: #eeeeef;
+}
+
+.workspaceSidebar[data-chrome-revealed='true'] .workspaceSidebarChromeIcon,
+.workspaceSidebar:focus-within .workspaceSidebarChromeIcon {
+  opacity: 1;
+}
+
+.workspaceSidebarRecent {
+  padding: 0;
+}
+
+.workspaceRecentList {
+  display: grid;
+  gap: 0;
+}
+
+.workspaceRecentItem {
+  position: relative;
+  min-height: 72px;
+  border-bottom: 1px solid #ededed;
+}
+
+.workspaceRecentButton {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  padding: 13px 42px 12px 20px;
+  border: 0;
+  border-radius: 0;
+  color: #333333;
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.workspaceRecentButton:hover {
+  background: #f2f2f2;
+}
+
+.workspaceRecentButton:disabled {
+  opacity: 1;
+}
+
+.workspaceRecentItem[data-active='true'] .workspaceRecentButton {
+  background: #e9e9e9;
+}
+
+.workspaceRecentDeleteButton {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: #9a9a9a;
+  background: transparent;
+  cursor: default;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition:
+    opacity 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.workspaceRecentItem:hover .workspaceRecentDeleteButton,
+.workspaceRecentItem:focus-within .workspaceRecentDeleteButton {
+  opacity: 1;
+}
+
+.workspaceRecentDeleteButton:hover {
+  color: #3f3f3f;
+  background: transparent;
+}
+
+.workspaceRecentDeleteConfirm {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px 12px 20px;
+  color: #333333;
+  background: rgba(250, 250, 250, 0.96);
+  backdrop-filter: blur(8px);
+}
+
+.workspaceRecentDeleteConfirmText {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.workspaceRecentDeleteConfirmText strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceRecentDeleteConfirmText span {
+  overflow: hidden;
+  color: #8e8e8e;
+  font-size: 10px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceRecentDeleteConfirmActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.workspaceRecentDeleteConfirmButton {
+  padding: 0;
+  border: 0;
+  color: #6f6f6f;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: default;
+}
+
+.workspaceRecentDeleteConfirmButton:hover {
+  color: #333333;
+}
+
+.workspaceRecentDeleteConfirmButton[data-destructive='true'] {
+  color: #d23f31;
+}
+
+.workspaceRecentDeleteConfirmButton[data-destructive='true']:hover {
+  color: #ad2f25;
+}
+
+.workspaceRecentCreateSlot {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  background: transparent;
+}
+
+.workspaceRecentCreateIconButton {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: #8a8a8a;
+  background: transparent;
+  cursor: default;
+  opacity: 0;
+  transition:
+    opacity 120ms ease,
+    background 120ms ease,
+    color 120ms ease;
+}
+
+.workspaceRecentCreateSlot:hover .workspaceRecentCreateIconButton,
+.workspaceRecentCreateSlot:focus-within .workspaceRecentCreateIconButton {
+  opacity: 1;
+}
+
+.workspaceRecentCreateIconButton:hover {
+  color: #3f3f3f;
+  background: transparent;
+}
+
+.workspaceRecentText {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.workspaceRecentHeading {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.workspaceRecentKind {
+  flex: 0 0 auto;
+  color: #bebebe;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.workspaceRecentTitle,
+.workspaceRecentPath,
+.workspaceRecentSummary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceRecentTitle {
+  color: #3b3b3b;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.workspaceRecentPath {
+  color: #a1a1a1;
+  font-size: 11px;
+}
+
+.workspaceRecentSummary {
+  color: #777777;
+  font-size: 12px;
+}
+
+.workspaceGroup {
+  padding: 12px 12px 12px;
+}
+
+.workspaceGroup + .workspaceGroup {
+  border-top: 1px solid #eeeeef;
+}
+
+.workspaceGroupHeader {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 5px;
+}
+
+.workspaceCurrentHeader {
+  min-height: 26px;
+}
+
+.workspaceGroupTitle {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+.workspaceCurrentTitle {
+  color: #252525;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.workspaceGroupLabel {
+  min-width: 0;
+  overflow: hidden;
+  color: #8a8a8a;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceGroupKind {
+  color: #9a9a9a;
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.workspaceUnsavedDot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: #4c82d8;
+}
+
+.workspaceGroupMeta {
+  display: flex;
+  gap: 8px;
+  padding: 0 4px 9px;
+  color: #949494;
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+.workspaceGroupMetaDivider {
+  color: #b8b8b8;
+}
+
+.workspaceFileTree,
+.workspaceResourceTree {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceFolderItem,
+.workspaceFileButton {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 6px 3px calc(7px + var(--workspace-file-indent, 0px));
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #333333;
+  background: transparent;
+  text-align: left;
+}
+
+.workspaceFolderItem {
+  grid-template-columns: 14px 18px minmax(0, 1fr);
+  color: #727272;
+  font-weight: 600;
+  cursor: default;
+}
+
+.workspaceTreeIcon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  color: #9a9a9a;
+}
+
+.workspaceTreeIconFolder {
+  color: #888888;
+}
+
+.workspaceTreeIconFile {
+  color: #8f8f8f;
+}
+
+.workspaceFileButton[data-main='true'] .workspaceTreeIconFile {
+  color: #5d6f9f;
+}
+
+.workspaceTreeIconResource {
+  color: #909090;
+}
+
+.workspaceFileButton[data-active='true'] {
+  background: #eeeeef;
+}
+
+.workspaceFileButton[data-main='true'] {
+  color: #222222;
+  font-weight: 600;
+}
+
+.workspaceFileButton[data-can-open-main='false'] {
+  color: #858585;
+}
+
+.workspaceFileButton:hover {
+  border-color: #e8e8e8;
+  background: #ffffff;
+}
+
+.workspaceFileName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceFileMain {
+  color: #777777;
+  font-size: 9px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.workspaceResourceTree {
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid #eeeeef;
+}
+
+.workspaceSubsectionLabel {
+  padding: 0 6px 5px;
+  color: #969696;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.workspaceResourceItem {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: center;
+  padding: 3px 7px;
+  color: #747474;
+  font-size: 11px;
+}

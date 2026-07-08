@@ -1,0 +1,235 @@
+.documentSurface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: #ffffff;
+}
+
+.documentSurface:focus {
+  outline: none;
+}
+
+.documentSurface[data-preview-kind='typst'] {
+  position: relative;
+  padding: 0;
+  background: #fafafa;
+}
+
+.documentInputBridge {
+  position: absolute;
+  z-index: 3;
+  width: min(18em, 45vw);
+  min-width: 1px;
+  min-height: 1em;
+  height: 1em;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+  background: transparent;
+  border: 0;
+  caret-color: transparent;
+  outline: none;
+  opacity: 0;
+  pointer-events: none;
+  resize: none;
+  font: inherit;
+  line-height: 1;
+  white-space: pre;
+  -webkit-text-fill-color: transparent;
+}
+
+.page {
+  width: min(760px, calc(100vw - 48px));
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 82px 0 96px;
+}
+
+.page h1 {
+  margin: 0 0 28px;
+  font-size: 34px;
+  line-height: 1.18;
+  font-weight: 600;
+}
+
+.page h2 {
+  margin: 32px 0 18px;
+  font-size: 25px;
+  line-height: 1.24;
+  font-weight: 600;
+}
+
+.page p {
+  margin: 0 0 14px;
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.previewLoading,
+.previewFirstRenderError {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  display: grid;
+  min-height: 100%;
+  place-content: center;
+  gap: 14px;
+  padding: 40px;
+  background: #ffffff;
+  color: #20242a;
+}
+
+.previewLoading strong,
+.previewFirstRenderError strong {
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.previewFirstRenderError span {
+  max-width: min(560px, calc(100vw - 80px));
+  overflow: hidden;
+  color: #7a2431;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  text-overflow: ellipsis;
+}
+
+.previewProgress {
+  position: relative;
+  width: min(320px, calc(100vw - 80px));
+  height: 3px;
+  overflow: hidden;
+  background: #e6e8eb;
+}
+
+.previewProgress span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -35%;
+  width: 35%;
+  background: #111111;
+  animation: previewProgress 1.1s ease-in-out infinite;
+}
+
+.workspaceEmptyDocument {
+  display: grid;
+  min-height: 100%;
+  place-items: center;
+  background: #ffffff;
+}
+
+.workspaceEmptyState {
+  display: grid;
+  gap: 7px;
+  max-width: min(420px, calc(100vw - 80px));
+  color: #8d929a;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.workspaceEmptyState strong {
+  color: #4f5359;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@keyframes previewProgress {
+  0% {
+    transform: translateX(0);
+  }
+
+  100% {
+    transform: translateX(390%);
+  }
+}
+
+.typstPreviewStack {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 100%;
+  line-height: 0;
+}
+
+.typstPage {
+  position: absolute;
+  margin: 0;
+  line-height: 0;
+  background: transparent;
+}
+
+.typstIncrementalSvgRoot {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.typstIncrementalSvgRoot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.typstIncrementalSvgRoot foreignObject {
+  visibility: hidden;
+  color: transparent;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.typstIncrementalSvgRoot foreignObject * {
+  visibility: hidden;
+  color: transparent;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.typstIncrementalSvgRoot .typst-html-semantics {
+  position: absolute;
+  z-index: 2;
+  color: transparent;
+  background: transparent;
+  font-family: monospace;
+  white-space: pre;
+  pointer-events: none;
+  user-select: none;
+  -webkit-text-fill-color: transparent;
+}
+
+.typstIncrementalSvgRoot .typst-html-semantics span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-block;
+  color: transparent;
+  background: transparent;
+  transform-origin: left top;
+  -webkit-text-fill-color: transparent;
+}
+
+.typstIncrementalSvgRoot .typst-content-hint {
+  position: absolute;
+  display: inline-block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.typstIncrementalSvgRoot .typst-content-fallback {
+  color: transparent;
+  background: transparent;
+  -webkit-text-fill-color: transparent;
+}
