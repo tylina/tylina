@@ -1,6 +1,5 @@
 import {
   applySourcePatchTransaction,
-  createRenderedHitForSnapshot,
   redoHistoryTransaction,
   recordSuccessfulRender,
   undoHistoryTransaction,
@@ -8,8 +7,6 @@ import {
   type HistoryTransaction,
   type DocumentTarget,
   type DocumentTargetContext,
-  type PagePoint,
-  type RenderedHit,
   type SourceRange,
   type WorkspaceState
 } from '@tylina/document-intelligence'
@@ -63,6 +60,13 @@ import {
   isDocumentCompositionPreviewPatch,
   isSourceLensPreviewPatch
 } from './pending-source-patch'
+import {
+  createCompileErrorSummary,
+  createEditorCompileDelayMs,
+  createEditorCompileRequestKey,
+  createEditorCompileWorkspace,
+  createRenderedHitForPagePoint
+} from './state/compile'
 import {
   cloneSourceRange,
   isCollapsedSourceRange,
@@ -161,8 +165,14 @@ export {
   emitRenderedEvent
 } from './rendered-event'
 export type { TestModeSnapshot } from './rendered-event'
-
-export const SOURCE_LENS_PREVIEW_DEBOUNCE_MS = 120
+export {
+  SOURCE_LENS_PREVIEW_DEBOUNCE_MS,
+  createCompileErrorSummary,
+  createEditorCompileDelayMs,
+  createEditorCompileRequestKey,
+  createEditorCompileWorkspace,
+  createRenderedHitForPagePoint
+} from './state/compile'
 
 const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
 const DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE =
@@ -1472,137 +1482,6 @@ export function applyIncrementalSvgRenderResult(
       svg: ''
     }))
   )
-}
-
-export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
-  if (!state.pendingSourcePatch) {
-    return state.workspace
-  }
-
-  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
-    return {
-      ...state.workspace,
-      files: {
-        ...state.workspace.files,
-        [state.pendingSourcePatch.filePath]: {
-          path: state.pendingSourcePatch.filePath,
-          contents: state.pendingSourcePatch.draftSource
-        }
-      },
-      sourceRevision: state.workspace.sourceRevision + 1
-    }
-  }
-
-  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
-    return {
-      ...state.workspace,
-      files: {
-        ...state.workspace.files,
-        [state.workspace.mainFilePath]: {
-          path: state.workspace.mainFilePath,
-          contents: state.pendingSourcePatch.draftSource
-        }
-      },
-      sourceRevision: state.workspace.sourceRevision + 1
-    }
-  }
-
-  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
-    return {
-      ...state.workspace,
-      files: {
-        ...state.workspace.files,
-        [state.workspace.mainFilePath]: {
-          path: state.workspace.mainFilePath,
-          contents: state.pendingSourcePatch.anchorSource
-        }
-      },
-      sourceRevision: state.workspace.sourceRevision + 1
-    }
-  }
-
-  return {
-    ...state.workspace,
-    files: {
-      ...state.workspace.files,
-      [state.workspace.mainFilePath]: {
-        path: state.workspace.mainFilePath,
-        contents: state.source
-      }
-    },
-    sourceRevision: state.workspace.sourceRevision + 1
-  }
-}
-
-export function createEditorCompileDelayMs(state: EditorState): number {
-  return isSourceLensPreviewPatch(state.pendingSourcePatch)
-    ? SOURCE_LENS_PREVIEW_DEBOUNCE_MS
-    : 0
-}
-
-export function createEditorCompileRequestKey(state: EditorState): string {
-  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
-    return JSON.stringify([
-      'source-lens-preview',
-      state.workspace.sourceRevision,
-      state.pendingSourcePatch.filePath,
-      state.pendingSourcePatch.draftSource
-    ])
-  }
-
-  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
-    return JSON.stringify([
-      'document-composition-preview',
-      state.workspace.sourceRevision,
-      state.workspace.mainFilePath,
-      state.pendingSourcePatch.draftSource
-    ])
-  }
-
-  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
-    return JSON.stringify([
-      'document-anchor-preview',
-      state.workspace.sourceRevision,
-      state.workspace.mainFilePath,
-      state.pendingSourcePatch.anchorSource
-    ])
-  }
-
-  return JSON.stringify([
-    state.pendingSourcePatch ? 'document-draft' : 'workspace',
-    state.workspace.sourceRevision,
-    state.workspace.mainFilePath,
-    state.source
-  ])
-}
-
-export function createRenderedHitForPagePoint(
-  state: EditorState,
-  hit: {
-    pageIndex: number
-    pagePoint: PagePoint
-  }
-): RenderedHit {
-  return createRenderedHitForSnapshot(state.preview.snapshot, hit)
-}
-
-export function createCompileErrorSummary(error: unknown): string {
-  const rawMessage =
-    error instanceof Error && error.message.trim() ? error.message : String(error).trim()
-  if (!rawMessage) {
-    return 'Typst compile failed'
-  }
-
-  const lines = rawMessage
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-  const typstLine = lines.find((line) => line.includes('failed to compile Typst source:'))
-  if (typstLine) {
-    return typstLine.slice(typstLine.indexOf('failed to compile Typst source:'))
-  }
-
-  return lines[0] ?? 'Typst compile failed'
 }
 
 export function applySelectedSourceRange(
