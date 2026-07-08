@@ -4,8 +4,11 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { WorkspaceSidebar } from './workspace-sidebar-ui'
-import type { WorkspaceSidebarModel, WorkspaceSidebarRecentEntry } from './workspace-ui-model'
+import { WorkspaceSidebar } from '../../src/renderer/src/workspace-sidebar-ui'
+import type {
+  WorkspaceSidebarModel,
+  WorkspaceSidebarRecentEntry
+} from '../../src/renderer/src/workspace-ui-model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
