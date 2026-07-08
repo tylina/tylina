@@ -12,7 +12,7 @@ import {
   createSourceEditorLanguageService,
   forwardSourceEditorLanguageServiceNotifications,
   registerSourceEditorLanguageServiceIpc
-} from './source-editor-language-service-ipc'
+} from './source-editor/language-service-ipc'
 import {
   createWorkspacePersistenceService,
   registerWorkspacePersistenceIpc

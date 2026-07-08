@@ -14,7 +14,7 @@ import {
   createTinymistLspTransport,
   type LspJsonRpcMessage,
   type TinymistLspTransport
-} from '../../src/main/source-editor-lsp-transport'
+} from '../../src/main/source-editor/lsp-transport'
 
 const shouldRunRealSmoke = process.env.TYLINA_REAL_TINYMIST_LSP_SMOKE === '1'
 const smoke = shouldRunRealSmoke ? describe : describe.skip

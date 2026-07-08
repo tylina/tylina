@@ -9,7 +9,7 @@ import {
   forwardSourceEditorLanguageServiceNotifications,
   registerSourceEditorLanguageServiceIpc,
   type SourceEditorLanguageService
-} from '../../src/main/source-editor-language-service-ipc'
+} from '../../src/main/source-editor/language-service-ipc'
 
 describe('source editor language service IPC', () => {
   test('starts the Tinymist transport lazily when renderer sends LSP traffic', async () => {

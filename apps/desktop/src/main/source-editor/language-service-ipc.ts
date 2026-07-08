@@ -3,15 +3,15 @@ import {
   type SourceEditorLanguageServiceNotification,
   type SourceEditorLanguageServiceRequest,
   type SourceEditorLanguageServiceServerNotification
-} from '../shared/source-editor-language-service'
-import { createTinymistWorkspaceConfigurationResponse } from '../shared/tinymist-client-config'
+} from '../../shared/source-editor-language-service'
+import { createTinymistWorkspaceConfigurationResponse } from '../../shared/tinymist-client-config'
 import {
   createDefaultTinymistLspProcessOptions,
   createTinymistLspTransport,
   type LspJsonRpcMessage,
   type LspProcessOptions,
   type TinymistLspTransport
-} from './source-editor-lsp-transport'
+} from './lsp-transport'
 
 export interface SourceEditorLanguageService {
   request(method: string, params: unknown): Promise<unknown>
