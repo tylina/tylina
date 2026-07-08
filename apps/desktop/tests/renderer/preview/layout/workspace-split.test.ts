@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
-import { createLayoutTestPaths } from './helpers'
+import { createLayoutTestPaths, readRendererStyles } from './helpers'
 
 const paths = createLayoutTestPaths()
 
@@ -30,7 +30,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const appChromeSource = readFileSync(paths.appChromePath, 'utf8')
     const appPreferencesSource = readFileSync(paths.appPreferencesPath, 'utf8')
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const workspaceSidebarUiSource = readFileSync(paths.workspaceSidebarUiPath, 'utf8')
     const titlebarButtonStyles =
       styles.match(/\.workspaceSidebarTopToggle,\n\.modeButton \{[\s\S]+?\n\}/)?.[0] ??
@@ -203,7 +203,7 @@ describe('Typst preview layout CSS: workspace split', () => {
 
   test('renders Split with a draggable separator backed by persisted split view state', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const splitLayoutSource = readFileSync(paths.splitLayoutPath, 'utf8')
     const splitSurfaceUiSource = readFileSync(paths.splitSurfaceUiPath, 'utf8')
 
@@ -239,7 +239,7 @@ describe('Typst preview layout CSS: workspace split', () => {
   })
 
   test('shows a no-main workspace surface instead of stale document content while browsing folders', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
 

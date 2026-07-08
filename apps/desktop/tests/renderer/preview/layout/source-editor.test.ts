@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
-import { createLayoutTestPaths } from './helpers'
+import { createLayoutTestPaths, readRendererStyles } from './helpers'
 
 const paths = createLayoutTestPaths()
 
@@ -111,7 +111,7 @@ describe('Typst preview layout CSS: source editor', () => {
   })
 
   test('keeps Monaco source scrollbars thin and low-distraction', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
 
     expect(monacoSourceEditorUiSource).toContain('scrollbar: {')

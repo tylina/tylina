@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
-import { createLayoutTestPaths } from './helpers'
+import { createLayoutTestPaths, readRendererStyles } from './helpers'
 
 const paths = createLayoutTestPaths()
 
@@ -165,7 +165,7 @@ describe('Typst preview layout CSS: source lens', () => {
   })
 
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const sourceLensAppBridgeSource = readFileSync(paths.sourceLensAppBridgePath, 'utf8')
@@ -249,7 +249,7 @@ describe('Typst preview layout CSS: source lens', () => {
   })
 
   test('keeps source lens UI compact with adjacent circular icon actions', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const sourceLensUiSource = readFileSync(paths.sourceLensUiPath, 'utf8')
 
     expect(sourceLensUiSource).toContain('data-source-lens-size={sourceLensSizing.size}')

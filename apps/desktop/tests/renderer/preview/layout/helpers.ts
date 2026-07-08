@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -36,4 +37,18 @@ export function createLayoutTestPaths() {
     rendererIndexPath: join(desktopRootPath, 'src/renderer/index.html'),
     sharedDocumentIntelligencePath: join(sharedSrcPath, 'document-intelligence.ts')
   }
+}
+
+export function readRendererStyles(paths: ReturnType<typeof createLayoutTestPaths>): string {
+  return readCssWithLocalImports(paths.stylesPath)
+}
+
+function readCssWithLocalImports(cssPath: string): string {
+  const css = readFileSync(cssPath, 'utf8')
+  return css.replace(/^@import ['"](.+)['"];$/gm, (_match, importPath: string) => {
+    if (!importPath.startsWith('./')) {
+      return ''
+    }
+    return readCssWithLocalImports(join(cssPath, '..', importPath))
+  })
 }

@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
-import { createLayoutTestPaths } from './helpers'
+import { createLayoutTestPaths, readRendererStyles } from './helpers'
 
 const paths = createLayoutTestPaths()
 
 describe('Typst preview layout CSS: surface layout', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const previewGeometrySource = readFileSync(paths.previewGeometryPath, 'utf8')
 
@@ -49,7 +49,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   })
 
   test('keeps typst.ts semantic HTML layer out of the visible document rendering path', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
 
     expect(styles).toMatch(
       /\.typstIncrementalSvgRoot foreignObject \{[\s\S]*visibility: hidden;[\s\S]*pointer-events: none;[\s\S]*user-select: none;/
@@ -69,7 +69,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   })
 
   test('renders inactive Source/Split active ranges as Monaco decorations, not active editor focus', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
 
     expect(monacoSourceEditorUiSource).toContain('activeRangeDecorationsRef')

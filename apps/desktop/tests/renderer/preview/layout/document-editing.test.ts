@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, test } from 'vitest'
 
-import { createLayoutTestPaths } from './helpers'
+import { createLayoutTestPaths, readRendererStyles } from './helpers'
 
 const paths = createLayoutTestPaths()
 
 describe('Typst preview layout CSS: document editing', () => {
   test('makes the provider-backed caret blink without a hard-coded height', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const sourceCaretRule = styles.match(/\.sourceCaret \{[^}]+\}/)?.[0] ?? ''
 
     expect(styles).toContain('animation: sourceCaretBlink 1.05s ease-in-out infinite;')
@@ -17,7 +17,7 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('centers the provider-backed caret on the mapped insertion x coordinate', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const sourceCaretRule = styles.match(/\.sourceCaret \{[^}]+\}/)?.[0] ?? ''
 
     expect(sourceCaretRule).toContain('position: absolute;')
@@ -32,7 +32,7 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('renders provider-backed coarse source ranges as selection boxes, not fake carets', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const sourcePaneUiSource = readFileSync(paths.sourcePaneUiPath, 'utf8')
@@ -157,7 +157,7 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('anchors the native document input bridge to the provider-backed caret', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const documentInputBridgeSource = readFileSync(paths.documentInputBridgePath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const inputBridgeRule = styles.match(/\.documentInputBridge \{[^}]+\}/)?.[0] ?? ''
@@ -198,7 +198,7 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const documentInputSource = `${appSource}\n${previewPaneSource}`
@@ -392,7 +392,7 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('surfaces provider unavailable without enabling fake document intelligence', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
 
     expect(appSource).toContain('data-provider-status')
@@ -414,7 +414,7 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('uses a real first-render loading surface instead of source-derived scaffold text', () => {
-    const styles = readFileSync(paths.stylesPath, 'utf8')
+    const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
 
