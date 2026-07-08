@@ -151,9 +151,9 @@ import {
 import { SourcePane } from './source-editor/pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens/ui'
 import { TemplateGalleryModal } from './template-gallery-ui'
-import { WorkspaceSidebar } from './workspace-sidebar-ui'
-import { createWorkspaceSidebarModel } from './workspace-ui-model'
-import type { WorkspaceSidebarRecentEntry } from './workspace-ui-model'
+import { WorkspaceSidebar } from './workspace/sidebar-ui'
+import { createWorkspaceSidebarModel } from './workspace/ui-model'
+import type { WorkspaceSidebarRecentEntry } from './workspace/ui-model'
 import {
   applyPersistedWorkspaceOpenResultToState,
   createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
@@ -165,7 +165,7 @@ import {
   mergePersistedRecentEntries,
   removePersistedRecentEntry,
   selectNextPersistedRecentEntryAfterRemoval
-} from './workspace-persistence-model'
+} from './workspace/persistence-model'
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
@@ -214,7 +214,7 @@ import {
   createPathBasename,
   createWorkspaceMainFileOpenResult,
   isBrowsingWorkspaceOpenResult
-} from './workspace-open-result'
+} from './workspace/open-result'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',

@@ -7,7 +7,7 @@ import {
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorStateFromWorkspace,
   switchEditorWorkspaceMainFile
-} from '../../src/renderer/src/editor-state'
+} from '../../../src/renderer/src/editor-state'
 import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,
@@ -18,7 +18,7 @@ import {
   filterPersistedRecentEntriesByRemovedIds,
   removePersistedRecentEntry,
   selectNextPersistedRecentEntryAfterRemoval
-} from '../../src/renderer/src/workspace-persistence-model'
+} from '../../../src/renderer/src/workspace/persistence-model'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`

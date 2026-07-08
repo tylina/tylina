@@ -2,7 +2,7 @@ import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelli
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord
-} from '../../shared/workspace-persistence'
+} from '../../../shared/workspace-persistence'
 
 export type WorkspaceSidebarKind = 'untitled' | 'project'
 

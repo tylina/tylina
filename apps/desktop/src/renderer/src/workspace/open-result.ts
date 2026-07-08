@@ -1,7 +1,7 @@
 import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
-} from '../../shared/workspace-persistence'
+} from '../../../shared/workspace-persistence'
 
 export function createDraftWorkspaceOpenResult({
   source,

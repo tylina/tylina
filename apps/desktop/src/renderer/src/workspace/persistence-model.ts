@@ -6,14 +6,14 @@ import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
   PersistedWorkspaceSession
-} from '../../shared/workspace-persistence'
+} from '../../../shared/workspace-persistence'
 import {
   createInitialEditorState,
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorState,
   createInitialLoadingEditorStateFromWorkspace,
   type EditorState
-} from './editor-state'
+} from '../editor-state'
 
 export function createPersistedWorkspaceSessionFromEditorState({
   state,

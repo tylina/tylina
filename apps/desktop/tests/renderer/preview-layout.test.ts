@@ -35,7 +35,7 @@ const sourceLensMonacoLanguageProvidersPath = join(
   rendererSrcPath,
   'source-lens/monaco/language-providers.ts'
 )
-const workspaceSidebarUiPath = join(rendererSrcPath, 'workspace-sidebar-ui.tsx')
+const workspaceSidebarUiPath = join(rendererSrcPath, 'workspace/sidebar-ui.tsx')
 const splitLayoutPath = join(rendererSrcPath, 'split-layout.ts')
 const splitSurfaceUiPath = join(rendererSrcPath, 'split-surface-ui.tsx')
 const desktopPackagePath = join(desktopRootPath, 'package.json')
@@ -241,8 +241,8 @@ describe('Typst preview layout CSS', () => {
       styles.match(/\.workspaceSidebarTopToggle,\n\.modeButton \{[\s\S]+?\n\}/)?.[0] ??
       ''
 
-    expect(appSource).toContain("from './workspace-sidebar-ui'")
-    expect(appSource).toContain("from './workspace-ui-model'")
+    expect(appSource).toContain("from './workspace/sidebar-ui'")
+    expect(appSource).toContain("from './workspace/ui-model'")
     expect(appSource).toContain('createWorkspaceSidebarModel')
     expect(appSource).toContain('switchEditorWorkspaceMainFile')
     expect(appSource).toContain('workspaceSidebarModel')

@@ -20,7 +20,7 @@ import type { Icon } from '@tabler/icons-react'
 import type {
   WorkspaceSidebarModel,
   WorkspaceSidebarRecentEntry
-} from './workspace-ui-model'
+} from './ui-model'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 

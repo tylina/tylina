@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
-import { createWorkspaceSidebarModel, setWorkspaceMainFile } from '../../src/renderer/src/workspace-ui-model'
+import { createWorkspaceSidebarModel, setWorkspaceMainFile } from '../../../src/renderer/src/workspace/ui-model'
 
 describe('workspace UI model', () => {
   test('creates a Typora-like workspace list model for untitled and project workspaces', () => {
