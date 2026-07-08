@@ -74,13 +74,13 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets,
   createSourceRangeForFileOffsets,
   withWorkspaceFile
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor workspace source state', () => {
   test('records the provider source range as the selected range', () => {

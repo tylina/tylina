@@ -74,11 +74,11 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor document access state', () => {
   test('passes structure origin to provider so repeated movement can enter the next text leaf', () => {

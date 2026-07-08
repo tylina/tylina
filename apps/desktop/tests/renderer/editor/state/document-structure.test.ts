@@ -74,12 +74,12 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets,
   commitRenderedDraft
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor document structure state', () => {
   test('turns line-start heading, list, and enum markers into editable structures with a text-slot caret', () => {

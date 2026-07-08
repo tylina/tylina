@@ -74,11 +74,11 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor anchor rendering state', () => {
   test('keeps bilingual source lens anchors inside the page near right and lower edges', () => {

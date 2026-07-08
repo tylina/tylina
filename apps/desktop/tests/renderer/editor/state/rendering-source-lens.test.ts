@@ -74,13 +74,13 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets,
   createSourceRangeForFileOffsets,
   withWorkspaceFile
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor source lens rendering state', () => {
   test('source lens preview draft replaces mixed Chinese and English source without committing history', () => {

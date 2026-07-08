@@ -74,11 +74,11 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor document navigation state', () => {
   test('moves the document caret left and right through English and Chinese source offsets', () => {

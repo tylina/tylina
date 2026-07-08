@@ -74,8 +74,8 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 
 describe('desktop editor preview rendering state', () => {
   test('starts as an explicit scaffold preview rather than a real Typst preview', () => {

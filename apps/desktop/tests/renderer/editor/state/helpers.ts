@@ -1,7 +1,7 @@
 import {
   applyRenderedSvgPages,
   type EditorState
-} from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
 
 export function createSourceRangeForOffsets(
   state: EditorState,

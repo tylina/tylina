@@ -74,12 +74,12 @@ import {
   switchEditorWorkspaceMainFile,
   updateEditorSource,
   updateEditorSourceFile
-} from '../../../src/renderer/src/editor/state'
-import type { EditorState } from '../../../src/renderer/src/editor/state'
+} from '../../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets,
   commitRenderedDraft
-} from './state-helpers'
+} from './helpers'
 
 describe('desktop editor history state', () => {
   test('records document text input as a shared source patch history transaction', () => {
