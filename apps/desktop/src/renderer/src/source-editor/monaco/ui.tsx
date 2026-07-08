@@ -3,7 +3,7 @@ import type { JSX } from 'react'
 
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
-import type { SourceSelection } from '../../editor-state'
+import type { SourceSelection } from '../../editor/state'
 import {
   createMonacoDiagnosticMarkerData,
   type MonacoDiagnosticMarkerData

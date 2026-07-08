@@ -4,7 +4,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   type EditorState
-} from '../editor-state'
+} from '../editor/state'
 
 export interface EditorCompileQueueRequest {
   requestKey: string

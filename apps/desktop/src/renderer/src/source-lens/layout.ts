@@ -1,4 +1,4 @@
-import type { EditorState } from '../editor-state'
+import type { EditorState } from '../editor/state'
 
 export const SOURCE_LENS_DOCUMENT_MARGIN_PX = 8
 export const SOURCE_LENS_DOCUMENT_GAP_PX = 8

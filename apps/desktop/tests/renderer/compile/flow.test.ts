@@ -7,7 +7,7 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../../src/renderer/src/editor-state'
+} from '../../../src/renderer/src/editor/state'
 import {
   canApplyEditorCompileResult,
   createEditorCompileQueueRequest

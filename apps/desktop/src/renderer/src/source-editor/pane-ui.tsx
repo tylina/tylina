@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 
-import type { SourceSelection } from '../editor-state'
+import type { SourceSelection } from '../editor/state'
 import { MonacoSourceEditor } from './monaco/ui'
 import type { SourceEditorDiagnosticMarker } from './language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from './language-service/session'

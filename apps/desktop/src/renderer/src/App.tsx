@@ -99,7 +99,7 @@ import {
   type IncrementalSvgRenderStateResult,
   type Mode,
   type SourceSelection
-} from './editor-state'
+} from './editor/state'
 import {
   createIncrementalSvgDomRenderer,
   type IncrementalSvgDomRenderResult,

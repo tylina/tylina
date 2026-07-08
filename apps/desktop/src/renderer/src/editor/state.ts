@@ -21,16 +21,16 @@ import {
 import type {
   RenderedPosition,
   RenderedSvgPage
-} from '../../shared/document-intelligence'
+} from '../../../shared/document-intelligence'
 import {
   createSourceEditorDocument,
   type SourceEditorDocument
-} from './source-editor/model'
-import { typstSvgPageGapPt } from './preview/geometry'
+} from '../source-editor/model'
+import { typstSvgPageGapPt } from '../preview/geometry'
 export {
   createDocumentWhitespaceHint,
   type DocumentWhitespaceHint
-} from './document/whitespace-hint'
+} from '../document/whitespace-hint'
 
 export type Mode = 'document' | 'source' | 'split'
 export type EditingSurface = 'document' | 'source'

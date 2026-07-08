@@ -1,4 +1,4 @@
-import { createPageOverlayCaretBox } from '../editor-state'
+import { createPageOverlayCaretBox } from '../editor/state'
 import type { RenderedPosition } from '../../../shared/document-intelligence'
 
 export interface DocumentInputBridgeTextEvent {

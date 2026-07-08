@@ -5,7 +5,7 @@ import {
   createSourceLensOverlayAnchor,
   type DocumentArrowDirection,
   type EditorState
-} from '../editor-state'
+} from '../editor/state'
 import {
   shouldAutoTriggerSourceLensSuggest,
   type SourceLensDraft,

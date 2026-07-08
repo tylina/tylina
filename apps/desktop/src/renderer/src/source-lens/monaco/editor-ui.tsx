@@ -9,7 +9,7 @@ import {
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_MONACO_THEME
 } from '../../source-editor/monaco/typst-config'
-import type { DocumentArrowDirection } from '../../editor-state'
+import type { DocumentArrowDirection } from '../../editor/state'
 import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../../source-editor/language-service/session'
 import {

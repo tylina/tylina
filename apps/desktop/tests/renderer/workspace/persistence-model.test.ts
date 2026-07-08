@@ -7,7 +7,7 @@ import {
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorStateFromWorkspace,
   switchEditorWorkspaceMainFile
-} from '../../../src/renderer/src/editor-state'
+} from '../../../src/renderer/src/editor/state'
 import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,

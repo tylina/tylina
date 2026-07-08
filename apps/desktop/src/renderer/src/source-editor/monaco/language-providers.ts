@@ -50,7 +50,7 @@ import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES
 } from '../semantic-tokens'
-import type { SourceSelection } from '../../editor-state'
+import type { SourceSelection } from '../../editor/state'
 
 export function registerMonacoSourceEditorLanguageProviders({
   languageId,

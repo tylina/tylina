@@ -13,7 +13,7 @@ import {
   createInitialLoadingEditorState,
   createInitialLoadingEditorStateFromWorkspace,
   type EditorState
-} from '../editor-state'
+} from '../editor/state'
 
 export function createPersistedWorkspaceSessionFromEditorState({
   state,

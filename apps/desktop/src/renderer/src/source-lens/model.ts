@@ -1,7 +1,7 @@
 import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
-import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor-state'
-import type { EditorState, RenderedSelectionBox } from '../editor-state'
+import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
+import type { EditorState, RenderedSelectionBox } from '../editor/state'
 
 export interface SourceLensDraft {
   range: SourceRange

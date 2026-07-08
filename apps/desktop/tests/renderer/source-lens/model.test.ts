@@ -13,8 +13,8 @@ import {
   createInitialEditorState,
   setEditorMode,
   activateDocumentEditingSurface
-} from '../../../src/renderer/src/editor-state'
-import type { EditorState } from '../../../src/renderer/src/editor-state'
+} from '../../../src/renderer/src/editor/state'
+import type { EditorState } from '../../../src/renderer/src/editor/state'
 import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
