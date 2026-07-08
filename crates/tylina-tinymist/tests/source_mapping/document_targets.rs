@@ -1,0 +1,458 @@
+use super::*;
+
+#[test]
+fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
+    let source = "Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n";
+    let alpha_offset = source.find("Alpha").expect("fixture has text") + "Al".len();
+    let rect_offset = source.find("#rect").expect("fixture has rect");
+    let rect_interior_offset = rect_offset + "#".len();
+    let pagebreak_offset = source.find("#pagebreak").expect("fixture has pagebreak");
+    let pagebreak_interior_offset = pagebreak_offset + "#".len();
+    let rect_end = source
+        .find("\n#pagebreak")
+        .expect("fixture has pagebreak after rect");
+    let pagebreak_end = source
+        .find("\nBeta")
+        .expect("fixture has text after pagebreak");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let text_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, alpha_offset)
+        .expect("document target query should run")
+        .expect("text target should resolve");
+    let rect_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_interior_offset)
+        .expect("document target query should run")
+        .expect("rect target should resolve");
+    let pagebreak_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, pagebreak_interior_offset)
+        .expect("document target query should run")
+        .expect("pagebreak target should resolve");
+
+    assert_eq!(text_target.kind.as_str(), "text");
+    assert_eq!(text_target.range.start.offset, alpha_offset);
+    assert_eq!(text_target.range.end.offset, alpha_offset);
+    assert_eq!(rect_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[rect_target.range.start.offset..rect_target.range.end.offset],
+        &source[rect_offset..rect_end]
+    );
+    assert_eq!(pagebreak_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[pagebreak_target.range.start.offset..pagebreak_target.range.end.offset],
+        &source[pagebreak_offset..pagebreak_end]
+    );
+}
+
+#[test]
+fn groups_adjacent_invisible_document_targets_until_a_blank_line() {
+    let source = "#set text(red)\n#set heading(numbering: \"1.1\")\nVisible text.\n";
+    let first_set_offset = source.find("#set text").expect("fixture has first set");
+    let second_set_offset = source.find("#set heading").expect("fixture has second set");
+    let invisible_end = source
+        .find("\nVisible")
+        .expect("fixture has visible text after invisible block");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for offset in [first_set_offset + "#".len(), second_set_offset + "#".len()] {
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, offset)
+            .expect("document target query should run")
+            .expect("invisible block target should resolve");
+
+        assert_eq!(target.kind.as_str(), "invisibleSource");
+        assert_eq!(
+            &source[target.range.start.offset..target.range.end.offset],
+            &source[first_set_offset..invisible_end]
+        );
+    }
+}
+
+#[test]
+fn keeps_blank_line_separated_invisible_document_targets_apart() {
+    let source = "#set text(red)\n\n#set heading(numbering: \"1.1\")\nVisible text.\n";
+    let first_set_offset = source.find("#set text").expect("fixture has first set");
+    let second_set_offset = source.find("#set heading").expect("fixture has second set");
+    let first_set_end = source
+        .find("\n\n#set heading")
+        .expect("fixture has blank line between invisible parts");
+    let second_set_end = source
+        .find("\nVisible")
+        .expect("fixture has visible text after second set");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let first_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, first_set_offset + "#".len())
+        .expect("document target query should run")
+        .expect("first invisible target should resolve");
+    let second_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, second_set_offset + "#".len())
+        .expect("document target query should run")
+        .expect("second invisible target should resolve");
+
+    assert_eq!(first_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[first_target.range.start.offset..first_target.range.end.offset],
+        &source[first_set_offset..first_set_end]
+    );
+    assert_eq!(second_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[second_target.range.start.offset..second_target.range.end.offset],
+        &source[second_set_offset..second_set_end]
+    );
+}
+
+#[test]
+fn resolves_document_deletion_probe_offsets_to_semantic_targets() {
+    let source = "Alpha #rect()[Box]Beta\n#set text(red)\nGamma\n";
+    let rect_start = source.find("#rect").expect("fixture has rect");
+    let rect_end = source.find("Beta").expect("fixture has text after rect");
+    let backspace_caret_offset = rect_end;
+    let set_start = source.find("#set").expect("fixture has set rule");
+    let set_end = source.find("\nGamma").expect("fixture has text after set");
+    let delete_caret_offset = set_start;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let backspace_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            backspace_caret_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: backspace_caret_offset,
+                selected_end_offset: backspace_caret_offset,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace structure probe should resolve");
+    let delete_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            delete_caret_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: delete_caret_offset,
+                selected_end_offset: delete_caret_offset,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("delete invisible probe should resolve");
+
+    assert_eq!(backspace_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[backspace_target.range.start.offset..backspace_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+    assert_eq!(delete_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[delete_target.range.start.offset..delete_target.range.end.offset],
+        &source[set_start..set_end]
+    );
+}
+
+#[test]
+fn resolves_document_deletion_at_content_block_structure_boundary() {
+    let source = r##"= Tylina
+
+English Typst preview sample.
+
+中文预览样例，用来验证中英文混排。
+
+== 列表
+
+- 无序列表项
+- Nested marker target
+  - 子列表项
+
++ 有序列表项
++ Numbered target
+
+== 结构对象
+
+#rect(fill: blue)[test]
+
+== 数学
+
+Inline math $x + y$ continues with 中文 text.
+
+$ x^2 + y^2 = z^2 $
+
+== Figure and table
+
+#figure(
+  rect(width: 80pt, height: 28pt, fill: rgb("#dbeafe"))[Figure text],
+  caption: [中英文 figure caption],
+) <fig:rect>
+"##;
+    let rect_start = source.find("#rect").expect("fixture has rect expression");
+    let rect_end = source
+        .find("\n\n== 数学")
+        .expect("fixture has heading after rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            rect_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: rect_end,
+                selected_end_offset: rect_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace at a code expression content-block boundary should select it first");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[target.range.start.offset..target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+}
+
+#[test]
+fn resolves_backspace_at_attached_content_text_start_to_outer_structure() {
+    let source = "#box[Text]\nAfter.\n";
+    let structure_start = source.find("#box").expect("fixture has box call");
+    let structure_end = source.find("\nAfter.").expect("fixture has text after box");
+    let text_start = source.find("Text").expect("fixture has box text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            text_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: text_start,
+                selected_end_offset: text_start,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("document target query should run")
+        .expect("backspace at attached content text start should select the outer structure");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, structure_start);
+    assert_eq!(target.range.end.offset, structure_end);
+}
+
+#[test]
+fn resolves_labeled_visible_structures_as_one_document_target() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n";
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\n\n$ x + y $")
+        .expect("fixture has math after figure");
+    let figure_body_offset = source.find("rect(width").expect("fixture has figure body");
+    let figure_label_offset = source.find("<fig:rect>").expect("fixture has figure label");
+    let math_start = source.find("$ x + y $").expect("fixture has block math");
+    let math_end = source
+        .find("\nAfter structures")
+        .expect("fixture has text after math");
+    let math_label_offset = source.find("<math>").expect("fixture has math label");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let figure_body_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, figure_body_offset)
+        .expect("document target query should run")
+        .expect("figure body target should resolve");
+    let figure_label_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, figure_label_offset)
+        .expect("document target query should run")
+        .expect("figure label target should resolve");
+    let math_label_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, math_label_offset)
+        .expect("document target query should run")
+        .expect("math label target should resolve");
+
+    assert_eq!(figure_body_target.kind.as_str(), "visibleStructure");
+    assert_eq!(figure_label_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[figure_body_target.range.start.offset..figure_body_target.range.end.offset],
+        &source[figure_start..figure_end]
+    );
+    assert_eq!(
+        &source[figure_label_target.range.start.offset..figure_label_target.range.end.offset],
+        &source[figure_start..figure_end]
+    );
+    assert_eq!(math_label_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[math_label_target.range.start.offset..math_label_target.range.end.offset],
+        &source[math_start..math_end]
+    );
+}
+
+#[test]
+fn resolves_heading_label_as_one_visible_structure_target() {
+    let source = "= Heading label target <sec:intro>\nAfter.\n";
+    let heading_start = source.find("= Heading").expect("fixture has heading");
+    let heading_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after heading");
+    let label_offset = source.find("sec:intro").expect("fixture has heading label");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, label_offset)
+        .expect("document target query should run")
+        .expect("heading label should resolve to its attached heading");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, heading_start);
+    assert_eq!(target.range.end.offset, heading_end);
+}
+
+#[test]
+fn resolves_heading_tail_as_label_attach_target() {
+    let source = "= Heading label target\nAfter.\n";
+    let heading_start = source.find("= Heading").expect("fixture has heading");
+    let heading_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after heading");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, heading_end)
+        .expect("label attach target query should run")
+        .expect("heading tail should accept an attached label");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, heading_start);
+    assert_eq!(target.range.end.offset, heading_end);
+}
+
+#[test]
+fn resolves_visible_structure_tails_as_label_attach_targets() {
+    let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n)\n\n$ x + y $\nAfter structures.\n";
+    let figure_start = source.find("#figure(").expect("fixture has figure call");
+    let figure_end = source
+        .find("\n\n$ x + y $")
+        .expect("fixture has math after figure");
+    let math_start = source.find("$ x + y $").expect("fixture has block math");
+    let math_end = source
+        .find("\nAfter structures")
+        .expect("fixture has text after math");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let figure_target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, figure_end)
+        .expect("label attach target query should run")
+        .expect("figure tail should accept an attached label");
+    let math_target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, math_end)
+        .expect("label attach target query should run")
+        .expect("display math tail should accept an attached label");
+
+    assert_eq!(figure_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[figure_target.range.start.offset..figure_target.range.end.offset],
+        &source[figure_start..figure_end]
+    );
+    assert_eq!(math_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[math_target.range.start.offset..math_target.range.end.offset],
+        &source[math_start..math_end]
+    );
+}
+
+#[test]
+fn does_not_resolve_plain_paragraph_tail_as_label_attach_target() {
+    let source = "Plain paragraph text\nAfter.\n";
+    let paragraph_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after paragraph");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .label_attach_target_for_source_offset(MAIN_FILE, paragraph_end)
+        .expect("label attach target query should run");
+
+    assert!(
+        target.is_none(),
+        "plain paragraph text should not trigger the attached label lens"
+    );
+}
+
+#[test]
+fn resolves_math_offsets_as_structure_targets_not_text_carets() {
+    let source = "$ x + y $\nAfter.\n";
+    let math_start = source.find("$ x + y $").expect("fixture has math");
+    let math_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after math");
+    let offsets = [
+        math_start + "$".len(),
+        source.find("x").expect("fixture has math text"),
+        source.find("y").expect("fixture has math text"),
+    ];
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for offset in offsets {
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, offset)
+            .expect("document target query should run")
+            .expect("math target should resolve");
+
+        assert_eq!(target.kind.as_str(), "visibleStructure");
+        assert_eq!(target.range.start.offset, math_start);
+        assert_eq!(target.range.end.offset, math_end);
+    }
+}
+
+#[test]
+fn resolves_text_leaf_without_exact_rendered_caret_as_provider_coarse_target() {
+    let source = "#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb(\"#ddeeff\"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n";
+    let raw_start = source.find("```mermaid").expect("fixture has raw block");
+    let raw_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after raw block");
+    let raw_text_offset = source.find("graph TD").expect("fixture has raw text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, raw_text_offset)
+        .expect("document target query should run")
+        .expect("raw block target should resolve");
+
+    assert_eq!(target.kind.as_str(), "providerCoarse");
+    assert_eq!(target.range.start.offset, raw_start);
+    assert_eq!(target.range.end.offset, raw_end);
+}

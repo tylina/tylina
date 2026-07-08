@@ -1,0 +1,628 @@
+use super::*;
+
+#[test]
+fn does_not_enter_math_text_from_selected_structure_context() {
+    let source = "$ x + y $\nAfter.\n";
+    let math_start = source.find("$ x + y $").expect("fixture has math");
+    let math_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after math");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            math_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: math_start,
+                selected_end_offset: math_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Right,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "math selection should leave to its boundary instead of entering MathText: {target:?}"
+    );
+}
+
+#[test]
+fn resolves_attached_content_blocks_as_part_of_the_outer_structure_target() {
+    let cases = [
+        ("#box[Text]\nAfter.\n", "#box", "#box[Text]", "Text"),
+        (
+            "#import \"@preview/theorion:0.6.0\": *\n#import cosmos.fancy: *\n#show: show-theorion\n#theorem[Euclid's Theorem][\n  There are infinitely many prime numbers.\n] <thm:euclid>\nAfter.\n",
+            "#theorem",
+            "#theorem[Euclid's Theorem][\n  There are infinitely many prime numbers.\n] <thm:euclid>",
+            "There are infinitely many prime numbers.",
+        ),
+    ];
+
+    for (source, structure_probe, expected_structure, editable_text) in cases {
+        let structure_probe_offset = source
+            .find(structure_probe)
+            .map(|offset| offset + "#".len())
+            .expect("fixture has structure probe");
+        let expected_start = source
+            .find(expected_structure)
+            .expect("fixture has expected structure");
+        let expected_end = expected_start + expected_structure.len();
+        let text_offset = source
+            .find(editable_text)
+            .expect("fixture has editable text");
+
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let structure_target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, structure_probe_offset)
+            .expect("document target query should run")
+            .expect("structure target should resolve");
+        let text_target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, text_offset)
+            .expect("document target query should run")
+            .expect("text target should resolve");
+
+        assert_eq!(structure_target.kind.as_str(), "visibleStructure");
+        assert_eq!(structure_target.range.start.offset, expected_start);
+        assert_eq!(structure_target.range.end.offset, expected_end);
+        assert_eq!(text_target.kind.as_str(), "text");
+        assert_eq!(text_target.range.start.offset, text_offset);
+        assert_eq!(text_target.range.end.offset, text_offset);
+    }
+}
+
+#[test]
+fn resolves_nested_attached_content_to_the_inner_structure_target() {
+    let source = "#rect(width: 140pt, height: auto, fill: rgb(\"#eeeeee\"))[Text with #rect(width: 50pt, height: auto, fill: rgb(\"#dddddd\"))[rect text] function]\nAfter.\n";
+    let outer_start = source
+        .find("#rect(width: 140pt")
+        .expect("fixture has outer rect");
+    let outer_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after outer rect");
+    let inner_start = source
+        .find("#rect(width: 50pt")
+        .expect("fixture has inner rect");
+    let inner_end = source
+        .find("] function")
+        .map(|offset| offset + "]".len())
+        .expect("fixture has text after inner rect");
+    let outer_text_start = source.find("Text with").expect("fixture has outer text");
+    let inner_text_start = source.find("rect text").expect("fixture has inner text");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let outer_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, outer_start + "#".len())
+        .expect("document target query should run")
+        .expect("outer structure target should resolve");
+    let inner_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, inner_start + "#".len())
+        .expect("document target query should run")
+        .expect("inner structure target should resolve");
+    let outer_text_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, outer_text_start)
+        .expect("document target query should run")
+        .expect("outer text target should resolve");
+    let inner_text_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, inner_text_start)
+        .expect("document target query should run")
+        .expect("inner text target should resolve");
+
+    assert_eq!(outer_target.kind.as_str(), "visibleStructure");
+    assert_eq!(outer_target.range.start.offset, outer_start);
+    assert_eq!(outer_target.range.end.offset, outer_end);
+    assert_eq!(inner_target.kind.as_str(), "visibleStructure");
+    assert_eq!(inner_target.range.start.offset, inner_start);
+    assert_eq!(inner_target.range.end.offset, inner_end);
+    assert_eq!(outer_text_target.kind.as_str(), "text");
+    assert_eq!(outer_text_target.range.start.offset, outer_text_start);
+    assert_eq!(inner_text_target.kind.as_str(), "text");
+    assert_eq!(inner_text_target.range.start.offset, inner_text_start);
+}
+
+#[test]
+fn resolves_selected_structure_text_entry_from_typst_semantics() {
+    let cases = [
+        (
+            "#figure(rect(), caption: [Caption]) <label>\nAfter.\n",
+            "#figure(",
+            "\nAfter.",
+            "Caption",
+            "Caption",
+        ),
+        ("#box[Text]\nAfter.\n", "#box", "\nAfter.", "Text", "Text"),
+        (
+            "#import \"@preview/theorion:0.6.0\": *\n#import cosmos.fancy: *\n#show: show-theorion\n#theorem[Euclid's Theorem][\n  There are infinitely many prime numbers.\n] <thm:euclid>\nAfter.\n",
+            "#theorem",
+            "\nAfter.",
+            "Euclid's Theorem",
+            "There are infinitely many prime numbers.",
+        ),
+    ];
+
+    for (
+        source,
+        structure_start_pattern,
+        structure_end_pattern,
+        first_text_pattern,
+        last_text_pattern,
+    ) in cases
+    {
+        let structure_start = source
+            .find(structure_start_pattern)
+            .expect("fixture has structure call");
+        let structure_end = source
+            .find(structure_end_pattern)
+            .expect("fixture has text after structure");
+        let first_text_start = source
+            .find(first_text_pattern)
+            .expect("fixture has first editable text");
+        let last_text_end = source
+            .find(last_text_pattern)
+            .map(|offset| offset + last_text_pattern.len())
+            .expect("fixture has last editable text");
+
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        for direction in [
+            DocumentTargetDirection::Right,
+            DocumentTargetDirection::Down,
+        ] {
+            let forward_entry = snapshot
+                .document_target_for_source_offset_with_context(
+                    MAIN_FILE,
+                    structure_end,
+                    Some(DocumentTargetContext {
+                        selected_start_offset: structure_start,
+                        selected_end_offset: structure_end,
+                        origin_start_offset: None,
+                        origin_end_offset: None,
+                        direction,
+                        intent: None,
+                    }),
+                )
+                .expect("document target query should run")
+                .expect("structure forward text entry should resolve");
+
+            assert_eq!(forward_entry.kind.as_str(), "text");
+            assert_eq!(forward_entry.range.start.offset, first_text_start);
+            assert_eq!(forward_entry.range.end.offset, first_text_start);
+        }
+
+        for direction in [DocumentTargetDirection::Left, DocumentTargetDirection::Up] {
+            let backward_entry = snapshot
+                .document_target_for_source_offset_with_context(
+                    MAIN_FILE,
+                    structure_start,
+                    Some(DocumentTargetContext {
+                        selected_start_offset: structure_start,
+                        selected_end_offset: structure_end,
+                        origin_start_offset: None,
+                        origin_end_offset: None,
+                        direction,
+                        intent: None,
+                    }),
+                )
+                .expect("document target query should run")
+                .expect("structure reverse text entry should resolve");
+
+            assert_eq!(backward_entry.kind.as_str(), "text");
+            assert_eq!(backward_entry.range.start.offset, last_text_end);
+            assert_eq!(backward_entry.range.end.offset, last_text_end);
+        }
+    }
+}
+
+#[test]
+fn resolves_selected_structure_next_text_entry_from_origin() {
+    let source = "#figure(
+  table(
+    columns: 3,
+    [项目], [English], [数值],
+    [A], [sample], [1],
+    [B], [中文], [2],
+  ),
+  caption: [中英文 table caption],
+) <tbl:demo>
+After.
+";
+    let structure_start = source.find("#figure(").expect("fixture has figure call");
+    let structure_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after structure");
+    let first_text_start = source.find("项目").expect("fixture has first table cell");
+    let first_text_end = first_text_start + "项目".len();
+    let second_text_start = source
+        .find("English")
+        .expect("fixture has second table cell");
+    let caption_start = source
+        .find("中英文 table caption")
+        .expect("fixture has caption");
+    let caption_end = caption_start + "中英文 table caption".len();
+    let final_cell_end = source.find("[2]").expect("fixture has final table cell") + "[2".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let right_entry = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(first_text_end),
+                origin_end_offset: Some(first_text_end),
+                direction: DocumentTargetDirection::Right,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("next text entry should resolve");
+    let down_entry = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(first_text_end),
+                origin_end_offset: Some(first_text_end),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("next downward text entry should resolve");
+    let left_entry = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(second_text_start),
+                origin_end_offset: Some(second_text_start),
+                direction: DocumentTargetDirection::Left,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("previous text entry should resolve");
+    let right_after_caption = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(caption_end),
+                origin_end_offset: Some(caption_end),
+                direction: DocumentTargetDirection::Right,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run");
+    let down_from_caption_start = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(caption_start),
+                origin_end_offset: Some(caption_start),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run");
+    let left_from_caption_end = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_start,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(caption_end),
+                origin_end_offset: Some(caption_end),
+                direction: DocumentTargetDirection::Left,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run")
+        .expect("previous text entry should resolve");
+
+    assert_eq!(right_entry.kind.as_str(), "text");
+    assert_eq!(right_entry.range.start.offset, second_text_start);
+    assert_eq!(right_entry.range.end.offset, second_text_start);
+    assert_eq!(down_entry.range.start.offset, second_text_start);
+    assert_eq!(left_entry.kind.as_str(), "text");
+    assert_eq!(left_entry.range.start.offset, first_text_end);
+    assert_eq!(left_entry.range.end.offset, first_text_end);
+    assert!(
+        right_after_caption.is_none(),
+        "moving right from the final editable leaf should leave the structure"
+    );
+    assert!(
+        down_from_caption_start.is_none(),
+        "moving down from the final editable leaf start should leave the structure"
+    );
+    assert_eq!(left_from_caption_end.kind.as_str(), "text");
+    assert_eq!(left_from_caption_end.range.start.offset, final_cell_end);
+    assert_eq!(left_from_caption_end.range.end.offset, final_cell_end);
+}
+
+#[test]
+fn resolves_theorion_attached_title_body_entry_from_origin() {
+    let source = "#import \"@preview/theorion:0.6.0\": *\n#import cosmos.fancy: *\n#show: show-theorion\n#theorem[Euclid's Theorem][\n  There are infinitely many prime numbers.\n] <thm:euclid>\nAfter.\n";
+    let structure_start = source.find("#theorem").expect("fixture has theorem call");
+    let structure_end = source
+        .find("\nAfter.")
+        .expect("fixture has text after theorem");
+    let title_start = source
+        .find("Euclid's Theorem")
+        .expect("fixture has theorem title");
+    let title_end = title_start + "Euclid's Theorem".len();
+    let body_start = source
+        .find("There are infinitely many prime numbers.")
+        .expect("fixture has theorem body");
+    let body_end = body_start + "There are infinitely many prime numbers.".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for direction in [
+        DocumentTargetDirection::Right,
+        DocumentTargetDirection::Down,
+    ] {
+        let entry = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_end,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start,
+                    selected_end_offset: structure_end,
+                    origin_start_offset: Some(title_end),
+                    origin_end_offset: Some(title_end),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("document target query should run")
+            .expect("theorem body entry should resolve from title origin");
+
+        assert_eq!(entry.kind.as_str(), "text");
+        assert_eq!(entry.range.start.offset, body_start);
+        assert_eq!(entry.range.end.offset, body_start);
+    }
+
+    for direction in [DocumentTargetDirection::Left, DocumentTargetDirection::Up] {
+        let entry = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start,
+                    selected_end_offset: structure_end,
+                    origin_start_offset: Some(body_start),
+                    origin_end_offset: Some(body_start),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("document target query should run")
+            .expect("theorem title entry should resolve from body origin");
+
+        assert_eq!(entry.kind.as_str(), "text");
+        assert_eq!(entry.range.start.offset, title_end);
+        assert_eq!(entry.range.end.offset, title_end);
+    }
+
+    let right_after_body = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            structure_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: structure_start,
+                selected_end_offset: structure_end,
+                origin_start_offset: Some(body_end),
+                origin_end_offset: Some(body_end),
+                direction: DocumentTargetDirection::Right,
+                intent: None,
+            }),
+        )
+        .expect("document target query should run");
+
+    assert!(
+        right_after_body.is_none(),
+        "moving right from the final theorem body leaf should leave the structure"
+    );
+}
+
+#[test]
+fn resolves_line_start_document_structure_boundary_and_interior_as_structure() {
+    let source = "Alpha\n#rect(width: 40pt, height: 20pt)\nBeta\n";
+    let rect_start = source.find("#rect").expect("fixture has rect");
+    let rect_interior = rect_start + "#".len();
+    let rect_end = source.find("\nBeta").expect("fixture has text after rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let start_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_start)
+        .expect("document target query should run")
+        .expect("rect line-start boundary target should resolve");
+    let interior_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_interior)
+        .expect("document target query should run")
+        .expect("rect interior target should resolve");
+    let end_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, rect_end)
+        .expect("document target query should run");
+
+    assert!(end_target.is_none());
+    assert_eq!(start_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[start_target.range.start.offset..start_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+    assert_eq!(interior_target.kind.as_str(), "visibleStructure");
+    assert_eq!(
+        &source[interior_target.range.start.offset..interior_target.range.end.offset],
+        &source[rect_start..rect_end]
+    );
+}
+
+#[test]
+fn resolves_line_start_spacing_call_boundary_as_document_target() {
+    let source = "Alpha\n#v(.6em)\nBeta\n";
+    let spacing_start = source.find("#v").expect("fixture has spacing call");
+    let spacing_end = source
+        .find("\nBeta")
+        .expect("fixture has text after spacing");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, spacing_start)
+        .expect("document target query should run")
+        .expect("line-start spacing call should resolve as a document target");
+
+    assert_ne!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, spacing_start);
+    assert_eq!(target.range.end.offset, spacing_end);
+}
+
+#[test]
+fn resolves_text_adjacent_structure_boundary_as_text_caret() {
+    let source = "ABC#rect(width: 40pt, height: 20pt)\n";
+    let text_boundary = source.find("#rect").expect("fixture has rect");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, text_boundary)
+        .expect("document target query should run")
+        .expect("text-adjacent boundary should resolve as text");
+
+    assert_eq!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, text_boundary);
+    assert_eq!(target.range.end.offset, text_boundary);
+}
+
+#[test]
+fn does_not_upgrade_visible_text_slot_trailing_space_to_structure_selection() {
+    let source = "#rect(fill: blue)[test ]\nAfter.\n";
+    let text_slot_boundary = source.find("]\nAfter.").expect("fixture has rect body end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, text_slot_boundary)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "trailing whitespace in a visible text slot should fall through to placeholder anchor, not structure selection: {target:?}"
+    );
+}
+
+#[test]
+fn does_not_upgrade_visible_text_slot_inner_space_to_structure_selection() {
+    let source = "#rect[test  test]\nAfter.\n";
+    let text_slot_space = source.find("  test").expect("fixture has inner text-space") + 1;
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, text_slot_space)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "inner whitespace in a visible text slot should fall through to placeholder anchor, not structure selection: {target:?}"
+    );
+}
+
+#[test]
+fn does_not_upgrade_figure_caption_trailing_space_to_structure_selection() {
+    let source = "#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption ],\n) <fig:rect>\nAfter.\n";
+    let caption_boundary = source
+        .find("],\n) <fig:rect>")
+        .expect("fixture has caption body end");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, caption_boundary)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "caption trailing whitespace should stay a text-slot placeholder anchor, not select the whole figure: {target:?}"
+    );
+}
+
+#[test]
+fn resolves_invisible_source_boundaries_as_invisible_targets() {
+    let source = "#set text(red)\nAlpha\n";
+    let set_start = source.find("#set").expect("fixture has set rule");
+    let set_end = source.find("\nAlpha").expect("fixture has text after set");
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let start_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, set_start)
+        .expect("document target query should run")
+        .expect("set start target should resolve");
+    let end_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, set_end)
+        .expect("document target query should run")
+        .expect("set end target should resolve");
+
+    assert_eq!(start_target.kind.as_str(), "invisibleSource");
+    assert_eq!(end_target.kind.as_str(), "invisibleSource");
+    assert_eq!(
+        &source[start_target.range.start.offset..start_target.range.end.offset],
+        &source[set_start..set_end]
+    );
+    assert_eq!(
+        &source[end_target.range.start.offset..end_target.range.end.offset],
+        &source[set_start..set_end]
+    );
+}
+
+#[test]
+fn returns_no_document_target_for_empty_line_gap() {
+    let source = "Alpha\n\nBeta\n";
+    let empty_line_offset = source.find("\n\n").expect("fixture has empty line") + 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, empty_line_offset)
+        .expect("document target query should run");
+
+    assert!(
+        target.is_none(),
+        "empty line gaps should not be misclassified as text or structure targets: {target:?}"
+    );
+}
