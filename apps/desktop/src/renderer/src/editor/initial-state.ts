@@ -1,0 +1,199 @@
+import {
+  createHistoryState,
+  createWorkspaceState,
+  type WorkspaceState
+} from '@tylina/document-intelligence'
+import type { EditorState } from './state'
+import { createLoadingPreview, createScaffoldPreview } from './preview-state'
+
+export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
+
+export const initialSource = `= Tylina
+
+English Typst preview sample.
+
+中文预览样例，用来验证中英文混排。
+
+== 列表
+
+- 无序列表项
+- Nested marker target
+  - 子列表项
+
++ 有序列表项
++ Numbered target
+
+== 结构对象
+
+#rect(fill: blue)[test]
+
+== 数学
+
+Inline math $x + y$ continues with 中文 text.
+
+$ x^2 + y^2 = z^2 $
+
+== Figure and table
+
+#figure(
+  rect(width: 80pt, height: 28pt, fill: rgb("#dbeafe"))[Figure text],
+  caption: [中英文 figure caption],
+) <fig:rect>
+
+#figure(
+  table(
+    columns: 3,
+    [项目], [English], [数值],
+    [A], [sample], [1],
+    [B], [中文], [2],
+  ),
+  caption: [中英文 table caption],
+) <tbl:demo>
+`
+
+export function createInitialEditorState(source = initialSource): EditorState {
+  const workspace = createWorkspaceState({
+    rootPath: '/untitled',
+    mainFilePath: DEFAULT_MAIN_FILE_PATH,
+    files: {
+      [DEFAULT_MAIN_FILE_PATH]: source
+    }
+  })
+
+  const rendered = createScaffoldPreview(workspace, source)
+
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    activeSourceFilePath: workspace.mainFilePath,
+    workspace: rendered.workspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'scaffold',
+    compileError: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: rendered.preview
+  }
+}
+
+export function createInitialEditorStateFromWorkspace(
+  workspace: WorkspaceState
+): EditorState {
+  const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
+  const source =
+    runtimeWorkspace.files[runtimeWorkspace.mainFilePath]?.contents ?? initialSource
+  const rendered = createScaffoldPreview(runtimeWorkspace, source)
+
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    activeSourceFilePath: runtimeWorkspace.mainFilePath,
+    workspace: rendered.workspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'scaffold',
+    compileError: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: rendered.preview
+  }
+}
+
+export function createInitialLoadingEditorState(source = initialSource): EditorState {
+  const workspace = createWorkspaceState({
+    rootPath: '/untitled',
+    mainFilePath: DEFAULT_MAIN_FILE_PATH,
+    files: {
+      [DEFAULT_MAIN_FILE_PATH]: source
+    }
+  })
+
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    activeSourceFilePath: workspace.mainFilePath,
+    workspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'first-render-pending',
+    compileError: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: createLoadingPreview(workspace)
+  }
+}
+
+export function createInitialLoadingEditorStateFromWorkspace(
+  workspace: WorkspaceState
+): EditorState {
+  const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
+  const source =
+    runtimeWorkspace.files[runtimeWorkspace.mainFilePath]?.contents ?? initialSource
+
+  return {
+    mode: 'document',
+    activeEditingSurface: 'document',
+    source,
+    activeSourceFilePath: runtimeWorkspace.mainFilePath,
+    workspace: runtimeWorkspace,
+    history: createHistoryState(),
+    pendingSourcePatch: null,
+    compileStatus: 'first-render-pending',
+    compileError: null,
+    selectedSourceRange: null,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset: null,
+    documentSelectionFocusOffset: null,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: [],
+    preview: createLoadingPreview(runtimeWorkspace)
+  }
+}
+
+function createRuntimeInitialWorkspace(workspace: WorkspaceState): WorkspaceState {
+  return {
+    ...workspace,
+    files: Object.fromEntries(
+      Object.entries(workspace.files).map(([path, file]) => [
+        path,
+        { path: file.path, contents: file.contents }
+      ])
+    ),
+    resources: Object.fromEntries(
+      Object.entries(workspace.resources).map(([path, resource]) => [
+        path,
+        { ...resource }
+      ])
+    ),
+    sourceRevision: 0,
+    renderGeneration: 0
+  }
+}
