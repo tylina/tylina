@@ -11,6 +11,7 @@ const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
 const appPreferencesPath = join(rendererSrcPath, 'app-preferences.ts')
 const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document-keyboard-shortcuts.ts')
+const previewGeometryPath = join(rendererSrcPath, 'preview-geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
 const sourcePaneUiPath = join(rendererSrcPath, 'source-pane-ui.tsx')
@@ -51,6 +52,7 @@ describe('Typst preview layout CSS', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const previewGeometrySource = readFileSync(previewGeometryPath, 'utf8')
 
     expect(styles).toMatch(
       /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*padding: 0;/
@@ -61,8 +63,10 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
     expect(appSource).toContain('createTypstPreviewDocumentSize(svgPages)')
     expect(appSource).toContain('createTypstPageOverlayStyle({')
-    expect(appSource).toContain('pageOffset.y + page.pageSize.height')
-    expect(appSource).toContain('top: `${(pageOffset.y / documentSize.height) * 100}%`')
+    expect(previewGeometrySource).toContain('pageOffset.y + page.pageSize.height')
+    expect(previewGeometrySource).toContain(
+      'top: `${(pageOffset.y / documentSize.height) * 100}%`'
+    )
     expect(styles).not.toContain('.typstPage:not(:last-child)')
     expect(styles).not.toContain('margin-bottom: calc(100% * var(--typst-page-gap-width-ratio, 0));')
     expect(styles).not.toContain(".typstPage:not(:last-child)::after")

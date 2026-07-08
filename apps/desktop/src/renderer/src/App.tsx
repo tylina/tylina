@@ -197,6 +197,12 @@ import {
   persistWorkspaceSidebarCollapsedState
 } from './app-preferences'
 import {
+  createTypstPageOverlayStyle,
+  createTypstPreviewDocumentSize,
+  createTypstPreviewStackStyle,
+  getRenderedSvgPageOffset
+} from './preview-geometry'
+import {
   createDraftWorkspaceOpenResult,
   createPathBasename,
   createWorkspaceMainFileOpenResult,
@@ -2645,56 +2651,6 @@ function createDocumentInputBridgePlacement({
   return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
 }
 
-interface TypstPreviewDocumentSize {
-  width: number
-  height: number
-}
-
-function createTypstPreviewDocumentSize(
-  svgPages: EditorState['preview']['svgPages']
-): TypstPreviewDocumentSize | null {
-  if (svgPages.length === 0) {
-    return null
-  }
-
-  return svgPages.reduce(
-    (documentSize, page) => {
-      const pageOffset = getRenderedSvgPageOffset(page)
-
-      return {
-        width: Math.max(documentSize.width, pageOffset.x + page.pageSize.width, 1),
-        height: Math.max(documentSize.height, pageOffset.y + page.pageSize.height, 1)
-      }
-    },
-    { width: 1, height: 1 }
-  )
-}
-
-function createTypstPreviewStackStyle(
-  documentSize: TypstPreviewDocumentSize | null
-): ReactCSSProperties | undefined {
-  return documentSize
-    ? { aspectRatio: `${documentSize.width} / ${documentSize.height}` }
-    : undefined
-}
-
-function createTypstPageOverlayStyle({
-  page,
-  documentSize
-}: {
-  page: EditorState['preview']['svgPages'][number]
-  documentSize: TypstPreviewDocumentSize
-}): ReactCSSProperties {
-  const pageOffset = getRenderedSvgPageOffset(page)
-
-  return {
-    height: `${(page.pageSize.height / documentSize.height) * 100}%`,
-    left: `${(pageOffset.x / documentSize.width) * 100}%`,
-    top: `${(pageOffset.y / documentSize.height) * 100}%`,
-    width: `${(page.pageSize.width / documentSize.width) * 100}%`
-  }
-}
-
 function createSourceLensAvoidanceBoxes({
   anchorPage,
   boxes,
@@ -2722,12 +2678,6 @@ function createSourceLensAvoidanceBoxes({
       }
     ]
   })
-}
-
-function getRenderedSvgPageOffset(
-  page: Pick<EditorState['preview']['svgPages'][number], 'pageOffset'>
-): { x: number; y: number } {
-  return page.pageOffset ? { ...page.pageOffset } : { x: 0, y: 0 }
 }
 
 function createIncrementalSvgRenderStateResult(
