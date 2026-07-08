@@ -8,8 +8,8 @@ import type {
   TemplateCatalogPackage,
   TemplateGalleryApi,
   TemplateGalleryState
-} from '../../src/shared/template-gallery'
-import { TemplateGalleryModal } from '../../src/renderer/src/template-gallery-ui'
+} from '../../../../src/shared/template-gallery'
+import { TemplateGalleryModal } from '../../../../src/renderer/src/templates/gallery/ui'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true

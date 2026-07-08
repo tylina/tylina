@@ -1,4 +1,4 @@
-import type { TemplateCatalogPackage, TemplateGalleryState } from '../../shared/template-gallery'
+import type { TemplateCatalogPackage, TemplateGalleryState } from '../../../../shared/template-gallery'
 
 export interface TemplateCatalogFilterInput {
   catalog: TemplateCatalogPackage[]

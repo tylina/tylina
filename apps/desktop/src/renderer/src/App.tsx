@@ -150,7 +150,7 @@ import {
 } from './source-lens/language-context'
 import { SourcePane } from './source-editor/pane-ui'
 import { SourceLensButton, SourceLensEditor } from './source-lens/ui'
-import { TemplateGalleryModal } from './template-gallery-ui'
+import { TemplateGalleryModal } from './templates/gallery/ui'
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import type { WorkspaceSidebarRecentEntry } from './workspace/ui-model'

@@ -14,13 +14,13 @@ import type {
   TemplateCatalogPackage,
   TemplateGalleryApi,
   TemplateGalleryState
-} from '../../shared/template-gallery'
-import type { PersistedWorkspaceOpenResult } from '../../shared/workspace-persistence'
+} from '../../../../shared/template-gallery'
+import type { PersistedWorkspaceOpenResult } from '../../../../shared/workspace-persistence'
 import {
   createTemplateFilterOptions,
   filterTemplateCatalog,
   selectTemplateForGallery
-} from './template-gallery-model'
+} from './model'
 
 const defaultTemplateGalleryState: TemplateGalleryState = {
   version: 1,
