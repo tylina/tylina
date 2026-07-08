@@ -4,8 +4,7 @@ import type {
   CompositionEvent as ReactCompositionEvent,
   FormEvent as ReactFormEvent,
   JSX,
-  KeyboardEvent,
-  PointerEvent as ReactPointerEvent
+  KeyboardEvent
 } from 'react'
 
 import {
@@ -185,7 +184,7 @@ import {
 import {
   AppTitlebar,
   createWindowDocumentTitle,
-  isPointerNearAppTitlebar
+  useAppTitlebarChrome
 } from './app/chrome'
 import {
   createInitialWhitespaceHintDisplayState,
@@ -238,8 +237,11 @@ export function App(): JSX.Element {
   const [whitespaceHintDisplay, setWhitespaceHintDisplay] = useState(
     createInitialWhitespaceHintDisplayState
   )
-  const [isTitlebarChromeRevealed, setIsTitlebarChromeRevealed] = useState(false)
-  const titlebarRevealTimeoutRef = useRef<number | null>(null)
+  const {
+    isTitlebarChromeRevealed,
+    handleAppPointerMove,
+    handleAppPointerLeave
+  } = useAppTitlebarChrome()
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
@@ -333,30 +335,6 @@ export function App(): JSX.Element {
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   const activeWorkspaceTitle =
     workspaceSidebarModel.recentEntries.find((entry) => entry.isActive)?.title ?? 'Untitled'
-  const scheduleTitlebarHide = (delayMs: number): void => {
-    if (titlebarRevealTimeoutRef.current !== null) {
-      window.clearTimeout(titlebarRevealTimeoutRef.current)
-    }
-
-    titlebarRevealTimeoutRef.current = window.setTimeout(() => {
-      setIsTitlebarChromeRevealed(false)
-      titlebarRevealTimeoutRef.current = null
-    }, delayMs)
-  }
-  const revealTitlebarChrome = (delayMs = 1200): void => {
-    setIsTitlebarChromeRevealed(true)
-    scheduleTitlebarHide(delayMs)
-  }
-  const handleAppPointerMove = (event: ReactPointerEvent<HTMLElement>): void => {
-    if (isPointerNearAppTitlebar(event.clientX, event.clientY, window.innerWidth)) {
-      revealTitlebarChrome()
-      return
-    }
-
-    if (isTitlebarChromeRevealed) {
-      scheduleTitlebarHide(280)
-    }
-  }
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
@@ -387,14 +365,6 @@ export function App(): JSX.Element {
     !isBrowsingWorkspaceWithoutMain &&
     editorState.compileStatus === 'failed' &&
     editorState.compileError
-
-  useEffect(() => {
-    return () => {
-      if (titlebarRevealTimeoutRef.current !== null) {
-        window.clearTimeout(titlebarRevealTimeoutRef.current)
-      }
-    }
-  }, [])
 
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
@@ -1052,7 +1022,7 @@ export function App(): JSX.Element {
       data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}
       data-titlebar-revealed={isTitlebarChromeRevealed ? 'true' : 'false'}
       onPointerMove={handleAppPointerMove}
-      onPointerLeave={() => scheduleTitlebarHide(200)}
+      onPointerLeave={handleAppPointerLeave}
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}

@@ -1,4 +1,5 @@
-import type { JSX } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
 import {
   IconColumns2,
   IconLayoutSidebarLeftCollapse,
@@ -32,6 +33,58 @@ export function isPointerNearAppTitlebar(
   }
 
   return clientY <= 82 && clientX >= Math.max(0, viewportWidth - 168)
+}
+
+export interface AppTitlebarChromeState {
+  isTitlebarChromeRevealed: boolean
+  handleAppPointerMove: (event: ReactPointerEvent<HTMLElement>) => void
+  handleAppPointerLeave: () => void
+}
+
+export function useAppTitlebarChrome(): AppTitlebarChromeState {
+  const [isTitlebarChromeRevealed, setIsTitlebarChromeRevealed] = useState(false)
+  const titlebarRevealTimeoutRef = useRef<number | null>(null)
+
+  const scheduleTitlebarHide = (delayMs: number): void => {
+    if (titlebarRevealTimeoutRef.current !== null) {
+      window.clearTimeout(titlebarRevealTimeoutRef.current)
+    }
+
+    titlebarRevealTimeoutRef.current = window.setTimeout(() => {
+      setIsTitlebarChromeRevealed(false)
+      titlebarRevealTimeoutRef.current = null
+    }, delayMs)
+  }
+
+  const revealTitlebarChrome = (delayMs = 1200): void => {
+    setIsTitlebarChromeRevealed(true)
+    scheduleTitlebarHide(delayMs)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (titlebarRevealTimeoutRef.current !== null) {
+        window.clearTimeout(titlebarRevealTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  return {
+    isTitlebarChromeRevealed,
+    handleAppPointerMove(event) {
+      if (isPointerNearAppTitlebar(event.clientX, event.clientY, window.innerWidth)) {
+        revealTitlebarChrome()
+        return
+      }
+
+      if (isTitlebarChromeRevealed) {
+        scheduleTitlebarHide(280)
+      }
+    },
+    handleAppPointerLeave() {
+      scheduleTitlebarHide(200)
+    }
+  }
 }
 
 export interface AppTitlebarProps {

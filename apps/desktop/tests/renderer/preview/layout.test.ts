@@ -274,9 +274,10 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createWindowDocumentTitle')
     expect(appSource).toContain('document.title = createWindowDocumentTitle(activeWorkspaceTitle)')
     expect(appSource).toContain('data-titlebar-revealed')
+    expect(appSource).toContain('useAppTitlebarChrome')
     expect(appSource).toContain('handleAppPointerMove')
-    expect(appSource).toContain('isPointerNearAppTitlebar')
-    expect(appSource).toContain('titlebarRevealTimeoutRef')
+    expect(appChromeSource).toContain('isPointerNearAppTitlebar')
+    expect(appChromeSource).toContain('titlebarRevealTimeoutRef')
     expect(appSource.indexOf('<AppTitlebar')).toBeLessThan(
       appSource.indexOf('{shouldShowCompileNotice')
     )
