@@ -204,7 +204,7 @@ async function ensureTemplateLanguageServiceInitialized(): Promise<void> {
 }
 
 async function refreshApplicationMenu(): Promise<void> {
-  const state = await templateGalleryService.loadState().catch(() => null)
+  const state = await templateGalleryService.loadMenuState().catch(() => null)
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(createApplicationMenuTemplate(state ?? null))
   )

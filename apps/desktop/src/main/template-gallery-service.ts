@@ -62,6 +62,7 @@ export function createTemplateGalleryService({
   selectTemplateProjectFolder = async () => null
 }: TemplateGalleryServiceOptions = {}): TemplateGalleryApi & {
   recordTemplateRecent(template: TemplateCatalogPackage): Promise<TemplateGalleryState>
+  loadMenuState(): Promise<TemplateGalleryState>
 } {
   async function loadState(): Promise<TemplateGalleryState> {
     if (!templateStateFilePath) {
@@ -97,12 +98,49 @@ export function createTemplateGalleryService({
     })
   }
 
+  async function loadMenuState(): Promise<TemplateGalleryState> {
+    const state = await loadState()
+    const knownFavoriteSpecs = new Set(state.favoriteTemplates.map((entry) => entry.spec))
+    const missingFavoriteSpecs = state.favoriteTemplateSpecs.filter(
+      (spec) => !knownFavoriteSpecs.has(spec)
+    )
+    if (missingFavoriteSpecs.length === 0) {
+      return state
+    }
+
+    const catalog = await fetchPackageIndex().catch(() => null)
+    if (!catalog) {
+      return state
+    }
+
+    const catalogBySpec = new Map(
+      createTemplateCatalog(catalog).map((template) => [template.spec, template])
+    )
+    const hydratedFavoriteEntries = missingFavoriteSpecs
+      .map((spec) => catalogBySpec.get(spec))
+      .filter((template): template is TemplateCatalogPackage => Boolean(template))
+      .map((template) => createTemplateRecentEntry(template, state.updatedAt))
+
+    if (hydratedFavoriteEntries.length === 0) {
+      return state
+    }
+
+    return saveState({
+      ...state,
+      favoriteTemplates: mergeTemplateRecents(
+        [...hydratedFavoriteEntries, ...state.favoriteTemplates],
+        24
+      )
+    })
+  }
+
   return {
     async loadCatalog() {
       const rawIndex = await fetchPackageIndex()
       return createTemplateCatalog(rawIndex)
     },
     loadState,
+    loadMenuState,
     async setFavorite(template, isFavorite) {
       const state = await loadState()
       const favoriteSpecs = new Set(state.favoriteTemplateSpecs)

@@ -178,6 +178,39 @@ describe('template gallery service', () => {
       ]
     })
   })
+
+  test('hydrates legacy favorite specs into menu-ready favorite entries from the catalog', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-template-menu-favorites-'))
+    const templateStateFilePath = join(dir, 'v1', 'templates.json')
+    await serviceTestWriteFile(
+      templateStateFilePath,
+      JSON.stringify({
+        version: 1,
+        updatedAt: 10,
+        favoriteTemplateSpecs: ['@preview/example-paper:1.2.0'],
+        recentTemplates: []
+      })
+    )
+    const service = createTemplateGalleryService({
+      templateStateFilePath,
+      fetchPackageIndex: async () => [templatePackage],
+      now: () => 20
+    })
+
+    await expect(service.loadMenuState()).resolves.toMatchObject({
+      favoriteTemplateSpecs: ['@preview/example-paper:1.2.0'],
+      favoriteTemplates: [
+        {
+          spec: '@preview/example-paper:1.2.0',
+          name: 'example-paper',
+          version: '1.2.0'
+        }
+      ]
+    })
+    await expect(readFile(templateStateFilePath, 'utf8')).resolves.toContain(
+      '"favoriteTemplates"'
+    )
+  })
 })
 
 async function serviceTestWriteFile(path: string, contents: string): Promise<void> {
