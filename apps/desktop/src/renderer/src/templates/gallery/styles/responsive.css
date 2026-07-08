@@ -1,0 +1,24 @@
+@media (max-width: 980px) {
+  .templateGalleryWindow {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .templateGalleryBody {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .templateGalleryDetail {
+    display: none;
+  }
+
+  .templateGalleryFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .templateGalleryFilterTools {
+    justify-content: space-between;
+  }
+}

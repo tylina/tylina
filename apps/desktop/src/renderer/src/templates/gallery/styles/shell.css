@@ -1,0 +1,79 @@
+.templateGalleryOverlay {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(248, 249, 251, 0.94);
+  color: #24262d;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.templateGalleryWindow {
+  display: grid;
+  width: min(1220px, calc(100vw - 48px));
+  height: min(760px, calc(100vh - 52px));
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: 68px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid rgba(210, 214, 222, 0.9);
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 22px 64px rgba(32, 38, 48, 0.16);
+}
+
+.templateGalleryHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  align-items: center;
+  padding: 0 14px 0 24px;
+  border-bottom: 1px solid #eceef2;
+  background: #ffffff;
+}
+
+.templateGalleryHeader h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.templateGalleryHeader p {
+  margin: 3px 0 0;
+  color: #7a818e;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.templateGalleryCloseButton {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: #434852;
+  background: transparent;
+  cursor: default;
+}
+
+.templateGalleryCloseButton:hover {
+  color: #111318;
+  background: #f2f3f6;
+}
+
+.templateGalleryBody {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: 188px minmax(360px, 1fr) 360px;
+  background: #ffffff;
+}
