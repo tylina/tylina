@@ -93,6 +93,7 @@ describe('Typst preview layout CSS', () => {
 
     expect(rendererIndex).toContain('Content-Security-Policy')
     expect(rendererIndex).toContain("script-src 'self' 'wasm-unsafe-eval'")
+    expect(rendererIndex).toContain("img-src 'self' data: blob: https://packages.typst.org")
     expect(rendererIndex).not.toContain("'unsafe-eval'")
   })
 

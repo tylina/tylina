@@ -259,11 +259,11 @@
 
 .templateGalleryCard {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) 24px;
+  grid-template-columns: 72px minmax(0, 1fr) 24px;
   gap: 12px;
   align-items: center;
   min-width: 0;
-  min-height: 78px;
+  min-height: 96px;
   padding: 9px 10px;
   border: 1px solid transparent;
   border-radius: 8px;
@@ -334,7 +334,7 @@
 
 .templateGalleryThumbnail {
   display: grid;
-  width: 48px;
+  width: 64px;
   aspect-ratio: 0.72;
   place-items: stretch;
   overflow: hidden;
