@@ -31,12 +31,6 @@ export interface DocumentScrollTargetFromClientRectsInput {
   targetRects: DocumentClientRect[]
 }
 
-export interface DocumentScrollTargetRectsInput<Rect> {
-  sourceLensRects: Rect[]
-  caretRects: Rect[]
-  selectionRects: Rect[]
-}
-
 export interface DocumentScrollAdjustment {
   scrollLeft: number
   scrollTop: number
@@ -97,38 +91,23 @@ export function createDocumentScrollTargetFromClientRects({
 }
 
 export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DOMRect[] {
-  const sourceLensRects = queryVisibleElementClientRects(
+  const sourceLens = documentSurface.querySelector<HTMLElement>('[data-testid="source-lens"]')
+  if (sourceLens) {
+    return [sourceLens.getBoundingClientRect()]
+  }
+
+  const caretRects = queryVisibleElementClientRects(
     documentSurface,
-    '[data-testid="source-lens"]'
+    '[data-testid="source-caret"]'
   )
-  const caretRects = queryVisibleElementClientRects(documentSurface, '[data-testid="source-caret"]')
-  const selectionRects = queryVisibleElementClientRects(
+  if (caretRects.length > 0) {
+    return caretRects
+  }
+
+  return queryVisibleElementClientRects(
     documentSurface,
     '[data-testid="source-selection-box"]'
   )
-
-  return selectDocumentScrollTargetRects({
-    sourceLensRects,
-    caretRects,
-    selectionRects
-  })
-}
-
-export function selectDocumentScrollTargetRects<Rect>({
-  sourceLensRects,
-  caretRects,
-  selectionRects
-}: DocumentScrollTargetRectsInput<Rect>): Rect[] {
-  if (sourceLensRects.length > 0) {
-    return [sourceLensRects[0]]
-  }
-  if (caretRects.length > 0) {
-    return [caretRects[0]]
-  }
-  if (selectionRects.length > 0) {
-    return [selectionRects[0]]
-  }
-  return []
 }
 
 function createAxisScrollAdjustment({

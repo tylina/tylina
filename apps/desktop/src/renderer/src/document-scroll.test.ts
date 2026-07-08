@@ -2,8 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDocumentScrollAdjustment,
-  createDocumentScrollTargetFromClientRects,
-  selectDocumentScrollTargetRects
+  createDocumentScrollTargetFromClientRects
 } from './document-scroll'
 
 describe('document scroll visibility', () => {
@@ -81,43 +80,4 @@ describe('document scroll visibility', () => {
       height: 28
     })
   })
-
-  test('reveals only the primary caret instead of unioning every rendered caret', () => {
-    const firstCaret = createRect({ top: 420, bottom: 438 })
-    const repeatedCaretNearPageTop = createRect({ top: 90, bottom: 108 })
-
-    expect(
-      selectDocumentScrollTargetRects({
-        sourceLensRects: [],
-        caretRects: [firstCaret, repeatedCaretNearPageTop],
-        selectionRects: []
-      })
-    ).toEqual([firstCaret])
-  })
-
-  test('uses selection feedback only when there is no lens or caret target', () => {
-    const selection = createRect({ top: 320, bottom: 356 })
-
-    expect(
-      selectDocumentScrollTargetRects({
-        sourceLensRects: [],
-        caretRects: [],
-        selectionRects: [selection]
-      })
-    ).toEqual([selection])
-  })
 })
-
-function createRect({ top, bottom }: { top: number; bottom: number }): DOMRect {
-  return {
-    left: 80,
-    right: 82,
-    top,
-    bottom,
-    width: 2,
-    height: bottom - top,
-    x: 80,
-    y: top,
-    toJSON: () => ({})
-  }
-}
