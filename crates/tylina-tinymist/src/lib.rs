@@ -2,6 +2,7 @@ use std::{collections::BTreeSet, ops::Range, path::Path};
 
 mod error;
 mod session;
+mod source;
 mod types;
 mod workspace;
 mod world;
@@ -12,6 +13,7 @@ pub use types::*;
 pub use workspace::MemoryWorkspace;
 pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 
+use source::*;
 use tinymist_query::jump_from_click;
 use tinymist_std::typst::TypstDocument;
 use tinymist_world::debug_loc::SourceSpanOffset;
@@ -734,22 +736,6 @@ fn adjacent_invisible_document_target_node<'a>(
     }
 }
 
-fn has_blank_line_between(source: &str, left_end: usize, right_start: usize) -> bool {
-    let separator = source.get(left_end..right_start).unwrap_or_default();
-    let mut newline_count = 0;
-
-    for character in separator.chars() {
-        if character == '\n' {
-            newline_count += 1;
-            if newline_count >= 2 {
-                return true;
-            }
-        }
-    }
-
-    false
-}
-
 fn document_structure_entry_target_for_context(
     source: &Source,
     file_path: &str,
@@ -873,10 +859,6 @@ fn label_attach_target_node_before_offset<'a>(
     Some(target_node)
 }
 
-fn source_ranges_touch(left: &Range<usize>, right: &Range<usize>) -> bool {
-    left.start <= right.end && right.start <= left.end
-}
-
 fn document_text_leaf_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
     let mut ranges = Vec::new();
     collect_document_text_leaf_ranges(node, &mut ranges);
@@ -968,32 +950,6 @@ fn collect_document_target_boundary_node<'a>(
     for child in node.children() {
         collect_document_target_boundary_node(child, cursor, direction, best);
     }
-}
-
-fn previous_char_boundary(source: &str, offset: usize) -> usize {
-    let offset = nearest_char_boundary(source, offset);
-    source[..offset]
-        .char_indices()
-        .last()
-        .map(|(index, _)| index)
-        .unwrap_or(offset)
-}
-
-fn next_char_boundary(source: &str, offset: usize) -> usize {
-    let offset = nearest_char_boundary(source, offset);
-    source[offset..]
-        .chars()
-        .next()
-        .map(|character| offset + character.len_utf8())
-        .unwrap_or(offset)
-}
-
-fn source_range_contains_cursor(range: &Range<usize>, cursor: usize) -> bool {
-    range.start <= cursor && cursor < range.end
-}
-
-fn source_range_contains_cursor_or_end(range: &Range<usize>, cursor: usize) -> bool {
-    range.start <= cursor && cursor <= range.end
 }
 
 fn document_target_semantic_node_for_node<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
@@ -1161,39 +1117,6 @@ fn non_text_document_target_range_for_node(node: &LinkedNode) -> Option<Range<us
     }
 
     document_target_semantic_node_for_node(node).map(|node| document_target_source_range(&node))
-}
-
-fn path_for_id<F: tinymist_world::CompilerFeat>(
-    world: &tinymist_world::CompilerWorld<F>,
-    file_id: FileId,
-) -> Result<String, SourceMappingError> {
-    let path = world
-        .path_for_id(file_id)
-        .map_err(|err| SourceMappingError::new(format!("failed to resolve source path: {err}")))?
-        .to_err()
-        .map_err(|err| SourceMappingError::new(format!("source path is not physical: {err}")))?;
-    Ok(path.to_string_lossy().into_owned())
-}
-
-fn position_for_offset(
-    source: &Source,
-    path: &str,
-    offset: usize,
-) -> Result<SourcePosition, SourceMappingError> {
-    let line = source
-        .lines()
-        .byte_to_line(offset)
-        .ok_or_else(|| SourceMappingError::new(format!("invalid source offset: {offset}")))?;
-    let column = source
-        .lines()
-        .byte_to_column(offset)
-        .ok_or_else(|| SourceMappingError::new(format!("invalid source offset: {offset}")))?;
-    Ok(SourcePosition {
-        path: path.to_owned(),
-        line,
-        column,
-        offset,
-    })
 }
 
 fn rendered_caret_positions_for_source_offset(
@@ -1424,19 +1347,6 @@ fn line_marker_len_and_kind(line: &str) -> Option<(usize, SyntaxKind)> {
     None
 }
 
-fn source_line_bounds(source_text: &str, cursor: usize) -> (usize, usize) {
-    let line_start = source_text[..cursor]
-        .rfind('\n')
-        .map(|offset| offset + 1)
-        .unwrap_or(0);
-    let line_end = source_text[cursor..]
-        .find('\n')
-        .map(|offset| cursor + offset)
-        .unwrap_or(source_text.len());
-
-    (line_start, line_end)
-}
-
 fn rendered_element_positions_for_source_offset(
     document: &TypstDocument,
     source: &Source,
@@ -1662,22 +1572,6 @@ fn rendered_bounds_for_span(
     Some(RenderedBounds::from_rect(origin, size))
 }
 
-fn range_contains_offset(range: &Range<usize>, offset: usize) -> bool {
-    range.start <= offset && offset <= range.end
-}
-
-fn range_contains_range(outer: &Range<usize>, inner: &Range<usize>) -> bool {
-    outer.start <= inner.start && inner.end <= outer.end
-}
-
-fn source_range_with_leading_code_marker(source_text: &str, range: Range<usize>) -> Range<usize> {
-    if range.start > 0 && source_text.as_bytes().get(range.start - 1) == Some(&b'#') {
-        range.start - 1..range.end
-    } else {
-        range
-    }
-}
-
 fn selection_ladder_ranges_for_source_range(
     source: &Source,
     start_offset: usize,
@@ -1726,36 +1620,6 @@ fn selection_ladder_leaf_at<'a>(
 
     root.leaf_at(probe_offset, Side::Before)
         .or_else(|| root.leaf_at(probe_offset, Side::After))
-}
-
-fn normalize_source_range(
-    start_offset: usize,
-    end_offset: usize,
-    source_len: usize,
-) -> Range<usize> {
-    let start = start_offset.min(source_len);
-    let end = end_offset.min(source_len);
-    if start <= end { start..end } else { end..start }
-}
-
-fn selection_probe_offset(source_text: &str, selection: &Range<usize>) -> usize {
-    if selection.start == selection.end {
-        return nearest_char_boundary(source_text, selection.start);
-    }
-
-    let mut probe = selection.start.saturating_add(1).min(selection.end);
-    while probe < selection.end && !source_text.is_char_boundary(probe) {
-        probe += 1;
-    }
-    nearest_char_boundary(source_text, probe)
-}
-
-fn nearest_char_boundary(source_text: &str, offset: usize) -> usize {
-    let mut offset = offset.min(source_text.len());
-    while offset > 0 && !source_text.is_char_boundary(offset) {
-        offset -= 1;
-    }
-    offset
 }
 
 fn should_include_selection_ladder_range(range: &Range<usize>, selection: &Range<usize>) -> bool {
@@ -2118,10 +1982,6 @@ fn group_bounds_into_selection_boxes(
 
 fn bounds_share_visual_row(left: RenderedBounds, right: RenderedBounds) -> bool {
     left.min_y <= right.max_y + 1.0 && right.min_y <= left.max_y + 1.0
-}
-
-fn range_intersects(left: &Range<usize>, right: &Range<usize>) -> bool {
-    left.start < right.end && right.start < left.end
 }
 
 fn find_element_position_in_frame(
