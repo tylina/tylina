@@ -1003,18 +1003,6 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createLabelTriggerSourceLensDraft')
     expect(appSource).toContain("from './source-lens-ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
-      appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
-    )
-    expect(appSource.indexOf("event.key === '#'")).toBeLessThan(
-      appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
-    )
-    expect(appSource.indexOf("event.key === '@'")).toBeLessThan(
-      appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
-    )
-    expect(appSource.indexOf("event.key === '<'")).toBeLessThan(
-      appSource.indexOf('if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))')
-    )
-    expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
       appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
     )
     expect(appSource.indexOf("event.key === '#'")).toBeLessThan(
@@ -1313,20 +1301,16 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('extractDocumentInputBridgeText')
     expect(appSource).toContain('extractDocumentCompositionEndText')
     expect(appSource).toContain('isNativeCompositionKeyEvent')
-    expect(appSource).toContain('isDocumentInputBridgeTarget')
-    expect(appSource).toContain('isPlainDocumentTextKey')
     expect(appSource).toContain('keyCode === 229')
     expect(appSource).toContain('nativeEvent.isComposing')
     expect(appSource).toContain('event.nativeEvent.isComposing')
-
-    const plainBridgeKeyGuard = appSource.indexOf(
+    expect(appSource).not.toContain('isDocumentInputBridgeTarget')
+    expect(appSource).not.toContain('isPlainDocumentTextKey')
+    expect(appSource).not.toContain(
       'if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event))'
     )
-    const arrowKeyBranch = appSource.indexOf("if (isDocumentArrowKey(event.key))")
-    expect(plainBridgeKeyGuard).toBeGreaterThan(0)
-    expect(arrowKeyBranch).toBeGreaterThan(plainBridgeKeyGuard)
-    expect(appSource.slice(plainBridgeKeyGuard, arrowKeyBranch)).not.toContain(
-      'isDocumentArrowKey'
+    expect(appSource).toMatch(
+      /if \(event\.key\.length === 1\) \{[\s\S]*event\.preventDefault\(\)[\s\S]*applyDocumentTextInput\(currentState, event\.key\)/
     )
   })
 

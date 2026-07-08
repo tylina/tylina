@@ -1739,10 +1739,6 @@ export function App(): JSX.Element {
       return
     }
 
-    if (isDocumentInputBridgeTarget(event) && isPlainDocumentTextKey(event)) {
-      return
-    }
-
     if (event.key === 'Backspace') {
       event.preventDefault()
       resolveDocumentDeletion('backspace')
@@ -2628,26 +2624,10 @@ function isNativeCompositionKeyEvent(event: KeyboardEvent<HTMLElement>): boolean
   return event.nativeEvent.isComposing || nativeEvent.keyCode === 229
 }
 
-function isDocumentInputBridgeTarget(event: KeyboardEvent<HTMLElement>): boolean {
-  return (
-    event.target instanceof HTMLTextAreaElement &&
-    event.target.classList.contains('documentInputBridge')
-  )
-}
-
 function isSourceLensKeyboardEventTarget(event: KeyboardEvent<HTMLElement>): boolean {
   return (
     event.target instanceof Element &&
     Boolean(event.target.closest('[data-testid="source-lens"]'))
-  )
-}
-
-function isPlainDocumentTextKey(event: KeyboardEvent<HTMLElement>): boolean {
-  return (
-    event.key.length === 1 &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey
   )
 }
 
