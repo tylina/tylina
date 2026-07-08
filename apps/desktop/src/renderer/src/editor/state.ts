@@ -57,6 +57,34 @@ import {
   type PreviewKind,
   type PreviewState
 } from './preview-state'
+import {
+  isCompileOnlyPreviewPatch,
+  isDocumentAnchorPreviewPatch,
+  isDocumentCompositionPreviewPatch,
+  isSourceLensPreviewPatch
+} from './pending-source-patch'
+import {
+  cloneSourceRange,
+  isCollapsedSourceRange,
+  isSameSourceRange
+} from './source-range'
+import type {
+  CompileStatus,
+  DocumentAnchorPreviewPatch,
+  DocumentArrowDirection,
+  DocumentCompositionPreviewPatch,
+  DocumentDeletionDirection,
+  DocumentInvisibleSourceTarget,
+  DocumentMoveGranularity,
+  DocumentProviderCoarseTarget,
+  DocumentStructureSelectionReturnTarget,
+  DocumentTargetMoveIntent,
+  EditingSurface,
+  EditorState,
+  Mode,
+  PendingSourcePatch,
+  SourceLensPreviewPatch
+} from './types'
 export {
   createDocumentWhitespaceHint,
   type DocumentWhitespaceHint
@@ -99,6 +127,25 @@ export type {
   PreviewKind,
   PreviewState
 } from './preview-state'
+export type {
+  CompileStatus,
+  DocumentAnchorPreviewPatch,
+  DocumentArrowDirection,
+  DocumentCompositionPreviewPatch,
+  DocumentDeletionDirection,
+  DocumentInvisibleSourceTarget,
+  DocumentMoveGranularity,
+  DocumentProviderCoarseTarget,
+  DocumentStructureSelectionOriginKind,
+  DocumentStructureSelectionReturnTarget,
+  DocumentTargetMoveIntent,
+  EditingSurface,
+  EditorState,
+  Mode,
+  PendingDocumentSourcePatch,
+  PendingSourcePatch,
+  SourceLensPreviewPatch
+} from './types'
 export {
   DEFAULT_MAIN_FILE_PATH,
   createInitialEditorState,
@@ -115,127 +162,11 @@ export {
 } from './rendered-event'
 export type { TestModeSnapshot } from './rendered-event'
 
-export type Mode = 'document' | 'source' | 'split'
-export type EditingSurface = 'document' | 'source'
-export type CompileStatus =
-  | 'scaffold'
-  | 'first-render-pending'
-  | 'first-render-failed'
-  | 'idle'
-  | 'compiling'
-  | 'success'
-  | 'failed'
 export const SOURCE_LENS_PREVIEW_DEBOUNCE_MS = 120
 
 const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
 const DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE =
   'DocumentTarget placeholder anchor failed: resolver must identify a text span, visible structure selection, or invisible source target before using a placeholder.'
-
-export interface EditorState {
-  mode: Mode
-  activeEditingSurface: EditingSurface
-  source: string
-  activeSourceFilePath: string
-  workspace: WorkspaceState
-  history: HistoryState
-  pendingSourcePatch: PendingSourcePatch | null
-  compileStatus: CompileStatus
-  compileError: string | null
-  selectedSourceRange: SourceRange | null
-  selectionLadderStack: SourceRange[]
-  documentStructureSelectionReturnTarget: DocumentStructureSelectionReturnTarget | null
-  documentInvisibleSourceTarget: DocumentInvisibleSourceTarget | null
-  documentProviderCoarseTarget: DocumentProviderCoarseTarget | null
-  documentSelectionAnchorOffset: number | null
-  documentSelectionFocusOffset: number | null
-  selectedRenderedPositions: RenderedPosition[]
-  selectedRenderedSelectionBoxes: RenderedSelectionBox[]
-  preview: PreviewState
-}
-
-export interface PendingDocumentSourcePatch {
-  kind?: 'document-draft'
-  selectedSourceRange: SourceRange | null
-  historyGroup?: string
-}
-
-export interface SourceLensPreviewPatch {
-  kind: 'source-lens-preview'
-  filePath: string
-  originalSource: string
-  draftSource: string
-  sourceRange: SourceRange
-  selectedSourceRange: SourceRange | null
-  originalPreview: PreviewState
-  originalRenderGeneration: number
-  originalCompileStatus: CompileStatus
-  originalSelectedRenderedPositions: RenderedPosition[]
-  originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
-}
-
-export interface DocumentCompositionPreviewPatch {
-  kind: 'document-composition-preview'
-  originalSource: string
-  draftSource: string
-  sourceRange: SourceRange
-  selectedSourceRange: SourceRange | null
-  originalPreview: PreviewState
-  originalRenderGeneration: number
-  originalCompileStatus: CompileStatus
-  originalSelectedRenderedPositions: RenderedPosition[]
-  originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
-}
-
-export interface DocumentAnchorPreviewPatch {
-  kind: 'document-anchor-preview'
-  selectedSourceRange: SourceRange
-  anchorSource: string
-  historyGroup?: string
-}
-
-export type DocumentStructureSelectionOriginKind =
-  | 'text-caret'
-  | 'placeholder-anchor'
-  | 'source-range'
-
-export interface DocumentStructureSelectionReturnTarget {
-  enteredByDirection: DocumentArrowDirection
-  originRange: SourceRange
-  originKind: DocumentStructureSelectionOriginKind
-}
-
-export interface DocumentInvisibleSourceTarget {
-  enteredByDirection: DocumentArrowDirection
-  range: SourceRange
-  returnRange: SourceRange
-  anchorBoxes: RenderedSelectionBox[]
-}
-
-export interface DocumentProviderCoarseTarget {
-  enteredByDirection: DocumentArrowDirection
-  range: SourceRange
-  returnRange: SourceRange
-  anchorBoxes: RenderedSelectionBox[]
-}
-
-function cloneSourceRange(range: SourceRange): SourceRange {
-  return {
-    filePath: range.filePath,
-    start: { ...range.start },
-    end: { ...range.end }
-  }
-}
-
-export type PendingSourcePatch =
-  | PendingDocumentSourcePatch
-  | SourceLensPreviewPatch
-  | DocumentCompositionPreviewPatch
-  | DocumentAnchorPreviewPatch
-
-type CompileOnlyPreviewPatch =
-  | SourceLensPreviewPatch
-  | DocumentCompositionPreviewPatch
-  | DocumentAnchorPreviewPatch
 
 export function updateEditorSource(state: EditorState, source: string): EditorState {
   if (source === state.source) {
@@ -379,38 +310,6 @@ export function applyDocumentInsertLineBelow(state: EditorState): EditorState {
     end: insertionOffset
   })
 }
-
-export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
-export type DocumentMoveGranularity = 'character' | 'word'
-export type DocumentDeletionDirection = 'backspace' | 'delete'
-
-export type DocumentTargetMoveIntent =
-  | {
-      kind: 'text-caret'
-      range: SourceRange
-    }
-  | {
-      kind: 'visible-structure'
-      range: SourceRange
-      returnRange: SourceRange
-      fromDirection: DocumentArrowDirection
-    }
-  | {
-      kind: 'provider-coarse'
-      range: SourceRange
-      returnRange: SourceRange
-      fromDirection: DocumentArrowDirection
-    }
-  | {
-      kind: 'invisible-source'
-      range: SourceRange
-      returnRange: SourceRange
-      fromDirection: DocumentArrowDirection
-    }
-  | {
-      kind: 'placeholder-anchor'
-      range: SourceRange
-    }
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
@@ -2769,34 +2668,6 @@ function commitPendingSourcePatch(state: EditorState): EditorState {
   }
 }
 
-function isSourceLensPreviewPatch(
-  pendingSourcePatch: PendingSourcePatch | null
-): pendingSourcePatch is SourceLensPreviewPatch {
-  return pendingSourcePatch?.kind === 'source-lens-preview'
-}
-
-function isDocumentCompositionPreviewPatch(
-  pendingSourcePatch: PendingSourcePatch | null
-): pendingSourcePatch is DocumentCompositionPreviewPatch {
-  return pendingSourcePatch?.kind === 'document-composition-preview'
-}
-
-function isDocumentAnchorPreviewPatch(
-  pendingSourcePatch: PendingSourcePatch | null
-): pendingSourcePatch is DocumentAnchorPreviewPatch {
-  return pendingSourcePatch?.kind === 'document-anchor-preview'
-}
-
-function isCompileOnlyPreviewPatch(
-  pendingSourcePatch: PendingSourcePatch | null
-): pendingSourcePatch is CompileOnlyPreviewPatch {
-  return (
-    isSourceLensPreviewPatch(pendingSourcePatch) ||
-    isDocumentCompositionPreviewPatch(pendingSourcePatch) ||
-    isDocumentAnchorPreviewPatch(pendingSourcePatch)
-  )
-}
-
 function commitDocumentCompositionPreview(state: EditorState, text: string): EditorState {
   if (!isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
     return state
@@ -2872,28 +2743,6 @@ function replacePendingSourceDraft(state: EditorState, source: string): EditorSt
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
-}
-
-function isCollapsedSourceRange(range: SourceRange): boolean {
-  return range.start.offset === range.end.offset
-}
-
-function isSameSourceRange(left: SourceRange | null, right: SourceRange | null): boolean {
-  if (left === right) {
-    return true
-  }
-
-  if (!left || !right) {
-    return false
-  }
-
-  return (
-    left.filePath === right.filePath &&
-    left.start.path === right.start.path &&
-    left.start.offset === right.start.offset &&
-    left.end.path === right.end.path &&
-    left.end.offset === right.end.offset
-  )
 }
 
 function createHistorySourceRange({
