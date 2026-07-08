@@ -1,3 +1,30 @@
+import { createPageOverlayCaretBox } from './editor-state'
+import type { RenderedPosition } from '../../shared/document-intelligence'
+
+export interface DocumentInputBridgeTextEvent {
+  nativeEvent: Event & {
+    data?: unknown
+  }
+  currentTarget: EventTarget
+}
+
+export interface DocumentInputBridgeRenderedPage {
+  pageIndex: number
+  pageSize: {
+    width: number
+    height: number
+  }
+}
+
+export interface DocumentInputBridgePlacement {
+  pageIndex: number
+  style: {
+    height: string
+    left: string
+    top: string
+  }
+}
+
 export type DocumentInputBridgeNonComposingInputAction =
   | {
       action: 'insert-text'
@@ -42,7 +69,7 @@ export function resolveDocumentInputBridgeNonComposingInput({
     return { action: 'ignore-active-composition-input' }
   }
 
-  const text = extractDocumentInputBridgeText({
+  const text = createDocumentInputBridgeTextFromValues({
     eventData,
     currentValue: stripStaleCompositionCommitPrefix({
       currentValue,
@@ -80,6 +107,84 @@ export function resolveDocumentInputBridgeNonComposingInput({
   }
 }
 
+export function extractDocumentInputBridgeText(
+  event: DocumentInputBridgeTextEvent,
+  { preferEventData = false }: { preferEventData?: boolean } = {}
+): string {
+  const eventData =
+    typeof event.nativeEvent.data === 'string' ? event.nativeEvent.data : ''
+  const currentValue =
+    event.currentTarget instanceof HTMLTextAreaElement
+      ? event.currentTarget.value
+      : ''
+
+  if (preferEventData && eventData) {
+    return eventData
+  }
+
+  return currentValue || eventData
+}
+
+export function extractDocumentCompositionEndText(
+  event: Pick<DocumentInputBridgeTextEvent, 'nativeEvent'>
+): string {
+  return typeof event.nativeEvent.data === 'string' ? event.nativeEvent.data : ''
+}
+
+export function createDocumentInputBridgeStyle({
+  selectedRenderedPositions,
+  pageIndex,
+  pageSize
+}: {
+  selectedRenderedPositions: RenderedPosition[]
+  pageIndex: number
+  pageSize: { width: number; height: number }
+}): DocumentInputBridgePlacement['style'] | undefined {
+  const selectedRenderedPosition = selectedRenderedPositions[0]
+  if (!selectedRenderedPosition || selectedRenderedPosition.pageIndex !== pageIndex) {
+    return undefined
+  }
+
+  const overlayBox = createPageOverlayCaretBox({
+    position: selectedRenderedPosition,
+    pageSize
+  })
+
+  return {
+    height: `${overlayBox.heightPercent}%`,
+    left: `${overlayBox.leftPercent}%`,
+    top: `${overlayBox.topPercent}%`
+  }
+}
+
+export function createDocumentInputBridgePlacement({
+  selectedRenderedPositions,
+  svgPages
+}: {
+  selectedRenderedPositions: RenderedPosition[]
+  svgPages: DocumentInputBridgeRenderedPage[]
+}): DocumentInputBridgePlacement | null {
+  const selectedRenderedPosition = selectedRenderedPositions[0]
+  if (!selectedRenderedPosition) {
+    return null
+  }
+
+  const page = svgPages.find(
+    (candidate) => candidate.pageIndex === selectedRenderedPosition.pageIndex
+  )
+  if (!page) {
+    return null
+  }
+
+  const style = createDocumentInputBridgeStyle({
+    selectedRenderedPositions,
+    pageIndex: selectedRenderedPosition.pageIndex,
+    pageSize: page.pageSize
+  })
+
+  return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
+}
+
 function stripStaleCompositionCommitPrefix({
   currentValue,
   compositionJustEnded,
@@ -104,7 +209,7 @@ function stripStaleCompositionCommitPrefix({
   return currentValue.slice(compositionCommitText.length)
 }
 
-function extractDocumentInputBridgeText({
+function createDocumentInputBridgeTextFromValues({
   eventData,
   currentValue,
   preferEventData

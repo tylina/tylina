@@ -1,6 +1,14 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, test } from 'vitest'
 
-import { resolveDocumentInputBridgeNonComposingInput } from '../../src/renderer/src/document-input-bridge'
+import {
+  createDocumentInputBridgePlacement,
+  createDocumentInputBridgeStyle,
+  extractDocumentCompositionEndText,
+  extractDocumentInputBridgeText,
+  resolveDocumentInputBridgeNonComposingInput
+} from '../../src/renderer/src/document-input-bridge'
 
 describe('document input bridge', () => {
   test('dedupes the browser input echo after an IME composition commit', () => {
@@ -71,5 +79,69 @@ describe('document input bridge', () => {
         hasSourceSelection: true
       })
     ).toEqual({ action: 'ignore-active-composition-input' })
+  })
+
+  test('extracts bridge text from textarea value unless event data is preferred', () => {
+    const textarea = document.createElement('textarea')
+    textarea.value = 'typed'
+
+    expect(
+      extractDocumentInputBridgeText({
+        nativeEvent: new InputEvent('input', { data: 'event' }),
+        currentTarget: textarea
+      })
+    ).toBe('typed')
+    expect(
+      extractDocumentInputBridgeText(
+        {
+          nativeEvent: new InputEvent('input', { data: 'event' }),
+          currentTarget: textarea
+        },
+        { preferEventData: true }
+      )
+    ).toBe('event')
+  })
+
+  test('extracts composition end text from native event data', () => {
+    const compositionEnd = new Event('compositionend') as Event & { data: string }
+    Object.defineProperty(compositionEnd, 'data', { value: '中' })
+
+    expect(
+      extractDocumentCompositionEndText({ nativeEvent: compositionEnd })
+    ).toBe('中')
+    expect(
+      extractDocumentCompositionEndText({ nativeEvent: new Event('compositionend') })
+    ).toBe('')
+  })
+
+  test('creates input bridge placement from the first rendered caret position', () => {
+    const selectedRenderedPositions = [
+      { pageIndex: 1, x: 50, y: 30, height: 10, kind: 'text' as const }
+    ]
+
+    expect(
+      createDocumentInputBridgeStyle({
+        selectedRenderedPositions,
+        pageIndex: 1,
+        pageSize: { width: 100, height: 100 }
+      })
+    ).toEqual({
+      height: '10%',
+      left: '50%',
+      top: '20%'
+    })
+    expect(
+      createDocumentInputBridgePlacement({
+        selectedRenderedPositions,
+        svgPages: [{ pageIndex: 1, pageSize: { width: 100, height: 100 } }]
+      })
+    ).toEqual({
+      pageIndex: 1,
+      style: {
+        height: '10%',
+        left: '50%',
+        top: '20%'
+      }
+    })
   })
 })

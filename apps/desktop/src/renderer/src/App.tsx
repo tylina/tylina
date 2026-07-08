@@ -125,7 +125,14 @@ import {
   type ClosedSourceLensCommitTarget,
   type SourceLensDraft
 } from './source-lens'
-import { resolveDocumentInputBridgeNonComposingInput } from './document-input-bridge'
+import {
+  createDocumentInputBridgePlacement,
+  createDocumentInputBridgeStyle,
+  extractDocumentCompositionEndText,
+  extractDocumentInputBridgeText,
+  resolveDocumentInputBridgeNonComposingInput,
+  type DocumentInputBridgePlacement
+} from './document-input-bridge'
 import {
   createDocumentPointerEndAction,
   isDocumentDragPastClickTolerance
@@ -2552,27 +2559,6 @@ function createEmptyDocumentStartSourceRange(state: EditorState): SourceRange | 
   }
 }
 
-function extractDocumentInputBridgeText(
-  event: ReactCompositionEvent<HTMLElement> | ReactFormEvent<HTMLTextAreaElement>,
-  { preferEventData = false }: { preferEventData?: boolean } = {}
-): string {
-  const nativeEvent = event.nativeEvent as InputEvent | CompositionEvent
-  const eventData = typeof nativeEvent.data === 'string' ? nativeEvent.data : ''
-  const currentValue =
-    event.currentTarget instanceof HTMLTextAreaElement ? event.currentTarget.value : ''
-
-  if (preferEventData && eventData) {
-    return eventData
-  }
-
-  return currentValue || eventData
-}
-
-function extractDocumentCompositionEndText(event: ReactCompositionEvent<HTMLElement>): string {
-  const nativeEvent = event.nativeEvent as CompositionEvent
-  return typeof nativeEvent.data === 'string' ? nativeEvent.data : ''
-}
-
 function pickNextSelectionLadderRange(
   currentRange: SourceRange,
   ranges: SourceRange[]
@@ -2595,60 +2581,6 @@ function isStrictlyLargerSourceRange(candidate: SourceRange, current: SourceRang
     currentEnd <= candidateEnd &&
     (candidateStart < currentStart || currentEnd < candidateEnd)
   )
-}
-
-function createDocumentInputBridgeStyle({
-  selectedRenderedPositions,
-  pageIndex,
-  pageSize
-}: {
-  selectedRenderedPositions: EditorState['selectedRenderedPositions']
-  pageIndex: number
-  pageSize: { width: number; height: number }
-}): ReactCSSProperties | undefined {
-  const selectedRenderedPosition = selectedRenderedPositions[0]
-  if (!selectedRenderedPosition || selectedRenderedPosition.pageIndex !== pageIndex) {
-    return undefined
-  }
-
-  const overlayBox = createPageOverlayCaretBox({
-    position: selectedRenderedPosition,
-    pageSize
-  })
-
-  return {
-    height: `${overlayBox.heightPercent}%`,
-    left: `${overlayBox.leftPercent}%`,
-    top: `${overlayBox.topPercent}%`
-  }
-}
-
-function createDocumentInputBridgePlacement({
-  selectedRenderedPositions,
-  svgPages
-}: {
-  selectedRenderedPositions: EditorState['selectedRenderedPositions']
-  svgPages: EditorState['preview']['svgPages']
-}): DocumentInputBridgePlacement | null {
-  const selectedRenderedPosition = selectedRenderedPositions[0]
-  if (!selectedRenderedPosition) {
-    return null
-  }
-
-  const page = svgPages.find(
-    (candidate) => candidate.pageIndex === selectedRenderedPosition.pageIndex
-  )
-  if (!page) {
-    return null
-  }
-
-  const style = createDocumentInputBridgeStyle({
-    selectedRenderedPositions,
-    pageIndex: selectedRenderedPosition.pageIndex,
-    pageSize: page.pageSize
-  })
-
-  return style ? { pageIndex: selectedRenderedPosition.pageIndex, style } : null
 }
 
 function createSourceLensAvoidanceBoxes({
@@ -2691,11 +2623,6 @@ function createIncrementalSvgRenderStateResult(
       pageOffset: { ...page.pageOffset }
     }))
   }
-}
-
-interface DocumentInputBridgePlacement {
-  pageIndex: number
-  style: ReactCSSProperties
 }
 
 function WorkspaceNoMainDocumentSurface({
