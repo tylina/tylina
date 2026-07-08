@@ -1832,7 +1832,9 @@ fn resolves_line_start_document_structure_boundary_and_interior_as_structure() {
 fn resolves_line_start_spacing_call_boundary_as_document_target() {
     let source = "Alpha\n#v(.6em)\nBeta\n";
     let spacing_start = source.find("#v").expect("fixture has spacing call");
-    let spacing_end = source.find("\nBeta").expect("fixture has text after spacing");
+    let spacing_end = source
+        .find("\nBeta")
+        .expect("fixture has text after spacing");
 
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");

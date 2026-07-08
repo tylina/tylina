@@ -122,16 +122,28 @@ struct PagePointInput {
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 enum SidecarResponse {
-    RenderedPages { pages: Vec<RenderedSvgPage> },
+    RenderedPages {
+        pages: Vec<RenderedSvgPage>,
+    },
     IncrementalSvgFrame {
         #[serde(rename = "incrementalSvgFrame")]
         incremental_svg_frame: IncrementalSvgFrame,
     },
-    RenderedPositions { positions: Vec<PagePoint> },
-    RenderedSelectionBoxes { boxes: Vec<RenderedSelectionBox> },
-    SourceRanges { ranges: Vec<SourceRange> },
-    SourceRange { range: Option<SourceRange> },
-    DocumentTarget { target: Option<DocumentTarget> },
+    RenderedPositions {
+        positions: Vec<PagePoint>,
+    },
+    RenderedSelectionBoxes {
+        boxes: Vec<RenderedSelectionBox>,
+    },
+    SourceRanges {
+        ranges: Vec<SourceRange>,
+    },
+    SourceRange {
+        range: Option<SourceRange>,
+    },
+    DocumentTarget {
+        target: Option<DocumentTarget>,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -310,10 +322,7 @@ fn create_full_current_frame_from_delta(delta_frame: Vec<u8>) -> Vec<u8> {
         .unwrap_or(delta_frame)
 }
 
-fn create_incremental_svg_frame(
-    source_revision: usize,
-    frame: Vec<u8>,
-) -> IncrementalSvgFrame {
+fn create_incremental_svg_frame(source_revision: usize, frame: Vec<u8>) -> IncrementalSvgFrame {
     let frame_kind = if frame.starts_with(NEW_PREFIX) {
         IncrementalSvgFrameKind::New
     } else {

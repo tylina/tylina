@@ -1,33 +1,24 @@
-use std::{
-    collections::BTreeSet,
-    error::Error,
-    fmt,
-    ops::Range,
-    path::{Path, PathBuf},
-    sync::{Arc, LazyLock},
-};
+use std::{collections::BTreeSet, ops::Range, path::Path};
 
-use serde::{Deserialize, Serialize};
+mod error;
+mod types;
+mod workspace;
+mod world;
+
+pub use error::SourceMappingError;
+pub use types::*;
+pub use workspace::MemoryWorkspace;
+pub use world::{TylinaCompilerFeat, TylinaPathAccess};
+
 use tinymist_project::CompiledArtifact;
 use tinymist_query::jump_from_click;
 use tinymist_std::typst::TypstDocument;
 use tinymist_world::{
-    CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph,
-    args::CompileFontArgs,
-    debug_loc::SourceSpanOffset,
-    font::FontResolverImpl,
-    mock::{MockWorkspaceWorldExt, MockWorldChangeExt},
-    package::{RegistryPathMapper, registry::HttpRegistry},
-    system::SystemUniverseBuilder,
-    vfs::{
-        Vfs,
-        mock::{MockPathAccess, MockWorkspace},
-        system::SystemAccessModel,
-    },
+    CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph, debug_loc::SourceSpanOffset,
+    mock::MockWorldChangeExt, vfs::mock::MockWorkspace,
 };
 use typst::{
     World,
-    diag::FileResult,
     foundations::Bytes,
     layout::{Abs, Frame, FrameItem, Point, Size},
     syntax::{FileId, LinkedNode, Side, Source, Span, SyntaxKind, ast},
@@ -36,206 +27,17 @@ use typst::{
 };
 use typst_svg::SvgOptions;
 
-#[derive(Debug, Clone)]
-pub struct MemoryWorkspace {
-    root_path: PathBuf,
-    main_file: PathBuf,
-    files: Vec<MemoryFile>,
-    resources: Vec<MemoryResource>,
-}
-
-#[derive(Debug, Clone)]
-struct MemoryFile {
-    path: PathBuf,
-    source: String,
-}
-
-#[derive(Debug, Clone)]
-struct MemoryResource {
-    path: PathBuf,
-    bytes: Vec<u8>,
-}
-
-impl MemoryWorkspace {
-    pub fn new(root_path: impl Into<PathBuf>, main_file: impl Into<PathBuf>) -> Self {
-        Self {
-            root_path: root_path.into(),
-            main_file: main_file.into(),
-            files: Vec::new(),
-            resources: Vec::new(),
-        }
-    }
-
-    pub fn with_file(mut self, path: impl Into<PathBuf>, source: impl Into<String>) -> Self {
-        self.files.push(MemoryFile {
-            path: path.into(),
-            source: source.into(),
-        });
-        self
-    }
-
-    pub fn with_resource_bytes(mut self, path: impl Into<PathBuf>, bytes: Vec<u8>) -> Self {
-        self.resources.push(MemoryResource {
-            path: path.into(),
-            bytes,
-        });
-        self
-    }
-}
-
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PageHit {
-    pub page_index: usize,
-    pub x: f64,
-    pub y: f64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RenderedPositionKind {
-    Text,
-    Element,
-}
-
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PagePoint {
-    pub page_index: usize,
-    pub x: f64,
-    pub y: f64,
-    pub height: f64,
-    pub kind: RenderedPositionKind,
-}
-
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RenderedSelectionBox {
-    pub page_index: usize,
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PageSize {
-    pub width: f64,
-    pub height: f64,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RenderedSvgPage {
-    pub page_index: usize,
-    pub page_size: PageSize,
-    pub svg: String,
-}
-
 #[derive(Debug, Clone, Copy)]
 struct MarkupLineMarker {
     text_start: usize,
     has_text: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SourcePosition {
-    pub path: String,
-    pub line: usize,
-    pub column: usize,
-    pub offset: usize,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SourceRange {
-    pub file_path: String,
-    pub start: SourcePosition,
-    pub end: SourcePosition,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum DocumentTargetKind {
-    Text,
-    VisibleStructure,
-    InvisibleSource,
-    ProviderCoarse,
-}
-
-impl DocumentTargetKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Text => "text",
-            Self::VisibleStructure => "visibleStructure",
-            Self::InvisibleSource => "invisibleSource",
-            Self::ProviderCoarse => "providerCoarse",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DocumentTarget {
-    pub kind: DocumentTargetKind,
-    pub range: SourceRange,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum DocumentTargetDirection {
-    Left,
-    Right,
-    Up,
-    Down,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum DocumentTargetIntent {
-    Delete,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DocumentTargetContext {
-    pub selected_start_offset: usize,
-    pub selected_end_offset: usize,
-    pub origin_start_offset: Option<usize>,
-    pub origin_end_offset: Option<usize>,
-    pub direction: DocumentTargetDirection,
-    #[serde(default)]
-    pub intent: Option<DocumentTargetIntent>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SourceMappingError {
-    message: String,
-}
-
-impl SourceMappingError {
-    fn new(message: impl Into<String>) -> Self {
-        Self {
-            message: message.into(),
-        }
-    }
-}
-
-impl fmt::Display for SourceMappingError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.message)
-    }
-}
-
-impl Error for SourceMappingError {}
-
 pub struct TinymistSourceMapper;
 
 pub struct TinymistSourceSession {
     workspace: MockWorkspace,
-    universe: TylinaUniverse,
+    universe: world::TylinaUniverse,
     latest_success_doc: Option<TypstDocument>,
 }
 
@@ -250,36 +52,6 @@ struct SpanResolution {
     element_start_offset: usize,
     element_end_offset: usize,
     is_text_like: bool,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct TylinaCompilerFeat;
-
-impl tinymist_world::CompilerFeat for TylinaCompilerFeat {
-    type FontResolver = FontResolverImpl;
-    type AccessModel = TylinaPathAccess;
-    type Registry = HttpRegistry;
-}
-
-type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompilerFeat>;
-
-#[derive(Debug, Clone)]
-pub struct TylinaPathAccess {
-    workspace_root: PathBuf,
-    memory: MockPathAccess,
-    system: SystemAccessModel,
-}
-
-impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
-    fn content(&self, src: &Path) -> FileResult<Bytes> {
-        if src.starts_with(&self.workspace_root) {
-            return self.memory.content(src);
-        }
-
-        self.memory
-            .content(src)
-            .or_else(|_| self.system.content(src))
-    }
 }
 
 impl TinymistSourceMapper {
@@ -302,24 +74,7 @@ impl TinymistSourceSession {
         }
 
         let mock_workspace = builder.build();
-        let registry = Arc::new(HttpRegistry::default());
-        let resolver = Arc::new(RegistryPathMapper::new(registry.clone()));
-        let access_model = TylinaPathAccess {
-            workspace_root: mock_workspace.root().to_path_buf(),
-            memory: mock_workspace.access_model(),
-            system: SystemAccessModel,
-        };
-        let universe = TylinaUniverse::new_raw(
-            mock_workspace
-                .entry_state(&main_file)
-                .map_err(|err| SourceMappingError::new(format!("failed to build entry: {err}")))?,
-            typst::Features::default(),
-            None,
-            Vfs::new(resolver, access_model),
-            registry,
-            system_font_resolver()?,
-            None,
-        );
+        let universe = world::create_universe(&mock_workspace, &main_file)?;
 
         Ok(Self {
             workspace: mock_workspace,
@@ -1543,19 +1298,6 @@ fn position_for_offset(
         column,
         offset,
     })
-}
-
-fn system_font_resolver() -> Result<Arc<FontResolverImpl>, SourceMappingError> {
-    static FONT_RESOLVER: LazyLock<Result<Arc<FontResolverImpl>, String>> = LazyLock::new(|| {
-        SystemUniverseBuilder::resolve_fonts(CompileFontArgs::default())
-            .map(Arc::new)
-            .map_err(|err| err.to_string())
-    });
-
-    FONT_RESOLVER
-        .as_ref()
-        .map(Arc::clone)
-        .map_err(|err| SourceMappingError::new(format!("failed to resolve system fonts: {err}")))
 }
 
 fn rendered_caret_positions_for_source_offset(
