@@ -11,6 +11,8 @@ const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
 const appPreferencesPath = join(rendererSrcPath, 'app/preferences.ts')
 const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document/keyboard-shortcuts.ts')
+const documentInputBridgePath = join(rendererSrcPath, 'document/input-bridge.ts')
+const previewPanePath = join(rendererSrcPath, 'document/preview-pane.tsx')
 const previewGeometryPath = join(rendererSrcPath, 'preview/geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
@@ -51,7 +53,7 @@ const sharedDocumentIntelligencePath = join(sharedSrcPath, 'document-intelligenc
 describe('Typst preview layout CSS', () => {
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
     const styles = readFileSync(stylesPath, 'utf8')
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
     const previewGeometrySource = readFileSync(previewGeometryPath, 'utf8')
 
     expect(styles).toMatch(
@@ -61,8 +63,8 @@ describe('Typst preview layout CSS', () => {
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
     expect(styles.match(/\.typstPage \{[^}]+\}/)?.[0] ?? '').not.toContain('z-index:')
     expect(styles).toMatch(/\.typstIncrementalSvgRoot \{[\s\S]*width: 100%;/)
-    expect(appSource).toContain('createTypstPreviewDocumentSize(svgPages)')
-    expect(appSource).toContain('createTypstPageOverlayStyle({')
+    expect(previewPaneSource).toContain('createTypstPreviewDocumentSize(svgPages)')
+    expect(previewPaneSource).toContain('createTypstPageOverlayStyle({')
     expect(previewGeometrySource).toContain('pageOffset.y + page.pageSize.height')
     expect(previewGeometrySource).toContain(
       'top: `${(pageOffset.y / documentSize.height) * 100}%`'
@@ -146,6 +148,7 @@ describe('Typst preview layout CSS', () => {
   test('renders provider-backed coarse source ranges as selection boxes, not fake carets', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
     const sourcePaneUiSource = readFileSync(sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(monacoSourceEditorUiPath, 'utf8')
     const monacoSourceEditorLanguageProvidersSource = readFileSync(
@@ -153,12 +156,12 @@ describe('Typst preview layout CSS', () => {
       'utf8'
     )
     const monacoTypstConfigSource = readFileSync(monacoTypstConfigPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoSourceEditorLanguageProvidersSource}\n${monacoTypstConfigSource}`
+    const sourceUi = `${appSource}\n${previewPaneSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoSourceEditorLanguageProvidersSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('applySelectedRenderedSelectionBoxes')
     expect(appSource).toContain('renderedSelectionBoxesForSourceRange')
     expect(appSource).not.toContain('createRenderedSelectionBoxes({')
-    expect(appSource).toContain('sourceSelectionBox')
+    expect(previewPaneSource).toContain('sourceSelectionBox')
     expect(sourceUi).toContain('onSelectSourceRange')
     expect(sourceUi).toContain('onDidChangeCursorSelection')
     expect(appSource).not.toContain('collapseSourceRangeToStart')
@@ -468,17 +471,17 @@ describe('Typst preview layout CSS', () => {
   })
 
   test('keeps the active Document caret, selection, or lens visible while navigating pages', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
-    expect(appSource).toContain("from './document/scroll'")
-    expect(appSource).toContain('createDocumentScrollAdjustment')
-    expect(appSource).toContain('createDocumentScrollTargetFromClientRects')
-    expect(appSource).toContain('queryDocumentScrollTargetRects')
-    expect(appSource).toContain('documentSurface.scrollTo({')
-    expect(appSource).toContain("behavior: 'auto'")
-    expect(appSource).toContain('selectedRenderedPositions')
-    expect(appSource).toContain('selectedRenderedSelectionBoxes')
-    expect(appSource).toContain('sourceLensDraft')
+    expect(previewPaneSource).toContain("from './scroll'")
+    expect(previewPaneSource).toContain('createDocumentScrollAdjustment')
+    expect(previewPaneSource).toContain('createDocumentScrollTargetFromClientRects')
+    expect(previewPaneSource).toContain('queryDocumentScrollTargetRects')
+    expect(previewPaneSource).toContain('documentSurface.scrollTo({')
+    expect(previewPaneSource).toContain("behavior: 'auto'")
+    expect(previewPaneSource).toContain('selectedRenderedPositions')
+    expect(previewPaneSource).toContain('selectedRenderedSelectionBoxes')
+    expect(previewPaneSource).toContain('sourceLensDraft')
   })
 
   test('renders SourcePane through a Monaco adapter instead of textarea mirror DOM', () => {
@@ -821,6 +824,7 @@ describe('Typst preview layout CSS', () => {
 
   test('uses Monaco and Tinymist context for source lens editing', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
     const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
     const sourceLensMonacoEditorUiSource = readFileSync(
       sourceLensMonacoEditorUiPath,
@@ -835,7 +839,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createSourceLensLanguageContext')
     expect(appSource).toContain('sourceLensLanguageContext')
     expect(sourceLensUiSource).toContain('SourceLensMonacoEditor')
-    expect(appSource).toContain('triggerKind={sourceLensDraft.triggerKind}')
+    expect(previewPaneSource).toContain('triggerKind={sourceLensDraft.triggerKind}')
     expect(sourceLensUiSource).toContain('shouldAutoTriggerSourceLensSuggest')
     expect(sourceLensMonacoEditorUiSource).toContain('autoTriggerSuggest')
     expect(sourceLensMonacoEditorUiSource).toContain('isLanguageServiceDocumentSynced')
@@ -980,12 +984,13 @@ describe('Typst preview layout CSS', () => {
   test('renders source lens as an overlay backed by a temporary preview draft', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
     const sourceLensUiSource = readFileSync(sourceLensUiPath, 'utf8')
     const sourceLensMonacoEditorUiSource = readFileSync(
       sourceLensMonacoEditorUiPath,
       'utf8'
     )
-    const lensSource = `${appSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
+    const lensSource = `${appSource}\n${previewPaneSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
 
     expect(appSource).toContain('sourceLensDraft')
     expect(appSource).toContain('handleOpenSourceLens')
@@ -1002,7 +1007,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createReferenceTriggerSourceLensDraft')
     expect(appSource).toContain('createDocumentTargetSourceLensDraft')
     expect(appSource).toContain('createLabelTriggerSourceLensDraft')
-    expect(appSource).toContain("from './source-lens/ui'")
+    expect(previewPaneSource).toContain("from '../source-lens/ui'")
     expect(appSource.indexOf("event.key === '$'")).toBeLessThan(
       appSource.indexOf('applyDocumentTextInput(currentState, event.key)')
     )
@@ -1018,7 +1023,7 @@ describe('Typst preview layout CSS', () => {
     expect(appSource.indexOf('isDocumentInsertLineBelowShortcut(event)')).toBeLessThan(
       appSource.indexOf('event.altKey ||')
     )
-    expect(appSource).toContain('initialSelection={sourceLensDraft.initialSelection}')
+    expect(previewPaneSource).toContain('initialSelection={sourceLensDraft.initialSelection}')
     expect(sourceLensMonacoEditorUiSource).toContain('applySourceLensTextInput')
     expect(sourceLensMonacoEditorUiSource).toContain('createSourceLensEnterKeyIntent')
     expect(sourceLensMonacoEditorUiSource).toContain("sourceLensEnterIntent === 'insert-newline'")
@@ -1032,14 +1037,14 @@ describe('Typst preview layout CSS', () => {
     expect(sourceLensUiSource).not.toContain(
       "(event.metaKey || event.ctrlKey) && event.key === 'Enter'"
     )
-    expect(appSource).toContain('sourceLensDraft ? [] : selectedRenderedPositions')
+    expect(previewPaneSource).toContain('sourceLensDraft ? [] : selectedRenderedPositions')
     expect(lensSource).toContain('data-testid="source-lens-button"')
     expect(lensSource).toContain('data-testid="source-lens"')
     expect(lensSource).not.toContain('data-testid="source-lens-error"')
     expect(lensSource).toContain('createSourceLensEditorLayout')
     expect(lensSource).toContain('getBoundingClientRect()')
     expect(lensSource).toContain('documentViewportRect')
-    expect(appSource).toContain('createSourceLensAvoidanceBoxes')
+    expect(previewPaneSource).toContain('createSourceLensAvoidanceBoxes')
     expect(lensSource).toContain('actionRailSize')
     expect(lensSource).toContain('new ResizeObserver(scheduleMeasure)')
     expect(lensSource).toContain('<SourceLensMonacoEditor')
@@ -1144,24 +1149,26 @@ describe('Typst preview layout CSS', () => {
 
   test('restores the Document input bridge focus after source lens finish', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const documentPreviewSource = `${appSource}\n${previewPaneSource}`
 
     expect(appSource).toContain('sourceLensFocusReturnRequest')
     expect(appSource).toContain('setSourceLensFocusReturnRequest')
     expect(appSource).toContain('documentFocusRequest={sourceLensFocusReturnRequest}')
-    expect(appSource).toContain('documentFocusRequest?: number')
-    expect(appSource).toContain('documentFocusRequest > 0')
-    expect(appSource).toMatch(
+    expect(previewPaneSource).toContain('documentFocusRequest?: number')
+    expect(previewPaneSource).toContain('documentFocusRequest > 0')
+    expect(documentPreviewSource).toMatch(
       /documentFocusRequest[\s\S]*inputBridge\.focus\(\{ preventScroll: true \}\)/
     )
   })
 
   test('keeps document keyboard focus when a structure selection unmounts the input bridge', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
-    expect(appSource).toContain('documentSurfaceRef')
-    expect(appSource).toContain('hasDocumentSelectionFeedback')
-    expect(appSource).toContain('documentSurface.focus({ preventScroll: true })')
-    expect(appSource).toMatch(
+    expect(previewPaneSource).toContain('documentSurfaceRef')
+    expect(previewPaneSource).toContain('hasDocumentSelectionFeedback')
+    expect(previewPaneSource).toContain('documentSurface.focus({ preventScroll: true })')
+    expect(previewPaneSource).toMatch(
       /!activeInputBridgePlacement[\s\S]*hasDocumentSelectionFeedback[\s\S]*documentSurface\.focus\(\{ preventScroll: true \}\)/
     )
   })
@@ -1192,20 +1199,21 @@ describe('Typst preview layout CSS', () => {
 
   test('rehydrates the incremental SVG DOM with a full frame after PreviewPane remounts', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
     expect(appSource).toContain('handleIncrementalSvgRendererReset')
     expect(appSource).toContain('forceFullRender: true')
-    expect(appSource).toContain("incrementalSvgRenderJob.frame.frameKind !== 'new'")
-    expect(appSource).toContain('rootElement.querySelector')
+    expect(previewPaneSource).toContain("incrementalSvgRenderJob.frame.frameKind !== 'new'")
+    expect(previewPaneSource).toContain('rootElement.querySelector')
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
   test('keeps the incremental SVG root mounted during loading workspace switches', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
-    expect(appSource).toContain('const shouldMountIncrementalSvgRoot =')
-    expect(appSource).toContain("previewKind === 'loading'")
-    expect(appSource).toContain('{shouldMountIncrementalSvgRoot ? (')
+    expect(previewPaneSource).toContain('const shouldMountIncrementalSvgRoot =')
+    expect(previewPaneSource).toContain("previewKind === 'loading'")
+    expect(previewPaneSource).toContain('{shouldMountIncrementalSvgRoot ? (')
   })
 
   test('does not surface incremental SVG DOM render errors as Typst compile failures', () => {
@@ -1221,15 +1229,15 @@ describe('Typst preview layout CSS', () => {
   })
 
   test('drops the incremental SVG DOM renderer before requesting full-frame recovery', () => {
-    const appSource = readFileSync(appPath, 'utf8')
-    const renderEffectCatchMatch = appSource.match(
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const renderEffectCatchMatch = previewPaneSource.match(
       /void applyFrame\(\)\.catch\(\(error\) => \{[\s\S]*?\n    \}\)/u
     )
     const renderEffectCatchSource = renderEffectCatchMatch?.[0] ?? ''
 
-    expect(appSource).toContain('const resetIncrementalSvgDomRenderer = ({')
-    expect(appSource).toContain('incrementalSvgRendererRef.current = null')
-    expect(appSource).toContain(
+    expect(previewPaneSource).toContain('const resetIncrementalSvgDomRenderer = ({')
+    expect(previewPaneSource).toContain('incrementalSvgRendererRef.current = null')
+    expect(previewPaneSource).toContain(
       'incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })'
     )
     expect(renderEffectCatchSource).toContain(
@@ -1245,12 +1253,12 @@ describe('Typst preview layout CSS', () => {
   })
 
   test('keeps the incremental SVG DOM renderer on full-window rendering until page cache exists', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
-    expect(appSource).not.toContain('createPreviewIncrementalSvgRenderWindow')
-    expect(appSource).not.toContain('createIncrementalSvgRenderWindowForViewport')
-    expect(appSource).toContain('renderer.applyFrame(incrementalSvgRenderJob.frame)')
-    expect(appSource).not.toContain(
+    expect(previewPaneSource).not.toContain('createPreviewIncrementalSvgRenderWindow')
+    expect(previewPaneSource).not.toContain('createIncrementalSvgRenderWindowForViewport')
+    expect(previewPaneSource).toContain('renderer.applyFrame(incrementalSvgRenderJob.frame)')
+    expect(previewPaneSource).not.toContain(
       'renderer.applyFrame(incrementalSvgRenderJob.frame, renderWindow)'
     )
   })
@@ -1279,30 +1287,32 @@ describe('Typst preview layout CSS', () => {
 
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const documentInputSource = `${appSource}\n${previewPaneSource}`
     const documentKeyboardShortcutsSource = readFileSync(
       documentKeyboardShortcutsPath,
       'utf8'
     )
 
-    expect(appSource).toContain('applyDocumentCompositionCancel')
+    expect(documentInputSource).toContain('applyDocumentCompositionCancel')
     expect(appSource).toContain('applyDocumentCompositionCommit')
-    expect(appSource).toContain('applyDocumentCompositionPreview')
-    expect(appSource).toContain('documentInputBridge')
-    expect(appSource).toContain('data-testid="document-input-bridge"')
-    expect(appSource).toContain('inputBridge.focus({ preventScroll: true })')
-    expect(appSource).toContain('event.currentTarget.focus({ preventScroll: true })')
-    expect(appSource).toContain('createDocumentInputBridgePlacement')
+    expect(documentInputSource).toContain('applyDocumentCompositionPreview')
+    expect(previewPaneSource).toContain('documentInputBridge')
+    expect(previewPaneSource).toContain('data-testid="document-input-bridge"')
+    expect(previewPaneSource).toContain('inputBridge.focus({ preventScroll: true })')
+    expect(previewPaneSource).toContain('event.currentTarget.focus({ preventScroll: true })')
+    expect(previewPaneSource).toContain('createDocumentInputBridgePlacement')
     expect(appSource).not.toContain('lastInputBridgePlacementRef')
     expect(appSource).not.toContain('inputBridgeRef.current?.focus()')
     expect(appSource).not.toContain('event.currentTarget.focus()')
-    expect(appSource).toContain('event.preventDefault()')
-    expect(appSource).toContain('isInteractiveDocumentControl')
+    expect(documentInputSource).toContain('event.preventDefault()')
+    expect(previewPaneSource).toContain('isInteractiveDocumentControl')
     expect(appSource).toContain('handleDocumentCompositionStart')
     expect(appSource).toContain('handleDocumentCompositionEnd')
     expect(appSource).toContain('handleDocumentInputBridgeInput')
-    expect(appSource).toContain('onCompositionStart')
-    expect(appSource).toContain('onCompositionEnd')
-    expect(appSource).toContain('onInput?.(event)')
+    expect(previewPaneSource).toContain('onCompositionStart')
+    expect(previewPaneSource).toContain('onCompositionEnd')
+    expect(previewPaneSource).toContain('onInput?.(event)')
     expect(appSource).toContain('extractDocumentInputBridgeText')
     expect(appSource).toContain('extractDocumentCompositionEndText')
     expect(appSource).toContain('isNativeCompositionKeyEvent')
@@ -1320,13 +1330,15 @@ describe('Typst preview layout CSS', () => {
 
   test('anchors the native document input bridge to the provider-backed caret', () => {
     const styles = readFileSync(stylesPath, 'utf8')
-    const appSource = readFileSync(appPath, 'utf8')
+    const documentInputBridgeSource = readFileSync(documentInputBridgePath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
     const inputBridgeRule = styles.match(/\.documentInputBridge \{[^}]+\}/)?.[0] ?? ''
 
-    expect(appSource).toContain('createDocumentInputBridgeStyle')
-    expect(appSource).toContain('selectedRenderedPositions[0]')
-    expect(appSource).toContain('createPageOverlayCaretBox')
-    expect(appSource).toContain('style={documentInputBridgeStyle}')
+    expect(previewPaneSource).toContain('createDocumentInputBridgePlacement')
+    expect(documentInputBridgeSource).toContain('createDocumentInputBridgeStyle')
+    expect(documentInputBridgeSource).toContain('selectedRenderedPositions[0]')
+    expect(documentInputBridgeSource).toContain('createPageOverlayCaretBox')
+    expect(previewPaneSource).toContain('style={documentInputBridgeStyle}')
     expect(inputBridgeRule).toContain('position: absolute;')
     expect(inputBridgeRule).toContain('z-index: 3;')
     expect(inputBridgeRule).toContain('width: min(18em, 45vw);')
@@ -1338,46 +1350,48 @@ describe('Typst preview layout CSS', () => {
   })
 
   test('does not reuse stale document input bridge placement when the provider has no caret', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
-    expect(appSource).toContain('createDocumentInputBridgePlacement')
-    expect(appSource).not.toContain('lastInputBridgePlacementRef')
-    expect(appSource).not.toContain('lastInputBridgePlacementRef.current')
-    expect(appSource).not.toContain('?? (lastInputBridgePlacementRef.current')
+    expect(previewPaneSource).toContain('createDocumentInputBridgePlacement')
+    expect(previewPaneSource).not.toContain('lastInputBridgePlacementRef')
+    expect(previewPaneSource).not.toContain('lastInputBridgePlacementRef.current')
+    expect(previewPaneSource).not.toContain('?? (lastInputBridgePlacementRef.current')
   })
 
   test('keeps the native input bridge mounted during IME composition remap gaps', () => {
-    const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
-    expect(appSource).toContain('compositionInputBridgePlacement')
-    expect(appSource).toContain('setCompositionInputBridgePlacement(inputBridgePlacement)')
-    expect(appSource).toContain('activeInputBridgePlacement')
-    expect(appSource).toContain('const activeInputBridgePlacement = isInputBridgeComposing')
-    expect(appSource).toContain('? (compositionInputBridgePlacement ?? inputBridgePlacement)')
-    expect(appSource).not.toContain('lastInputBridgePlacementRef')
+    expect(previewPaneSource).toContain('compositionInputBridgePlacement')
+    expect(previewPaneSource).toContain('setCompositionInputBridgePlacement(inputBridgePlacement)')
+    expect(previewPaneSource).toContain('activeInputBridgePlacement')
+    expect(previewPaneSource).toContain('const activeInputBridgePlacement = isInputBridgeComposing')
+    expect(previewPaneSource).toContain('? (compositionInputBridgePlacement ?? inputBridgePlacement)')
+    expect(previewPaneSource).not.toContain('lastInputBridgePlacementRef')
   })
 
   test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
-    const compositionEndHandlerStart = appSource.indexOf('onCompositionEnd={(event) => {')
-    const inputHandlerStart = appSource.indexOf('onInput={(event) => {')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const documentInputSource = `${appSource}\n${previewPaneSource}`
+    const compositionEndHandlerStart = previewPaneSource.indexOf('onCompositionEnd={(event) => {')
+    const inputHandlerStart = previewPaneSource.indexOf('onInput={(event) => {')
     const compositionEndHandler =
       compositionEndHandlerStart >= 0 && inputHandlerStart > compositionEndHandlerStart
-        ? appSource.slice(compositionEndHandlerStart, inputHandlerStart)
+        ? previewPaneSource.slice(compositionEndHandlerStart, inputHandlerStart)
         : ''
 
-    expect(appSource).toContain('isInputBridgeComposing')
-    expect(appSource).toContain("data-composing={isInputBridgeComposing ? 'true' : undefined}")
-    expect(appSource).toContain("setIsInputBridgeComposing(true)")
-    expect(appSource).toContain("setIsInputBridgeComposing(false)")
-    expect(appSource).toContain('applyDocumentCompositionPreview(currentState, text)')
-    expect(appSource).toContain('applyDocumentCompositionCancel(currentState)')
+    expect(previewPaneSource).toContain('isInputBridgeComposing')
+    expect(previewPaneSource).toContain("data-composing={isInputBridgeComposing ? 'true' : undefined}")
+    expect(previewPaneSource).toContain("setIsInputBridgeComposing(true)")
+    expect(previewPaneSource).toContain("setIsInputBridgeComposing(false)")
+    expect(documentInputSource).toContain('applyDocumentCompositionPreview(currentState, text)')
+    expect(documentInputSource).toContain('applyDocumentCompositionCancel(currentState)')
     expect(appSource).toContain('nativeEvent.isComposing')
-    expect(appSource).toContain('isCompositionSessionInput')
-    expect(appSource).toContain('isInputBridgeComposing || isComposingInput')
-    expect(appSource).toContain('scheduleInputBridgeCompositionRelease')
-    expect(appSource).toContain('releaseInputBridgeCompositionPlacement')
+    expect(previewPaneSource).toContain('isCompositionSessionInput')
+    expect(previewPaneSource).toContain('isInputBridgeComposing || isComposingInput')
+    expect(previewPaneSource).toContain('scheduleInputBridgeCompositionRelease')
+    expect(previewPaneSource).toContain('releaseInputBridgeCompositionPlacement')
     expect(styles).not.toContain(".documentInputBridge[data-composing='true']")
     expect(compositionEndHandler).toContain('scheduleInputBridgeCompositionRelease()')
     expect(compositionEndHandler).not.toContain('setIsInputBridgeComposing(false)')
@@ -1555,27 +1569,29 @@ describe('Typst preview layout CSS', () => {
 
   test('routes document pointer drags through provider-backed source ranges', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const documentPointerSource = `${appSource}\n${previewPaneSource}`
 
     expect(appSource).toContain('handlePreviewPageDragStart')
     expect(appSource).toContain('handlePreviewPageDragMove')
     expect(appSource).toContain('handlePreviewPageDragEnd')
     expect(appSource).toContain('handlePreviewPageDoubleClick')
     expect(appSource).toContain('handlePreviewPageShiftClick')
-    expect(appSource).toContain('onPageDoubleClick')
-    expect(appSource).toContain('onPageDragMove')
+    expect(previewPaneSource).toContain('onPageDoubleClick')
+    expect(previewPaneSource).toContain('onPageDragMove')
     expect(appSource).toContain('createSourceRangeBetweenSourceRanges')
     expect(appSource).toContain('applyDocumentDragSelection')
     expect(appSource).toContain('applyDocumentDoubleClickSelection')
     expect(appSource).toContain('applyDocumentShiftClickSelection')
     expect(appSource).toContain('documentDragRequestIdRef')
-    expect(appSource).toContain('shiftKey')
-    expect(appSource).toContain('onDoubleClick')
-    expect(appSource).toContain('setPointerCapture')
-    expect(appSource).toContain('onPointerMove')
-    expect(appSource).toContain('onPointerUp')
+    expect(documentPointerSource).toContain('shiftKey')
+    expect(previewPaneSource).toContain('onDoubleClick')
+    expect(previewPaneSource).toContain('setPointerCapture')
+    expect(previewPaneSource).toContain('onPointerMove')
+    expect(previewPaneSource).toContain('onPointerUp')
     expect(appSource).toContain('resolveSourceRangeForPagePoint')
-    expect(appSource).not.toContain('window.getSelection()')
-    expect(appSource).not.toContain('.textContent')
+    expect(documentPointerSource).not.toContain('window.getSelection()')
+    expect(documentPointerSource).not.toContain('.textContent')
   })
 
   test('uses the active preview snapshot when resolving document clicks from anchor drafts', () => {
@@ -1616,13 +1632,13 @@ describe('Typst preview layout CSS', () => {
   })
 
   test('keeps document surface focus handling from blocking page point mapping', () => {
-    const appSource = readFileSync(appPath, 'utf8')
-    const surfacePointerStart = appSource.indexOf(
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
+    const surfacePointerStart = previewPaneSource.indexOf(
       'onPointerDown={(event) => {\n        if (isInteractiveDocumentControl(event.target)) {'
     )
-    const surfacePointerSource = appSource.slice(
+    const surfacePointerSource = previewPaneSource.slice(
       surfacePointerStart,
-      appSource.indexOf('      tabIndex={previewKind ===', surfacePointerStart)
+      previewPaneSource.indexOf('      tabIndex={previewKind ===', surfacePointerStart)
     )
 
     expect(surfacePointerStart).toBeGreaterThan(0)
@@ -1665,18 +1681,19 @@ describe('Typst preview layout CSS', () => {
   test('uses a real first-render loading surface instead of source-derived scaffold text', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
     expect(appSource).toContain('createInitialLoadingEditorState')
-    expect(appSource).toContain("data-testid=\"preview-loading\"")
-    expect(appSource).toContain("data-testid=\"preview-first-render-error\"")
-    expect(appSource).toContain('const shouldMountIncrementalSvgRoot =')
-    expect(appSource).toContain("previewKind === 'loading'")
-    expect(appSource).toContain('{shouldMountIncrementalSvgRoot ? (')
-    expect(appSource).toContain("role=\"progressbar\"")
-    expect(appSource).toContain('aria-label="Loading"')
-    expect(appSource).toContain('<strong>Loading</strong>')
-    expect(appSource).not.toContain('Loading Typst preview')
-    expect(appSource).not.toContain('Loading Tylina')
+    expect(previewPaneSource).toContain("data-testid=\"preview-loading\"")
+    expect(previewPaneSource).toContain("data-testid=\"preview-first-render-error\"")
+    expect(previewPaneSource).toContain('const shouldMountIncrementalSvgRoot =')
+    expect(previewPaneSource).toContain("previewKind === 'loading'")
+    expect(previewPaneSource).toContain('{shouldMountIncrementalSvgRoot ? (')
+    expect(previewPaneSource).toContain("role=\"progressbar\"")
+    expect(previewPaneSource).toContain('aria-label="Loading"')
+    expect(previewPaneSource).toContain('<strong>Loading</strong>')
+    expect(previewPaneSource).not.toContain('Loading Typst preview')
+    expect(previewPaneSource).not.toContain('Loading Tylina')
     expect(appSource).toContain("editorState.preview.kind === 'typst'")
     expect(styles).toContain('.previewLoading')
     expect(styles).toContain('position: absolute')
@@ -1690,15 +1707,16 @@ describe('Typst preview layout CSS', () => {
   test('shows a no-main workspace surface instead of stale document content while browsing folders', () => {
     const styles = readFileSync(stylesPath, 'utf8')
     const appSource = readFileSync(appPath, 'utf8')
+    const previewPaneSource = readFileSync(previewPanePath, 'utf8')
 
     expect(appSource).toContain('const isBrowsingWorkspaceWithoutMain =')
     expect(appSource).toContain('createBrowsingWorkspaceRecordFromPersistedWorkspaceSession')
     expect(appSource).toContain('createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord')
     expect(appSource).toContain('WorkspaceNoMainDocumentSurface')
     expect(appSource).toContain('isBrowsingWorkspaceWithoutMain ? (')
-    expect(appSource).toContain('data-preview-kind="workspace-empty"')
-    expect(appSource).toContain('data-testid="workspace-empty-document"')
-    expect(appSource).toContain('Double-click a Typst file in Files to set the main file.')
+    expect(previewPaneSource).toContain('data-preview-kind="workspace-empty"')
+    expect(previewPaneSource).toContain('data-testid="workspace-empty-document"')
+    expect(previewPaneSource).toContain('Double-click a Typst file in Files to set the main file.')
     expect(styles).toContain('.workspaceEmptyDocument')
     expect(styles).toContain('.workspaceEmptyState')
   })
