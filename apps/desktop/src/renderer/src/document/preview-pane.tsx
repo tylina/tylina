@@ -9,7 +9,6 @@ import type {
 } from 'react'
 
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
-import type { WhitespaceHintDisplay } from '../../../shared/editor-settings'
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
@@ -39,16 +38,21 @@ import {
 import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,
-  createTypstPreviewStackStyle,
-  getRenderedSvgPageOffset
+  createTypstPreviewStackStyle
 } from '../preview/geometry'
 import {
   createIncrementalSvgDomRenderer,
-  type IncrementalSvgDomRenderResult,
   type IncrementalSvgDomRenderer
 } from '../preview/incremental-svg-dom-renderer'
-import { createPathBasename } from '../workspace/open-result'
-import type { PersistedWorkspaceRecord } from '../../../shared/workspace-persistence'
+import {
+  createIncrementalSvgRenderStateResult,
+  createSourceLensAvoidanceBoxes,
+  DocumentWhitespaceHintOverlay,
+  type ActiveWhitespaceHintDisplay
+} from './preview-overlays'
+
+export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
+export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
 
 export interface PreviewPagePoint {
   pageIndex: number
@@ -65,109 +69,7 @@ export interface IncrementalSvgRenderJob {
   frame: IncrementalSvgFrame
 }
 
-export type ActiveWhitespaceHintDisplay = Exclude<WhitespaceHintDisplay, 'off'>
-
 const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
-
-function createSourceLensAvoidanceBoxes({
-  anchorPage,
-  boxes,
-  pages
-}: {
-  anchorPage: EditorState['preview']['svgPages'][number]
-  boxes: EditorState['selectedRenderedSelectionBoxes']
-  pages: EditorState['preview']['svgPages']
-}): EditorState['selectedRenderedSelectionBoxes'] {
-  const anchorPageOffset = getRenderedSvgPageOffset(anchorPage)
-
-  return boxes.flatMap((box) => {
-    const boxPage = pages.find((page) => page.pageIndex === box.pageIndex)
-    if (!boxPage) {
-      return []
-    }
-
-    const boxPageOffset = getRenderedSvgPageOffset(boxPage)
-    return [
-      {
-        ...box,
-        pageIndex: anchorPage.pageIndex,
-        x: box.x + boxPageOffset.x - anchorPageOffset.x,
-        y: box.y + boxPageOffset.y - anchorPageOffset.y
-      }
-    ]
-  })
-}
-
-function createIncrementalSvgRenderStateResult(
-  result: IncrementalSvgDomRenderResult
-): IncrementalSvgRenderStateResult {
-  return {
-    sourceRevision: result.sourceRevision,
-    pages: result.pages.map((page) => ({
-      pageIndex: page.pageIndex,
-      pageSize: { ...page.pageSize },
-      pageOffset: { ...page.pageOffset }
-    }))
-  }
-}
-
-export function WorkspaceNoMainDocumentSurface({
-  workspace
-}: {
-  workspace: PersistedWorkspaceRecord | null
-}): JSX.Element {
-  const title = workspace ? createPathBasename(workspace.rootPath) : 'Workspace'
-
-  return (
-    <section
-      className="documentSurface workspaceEmptyDocument"
-      aria-label="Workspace without a main file"
-      data-testid="workspace-empty-document"
-      data-preview-kind="workspace-empty"
-      tabIndex={-1}
-    >
-      <article className="workspaceEmptyState">
-        <strong>{title}</strong>
-        <span>Double-click a Typst file in Files to set the main file.</span>
-      </article>
-    </section>
-  )
-}
-
-function DocumentWhitespaceHintOverlay({
-  hint,
-  display,
-  position,
-  pageSize
-}: {
-  hint: DocumentWhitespaceHint
-  display: ActiveWhitespaceHintDisplay
-  position: EditorState['selectedRenderedPositions'][number]
-  pageSize: { width: number; height: number }
-}): JSX.Element {
-  const overlayBox = createPageOverlayCaretBox({ position, pageSize })
-  const className = [
-    'sourceWhitespaceHint',
-    display === 'color' ? 'sourceWhitespaceHintColor' : 'sourceWhitespaceHintSymbol',
-    hint.kind === 'spaces'
-      ? 'sourceWhitespaceHintSpaces'
-      : 'sourceWhitespaceHintBlankLines'
-  ].join(' ')
-
-  return (
-    <span
-      aria-hidden="true"
-      className={className}
-      data-testid="source-whitespace-hint"
-      style={{
-        left: `${overlayBox.leftPercent}%`,
-        top: `${overlayBox.topPercent}%`
-      }}
-    >
-      {display === 'color' ? hint.count : hint.label}
-    </span>
-  )
-}
 
 export function PreviewPane({
   lines,
