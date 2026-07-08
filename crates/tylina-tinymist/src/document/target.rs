@@ -1,0 +1,737 @@
+use std::ops::Range;
+
+use tinymist_std::typst::TypstDocument;
+use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
+
+use crate::{
+    SourceMappingError,
+    rendered::{
+        rendered_containing_selection_boxes_for_source_range,
+        rendered_exact_selection_boxes_for_source_range,
+    },
+    source::{
+        has_blank_line_between, nearest_char_boundary, next_char_boundary, position_for_offset,
+        previous_char_boundary, source_line_bounds, source_range_contains_cursor,
+        source_range_contains_cursor_or_end, source_ranges_touch,
+    },
+    types::{
+        DocumentTarget, DocumentTargetContext, DocumentTargetDirection, DocumentTargetKind,
+        SourceRange,
+    },
+};
+
+pub(crate) fn collapsed_source_range(
+    source: &Source,
+    file_path: &str,
+    offset: usize,
+) -> Result<SourceRange, SourceMappingError> {
+    let position = position_for_offset(source, file_path, offset)?;
+    Ok(SourceRange {
+        file_path: file_path.to_owned(),
+        start: position.clone(),
+        end: position,
+    })
+}
+
+pub(crate) fn document_deletion_target_for_context(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    root: &LinkedNode,
+    context: DocumentTargetContext,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let caret_offset = nearest_char_boundary(
+        source.text(),
+        match context.direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+                context.selected_start_offset
+            }
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+                context.selected_end_offset
+            }
+        },
+    );
+
+    if let Some(target_node) =
+        document_target_boundary_node_for_deletion(root, caret_offset, context.direction)
+    {
+        return document_target_for_semantic_node(
+            source,
+            file_path,
+            doc,
+            &target_node,
+            caret_offset,
+            true,
+            true,
+        );
+    }
+
+    let probe_offset = match context.direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+            previous_char_boundary(source.text(), caret_offset)
+        }
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+            next_char_boundary(source.text(), caret_offset)
+        }
+    };
+    if probe_offset == caret_offset {
+        return Ok(None);
+    }
+
+    let Some(leaf) = document_target_leaf_at(root, probe_offset) else {
+        return Ok(None);
+    };
+
+    if leaf.kind() == SyntaxKind::Text {
+        return Ok(Some(DocumentTarget {
+            kind: DocumentTargetKind::Text,
+            range: collapsed_source_range(source, file_path, probe_offset)?,
+        }));
+    }
+
+    let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
+        return Ok(None);
+    };
+
+    document_target_for_semantic_node(
+        source,
+        file_path,
+        doc,
+        &target_node,
+        probe_offset,
+        false,
+        true,
+    )
+}
+
+pub(crate) fn document_target_for_semantic_node(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    target_node: &LinkedNode,
+    source_offset: usize,
+    allow_visible_boundary: bool,
+    allow_text_slot_placeholder: bool,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let mut range = document_target_source_range(target_node);
+    if range.start == range.end {
+        return Ok(None);
+    }
+
+    let is_intrinsically_invisible = is_intrinsically_invisible_document_target_node(target_node);
+    let kind = document_target_kind_for_node_range(doc, source, target_node, &range);
+    if !allow_visible_boundary
+        && (source_offset == range.start || source_offset == range.end)
+        && !is_intrinsically_invisible
+        && !is_line_start_document_target_boundary(source.text(), source_offset, &range, kind)
+    {
+        return Ok(None);
+    }
+
+    if allow_text_slot_placeholder
+        && kind == DocumentTargetKind::VisibleStructure
+        && is_visible_text_slot_without_rendered_caret(source.text(), target_node, source_offset)
+    {
+        return Ok(None);
+    }
+
+    if kind == DocumentTargetKind::InvisibleSource {
+        range = expand_contiguous_invisible_document_target_range(doc, source, target_node, range);
+    }
+
+    Ok(Some(DocumentTarget {
+        kind,
+        range: SourceRange {
+            file_path: file_path.to_owned(),
+            start: position_for_offset(source, file_path, range.start)?,
+            end: position_for_offset(source, file_path, range.end)?,
+        },
+    }))
+}
+
+fn document_target_kind_for_node_range(
+    doc: &TypstDocument,
+    source: &Source,
+    target_node: &LinkedNode,
+    range: &Range<usize>,
+) -> DocumentTargetKind {
+    if is_intrinsically_invisible_document_target_node(target_node) {
+        return DocumentTargetKind::InvisibleSource;
+    }
+
+    let rendered_boxes =
+        rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end);
+    if !rendered_boxes.is_empty() {
+        return DocumentTargetKind::VisibleStructure;
+    }
+
+    if target_node.kind() == SyntaxKind::Raw {
+        return DocumentTargetKind::ProviderCoarse;
+    }
+
+    if rendered_containing_selection_boxes_for_source_range(doc, source, range.start, range.end)
+        .is_empty()
+    {
+        DocumentTargetKind::InvisibleSource
+    } else {
+        DocumentTargetKind::ProviderCoarse
+    }
+}
+
+fn is_line_start_document_target_boundary(
+    source_text: &str,
+    source_offset: usize,
+    range: &Range<usize>,
+    kind: DocumentTargetKind,
+) -> bool {
+    if kind == DocumentTargetKind::Text {
+        return false;
+    }
+
+    if source_offset != range.start {
+        return false;
+    }
+
+    let (line_start, _) = source_line_bounds(source_text, source_offset);
+    source_text[line_start..source_offset]
+        .chars()
+        .all(char::is_whitespace)
+}
+
+fn is_visible_text_slot_without_rendered_caret(
+    source_text: &str,
+    target_node: &LinkedNode,
+    source_offset: usize,
+) -> bool {
+    let target_range = document_target_source_range(target_node);
+    if !source_range_contains_cursor_or_end(&target_range, source_offset) {
+        return false;
+    }
+
+    let Some(before_leaf) = target_node.leaf_at(source_offset, Side::Before) else {
+        return false;
+    };
+
+    if is_plain_text_leaf_inside_range(&before_leaf, &target_range)
+        && source_range_contains_cursor_or_end(&before_leaf.range(), source_offset)
+    {
+        return true;
+    }
+
+    if is_same_line_text_slot_space(source_text, &before_leaf, &target_range, source_offset) {
+        return true;
+    }
+
+    target_node
+        .leaf_at(source_offset, Side::After)
+        .is_some_and(|after_leaf| {
+            is_same_line_text_slot_space(source_text, &after_leaf, &target_range, source_offset)
+        })
+}
+
+fn is_same_line_text_slot_space(
+    source_text: &str,
+    leaf: &LinkedNode,
+    target_range: &Range<usize>,
+    source_offset: usize,
+) -> bool {
+    if leaf.kind() != SyntaxKind::Space
+        || !source_range_contains_cursor_or_end(&leaf.range(), source_offset)
+    {
+        return false;
+    }
+
+    let space_range = leaf.range();
+    if source_text
+        .get(space_range.start..space_range.end)
+        .is_none_or(|text| text.contains('\n'))
+    {
+        return false;
+    }
+
+    leaf.prev_leaf()
+        .is_some_and(|previous_leaf| is_plain_text_leaf_inside_range(&previous_leaf, target_range))
+        || leaf
+            .next_leaf()
+            .is_some_and(|next_leaf| is_plain_text_leaf_inside_range(&next_leaf, target_range))
+}
+
+fn is_plain_text_leaf_inside_range(leaf: &LinkedNode, range: &Range<usize>) -> bool {
+    leaf.kind() == SyntaxKind::Text
+        && range.start <= leaf.range().start
+        && leaf.range().end <= range.end
+}
+
+fn expand_contiguous_invisible_document_target_range(
+    doc: &TypstDocument,
+    source: &Source,
+    target_node: &LinkedNode,
+    range: Range<usize>,
+) -> Range<usize> {
+    let mut expanded_range = range;
+    let mut left_node = target_node.clone();
+    while let Some(previous_node) =
+        adjacent_invisible_document_target_node(doc, source, &left_node, Side::Before)
+    {
+        let previous_range = document_target_source_range(&previous_node);
+        if has_blank_line_between(source.text(), previous_range.end, expanded_range.start) {
+            break;
+        }
+
+        expanded_range.start = previous_range.start;
+        left_node = previous_node;
+    }
+
+    let mut right_node = target_node.clone();
+    while let Some(next_node) =
+        adjacent_invisible_document_target_node(doc, source, &right_node, Side::After)
+    {
+        let next_range = document_target_source_range(&next_node);
+        if has_blank_line_between(source.text(), expanded_range.end, next_range.start) {
+            break;
+        }
+
+        expanded_range.end = next_range.end;
+        right_node = next_node;
+    }
+
+    expanded_range
+}
+
+fn adjacent_invisible_document_target_node<'a>(
+    doc: &TypstDocument,
+    source: &Source,
+    anchor_node: &LinkedNode<'a>,
+    side: Side,
+) -> Option<LinkedNode<'a>> {
+    let anchor_range = document_target_source_range(anchor_node);
+    let mut current = match side {
+        Side::Before => anchor_node.leftmost_leaf()?.prev_leaf()?,
+        Side::After => anchor_node.rightmost_leaf()?.next_leaf()?,
+    };
+
+    loop {
+        if current.kind().is_trivia() || current.kind() == SyntaxKind::Hash {
+            current = match side {
+                Side::Before => current.prev_leaf()?,
+                Side::After => current.next_leaf()?,
+            };
+            continue;
+        }
+
+        let semantic_node =
+            document_target_semantic_node_for_node(&current).unwrap_or_else(|| current.clone());
+        if !should_use_document_target_node(semantic_node.kind()) {
+            return None;
+        }
+
+        let range = document_target_source_range(&semantic_node);
+        if range == anchor_range {
+            current = match side {
+                Side::Before => current.prev_leaf()?,
+                Side::After => current.next_leaf()?,
+            };
+            continue;
+        }
+
+        if range.start == range.end {
+            return None;
+        }
+
+        if document_target_kind_for_node_range(doc, source, &semantic_node, &range)
+            == DocumentTargetKind::InvisibleSource
+        {
+            return Some(semantic_node);
+        }
+
+        return None;
+    }
+}
+
+pub(crate) fn document_structure_entry_target_for_context(
+    source: &Source,
+    file_path: &str,
+    root: &LinkedNode,
+    context: DocumentTargetContext,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let selected_range = nearest_char_boundary(source.text(), context.selected_start_offset)
+        ..nearest_char_boundary(source.text(), context.selected_end_offset);
+    if selected_range.start >= selected_range.end {
+        return Ok(None);
+    }
+
+    let Some(target_node) = document_target_node_for_source_range(root, &selected_range) else {
+        return Ok(None);
+    };
+    let origin_range = document_target_context_origin_range(source.text(), context);
+    let Some(entry_offset) =
+        document_text_entry_offset_for_node(&target_node, context.direction, origin_range)
+    else {
+        return Ok(None);
+    };
+
+    Ok(Some(DocumentTarget {
+        kind: DocumentTargetKind::Text,
+        range: collapsed_source_range(source, file_path, entry_offset)?,
+    }))
+}
+
+fn document_target_node_for_source_range<'a>(
+    node: &LinkedNode<'a>,
+    selected_range: &Range<usize>,
+) -> Option<LinkedNode<'a>> {
+    if should_use_document_target_node(node.kind()) {
+        let range = document_target_source_range(node);
+        if range.start == selected_range.start && range.end == selected_range.end {
+            return Some(node.clone());
+        }
+    }
+
+    for child in node.children() {
+        if let Some(found) = document_target_node_for_source_range(&child, selected_range) {
+            return Some(found);
+        }
+    }
+
+    None
+}
+
+fn document_text_entry_offset_for_node(
+    node: &LinkedNode,
+    direction: DocumentTargetDirection,
+    origin_range: Option<Range<usize>>,
+) -> Option<usize> {
+    if !should_enter_document_structure_text(node.kind()) {
+        return None;
+    }
+
+    let text_leaves = document_text_leaf_ranges_in_node(node);
+    if let Some(origin_range) = origin_range {
+        return match direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => text_leaves
+                .iter()
+                .rev()
+                .find(|leaf_range| {
+                    leaf_range.end <= origin_range.start
+                        && !source_ranges_touch(leaf_range, &origin_range)
+                })
+                .map(|leaf_range| leaf_range.end),
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => text_leaves
+                .iter()
+                .find(|leaf_range| {
+                    leaf_range.start >= origin_range.end
+                        && !source_ranges_touch(leaf_range, &origin_range)
+                })
+                .map(|leaf_range| leaf_range.start),
+        };
+    }
+
+    match direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+            text_leaves.last().map(|leaf_range| leaf_range.end)
+        }
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+            text_leaves.first().map(|leaf_range| leaf_range.start)
+        }
+    }
+}
+
+fn document_target_context_origin_range(
+    source: &str,
+    context: DocumentTargetContext,
+) -> Option<Range<usize>> {
+    let start = nearest_char_boundary(source, context.origin_start_offset?);
+    let end = nearest_char_boundary(source, context.origin_end_offset?);
+    Some(start.min(end)..start.max(end))
+}
+
+pub(crate) fn label_attach_target_node_before_offset<'a>(
+    source: &str,
+    root: &'a LinkedNode<'a>,
+    offset: usize,
+) -> Option<LinkedNode<'a>> {
+    let mut leaf = root.leaf_at(offset, Side::Before)?;
+    while leaf.kind().is_trivia() || leaf.range().end > offset {
+        leaf = leaf.prev_leaf()?;
+    }
+
+    let target_node = document_target_semantic_node_for_node(&leaf)?;
+    let target_range = document_target_source_range(&target_node);
+    if target_range.end > offset {
+        return None;
+    }
+
+    if !source[target_range.end..offset]
+        .chars()
+        .all(char::is_whitespace)
+    {
+        return None;
+    }
+
+    Some(target_node)
+}
+
+fn document_text_leaf_ranges_in_node(node: &LinkedNode) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    collect_document_text_leaf_ranges(node, &mut ranges);
+    ranges
+}
+
+fn collect_document_text_leaf_ranges(node: &LinkedNode, ranges: &mut Vec<Range<usize>>) {
+    if is_document_text_leaf(node) {
+        ranges.push(node.range());
+        return;
+    }
+
+    for child in node.children() {
+        collect_document_text_leaf_ranges(&child, ranges);
+    }
+}
+
+fn should_enter_document_structure_text(kind: SyntaxKind) -> bool {
+    !matches!(kind, SyntaxKind::Equation | SyntaxKind::MathCall)
+}
+
+fn is_document_text_leaf(node: &LinkedNode) -> bool {
+    matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+}
+
+pub(crate) fn document_target_leaf_at<'a>(
+    root: &'a LinkedNode<'a>,
+    cursor: usize,
+) -> Option<LinkedNode<'a>> {
+    if let Some(text_leaf) = root.leaf_at(cursor, Side::Before).filter(|node| {
+        node.range().end == cursor && matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText)
+    }) {
+        return Some(text_leaf);
+    }
+
+    let leaf = root
+        .leaf_at(cursor, Side::After)
+        .filter(|node| source_range_contains_cursor(&node.range(), cursor))
+        .or_else(|| {
+            root.leaf_at(cursor, Side::Before)
+                .filter(|node| source_range_contains_cursor_or_end(&node.range(), cursor))
+        })?;
+    let leaf = if leaf.kind().is_trivia() && leaf.range().start == cursor {
+        leaf.prev_leaf().unwrap_or(leaf)
+    } else {
+        leaf
+    };
+
+    if leaf.kind() == SyntaxKind::Hash {
+        return leaf.next_leaf();
+    }
+
+    Some(leaf)
+}
+
+fn document_target_boundary_node_for_deletion<'a>(
+    root: &'a LinkedNode<'a>,
+    cursor: usize,
+    direction: DocumentTargetDirection,
+) -> Option<LinkedNode<'a>> {
+    let mut best = None;
+    collect_document_target_boundary_node(root.clone(), cursor, direction, &mut best);
+    best.map(|(_, node)| node)
+}
+
+fn collect_document_target_boundary_node<'a>(
+    node: LinkedNode<'a>,
+    cursor: usize,
+    direction: DocumentTargetDirection,
+    best: &mut Option<(Range<usize>, LinkedNode<'a>)>,
+) {
+    if should_use_document_target_node(node.kind()) {
+        let semantic_node =
+            document_target_semantic_node_for_node(&node).unwrap_or_else(|| node.clone());
+        let range = document_target_source_range(&semantic_node);
+        let is_boundary = match direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => range.end == cursor,
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => range.start == cursor,
+        };
+
+        if is_boundary && range.start < range.end {
+            let should_replace = best
+                .as_ref()
+                .map(|(best_range, _)| range.len() < best_range.len())
+                .unwrap_or(true);
+            if should_replace {
+                *best = Some((range, semantic_node));
+            }
+        }
+    }
+
+    for child in node.children() {
+        collect_document_target_boundary_node(child, cursor, direction, best);
+    }
+}
+
+pub(crate) fn document_target_semantic_node_for_node<'a>(
+    node: &LinkedNode<'a>,
+) -> Option<LinkedNode<'a>> {
+    let mut current = Some(node.clone());
+    let mut target = None;
+    let mut crossed_content_block_with_inner_target = false;
+
+    while let Some(current_node) = current {
+        if current_node.kind() == SyntaxKind::Label {
+            if let Some(labeled_node) = labeled_document_target_node_for_label(&current_node) {
+                target = Some(labeled_node);
+            }
+        } else if current_node.kind() == SyntaxKind::ContentBlock {
+            if target.is_some() {
+                crossed_content_block_with_inner_target = true;
+            } else {
+                if let Some(attached_node) =
+                    attached_content_document_target_node_for_content_block(&current_node)
+                {
+                    target = Some(attached_node);
+                } else if should_use_document_target_node(current_node.kind()) {
+                    target = Some(current_node.clone());
+                }
+            }
+        } else if !crossed_content_block_with_inner_target
+            && should_use_document_target_node(current_node.kind())
+        {
+            target = Some(current_node.clone());
+        }
+
+        current = current_node.parent().cloned();
+    }
+
+    target
+}
+
+fn labeled_document_target_node_for_label<'a>(label: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let candidate = attached_document_target_head_before(label)?;
+    if should_use_document_target_node(candidate.kind()) {
+        return Some(candidate);
+    }
+
+    document_target_semantic_node_for_node(&candidate)
+}
+
+fn attached_content_document_target_node_for_content_block<'a>(
+    content_block: &LinkedNode<'a>,
+) -> Option<LinkedNode<'a>> {
+    let candidate = attached_document_target_head_before(content_block)?;
+    if should_use_document_target_node(candidate.kind()) {
+        return Some(candidate);
+    }
+
+    document_target_semantic_node_for_node(&candidate)
+}
+
+fn attached_document_target_head_before<'a>(node: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    let mut candidate = node.prev_sibling()?;
+    while candidate.kind() == SyntaxKind::ContentBlock {
+        candidate = candidate.prev_sibling()?;
+    }
+
+    Some(candidate)
+}
+
+fn should_use_document_target_node(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        SyntaxKind::Heading
+            | SyntaxKind::Equation
+            | SyntaxKind::Raw
+            | SyntaxKind::Ref
+            | SyntaxKind::Label
+            | SyntaxKind::FuncCall
+            | SyntaxKind::MathCall
+            | SyntaxKind::CodeBlock
+            | SyntaxKind::ContentBlock
+            | SyntaxKind::LetBinding
+            | SyntaxKind::SetRule
+            | SyntaxKind::ShowRule
+            | SyntaxKind::ModuleImport
+            | SyntaxKind::ModuleInclude
+            | SyntaxKind::LineComment
+            | SyntaxKind::BlockComment
+    )
+}
+
+fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {
+    matches!(
+        node.kind(),
+        SyntaxKind::LetBinding
+            | SyntaxKind::SetRule
+            | SyntaxKind::ShowRule
+            | SyntaxKind::ModuleImport
+            | SyntaxKind::ModuleInclude
+            | SyntaxKind::LineComment
+            | SyntaxKind::BlockComment
+    )
+}
+
+fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
+    let range = node.range();
+    let Some(left_leaf) = node.leftmost_leaf() else {
+        return range;
+    };
+    let Some(previous_leaf) = left_leaf.prev_leaf() else {
+        return range;
+    };
+    if previous_leaf.kind() == SyntaxKind::Hash && previous_leaf.range().end == range.start {
+        previous_leaf.range().start..range.end
+    } else {
+        range
+    }
+}
+
+fn document_target_source_range(node: &LinkedNode) -> Range<usize> {
+    let mut range = source_range_with_preceding_hash_leaf(node);
+    extend_document_target_suffix_range(node, &mut range);
+    range
+}
+
+fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usize>) {
+    let mut current = node.clone();
+
+    while let Some(next) = current.next_sibling() {
+        if next.kind().is_trivia() {
+            current = next;
+            continue;
+        }
+
+        if next.kind() == SyntaxKind::ContentBlock {
+            range.end = next.range().end;
+            current = next;
+            continue;
+        }
+
+        if next.kind() == SyntaxKind::Label {
+            range.end = next.range().end;
+        }
+
+        break;
+    }
+}
+
+pub(crate) fn block_equation_target_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+    let mut current = Some(node.clone());
+    while let Some(current_node) = current {
+        if current_node.kind() == SyntaxKind::Equation
+            && current_node
+                .cast::<ast::Equation>()
+                .is_some_and(ast::Equation::block)
+        {
+            return Some(document_target_source_range(&current_node));
+        }
+
+        current = current_node.parent().cloned();
+    }
+
+    None
+}
+
+pub(crate) fn non_text_document_target_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {
+    if is_document_text_leaf(node) {
+        return None;
+    }
+
+    document_target_semantic_node_for_node(node).map(|node| document_target_source_range(&node))
+}
