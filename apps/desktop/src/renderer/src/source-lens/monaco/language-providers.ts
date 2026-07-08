@@ -43,7 +43,6 @@ import type { SourceEditorLanguageServiceSession } from '../../source-editor/lan
 import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES,
-  applySemanticTokenDeltaResponse,
   createMonacoSemanticTokens
 } from '../../source-editor/semantic-tokens'
 import {
@@ -76,6 +75,12 @@ import {
   emptySourceLensMonacoCodeActionList,
   emptySourceLensMonacoInlayHintList
 } from './language-provider-helpers'
+import {
+  createSourceLensInlayHintCacheScope,
+  createSourceSemanticTokensCacheEntry,
+  requestSourceLensSemanticTokens,
+  type SourceLensSemanticTokensCacheEntry
+} from './language-provider-cache'
 
 export function registerSourceLensMonacoLanguageProviders({
   languageId,
@@ -90,7 +95,7 @@ export function registerSourceLensMonacoLanguageProviders({
   languageServiceSessionRef: { current: SourceEditorLanguageServiceSession | null }
   diagnosticMarkersRef: { current: SourceEditorDiagnosticMarker[] }
 }) {
-  let sourceSemanticTokensCache: { resultId: string; data: number[] } | null = null
+  let sourceSemanticTokensCache: SourceLensSemanticTokensCacheEntry | null = null
   const inlayHintsCache = createMonacoInlayHintCache<
     monaco.languages.InlayHintKind,
     monaco.Uri
@@ -837,64 +842,4 @@ export function registerSourceLensMonacoLanguageProviders({
       releaseDocumentSemanticTokens() {}
     })
   ]
-}
-
-function createSourceLensInlayHintCacheScope(context: SourceLensLanguageContext): string {
-  return `${context.replaceRange.start}:${context.replaceRange.end}`
-}
-
-async function requestSourceLensSemanticTokens({
-  context,
-  lastResultId,
-  session,
-  sourceSemanticTokensCache
-}: {
-  context: SourceLensLanguageContext
-  lastResultId: string | null | undefined
-  session: SourceEditorLanguageServiceSession
-  sourceSemanticTokensCache: { resultId: string; data: number[] } | null
-}): Promise<unknown> {
-  if (
-    typeof lastResultId === 'string' &&
-    lastResultId.length > 0 &&
-    sourceSemanticTokensCache?.resultId === lastResultId
-  ) {
-    const deltaResponse = applySemanticTokenDeltaResponse({
-      previousData: sourceSemanticTokensCache.data,
-      response: await session.client.requestSemanticTokensFullDelta({
-        document: context.document,
-        previousResultId: lastResultId
-      })
-    })
-
-    if (deltaResponse) {
-      return deltaResponse
-    }
-  }
-
-  return session.client.requestSemanticTokens({
-    document: context.document
-  })
-}
-
-function createSourceSemanticTokensCacheEntry(
-  response: unknown
-): { resultId: string; data: number[] } | null {
-  if (
-    typeof response === 'object' &&
-    response !== null &&
-    'resultId' in response &&
-    'data' in response &&
-    typeof response.resultId === 'string' &&
-    Array.isArray(response.data) &&
-    response.data.every((token) => Number.isInteger(token) && token >= 0) &&
-    response.data.length % 5 === 0
-  ) {
-    return {
-      resultId: response.resultId,
-      data: [...response.data]
-    }
-  }
-
-  return null
 }

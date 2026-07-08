@@ -33,7 +33,15 @@ describe('Typst preview layout CSS: source lens', () => {
       paths.sourceLensMonacoLanguageProvidersPath,
       'utf8'
     )
-    const sourceLensMonacoSource = `${sourceLensMonacoEditorUiSource}\n${sourceLensMonacoLanguageProvidersSource}`
+    const sourceLensMonacoLanguageProviderCacheSource = readFileSync(
+      paths.sourceLensMonacoLanguageProviderCachePath,
+      'utf8'
+    )
+    const sourceLensMonacoSource = [
+      sourceLensMonacoEditorUiSource,
+      sourceLensMonacoLanguageProvidersSource,
+      sourceLensMonacoLanguageProviderCacheSource
+    ].join('\n')
 
     expect(appSource).toContain('createSourceLensLanguageContext')
     expect(appSource).toContain('sourceLensLanguageContext')

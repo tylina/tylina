@@ -29,6 +29,7 @@ export function createLayoutTestPaths() {
     sourceLensAppBridgePath: join(rendererSrcPath, 'source-lens/app-bridge.ts'),
     sourceLensMonacoEditorUiPath: join(rendererSrcPath, 'source-lens/monaco/editor-ui.tsx'),
     sourceLensMonacoLanguageProvidersPath: join(rendererSrcPath, 'source-lens/monaco/language-providers.ts'),
+    sourceLensMonacoLanguageProviderCachePath: join(rendererSrcPath, 'source-lens/monaco/language-provider-cache.ts'),
     workspaceSidebarUiPath: join(rendererSrcPath, 'workspace/sidebar-ui.tsx'),
     splitLayoutPath: join(rendererSrcPath, 'split/layout.ts'),
     splitSurfaceUiPath: join(rendererSrcPath, 'split/surface-ui.tsx'),
