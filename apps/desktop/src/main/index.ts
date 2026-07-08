@@ -1,5 +1,4 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
-import type { MenuItemConstructorOptions } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -25,14 +24,13 @@ import {
   createTemplateGalleryService,
   registerTemplateGalleryIpc
 } from './template-gallery/service'
-import { createWhitespaceHintDisplaySubmenu } from './editor/settings-menu'
-import { createTemplateGallerySubmenu } from './template-gallery/menu'
+import { createApplicationMenuTemplate } from './application/menu'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeWhitespaceHintDisplay,
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
-import { TEMPLATE_GALLERY_CHANNELS, type TemplateGalleryState } from '../shared/template-gallery'
+import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { createTinymistClientConfiguration } from '../shared/tinymist-client-config'
 
 const isDev = !app.isPackaged
@@ -223,69 +221,18 @@ async function ensureTemplateLanguageServiceInitialized(): Promise<void> {
 async function refreshApplicationMenu(): Promise<void> {
   const state = await templateGalleryService.loadMenuState().catch(() => null)
   Menu.setApplicationMenu(
-    Menu.buildFromTemplate(createApplicationMenuTemplate(state ?? null))
+    Menu.buildFromTemplate(
+      createApplicationMenuTemplate({
+        appName: app.name,
+        platform: process.platform,
+        templateState: state ?? null,
+        whitespaceHintDisplay,
+        onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
+        onOpenTemplateGallery: () => showTemplateGallery(null),
+        onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec })
+      })
+    )
   )
-}
-
-function createApplicationMenuTemplate(state: TemplateGalleryState | null): MenuItemConstructorOptions[] {
-  const templatesSubmenu = createTemplateGallerySubmenu({
-    favoriteTemplates: state?.favoriteTemplates ?? [],
-    recentTemplates: state?.recentTemplates ?? [],
-    onOpenGallery: () => showTemplateGallery(null),
-    onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec })
-  })
-
-  return [
-    ...(process.platform === 'darwin'
-      ? [
-          {
-            label: app.name,
-            submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }]
-          } satisfies MenuItemConstructorOptions
-        ]
-      : []),
-    {
-      label: 'File',
-      submenu: [{ role: process.platform === 'darwin' ? 'close' : 'quit' }]
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' }
-      ]
-    },
-    {
-      label: 'Templates',
-      submenu: templatesSubmenu
-    },
-    {
-      label: 'View',
-      submenu: [
-        {
-          label: 'Whitespace Hints',
-          submenu: createWhitespaceHintDisplaySubmenu({
-            selectedDisplay: whitespaceHintDisplay,
-            onSetDisplay: setWhitespaceHintDisplay
-          })
-        },
-        { type: 'separator' },
-        { role: 'reload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: 'Window',
-      submenu: [{ role: 'minimize' }, { role: 'zoom' }]
-    }
-  ]
 }
 
 function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {

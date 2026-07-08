@@ -1,0 +1,65 @@
+import type { MenuItemConstructorOptions } from 'electron'
+import { describe, expect, test, vi } from 'vitest'
+
+import { createApplicationMenuTemplate } from '../../src/main/application/menu'
+
+describe('application menu', () => {
+  test('wires template and whitespace actions into the top-level menu', () => {
+    const onSetWhitespaceHintDisplay = vi.fn()
+    const onOpenTemplateGallery = vi.fn()
+    const onOpenTemplate = vi.fn()
+    const menu = createApplicationMenuTemplate({
+      appName: 'Tylina',
+      platform: 'linux',
+      templateState: {
+        version: 1,
+        updatedAt: 1,
+        favoriteTemplateSpecs: [],
+        favoriteTemplates: [],
+        recentTemplates: [
+          {
+            spec: '@preview/resume:1.0.0',
+            name: 'resume',
+            version: '1.0.0',
+            description: '',
+            categories: [],
+            thumbnailUrl: null,
+            updatedAt: 1
+          }
+        ]
+      },
+      whitespaceHintDisplay: 'symbol',
+      onSetWhitespaceHintDisplay,
+      onOpenTemplateGallery,
+      onOpenTemplate
+    })
+
+    expect(menu.map((item) => item.label)).toEqual([
+      'File',
+      'Edit',
+      'Templates',
+      'View',
+      'Window'
+    ])
+
+    const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Templates'))
+    templateItems[0].click?.({} as never, undefined as never, {} as never)
+    templateItems[2].click?.({} as never, undefined as never, {} as never)
+    expect(onOpenTemplateGallery).toHaveBeenCalledOnce()
+    expect(onOpenTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({ spec: '@preview/resume:1.0.0' })
+    )
+
+    const whitespaceItem = expectSubmenuItems(menu.find((item) => item.label === 'View'))[0]
+    const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
+    whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
+    expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')
+  })
+})
+
+function expectSubmenuItems(
+  item: MenuItemConstructorOptions | undefined
+): MenuItemConstructorOptions[] {
+  expect(Array.isArray(item?.submenu)).toBe(true)
+  return item?.submenu as MenuItemConstructorOptions[]
+}

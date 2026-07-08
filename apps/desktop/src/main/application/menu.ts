@@ -1,0 +1,83 @@
+import type { MenuItemConstructorOptions } from 'electron'
+
+import { createWhitespaceHintDisplaySubmenu } from '../editor/settings-menu'
+import { createTemplateGallerySubmenu } from '../template-gallery/menu'
+import type { WhitespaceHintDisplay } from '../../shared/editor-settings'
+import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
+
+export function createApplicationMenuTemplate({
+  appName,
+  platform,
+  templateState,
+  whitespaceHintDisplay,
+  onSetWhitespaceHintDisplay,
+  onOpenTemplateGallery,
+  onOpenTemplate
+}: {
+  appName: string
+  platform: NodeJS.Platform
+  templateState: TemplateGalleryState | null
+  whitespaceHintDisplay: WhitespaceHintDisplay
+  onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
+  onOpenTemplateGallery: () => void
+  onOpenTemplate: (template: TemplateRecentEntry) => void
+}): MenuItemConstructorOptions[] {
+  const templatesSubmenu = createTemplateGallerySubmenu({
+    favoriteTemplates: templateState?.favoriteTemplates ?? [],
+    recentTemplates: templateState?.recentTemplates ?? [],
+    onOpenGallery: onOpenTemplateGallery,
+    onOpenTemplate
+  })
+
+  return [
+    ...(platform === 'darwin'
+      ? [
+          {
+            label: appName,
+            submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'quit' }]
+          } satisfies MenuItemConstructorOptions
+        ]
+      : []),
+    {
+      label: 'File',
+      submenu: [{ role: platform === 'darwin' ? 'close' : 'quit' }]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' },
+        { role: 'selectAll' }
+      ]
+    },
+    {
+      label: 'Templates',
+      submenu: templatesSubmenu
+    },
+    {
+      label: 'View',
+      submenu: [
+        {
+          label: 'Whitespace Hints',
+          submenu: createWhitespaceHintDisplaySubmenu({
+            selectedDisplay: whitespaceHintDisplay,
+            onSetDisplay: onSetWhitespaceHintDisplay
+          })
+        },
+        { type: 'separator' },
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }
+      ]
+    },
+    {
+      label: 'Window',
+      submenu: [{ role: 'minimize' }, { role: 'zoom' }]
+    }
+  ]
+}
