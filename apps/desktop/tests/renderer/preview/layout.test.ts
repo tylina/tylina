@@ -9,7 +9,7 @@ const rendererSrcPath = join(desktopRootPath, 'src/renderer/src')
 const mainSrcPath = join(desktopRootPath, 'src/main')
 const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
-const appPreferencesPath = join(rendererSrcPath, 'app-preferences.ts')
+const appPreferencesPath = join(rendererSrcPath, 'app/preferences.ts')
 const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document/keyboard-shortcuts.ts')
 const previewGeometryPath = join(rendererSrcPath, 'preview/geometry.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
@@ -36,8 +36,8 @@ const sourceLensMonacoLanguageProvidersPath = join(
   'source-lens/monaco/language-providers.ts'
 )
 const workspaceSidebarUiPath = join(rendererSrcPath, 'workspace/sidebar-ui.tsx')
-const splitLayoutPath = join(rendererSrcPath, 'split-layout.ts')
-const splitSurfaceUiPath = join(rendererSrcPath, 'split-surface-ui.tsx')
+const splitLayoutPath = join(rendererSrcPath, 'split/layout.ts')
+const splitSurfaceUiPath = join(rendererSrcPath, 'split/surface-ui.tsx')
 const desktopPackagePath = join(desktopRootPath, 'package.json')
 const mainIndexPath = join(mainSrcPath, 'index.ts')
 const mainDocumentIntelligenceServicePath = join(
@@ -409,11 +409,11 @@ describe('Typst preview layout CSS', () => {
     const splitLayoutSource = readFileSync(splitLayoutPath, 'utf8')
     const splitSurfaceUiSource = readFileSync(splitSurfaceUiPath, 'utf8')
 
-    expect(appSource).toContain("from './split-surface-ui'")
+    expect(appSource).toContain("from './split/surface-ui'")
     expect(appSource).toContain('<SplitSurface')
     expect(appSource).toContain('sourcePane={')
     expect(appSource).toContain('documentPane={')
-    expect(splitSurfaceUiSource).toContain("from './split-layout'")
+    expect(splitSurfaceUiSource).toContain("from './layout'")
     expect(splitSurfaceUiSource).toContain('SPLIT_SOURCE_RATIO_STORAGE_KEY')
     expect(splitSurfaceUiSource).toContain('createSplitSourceRatioFromPointer')
     expect(splitSurfaceUiSource).toContain('parseStoredSplitSourceRatio')

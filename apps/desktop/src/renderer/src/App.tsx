@@ -137,7 +137,7 @@ import {
   createDocumentPointerEndAction,
   isDocumentDragPastClickTolerance
 } from './document/pointer-interaction'
-import { SplitSurface } from './split-surface-ui'
+import { SplitSurface } from './split/surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
   type SourceEditorLanguageServiceSession
@@ -174,7 +174,7 @@ import type {
 import {
   createLatestOnlyAsyncQueue,
   type LatestOnlyAsyncQueue
-} from './latest-only-async-queue'
+} from './async/latest-only-queue'
 import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects,
@@ -184,7 +184,7 @@ import {
   canApplyEditorCompileResult,
   createEditorCompileQueueRequest,
   type EditorCompileQueueRequest
-} from './editor-compile-flow'
+} from './compile/flow'
 import {
   createDocumentArrowDirection,
   isDocumentArrowKey,
@@ -202,7 +202,7 @@ import {
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
   persistWorkspaceSidebarCollapsedState
-} from './app-preferences'
+} from './app/preferences'
 import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,

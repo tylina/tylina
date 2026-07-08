@@ -1,7 +1,7 @@
 import {
   normalizeWhitespaceHintDisplay,
   type WhitespaceHintDisplay
-} from '../../shared/editor-settings'
+} from '../../../shared/editor-settings'
 
 export const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY =
   'tylina.workspaceSidebarCollapsed'

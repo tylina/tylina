@@ -14,7 +14,7 @@ import {
   createSplitSourceRatioFromPointer,
   parseStoredSplitSourceRatio,
   serializeSplitSourceRatio
-} from './split-layout'
+} from './layout'
 
 export function SplitSurface({
   sourcePane,

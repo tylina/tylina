@@ -7,11 +7,11 @@ import {
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
-} from '../../src/renderer/src/editor-state'
+} from '../../../src/renderer/src/editor-state'
 import {
   canApplyEditorCompileResult,
   createEditorCompileQueueRequest
-} from '../../src/renderer/src/editor-compile-flow'
+} from '../../../src/renderer/src/compile/flow'
 
 describe('editor compile flow', () => {
   test('creates compile requests from the latest editable source state', () => {
