@@ -1,0 +1,158 @@
+import type {
+  ClipboardEvent as ReactClipboardEvent,
+  CompositionEvent as ReactCompositionEvent,
+  FormEvent as ReactFormEvent,
+  JSX,
+  KeyboardEvent
+} from 'react'
+
+import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import type { SourceLensLanguageContext } from '../source-lens/language-context'
+import type { SourceLensDraft } from '../source-lens/model'
+import type { EditorCompileQueueRequest } from '../compile/flow'
+import type {
+  DocumentArrowDirection,
+  DocumentWhitespaceHint,
+  EditorState,
+  IncrementalSvgRenderStateResult
+} from '../editor/state'
+import {
+  PreviewPane,
+  type ActiveWhitespaceHintDisplay,
+  type IncrementalSvgRenderJob,
+  type PreviewPagePoint,
+  type PreviewPagePointerPoint
+} from './preview-pane'
+
+export interface DocumentPaneProps {
+  state: EditorState
+  documentWhitespaceHint: DocumentWhitespaceHint | null
+  whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
+  sourceLensDraft: SourceLensDraft | null
+  documentFocusRequest: number
+  canCommitSourceLensDraft: boolean
+  canOpenSourceLens: boolean
+  sourceLensLanguageContext: SourceLensLanguageContext | null
+  isSourceLensLanguageServiceDocumentSynced: boolean
+  sourceEditorLanguageServiceSession: SourceEditorLanguageServiceSession | null
+  sourceEditorDiagnosticMarkers: SourceEditorDiagnosticMarker[]
+  incrementalSvgRenderJob: IncrementalSvgRenderJob | null
+  canUseDocumentIntelligence: boolean
+  canHandleDocumentKeys: boolean
+  canCopyDocument: boolean
+  canCutDocument: boolean
+  canEditDocument: boolean
+  onIncrementalSvgRenderResult: (
+    request: EditorCompileQueueRequest,
+    result: IncrementalSvgRenderStateResult
+  ) => void
+  onIncrementalSvgRenderError: (
+    request: EditorCompileQueueRequest,
+    error: unknown
+  ) => void
+  onIncrementalSvgRendererReset: () => void
+  onPagePoint: (hit: PreviewPagePoint) => void
+  onPageDragStart: (hit: PreviewPagePointerPoint) => void
+  onPageDragMove: (hit: PreviewPagePointerPoint) => void
+  onPageDragEnd: (hit: PreviewPagePointerPoint) => void
+  onPageDoubleClick: (hit: PreviewPagePoint) => void
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
+  onCopy: (event: ReactClipboardEvent<HTMLElement>) => void
+  onCut: (event: ReactClipboardEvent<HTMLElement>) => void
+  onPaste: (event: ReactClipboardEvent<HTMLElement>) => void
+  onCompositionStart: (event: ReactCompositionEvent<HTMLElement>) => void
+  onCompositionEnd: (event: ReactCompositionEvent<HTMLElement>) => void
+  onInput: (event: ReactFormEvent<HTMLTextAreaElement>) => void
+  onActivateDocumentSurface: () => void
+  onOpenSourceLens: () => void
+  onChangeSourceLensDraft: (value: string) => void
+  onCommitSourceLens: () => void
+  onCancelSourceLens: () => void
+  onRequestSourceLensFinish: (direction?: DocumentArrowDirection) => void
+}
+
+export function DocumentPane({
+  state,
+  documentWhitespaceHint,
+  whitespaceHintDisplay,
+  sourceLensDraft,
+  documentFocusRequest,
+  canCommitSourceLensDraft,
+  canOpenSourceLens,
+  sourceLensLanguageContext,
+  isSourceLensLanguageServiceDocumentSynced,
+  sourceEditorLanguageServiceSession,
+  sourceEditorDiagnosticMarkers,
+  incrementalSvgRenderJob,
+  canUseDocumentIntelligence,
+  canHandleDocumentKeys,
+  canCopyDocument,
+  canCutDocument,
+  canEditDocument,
+  onIncrementalSvgRenderResult,
+  onIncrementalSvgRenderError,
+  onIncrementalSvgRendererReset,
+  onPagePoint,
+  onPageDragStart,
+  onPageDragMove,
+  onPageDragEnd,
+  onPageDoubleClick,
+  onKeyDown,
+  onCopy,
+  onCut,
+  onPaste,
+  onCompositionStart,
+  onCompositionEnd,
+  onInput,
+  onActivateDocumentSurface,
+  onOpenSourceLens,
+  onChangeSourceLensDraft,
+  onCommitSourceLens,
+  onCancelSourceLens,
+  onRequestSourceLensFinish
+}: DocumentPaneProps): JSX.Element {
+  return (
+    <PreviewPane
+      lines={state.preview.lines}
+      svgPages={state.preview.svgPages}
+      documentWhitespaceHint={documentWhitespaceHint}
+      whitespaceHintDisplay={whitespaceHintDisplay}
+      selectedRenderedPositions={state.selectedRenderedPositions}
+      selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
+      sourceLensDraft={sourceLensDraft}
+      documentFocusRequest={documentFocusRequest}
+      canCommitSourceLensDraft={canCommitSourceLensDraft}
+      canOpenSourceLens={canOpenSourceLens}
+      sourceLensLanguageContext={sourceLensLanguageContext}
+      isSourceLensLanguageServiceDocumentSynced={isSourceLensLanguageServiceDocumentSynced}
+      sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
+      sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
+      previewKind={state.preview.kind}
+      compileStatus={state.compileStatus}
+      compileError={state.compileError}
+      incrementalSvgRenderJob={incrementalSvgRenderJob}
+      onIncrementalSvgRenderResult={onIncrementalSvgRenderResult}
+      onIncrementalSvgRenderError={onIncrementalSvgRenderError}
+      onIncrementalSvgRendererReset={onIncrementalSvgRendererReset}
+      onPagePoint={canUseDocumentIntelligence ? onPagePoint : undefined}
+      onPageDragStart={canUseDocumentIntelligence ? onPageDragStart : undefined}
+      onPageDragMove={canUseDocumentIntelligence ? onPageDragMove : undefined}
+      onPageDragEnd={canUseDocumentIntelligence ? onPageDragEnd : undefined}
+      onPageDoubleClick={canUseDocumentIntelligence ? onPageDoubleClick : undefined}
+      onKeyDown={canHandleDocumentKeys ? onKeyDown : undefined}
+      onCopy={canCopyDocument ? onCopy : undefined}
+      onCut={canCutDocument ? onCut : undefined}
+      onPaste={canEditDocument ? onPaste : undefined}
+      onCompositionStart={canEditDocument ? onCompositionStart : undefined}
+      onCompositionEnd={canEditDocument ? onCompositionEnd : undefined}
+      onInput={canEditDocument ? onInput : undefined}
+      onActivateDocumentSurface={onActivateDocumentSurface}
+      onOpenSourceLens={onOpenSourceLens}
+      onChangeSourceLensDraft={onChangeSourceLensDraft}
+      onCommitSourceLens={onCommitSourceLens}
+      onCancelSourceLens={onCancelSourceLens}
+      onRequestSourceLensFinish={onRequestSourceLensFinish}
+    />
+  )
+}

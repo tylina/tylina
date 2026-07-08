@@ -154,13 +154,13 @@ import type {
   PersistedWorkspaceRecord
 } from '../../shared/workspace-persistence'
 import {
-  PreviewPane,
   WorkspaceNoMainDocumentSurface,
   type ActiveWhitespaceHintDisplay,
   type IncrementalSvgRenderJob,
   type PreviewPagePoint,
   type PreviewPagePointerPoint
 } from './document/preview-pane'
+import { DocumentPane } from './document/document-pane'
 import {
   createLatestOnlyAsyncQueue,
   type LatestOnlyAsyncQueue
@@ -286,10 +286,11 @@ export function App(): JSX.Element {
   const isDocumentEditingSurfaceActive =
     editorState.mode === 'document' ||
     (editorState.mode === 'split' && editorState.activeEditingSurface === 'document')
+  const canUseDocumentIntelligence =
+    Boolean(documentIntelligence) && editorState.preview.kind === 'typst'
   const canHandleDocumentKeys =
     isDocumentEditingSurfaceActive &&
-    Boolean(documentIntelligence) &&
-    editorState.preview.kind === 'typst'
+    canUseDocumentIntelligence
   const canEditDocument =
     isDocumentEditingSurfaceActive &&
     Boolean(documentIntelligence && sourceSelection) &&
@@ -997,6 +998,49 @@ export function App(): JSX.Element {
     )
   }
 
+  const documentPane = (
+    <DocumentPane
+      state={editorState}
+      documentWhitespaceHint={documentWhitespaceHint}
+      whitespaceHintDisplay={activeWhitespaceHintDisplay}
+      sourceLensDraft={sourceLensDraft}
+      documentFocusRequest={sourceLensFocusReturnRequest}
+      canCommitSourceLensDraft={canCommitSourceLensDraft}
+      canOpenSourceLens={canOpenSourceLens}
+      sourceLensLanguageContext={sourceLensLanguageContext}
+      isSourceLensLanguageServiceDocumentSynced={isSourceLensLanguageServiceDocumentSynced}
+      sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
+      sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
+      incrementalSvgRenderJob={incrementalSvgRenderJob}
+      canUseDocumentIntelligence={canUseDocumentIntelligence}
+      canHandleDocumentKeys={canHandleDocumentKeys}
+      canCopyDocument={canCopyDocument}
+      canCutDocument={canCutDocument}
+      canEditDocument={canEditDocument}
+      onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult}
+      onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
+      onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
+      onPagePoint={handlePreviewPagePoint}
+      onPageDragStart={handlePreviewPageDragStart}
+      onPageDragMove={handlePreviewPageDragMove}
+      onPageDragEnd={handlePreviewPageDragEnd}
+      onPageDoubleClick={handlePreviewPageDoubleClick}
+      onKeyDown={handleDocumentKeyDown}
+      onCopy={handleDocumentCopy}
+      onCut={handleDocumentCut}
+      onPaste={handleDocumentPaste}
+      onCompositionStart={handleDocumentCompositionStart}
+      onCompositionEnd={handleDocumentCompositionEnd}
+      onInput={handleDocumentInputBridgeInput}
+      onActivateDocumentSurface={handleActivateDocumentSurface}
+      onOpenSourceLens={handleOpenSourceLens}
+      onChangeSourceLensDraft={handleChangeSourceLensDraft}
+      onCommitSourceLens={handleCommitSourceLens}
+      onCancelSourceLens={handleCancelSourceLens}
+      onRequestSourceLensFinish={requestSourceLensFinish}
+    />
+  )
+
   return (
     <main
       className={`app mode-${editorState.mode}`}
@@ -1072,136 +1116,10 @@ export function App(): JSX.Element {
                 }
               />
             }
-            documentPane={
-              <PreviewPane
-                lines={editorState.preview.lines}
-                svgPages={editorState.preview.svgPages}
-                documentWhitespaceHint={documentWhitespaceHint}
-                whitespaceHintDisplay={activeWhitespaceHintDisplay}
-                selectedRenderedPositions={editorState.selectedRenderedPositions}
-                selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
-                sourceLensDraft={sourceLensDraft}
-                documentFocusRequest={sourceLensFocusReturnRequest}
-                canCommitSourceLensDraft={canCommitSourceLensDraft}
-                canOpenSourceLens={canOpenSourceLens}
-                sourceLensLanguageContext={sourceLensLanguageContext}
-                isSourceLensLanguageServiceDocumentSynced={
-                  isSourceLensLanguageServiceDocumentSynced
-                }
-                sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
-                sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
-                previewKind={editorState.preview.kind}
-                compileStatus={editorState.compileStatus}
-                compileError={editorState.compileError}
-                incrementalSvgRenderJob={incrementalSvgRenderJob}
-                onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult}
-                onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
-                onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
-                onPagePoint={
-                  documentIntelligence && editorState.preview.kind === 'typst'
-                    ? handlePreviewPagePoint
-                    : undefined
-                }
-                onPageDragStart={
-                  documentIntelligence && editorState.preview.kind === 'typst'
-                    ? handlePreviewPageDragStart
-                    : undefined
-                }
-                onPageDragMove={
-                  documentIntelligence && editorState.preview.kind === 'typst'
-                    ? handlePreviewPageDragMove
-                    : undefined
-                }
-                onPageDragEnd={
-                  documentIntelligence && editorState.preview.kind === 'typst'
-                    ? handlePreviewPageDragEnd
-                    : undefined
-                }
-                onPageDoubleClick={
-                  documentIntelligence && editorState.preview.kind === 'typst'
-                    ? handlePreviewPageDoubleClick
-                    : undefined
-                }
-                onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
-                onCopy={canCopyDocument ? handleDocumentCopy : undefined}
-                onCut={canCutDocument ? handleDocumentCut : undefined}
-                onPaste={canEditDocument ? handleDocumentPaste : undefined}
-                onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
-                onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
-                onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
-                onActivateDocumentSurface={handleActivateDocumentSurface}
-                onOpenSourceLens={handleOpenSourceLens}
-                onChangeSourceLensDraft={handleChangeSourceLensDraft}
-                onCommitSourceLens={handleCommitSourceLens}
-                onCancelSourceLens={handleCancelSourceLens}
-                onRequestSourceLensFinish={requestSourceLensFinish}
-              />
-            }
+            documentPane={documentPane}
           />
         ) : (
-          <PreviewPane
-            lines={editorState.preview.lines}
-            svgPages={editorState.preview.svgPages}
-            documentWhitespaceHint={documentWhitespaceHint}
-            whitespaceHintDisplay={activeWhitespaceHintDisplay}
-            selectedRenderedPositions={editorState.selectedRenderedPositions}
-            selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
-            sourceLensDraft={sourceLensDraft}
-            documentFocusRequest={sourceLensFocusReturnRequest}
-            canCommitSourceLensDraft={canCommitSourceLensDraft}
-            canOpenSourceLens={canOpenSourceLens}
-            sourceLensLanguageContext={sourceLensLanguageContext}
-            isSourceLensLanguageServiceDocumentSynced={
-              isSourceLensLanguageServiceDocumentSynced
-            }
-            sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
-            sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
-            previewKind={editorState.preview.kind}
-            compileStatus={editorState.compileStatus}
-            compileError={editorState.compileError}
-            incrementalSvgRenderJob={incrementalSvgRenderJob}
-            onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult}
-            onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
-            onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
-            onPagePoint={
-              documentIntelligence && editorState.preview.kind === 'typst'
-                ? handlePreviewPagePoint
-                : undefined
-            }
-            onPageDragStart={
-              documentIntelligence && editorState.preview.kind === 'typst'
-                ? handlePreviewPageDragStart
-                : undefined
-            }
-            onPageDragMove={
-              documentIntelligence && editorState.preview.kind === 'typst'
-                ? handlePreviewPageDragMove
-                : undefined
-            }
-            onPageDragEnd={
-              documentIntelligence && editorState.preview.kind === 'typst'
-                ? handlePreviewPageDragEnd
-                : undefined
-            }
-            onPageDoubleClick={
-              documentIntelligence && editorState.preview.kind === 'typst'
-                ? handlePreviewPageDoubleClick
-                : undefined
-            }
-            onKeyDown={canHandleDocumentKeys ? handleDocumentKeyDown : undefined}
-            onCopy={canCopyDocument ? handleDocumentCopy : undefined}
-            onCut={canCutDocument ? handleDocumentCut : undefined}
-            onPaste={canEditDocument ? handleDocumentPaste : undefined}
-            onCompositionStart={canEditDocument ? handleDocumentCompositionStart : undefined}
-            onCompositionEnd={canEditDocument ? handleDocumentCompositionEnd : undefined}
-            onInput={canEditDocument ? handleDocumentInputBridgeInput : undefined}
-            onActivateDocumentSurface={handleActivateDocumentSurface}
-            onOpenSourceLens={handleOpenSourceLens}
-            onChangeSourceLensDraft={handleChangeSourceLensDraft}
-            onCommitSourceLens={handleCommitSourceLens}
-            onCancelSourceLens={handleCancelSourceLens}
-            onRequestSourceLensFinish={requestSourceLensFinish}
-          />
+          documentPane
         )}
       </div>
       {templateGallery ? (

@@ -1676,9 +1676,11 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('Typst engine unavailable.')
     expect(appSource).toContain('!documentIntelligence')
     expect(appSource).toContain("editorState.preview.kind === 'typst'")
+    expect(appSource).toContain('const canUseDocumentIntelligence =')
     expect(appSource).toContain(
-      "Boolean(documentIntelligence) &&\n    editorState.preview.kind === 'typst'"
+      "Boolean(documentIntelligence) && editorState.preview.kind === 'typst'"
     )
+    expect(appSource).toContain('canUseDocumentIntelligence={canUseDocumentIntelligence}')
     expect(styles).toContain('.providerNotice')
     expect(styles).toContain('.providerNotice span')
   })
