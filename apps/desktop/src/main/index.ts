@@ -24,9 +24,9 @@ import {
 import {
   createTemplateGalleryService,
   registerTemplateGalleryIpc
-} from './template-gallery-service'
+} from './template-gallery/service'
 import { createWhitespaceHintDisplaySubmenu } from './editor-settings-menu'
-import { createTemplateGallerySubmenu } from './template-gallery-menu'
+import { createTemplateGallerySubmenu } from './template-gallery/menu'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeWhitespaceHintDisplay,

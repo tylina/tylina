@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
-import type { TemplateRecentEntry } from '../shared/template-gallery'
+import type { TemplateRecentEntry } from '../../shared/template-gallery'
 
 const TEMPLATE_MENU_GROUP_LIMIT = 12
 

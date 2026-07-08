@@ -8,13 +8,13 @@ import {
   type TemplateGalleryApi,
   type TemplateGalleryState,
   type TemplateRecentEntry
-} from '../shared/template-gallery'
+} from '../../shared/template-gallery'
 import type {
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord
-} from '../shared/workspace-persistence'
+} from '../../shared/workspace-persistence'
 
-export type { TemplateCatalogPackage } from '../shared/template-gallery'
+export type { TemplateCatalogPackage } from '../../shared/template-gallery'
 
 interface RawTemplateIndexEntry {
   namespace?: unknown

@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   createTemplateGalleryService,
   type TemplateCatalogPackage
-} from '../../src/main/template-gallery-service'
+} from '../../src/main/template-gallery/service'
 
 const templatePackage: TemplateCatalogPackage = {
   spec: '@preview/example-paper:1.2.0',
