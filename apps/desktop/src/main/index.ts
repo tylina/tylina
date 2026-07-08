@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -25,6 +25,12 @@ import {
 } from './template-gallery/service'
 import { createApplicationMenuTemplate } from './application/menu'
 import { createMainWindow } from './application/window'
+import {
+  selectTemplateProjectFolder,
+  selectTypstFile,
+  selectWorkspaceFolder,
+  selectWorkspaceItem
+} from './application/dialogs'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeWhitespaceHintDisplay,
@@ -61,48 +67,15 @@ registerWorkspacePersistenceIpc(
     settingsFilePath: workspacePersistencePaths.settingsFilePath,
     recentFilePath: workspacePersistencePaths.recentFilePath,
     draftsDirPath: workspacePersistencePaths.draftsDirPath,
-    selectWorkspaceItem: async () => {
-      const result = await dialog.showOpenDialog({
-        title: 'Open Typst File or Folder',
-        properties: ['openFile', 'openDirectory', 'createDirectory'],
-        filters: [{ name: 'Typst', extensions: ['typ'] }]
-      })
-      if (result.canceled) {
-        return null
-      }
-      const path = result.filePaths[0]
-      if (!path) {
-        return null
-      }
-      return path.endsWith('.typ') ? { kind: 'file', path } : { kind: 'workspace', path }
-    },
-    selectTypstFile: async () => {
-      const result = await dialog.showOpenDialog({
-        title: 'Open Typst File',
-        properties: ['openFile'],
-        filters: [{ name: 'Typst', extensions: ['typ'] }]
-      })
-      return result.canceled ? null : result.filePaths[0] ?? null
-    },
-    selectWorkspaceFolder: async () => {
-      const result = await dialog.showOpenDialog({
-        title: 'Open Workspace Folder',
-        properties: ['openDirectory', 'createDirectory']
-      })
-      return result.canceled ? null : result.filePaths[0] ?? null
-    }
+    selectWorkspaceItem,
+    selectTypstFile,
+    selectWorkspaceFolder
   })
 )
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
-  selectTemplateProjectFolder: async () => {
-    const result = await dialog.showOpenDialog({
-      title: 'Create Typst Project from Template',
-      properties: ['openDirectory', 'createDirectory']
-    })
-    return result.canceled ? null : result.filePaths[0] ?? null
-  },
+  selectTemplateProjectFolder,
   executeTinymistCommand: async (command, args) => {
     await ensureTemplateLanguageServiceInitialized()
     return templateLanguageService.request('workspace/executeCommand', {
