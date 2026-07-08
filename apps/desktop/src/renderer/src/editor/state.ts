@@ -1,9 +1,6 @@
 import {
   applySourcePatchTransaction,
-  redoHistoryTransaction,
   recordSuccessfulRender,
-  undoHistoryTransaction,
-  type HistoryTransaction,
   type DocumentTarget,
   type DocumentTargetContext,
   type SourceRange,
@@ -15,7 +12,6 @@ import type {
 } from '../../../shared/document-intelligence'
 import { getRenderedSvgPageOffset } from '../preview/geometry'
 import {
-  commonPrefixOffset,
   createCollapsedSourceRange,
   createDocumentTextInputIntent,
   createDocumentTextRunSelection,
@@ -172,6 +168,7 @@ export {
   createEditorCompileWorkspace,
   createRenderedHitForPagePoint
 } from './state/compile'
+export { applyEditorHistoryRedo, applyEditorHistoryUndo } from './state/history'
 export {
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
@@ -1358,56 +1355,6 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
   }
 }
 
-export function applyEditorHistoryUndo(state: EditorState): EditorState {
-  const transaction = state.history.undoStack.at(-1)
-  if (!transaction) {
-    return state
-  }
-
-  const { workspace, history } = undoHistoryTransaction({
-    workspace: state.workspace,
-    history: state.history
-  })
-  const source = workspace.files[workspace.mainFilePath]?.contents ?? state.source
-
-  return applyEditorSourceResult(state, {
-    source,
-    workspace,
-    history,
-    selectedSourceRange: createHistorySourceRange({
-      transaction,
-      source,
-      mainFilePath: workspace.mainFilePath,
-      direction: 'undo'
-    })
-  })
-}
-
-export function applyEditorHistoryRedo(state: EditorState): EditorState {
-  const transaction = state.history.redoStack.at(-1)
-  if (!transaction) {
-    return state
-  }
-
-  const { workspace, history } = redoHistoryTransaction({
-    workspace: state.workspace,
-    history: state.history
-  })
-  const source = workspace.files[workspace.mainFilePath]?.contents ?? state.source
-
-  return applyEditorSourceResult(state, {
-    source,
-    workspace,
-    history,
-    selectedSourceRange: createHistorySourceRange({
-      transaction,
-      source,
-      mainFilePath: workspace.mainFilePath,
-      direction: 'redo'
-    })
-  })
-}
-
 export function applyRenderedSvgPages(
   state: EditorState,
   svgPages: RenderedSvgPage[]
@@ -2334,44 +2281,6 @@ function commitDocumentCompositionPreview(state: EditorState, text: string): Edi
     selectedRenderedSelectionBoxes: [],
     preview: patch.originalPreview
   }
-}
-
-function createHistorySourceRange({
-  transaction,
-  source,
-  mainFilePath,
-  direction
-}: {
-  transaction: HistoryTransaction
-  source: string
-  mainFilePath: string
-  direction: 'undo' | 'redo'
-}): SourceRange | null {
-  if (transaction.patch.path !== mainFilePath) {
-    return null
-  }
-
-  if (direction === 'redo') {
-    const selectedSourceRange = transaction.viewState?.selectedSourceRange ?? null
-    if (
-      createSourceSelectionForRange({
-        source,
-        mainFilePath,
-        selectedSourceRange
-      })
-    ) {
-      return selectedSourceRange
-    }
-  }
-
-  return createCollapsedSourceRange({
-    source,
-    mainFilePath,
-    offset: Math.min(
-      commonPrefixOffset(transaction.patch.before, transaction.patch.after),
-      source.length
-    )
-  })
 }
 
 function createEditableDocumentSelection(state: EditorState): SourceSelection | null {
