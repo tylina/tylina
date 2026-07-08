@@ -282,7 +282,7 @@ describe('Typst preview layout CSS', () => {
     expect(workspaceSidebarUiSource).not.toContain('onToggleCollapsed')
     expect(workspaceSidebarUiSource).toContain('workspaceSidebarView')
     expect(workspaceSidebarUiSource).toContain(
-      "type WorkspaceSidebarView = 'workspaces' | 'files' | 'outline'"
+      "type WorkspaceSidebarView = 'workspaces' | 'files'"
     )
     expect(workspaceSidebarUiSource).toContain(
       "useState<WorkspaceSidebarView>(() => (canShowFiles ? 'files' : 'workspaces'))"
@@ -290,7 +290,7 @@ describe('Typst preview layout CSS', () => {
     expect(workspaceSidebarUiSource).toContain("activeRecentEntry?.kind === 'workspace'")
     expect(workspaceSidebarUiSource).toContain("currentView === 'files' ? 'workspaces' : currentView")
     expect(workspaceSidebarUiSource).toContain('createNextWorkspaceSidebarView')
-    expect(workspaceSidebarUiSource).toContain("return canShowFiles ? 'files' : 'outline'")
+    expect(workspaceSidebarUiSource).toContain("return canShowFiles ? 'files' : 'workspaces'")
     expect(workspaceSidebarUiSource).toContain("return 'workspaces'")
     expect(workspaceSidebarUiSource).toContain('workspaceSidebarViewToggle')
     expect(workspaceSidebarUiSource).toContain('data-sidebar-view-toggle')
@@ -301,9 +301,11 @@ describe('Typst preview layout CSS', () => {
     expect(workspaceSidebarUiSource).not.toContain('data-sidebar-view="outline"')
     expect(workspaceSidebarUiSource).not.toContain('workspaceSidebarBackButton')
     expect(workspaceSidebarUiSource).not.toContain('IconChevronLeft')
-    expect(workspaceSidebarUiSource).toContain('workspaceSidebarOutline')
-    expect(workspaceSidebarUiSource).toContain('workspaceOutlineEmpty')
-    expect(workspaceSidebarUiSource).toContain('Tinymist documentSymbol')
+    expect(workspaceSidebarUiSource).not.toContain("'outline'")
+    expect(workspaceSidebarUiSource).not.toContain('IconHierarchy')
+    expect(workspaceSidebarUiSource).not.toContain('workspaceSidebarOutline')
+    expect(workspaceSidebarUiSource).not.toContain('workspaceOutlineEmpty')
+    expect(workspaceSidebarUiSource).not.toContain('Tinymist documentSymbol')
     expect(workspaceSidebarUiSource).toContain('data-workspace-kind={workspace.kind}')
     expect(workspaceSidebarUiSource).toContain('data-active={workspace.isActive ?')
     expect(workspaceSidebarUiSource).toContain('workspaceSidebarRecent')
@@ -373,11 +375,10 @@ describe('Typst preview layout CSS', () => {
     expect(recentDeleteButtonStyles).not.toContain('border-radius')
     expect(recentCreateButtonStyles).not.toContain('box-shadow')
     expect(recentCreateButtonStyles).not.toContain('border-radius')
-    expect(styles).toContain('.workspaceRecentItem:nth-last-child(2)')
-    expect(
-      styles.match(/\.workspaceRecentItem:nth-last-child\(2\) \{[\s\S]+?\n\}/)?.[0] ??
-        ''
-    ).toContain('border-bottom: 0;')
+    expect(styles.match(/\.workspaceRecentItem \{[\s\S]+?\n\}/)?.[0] ?? '').toContain(
+      'border-bottom: 1px solid #ededed;'
+    )
+    expect(styles).not.toContain('.workspaceRecentItem:nth-last-child(2)')
     expect(styles).toContain('.workspaceCurrentHeader')
     expect(styles).toContain('.workspaceCurrentTitle')
     expect(styles).not.toContain('.workspaceSidebarFooter')
@@ -386,7 +387,7 @@ describe('Typst preview layout CSS', () => {
     expect(styles).not.toContain('.workspaceSidebar:hover .workspaceSidebarFooter')
     expect(styles).not.toContain('.workspaceSidebarFooterButton')
     expect(styles).not.toContain('.workspaceSidebarFooterLabel')
-    expect(styles).toContain('.workspaceOutlineEmpty')
+    expect(styles).not.toContain('.workspaceOutlineEmpty')
     expect(styles).toContain('.appTitlebar')
     expect(styles).not.toContain('.appTitlebarCenter')
     expect(styles).not.toContain('.appTitlebarTitle')

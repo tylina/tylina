@@ -8,7 +8,6 @@ import {
   IconFileDescription,
   IconFileTypography,
   IconFolder,
-  IconHierarchy,
   IconHistory,
   IconListTree,
   IconPhoto,
@@ -23,7 +22,7 @@ import type {
   WorkspaceSidebarRecentEntry
 } from './workspace-ui-model'
 
-type WorkspaceSidebarView = 'workspaces' | 'files' | 'outline'
+type WorkspaceSidebarView = 'workspaces' | 'files'
 
 export function WorkspaceSidebar({
   model,
@@ -160,7 +159,7 @@ export function WorkspaceSidebar({
                 </div>
               </div>
             </section>
-          ) : workspaceSidebarView === 'files' ? (
+          ) : (
             canShowFiles ? activeWorkspaces.map((workspace) => (
               <section
                 className="workspaceGroup"
@@ -284,12 +283,6 @@ export function WorkspaceSidebar({
                 ) : null}
               </section>
             )) : null
-          ) : (
-            <section className="workspaceSidebarOutline" aria-label="Document outline">
-              <div className="workspaceOutlineEmpty">
-                Tinymist documentSymbol outline will appear here.
-              </div>
-            </section>
           )}
         </div>
       )}
@@ -447,10 +440,6 @@ function createWorkspaceSidebarTitle(view: WorkspaceSidebarView): string {
     return 'Files'
   }
 
-  if (view === 'outline') {
-    return 'Outline'
-  }
-
   return 'Workspaces'
 }
 
@@ -459,11 +448,7 @@ function createNextWorkspaceSidebarView(
   { canShowFiles }: { canShowFiles: boolean }
 ): WorkspaceSidebarView {
   if (currentView === 'workspaces') {
-    return canShowFiles ? 'files' : 'outline'
-  }
-
-  if (currentView === 'files') {
-    return 'outline'
+    return canShowFiles ? 'files' : 'workspaces'
   }
 
   return 'workspaces'
@@ -472,10 +457,6 @@ function createNextWorkspaceSidebarView(
 function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof IconHistory {
   if (view === 'files') {
     return IconListTree
-  }
-
-  if (view === 'outline') {
-    return IconHierarchy
   }
 
   return IconHistory

@@ -115,9 +115,8 @@ describe('WorkspaceSidebar', () => {
 
     expect(screenText(container)).toContain('Files')
     click(container, '[data-sidebar-view-toggle]')
-    expect(screenText(container)).toContain('Outline')
-    click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Workspaces')
+    expect(screenText(container)).not.toContain('Outline')
     click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Files')
   })
@@ -227,7 +226,7 @@ describe('WorkspaceSidebar', () => {
     )
   })
 
-  test('skips Files in the sidebar view cycle when the active recent item is not a workspace', () => {
+  test('keeps the sidebar in Workspaces when the active recent item is not a workspace', () => {
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -254,8 +253,9 @@ describe('WorkspaceSidebar', () => {
 
     expect(screenText(container)).toContain('Workspaces')
     click(container, '[data-sidebar-view-toggle]')
-    expect(screenText(container)).toContain('Outline')
+    expect(screenText(container)).toContain('Workspaces')
     expect(screenText(container)).not.toContain('Files')
+    expect(screenText(container)).not.toContain('Outline')
   })
 
   test('asks for confirmation before removing a draft recent row', () => {
@@ -339,7 +339,6 @@ describe('WorkspaceSidebar', () => {
     })
 
     click(container, '[data-sidebar-view-toggle]')
-    click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Workspaces')
 
     click(container, '[data-workspace-action="delete-recent"]')
@@ -390,7 +389,6 @@ describe('WorkspaceSidebar', () => {
     })
 
     click(container, '[data-sidebar-view-toggle]')
-    click(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Workspaces')
 
     const activeButton = container.querySelector<HTMLButtonElement>('[data-recent-kind="workspace"]')
@@ -428,7 +426,6 @@ describe('WorkspaceSidebar', () => {
       )
     })
 
-    await clickAsync(container, '[data-sidebar-view-toggle]')
     await clickAsync(container, '[data-sidebar-view-toggle]')
     expect(screenText(container)).toContain('Workspaces')
 

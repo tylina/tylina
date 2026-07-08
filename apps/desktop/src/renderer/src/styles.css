@@ -174,10 +174,6 @@ textarea {
   border-bottom: 1px solid #ededed;
 }
 
-.workspaceRecentItem:nth-last-child(2) {
-  border-bottom: 0;
-}
-
 .workspaceRecentButton {
   display: grid;
   align-items: center;
@@ -562,16 +558,6 @@ textarea {
   padding: 3px 7px;
   color: #747474;
   font-size: 11px;
-}
-
-.workspaceSidebarOutline {
-  padding: 18px 20px;
-}
-
-.workspaceOutlineEmpty {
-  color: #8f8f8f;
-  font-size: 12px;
-  line-height: 1.45;
 }
 
 .appTitlebar {
