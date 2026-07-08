@@ -714,6 +714,7 @@ textarea {
   position: relative;
   padding: 0;
   background: #fafafa;
+  overflow-anchor: none;
 }
 
 .documentInputBridge {
@@ -855,6 +856,7 @@ textarea {
   width: 100%;
   min-height: 100%;
   line-height: 0;
+  overflow-anchor: none;
 }
 
 .typstPage {
@@ -862,6 +864,7 @@ textarea {
   margin: 0;
   line-height: 0;
   background: transparent;
+  overflow-anchor: none;
 }
 
 .typstIncrementalSvgRoot {
@@ -870,6 +873,7 @@ textarea {
   top: 0;
   left: 0;
   width: 100%;
+  overflow-anchor: none;
   pointer-events: none;
 }
 
@@ -877,6 +881,7 @@ textarea {
   display: block;
   width: 100%;
   height: auto;
+  overflow-anchor: none;
   pointer-events: none;
 }
 
