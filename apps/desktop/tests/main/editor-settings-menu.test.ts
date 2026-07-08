@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import { createWhitespaceHintDisplaySubmenu } from '../../src/main/editor-settings-menu'
+import { createWhitespaceHintDisplaySubmenu } from '../../src/main/editor/settings-menu'
 
 describe('editor settings menu', () => {
   test('offers hidden, symbol bubble, and color bubble whitespace hint modes', () => {

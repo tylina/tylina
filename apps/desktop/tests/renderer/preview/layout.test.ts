@@ -46,7 +46,7 @@ const desktopPackagePath = join(desktopRootPath, 'package.json')
 const mainIndexPath = join(mainSrcPath, 'index.ts')
 const mainDocumentIntelligenceServicePath = join(
   mainSrcPath,
-  'document-intelligence-service.ts'
+  'document-intelligence/service.ts'
 )
 const preloadIndexPath = join(desktopRootPath, 'src/preload/index.ts')
 const rendererIndexPath = join(desktopRootPath, 'src/renderer/index.html')

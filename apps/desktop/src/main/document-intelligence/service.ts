@@ -18,7 +18,7 @@ import {
   type RenderedSvgPage,
   type ResolveSourceRangeForHitRequest,
   type SelectionLadderForSourceRangeRequest
-} from '../shared/document-intelligence'
+} from '../../shared/document-intelligence'
 
 export interface SidecarProcessOptions {
   command: string

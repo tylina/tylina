@@ -7,7 +7,7 @@ import {
   createDefaultSidecarProcessOptions,
   createDocumentIntelligenceService,
   registerDocumentIntelligenceIpc
-} from './document-intelligence-service'
+} from './document-intelligence/service'
 import {
   createSourceEditorLanguageService,
   forwardSourceEditorLanguageServiceNotifications,
@@ -25,7 +25,7 @@ import {
   createTemplateGalleryService,
   registerTemplateGalleryIpc
 } from './template-gallery/service'
-import { createWhitespaceHintDisplaySubmenu } from './editor-settings-menu'
+import { createWhitespaceHintDisplaySubmenu } from './editor/settings-menu'
 import { createTemplateGallerySubmenu } from './template-gallery/menu'
 import {
   EDITOR_SETTINGS_CHANNELS,

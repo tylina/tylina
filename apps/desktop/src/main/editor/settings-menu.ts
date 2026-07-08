@@ -1,6 +1,6 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
-import type { WhitespaceHintDisplay } from '../shared/editor-settings'
+import type { WhitespaceHintDisplay } from '../../shared/editor-settings'
 
 export function createWhitespaceHintDisplaySubmenu({
   selectedDisplay,

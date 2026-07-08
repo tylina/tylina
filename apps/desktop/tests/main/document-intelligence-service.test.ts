@@ -6,7 +6,7 @@ import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../../src/shared/document-intell
 import {
   createDocumentIntelligenceService,
   registerDocumentIntelligenceIpc
-} from '../../src/main/document-intelligence-service'
+} from '../../src/main/document-intelligence/service'
 
 const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
 const mainFilePath = '/workspace/main.typ'
