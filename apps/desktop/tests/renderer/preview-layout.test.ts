@@ -10,6 +10,7 @@ const mainSrcPath = join(desktopRootPath, 'src/main')
 const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
 const appPreferencesPath = join(rendererSrcPath, 'app-preferences.ts')
+const documentKeyboardShortcutsPath = join(rendererSrcPath, 'document-keyboard-shortcuts.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
 const sourcePaneUiPath = join(rendererSrcPath, 'source-pane-ui.tsx')
@@ -429,6 +430,10 @@ describe('Typst preview layout CSS', () => {
 
   test('routes document expand and shrink selection through provider-backed selection ladder ranges', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const documentKeyboardShortcutsSource = readFileSync(
+      documentKeyboardShortcutsPath,
+      'utf8'
+    )
 
     expect(appSource).toContain('selectionLadderForSourceRange')
     expect(appSource).toContain('handleExpandSelection')
@@ -437,10 +442,10 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('applySelectionLadderShrink')
     expect(appSource).toContain('isExpandSelectionShortcut')
     expect(appSource).toContain('isShrinkSelectionShortcut')
-    expect(appSource).toContain(
+    expect(documentKeyboardShortcutsSource).toContain(
       "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'"
     )
-    expect(appSource).toContain(
+    expect(documentKeyboardShortcutsSource).toContain(
       "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'"
     )
     expect(appSource).toContain('pickNextSelectionLadderRange')
@@ -1272,6 +1277,10 @@ describe('Typst preview layout CSS', () => {
 
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const documentKeyboardShortcutsSource = readFileSync(
+      documentKeyboardShortcutsPath,
+      'utf8'
+    )
 
     expect(appSource).toContain('applyDocumentCompositionCancel')
     expect(appSource).toContain('applyDocumentCompositionCommit')
@@ -1295,9 +1304,8 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('extractDocumentInputBridgeText')
     expect(appSource).toContain('extractDocumentCompositionEndText')
     expect(appSource).toContain('isNativeCompositionKeyEvent')
-    expect(appSource).toContain('keyCode === 229')
-    expect(appSource).toContain('nativeEvent.isComposing')
-    expect(appSource).toContain('event.nativeEvent.isComposing')
+    expect(documentKeyboardShortcutsSource).toContain('keyCode === 229')
+    expect(documentKeyboardShortcutsSource).toContain('event.nativeEvent?.isComposing')
     expect(appSource).not.toContain('isDocumentInputBridgeTarget')
     expect(appSource).not.toContain('isPlainDocumentTextKey')
     expect(appSource).not.toContain(
@@ -1377,12 +1385,16 @@ describe('Typst preview layout CSS', () => {
 
   test('routes Shift+Arrow through document source selection movement', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const documentKeyboardShortcutsSource = readFileSync(
+      documentKeyboardShortcutsPath,
+      'utf8'
+    )
 
     expect(appSource).toContain('applyDocumentSelectionMove')
     expect(appSource).toContain('if (isDocumentArrowKey(event.key))')
     expect(appSource).toContain('event.shiftKey')
-    expect(appSource).toContain("key === 'ArrowUp'")
-    expect(appSource).toContain("? 'up'")
+    expect(documentKeyboardShortcutsSource).toContain("key === 'ArrowUp'")
+    expect(documentKeyboardShortcutsSource).toContain("? 'up'")
   })
 
   test('routes Enter on document selections to source lens instead of document newline insertion', () => {

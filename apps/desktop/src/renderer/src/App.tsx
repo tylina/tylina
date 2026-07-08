@@ -179,6 +179,18 @@ import {
   type EditorCompileQueueRequest
 } from './editor-compile-flow'
 import {
+  createDocumentArrowDirection,
+  isDocumentArrowKey,
+  isDocumentBoundaryMoveShortcut,
+  isDocumentInsertLineBelowShortcut,
+  isExpandSelectionShortcut,
+  isNativeCompositionKeyEvent,
+  isRedoShortcut,
+  isShrinkSelectionShortcut,
+  isSourceLensKeyboardEventTarget,
+  isUndoShortcut
+} from './document-keyboard-shortcuts'
+import {
   createInitialWhitespaceHintDisplayState,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
@@ -2553,79 +2565,6 @@ function extractDocumentInputBridgeText(
 function extractDocumentCompositionEndText(event: ReactCompositionEvent<HTMLElement>): string {
   const nativeEvent = event.nativeEvent as CompositionEvent
   return typeof nativeEvent.data === 'string' ? nativeEvent.data : ''
-}
-
-function isNativeCompositionKeyEvent(event: KeyboardEvent<HTMLElement>): boolean {
-  const nativeEvent = event.nativeEvent as globalThis.KeyboardEvent
-  return event.nativeEvent.isComposing || nativeEvent.keyCode === 229
-}
-
-function isSourceLensKeyboardEventTarget(event: KeyboardEvent<HTMLElement>): boolean {
-  return (
-    event.target instanceof Element &&
-    Boolean(event.target.closest('[data-testid="source-lens"]'))
-  )
-}
-
-function isUndoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
-  return isPrimaryModifier(event) && !event.shiftKey && event.key.toLowerCase() === 'z'
-}
-
-function isRedoShortcut(event: KeyboardEvent<HTMLElement>): boolean {
-  const key = event.key.toLowerCase()
-  return (
-    (isPrimaryModifier(event) && event.shiftKey && key === 'z') ||
-    (event.ctrlKey && !event.metaKey && !event.shiftKey && key === 'y')
-  )
-}
-
-function isExpandSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
-  return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'
-}
-
-function isShrinkSelectionShortcut(event: KeyboardEvent<HTMLElement>): boolean {
-  return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'
-}
-
-function isDocumentBoundaryMoveShortcut(
-  event: KeyboardEvent<HTMLElement>
-): event is KeyboardEvent<HTMLElement> & { key: 'ArrowLeft' | 'ArrowRight' } {
-  return (
-    isPrimaryModifier(event) &&
-    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-  )
-}
-
-function isDocumentInsertLineBelowShortcut(event: KeyboardEvent<HTMLElement>): boolean {
-  return (
-    event.metaKey &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    event.key === 'Enter'
-  )
-}
-
-function isDocumentArrowKey(
-  key: string
-): key is 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown' {
-  return key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown'
-}
-
-function createDocumentArrowDirection(
-  key: 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
-): DocumentArrowDirection {
-  return key === 'ArrowLeft'
-    ? 'left'
-    : key === 'ArrowRight'
-      ? 'right'
-      : key === 'ArrowUp'
-        ? 'up'
-        : 'down'
-}
-
-function isPrimaryModifier(event: KeyboardEvent<HTMLElement>): boolean {
-  return !event.altKey && (event.metaKey || event.ctrlKey)
 }
 
 function pickNextSelectionLadderRange(
