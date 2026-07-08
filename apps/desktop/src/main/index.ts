@@ -16,11 +16,11 @@ import {
 import {
   createWorkspacePersistenceService,
   registerWorkspacePersistenceIpc
-} from './workspace-persistence-service'
+} from './workspace-persistence/service'
 import {
   createTylinaUserDataDir,
   createWorkspacePersistencePaths
-} from './workspace-persistence-paths'
+} from './workspace-persistence/paths'
 import {
   createTemplateGalleryService,
   registerTemplateGalleryIpc

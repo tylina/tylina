@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { describe, expect, test } from 'vitest'
 
-import { createWorkspacePersistenceService } from '../../src/main/workspace-persistence-service'
+import { createWorkspacePersistenceService } from '../../src/main/workspace-persistence/service'
 
 const realTypstFilePath =
   '/Users/orangex4/workspace/typst/tylina/local/github/compiled/lilaq/elgar328__typst-bake/examples__with-package__templates__main.typ'

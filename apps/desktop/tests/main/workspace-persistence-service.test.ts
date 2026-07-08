@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { describe, expect, test } from 'vitest'
 
 import type { PersistedWorkspaceSession } from '../../src/shared/workspace-persistence'
-import { createWorkspacePersistenceService } from '../../src/main/workspace-persistence-service'
+import { createWorkspacePersistenceService } from '../../src/main/workspace-persistence/service'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`

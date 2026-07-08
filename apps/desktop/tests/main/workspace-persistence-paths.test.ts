@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
-import { createTylinaUserDataDir, createWorkspacePersistencePaths } from '../../src/main/workspace-persistence-paths'
+import {
+  createTylinaUserDataDir,
+  createWorkspacePersistencePaths
+} from '../../src/main/workspace-persistence/paths'
 
 describe('workspace persistence paths', () => {
   test('keeps Tylina data inside a dedicated app data directory', () => {

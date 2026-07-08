@@ -4,7 +4,7 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
   PersistedWorkspaceSession
-} from '../shared/workspace-persistence'
+} from '../../shared/workspace-persistence'
 
 export interface PersistedWorkspaceSettingsFile {
   version: 1
