@@ -9,6 +9,7 @@ const rendererSrcPath = join(desktopRootPath, 'src/renderer/src')
 const mainSrcPath = join(desktopRootPath, 'src/main')
 const sharedSrcPath = join(desktopRootPath, 'src/shared')
 
+const appPreferencesPath = join(rendererSrcPath, 'app-preferences.ts')
 const stylesPath = join(rendererSrcPath, 'styles.css')
 const appPath = join(rendererSrcPath, 'App.tsx')
 const sourcePaneUiPath = join(rendererSrcPath, 'source-pane-ui.tsx')
@@ -228,6 +229,7 @@ describe('Typst preview layout CSS', () => {
 
   test('renders a collapsible Typora-like workspace sidebar from the workspace model', () => {
     const appSource = readFileSync(appPath, 'utf8')
+    const appPreferencesSource = readFileSync(appPreferencesPath, 'utf8')
     const styles = readFileSync(stylesPath, 'utf8')
     const workspaceSidebarUiSource = readFileSync(workspaceSidebarUiPath, 'utf8')
     const titlebarButtonStyles =
@@ -239,11 +241,11 @@ describe('Typst preview layout CSS', () => {
     expect(appSource).toContain('createWorkspaceSidebarModel')
     expect(appSource).toContain('switchEditorWorkspaceMainFile')
     expect(appSource).toContain('workspaceSidebarModel')
-    expect(appSource).toContain('WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY')
     expect(appSource).toContain('createInitialWorkspaceSidebarCollapsedState')
-    expect(appSource).toContain('return true')
-    expect(appSource).toContain('window.localStorage.setItem(')
-    expect(appSource).toContain('String(isCollapsed)')
+    expect(appPreferencesSource).toContain('WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY')
+    expect(appPreferencesSource).toContain('return true')
+    expect(appPreferencesSource).toContain('window.localStorage.setItem(')
+    expect(appPreferencesSource).toContain('String(isCollapsed)')
     expect(appSource).toContain("data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}")
     expect(appSource).toContain('workspaceSidebarTopToggle')
     expect(appSource).not.toContain('workspaceSidebarTopToggleIcon')

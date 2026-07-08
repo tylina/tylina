@@ -21,10 +21,7 @@ import {
 } from '@tylina/document-intelligence'
 
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
-import {
-  normalizeWhitespaceHintDisplay,
-  type WhitespaceHintDisplay
-} from '../../shared/editor-settings'
+import type { WhitespaceHintDisplay } from '../../shared/editor-settings'
 import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
@@ -181,6 +178,12 @@ import {
   createEditorCompileQueueRequest,
   type EditorCompileQueueRequest
 } from './editor-compile-flow'
+import {
+  createInitialWhitespaceHintDisplayState,
+  createInitialWorkspaceSidebarCollapsedState,
+  persistWhitespaceHintDisplayState,
+  persistWorkspaceSidebarCollapsedState
+} from './app-preferences'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',
@@ -208,61 +211,8 @@ interface IncrementalSvgRenderJob {
   frame: IncrementalSvgFrame
 }
 
-const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
-const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay'
 const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
 type ActiveWhitespaceHintDisplay = Exclude<WhitespaceHintDisplay, 'off'>
-
-function createInitialWorkspaceSidebarCollapsedState(): boolean {
-  try {
-    const storedIsCollapsed = window.localStorage.getItem(
-      WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
-    )
-
-    if (storedIsCollapsed === 'false') {
-      return false
-    }
-
-    if (storedIsCollapsed === 'true') {
-      return true
-    }
-  } catch {
-    return true
-  }
-
-  return true
-}
-
-function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
-  try {
-    window.localStorage.setItem(
-      WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY,
-      String(isCollapsed)
-    )
-  } catch {
-    // localStorage can be unavailable in constrained renderer environments.
-  }
-}
-
-function createInitialWhitespaceHintDisplayState(): WhitespaceHintDisplay {
-  try {
-    return (
-      normalizeWhitespaceHintDisplay(
-        window.localStorage.getItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY)
-      ) ?? 'symbol'
-    )
-  } catch {
-    return 'symbol'
-  }
-}
-
-function persistWhitespaceHintDisplayState(display: WhitespaceHintDisplay): void {
-  try {
-    window.localStorage.setItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY, display)
-  } catch {
-    // localStorage can be unavailable in constrained renderer environments.
-  }
-}
 
 function createWindowDocumentTitle(activeWorkspaceTitle: string): string {
   const title = activeWorkspaceTitle.trim()

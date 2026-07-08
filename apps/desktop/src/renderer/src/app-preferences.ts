@@ -1,0 +1,61 @@
+import {
+  normalizeWhitespaceHintDisplay,
+  type WhitespaceHintDisplay
+} from '../../shared/editor-settings'
+
+export const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY =
+  'tylina.workspaceSidebarCollapsed'
+export const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay'
+
+export function createInitialWorkspaceSidebarCollapsedState(): boolean {
+  try {
+    const storedIsCollapsed = window.localStorage.getItem(
+      WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
+    )
+
+    if (storedIsCollapsed === 'false') {
+      return false
+    }
+
+    if (storedIsCollapsed === 'true') {
+      return true
+    }
+  } catch {
+    return true
+  }
+
+  return true
+}
+
+export function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
+  try {
+    window.localStorage.setItem(
+      WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY,
+      String(isCollapsed)
+    )
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
+export function createInitialWhitespaceHintDisplayState(): WhitespaceHintDisplay {
+  try {
+    return (
+      normalizeWhitespaceHintDisplay(
+        window.localStorage.getItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY)
+      ) ?? 'symbol'
+    )
+  } catch {
+    return 'symbol'
+  }
+}
+
+export function persistWhitespaceHintDisplayState(
+  display: WhitespaceHintDisplay
+): void {
+  try {
+    window.localStorage.setItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY, display)
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
