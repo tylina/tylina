@@ -1311,7 +1311,7 @@ describe('desktop editor state', () => {
     expect(createDocumentWhitespaceHint(selected)).toEqual({
       kind: 'spaces',
       count: 3,
-      label: '3 spaces'
+      label: '3␣'
     })
   })
 
@@ -1336,7 +1336,22 @@ describe('desktop editor state', () => {
     expect(createDocumentWhitespaceHint(selected)).toEqual({
       kind: 'blank-lines',
       count: 2,
-      label: '2 blank lines'
+      label: '2↵'
+    })
+  })
+
+  test('omits the leading one for a single blank line visual hint', () => {
+    const source = 'Alpha\n\nBeta\n'
+    const state = createInitialEditorState(source)
+    const selected = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.indexOf('Beta'))
+    )
+
+    expect(createDocumentWhitespaceHint(selected)).toEqual({
+      kind: 'blank-lines',
+      count: 1,
+      label: '↵'
     })
   })
 

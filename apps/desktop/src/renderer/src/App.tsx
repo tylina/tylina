@@ -22,6 +22,10 @@ import {
 
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 import {
+  normalizeWhitespaceHintDisplay,
+  type WhitespaceHintDisplay
+} from '../../shared/editor-settings'
+import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
@@ -205,7 +209,9 @@ interface IncrementalSvgRenderJob {
 }
 
 const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY = 'tylina.workspaceSidebarCollapsed'
+const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay'
 const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
+type ActiveWhitespaceHintDisplay = Exclude<WhitespaceHintDisplay, 'off'>
 
 function createInitialWorkspaceSidebarCollapsedState(): boolean {
   try {
@@ -233,6 +239,26 @@ function persistWorkspaceSidebarCollapsedState(isCollapsed: boolean): void {
       WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY,
       String(isCollapsed)
     )
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
+function createInitialWhitespaceHintDisplayState(): WhitespaceHintDisplay {
+  try {
+    return (
+      normalizeWhitespaceHintDisplay(
+        window.localStorage.getItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY)
+      ) ?? 'symbol'
+    )
+  } catch {
+    return 'symbol'
+  }
+}
+
+function persistWhitespaceHintDisplayState(display: WhitespaceHintDisplay): void {
+  try {
+    window.localStorage.setItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY, display)
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }
@@ -410,6 +436,7 @@ interface PendingAnchoredSourceLensTrigger {
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
+  const editorSettings = window.tylina?.editorSettings
   const workspacePersistence = window.tylina?.workspacePersistence
   const templateGallery = window.tylina?.templateGallery
   const [editorState, setEditorState] = useState<EditorState>(() =>
@@ -436,6 +463,9 @@ export function App(): JSX.Element {
   const sourceLensExitMoveRequestRef = useRef(0)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
+  )
+  const [whitespaceHintDisplay, setWhitespaceHintDisplay] = useState(
+    createInitialWhitespaceHintDisplayState
   )
   const [isTitlebarChromeRevealed, setIsTitlebarChromeRevealed] = useState(false)
   const titlebarRevealTimeoutRef = useRef<number | null>(null)
@@ -502,7 +532,11 @@ export function App(): JSX.Element {
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
   })
-  const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
+  const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
+    whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
+  const documentWhitespaceHint = activeWhitespaceHintDisplay
+    ? createDocumentWhitespaceHint(editorState)
+    : null
   const sourcePaneState = createSourcePaneState(editorState)
   const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
     state: editorState,
@@ -695,6 +729,27 @@ export function App(): JSX.Element {
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
+
+  useEffect(() => {
+    if (!editorSettings) {
+      return
+    }
+
+    void editorSettings
+      .updateWhitespaceHintDisplay(whitespaceHintDisplay)
+      .catch((error) => console.error('Whitespace hint setting sync failed', error))
+  }, [editorSettings, whitespaceHintDisplay])
+
+  useEffect(() => {
+    if (!editorSettings) {
+      return
+    }
+
+    return editorSettings.onWhitespaceHintDisplayChange((display) => {
+      setWhitespaceHintDisplay(display)
+      persistWhitespaceHintDisplayState(display)
+    })
+  }, [editorSettings])
 
   useEffect(() => {
     if (!workspacePersistence) {
@@ -1281,6 +1336,7 @@ export function App(): JSX.Element {
                 lines={editorState.preview.lines}
                 svgPages={editorState.preview.svgPages}
                 documentWhitespaceHint={documentWhitespaceHint}
+                whitespaceHintDisplay={activeWhitespaceHintDisplay}
                 selectedRenderedPositions={editorState.selectedRenderedPositions}
                 selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
                 sourceLensDraft={sourceLensDraft}
@@ -1346,6 +1402,7 @@ export function App(): JSX.Element {
             lines={editorState.preview.lines}
             svgPages={editorState.preview.svgPages}
             documentWhitespaceHint={documentWhitespaceHint}
+            whitespaceHintDisplay={activeWhitespaceHintDisplay}
             selectedRenderedPositions={editorState.selectedRenderedPositions}
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             sourceLensDraft={sourceLensDraft}
@@ -2903,26 +2960,35 @@ function WorkspaceNoMainDocumentSurface({
 
 function DocumentWhitespaceHintOverlay({
   hint,
+  display,
   position,
   pageSize
 }: {
   hint: DocumentWhitespaceHint
+  display: ActiveWhitespaceHintDisplay
   position: EditorState['selectedRenderedPositions'][number]
   pageSize: { width: number; height: number }
 }): JSX.Element {
   const overlayBox = createPageOverlayCaretBox({ position, pageSize })
+  const className = [
+    'sourceWhitespaceHint',
+    display === 'color' ? 'sourceWhitespaceHintColor' : 'sourceWhitespaceHintSymbol',
+    hint.kind === 'spaces'
+      ? 'sourceWhitespaceHintSpaces'
+      : 'sourceWhitespaceHintBlankLines'
+  ].join(' ')
 
   return (
     <span
       aria-hidden="true"
-      className="sourceWhitespaceHint"
+      className={className}
       data-testid="source-whitespace-hint"
       style={{
         left: `${overlayBox.leftPercent}%`,
         top: `${overlayBox.topPercent}%`
       }}
     >
-      {hint.label}
+      {display === 'color' ? hint.count : hint.label}
     </span>
   )
 }
@@ -2931,6 +2997,7 @@ function PreviewPane({
   lines,
   svgPages,
   documentWhitespaceHint,
+  whitespaceHintDisplay,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
@@ -2970,6 +3037,7 @@ function PreviewPane({
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
   documentWhitespaceHint: DocumentWhitespaceHint | null
+  whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
@@ -3574,9 +3642,11 @@ function PreviewPane({
                   />
                 ) : null}
                 {documentWhitespaceHint &&
+                whitespaceHintDisplay &&
                 whitespaceHintPosition?.pageIndex === page.pageIndex ? (
                   <DocumentWhitespaceHintOverlay
                     hint={documentWhitespaceHint}
+                    display={whitespaceHintDisplay}
                     position={whitespaceHintPosition}
                     pageSize={page.pageSize}
                   />

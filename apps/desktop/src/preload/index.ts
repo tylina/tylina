@@ -4,6 +4,10 @@ import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
   type TylinaApi
 } from '../shared/document-intelligence'
+import {
+  EDITOR_SETTINGS_CHANNELS,
+  normalizeWhitespaceHintDisplay
+} from '../shared/editor-settings'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
@@ -69,6 +73,29 @@ const api: TylinaApi = {
       return () => {
         ipcRenderer.removeListener(
           SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.serverNotification,
+          listener
+        )
+      }
+    }
+  },
+  editorSettings: {
+    updateWhitespaceHintDisplay(display) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateWhitespaceHintDisplay,
+        display
+      )
+    },
+    onWhitespaceHintDisplayChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const display = normalizeWhitespaceHintDisplay(value)
+        if (display) {
+          handler(display)
+        }
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setWhitespaceHintDisplay, listener)
+      return () => {
+        ipcRenderer.removeListener(
+          EDITOR_SETTINGS_CHANNELS.setWhitespaceHintDisplay,
           listener
         )
       }

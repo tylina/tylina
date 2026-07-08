@@ -2149,7 +2149,7 @@ export function createDocumentWhitespaceHint(
     return {
       kind: 'spaces',
       count: spaces,
-      label: `${spaces} spaces`
+      label: `${spaces}␣`
     }
   }
 
@@ -2158,7 +2158,7 @@ export function createDocumentWhitespaceHint(
     return {
       kind: 'blank-lines',
       count: blankLines,
-      label: `${blankLines} blank ${blankLines === 1 ? 'line' : 'lines'}`
+      label: blankLines === 1 ? '↵' : `${blankLines}↵`
     }
   }
 

@@ -8,6 +8,7 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceApi } from './source-editor-language-service'
+import type { EditorSettingsApi } from './editor-settings'
 import type { TemplateGalleryApi } from './template-gallery'
 import type { WorkspacePersistenceApi } from './workspace-persistence'
 
@@ -133,6 +134,7 @@ export interface TylinaApi {
     ): Promise<DocumentTarget | null>
   }
   sourceEditorLanguageService: SourceEditorLanguageServiceApi
+  editorSettings: EditorSettingsApi
   workspacePersistence: WorkspacePersistenceApi
   templateGallery: TemplateGalleryApi
 }

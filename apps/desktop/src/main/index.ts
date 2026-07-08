@@ -25,7 +25,13 @@ import {
   createTemplateGalleryService,
   registerTemplateGalleryIpc
 } from './template-gallery-service'
+import { createWhitespaceHintDisplaySubmenu } from './editor-settings-menu'
 import { createTemplateGallerySubmenu } from './template-gallery-menu'
+import {
+  EDITOR_SETTINGS_CHANNELS,
+  normalizeWhitespaceHintDisplay,
+  type WhitespaceHintDisplay
+} from '../shared/editor-settings'
 import { TEMPLATE_GALLERY_CHANNELS, type TemplateGalleryState } from '../shared/template-gallery'
 import { createTinymistClientConfiguration } from '../shared/tinymist-client-config'
 
@@ -39,6 +45,7 @@ const workspacePersistencePaths = createWorkspacePersistencePaths(
     overridePath: process.env.TYLINA_USER_DATA_DIR
   })
 )
+let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let templateLanguageServiceInitializePromise: Promise<unknown> | null = null
 
 if (isDev && remoteDebuggingPort) {
@@ -107,6 +114,16 @@ const templateGalleryService = createTemplateGalleryService({
   }
 })
 registerTemplateGalleryIpc(ipcMain, templateGalleryService, () => refreshApplicationMenu())
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateWhitespaceHintDisplay,
+  (_event, value: unknown) => {
+    const display = normalizeWhitespaceHintDisplay(value)
+    if (display && display !== whitespaceHintDisplay) {
+      whitespaceHintDisplay = display
+      void refreshApplicationMenu()
+    }
+  }
+)
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
@@ -249,13 +266,36 @@ function createApplicationMenuTemplate(state: TemplateGalleryState | null): Menu
     },
     {
       label: 'View',
-      submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'togglefullscreen' }]
+      submenu: [
+        {
+          label: 'Whitespace Hints',
+          submenu: createWhitespaceHintDisplaySubmenu({
+            selectedDisplay: whitespaceHintDisplay,
+            onSetDisplay: setWhitespaceHintDisplay
+          })
+        },
+        { type: 'separator' },
+        { role: 'reload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }
+      ]
     },
     {
       label: 'Window',
       submenu: [{ role: 'minimize' }, { role: 'zoom' }]
     }
   ]
+}
+
+function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {
+  whitespaceHintDisplay = display
+  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  targetWindow?.webContents.send(
+    EDITOR_SETTINGS_CHANNELS.setWhitespaceHintDisplay,
+    display
+  )
+  void refreshApplicationMenu()
 }
 
 function showTemplateGallery(payload: { spec?: string } | null): void {
