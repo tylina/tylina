@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -9,7 +9,6 @@ import {
 } from './document-intelligence/service'
 import {
   createSourceEditorLanguageService,
-  forwardSourceEditorLanguageServiceNotifications,
   registerSourceEditorLanguageServiceIpc
 } from './source-editor/language-service-ipc'
 import {
@@ -25,6 +24,7 @@ import {
   registerTemplateGalleryIpc
 } from './template-gallery/service'
 import { createApplicationMenuTemplate } from './application/menu'
+import { createMainWindow } from './application/window'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeWhitespaceHintDisplay,
@@ -124,42 +124,13 @@ ipcMain.handle(
 )
 
 function createWindow(): void {
-  const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 900,
-    minWidth: 900,
-    minHeight: 640,
-    title: 'Tylina',
-    backgroundColor: '#ffffff',
-    show: false,
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.mjs'),
-      contextIsolation: true,
-      sandbox: false
-    }
+  createMainWindow({
+    isDev,
+    preloadPath: join(__dirname, '../preload/index.mjs'),
+    rendererHtmlPath: join(__dirname, '../renderer/index.html'),
+    rendererUrl: process.env.ELECTRON_RENDERER_URL,
+    sourceEditorLanguageService
   })
-
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show()
-  })
-  const stopForwardingSourceEditorLanguageService =
-    forwardSourceEditorLanguageServiceNotifications({
-      service: sourceEditorLanguageService,
-      webContents: mainWindow.webContents
-    })
-  mainWindow.once('closed', stopForwardingSourceEditorLanguageService)
-
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    void shell.openExternal(url)
-    return { action: 'deny' }
-  })
-
-  if (isDev && process.env.ELECTRON_RENDERER_URL) {
-    void mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL)
-  } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
-  }
 }
 
 void app.whenReady().then(() => {
