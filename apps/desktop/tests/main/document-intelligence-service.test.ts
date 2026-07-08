@@ -1,0 +1,360 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import { createRenderedHit, createWorkspaceState } from '@tylina/document-intelligence'
+
+import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../../src/shared/document-intelligence'
+import {
+  createDocumentIntelligenceService,
+  registerDocumentIntelligenceIpc
+} from '../../src/main/document-intelligence-service'
+
+const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const mainFilePath = '/workspace/main.typ'
+const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
+  x: position.x,
+  y: position.y - position.height / 2
+})
+
+describe('desktop document intelligence service', () => {
+  test('registers IPC handlers without exposing the sidecar to renderer code', async () => {
+    const range = {
+      filePath: mainFilePath,
+      start: { path: mainFilePath, line: 0, column: 0, offset: 0 },
+      end: { path: mainFilePath, line: 0, column: 5, offset: 5 }
+    }
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: 'Hello.' }
+    })
+    const hit = createRenderedHit({
+      pageIndex: 0,
+      pagePoint: { x: 1, y: 1 },
+      pageSize: { width: 10, height: 10 },
+      pageOffset: { x: 0, y: 0 },
+      renderGeneration: workspace.renderGeneration,
+      sourceRevision: workspace.sourceRevision
+    })
+    const service = {
+      compileToSvgPages: vi.fn(),
+      compileToIncrementalSvgFrame: vi.fn(async () => ({
+        sourceRevision: workspace.sourceRevision,
+        frameKind: 'new' as const,
+        byteLength: 8,
+        frameBase64: Buffer.from('new,test').toString('base64')
+      })),
+      documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
+      labelAttachTargetForSourceOffset: vi.fn(async () => ({
+        kind: 'visibleStructure' as const,
+        range
+      })),
+      resolveSourceRangeForHit: vi.fn(async () => range),
+      renderedPositionsForSourceOffset: vi.fn(),
+      renderedSelectionBoxesForSourceRange: vi.fn(async () => [
+        { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
+      ]),
+      selectionLadderForSourceRange: vi.fn(async () => [range])
+    }
+    const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()
+
+    registerDocumentIntelligenceIpc(
+      {
+        handle(channel, handler) {
+          handlers.set(channel, handler)
+        }
+      },
+      service
+    )
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit)?.({}, {
+        workspace,
+        hit
+      })
+    ).resolves.toEqual(range)
+    expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame)?.({}, {
+        workspace,
+        full: true
+      })
+    ).resolves.toEqual({
+      sourceRevision: workspace.sourceRevision,
+      frameKind: 'new',
+      byteLength: 8,
+      frameBase64: Buffer.from('new,test').toString('base64')
+    })
+    expect(service.compileToIncrementalSvgFrame).toHaveBeenCalledWith({
+      workspace,
+      full: true
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 0,
+        endOffset: 5
+      })
+    ).resolves.toEqual([{ pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }])
+    expect(service.renderedSelectionBoxesForSourceRange).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 5
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 0,
+        endOffset: 5
+      })
+    ).resolves.toEqual([range])
+    expect(service.selectionLadderForSourceRange).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 5
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        offset: 2,
+        context: {
+          selectedStartOffset: 0,
+          selectedEndOffset: 8,
+          direction: 'right'
+        }
+      })
+    ).resolves.toEqual({ kind: 'text', range })
+    expect(service.documentTargetForSourceOffset).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      offset: 2,
+      context: {
+        selectedStartOffset: 0,
+        selectedEndOffset: 8,
+        direction: 'right'
+      }
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        offset: 5
+      })
+    ).resolves.toEqual({ kind: 'visibleStructure', range })
+    expect(service.labelAttachTargetForSourceOffset).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      offset: 5
+    })
+  })
+
+  test('calls the real Tinymist sidecar provider from the desktop main boundary', async () => {
+    const source = '#set page(margin: 20pt)\nAlpha repeat repeat omega.\n'
+    const firstRepeatOffset = source.indexOf('repeat')
+    const secondRepeatOffset = source.lastIndexOf('repeat')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const positions = await service.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: firstRepeatOffset + 2
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].height).toBeGreaterThan(0)
+
+      const range = await service.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: caretHitPoint(positions[0]),
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+
+      expect(range?.filePath).toBe(mainFilePath)
+      expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
+      expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('compiles real SVG pages from the desktop main boundary', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#set page(margin: 20pt)\n= Tylina\n\nHello real Typst render.\n'
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await service.compileToSvgPages({ workspace })
+
+      expect(pages.length).toBeGreaterThan(0)
+      expect(pages[0].pageIndex).toBe(0)
+      expect(pages[0].pageSize.width).toBeGreaterThan(0)
+      expect(pages[0].pageSize.height).toBeGreaterThan(0)
+      expect(pages[0].svg).toContain('<svg')
+
+      const frame = await service.compileToIncrementalSvgFrame({
+        workspace,
+        full: true
+      })
+      expect(frame.sourceRevision).toBe(workspace.sourceRevision)
+      expect(frame.frameKind).toBe('new')
+      expect(frame.byteLength).toBeGreaterThan(0)
+      expect(Buffer.from(frame.frameBase64, 'base64').toString('utf8')).toMatch(/^new,/u)
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('maps source ranges to rendered selection boxes from the desktop main boundary', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\nFirst English line.\n第二行中文 mixed English.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = source.indexOf(' English.') + ' English'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const boxes = await service.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+
+      expect(boxes.length).toBeGreaterThanOrEqual(2)
+      expect(boxes.every((box) => box.pageIndex === 0)).toBe(true)
+      expect(boxes.every((box) => box.width > 0 && box.height > 0)).toBe(true)
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('returns selection ladder ranges from the desktop main boundary', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = selectionStart + 'English'.length
+    const paragraphStart = source.indexOf('中文段落')
+    const paragraphEnd = source.indexOf(' words.') + ' words.'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await service.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+
+      expect(
+        ranges.some(
+          (range) => range.start.offset === paragraphStart && range.end.offset === paragraphEnd
+        )
+      ).toBe(true)
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+
+  test('returns document targets from the desktop main boundary', async () => {
+    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
+    const rectOffset = source.indexOf('#rect')
+    const rectInteriorOffset = rectOffset + '#'.length
+    const rectEnd = source.indexOf('\n#pagebreak')
+    const pagebreakOffset = source.indexOf('#pagebreak')
+    const pagebreakInteriorOffset = pagebreakOffset + '#'.length
+    const emptyLineOffset = source.indexOf('\n\n') + 1
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const service = createDocumentIntelligenceService({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const rectTarget = await service.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectInteriorOffset
+      })
+      const pagebreakTarget = await service.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: pagebreakInteriorOffset
+      })
+      const emptyLineTarget = await service.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: emptyLineOffset
+      })
+
+      expect(rectTarget?.kind).toBe('visibleStructure')
+      expect(source.slice(rectTarget?.range.start.offset, rectTarget?.range.end.offset)).toBe(
+        source.slice(rectOffset, rectEnd)
+      )
+      expect(pagebreakTarget?.kind).toBe('invisibleSource')
+      expect(emptyLineTarget).toBeNull()
+    } finally {
+      service.dispose?.()
+    }
+  }, 60_000)
+})

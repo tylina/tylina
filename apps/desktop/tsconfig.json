@@ -22,7 +22,7 @@
     "src/preload/**/*.ts",
     "src/renderer/src/**/*.ts",
     "src/renderer/src/**/*.tsx",
-    "src/renderer/tests/**/*.ts",
-    "src/renderer/tests/**/*.tsx"
+    "tests/**/*.ts",
+    "tests/**/*.tsx"
   ]
 }

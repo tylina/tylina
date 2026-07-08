@@ -1,0 +1,550 @@
+import { describe, expect, test } from 'vitest'
+
+import { createWorkspaceState } from '@tylina/document-intelligence'
+
+import {
+  applyRenderedSvgPages,
+  createInitialEditorStateFromWorkspace,
+  createInitialLoadingEditorStateFromWorkspace,
+  switchEditorWorkspaceMainFile
+} from '../../src/renderer/src/editor-state'
+import {
+  createEditorStateFromPersistedWorkspaceSession,
+  createPersistedWorkspaceSessionFromEditorState,
+  createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
+  createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
+  applyPersistedWorkspaceOpenResultToState,
+  createPersistedRecentEntryId,
+  filterPersistedRecentEntriesByRemovedIds,
+  removePersistedRecentEntry,
+  selectNextPersistedRecentEntryAfterRemoval
+} from '../../src/renderer/src/workspace-persistence-model'
+
+const draftId = '20260706-154530'
+const draftRootPath = `/drafts/${draftId}`
+const draftMainFilePath = `${draftRootPath}/main.typ`
+const draftNotesFilePath = `${draftRootPath}/notes.typ`
+
+describe('workspace persistence model', () => {
+  test('serializes the active workspace, main file, active file, mode, and sidebar state', () => {
+    const workspace = createWorkspaceState({
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      files: {
+        [draftMainFilePath]: '= Main\n',
+        [draftNotesFilePath]: '= Notes\n'
+      }
+    })
+    const state = {
+      ...createInitialEditorStateFromWorkspace(workspace),
+      mode: 'split' as const,
+      activeSourceFilePath: draftNotesFilePath
+    }
+
+    expect(
+      createPersistedWorkspaceSessionFromEditorState({
+        state,
+        sidebarCollapsed: false,
+        now: 456
+      })
+    ).toEqual({
+      version: 1,
+      updatedAt: 456,
+      sidebarCollapsed: false,
+      currentWorkspaceRootPath: draftRootPath,
+      activeSourceFilePath: draftNotesFilePath,
+      mode: 'split',
+      workspaces: [
+        {
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          activeSourceFilePath: draftNotesFilePath,
+          files: {
+            [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' },
+            [draftNotesFilePath]: { path: draftNotesFilePath, contents: '= Notes\n' }
+          },
+          resources: {}
+        }
+      ],
+      recentEntries: [
+        {
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: 'Untitled',
+          contentSummary: 'Main',
+          updatedAt: 456
+        }
+      ]
+    })
+  })
+
+  test('keeps existing recent entries while refreshing the current entry timestamp', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/orangex4/Desktop',
+      mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+      files: {
+        '/Users/orangex4/Desktop/scratch.typ': '= Scratch\n'
+      }
+    })
+    const state = createInitialEditorStateFromWorkspace(workspace)
+
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: true,
+      now: 50,
+      recentEntries: [
+        {
+          kind: 'file',
+          rootPath: '/Users/orangex4/Desktop/scratch.typ',
+          mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+          label: 'scratch.typ',
+          updatedAt: 10
+        },
+        {
+          kind: 'workspace',
+          rootPath: '/Users/orangex4/workspace/paper',
+          mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+          label: 'paper',
+          updatedAt: 20
+        }
+      ]
+    })
+
+    expect(session.recentEntries).toEqual([
+      {
+        kind: 'file',
+        rootPath: '/Users/orangex4/Desktop/scratch.typ',
+        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        label: 'scratch.typ',
+        contentSummary: 'Scratch',
+        updatedAt: 50
+      },
+      {
+        kind: 'workspace',
+        rootPath: '/Users/orangex4/workspace/paper',
+        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        label: 'paper',
+        updatedAt: 20
+      }
+    ])
+  })
+
+  test('uses Untitled as the visible draft title instead of the stable draft id', () => {
+    const workspace = createWorkspaceState({
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      files: {
+        [draftMainFilePath]: '= Draft\n'
+      }
+    })
+
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state: createInitialEditorStateFromWorkspace(workspace),
+      sidebarCollapsed: true,
+      now: 60
+    })
+
+    expect(session.recentEntries[0]).toEqual({
+      kind: 'untitled',
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      contentSummary: 'Draft',
+      updatedAt: 60
+    })
+  })
+
+  test('restores an untitled draft into loading state without persisting rendered output', () => {
+    const workspace = createWorkspaceState({
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      files: {
+        [draftMainFilePath]: '= Main\n',
+        [draftNotesFilePath]: '= Notes\n'
+      }
+    })
+    const original = {
+      ...switchEditorWorkspaceMainFile(
+        createInitialLoadingEditorStateFromWorkspace(workspace),
+        draftNotesFilePath
+      ),
+      activeSourceFilePath: draftMainFilePath,
+      mode: 'split' as const
+    }
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state: original,
+      sidebarCollapsed: true,
+      now: 789
+    })
+
+    const restored = createEditorStateFromPersistedWorkspaceSession(session, {
+      hasDocumentIntelligence: true
+    })
+
+    expect(restored.workspace.rootPath).toBe(draftRootPath)
+    expect(restored.workspace.mainFilePath).toBe(draftNotesFilePath)
+    expect(restored.activeSourceFilePath).toBe(draftMainFilePath)
+    expect(restored.source).toBe('= Notes\n')
+    expect(restored.mode).toBe('split')
+    expect(restored.compileStatus).toBe('first-render-pending')
+    expect(restored.preview.kind).toBe('loading')
+    expect(restored.preview.svgPages).toEqual([])
+    expect(restored.workspace.sourceRevision).toBe(0)
+    expect(restored.workspace.renderGeneration).toBe(0)
+  })
+
+  test('applies opened draft, standalone file, and workspace results without changing their kind', () => {
+    const currentState = createInitialEditorStateFromWorkspace(
+      createWorkspaceState({
+        rootPath: draftRootPath,
+        mainFilePath: draftMainFilePath,
+        files: {
+          [draftMainFilePath]: '= Draft\n'
+        }
+      })
+    )
+
+    const fileMainPath = '/Users/orangex4/Desktop/scratch.typ'
+    const fileResult = applyPersistedWorkspaceOpenResultToState({
+      currentState,
+      sidebarCollapsed: true,
+      hasDocumentIntelligence: false,
+      recentEntries: [],
+      result: {
+        workspace: {
+          rootPath: '/Users/orangex4/Desktop',
+          mainFilePath: fileMainPath,
+          activeSourceFilePath: fileMainPath,
+          files: {
+            [fileMainPath]: { path: fileMainPath, contents: '= Scratch\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'file',
+          rootPath: fileMainPath,
+          mainFilePath: fileMainPath,
+          label: 'scratch.typ',
+          updatedAt: 10
+        }
+      }
+    })
+    expect(fileResult.state.workspace.rootPath).toBe('/Users/orangex4/Desktop')
+    expect(fileResult.recentEntries[0]?.kind).toBe('file')
+
+    const workspaceMainPath = '/Users/orangex4/workspace/book/main.typ'
+    const workspaceResult = applyPersistedWorkspaceOpenResultToState({
+      currentState: fileResult.state,
+      sidebarCollapsed: true,
+      hasDocumentIntelligence: false,
+      recentEntries: fileResult.recentEntries,
+      result: {
+        workspace: {
+          rootPath: '/Users/orangex4/workspace/book',
+          mainFilePath: workspaceMainPath,
+          activeSourceFilePath: workspaceMainPath,
+          files: {
+            [workspaceMainPath]: { path: workspaceMainPath, contents: '= Book\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: '/Users/orangex4/workspace/book',
+          mainFilePath: workspaceMainPath,
+          label: 'book',
+          updatedAt: 20
+        }
+      }
+    })
+    expect(workspaceResult.state.workspace.rootPath).toBe('/Users/orangex4/workspace/book')
+    expect(workspaceResult.recentEntries[0]?.kind).toBe('workspace')
+
+    const draftResult = applyPersistedWorkspaceOpenResultToState({
+      currentState: workspaceResult.state,
+      sidebarCollapsed: true,
+      hasDocumentIntelligence: false,
+      recentEntries: workspaceResult.recentEntries,
+      result: {
+        workspace: {
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          activeSourceFilePath: draftMainFilePath,
+          files: {
+            [draftMainFilePath]: { path: draftMainFilePath, contents: '= Draft\n' }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: 'Untitled',
+          updatedAt: 30
+        }
+      }
+    })
+    expect(draftResult.state.workspace.rootPath).toBe(draftRootPath)
+    expect(draftResult.recentEntries.map((entry) => entry.kind)).toEqual([
+      'untitled',
+      'workspace',
+      'file'
+    ])
+  })
+
+  test('reopening the already active workspace keeps the current rendered editor state', () => {
+    const currentState = applyRenderedSvgPages(
+      {
+        ...createInitialEditorStateFromWorkspace(
+          createWorkspaceState({
+            rootPath: '/Users/orangex4/workspace/book',
+            mainFilePath: '/Users/orangex4/workspace/book/main.typ',
+            files: {
+              '/Users/orangex4/workspace/book/main.typ': '= Book\n'
+            }
+          })
+        ),
+        mode: 'split' as const,
+        activeEditingSurface: 'document' as const
+      },
+      [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+        }
+      ]
+    )
+
+    const result = applyPersistedWorkspaceOpenResultToState({
+      currentState,
+      sidebarCollapsed: false,
+      hasDocumentIntelligence: true,
+      recentEntries: [],
+      result: {
+        workspace: {
+          rootPath: currentState.workspace.rootPath,
+          mainFilePath: currentState.workspace.mainFilePath,
+          activeSourceFilePath: currentState.activeSourceFilePath,
+          files: {
+            [currentState.workspace.mainFilePath]: {
+              path: currentState.workspace.mainFilePath,
+              contents: '= Book\n'
+            }
+          },
+          resources: {}
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: currentState.workspace.rootPath,
+          mainFilePath: currentState.workspace.mainFilePath,
+          label: 'book',
+          updatedAt: 40
+        }
+      }
+    })
+
+    expect(result.state).toBe(currentState)
+    expect(result.state.preview.kind).toBe('typst')
+    expect(result.state.compileStatus).toBe('success')
+    expect(result.session.mode).toBe('split')
+    expect(result.session.currentWorkspaceRootPath).toBe(currentState.workspace.rootPath)
+  })
+
+  test('creates a persisted session for a no-main browsing workspace without inventing a main file', () => {
+    const workspaceRecord = {
+      rootPath: '/Users/orangex4/workspace/book',
+      mainFilePath: null,
+      activeSourceFilePath: null,
+      files: {
+        '/Users/orangex4/workspace/book/main.typ': {
+          path: '/Users/orangex4/workspace/book/main.typ',
+          contents: '= Book\n'
+        },
+        '/Users/orangex4/workspace/book/chapter.typ': {
+          path: '/Users/orangex4/workspace/book/chapter.typ',
+          contents: '= Chapter\n'
+        }
+      },
+      resources: {}
+    }
+
+    const session = createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
+      record: workspaceRecord,
+      sidebarCollapsed: false,
+      mode: 'document',
+      now: 80,
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath: workspaceRecord.rootPath,
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 20
+        }
+      ]
+    })
+
+    expect(session).toEqual({
+      version: 1,
+      updatedAt: 80,
+      sidebarCollapsed: false,
+      currentWorkspaceRootPath: workspaceRecord.rootPath,
+      activeSourceFilePath: null,
+      mode: 'document',
+      workspaces: [workspaceRecord],
+      recentEntries: [
+        {
+          kind: 'workspace',
+          rootPath: workspaceRecord.rootPath,
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 80
+        }
+      ]
+    })
+  })
+
+  test('restores a persisted no-main workspace as a browsing workspace record', () => {
+    const workspaceRecord = {
+      rootPath: '/Users/orangex4/workspace/book',
+      mainFilePath: null,
+      activeSourceFilePath: null,
+      files: {
+        '/Users/orangex4/workspace/book/main.typ': {
+          path: '/Users/orangex4/workspace/book/main.typ',
+          contents: '= Book\n'
+        }
+      },
+      resources: {}
+    }
+    const session = {
+      version: 1 as const,
+      updatedAt: 90,
+      sidebarCollapsed: false,
+      currentWorkspaceRootPath: workspaceRecord.rootPath,
+      activeSourceFilePath: null,
+      mode: 'document' as const,
+      workspaces: [workspaceRecord],
+      recentEntries: [
+        {
+          kind: 'workspace' as const,
+          rootPath: workspaceRecord.rootPath,
+          mainFilePath: null,
+          label: 'book',
+          updatedAt: 90
+        }
+      ]
+    }
+
+    expect(createBrowsingWorkspaceRecordFromPersistedWorkspaceSession(session)).toBe(
+      workspaceRecord
+    )
+    expect(
+      createEditorStateFromPersistedWorkspaceSession(session, {
+        hasDocumentIntelligence: true
+      }).workspace.rootPath
+    ).not.toBe(workspaceRecord.rootPath)
+  })
+
+  test('drops invalid persisted workspaces and falls back to the default initial state', () => {
+    const restored = createEditorStateFromPersistedWorkspaceSession(
+      {
+        version: 1,
+        updatedAt: 1,
+        sidebarCollapsed: true,
+        currentWorkspaceRootPath: '/broken',
+        activeSourceFilePath: '/broken/main.typ',
+        mode: 'split',
+        workspaces: [
+          {
+            rootPath: '/broken',
+            mainFilePath: '/broken/main.typ',
+            activeSourceFilePath: '/broken/main.typ',
+            files: {},
+            resources: {}
+          }
+        ],
+        recentEntries: []
+      },
+      { hasDocumentIntelligence: false }
+    )
+
+    expect(restored.workspace.rootPath).toBe('/untitled')
+    expect(restored.compileStatus).toBe('scaffold')
+    expect(restored.preview.kind).toBe('scaffold')
+  })
+
+  test('removes a matching recent entry by stable workspace identity', () => {
+    const entries = [
+      {
+        kind: 'untitled' as const,
+        rootPath: draftRootPath,
+        mainFilePath: draftMainFilePath,
+        label: 'Untitled',
+        updatedAt: 30
+      },
+      {
+        kind: 'file' as const,
+        rootPath: '/Users/orangex4/Desktop/scratch.typ',
+        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        label: 'scratch.typ',
+        updatedAt: 20
+      }
+    ]
+
+    expect(
+      removePersistedRecentEntry(entries, {
+        kind: entries[0].kind,
+        rootPath: entries[0].rootPath,
+        mainFilePath: entries[0].mainFilePath
+      })
+    ).toEqual([entries[1]])
+  })
+
+  test('selects the next recent entry after removing the current one', () => {
+    const currentEntry = {
+      kind: 'workspace' as const,
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: null,
+      label: 'paper',
+      updatedAt: 30
+    }
+    const nextEntry = {
+      kind: 'untitled' as const,
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      updatedAt: 20
+    }
+
+    expect(
+      selectNextPersistedRecentEntryAfterRemoval([currentEntry, nextEntry], currentEntry)
+    ).toBe(nextEntry)
+    expect(selectNextPersistedRecentEntryAfterRemoval([currentEntry], currentEntry)).toBeNull()
+  })
+
+  test('keeps explicitly removed recent entries out of the next persisted session', () => {
+    const currentEntry = {
+      kind: 'untitled' as const,
+      rootPath: draftRootPath,
+      mainFilePath: draftMainFilePath,
+      label: 'Untitled',
+      contentSummary: 'Draft',
+      updatedAt: 50
+    }
+    const remainingEntry = {
+      kind: 'workspace' as const,
+      rootPath: '/Users/orangex4/workspace/paper',
+      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      label: 'paper',
+      updatedAt: 20
+    }
+    const removedIds = new Set([createPersistedRecentEntryId(currentEntry)])
+
+    expect(
+      filterPersistedRecentEntriesByRemovedIds([currentEntry, remainingEntry], removedIds)
+    ).toEqual([remainingEntry])
+  })
+})
