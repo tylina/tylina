@@ -66,6 +66,7 @@ import {
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
+  createDocumentWhitespaceHint,
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -92,6 +93,7 @@ import {
   type DocumentArrowDirection,
   type DocumentDeletionDirection,
   type DocumentMoveGranularity,
+  type DocumentWhitespaceHint,
   type EditorState,
   type IncrementalSvgRenderStateResult,
   type Mode,
@@ -500,6 +502,7 @@ export function App(): JSX.Element {
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
   const sourcePaneState = createSourcePaneState(editorState)
   const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
     state: editorState,
@@ -1277,6 +1280,7 @@ export function App(): JSX.Element {
               <PreviewPane
                 lines={editorState.preview.lines}
                 svgPages={editorState.preview.svgPages}
+                documentWhitespaceHint={documentWhitespaceHint}
                 selectedRenderedPositions={editorState.selectedRenderedPositions}
                 selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
                 sourceLensDraft={sourceLensDraft}
@@ -1341,6 +1345,7 @@ export function App(): JSX.Element {
           <PreviewPane
             lines={editorState.preview.lines}
             svgPages={editorState.preview.svgPages}
+            documentWhitespaceHint={documentWhitespaceHint}
             selectedRenderedPositions={editorState.selectedRenderedPositions}
             selectedRenderedSelectionBoxes={editorState.selectedRenderedSelectionBoxes}
             sourceLensDraft={sourceLensDraft}
@@ -2896,9 +2901,36 @@ function WorkspaceNoMainDocumentSurface({
   )
 }
 
+function DocumentWhitespaceHintOverlay({
+  hint,
+  position,
+  pageSize
+}: {
+  hint: DocumentWhitespaceHint
+  position: EditorState['selectedRenderedPositions'][number]
+  pageSize: { width: number; height: number }
+}): JSX.Element {
+  const overlayBox = createPageOverlayCaretBox({ position, pageSize })
+
+  return (
+    <span
+      aria-hidden="true"
+      className="sourceWhitespaceHint"
+      data-testid="source-whitespace-hint"
+      style={{
+        left: `${overlayBox.leftPercent}%`,
+        top: `${overlayBox.topPercent}%`
+      }}
+    >
+      {hint.label}
+    </span>
+  )
+}
+
 function PreviewPane({
   lines,
   svgPages,
+  documentWhitespaceHint,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
@@ -2937,6 +2969,7 @@ function PreviewPane({
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
+  documentWhitespaceHint: DocumentWhitespaceHint | null
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
@@ -3003,6 +3036,8 @@ function PreviewPane({
     : inputBridgePlacement
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
+  const whitespaceHintPosition =
+    sourceLensDraft || !documentWhitespaceHint ? null : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
   const typstPreviewStackStyle = createTypstPreviewStackStyle(typstPreviewDocumentSize)
 
@@ -3536,6 +3571,14 @@ function PreviewPane({
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}
                     onRequestFinish={onRequestSourceLensFinish}
+                  />
+                ) : null}
+                {documentWhitespaceHint &&
+                whitespaceHintPosition?.pageIndex === page.pageIndex ? (
+                  <DocumentWhitespaceHintOverlay
+                    hint={documentWhitespaceHint}
+                    position={whitespaceHintPosition}
+                    pageSize={page.pageSize}
                   />
                 ) : null}
                 {(sourceLensDraft ? [] : selectedRenderedPositions)
