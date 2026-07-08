@@ -11,7 +11,6 @@ import {
   type DocumentTarget,
   type DocumentTargetContext,
   type PagePoint,
-  type RenderSnapshot,
   type RenderedHit,
   type RenderedPageMetadata,
   type SourceRange,
@@ -21,7 +20,7 @@ import type {
   RenderedPosition,
   RenderedSvgPage
 } from '../../../shared/document-intelligence'
-import { typstSvgPageGapPt } from '../preview/geometry'
+import { getRenderedSvgPageOffset } from '../preview/geometry'
 import {
   commonPrefixOffset,
   createCollapsedSourceRange,
@@ -53,6 +52,14 @@ import {
   createSourceSelectionForRange,
   type SourceSelection
 } from './source-pane'
+import {
+  createLoadingPreview,
+  createRenderedSvgPagesWithReuse,
+  createScaffoldPreview,
+  type IncrementalSvgRenderStateResult,
+  type PreviewKind,
+  type PreviewState
+} from './preview-state'
 export {
   createDocumentWhitespaceHint,
   type DocumentWhitespaceHint
@@ -89,6 +96,12 @@ export type {
   SourcePaneState,
   SourceSelection
 } from './source-pane'
+export type {
+  IncrementalSvgRenderPage,
+  IncrementalSvgRenderStateResult,
+  PreviewKind,
+  PreviewState
+} from './preview-state'
 
 export type Mode = 'document' | 'source' | 'split'
 export type EditingSurface = 'document' | 'source'
@@ -100,8 +113,6 @@ export type CompileStatus =
   | 'compiling'
   | 'success'
   | 'failed'
-export type PreviewKind = 'scaffold' | 'loading' | 'typst'
-
 export const TYLINA_RENDERED_EVENT = 'tylina:rendered'
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
 export const SOURCE_LENS_PREVIEW_DEBOUNCE_MS = 120
@@ -149,36 +160,9 @@ $ x^2 + y^2 = z^2 $
 ) <tbl:demo>
 `
 
-const scaffoldPages: RenderedPageMetadata[] = [
-  { pageIndex: 0, pageSize: { width: 595, height: 842 }, pageOffset: { x: 0, y: 0 } }
-]
 const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
 const DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE =
   'DocumentTarget placeholder anchor failed: resolver must identify a text span, visible structure selection, or invisible source target before using a placeholder.'
-
-export interface PreviewState {
-  kind: PreviewKind
-  lines: string[]
-  svgPages: RenderedSvgPage[]
-  snapshot: RenderSnapshot
-}
-
-export interface IncrementalSvgRenderPage {
-  pageIndex: number
-  pageSize: {
-    width: number
-    height: number
-  }
-  pageOffset: {
-    x: number
-    y: number
-  }
-}
-
-export interface IncrementalSvgRenderStateResult {
-  sourceRevision: number
-  pages: IncrementalSvgRenderPage[]
-}
 
 export interface EditorState {
   mode: Mode
@@ -1784,68 +1768,6 @@ export function applyIncrementalSvgRenderResult(
   )
 }
 
-function createRenderedSvgPagesWithReuse(
-  previousPages: RenderedSvgPage[],
-  nextPages: RenderedSvgPage[]
-): RenderedSvgPage[] {
-  const normalizedNextPages = normalizeRenderedSvgPageOffsets(nextPages)
-  const previousPageByIndex = new Map(
-    previousPages.map((page) => [page.pageIndex, page] as const)
-  )
-
-  return normalizedNextPages.map((page) => {
-    const previousPage = previousPageByIndex.get(page.pageIndex)
-    if (previousPage && isSameRenderedSvgPage(previousPage, page)) {
-      return previousPage
-    }
-
-    return {
-      pageIndex: page.pageIndex,
-      pageSize: { ...page.pageSize },
-      pageOffset: getRenderedSvgPageOffset(page),
-      svg: page.svg
-    }
-  })
-}
-
-function normalizeRenderedSvgPageOffsets(nextPages: RenderedSvgPage[]): RenderedSvgPage[] {
-  let nextPageY = 0
-
-  return nextPages.map((page, pageOrderIndex) => {
-    const pageOffset = page.pageOffset
-      ? { ...page.pageOffset }
-      : { x: 0, y: nextPageY + (pageOrderIndex === 0 ? 0 : typstSvgPageGapPt) }
-
-    nextPageY = pageOffset.y + page.pageSize.height
-
-    return {
-      ...page,
-      pageOffset
-    }
-  })
-}
-
-function isSameRenderedSvgPage(left: RenderedSvgPage, right: RenderedSvgPage): boolean {
-  const leftOffset = getRenderedSvgPageOffset(left)
-  const rightOffset = getRenderedSvgPageOffset(right)
-
-  return (
-    left.pageIndex === right.pageIndex &&
-    left.pageSize.width === right.pageSize.width &&
-    left.pageSize.height === right.pageSize.height &&
-    leftOffset.x === rightOffset.x &&
-    leftOffset.y === rightOffset.y &&
-    left.svg === right.svg
-  )
-}
-
-function getRenderedSvgPageOffset(page: Pick<RenderedSvgPage, 'pageOffset'>): {
-  x: number
-  y: number
-} {
-  return page.pageOffset ? { ...page.pageOffset } : { x: 0, y: 0 }
-}
-
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
   if (!state.pendingSourcePatch) {
     return state.workspace
@@ -2636,45 +2558,6 @@ export function emitRenderedEvent(
   detail: TestModeSnapshot
 ): boolean | void {
   return target.dispatchEvent(createRenderedEvent(detail))
-}
-
-function createScaffoldPreview(
-  workspace: WorkspaceState,
-  source: string
-): { workspace: WorkspaceState; preview: PreviewState } {
-  const { workspace: renderedWorkspace, snapshot } = recordSuccessfulRender(workspace, {
-    pages: scaffoldPages
-  })
-
-  return {
-    workspace: renderedWorkspace,
-    preview: {
-      kind: 'scaffold',
-      lines: extractPreviewLines(source),
-      svgPages: [],
-      snapshot
-    }
-  }
-}
-
-function createLoadingPreview(workspace: WorkspaceState): PreviewState {
-  return {
-    kind: 'loading',
-    lines: [],
-    svgPages: [],
-    snapshot: {
-      renderGeneration: workspace.renderGeneration,
-      sourceRevision: workspace.sourceRevision,
-      pages: []
-    }
-  }
-}
-
-function extractPreviewLines(source: string): string[] {
-  return source
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
 }
 
 function createRenderedEvent(detail: TestModeSnapshot): CustomEvent<TestModeSnapshot> {
