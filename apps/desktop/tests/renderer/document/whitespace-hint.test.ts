@@ -67,6 +67,11 @@ describe('document whitespace hint', () => {
   test('handles leading blank lines without looping when caret moves upward into them', () => {
     const source = '\n\n= Tylina\n'
 
+    expect(createDocumentWhitespaceHint(stateAt(source, 0))).toEqual({
+      kind: 'blank-lines',
+      count: 1,
+      label: '↵'
+    })
     expect(createDocumentWhitespaceHint(stateAt(source, 1))).toEqual({
       kind: 'blank-lines',
       count: 2,

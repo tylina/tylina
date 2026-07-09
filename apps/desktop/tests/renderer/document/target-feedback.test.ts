@@ -76,6 +76,52 @@ describe('document target feedback', () => {
     expect(nextState?.selectedRenderedPositions).toEqual(selected.selectedRenderedPositions)
   })
 
+  test('moves upward through consecutive leading blank lines', () => {
+    const source = '\n\n= Tylina\n'
+    const rendered = renderSource(source)
+    const headingOffset = source.indexOf('Tylina') + 'Tyl'.length
+    const selectedHeading = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, sourceRange(rendered, headingOffset)),
+      [{ pageIndex: 0, x: 96, y: 96, height: 24, kind: 'text' }]
+    )
+
+    const firstUpRange = createDocumentCaretMoveTargetRange(selectedHeading, 'up')
+    const firstUp =
+      firstUpRange &&
+      applyDocumentTargetMoveIntent(
+        selectedHeading,
+        createDocumentTargetMoveIntent({
+          candidateRange: firstUpRange,
+          direction: 'up',
+          target: null
+        })
+      )
+    const secondUpRange = firstUp && createDocumentCaretMoveTargetRange(firstUp, 'up')
+    const secondUp =
+      firstUp &&
+      secondUpRange &&
+      applyDocumentTargetMoveIntent(
+        firstUp,
+        createDocumentTargetMoveIntent({
+          candidateRange: secondUpRange,
+          direction: 'up',
+          target: null
+        })
+      )
+
+    expect(firstUpRange).toEqual(sourceRange(rendered, 1))
+    expect(firstUp?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(firstUp ?? rendered).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('\n\u00A0\n= Tylina\n')
+    expect(secondUpRange).toEqual(sourceRange(rendered, 0))
+    expect(secondUp?.selectedSourceRange).toEqual(sourceRange(rendered, 0))
+    expect(secondUp?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(createEditorCompileWorkspace(secondUp ?? rendered).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('\u00A0\n\n= Tylina\n')
+  })
+
   test('clears an anchor preview when a document click resolves to the current source range', () => {
     const source = 'Alpha\nBeta\n'
     const rendered = renderSource(source)

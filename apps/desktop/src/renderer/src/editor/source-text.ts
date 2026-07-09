@@ -348,7 +348,11 @@ export function sourceOffsetOnAdjacentLine(
 }
 
 export function lineStartOffset(source: string, offset: number): number {
-  return source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
+  if (offset <= 0) {
+    return 0
+  }
+
+  return source.lastIndexOf('\n', offset - 1) + 1
 }
 
 export function lineEndOffset(source: string, offset: number): number {

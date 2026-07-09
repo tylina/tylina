@@ -1,5 +1,7 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 
+import { lineEndOffset, lineStartOffset, previousSourceOffset } from '../editor/source-text'
+
 export interface DocumentWhitespaceHint {
   kind: 'spaces' | 'blank-lines'
   count: number
@@ -126,10 +128,7 @@ function countBlankLinesBeforeDocumentCaret(source: string, offset: number): num
   }
 
   let count = 0
-  if (
-    (currentLineStart > 0 || source.length === 0) &&
-    currentLineAfterCaret.trim().length === 0
-  ) {
+  if (currentLineAfterCaret.trim().length === 0) {
     count += 1
   }
 
@@ -149,17 +148,4 @@ function countBlankLinesBeforeDocumentCaret(source: string, offset: number): num
   }
 
   return count
-}
-
-function previousSourceOffset(source: string, offset: number): number {
-  return Math.max(0, offset - ([...source.slice(0, offset)].at(-1)?.length ?? 1))
-}
-
-function lineStartOffset(source: string, offset: number): number {
-  return source.lastIndexOf('\n', Math.max(0, offset - 1)) + 1
-}
-
-function lineEndOffset(source: string, offset: number): number {
-  const lineEnd = source.indexOf('\n', offset)
-  return lineEnd === -1 ? source.length : lineEnd
 }
