@@ -24,6 +24,26 @@ describe('document whitespace hint', () => {
     expect(createDocumentWhitespaceHint(stateAt(source, 'Alpha '.length))).toBeNull()
   })
 
+  test('handles leading spaces at the start of the document without looping', () => {
+    const source = '   Alpha\n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, 3))).toEqual({
+      kind: 'spaces',
+      count: 3,
+      label: '3␣'
+    })
+  })
+
+  test('handles leading spaces after a line break without looping', () => {
+    const source = 'Alpha\n   Beta\n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, source.indexOf('Beta')))).toEqual({
+      kind: 'spaces',
+      count: 3,
+      label: '3␣'
+    })
+  })
+
   test('describes consecutive blank lines before the document caret for a compact visual hint', () => {
     const source = 'Alpha\n\n\nBeta\n'
 
@@ -41,6 +61,16 @@ describe('document whitespace hint', () => {
       kind: 'blank-lines',
       count: 1,
       label: '↵'
+    })
+  })
+
+  test('handles leading blank lines without looping when caret moves upward into them', () => {
+    const source = '\n\n= Tylina\n'
+
+    expect(createDocumentWhitespaceHint(stateAt(source, 1))).toEqual({
+      kind: 'blank-lines',
+      count: 2,
+      label: '2↵'
     })
   })
 

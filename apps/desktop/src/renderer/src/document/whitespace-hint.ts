@@ -136,7 +136,8 @@ function countBlankLinesBeforeDocumentCaret(source: string, offset: number): num
   let cursor = currentLineStart
   while (cursor > 0) {
     const previousLineEnd = cursor - 1
-    const previousLineStart = lineStartOffset(source, previousLineEnd)
+    const previousLineStart =
+      previousLineEnd === 0 ? 0 : lineStartOffset(source, previousLineEnd)
     const previousLine = source.slice(previousLineStart, previousLineEnd)
 
     if (previousLine.trim().length > 0) {
