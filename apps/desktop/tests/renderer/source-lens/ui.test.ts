@@ -198,6 +198,23 @@ describe('source lens editor layout', () => {
     expect(layout.topPx).toBeGreaterThanOrEqual(608)
   })
 
+  test('clamps a wide lens horizontally to the visible document viewport', () => {
+    const layout = createSourceLensEditorLayout({
+      pageRect: { width: 920, height: 800 },
+      documentViewportRect: { x: 0, y: 0, width: 520, height: 620 },
+      pageSize: { width: 920, height: 800 },
+      anchorBox: { pageIndex: 0, x: 480, y: 260, width: 32, height: 20 },
+      lensSize: { width: 420, height: 80 },
+      actionRailSize: { width: 47, height: 53 },
+      marginPx: 8,
+      gapPx: 8,
+      actionGapPx: 6
+    })
+
+    expect(layout.leftPx).toBe(39)
+    expect(layout.leftPx + layout.widthPx + 6 + 47).toBeLessThanOrEqual(520 - 8)
+  })
+
   test('allows taller multi-line Monaco lenses without making single-line lenses block-sized', () => {
     expect(
       createSourceLensEditorSizing({

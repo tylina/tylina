@@ -184,6 +184,15 @@ describe('Typst preview layout CSS: source lens', () => {
       paths.sourceLensMonacoEditorUiPath,
       'utf8'
     )
+    const sourceLensStyleStart = sourceLensUiSource.indexOf('const sourceLensStyle')
+    const sourceLensStyleEnd = sourceLensUiSource.indexOf(
+      'useLayoutEffect',
+      sourceLensStyleStart
+    )
+    const sourceLensStyleSource = sourceLensUiSource.slice(
+      sourceLensStyleStart,
+      sourceLensStyleEnd
+    )
     const lensSource = `${appSource}\n${sourceLensAppBridgeSource}\n${sourceLensControllerSource}\n${previewPaneSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
 
     expect(appSource).toContain('sourceLensDraft')
@@ -242,6 +251,8 @@ describe('Typst preview layout CSS: source lens', () => {
     expect(lensSource).toContain('<SourceLensMonacoEditor')
     expect(lensSource).toContain('opacity: sourceLensLayout ? undefined : 0')
     expect(lensSource).toContain("pointerEvents: sourceLensLayout ? undefined : 'none'")
+    expect(sourceLensStyleSource).toContain('`${SOURCE_LENS_DOCUMENT_MARGIN_PX}px`')
+    expect(sourceLensStyleSource).not.toContain('`${anchor.leftPercent}%`')
     expect(lensSource).toContain(
       'sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement'
     )
@@ -256,6 +267,8 @@ describe('Typst preview layout CSS: source lens', () => {
     expect(styles).toContain('.sourceLens')
     expect(styles).toContain('.sourceLensMonacoEditor')
     expect(styles).not.toContain('.sourceLensError')
+    expect(styles).toContain('box-sizing: border-box;')
+    expect(styles).toContain('min-width: 0;')
     expect(styles).toContain('--source-lens-max-width')
     expect(styles).not.toContain(".sourceLens[data-source-lens-vertical='above']")
   })

@@ -109,8 +109,12 @@ export function SourceLensEditor({
     '--source-lens-max-width': string
     '--source-lens-max-height': string
   } = {
-    left: sourceLensLayout ? `${sourceLensLayout.leftPx}px` : `${anchor.leftPercent}%`,
-    top: sourceLensLayout ? `${sourceLensLayout.topPx}px` : `${anchor.topPercent}%`,
+    left: sourceLensLayout
+      ? `${sourceLensLayout.leftPx}px`
+      : `${SOURCE_LENS_DOCUMENT_MARGIN_PX}px`,
+    top: sourceLensLayout
+      ? `${sourceLensLayout.topPx}px`
+      : `${SOURCE_LENS_DOCUMENT_MARGIN_PX}px`,
     opacity: sourceLensLayout ? undefined : 0,
     pointerEvents: sourceLensLayout ? undefined : 'none',
     '--source-lens-width-ch': `${sourceLensSizing.widthCh}ch`,

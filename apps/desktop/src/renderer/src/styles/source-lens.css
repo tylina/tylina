@@ -86,6 +86,7 @@
   position: absolute;
   z-index: 5;
   display: grid;
+  box-sizing: border-box;
   width: min(calc(var(--source-lens-width-ch, 24ch) + 42px), var(--source-lens-max-width, calc(100% - 16px)));
   min-width: min(180px, var(--source-lens-max-width, calc(100% - 16px)));
   max-width: var(--source-lens-max-width, calc(100% - 16px));
@@ -101,6 +102,7 @@
 .sourceLensMonacoEditor {
   display: block;
   width: 100%;
+  min-width: 0;
   height: min(
     var(--source-lens-max-height, 360px),
     max(30px, calc(var(--source-lens-rows, 1) * 18px + 14px))

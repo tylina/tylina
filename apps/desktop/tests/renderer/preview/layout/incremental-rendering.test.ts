@@ -61,14 +61,24 @@ describe('Typst preview layout CSS: incremental rendering', () => {
 
   test('does not surface incremental SVG DOM render errors as Typst compile failures', () => {
     const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
-    const renderErrorHandlerMatch = compileUseQueueSource.match(
-      /function handleIncrementalSvgRenderError\([\s\S]*?\n  \}/u
+    const renderErrorHandlerStart = compileUseQueueSource.indexOf(
+      'const handleIncrementalSvgRenderError'
+    )
+    const renderErrorHandlerEnd = compileUseQueueSource.indexOf(
+      'const handleIncrementalSvgRendererReset',
+      renderErrorHandlerStart
+    )
+    const renderErrorHandlerSource = compileUseQueueSource.slice(
+      renderErrorHandlerStart,
+      renderErrorHandlerEnd
     )
 
-    expect(renderErrorHandlerMatch?.[0]).toContain('request.baseSourceRevision !== null')
-    expect(renderErrorHandlerMatch?.[0]).toContain('forceFullRender: true')
-    expect(renderErrorHandlerMatch?.[0]).not.toContain('markEditorCompileFailed')
-    expect(renderErrorHandlerMatch?.[0]).not.toContain('createCompileErrorSummary')
+    expect(renderErrorHandlerStart).not.toBe(-1)
+    expect(renderErrorHandlerEnd).not.toBe(-1)
+    expect(renderErrorHandlerSource).toContain('request.baseSourceRevision !== null')
+    expect(renderErrorHandlerSource).toContain('forceFullRender: true')
+    expect(renderErrorHandlerSource).not.toContain('markEditorCompileFailed')
+    expect(renderErrorHandlerSource).not.toContain('createCompileErrorSummary')
   })
 
   test('drops the incremental SVG DOM renderer before requesting full-frame recovery', () => {
