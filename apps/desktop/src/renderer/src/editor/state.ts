@@ -45,6 +45,7 @@ export type {
   DocumentAnchorPreviewPatch,
   DocumentArrowDirection,
   DocumentCompositionPreviewPatch,
+  DocumentDeletionGranularity,
   DocumentDeletionDirection,
   DocumentInvisibleSourceTarget,
   DocumentMoveGranularity,

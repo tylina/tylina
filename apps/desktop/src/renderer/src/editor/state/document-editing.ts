@@ -5,6 +5,7 @@ import {
   lineEndOffset,
   lineStartOffset,
   nextSourceOffset,
+  previousDocumentWordBoundaryOffset,
   previousSourceOffset
 } from '../source-text'
 import {
@@ -19,6 +20,7 @@ import {
 import { isCollapsedSourceRange } from '../source-range'
 import type {
   DocumentCompositionPreviewPatch,
+  DocumentDeletionGranularity,
   EditorState
 } from '../types'
 import { applyEditorSourcePatch } from './source-result'
@@ -190,7 +192,10 @@ export function applyDocumentCompositionCancel(state: EditorState): EditorState 
   }
 }
 
-export function applyDocumentBackspace(state: EditorState): EditorState {
+export function applyDocumentBackspace(
+  state: EditorState,
+  granularity: DocumentDeletionGranularity = 'character'
+): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (!selection) {
     return state
@@ -212,8 +217,17 @@ export function applyDocumentBackspace(state: EditorState): EditorState {
     return applyDocumentSourceReplacement(state, '', emptyStructureDegradeRange)
   }
 
+  const previousOffset =
+    granularity === 'word'
+      ? previousDocumentWordBoundaryOffset(state.source, selection.start)
+      : previousSourceOffset(state.source, selection.start)
+  const deletionStart =
+    previousOffset === selection.start
+      ? previousSourceOffset(state.source, selection.start)
+      : previousOffset
+
   return applyDocumentSourceReplacement(state, '', {
-    start: previousSourceOffset(state.source, selection.start),
+    start: deletionStart,
     end: selection.end
   })
 }

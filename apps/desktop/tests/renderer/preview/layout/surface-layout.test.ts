@@ -96,14 +96,15 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getPositionAt')
   })
 
-  test('routes primary left and right arrows through semantic document boundary movement', () => {
+  test('routes primary arrows through document movement with word granularity only on left and right', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
 
-    expect(appSource).toContain('isDocumentBoundaryMoveShortcut')
-    expect(appSource).toContain("applyDocumentSelectionMove(currentState, direction, 'word')")
-    expect(appSource).toContain("resolveDocumentTargetMove(direction, 'word')")
+    expect(appSource).toContain('isDocumentPrimaryArrowShortcut')
+    expect(appSource).toContain('createDocumentPrimaryArrowGranularity')
+    expect(appSource).toContain('applyDocumentSelectionMove(currentState, direction, granularity)')
+    expect(appSource).toContain('resolveDocumentTargetMove(direction, granularity)')
 
-    const boundaryShortcut = appSource.indexOf('if (isDocumentBoundaryMoveShortcut(event)')
+    const boundaryShortcut = appSource.indexOf('if (isDocumentPrimaryArrowShortcut(event)')
     const modifierEarlyReturn = appSource.indexOf(
       'event.altKey ||\n      event.ctrlKey ||\n      event.metaKey'
     )

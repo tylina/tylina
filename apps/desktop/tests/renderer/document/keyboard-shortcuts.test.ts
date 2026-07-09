@@ -4,9 +4,11 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDocumentArrowDirection,
+  createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
-  isDocumentBoundaryMoveShortcut,
   isDocumentInsertLineBelowShortcut,
+  isDocumentPrimaryArrowShortcut,
+  isDocumentWordBackspaceShortcut,
   isExpandSelectionShortcut,
   isNativeCompositionKeyEvent,
   isRedoShortcut,
@@ -34,13 +36,41 @@ describe('document keyboard shortcuts', () => {
 
   test('recognizes document selection and line insertion shortcuts', () => {
     expect(
-      isExpandSelectionShortcut(event({ key: 'ArrowUp', metaKey: true, shiftKey: true }))
+      isExpandSelectionShortcut(
+        event({ key: 'ArrowRight', ctrlKey: true, metaKey: true, shiftKey: true }),
+        'mac'
+      )
     ).toBe(true)
     expect(
       isShrinkSelectionShortcut(
-        event({ key: 'ArrowDown', metaKey: true, shiftKey: true })
+        event({ key: 'ArrowLeft', ctrlKey: true, metaKey: true, shiftKey: true }),
+        'mac'
       )
     ).toBe(true)
+    expect(
+      isExpandSelectionShortcut(
+        event({ key: 'ArrowRight', ctrlKey: true, altKey: true, shiftKey: true }),
+        'other'
+      )
+    ).toBe(true)
+    expect(
+      isShrinkSelectionShortcut(
+        event({ key: 'ArrowLeft', ctrlKey: true, altKey: true, shiftKey: true }),
+        'other'
+      )
+    ).toBe(true)
+    expect(
+      isExpandSelectionShortcut(
+        event({ key: 'ArrowUp', metaKey: true, shiftKey: true }),
+        'mac'
+      )
+    ).toBe(false)
+    expect(
+      isShrinkSelectionShortcut(
+        event({ key: 'ArrowDown', metaKey: true, shiftKey: true }),
+        'mac'
+      )
+    ).toBe(false)
     expect(isDocumentInsertLineBelowShortcut(event({ key: 'Enter', metaKey: true }))).toBe(
       true
     )
@@ -60,16 +90,37 @@ describe('document keyboard shortcuts', () => {
     expect(createDocumentArrowDirection('ArrowDown')).toBe('down')
   })
 
-  test('recognizes document boundary moves only on primary left and right arrows', () => {
-    expect(isDocumentBoundaryMoveShortcut(event({ key: 'ArrowLeft', metaKey: true }))).toBe(
+  test('recognizes primary document arrows and their movement granularity', () => {
+    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowLeft', metaKey: true }))).toBe(
       true
     )
-    expect(isDocumentBoundaryMoveShortcut(event({ key: 'ArrowRight', ctrlKey: true }))).toBe(
+    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowRight', ctrlKey: true }))).toBe(
       true
     )
-    expect(isDocumentBoundaryMoveShortcut(event({ key: 'ArrowUp', metaKey: true }))).toBe(
-      false
+    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowUp', metaKey: true }))).toBe(
+      true
     )
+    expect(isDocumentPrimaryArrowShortcut(event({ key: 'ArrowDown', metaKey: true }))).toBe(
+      true
+    )
+    expect(createDocumentPrimaryArrowGranularity('ArrowUp')).toBe('character')
+    expect(createDocumentPrimaryArrowGranularity('ArrowRight')).toBe('word')
+  })
+
+  test('recognizes primary backspace as word backspace', () => {
+    expect(isDocumentWordBackspaceShortcut(event({ key: 'Backspace', metaKey: true }))).toBe(
+      true
+    )
+    expect(
+      isDocumentWordBackspaceShortcut(
+        event({ key: 'Backspace', metaKey: true, shiftKey: true })
+      )
+    ).toBe(false)
+    expect(
+      isDocumentWordBackspaceShortcut(
+        event({ key: 'Backspace', metaKey: true, altKey: true })
+      )
+    ).toBe(false)
   })
 
   test('recognizes native IME composition key events', () => {

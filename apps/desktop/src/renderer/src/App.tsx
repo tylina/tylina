@@ -66,10 +66,12 @@ import {
 import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
 import {
+  createDocumentPrimaryArrowGranularity,
   createDocumentArrowDirection,
   isDocumentArrowKey,
-  isDocumentBoundaryMoveShortcut,
   isDocumentInsertLineBelowShortcut,
+  isDocumentPrimaryArrowShortcut,
+  isDocumentWordBackspaceShortcut,
   isExpandSelectionShortcut,
   isNativeCompositionKeyEvent,
   isRedoShortcut,
@@ -612,17 +614,18 @@ export function App(): JSX.Element {
       return
     }
 
-    if (isDocumentBoundaryMoveShortcut(event) && sourceSelection) {
+    if (isDocumentPrimaryArrowShortcut(event) && sourceSelection) {
       event.preventDefault()
       const direction = createDocumentArrowDirection(event.key)
+      const granularity = createDocumentPrimaryArrowGranularity(event.key)
       if (event.shiftKey) {
         setEditorState((currentState) =>
-          applyDocumentSelectionMove(currentState, direction, 'word')
+          applyDocumentSelectionMove(currentState, direction, granularity)
         )
         return
       }
 
-      resolveDocumentTargetMove(direction, 'word')
+      resolveDocumentTargetMove(direction, granularity)
       return
     }
 
@@ -635,6 +638,12 @@ export function App(): JSX.Element {
     ) {
       event.preventDefault()
       openPendingAnchoredSourceLensTrigger(event.key)
+      return
+    }
+
+    if (isDocumentWordBackspaceShortcut(event) && sourceSelection) {
+      event.preventDefault()
+      resolveDocumentDeletion('backspace', 'word')
       return
     }
 

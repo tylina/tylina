@@ -91,9 +91,15 @@ describe('Typst preview layout CSS: document editing', () => {
     expect(appSource).toContain('isExpandSelectionShortcut')
     expect(appSource).toContain('isShrinkSelectionShortcut')
     expect(documentKeyboardShortcutsSource).toContain(
-      "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'"
+      "isSelectionLadderShortcut(event, platform, 'ArrowRight')"
     )
     expect(documentKeyboardShortcutsSource).toContain(
+      "isSelectionLadderShortcut(event, platform, 'ArrowLeft')"
+    )
+    expect(documentKeyboardShortcutsSource).not.toContain(
+      "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'"
+    )
+    expect(documentKeyboardShortcutsSource).not.toContain(
       "event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'"
     )
     expect(appSource).toContain('pickNextSelectionLadderRange')
@@ -282,6 +288,7 @@ describe('Typst preview layout CSS: document editing', () => {
     const targetResolutionSource = readFileSync(paths.documentTargetResolutionPath, 'utf8')
 
     expect(appSource).toContain('resolveDocumentDeletion')
+    expect(appSource).toContain('isDocumentWordBackspaceShortcut')
     expect(targetResolutionSource).toContain('createDocumentDeletionTargetContext')
     expect(targetResolutionSource).toContain('createDocumentDeletionTargetProbeRange')
     expect(targetResolutionSource).toContain('applyDocumentDeletionTargetResolution')
@@ -304,9 +311,12 @@ describe('Typst preview layout CSS: document editing', () => {
     expect(deleteBlock).toContain("resolveDocumentDeletion('delete')")
     expect(backspaceBlock).not.toContain('applyDocumentBackspace')
     expect(deleteBlock).not.toContain('applyDocumentDelete')
+    expect(appSource.indexOf('if (isDocumentWordBackspaceShortcut(event)')).toBeLessThan(
+      appSource.indexOf('event.altKey ||\n      event.ctrlKey ||\n      event.metaKey')
+    )
 
     const deletionStart = targetResolutionSource.indexOf(
-      'function resolveDocumentDeletion(direction: DocumentDeletionDirection)'
+      'function resolveDocumentDeletion(\n    direction: DocumentDeletionDirection'
     )
     const deletionBlock = targetResolutionSource.slice(
       deletionStart,
@@ -314,6 +324,8 @@ describe('Typst preview layout CSS: document editing', () => {
     )
     expect(deletionStart).toBeGreaterThan(0)
     expect(deletionBlock).toContain('offset: probeRange.start.offset')
+    expect(deletionBlock).toContain('applyDocumentBackspace(currentState, granularity)')
+    expect(deletionBlock).toContain('granularity')
     expect(deletionBlock).not.toContain('offset: sourceState.selectedSourceRange.start.offset')
   })
 

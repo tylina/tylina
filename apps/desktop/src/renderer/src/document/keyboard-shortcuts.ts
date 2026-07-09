@@ -1,6 +1,7 @@
-import type { DocumentArrowDirection } from '../editor/state'
+import type { DocumentArrowDirection, DocumentMoveGranularity } from '../editor/state'
 
 export type DocumentArrowKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
+export type KeyboardShortcutPlatform = 'mac' | 'other'
 
 export interface KeyboardShortcutEvent {
   key: string
@@ -38,21 +39,34 @@ export function isRedoShortcut(event: KeyboardShortcutEvent): boolean {
   )
 }
 
-export function isExpandSelectionShortcut(event: KeyboardShortcutEvent): boolean {
-  return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowUp'
+export function isExpandSelectionShortcut(
+  event: KeyboardShortcutEvent,
+  platform: KeyboardShortcutPlatform = createKeyboardShortcutPlatform()
+): boolean {
+  return isSelectionLadderShortcut(event, platform, 'ArrowRight')
 }
 
-export function isShrinkSelectionShortcut(event: KeyboardShortcutEvent): boolean {
-  return event.shiftKey && isPrimaryModifier(event) && event.key === 'ArrowDown'
+export function isShrinkSelectionShortcut(
+  event: KeyboardShortcutEvent,
+  platform: KeyboardShortcutPlatform = createKeyboardShortcutPlatform()
+): boolean {
+  return isSelectionLadderShortcut(event, platform, 'ArrowLeft')
 }
 
-export function isDocumentBoundaryMoveShortcut(
+export function isDocumentPrimaryArrowShortcut(
   event: KeyboardShortcutEvent
-): event is KeyboardShortcutEvent & { key: 'ArrowLeft' | 'ArrowRight' } {
-  return (
-    isPrimaryModifier(event) &&
-    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-  )
+): event is KeyboardShortcutEvent & { key: DocumentArrowKey } {
+  return isPrimaryModifier(event) && isDocumentArrowKey(event.key)
+}
+
+export function createDocumentPrimaryArrowGranularity(
+  key: DocumentArrowKey
+): DocumentMoveGranularity {
+  return key === 'ArrowLeft' || key === 'ArrowRight' ? 'word' : 'character'
+}
+
+export function isDocumentWordBackspaceShortcut(event: KeyboardShortcutEvent): boolean {
+  return isPrimaryModifier(event) && !event.shiftKey && event.key === 'Backspace'
 }
 
 export function isDocumentInsertLineBelowShortcut(
@@ -85,4 +99,26 @@ export function createDocumentArrowDirection(
 
 export function isPrimaryModifier(event: KeyboardShortcutEvent): boolean {
   return !event.altKey && (event.metaKey || event.ctrlKey)
+}
+
+export function createKeyboardShortcutPlatform(): KeyboardShortcutPlatform {
+  if (typeof navigator === 'undefined') {
+    return 'other'
+  }
+
+  return /Mac|iPhone|iPad|iPod/u.test(navigator.platform) ? 'mac' : 'other'
+}
+
+function isSelectionLadderShortcut(
+  event: KeyboardShortcutEvent,
+  platform: KeyboardShortcutPlatform,
+  key: 'ArrowLeft' | 'ArrowRight'
+): boolean {
+  if (event.key !== key || !event.shiftKey) {
+    return false
+  }
+
+  return platform === 'mac'
+    ? event.ctrlKey && event.metaKey && !event.altKey
+    : event.ctrlKey && event.altKey && !event.metaKey
 }

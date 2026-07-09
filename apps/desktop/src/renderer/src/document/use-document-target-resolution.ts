@@ -16,6 +16,7 @@ import {
   createDocumentTargetMoveWorkspace,
   createEditorCompileRequestKey,
   type DocumentArrowDirection,
+  type DocumentDeletionGranularity,
   type DocumentDeletionDirection,
   type DocumentMoveGranularity,
   type EditorState
@@ -41,7 +42,10 @@ export interface DocumentTargetResolutionController {
     granularity?: DocumentMoveGranularity,
     onSettled?: () => void
   ): void
-  resolveDocumentDeletion(direction: DocumentDeletionDirection): void
+  resolveDocumentDeletion(
+    direction: DocumentDeletionDirection,
+    granularity?: DocumentDeletionGranularity
+  ): void
   resolveLabelAttachTrigger(): void
 }
 
@@ -119,11 +123,14 @@ export function useDocumentTargetResolution({
       .finally(() => onSettled?.())
   }
 
-  function resolveDocumentDeletion(direction: DocumentDeletionDirection): void {
+  function resolveDocumentDeletion(
+    direction: DocumentDeletionDirection,
+    granularity: DocumentDeletionGranularity = 'character'
+  ): void {
     if (!documentIntelligence) {
       setEditorState((currentState) =>
         direction === 'backspace'
-          ? applyDocumentBackspace(currentState)
+          ? applyDocumentBackspace(currentState, granularity)
           : applyDocumentDelete(currentState)
       )
       return
@@ -135,7 +142,7 @@ export function useDocumentTargetResolution({
     if (!probeRange || !context || !sourceState.selectedSourceRange) {
       setEditorState((currentState) =>
         direction === 'backspace'
-          ? applyDocumentBackspace(currentState)
+          ? applyDocumentBackspace(currentState, granularity)
           : applyDocumentDelete(currentState)
       )
       return
@@ -162,7 +169,12 @@ export function useDocumentTargetResolution({
             return currentState
           }
 
-          return applyDocumentDeletionTargetResolution(currentState, direction, target)
+          return applyDocumentDeletionTargetResolution(
+            currentState,
+            direction,
+            target,
+            granularity
+          )
         })
       })
       .catch(() => undefined)

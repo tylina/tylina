@@ -114,6 +114,7 @@ export type PendingSourcePatch =
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentMoveGranularity = 'character' | 'word'
 export type DocumentDeletionDirection = 'backspace' | 'delete'
+export type DocumentDeletionGranularity = 'character' | 'word'
 
 export type DocumentTargetMoveIntent =
   | {

@@ -10,6 +10,7 @@ import {
   applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
+  applyDocumentDeletionTargetResolution,
   applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
@@ -123,6 +124,57 @@ describe('desktop editor document deletion state', () => {
     expect(nextState.source).toBe('中光标。\n')
     expect(nextState.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(nextState, offset - '文'.length)
+    )
+  })
+
+  test('word backspace deletes the previous source word', () => {
+    const source = 'Alpha beta 中文 foo-bar.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha beta 中文 foo-bar.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('.')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentBackspace(selected, 'word')
+
+    expect(nextState.source).toBe('Alpha beta 中文 .\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, source.indexOf('foo-bar'))
+    )
+  })
+
+  test('provider text or miss deletion keeps word backspace granularity', () => {
+    const source = 'Alpha beta gamma.\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha beta gamma.</text></svg>'
+      }
+    ])
+    const offset = source.indexOf('.')
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, offset)
+    )
+
+    const nextState = applyDocumentDeletionTargetResolution(
+      selected,
+      'backspace',
+      null,
+      'word'
+    )
+
+    expect(nextState.source).toBe('Alpha beta .\n')
+    expect(nextState.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(nextState, source.indexOf('gamma'))
     )
   })
 

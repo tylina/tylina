@@ -36,6 +36,7 @@ import {
 } from '../source-range'
 import type {
   DocumentArrowDirection,
+  DocumentDeletionGranularity,
   DocumentDeletionDirection,
   DocumentInvisibleSourceTarget,
   DocumentMoveGranularity,
@@ -243,7 +244,8 @@ export function createDocumentDeletionTargetContext(
 export function applyDocumentDeletionTargetResolution(
   state: EditorState,
   direction: DocumentDeletionDirection,
-  target: DocumentTarget | null
+  target: DocumentTarget | null,
+  granularity: DocumentDeletionGranularity = 'character'
 ): EditorState {
   const selection = createEditableDocumentSelection(state)
   if (
@@ -252,7 +254,9 @@ export function applyDocumentDeletionTargetResolution(
     !target ||
     target.kind === 'text'
   ) {
-    return direction === 'backspace' ? applyDocumentBackspace(state) : applyDocumentDelete(state)
+    return direction === 'backspace'
+      ? applyDocumentBackspace(state, granularity)
+      : applyDocumentDelete(state)
   }
 
   const selectedSourceRange =

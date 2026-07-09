@@ -785,7 +785,7 @@ Invisible parts 的位置必须由 provider 基于 source 顺序和 rendered sou
 
 - Option/Alt 单击保留给 Invisible Parts Mode 显示/隐藏切换。
 - Option/Alt 快速双击可以作为 Document / Source / Split 模式切换的 power gesture。
-- 如果其它快捷键与 Option/Alt 冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口已迁到 Primary+Shift+ArrowUp（macOS 为 `Cmd+Shift+ArrowUp`，其它平台通常为 `Ctrl+Shift+ArrowUp`），缩选键盘入口为 Primary+Shift+ArrowDown（macOS 为 `Cmd+Shift+ArrowDown`，其它平台通常为 `Ctrl+Shift+ArrowDown`），不占用 Option/Alt；后续仍要补可发现入口和可配置组合。
+- 如果其它快捷键与 Option/Alt 或普通文本导航冲突，应该迁走那些快捷键。当前 selection ladder 扩选键盘入口为 macOS `Ctrl+Shift+Cmd+Right`、Windows/Linux `Ctrl+Shift+Alt+Right`；缩选入口为 macOS `Ctrl+Shift+Cmd+Left`、Windows/Linux `Ctrl+Shift+Alt+Left`。`Shift+Cmd+Up/Down` 不再用于 selection ladder，第一版保持与 `Shift+Up/Down` 相同的 Document 扩选语义；后续仍要补可发现入口和可配置组合。
 - 必须有可点击 UI 入口；Option/Alt 不能是唯一发现方式。
 - Option/Alt 展开时应一次性显示当前视图相关的所有 invisible parts: 不属于正文可见内容的 document/page prefix source strip、page-between source strip、document suffix/global scripts 直接显示为 code area；页内局部 invisible source 显示半透明 affordance、chip 或区域，点击后进入对应 source lens-like editor。关闭时回到只显示 visible targets 的 Document surface。
 
@@ -913,7 +913,7 @@ collapsed Document selection has no rendered caret
 - Document-only 上下左右还只是 source line/column 移动，不是最终视觉行/文档结构导航。
 - Document drag selection 已有第一版同页同文件文本范围和 pointermove 实时 provider-backed 高亮反馈；跨页/跨文件、拖动自动滚动和结构对象拖选仍未完成。
 - 双击文本选词已有第一版，只覆盖 identifier-like run 和连续 CJK run；中文词典分词、结构对象双击和三击 selection 未完成。
-- Primary+Left/Right 和 Shift+Primary+Left/Right 已有第一版 source-local semantic boundary 移动/扩选，覆盖英文、连续 CJK、identifier-like token、中文标点和空白跳过；它还不是完整 Tinymist/Typst source context，也不是中文词典分词。
+- Primary+Left/Right 和 Shift+Primary+Left/Right 已有第一版 source-local semantic boundary 移动/扩选，覆盖英文、连续 CJK、identifier-like token、中文标点和空白跳过；Primary+Up/Down 和 Shift+Primary+Up/Down 第一版保持与普通 Up/Down、Shift+Up/Down 相同，不跳到文档首尾；它还不是完整 Tinymist/Typst source context、中文词典分词或最终视觉行导航。
 - Shift+Left/Right、source line/column 版 Shift+Up/Down 和 Shift+Click 已有第一版 source-backed 文本扩选；真正视觉行 Shift+Up/Down、跨页/跨文件 Shift+Click 和结构对象 Shift+Click 未完成。
 - Split selection 已有第一版双向实时同步: 右侧 Document selection 会同步到左侧 Source editor 的 selection/caret，左侧 Source selection 会刷新右侧 Document selection boxes；后续仍要补完整 source editor decoration、LSP 高亮、跨页/跨文件、结构对象和拖动自动滚动。
 - selection ladder 已有第一版键盘缩选，但仍需要鼠标/菜单等可发现入口；缩选必须回到 provider-backed ladder 历史里的上一层，不从 SVG/DOM 或源码文本猜测更小范围。
