@@ -22,6 +22,18 @@ describe('Typst preview layout CSS: incremental rendering', () => {
     expect(compileUseQueueSource).not.toContain('void documentIntelligence\n        .compileToIncrementalSvgFrame')
   })
 
+  test('does not schedule a compile for document selection-only state changes', () => {
+    const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
+    const schedulingEffectMatch = compileUseQueueSource.match(
+      /useEffect\(\(\) => \{[\s\S]*?const request = createEditorCompileQueueRequest\(editorState\)[\s\S]*?\n  \}, \[([\s\S]*?)\]\)/u
+    )
+    const schedulingEffectDeps = schedulingEffectMatch?.[1] ?? ''
+
+    expect(schedulingEffectMatch).not.toBeNull()
+    expect(schedulingEffectDeps).toContain('compileRequestKey')
+    expect(schedulingEffectDeps).not.toMatch(/\beditorState\b/u)
+  })
+
   test('does not expose the old SVG page patch fallback through the desktop app boundary', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const preloadSource = readFileSync(paths.preloadIndexPath, 'utf8')

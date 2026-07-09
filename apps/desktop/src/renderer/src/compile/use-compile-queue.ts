@@ -136,7 +136,6 @@ export function useEditorCompileQueue({
     }
   }, [
     documentIntelligence,
-    editorState,
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain,
     compileRequestKey,
