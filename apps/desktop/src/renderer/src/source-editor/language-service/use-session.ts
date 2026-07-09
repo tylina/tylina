@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState } from 'react'
+
+import type { SourceEditorLanguageServiceApi } from '../../../../shared/source-editor-language-service'
+import type { SourceLensLanguageContext } from '../../source-lens/language-context'
+import type { EditorState, SourcePaneState } from '../../editor/state'
+import {
+  createSourceEditorLanguageServiceSession,
+  type SourceEditorLanguageServiceSession
+} from './session'
+import type { SourceEditorDiagnosticMarker } from './bridge'
+
+export interface SourceEditorLanguageServiceSyncState {
+  diagnosticMarkers: SourceEditorDiagnosticMarker[]
+  session: SourceEditorLanguageServiceSession | null
+  syncedDocument: {
+    uri: string
+    version: number
+  } | null
+}
+
+export function useSourceEditorLanguageServiceSession({
+  api,
+  editorState,
+  sourceLensLanguageContext,
+  sourcePaneState,
+  isBrowsingWorkspaceWithoutMain
+}: {
+  api: SourceEditorLanguageServiceApi | undefined
+  editorState: EditorState
+  sourceLensLanguageContext: SourceLensLanguageContext | null
+  sourcePaneState: SourcePaneState
+  isBrowsingWorkspaceWithoutMain: boolean
+}): SourceEditorLanguageServiceSyncState {
+  const [diagnosticMarkers, setDiagnosticMarkers] = useState<
+    SourceEditorDiagnosticMarker[]
+  >([])
+  const [session, setSession] =
+    useState<SourceEditorLanguageServiceSession | null>(null)
+  const [syncedDocument, setSyncedDocument] = useState<{
+    uri: string
+    version: number
+  } | null>(null)
+  const sessionRef = useRef<SourceEditorLanguageServiceSession | null>(null)
+  const syncedDocumentRef = useRef<{ uri: string; version: number } | null>(null)
+
+  useEffect(() => {
+    if (!api) {
+      return
+    }
+
+    const nextSession = createSourceEditorLanguageServiceSession({
+      api,
+      onDiagnosticMarkers: setDiagnosticMarkers
+    })
+    sessionRef.current = nextSession
+    setSession(nextSession)
+
+    return () => {
+      syncedDocumentRef.current = null
+      setSyncedDocument(null)
+      if (sessionRef.current === nextSession) {
+        sessionRef.current = null
+        setSession(null)
+      }
+      setDiagnosticMarkers([])
+      nextSession.dispose()
+    }
+  }, [api])
+
+  useEffect(() => {
+    const currentSession = sessionRef.current
+    if (!currentSession) {
+      return
+    }
+
+    if (
+      !sourceLensLanguageContext &&
+      (editorState.mode === 'document' || isBrowsingWorkspaceWithoutMain)
+    ) {
+      const currentSyncedDocument = syncedDocumentRef.current
+      if (currentSyncedDocument) {
+        syncedDocumentRef.current = null
+        setSyncedDocument(null)
+        setDiagnosticMarkers([])
+        void sessionRef.current?.closeWorkspaceDocuments().catch(() => undefined)
+      }
+      return
+    }
+
+    const document = sourceLensLanguageContext?.document ?? sourcePaneState.document
+    let cancelled = false
+
+    const syncSourceEditorDocument = async (): Promise<void> => {
+      try {
+        await currentSession.syncDocument({
+          workspace: editorState.workspace,
+          document
+        })
+        if (!cancelled) {
+          const nextSyncedDocument = { uri: document.uri, version: document.version }
+          syncedDocumentRef.current = nextSyncedDocument
+          setSyncedDocument(nextSyncedDocument)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          syncedDocumentRef.current = null
+          setSyncedDocument(null)
+        }
+        console.error('Source editor LSP sync failed', error)
+      }
+    }
+
+    void syncSourceEditorDocument()
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    editorState.mode,
+    editorState.workspace,
+    isBrowsingWorkspaceWithoutMain,
+    api,
+    sourceLensLanguageContext?.document.uri,
+    sourceLensLanguageContext?.document.version,
+    sourceLensLanguageContext?.document.text,
+    sourcePaneState.document.uri,
+    sourcePaneState.document.version,
+    sourcePaneState.document.text
+  ])
+
+  return {
+    diagnosticMarkers,
+    session,
+    syncedDocument
+  }
+}

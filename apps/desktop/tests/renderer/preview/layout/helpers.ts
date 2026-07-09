@@ -25,6 +25,7 @@ export function createLayoutTestPaths() {
     monacoSourceEditorLanguageProviderHelpersPath: join(rendererSrcPath, 'source-editor/monaco/language-provider-helpers.ts'),
     monacoSourceEditorLanguageFeaturesPath: join(rendererSrcPath, 'source-editor/monaco/language-features.ts'),
     monacoSourceEditorCompletionPath: join(rendererSrcPath, 'source-editor/monaco/completion.ts'),
+    sourceEditorLanguageServiceUseSessionPath: join(rendererSrcPath, 'source-editor/language-service/use-session.ts'),
     monacoTypstConfigPath: join(rendererSrcPath, 'source-editor/monaco/typst-config.ts'),
     sourceLensUiPath: join(rendererSrcPath, 'source-lens/ui.tsx'),
     sourceLensAppBridgePath: join(rendererSrcPath, 'source-lens/app-bridge.ts'),

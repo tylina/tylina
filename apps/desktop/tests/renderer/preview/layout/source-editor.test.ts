@@ -68,19 +68,24 @@ describe('Typst preview layout CSS: source editor', () => {
 
   test('keeps Monaco LSP providers mounted while the current source document is resyncing to Tinymist', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceEditorLanguageServiceUseSessionSource = readFileSync(
+      paths.sourceEditorLanguageServiceUseSessionPath,
+      'utf8'
+    )
     const sourcePaneUiSource = readFileSync(paths.sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
     const monacoSourceEditorLanguageProvidersSource = readFileSync(
       paths.monacoSourceEditorLanguageProvidersPath,
       'utf8'
     )
+    const lspSyncSource = `${appSource}\n${sourceEditorLanguageServiceUseSessionSource}`
 
     expect(appSource).toContain('syncedSourceEditorDocument')
-    expect(appSource).toContain(
-      'const syncedDocument = { uri: document.uri, version: document.version }'
+    expect(lspSyncSource).toContain(
+      'const nextSyncedDocument = { uri: document.uri, version: document.version }'
     )
-    expect(appSource).toContain('setSyncedSourceEditorDocument(syncedDocument)')
-    expect(appSource).toContain('setSyncedSourceEditorDocument(null)')
+    expect(lspSyncSource).toContain('setSyncedDocument(nextSyncedDocument)')
+    expect(lspSyncSource).toContain('setSyncedDocument(null)')
     expect(appSource).toContain('isLanguageServiceDocumentSynced={')
     expect(appSource).toContain(
       'syncedSourceEditorDocument?.uri === sourcePaneState.document.uri'
@@ -143,6 +148,10 @@ describe('Typst preview layout CSS: source editor', () => {
 
   test('renders LSP diagnostics as Monaco markers without a persistent diagnostics panel', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceEditorLanguageServiceUseSessionSource = readFileSync(
+      paths.sourceEditorLanguageServiceUseSessionPath,
+      'utf8'
+    )
     const sourcePaneUiSource = readFileSync(paths.sourcePaneUiPath, 'utf8')
     const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
     const monacoSourceEditorLanguageProvidersSource = readFileSync(
@@ -150,10 +159,12 @@ describe('Typst preview layout CSS: source editor', () => {
       'utf8'
     )
     const monacoTypstConfigSource = readFileSync(paths.monacoTypstConfigPath, 'utf8')
-    const sourceUi = `${appSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
+    const sourceUi = `${appSource}\n${sourceEditorLanguageServiceUseSessionSource}\n${sourcePaneUiSource}\n${monacoSourceEditorUiSource}\n${monacoTypstConfigSource}`
 
     expect(appSource).toContain('sourceEditorDiagnosticMarkers')
-    expect(appSource).toContain('onDiagnosticMarkers: setSourceEditorDiagnosticMarkers')
+    expect(sourceEditorLanguageServiceUseSessionSource).toContain(
+      'onDiagnosticMarkers: setDiagnosticMarkers'
+    )
     expect(sourceUi).toContain('diagnosticMarkers={sourceEditorDiagnosticMarkers}')
     expect(sourcePaneUiSource).toContain('diagnosticMarkers: SourceEditorDiagnosticMarker[]')
     expect(monacoSourceEditorUiSource).toContain('diagnosticMarkers: SourceEditorDiagnosticMarker[]')
@@ -370,17 +381,26 @@ describe('Typst preview layout CSS: source editor', () => {
 
   test('wires Source/Split editor documents to the preload LSP session without starting it in Document-only', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceEditorLanguageServiceUseSessionSource = readFileSync(
+      paths.sourceEditorLanguageServiceUseSessionPath,
+      'utf8'
+    )
+    const lspSyncSource = `${appSource}\n${sourceEditorLanguageServiceUseSessionSource}`
 
-    expect(appSource).toContain("from './source-editor/language-service/session'")
+    expect(appSource).toContain("from './source-editor/language-service/use-session'")
     expect(appSource).toContain('window.tylina?.sourceEditorLanguageService')
-    expect(appSource).toContain('createSourceEditorLanguageServiceSession')
-    expect(appSource).toContain("editorState.mode === 'document'")
-    expect(appSource).toContain('closeWorkspaceDocuments()')
-    expect(appSource).toContain('session.syncDocument')
-    expect(appSource).toContain('workspace: editorState.workspace')
-    expect(appSource).toContain(
+    expect(sourceEditorLanguageServiceUseSessionSource).toContain(
+      'createSourceEditorLanguageServiceSession'
+    )
+    expect(sourceEditorLanguageServiceUseSessionSource).toContain(
+      "editorState.mode === 'document'"
+    )
+    expect(sourceEditorLanguageServiceUseSessionSource).toContain('closeWorkspaceDocuments()')
+    expect(sourceEditorLanguageServiceUseSessionSource).toContain('currentSession.syncDocument')
+    expect(sourceEditorLanguageServiceUseSessionSource).toContain('workspace: editorState.workspace')
+    expect(lspSyncSource).toContain(
       'const document = sourceLensLanguageContext?.document ?? sourcePaneState.document'
     )
-    expect(appSource).toContain('document')
+    expect(lspSyncSource).toContain('document')
   })
 })

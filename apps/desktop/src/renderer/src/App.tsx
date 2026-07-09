@@ -99,11 +99,7 @@ import {
   resolveDocumentInputBridgeNonComposingInput
 } from './document/input-bridge'
 import { SplitSurface } from './split/surface-ui'
-import {
-  createSourceEditorLanguageServiceSession,
-  type SourceEditorLanguageServiceSession
-} from './source-editor/language-service/session'
-import type { SourceEditorDiagnosticMarker } from './source-editor/language-service/bridge'
+import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import {
   createEmptyDocumentStartSourceRange,
   createLanguageVersionedSourceLensDraft,
@@ -236,23 +232,9 @@ export function App(): JSX.Element {
   const [hasLoadedWorkspaceSession, setHasLoadedWorkspaceSession] = useState(
     () => !workspacePersistence
   )
-  const [sourceEditorDiagnosticMarkers, setSourceEditorDiagnosticMarkers] = useState<
-    SourceEditorDiagnosticMarker[]
-  >([])
-  const [sourceEditorLanguageServiceSession, setSourceEditorLanguageServiceSession] =
-    useState<SourceEditorLanguageServiceSession | null>(null)
-  const [syncedSourceEditorDocument, setSyncedSourceEditorDocument] = useState<{
-    uri: string
-    version: number
-  } | null>(null)
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
-  const sourceEditorLanguageServiceSessionRef =
-    useRef<SourceEditorLanguageServiceSession | null>(null)
-  const syncedSourceEditorDocumentRef = useRef<{ uri: string; version: number } | null>(
-    null
-  )
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
@@ -290,6 +272,17 @@ export function App(): JSX.Element {
   const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
     state: editorState,
     draft: sourceLensDraft
+  })
+  const {
+    diagnosticMarkers: sourceEditorDiagnosticMarkers,
+    session: sourceEditorLanguageServiceSession,
+    syncedDocument: syncedSourceEditorDocument
+  } = useSourceEditorLanguageServiceSession({
+    api: sourceEditorLanguageService,
+    editorState,
+    sourceLensLanguageContext,
+    sourcePaneState,
+    isBrowsingWorkspaceWithoutMain
   })
   const isSourceLensLanguageServiceDocumentSynced = Boolean(
     sourceLensLanguageContext &&
@@ -367,93 +360,6 @@ export function App(): JSX.Element {
       setIsTemplateGalleryOpen(true)
     })
   }, [templateGallery])
-
-  useEffect(() => {
-    if (!sourceEditorLanguageService) {
-      return
-    }
-
-    const session = createSourceEditorLanguageServiceSession({
-      api: sourceEditorLanguageService,
-      onDiagnosticMarkers: setSourceEditorDiagnosticMarkers
-    })
-    sourceEditorLanguageServiceSessionRef.current = session
-    setSourceEditorLanguageServiceSession(session)
-
-    return () => {
-      syncedSourceEditorDocumentRef.current = null
-      setSyncedSourceEditorDocument(null)
-      if (sourceEditorLanguageServiceSessionRef.current === session) {
-        sourceEditorLanguageServiceSessionRef.current = null
-        setSourceEditorLanguageServiceSession(null)
-      }
-      setSourceEditorDiagnosticMarkers([])
-      session.dispose()
-    }
-  }, [sourceEditorLanguageService])
-
-  useEffect(() => {
-    const session = sourceEditorLanguageServiceSessionRef.current
-    if (!session) {
-      return
-    }
-
-    if (
-      !sourceLensLanguageContext &&
-      (editorState.mode === 'document' || isBrowsingWorkspaceWithoutMain)
-    ) {
-      const syncedDocument = syncedSourceEditorDocumentRef.current
-      if (syncedDocument) {
-        syncedSourceEditorDocumentRef.current = null
-        setSyncedSourceEditorDocument(null)
-        setSourceEditorDiagnosticMarkers([])
-        void sourceEditorLanguageServiceSessionRef.current
-          ?.closeWorkspaceDocuments()
-          .catch(() => undefined)
-      }
-      return
-    }
-
-    const document = sourceLensLanguageContext?.document ?? sourcePaneState.document
-    let cancelled = false
-
-    const syncSourceEditorDocument = async (): Promise<void> => {
-      try {
-        await session.syncDocument({
-          workspace: editorState.workspace,
-          document
-        })
-        if (!cancelled) {
-          const syncedDocument = { uri: document.uri, version: document.version }
-          syncedSourceEditorDocumentRef.current = syncedDocument
-          setSyncedSourceEditorDocument(syncedDocument)
-        }
-      } catch (error) {
-        if (!cancelled) {
-          syncedSourceEditorDocumentRef.current = null
-          setSyncedSourceEditorDocument(null)
-        }
-        console.error('Source editor LSP sync failed', error)
-      }
-    }
-
-    void syncSourceEditorDocument()
-
-    return () => {
-      cancelled = true
-    }
-  }, [
-    editorState.mode,
-    editorState.workspace,
-    isBrowsingWorkspaceWithoutMain,
-    sourceEditorLanguageService,
-    sourceLensLanguageContext?.document.uri,
-    sourceLensLanguageContext?.document.version,
-    sourceLensLanguageContext?.document.text,
-    sourcePaneState.document.uri,
-    sourcePaneState.document.version,
-    sourcePaneState.document.text
-  ])
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
