@@ -54,6 +54,11 @@ import {
   replacePendingSourceDraft
 } from './state/source-result'
 import { markDocumentAnchorPreviewCompileFailed } from './state/status'
+import { createPendingSourcePatchAfterClearingDocumentAnchor } from './state/pending-anchor'
+import {
+  applySelectedSourceRange,
+  isWorkspaceEditableSourceRange
+} from './state/source-selection'
 import {
   cloneSourceRange,
   isCollapsedSourceRange,
@@ -161,6 +166,10 @@ export {
   applyIncrementalSvgRenderResult,
   applyRenderedSvgPages
 } from './state/rendered'
+export {
+  applySelectedSourceRange,
+  applySourceEditorSelection
+} from './state/source-selection'
 export {
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
@@ -1347,107 +1356,6 @@ export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
   }
 }
 
-export function applySelectedSourceRange(
-  state: EditorState,
-  selectedSourceRange: SourceRange | null
-): EditorState {
-  if (
-    selectedSourceRange &&
-    !isWorkspaceEditableSourceRange(state.workspace, selectedSourceRange)
-  ) {
-    return state
-  }
-
-  if (
-    isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
-    !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
-  ) {
-    return state
-  }
-
-  return {
-    ...state,
-    activeSourceFilePath:
-      selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
-        ? selectedSourceRange.filePath
-        : state.activeSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
-    selectedSourceRange,
-    selectionLadderStack: [],
-    documentStructureSelectionReturnTarget: null,
-    documentInvisibleSourceTarget: null,
-    documentProviderCoarseTarget: null,
-    documentSelectionAnchorOffset: null,
-    documentSelectionFocusOffset: null,
-    selectedRenderedPositions: [],
-    selectedRenderedSelectionBoxes: []
-  }
-}
-
-export function applySourceEditorSelection(
-  state: EditorState,
-  sourceEditorRange: SourceRange | null
-): EditorState {
-  const nextActiveSourceFilePath =
-    sourceEditorRange && state.workspace.files[sourceEditorRange.filePath]
-      ? sourceEditorRange.filePath
-      : state.activeSourceFilePath
-
-  if (
-    state.activeEditingSurface === 'source' &&
-    state.selectedSourceRange === null &&
-    state.selectionLadderStack.length === 0 &&
-    state.documentStructureSelectionReturnTarget === null &&
-    state.documentInvisibleSourceTarget === null &&
-    state.documentProviderCoarseTarget === null &&
-    state.documentSelectionAnchorOffset === null &&
-    state.documentSelectionFocusOffset === null &&
-    state.selectedRenderedPositions.length === 0 &&
-    state.selectedRenderedSelectionBoxes.length === 0 &&
-    state.activeSourceFilePath === nextActiveSourceFilePath &&
-    !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
-  ) {
-    return state
-  }
-
-  return {
-    ...state,
-    activeEditingSurface: 'source',
-    activeSourceFilePath: nextActiveSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(state, null),
-    selectedSourceRange: null,
-    selectionLadderStack: [],
-    documentStructureSelectionReturnTarget: null,
-    documentInvisibleSourceTarget: null,
-    documentProviderCoarseTarget: null,
-    documentSelectionAnchorOffset: null,
-    documentSelectionFocusOffset: null,
-    selectedRenderedPositions: [],
-    selectedRenderedSelectionBoxes: []
-  }
-}
-
-function isWorkspaceEditableSourceRange(
-  workspace: WorkspaceState,
-  selectedSourceRange: SourceRange
-): boolean {
-  const source = workspace.files[selectedSourceRange.filePath]?.contents
-  if (source === undefined) {
-    return false
-  }
-
-  return (
-    createSourceSelectionForRange({
-      source,
-      mainFilePath: selectedSourceRange.filePath,
-      selectedSourceRange
-    }) !== null
-  )
-}
-
 export function applySelectionLadderExpansion(
   state: EditorState,
   expandedSourceRange: SourceRange
@@ -1922,28 +1830,6 @@ function applyDocumentTextCaretRange(
     documentSelectionFocusOffset: null,
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
-  }
-}
-
-function createPendingSourcePatchAfterClearingDocumentAnchor(
-  state: EditorState,
-  selectedSourceRange: SourceRange | null
-): PendingSourcePatch | null {
-  if (!isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
-    return state.pendingSourcePatch
-  }
-
-  const committedSource =
-    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
-  if (committedSource === state.source) {
-    return null
-  }
-
-  return {
-    selectedSourceRange,
-    ...(state.pendingSourcePatch.historyGroup
-      ? { historyGroup: state.pendingSourcePatch.historyGroup }
-      : {})
   }
 }
 
