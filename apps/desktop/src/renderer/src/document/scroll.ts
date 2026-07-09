@@ -40,13 +40,7 @@ export function createDocumentScrollAdjustment(
   input: DocumentScrollAdjustmentInput
 ): DocumentScrollAdjustment | null {
   const marginPx = Math.max(0, input.marginPx)
-  const nextScrollLeft = createAxisScrollAdjustment({
-    scrollStart: input.viewport.scrollLeft,
-    viewportLength: input.viewport.clientWidth,
-    targetStart: input.target.left,
-    targetLength: input.target.width,
-    marginPx
-  })
+  const nextScrollLeft = 0
   const nextScrollTop = createAxisScrollAdjustment({
     scrollStart: input.viewport.scrollTop,
     viewportLength: input.viewport.clientHeight,

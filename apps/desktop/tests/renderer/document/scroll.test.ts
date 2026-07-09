@@ -49,6 +49,49 @@ describe('document scroll visibility', () => {
     expect(adjustment).toBeNull()
   })
 
+  test('does not horizontally scroll the document to reveal a wide or right-edge target', () => {
+    const adjustment = createDocumentScrollAdjustment({
+      viewport: {
+        scrollLeft: 0,
+        scrollTop: 100,
+        clientWidth: 640,
+        clientHeight: 360
+      },
+      target: {
+        left: 720,
+        top: 180,
+        width: 260,
+        height: 28
+      },
+      marginPx: 32
+    })
+
+    expect(adjustment).toBeNull()
+  })
+
+  test('resets accidental horizontal document scroll without changing visible vertical position', () => {
+    const adjustment = createDocumentScrollAdjustment({
+      viewport: {
+        scrollLeft: 128,
+        scrollTop: 100,
+        clientWidth: 640,
+        clientHeight: 360
+      },
+      target: {
+        left: 80,
+        top: 180,
+        width: 2,
+        height: 28
+      },
+      marginPx: 32
+    })
+
+    expect(adjustment).toEqual({
+      scrollLeft: 0,
+      scrollTop: 100
+    })
+  })
+
   test('converts overlay client rects into scroll content coordinates', () => {
     const target = createDocumentScrollTargetFromClientRects({
       viewport: {

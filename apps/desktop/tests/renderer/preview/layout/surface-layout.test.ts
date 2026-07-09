@@ -15,6 +15,8 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(
       /\.documentSurface\[data-preview-kind='typst'\] \{[\s\S]*padding: 0;/
     )
+    expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-x: hidden;/)
+    expect(styles).toMatch(/\.documentSurface \{[\s\S]*overflow-y: auto;/)
     expect(styles).toMatch(/\.typstPreviewStack \{[\s\S]*position: relative;[\s\S]*width: 100%;/)
     expect(styles).toMatch(/\.typstPage \{[\s\S]*position: absolute;/)
     expect(styles.match(/\.typstPage \{[^}]+\}/)?.[0] ?? '').not.toContain('z-index:')
