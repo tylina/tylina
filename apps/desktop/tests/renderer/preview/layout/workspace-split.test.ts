@@ -30,6 +30,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const appChromeSource = readFileSync(paths.appChromePath, 'utf8')
     const appPreferencesSource = readFileSync(paths.appPreferencesPath, 'utf8')
+    const workspaceUseSessionSource = readFileSync(paths.workspaceUseSessionPath, 'utf8')
     const styles = readRendererStyles(paths)
     const workspaceSidebarUiSource = readFileSync(paths.workspaceSidebarUiPath, 'utf8')
     const titlebarButtonStyles =
@@ -39,7 +40,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appSource).toContain("from './workspace/sidebar-ui'")
     expect(appSource).toContain("from './workspace/ui-model'")
     expect(appSource).toContain('createWorkspaceSidebarModel')
-    expect(appSource).toContain('switchEditorWorkspaceMainFile')
+    expect(workspaceUseSessionSource).toContain('switchEditorWorkspaceMainFile')
     expect(appSource).toContain('workspaceSidebarModel')
     expect(appSource).toContain('createInitialWorkspaceSidebarCollapsedState')
     expect(appSource).toContain("from './app/chrome'")
@@ -54,7 +55,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appSource).toContain('<WorkspaceSidebar')
     expect(appSource).toContain('<AppTitlebar')
     expect(appSource).toContain('onRequestOpenItem')
-    expect(appSource).toContain('openWorkspaceItem')
+    expect(workspaceUseSessionSource).toContain('openWorkspaceItem')
     expect(appSource).not.toContain('onRequestOpenFile')
     expect(appSource).not.toContain('onRequestOpenFolder')
     expect(appSource).toContain('onCreateDraft')
@@ -241,12 +242,17 @@ describe('Typst preview layout CSS: workspace split', () => {
   test('shows a no-main workspace surface instead of stale document content while browsing folders', () => {
     const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const workspaceUseSessionSource = readFileSync(paths.workspaceUseSessionPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const previewOverlaysSource = readFileSync(paths.previewOverlaysPath, 'utf8')
 
     expect(appSource).toContain('const isBrowsingWorkspaceWithoutMain =')
-    expect(appSource).toContain('createBrowsingWorkspaceRecordFromPersistedWorkspaceSession')
-    expect(appSource).toContain('createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord')
+    expect(workspaceUseSessionSource).toContain(
+      'createBrowsingWorkspaceRecordFromPersistedWorkspaceSession'
+    )
+    expect(workspaceUseSessionSource).toContain(
+      'createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord'
+    )
     expect(appSource).toContain('WorkspaceNoMainDocumentSurface')
     expect(appSource).toContain('isBrowsingWorkspaceWithoutMain ? (')
     expect(previewPaneSource).toContain('WorkspaceNoMainDocumentSurface')
