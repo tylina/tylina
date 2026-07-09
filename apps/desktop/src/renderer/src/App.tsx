@@ -11,13 +11,10 @@ import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
-  applyDocumentBackspace,
   applyDocumentCompositionCancel,
   applyDocumentCompositionCommit,
   applyDocumentCompositionPreview,
   applyDocumentCut,
-  applyDocumentDelete,
-  applyDocumentDeletionTargetResolution,
   applyDocumentInsertLineBelow,
   applyDocumentCaretMappingResult,
   applyDocumentPaste,
@@ -32,17 +29,10 @@ import {
   applySelectionLadderShrink,
   applySourceEditorSelection,
   applySourceLensPreviewDraft,
-  canApplyDocumentTargetMoveResolution,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   cancelSourceLensPreviewDraft,
   commitSourceLensPreviewDraft,
-  createDocumentDeletionTargetContext,
-  createDocumentDeletionTargetProbeRange,
-  createDocumentCaretMoveTargetRange,
-  createDocumentTargetMoveContext,
-  createDocumentTargetMoveIntent,
-  createDocumentTargetMoveWorkspace,
   createDocumentWhitespaceHint,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -60,18 +50,16 @@ import {
   shouldRenderDocumentSourceSelectionRange,
   updateEditorSourceFile,
   type DocumentArrowDirection,
-  type DocumentDeletionDirection,
-  type DocumentMoveGranularity,
   type EditorState,
   type Mode,
   type SourceSelection
 } from './editor/state'
 import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
 import { useDocumentPageInteractions } from './document/page-interactions'
+import { useDocumentTargetResolution } from './document/use-document-target-resolution'
 import {
   createClosedSourceLensCommitTarget,
   createDocumentTargetSourceLensDraft,
-  createLabelAttachTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
   createSourceLensDraftSessionKey,
   createSourceLensDraftReplacement,
@@ -323,6 +311,17 @@ export function App(): JSX.Element {
     editorState,
     setEditorState,
     sourceLensDraftRef
+  })
+  const {
+    resolveDocumentTargetMove,
+    resolveDocumentTargetMoveFromState,
+    resolveDocumentDeletion,
+    resolveLabelAttachTrigger
+  } = useDocumentTargetResolution({
+    documentIntelligence,
+    editorStateRef,
+    setEditorState,
+    openSourceLensDraft
   })
 
   useEffect(() => {
@@ -755,118 +754,6 @@ export function App(): JSX.Element {
     </main>
   )
 
-  function resolveDocumentTargetMove(
-    direction: DocumentArrowDirection,
-    granularity: DocumentMoveGranularity = 'character'
-  ): void {
-    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, granularity)
-  }
-
-  function resolveDocumentTargetMoveFromState(
-    sourceState: EditorState,
-    direction: DocumentArrowDirection,
-    granularity: DocumentMoveGranularity = 'character',
-    onSettled?: () => void
-  ): void {
-    if (!documentIntelligence) {
-      onSettled?.()
-      return
-    }
-
-    const candidateRange = createDocumentCaretMoveTargetRange(
-      sourceState,
-      direction,
-      granularity
-    )
-    if (!candidateRange) {
-      onSettled?.()
-      return
-    }
-
-    const workspace = createDocumentTargetMoveWorkspace(sourceState)
-    const requestKey = createEditorCompileRequestKey(sourceState)
-    const previousRange = sourceState.selectedSourceRange
-    const context = createDocumentTargetMoveContext(sourceState, direction)
-
-    void documentIntelligence
-      .documentTargetForSourceOffset({
-        workspace,
-        filePath: candidateRange.filePath,
-        offset: candidateRange.start.offset,
-        context
-      })
-      .then((target) => {
-        setEditorState((currentState) => {
-          if (!canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })) {
-            return currentState
-          }
-
-          const intent = createDocumentTargetMoveIntent({
-            candidateRange,
-            direction,
-            target
-          })
-
-          return applyDocumentTargetMoveIntent(currentState, intent) ?? currentState
-        })
-      })
-      .catch(() => undefined)
-      .finally(() => onSettled?.())
-  }
-
-  function resolveDocumentDeletion(direction: DocumentDeletionDirection): void {
-    if (!documentIntelligence) {
-      setEditorState((currentState) =>
-        direction === 'backspace'
-          ? applyDocumentBackspace(currentState)
-          : applyDocumentDelete(currentState)
-      )
-      return
-    }
-
-    const sourceState = editorStateRef.current
-    const probeRange = createDocumentDeletionTargetProbeRange(sourceState, direction)
-    const context = createDocumentDeletionTargetContext(sourceState, direction)
-    if (!probeRange || !context || !sourceState.selectedSourceRange) {
-      setEditorState((currentState) =>
-        direction === 'backspace'
-          ? applyDocumentBackspace(currentState)
-          : applyDocumentDelete(currentState)
-      )
-      return
-    }
-
-    const workspace = createDocumentTargetMoveWorkspace(sourceState)
-    const requestKey = createEditorCompileRequestKey(sourceState)
-    const previousRange = sourceState.selectedSourceRange
-
-    void documentIntelligence
-      .documentTargetForSourceOffset({
-        workspace,
-        filePath: sourceState.selectedSourceRange.filePath,
-        offset: probeRange.start.offset,
-        context
-      })
-      .then((target) => {
-        setEditorState((currentState) => {
-          if (!canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })) {
-            return currentState
-          }
-
-          return applyDocumentDeletionTargetResolution(currentState, direction, target)
-        })
-      })
-      .catch(() => undefined)
-  }
-
   function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
     const nextDraft = createLanguageVersionedSourceLensDraft(triggerDraft)
     updatePendingAnchoredSourceLensTrigger(null)
@@ -916,70 +803,6 @@ export function App(): JSX.Element {
     }
 
     setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
-  }
-
-  function resolveLabelAttachTrigger(): void {
-    if (!documentIntelligence) {
-      setEditorState((currentState) => applyDocumentTextInput(currentState, '<'))
-      return
-    }
-
-    const sourceState = editorStateRef.current
-    const selectedRange = sourceState.selectedSourceRange
-    if (!selectedRange || selectedRange.start.offset !== selectedRange.end.offset) {
-      setEditorState((currentState) => applyDocumentTextInput(currentState, '<'))
-      return
-    }
-
-    const workspace = createDocumentTargetMoveWorkspace(sourceState)
-    const requestKey = createEditorCompileRequestKey(sourceState)
-    const previousRange = selectedRange
-
-    void documentIntelligence
-      .labelAttachTargetForSourceOffset({
-        workspace,
-        filePath: selectedRange.filePath,
-        offset: selectedRange.start.offset
-      })
-      .then((target) => {
-        const currentState = editorStateRef.current
-        if (
-          !canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })
-        ) {
-          return
-        }
-
-        const triggerDraft = createLabelAttachTargetSourceLensDraft(currentState, target)
-        if (!triggerDraft) {
-          setEditorState((latestState) =>
-            canApplyDocumentTargetMoveResolution(latestState, {
-              requestKey,
-              workspace,
-              previousRange
-            })
-              ? applyDocumentTextInput(latestState, '<')
-              : latestState
-          )
-          return
-        }
-
-        openSourceLensDraft(triggerDraft)
-      })
-      .catch(() => {
-        setEditorState((currentState) =>
-          canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })
-            ? applyDocumentTextInput(currentState, '<')
-            : currentState
-        )
-      })
   }
 
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {

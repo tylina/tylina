@@ -14,6 +14,7 @@ export function createLayoutTestPaths() {
     documentKeyboardShortcutsPath: join(rendererSrcPath, 'document/keyboard-shortcuts.ts'),
     documentInputBridgePath: join(rendererSrcPath, 'document/input-bridge.ts'),
     documentPageInteractionsPath: join(rendererSrcPath, 'document/page-interactions.ts'),
+    documentTargetResolutionPath: join(rendererSrcPath, 'document/use-document-target-resolution.ts'),
     previewPanePath: join(rendererSrcPath, 'document/preview-pane.tsx'),
     previewOverlaysPath: join(rendererSrcPath, 'document/preview-overlays.tsx'),
     previewGeometryPath: join(rendererSrcPath, 'preview/geometry.ts'),

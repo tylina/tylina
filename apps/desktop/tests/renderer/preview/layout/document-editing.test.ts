@@ -66,12 +66,14 @@ describe('Typst preview layout CSS: document editing', () => {
 
   test('routes collapsed label triggers through the provider before editing source', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const targetResolutionSource = readFileSync(paths.documentTargetResolutionPath, 'utf8')
 
-    expect(appSource).toContain('createLabelAttachTargetSourceLensDraft')
-    expect(appSource).toContain('labelAttachTargetForSourceOffset')
+    expect(appSource).toContain('useDocumentTargetResolution')
     expect(appSource).toContain('resolveLabelAttachTrigger')
     expect(appSource).toContain("event.key === '<'")
-    expect(appSource).toContain("applyDocumentTextInput(currentState, '<')")
+    expect(targetResolutionSource).toContain('createLabelAttachTargetSourceLensDraft')
+    expect(targetResolutionSource).toContain('labelAttachTargetForSourceOffset')
+    expect(targetResolutionSource).toContain("applyDocumentTextInput(currentState, '<')")
   })
 
   test('routes document expand and shrink selection through provider-backed selection ladder ranges', () => {
@@ -243,12 +245,14 @@ describe('Typst preview layout CSS: document editing', () => {
 
   test('routes plain document arrow movement through provider document target resolution', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const targetResolutionSource = readFileSync(paths.documentTargetResolutionPath, 'utf8')
 
-    expect(appSource).toContain('documentTargetForSourceOffset')
-    expect(appSource).toContain('createDocumentCaretMoveTargetRange')
-    expect(appSource).toContain('createDocumentTargetMoveIntent')
-    expect(appSource).toContain('applyDocumentTargetMoveIntent')
-    expect(appSource).not.toContain('createDocumentTargetMoveRetryRange')
+    expect(appSource).toContain('useDocumentTargetResolution')
+    expect(targetResolutionSource).toContain('documentTargetForSourceOffset')
+    expect(targetResolutionSource).toContain('createDocumentCaretMoveTargetRange')
+    expect(targetResolutionSource).toContain('createDocumentTargetMoveIntent')
+    expect(targetResolutionSource).toContain('applyDocumentTargetMoveIntent')
+    expect(targetResolutionSource).not.toContain('createDocumentTargetMoveRetryRange')
 
     const arrowStart = appSource.indexOf('if (isDocumentArrowKey(event.key))')
     const arrowBlock = appSource.slice(
@@ -263,12 +267,13 @@ describe('Typst preview layout CSS: document editing', () => {
 
   test('routes collapsed document Backspace and Delete through provider-backed deletion targets', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const targetResolutionSource = readFileSync(paths.documentTargetResolutionPath, 'utf8')
 
     expect(appSource).toContain('resolveDocumentDeletion')
-    expect(appSource).toContain('createDocumentDeletionTargetContext')
-    expect(appSource).toContain('createDocumentDeletionTargetProbeRange')
-    expect(appSource).toContain('applyDocumentDeletionTargetResolution')
-    expect(appSource).toContain('context')
+    expect(targetResolutionSource).toContain('createDocumentDeletionTargetContext')
+    expect(targetResolutionSource).toContain('createDocumentDeletionTargetProbeRange')
+    expect(targetResolutionSource).toContain('applyDocumentDeletionTargetResolution')
+    expect(targetResolutionSource).toContain('context')
 
     const backspaceStart = appSource.indexOf("if (event.key === 'Backspace')")
     const backspaceBlock = appSource.slice(
@@ -288,12 +293,12 @@ describe('Typst preview layout CSS: document editing', () => {
     expect(backspaceBlock).not.toContain('applyDocumentBackspace')
     expect(deleteBlock).not.toContain('applyDocumentDelete')
 
-    const deletionStart = appSource.indexOf(
+    const deletionStart = targetResolutionSource.indexOf(
       'function resolveDocumentDeletion(direction: DocumentDeletionDirection)'
     )
-    const deletionBlock = appSource.slice(
+    const deletionBlock = targetResolutionSource.slice(
       deletionStart,
-      appSource.indexOf('function openSourceLensDraft', deletionStart)
+      targetResolutionSource.indexOf('function resolveLabelAttachTrigger', deletionStart)
     )
     expect(deletionStart).toBeGreaterThan(0)
     expect(deletionBlock).toContain('offset: probeRange.start.offset')
