@@ -1,10 +1,8 @@
 import {
   type DocumentTarget,
   type DocumentTargetContext,
-  type SourceRange,
-  type WorkspaceState
+  type SourceRange
 } from '@tylina/document-intelligence'
-import type { RenderedPosition } from '../../../shared/document-intelligence'
 import {
   createCollapsedSourceRange,
   nextDocumentWordBoundaryOffset,
@@ -30,15 +28,11 @@ import {
   createSourceSelectionForRange,
   type SourceSelection
 } from './source-pane'
-import {
-  isDocumentAnchorPreviewPatch,
-  isDocumentCompositionPreviewPatch
-} from './pending-source-patch'
+import { isDocumentAnchorPreviewPatch } from './pending-source-patch'
 import {
   createCompileErrorSummary,
   createEditorCompileDelayMs,
   createEditorCompileRequestKey,
-  createEditorCompileWorkspace,
   createRenderedHitForPagePoint
 } from './state/compile'
 import {
@@ -54,7 +48,7 @@ import {
   createEditableDocumentSelection,
   isDocumentEditingSurfaceActive
 } from './state/document-editing'
-import { markDocumentAnchorPreviewCompileFailed } from './state/status'
+import { applySelectedRenderedPositions } from './state/rendered-feedback'
 import { createPendingSourcePatchAfterClearingDocumentAnchor } from './state/pending-anchor'
 import { applySelectedSourceRange } from './state/source-selection'
 import {
@@ -70,8 +64,7 @@ import type {
   DocumentProviderCoarseTarget,
   DocumentStructureSelectionReturnTarget,
   DocumentTargetMoveIntent,
-  EditorState,
-  PendingSourcePatch
+  EditorState
 } from './types'
 export {
   createDocumentWhitespaceHint,
@@ -170,6 +163,18 @@ export {
   applyIncrementalSvgRenderResult,
   applyRenderedSvgPages
 } from './state/rendered'
+export {
+  applySelectedRenderedPositions,
+  canResolveSelectedRenderedCaret,
+  canResolveSelectedRenderedPositions,
+  canResolveSelectedRenderedSelection,
+  shouldOpenDocumentSelectionLensOnEnter,
+  shouldRenderDocumentSourceSelectionRange
+} from './state/rendered-feedback'
+export {
+  canApplyDocumentTargetMoveResolution,
+  createDocumentTargetMoveWorkspace
+} from './state/document-target-workspace'
 export {
   applySelectedSourceRange,
   applySourceEditorSelection
@@ -347,31 +352,6 @@ export function createDocumentTargetMoveIntent({
   }
 }
 
-export function createDocumentTargetMoveWorkspace(state: EditorState): WorkspaceState {
-  return isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
-    ? createCanonicalDocumentTargetWorkspace(state)
-    : createEditorCompileWorkspace(state)
-}
-
-function createCanonicalDocumentTargetWorkspace(state: EditorState): WorkspaceState {
-  const mainFile = state.workspace.files[state.workspace.mainFilePath]
-  if (mainFile?.contents === state.source) {
-    return state.workspace
-  }
-
-  return {
-    ...state.workspace,
-    files: {
-      ...state.workspace.files,
-      [state.workspace.mainFilePath]: {
-        path: state.workspace.mainFilePath,
-        contents: state.source
-      }
-    },
-    sourceRevision: state.workspace.sourceRevision + 1
-  }
-}
-
 export function createDocumentDeletionTargetProbeRange(
   state: EditorState,
   direction: DocumentDeletionDirection
@@ -460,33 +440,6 @@ export function applyDocumentDeletionTargetResolution(
     state,
     target.range,
     createDocumentStructureSelectionOrigin(state, enteredByDirection, selectedSourceRange)
-  )
-}
-
-export function canApplyDocumentTargetMoveResolution(
-  currentState: EditorState,
-  {
-    requestKey,
-    workspace,
-    previousRange
-  }: {
-    requestKey: string
-    workspace: WorkspaceState
-    previousRange: SourceRange | null
-  }
-): boolean {
-  const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
-  const hasResolvableDocumentSurface =
-    currentState.compileStatus === 'success' ||
-    isDocumentAnchorPreviewPatch(currentState.pendingSourcePatch)
-
-  return (
-    createEditorCompileRequestKey(currentState) === requestKey &&
-    currentWorkspace.renderGeneration === workspace.renderGeneration &&
-    currentWorkspace.sourceRevision === workspace.sourceRevision &&
-    hasResolvableDocumentSurface &&
-    currentState.preview.kind === 'typst' &&
-    (!previousRange || isSameSourceRange(currentState.selectedSourceRange, previousRange))
   )
 }
 
@@ -850,34 +803,10 @@ function createDocumentCaretMoveOffset(
   return sourceOffsetOnAdjacentLine(source, selection.start, direction)
 }
 
-export function applySelectedRenderedPositions(
-  state: EditorState,
-  selectedRenderedPositions: RenderedPosition[]
-): EditorState {
-  if (
-    selectedRenderedPositions.length === 0 &&
-    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
-  ) {
-    return markDocumentAnchorPreviewCompileFailed(
-      state,
-      state.pendingSourcePatch,
-      'no rendered text caret positions for placeholder anchor'
-    )
-  }
-
-  return {
-    ...state,
-    documentInvisibleSourceTarget: null,
-    documentProviderCoarseTarget: null,
-    selectedRenderedPositions: selectedRenderedPositions.map((position) => ({ ...position })),
-    selectedRenderedSelectionBoxes: []
-  }
-}
-
 export function applyDocumentCaretMappingResult(
   state: EditorState,
   result:
-    | { kind: 'positions'; positions: RenderedPosition[] }
+    | { kind: 'positions'; positions: EditorState['selectedRenderedPositions'] }
     | { kind: 'target'; target: DocumentTarget | null }
 ): EditorState {
   if (result.kind === 'positions') {
@@ -958,73 +887,6 @@ function createWhitespaceSelectionPlaceholderAnchorRange(
     mainFilePath: state.workspace.mainFilePath,
     offset
   })
-}
-
-export function shouldRenderDocumentSourceSelectionRange(
-  range: SourceRange,
-  source: string
-): boolean {
-  if (isCollapsedSourceRange(range)) {
-    return false
-  }
-
-  return !isInvisibleWhitespaceRange(range, source)
-}
-
-function isInvisibleWhitespaceRange(range: SourceRange, source: string): boolean {
-  const start = Math.min(range.start.offset, range.end.offset)
-  const end = Math.max(range.start.offset, range.end.offset)
-  return start < end && source.slice(start, end).trim().length === 0
-}
-
-export function shouldOpenDocumentSelectionLensOnEnter(state: EditorState): boolean {
-  if (!state.selectedSourceRange || isCollapsedSourceRange(state.selectedSourceRange)) {
-    return false
-  }
-
-  return state.selectedRenderedSelectionBoxes.length > 0
-}
-
-export function canResolveSelectedRenderedCaret(
-  state: EditorState
-): state is EditorState & { selectedSourceRange: SourceRange } {
-  const mappingWorkspace = createEditorCompileWorkspace(state)
-  return (
-    canResolveRenderedMappingForPendingSourcePatch(state.pendingSourcePatch) &&
-    state.compileStatus === 'success' &&
-    state.preview.kind === 'typst' &&
-    state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
-    state.preview.snapshot.renderGeneration === mappingWorkspace.renderGeneration &&
-    state.selectedSourceRange !== null &&
-    isCollapsedSourceRange(state.selectedSourceRange)
-  )
-}
-
-export function canResolveSelectedRenderedSelection(
-  state: EditorState
-): state is EditorState & { selectedSourceRange: SourceRange } {
-  const mappingWorkspace = createEditorCompileWorkspace(state)
-  return (
-    canResolveRenderedMappingForPendingSourcePatch(state.pendingSourcePatch) &&
-    state.compileStatus === 'success' &&
-    state.preview.kind === 'typst' &&
-    state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
-    state.preview.snapshot.renderGeneration === mappingWorkspace.renderGeneration &&
-    state.selectedSourceRange !== null &&
-    !isCollapsedSourceRange(state.selectedSourceRange)
-  )
-}
-
-export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
-
-function canResolveRenderedMappingForPendingSourcePatch(
-  pendingSourcePatch: PendingSourcePatch | null
-): boolean {
-  return (
-    !pendingSourcePatch ||
-    isDocumentCompositionPreviewPatch(pendingSourcePatch) ||
-    isDocumentAnchorPreviewPatch(pendingSourcePatch)
-  )
 }
 
 function applyDocumentTargetCaretRange(
