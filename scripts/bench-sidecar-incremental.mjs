@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { existsSync, readFileSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { basename, dirname, relative, resolve } from 'node:path'
 import { performance } from 'node:perf_hooks'
 
 import {
@@ -13,14 +13,13 @@ import {
 
 const repoRoot = resolve(import.meta.dirname, '..')
 const requireFromDesktop = createRequire(resolve(repoRoot, 'apps/desktop/package.json'))
-const sidecarCommand =
-  process.env.TYLINA_TINYMIST_SIDECAR ?? resolve(repoRoot, 'target/debug/tylina-tinymist')
+const sidecarProcess = createSidecarProcess()
 const rendererWasmPath = resolve(
   repoRoot,
   'local/typst.ts/packages/renderer/pkg/typst_ts_renderer_bg.wasm'
 )
 
-const fixtures = [
+const defaultFixtures = [
   {
     name: 'lilaq typst-bake with packages',
     path: 'local/github/compiled/lilaq/elgar328__typst-bake/examples__with-package__templates__main.typ'
@@ -34,9 +33,45 @@ const fixtures = [
     path: 'local/github/compiled/templates/maxchang3__touying-simpl-cau/examples/main.typ'
   }
 ]
+const fixtures = createBenchmarkFixtures()
 const sampleCount = parseSampleCount(process.env.TYLINA_BENCH_SAMPLES)
 
-function createRustWorkspace(source, sourceRevision = 0) {
+function createBenchmarkFixtures() {
+  const fixturePath = process.env.TYLINA_BENCH_FIXTURE
+  if (!fixturePath) {
+    return defaultFixtures
+  }
+
+  const resolvedFixturePath = resolve(fixturePath)
+  return [
+    {
+      name: process.env.TYLINA_BENCH_FIXTURE_NAME ?? basename(resolvedFixturePath),
+      path: resolvedFixturePath,
+      workspaceRoot: resolve(process.env.TYLINA_BENCH_WORKSPACE_ROOT ?? dirname(resolvedFixturePath))
+    }
+  ]
+}
+
+function createSidecarProcess() {
+  const explicitSidecar = process.env.TYLINA_TINYMIST_SIDECAR?.trim()
+  if (explicitSidecar) {
+    return {
+      command: explicitSidecar,
+      args: ['--serve']
+    }
+  }
+
+  return {
+    command: 'cargo',
+    args: ['run', '--quiet', '--release', '-p', 'tylina-tinymist', '--', '--serve']
+  }
+}
+
+function createRustWorkspace(source, sourceRevision = 0, fixture) {
+  if (fixture?.workspaceRoot) {
+    return createWorkspaceFixture(source, sourceRevision, fixture)
+  }
+
   return {
     rootPath: '/workspace',
     mainFilePath: '/workspace/main.typ',
@@ -44,6 +79,58 @@ function createRustWorkspace(source, sourceRevision = 0) {
     files: [{ path: '/workspace/main.typ', contents: source }],
     resources: []
   }
+}
+
+function createWorkspaceFixture(source, sourceRevision, fixture) {
+  const rootPath = '/workspace'
+  const rootDir = fixture.workspaceRoot
+  const mainFilePath = `${rootPath}/${relative(rootDir, fixture.resolvedPath).replaceAll('\\', '/')}`
+  const files = listTypstFiles(rootDir).map((filePath) => {
+    const workspacePath = `${rootPath}/${relative(rootDir, filePath).replaceAll('\\', '/')}`
+    return {
+      path: workspacePath,
+      contents: filePath === fixture.resolvedPath ? source : readFileSync(filePath, 'utf8')
+    }
+  })
+
+  if (!files.some((file) => file.path === mainFilePath)) {
+    files.push({ path: mainFilePath, contents: source })
+  }
+
+  return {
+    rootPath,
+    mainFilePath,
+    sourceRevision,
+    files,
+    resources: []
+  }
+}
+
+function listTypstFiles(rootDir) {
+  const files = []
+  const stack = [rootDir]
+  while (stack.length > 0) {
+    const currentDir = stack.pop()
+    if (!currentDir) {
+      continue
+    }
+
+    for (const entry of readdirSync(currentDir)) {
+      if (entry === '.git' || entry === 'node_modules' || entry === 'target') {
+        continue
+      }
+
+      const entryPath = resolve(currentDir, entry)
+      const stat = statSync(entryPath)
+      if (stat.isDirectory()) {
+        stack.push(entryPath)
+      } else if (stat.isFile() && entryPath.endsWith('.typ')) {
+        files.push(entryPath)
+      }
+    }
+  }
+
+  return files.sort()
 }
 
 function utf16OffsetToUtf8Offset(source, offset) {
@@ -65,8 +152,22 @@ function firstLikelyTextOffset(source) {
   return 0
 }
 
+function benchmarkEditOffset(source) {
+  const marker = process.env.TYLINA_BENCH_EDIT_MARKER
+  if (!marker) {
+    return firstLikelyTextOffset(source)
+  }
+
+  const offset = source.indexOf(marker)
+  if (offset < 0) {
+    throw new Error(`Cannot find TYLINA_BENCH_EDIT_MARKER in fixture source: ${marker}`)
+  }
+
+  return offset
+}
+
 function createSidecar() {
-  const child = spawn(sidecarCommand, ['--serve'], {
+  const child = spawn(sidecarProcess.command, sidecarProcess.args, {
     cwd: repoRoot,
     stdio: ['pipe', 'pipe', 'pipe']
   })
@@ -133,7 +234,7 @@ function createSidecar() {
     }
   })
 
-  function run(source, query, sourceRevision = 0) {
+  function run(source, query, sourceRevision = 0, fixture) {
     if (closed || child.stdin.destroyed) {
       return Promise.reject(new Error('Tinymist sidecar is not running'))
     }
@@ -141,7 +242,7 @@ function createSidecar() {
     const id = nextId++
     const payload = {
       id,
-      workspace: createRustWorkspace(source, sourceRevision),
+      workspace: createRustWorkspace(source, sourceRevision, fixture),
       query
     }
     const startedAt = performance.now()
@@ -309,7 +410,7 @@ function applySvgPatch(rootElement, patchRoot, patchSvg) {
   }
 }
 
-async function measureCompileToIncrementalSvgFrame(source) {
+async function measureCompileToIncrementalSvgFrame(source, fixture) {
   const sidecar = createSidecar()
   const edited = `${source}\nTylina perf edit.\n`
   const runs = [
@@ -328,7 +429,8 @@ async function measureCompileToIncrementalSvgFrame(source) {
           run.source,
           run.label,
           run.sourceRevision,
-          run.full
+          run.full,
+          fixture
         )
       )
     }
@@ -338,7 +440,7 @@ async function measureCompileToIncrementalSvgFrame(source) {
   }
 }
 
-async function measureRendererViewportPatch(source) {
+async function measureRendererViewportPatch(source, fixture) {
   const sidecar = createSidecar()
   const renderer = await createRendererBenchSession()
   const edited = `${source}\nTylina perf edit.\n`
@@ -355,7 +457,8 @@ async function measureRendererViewportPatch(source) {
       const { result } = await sidecar.run(
         run.source,
         { kind: 'compileToIncrementalSvgFrame', full: run.full },
-        run.sourceRevision
+        run.sourceRevision,
+        fixture
       )
       const frame = result.incrementalSvgFrame
       rows.push({
@@ -372,11 +475,177 @@ async function measureRendererViewportPatch(source) {
   }
 }
 
-async function compileToIncrementalSvgFrame(sidecar, source, label, sourceRevision, full) {
+async function measureIncrementalTyping(source, fixture) {
+  const sidecar = createSidecar()
+  const editOffset = benchmarkEditOffset(source)
+  const typedCharacters = ['t', 'e', 's', 't']
+  const rows = []
+  let currentSource = source
+
+  try {
+    await compileToIncrementalSvgFrame(sidecar, currentSource, 'typing baseline', 0, true, fixture)
+    await compileToIncrementalSvgFrame(sidecar, currentSource, 'typing warm unchanged', 0, false, fixture)
+    for (let index = 0; index < typedCharacters.length; index += 1) {
+      const typedText = typedCharacters.slice(0, index + 1).join('')
+      currentSource = `${source.slice(0, editOffset)}${typedText}${source.slice(editOffset)}`
+      rows.push(
+        await compileToIncrementalSvgFrame(
+          sidecar,
+          currentSource,
+          `type ${typedText}`,
+          index + 1,
+          false,
+          fixture
+        )
+      )
+    }
+
+    return rows
+  } finally {
+    sidecar.dispose()
+  }
+}
+
+async function measureTypingRendererPatch(source, fixture) {
+  const sidecar = createSidecar()
+  const renderer = await createRendererBenchSession()
+  const editOffset = benchmarkEditOffset(source)
+  const typedCharacters = ['t', 'e', 's', 't']
+  const rows = []
+  let currentSource = source
+
+  try {
+    const { result: baselineResult } = await sidecar.run(
+      currentSource,
+      { kind: 'compileToIncrementalSvgFrame', full: true },
+      0,
+      fixture
+    )
+    renderer.renderFrame(baselineResult.incrementalSvgFrame)
+    const { result: warmResult } = await sidecar.run(
+      currentSource,
+      { kind: 'compileToIncrementalSvgFrame', full: false },
+      0,
+      fixture
+    )
+    renderer.renderFrame(warmResult.incrementalSvgFrame)
+
+    for (let index = 0; index < typedCharacters.length; index += 1) {
+      const typedText = typedCharacters.slice(0, index + 1).join('')
+      currentSource = `${source.slice(0, editOffset)}${typedText}${source.slice(editOffset)}`
+      const { result } = await sidecar.run(
+        currentSource,
+        { kind: 'compileToIncrementalSvgFrame', full: false },
+        index + 1,
+        fixture
+      )
+      const frame = result.incrementalSvgFrame
+      rows.push({
+        label: `type ${typedText}`,
+        frameKind: frame.frameKind,
+        sourceRevision: frame.sourceRevision,
+        ...renderer.renderFrame(frame)
+      })
+    }
+
+    return rows
+  } finally {
+    renderer.dispose()
+    sidecar.dispose()
+  }
+}
+
+async function measureTypingPositionQuery(source, fixture) {
+  const sidecar = createSidecar()
+  const editOffset = benchmarkEditOffset(source)
+  const renderedOffset = utf16OffsetToUtf8Offset(source, editOffset)
+  const typedCharacters = ['t', 'e', 's', 't']
+  const rows = []
+  let currentSource = source
+
+  try {
+    await sidecar.run(
+      currentSource,
+      {
+        kind: 'sourceOffsetToRenderedPositions',
+        filePath: fixture?.workspaceRoot ? fixture.mainFilePath : '/workspace/main.typ',
+        offset: renderedOffset
+      },
+      0,
+      fixture
+    )
+    for (let index = 0; index < typedCharacters.length; index += 1) {
+      const typedText = typedCharacters.slice(0, index + 1).join('')
+      currentSource = `${source.slice(0, editOffset)}${typedText}${source.slice(editOffset)}`
+      rows.push(
+        await renderedPosition(
+          sidecar,
+          currentSource,
+          renderedOffset,
+          `type ${typedText}`,
+          fixture,
+          index + 1
+        )
+      )
+    }
+
+    return rows
+  } finally {
+    sidecar.dispose()
+  }
+}
+
+async function measureCompileThenPositionTyping(source, fixture) {
+  const sidecar = createSidecar()
+  const editOffset = benchmarkEditOffset(source)
+  const renderedOffset = utf16OffsetToUtf8Offset(source, editOffset)
+  const typedCharacters = ['t', 'e', 's', 't']
+  const rows = []
+  let currentSource = source
+
+  try {
+    await compileToIncrementalSvgFrame(sidecar, currentSource, 'typing baseline', 0, true, fixture)
+    await compileToIncrementalSvgFrame(sidecar, currentSource, 'typing warm unchanged', 0, false, fixture)
+    for (let index = 0; index < typedCharacters.length; index += 1) {
+      const typedText = typedCharacters.slice(0, index + 1).join('')
+      currentSource = `${source.slice(0, editOffset)}${typedText}${source.slice(editOffset)}`
+      const compileRow = await compileToIncrementalSvgFrame(
+        sidecar,
+        currentSource,
+        `type ${typedText}`,
+        index + 1,
+        false,
+        fixture
+      )
+      const positionRow = await renderedPosition(
+        sidecar,
+        currentSource,
+        renderedOffset,
+        `type ${typedText}`,
+        fixture,
+        index + 1
+      )
+      rows.push({
+        label: `type ${typedText}`,
+        durationMs: compileRow.durationMs + positionRow.durationMs,
+        compileDurationMs: compileRow.durationMs,
+        positionDurationMs: positionRow.durationMs,
+        positions: positionRow.positions
+      })
+    }
+
+    return rows
+  } finally {
+    sidecar.dispose()
+  }
+}
+
+async function compileToIncrementalSvgFrame(sidecar, source, label, sourceRevision, full, fixture) {
   const { result, durationMs } = await sidecar.run(
     source,
     { kind: 'compileToIncrementalSvgFrame', full },
-    sourceRevision
+    sourceRevision,
+    fixture
   )
   const frame = result.incrementalSvgFrame ?? {
     sourceRevision,
@@ -395,28 +664,28 @@ async function compileToIncrementalSvgFrame(sidecar, source, label, sourceRevisi
   }
 }
 
-async function measurePositionQuery(source) {
+async function measurePositionQuery(source, fixture) {
   const sidecar = createSidecar()
   const edited = `${source}\nTylina perf edit.\n`
-  const offset = utf16OffsetToUtf8Offset(source, firstLikelyTextOffset(source))
+  const offset = utf16OffsetToUtf8Offset(source, benchmarkEditOffset(source))
   try {
     return [
-      await renderedPosition(sidecar, source, offset, 'initial compile+position'),
-      await renderedPosition(sidecar, source, offset, 'unchanged position'),
-      await renderedPosition(sidecar, edited, offset, 'append compile+position'),
-      await renderedPosition(sidecar, source, offset, 'backspace compile+position')
+      await renderedPosition(sidecar, source, offset, 'initial compile+position', fixture),
+      await renderedPosition(sidecar, source, offset, 'unchanged position', fixture),
+      await renderedPosition(sidecar, edited, offset, 'append compile+position', fixture, 1),
+      await renderedPosition(sidecar, source, offset, 'backspace compile+position', fixture, 2)
     ]
   } finally {
     sidecar.dispose()
   }
 }
 
-async function renderedPosition(sidecar, source, offset, label) {
+async function renderedPosition(sidecar, source, offset, label, fixture, sourceRevision = 0) {
   const { result, durationMs } = await sidecar.run(source, {
     kind: 'sourceOffsetToRenderedPositions',
-    filePath: '/workspace/main.typ',
+    filePath: fixture?.workspaceRoot ? fixture.mainFilePath : '/workspace/main.typ',
     offset
-  })
+  }, sourceRevision, fixture)
   return { label, durationMs, positions: result.positions?.length ?? 0 }
 }
 
@@ -442,12 +711,17 @@ function summarizeBenchmarkRows(rows) {
 
   return {
     ...firstRow,
+    samples: rows,
     durationSummary: createDurationSummary(rows.map((row) => row.durationMs))
   }
 }
 
 for (const fixture of fixtures) {
   const fixturePath = resolve(repoRoot, fixture.path)
+  fixture.resolvedPath = fixturePath
+  fixture.mainFilePath = fixture.workspaceRoot
+    ? `/workspace/${relative(fixture.workspaceRoot, fixturePath).replaceAll('\\', '/')}`
+    : '/workspace/main.typ'
   if (!existsSync(fixturePath)) {
     console.log(`\n${fixture.name}`)
     console.log(`missing ${fixture.path}`)
@@ -458,11 +732,12 @@ for (const fixture of fixtures) {
   console.log(`\n${fixture.name}`)
   console.log(`path=${relative(repoRoot, fixturePath)}`)
   console.log(`sourceBytes=${Buffer.byteLength(source, 'utf8')}`)
+  console.log(`editOffset=${benchmarkEditOffset(source)}`)
   console.log(`samples=${sampleCount}`)
 
   try {
     const frameRows = await measureSamples(sampleCount, () =>
-      measureCompileToIncrementalSvgFrame(source)
+      measureCompileToIncrementalSvgFrame(source, fixture)
     )
     for (const row of frameRows) {
       console.log(
@@ -470,14 +745,56 @@ for (const fixture of fixtures) {
       )
     }
 
-    const renderRows = await measureSamples(sampleCount, () => measureRendererViewportPatch(source))
+    const renderRows = await measureSamples(sampleCount, () =>
+      measureRendererViewportPatch(source, fixture)
+    )
     for (const row of renderRows) {
       console.log(
         `rendererViewportPatch ${row.label}: ${formatDurationSummary(row.durationSummary)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, pageCount=${row.pageCount}, documentHeight=${row.documentHeight.toFixed(1)}, domBytes=${row.domBytes}`
       )
     }
 
-    const positionRows = await measureSamples(sampleCount, () => measurePositionQuery(source))
+    const typingRows = await measureSamples(sampleCount, () => measureIncrementalTyping(source, fixture))
+    for (const row of typingRows) {
+      console.log(
+        `compileTyping ${row.label}: ${formatDurationSummary(row.durationSummary)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, frameBytes=${row.frameBytes}, frameBase64Bytes=${row.frameBase64Bytes}`
+      )
+    }
+
+    const typingRenderRows = await measureSamples(sampleCount, () =>
+      measureTypingRendererPatch(source, fixture)
+    )
+    for (const row of typingRenderRows) {
+      console.log(
+        `rendererTypingPatch ${row.label}: ${formatDurationSummary(row.durationSummary)}, frameKind=${row.frameKind}, sourceRevision=${row.sourceRevision}, pageCount=${row.pageCount}, documentHeight=${row.documentHeight.toFixed(1)}, domBytes=${row.domBytes}`
+      )
+    }
+
+    const typingPositionRows = await measureSamples(sampleCount, () =>
+      measureTypingPositionQuery(source, fixture)
+    )
+    for (const row of typingPositionRows) {
+      console.log(
+        `sourcePositionTyping ${row.label}: ${formatDurationSummary(row.durationSummary)}, positions=${row.positions}`
+      )
+    }
+
+    const compileThenPositionRows = await measureSamples(sampleCount, () =>
+      measureCompileThenPositionTyping(source, fixture)
+    )
+    for (const row of compileThenPositionRows) {
+      const compileSummary = createDurationSummary(
+        row.samples.map((sample) => sample.compileDurationMs)
+      )
+      const positionSummary = createDurationSummary(
+        row.samples.map((sample) => sample.positionDurationMs)
+      )
+      console.log(
+        `compileThenPositionTyping ${row.label}: total=${formatDurationSummary(row.durationSummary)}, compile=${formatDurationSummary(compileSummary)}, positionAfterCompile=${formatDurationSummary(positionSummary)}, positions=${row.positions}`
+      )
+    }
+
+    const positionRows = await measureSamples(sampleCount, () => measurePositionQuery(source, fixture))
     for (const row of positionRows) {
       console.log(
         `sourcePosition ${row.label}: ${formatDurationSummary(row.durationSummary)}, positions=${row.positions}`

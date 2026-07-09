@@ -142,7 +142,7 @@
 - native sidecar。
 - 完整多文件 workspace UX: 后端第一版 `#import` memory files/source mapping 已验证，renderer state 已能对 imported file 做 source lens draft/commit/undo，Source/Split pane 已能跟随 imported file range 并编辑该 file；`#include` memory files/source mapping 和 included file 更新编译已验证；内存 SVG image resource、text/CSV data resource、默认 system `@preview` package cache 的第一版编译/source mapping 已验证；workspace sidebar/main-file switch UI 已有第一版 untitled 切片，并能显示 unsaved/source/resource counts。但打开/创建项目、真实文件树扫描、保存/恢复、完整图片/数据/字体资源、可配置包缓存路径、UI/IPC 层完整 memory files/resources 同步和真实窗口跨文件/source lens/package selection UX 还没有完成。
 - diagnostics 流程。
-- packaged native sidecar；当前开发路径仍通过 `cargo run -- --serve` 启动长期进程，后续需要替换成打包后的 sidecar binary。
+- packaged native sidecar；当前开发路径仍通过 Cargo 启动长期进程，后续需要替换成打包后的 sidecar binary。`pnpm dev` 默认使用 `cargo run --quiet --release -p tylina-tinymist -- --serve`，让 Rust 改动仍由 Cargo 自动重建，同时避免 debug sidecar 污染 warm edit 性能；需要调试 Rust sidecar 时使用 `pnpm dev:rust-debug` 走原来的 debug profile。
 - packaged/native 场景下的跨平台字体发现验收；当前已走系统字体发现，但还没有在打包后的 sidecar 上做 macOS/Windows/Linux 验证。
 
 `apps/desktop/src/renderer/src/App.tsx` 在 preload bridge 存在时先显示第一版真实 loading/progress，然后显示真实 Typst SVG preview；没有 bridge 的普通测试环境仍保留 scaffold fallback。这个 fallback 只能用于测试 UI contract，不能作为产品运行时的首屏加载占位。真实启动、打开项目、provider 初始化、资源/字体/包加载和 first render pending 应显示明确 loading/progress/skeleton 状态，并禁用 Document 点击/键盘编辑/source lens，直到第一版真实编译结果或明确错误状态出现。

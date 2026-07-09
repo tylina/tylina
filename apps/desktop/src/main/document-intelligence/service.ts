@@ -26,6 +26,8 @@ export interface SidecarProcessOptions {
   cwd?: string
 }
 
+type SidecarEnvironment = Record<string, string | undefined>
+
 export interface DocumentIntelligenceService {
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
   compileToIncrementalSvgFrame(
@@ -179,12 +181,25 @@ export function registerDocumentIntelligenceIpc(
 }
 
 export function createDefaultSidecarProcessOptions(
-  startPath = process.cwd()
+  startPath = process.cwd(),
+  env: SidecarEnvironment = process.env
 ): SidecarProcessOptions {
+  const repoRoot = findRepoRoot(startPath)
+  const explicitSidecar = env.TYLINA_TINYMIST_SIDECAR?.trim()
+  if (explicitSidecar) {
+    return {
+      command: explicitSidecar,
+      args: ['--serve'],
+      cwd: repoRoot
+    }
+  }
+
+  const profile = env.TYLINA_TINYMIST_PROFILE === 'debug' ? 'debug' : 'release'
+  const profileArgs = profile === 'release' ? ['--release'] : []
   return {
     command: 'cargo',
-    args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
-    cwd: findRepoRoot(startPath)
+    args: ['run', '--quiet', ...profileArgs, '-p', 'tylina-tinymist', '--', '--serve'],
+    cwd: repoRoot
   }
 }
 

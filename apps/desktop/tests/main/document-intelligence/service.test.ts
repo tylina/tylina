@@ -4,6 +4,7 @@ import { createRenderedHit, createWorkspaceState } from '@tylina/document-intell
 
 import { DOCUMENT_INTELLIGENCE_CHANNELS } from '../../../src/shared/document-intelligence'
 import {
+  createDefaultSidecarProcessOptions,
   createDocumentIntelligenceService,
   registerDocumentIntelligenceIpc
 } from '../../../src/main/document-intelligence/service'
@@ -16,6 +17,40 @@ const caretHitPoint = (position: { x: number; y: number; height: number }): { x:
 })
 
 describe('desktop document intelligence service', () => {
+  test('uses an optimized Rust sidecar by default for dev', () => {
+    const options = createDefaultSidecarProcessOptions(repoRootPath, {})
+
+    expect(options).toEqual({
+      command: 'cargo',
+      args: ['run', '--quiet', '--release', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+  })
+
+  test('can opt into the Rust debug sidecar for debugging', () => {
+    const options = createDefaultSidecarProcessOptions(repoRootPath, {
+      TYLINA_TINYMIST_PROFILE: 'debug'
+    })
+
+    expect(options).toEqual({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+  })
+
+  test('can use an explicit sidecar binary', () => {
+    const options = createDefaultSidecarProcessOptions(repoRootPath, {
+      TYLINA_TINYMIST_SIDECAR: '/tmp/tylina-tinymist'
+    })
+
+    expect(options).toEqual({
+      command: '/tmp/tylina-tinymist',
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+  })
+
   test('registers IPC handlers without exposing the sidecar to renderer code', async () => {
     const range = {
       filePath: mainFilePath,
