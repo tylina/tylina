@@ -1,23 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type {
-  ClipboardEvent as ReactClipboardEvent,
-  CompositionEvent as ReactCompositionEvent,
-  FormEvent as ReactFormEvent,
-  JSX,
-  KeyboardEvent
-} from 'react'
+import type { JSX, KeyboardEvent } from 'react'
 
 import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
   applyDocumentInsertLineBelow,
   applyDocumentCaretMappingResult,
-  applyDocumentPaste,
   applyDocumentSelectionMove,
   applyDocumentTargetMoveIntent,
   applyDocumentTextInput,
@@ -55,6 +44,7 @@ import {
   type SourceSelection
 } from './editor/state'
 import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
+import { useDocumentInputHandlers } from './document/use-document-input-handlers'
 import { useDocumentPageInteractions } from './document/page-interactions'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
 import {
@@ -72,11 +62,6 @@ import {
   type ClosedSourceLensCommitTarget,
   type SourceLensDraft
 } from './source-lens/model'
-import {
-  extractDocumentCompositionEndText,
-  extractDocumentInputBridgeText,
-  resolveDocumentInputBridgeNonComposingInput
-} from './document/input-bridge'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import {
@@ -187,15 +172,25 @@ export function App(): JSX.Element {
     },
     hasDocumentIntelligence: Boolean(documentIntelligence)
   })
-  const documentCompositionActiveRef = useRef(false)
-  const documentCompositionCommitTextRef = useRef<string | null>(null)
-  const documentCompositionJustEndedRef = useRef(false)
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
     source: editorState.source,
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
+  })
+  const {
+    handleDocumentPaste,
+    handleDocumentCopy,
+    handleDocumentCut,
+    handleDocumentCompositionStart,
+    handleDocumentCompositionEnd,
+    handleDocumentInputBridgeInput
+  } = useDocumentInputHandlers({
+    editorState,
+    setEditorState,
+    sourceSelection,
+    pendingAnchoredSourceLensTriggerRef
   })
   const isDocumentEditingSurfaceActive =
     editorState.mode === 'document' ||
@@ -1193,129 +1188,6 @@ export function App(): JSX.Element {
 
     const restoredRangeState = applySelectedSourceRange(cancelledState, sourceLensDraft.range)
     return applySelectedRenderedSelectionBoxes(restoredRangeState, sourceLensDraft.anchorBoxes)
-  }
-
-  function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
-    if (!sourceSelection) {
-      return
-    }
-
-    const text = event.clipboardData.getData('text/plain')
-    if (!text) {
-      return
-    }
-
-    event.preventDefault()
-    setEditorState((currentState) => applyDocumentPaste(currentState, text))
-  }
-
-  function handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void {
-    const text = createSelectedSourceText({
-      source: editorState.source,
-      mainFilePath: editorState.workspace.mainFilePath,
-      selectedSourceRange: editorState.selectedSourceRange
-    })
-    if (!text) {
-      return
-    }
-
-    event.preventDefault()
-    event.clipboardData.setData('text/plain', text)
-  }
-
-  function handleDocumentCut(event: ReactClipboardEvent<HTMLElement>): void {
-    const text = createSelectedSourceText({
-      source: editorState.source,
-      mainFilePath: editorState.workspace.mainFilePath,
-      selectedSourceRange: editorState.selectedSourceRange
-    })
-    if (!text) {
-      return
-    }
-
-    event.preventDefault()
-    event.clipboardData.setData('text/plain', text)
-    setEditorState((currentState) => applyDocumentCut(currentState))
-  }
-
-  function handleDocumentCompositionStart(): void {
-    documentCompositionActiveRef.current = true
-    documentCompositionCommitTextRef.current = null
-    documentCompositionJustEndedRef.current = false
-  }
-
-  function handleDocumentCompositionEnd(
-    event: ReactCompositionEvent<HTMLElement>
-  ): void {
-    const text = extractDocumentCompositionEndText(event)
-    documentCompositionActiveRef.current = false
-    documentCompositionJustEndedRef.current = true
-    if (!text) {
-      documentCompositionCommitTextRef.current = null
-      setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
-      return
-    }
-
-    documentCompositionCommitTextRef.current = text
-    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, text))
-  }
-
-  function handleDocumentInputBridgeInput(
-    event: ReactFormEvent<HTMLTextAreaElement>
-  ): void {
-    const nativeEvent = event.nativeEvent as InputEvent
-    if (nativeEvent.isComposing) {
-      const text = extractDocumentInputBridgeText(event)
-      setEditorState((currentState) => applyDocumentCompositionPreview(currentState, text))
-      return
-    }
-
-    const resolution = resolveDocumentInputBridgeNonComposingInput({
-      inputType: typeof nativeEvent.inputType === 'string' ? nativeEvent.inputType : '',
-      eventData: typeof nativeEvent.data === 'string' ? nativeEvent.data : '',
-      currentValue: event.currentTarget.value,
-      compositionActive: documentCompositionActiveRef.current,
-      compositionJustEnded: documentCompositionJustEndedRef.current,
-      compositionCommitText: documentCompositionCommitTextRef.current,
-      hasSourceSelection: Boolean(sourceSelection)
-    })
-
-    if (resolution.action === 'ignore-active-composition-input') {
-      return
-    }
-
-    event.currentTarget.value = ''
-    documentCompositionJustEndedRef.current = false
-    documentCompositionCommitTextRef.current = null
-
-    const pendingAnchoredTrigger = pendingAnchoredSourceLensTriggerRef.current
-    if (
-      resolution.action === 'insert-text' &&
-      (resolution.text === pendingAnchoredTrigger?.key ||
-        isPendingAnchoredSourceLensTriggerKey(resolution.text))
-    ) {
-      return
-    }
-
-    if (resolution.action === 'cancel-composition') {
-      setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
-      return
-    }
-
-    if (
-      resolution.action === 'ignore' ||
-      resolution.action === 'dedupe-composition-commit'
-    ) {
-      return
-    }
-
-    setEditorState((currentState) => {
-      if (resolution.action === 'commit-composition') {
-        return applyDocumentCompositionCommit(currentState, resolution.text)
-      }
-
-      return applyDocumentTextInput(currentState, resolution.text)
-    })
   }
 
   function handleSourceSelection(

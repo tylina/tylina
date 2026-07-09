@@ -118,14 +118,15 @@ describe('Typst preview layout CSS: document editing', () => {
   test('routes IME composition commits through the document source edit path without keydown pollution', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
-    const documentInputSource = `${appSource}\n${previewPaneSource}`
+    const documentInputHandlersSource = readFileSync(paths.documentInputHandlersPath, 'utf8')
+    const documentInputSource = `${appSource}\n${previewPaneSource}\n${documentInputHandlersSource}`
     const documentKeyboardShortcutsSource = readFileSync(
       paths.documentKeyboardShortcutsPath,
       'utf8'
     )
 
     expect(documentInputSource).toContain('applyDocumentCompositionCancel')
-    expect(appSource).toContain('applyDocumentCompositionCommit')
+    expect(documentInputHandlersSource).toContain('applyDocumentCompositionCommit')
     expect(documentInputSource).toContain('applyDocumentCompositionPreview')
     expect(previewPaneSource).toContain('documentInputBridge')
     expect(previewPaneSource).toContain('data-testid="document-input-bridge"')
@@ -143,8 +144,8 @@ describe('Typst preview layout CSS: document editing', () => {
     expect(previewPaneSource).toContain('onCompositionStart')
     expect(previewPaneSource).toContain('onCompositionEnd')
     expect(previewPaneSource).toContain('onInput?.(event)')
-    expect(appSource).toContain('extractDocumentInputBridgeText')
-    expect(appSource).toContain('extractDocumentCompositionEndText')
+    expect(documentInputHandlersSource).toContain('extractDocumentInputBridgeText')
+    expect(documentInputHandlersSource).toContain('extractDocumentCompositionEndText')
     expect(appSource).toContain('isNativeCompositionKeyEvent')
     expect(documentKeyboardShortcutsSource).toContain('keyCode === 229')
     expect(documentKeyboardShortcutsSource).toContain('event.nativeEvent?.isComposing')
@@ -203,7 +204,8 @@ describe('Typst preview layout CSS: document editing', () => {
     const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
-    const documentInputSource = `${appSource}\n${previewPaneSource}`
+    const documentInputHandlersSource = readFileSync(paths.documentInputHandlersPath, 'utf8')
+    const documentInputSource = `${appSource}\n${previewPaneSource}\n${documentInputHandlersSource}`
     const compositionEndHandlerStart = previewPaneSource.indexOf('onCompositionEnd={(event) => {')
     const inputHandlerStart = previewPaneSource.indexOf('onInput={(event) => {')
     const compositionEndHandler =
@@ -217,7 +219,7 @@ describe('Typst preview layout CSS: document editing', () => {
     expect(previewPaneSource).toContain("setIsInputBridgeComposing(false)")
     expect(documentInputSource).toContain('applyDocumentCompositionPreview(currentState, text)')
     expect(documentInputSource).toContain('applyDocumentCompositionCancel(currentState)')
-    expect(appSource).toContain('nativeEvent.isComposing')
+    expect(documentInputHandlersSource).toContain('nativeEvent.isComposing')
     expect(previewPaneSource).toContain('isCompositionSessionInput')
     expect(previewPaneSource).toContain('isInputBridgeComposing || isComposingInput')
     expect(previewPaneSource).toContain('scheduleInputBridgeCompositionRelease')
@@ -388,9 +390,10 @@ describe('Typst preview layout CSS: document editing', () => {
 
   test('routes document copy and cut through selected source ranges', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const documentInputHandlersSource = readFileSync(paths.documentInputHandlersPath, 'utf8')
 
-    expect(appSource).toContain('applyDocumentCut')
-    expect(appSource).toContain('createSelectedSourceText')
+    expect(documentInputHandlersSource).toContain('applyDocumentCut')
+    expect(documentInputHandlersSource).toContain('createSelectedSourceText')
     expect(appSource).toContain('canCutDocument')
     expect(appSource).toContain('handleDocumentCopy')
     expect(appSource).toContain('handleDocumentCut')
