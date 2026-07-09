@@ -7,11 +7,6 @@ import type {
   KeyboardEvent
 } from 'react'
 
-import {
-  resolveSourceRangeForHit as resolveHitWithProvider,
-  type SourceRange
-} from '@tylina/document-intelligence'
-
 import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 import {
   TYLINA_RENDERED_EVENT,
@@ -24,14 +19,10 @@ import {
   applyDocumentCut,
   applyDocumentDelete,
   applyDocumentDeletionTargetResolution,
-  applyDocumentDragSelection,
-  applyDocumentDoubleClickSelection,
   applyDocumentInsertLineBelow,
   applyDocumentCaretMappingResult,
   applyDocumentPaste,
-  applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentSelectionMove,
-  applyDocumentShiftClickSelection,
   applyDocumentTargetMoveIntent,
   applyDocumentTextInput,
   applyEditorHistoryRedo,
@@ -44,7 +35,6 @@ import {
   applySourceEditorSelection,
   applySourceLensPreviewDraft,
   canApplyDocumentTargetMoveResolution,
-  canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   cancelSourceLensPreviewDraft,
@@ -62,11 +52,9 @@ import {
   createInitialEditorState,
   createInitialLoadingEditorState,
   createRenderedEventDetail,
-  createRenderedHitForPagePoint,
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
-  createSourceRangeBetweenSourceRanges,
   createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -88,6 +76,7 @@ import {
   type SourceSelection
 } from './editor/state'
 import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
+import { useDocumentPageInteractions } from './document/page-interactions'
 import {
   createClosedSourceLensCommitTarget,
   createDocumentTargetSourceLensDraft,
@@ -109,10 +98,6 @@ import {
   extractDocumentInputBridgeText,
   resolveDocumentInputBridgeNonComposingInput
 } from './document/input-bridge'
-import {
-  createDocumentPointerEndAction,
-  isDocumentDragPastClickTolerance
-} from './document/pointer-interaction'
 import { SplitSurface } from './split/surface-ui'
 import {
   createSourceEditorLanguageServiceSession,
@@ -155,9 +140,7 @@ import type {
 import {
   WorkspaceNoMainDocumentSurface,
   type ActiveWhitespaceHintDisplay,
-  type IncrementalSvgRenderJob,
-  type PreviewPagePoint,
-  type PreviewPagePointerPoint
+  type IncrementalSvgRenderJob
 } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
 import {
@@ -197,11 +180,6 @@ import {
   createWorkspaceMainFileOpenResult,
   isBrowsingWorkspaceOpenResult
 } from './workspace/open-result'
-
-interface DocumentDragAnchor extends PreviewPagePointerPoint {
-  renderGeneration: number
-  sourceRevision: number
-}
 
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
@@ -267,9 +245,6 @@ export function App(): JSX.Element {
     uri: string
     version: number
   } | null>(null)
-  const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
-  const documentDragRequestIdRef = useRef(0)
-  const documentDragLastAppliedRequestIdRef = useRef(0)
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
@@ -365,6 +340,18 @@ export function App(): JSX.Element {
     !isBrowsingWorkspaceWithoutMain &&
     editorState.compileStatus === 'failed' &&
     editorState.compileError
+  const {
+    handlePreviewPageDragStart,
+    handlePreviewPageDragMove,
+    handlePreviewPageDragEnd,
+    handlePreviewPageDoubleClick,
+    handlePreviewPagePoint
+  } = useDocumentPageInteractions({
+    documentIntelligence,
+    editorState,
+    setEditorState,
+    sourceLensDraftRef
+  })
 
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
@@ -2013,266 +2000,4 @@ export function App(): JSX.Element {
     )
   }
 
-  function handlePreviewPageDragStart({
-    pageIndex,
-    pagePoint,
-    clientPoint,
-    shiftKey
-  }: PreviewPagePointerPoint): void {
-    if (sourceLensDraftRef.current) {
-      return
-    }
-
-    documentDragRequestIdRef.current += 1
-    documentDragLastAppliedRequestIdRef.current = 0
-    documentDragAnchorRef.current = {
-      pageIndex,
-      pagePoint,
-      clientPoint,
-      shiftKey,
-      renderGeneration: editorState.workspace.renderGeneration,
-      sourceRevision: editorState.workspace.sourceRevision
-    }
-  }
-
-  function handlePreviewPageDragMove(point: PreviewPagePointerPoint): void {
-    if (sourceLensDraftRef.current || !documentIntelligence) {
-      return
-    }
-
-    const anchor = documentDragAnchorRef.current
-    if (!anchor) {
-      return
-    }
-
-    const sourceState = editorState
-    if (
-      sourceState.workspace.renderGeneration !== anchor.renderGeneration ||
-      sourceState.workspace.sourceRevision !== anchor.sourceRevision
-    ) {
-      return
-    }
-
-    if (!isDocumentDragPastClickTolerance(anchor, point)) {
-      return
-    }
-
-    const requestId = ++documentDragRequestIdRef.current
-    applyResolvedDocumentDragSelection({
-      sourceState,
-      anchor,
-      point,
-      requestId,
-      requireActiveDrag: true
-    })
-  }
-
-  function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void {
-    if (sourceLensDraftRef.current || !documentIntelligence) {
-      documentDragAnchorRef.current = null
-      return
-    }
-
-    const anchor = documentDragAnchorRef.current
-    const requestId = ++documentDragRequestIdRef.current
-    documentDragAnchorRef.current = null
-    const sourceState = editorState
-    const pointerEndAction = createDocumentPointerEndAction({
-      anchor,
-      point,
-      currentRenderGeneration: sourceState.workspace.renderGeneration,
-      currentSourceRevision: sourceState.workspace.sourceRevision,
-      hasSelectedSourceRange: Boolean(sourceState.selectedSourceRange)
-    })
-
-    if (pointerEndAction === 'click') {
-      handlePreviewPagePoint(point)
-      return
-    }
-
-    if (pointerEndAction === 'shift-click') {
-      handlePreviewPageShiftClick(point)
-      return
-    }
-
-    if (!anchor || pointerEndAction === 'ignore') {
-      return
-    }
-
-    applyResolvedDocumentDragSelection({
-      sourceState,
-      anchor,
-      point,
-      requestId,
-      requireActiveDrag: false
-    })
-  }
-
-  function applyResolvedDocumentDragSelection({
-    sourceState,
-    anchor,
-    point,
-    requestId,
-    requireActiveDrag
-  }: {
-    sourceState: EditorState
-    anchor: DocumentDragAnchor
-    point: PreviewPagePointerPoint
-    requestId: number
-    requireActiveDrag: boolean
-  }): void {
-    void Promise.all([
-      resolveSourceRangeForPagePoint(sourceState, anchor),
-      resolveSourceRangeForPagePoint(sourceState, point)
-    ])
-      .then(([anchorRange, focusRange]) => {
-        if (!anchorRange || !focusRange) {
-          return
-        }
-
-        if (
-          !canApplyResolvedDocumentDragSelection({
-            currentRequestId: documentDragRequestIdRef.current,
-            lastAppliedRequestId: documentDragLastAppliedRequestIdRef.current,
-            requestId,
-            requireActiveDrag,
-            hasActiveDrag: Boolean(documentDragAnchorRef.current)
-          })
-        ) {
-          return
-        }
-
-        documentDragLastAppliedRequestIdRef.current = requestId
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
-          ) {
-            return currentState
-          }
-
-          const source = currentState.workspace.files[anchorRange.filePath]?.contents
-          if (source === undefined) {
-            return currentState
-          }
-
-          const selectedRange = createSourceRangeBetweenSourceRanges({
-            source,
-            anchorRange,
-            focusRange
-          })
-
-          return selectedRange
-            ? applyDocumentDragSelection(currentState, {
-                selectedSourceRange: selectedRange,
-                anchorRange,
-                focusRange
-              })
-            : currentState
-        })
-      })
-      .catch(() => undefined)
-  }
-
-  function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
-    const sourceState = editorState
-
-    void resolveSourceRangeForPagePoint(sourceState, point)
-      .then((focusRange) => {
-        if (!focusRange) {
-          return
-        }
-
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
-            !currentState.selectedSourceRange
-          ) {
-            return currentState
-          }
-
-          return applyDocumentShiftClickSelection(currentState, focusRange)
-        })
-      })
-      .catch(() => undefined)
-  }
-
-  function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
-    const sourceState = editorState
-
-    void resolveSourceRangeForPagePoint(sourceState, point)
-      .then((focusRange) => {
-        if (!focusRange) {
-          return
-        }
-
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
-          ) {
-            return currentState
-          }
-
-          return applyDocumentDoubleClickSelection(currentState, focusRange)
-        })
-      })
-      .catch(() => undefined)
-  }
-
-  function handlePreviewPagePoint(point: PreviewPagePoint): void {
-    if (sourceLensDraftRef.current) {
-      return
-    }
-
-    const sourceState = editorState
-
-    void resolveSourceRangeForPagePoint(sourceState, point)
-      .then((range) => {
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
-          ) {
-            return currentState
-          }
-
-          if (!range) {
-            return applyDocumentProviderMissPlaceholderAnchor(currentState)
-          }
-
-          return applySelectedSourceRange(currentState, range)
-        })
-      })
-      .catch(() => undefined)
-  }
-
-  function resolveSourceRangeForPagePoint(
-    sourceState: EditorState,
-    point: PreviewPagePoint
-  ): Promise<SourceRange | null> {
-    if (!documentIntelligence) {
-      return Promise.resolve(null)
-    }
-
-    const hit = createRenderedHitForPagePoint(sourceState, {
-      pageIndex: point.pageIndex,
-      pagePoint: point.pagePoint
-    })
-
-    return resolveHitWithProvider({
-      provider: {
-        resolveSourceRangeForHit(providerHit) {
-          return documentIntelligence.resolveSourceRangeForHit({
-            workspace: sourceState.workspace,
-            hit: providerHit
-          })
-        }
-      },
-      hit,
-      currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
-      currentSourceRevision: sourceState.preview.snapshot.sourceRevision
-    }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
-  }
 }

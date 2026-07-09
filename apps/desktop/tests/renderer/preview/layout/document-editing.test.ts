@@ -303,36 +303,38 @@ describe('Typst preview layout CSS: document editing', () => {
   test('routes document pointer drags through provider-backed source ranges', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
-    const documentPointerSource = `${appSource}\n${previewPaneSource}`
+    const pageInteractionsSource = readFileSync(paths.documentPageInteractionsPath, 'utf8')
+    const documentPointerSource = `${appSource}\n${previewPaneSource}\n${pageInteractionsSource}`
 
-    expect(appSource).toContain('handlePreviewPageDragStart')
-    expect(appSource).toContain('handlePreviewPageDragMove')
-    expect(appSource).toContain('handlePreviewPageDragEnd')
-    expect(appSource).toContain('handlePreviewPageDoubleClick')
-    expect(appSource).toContain('handlePreviewPageShiftClick')
+    expect(appSource).toContain('useDocumentPageInteractions')
+    expect(pageInteractionsSource).toContain('handlePreviewPageDragStart')
+    expect(pageInteractionsSource).toContain('handlePreviewPageDragMove')
+    expect(pageInteractionsSource).toContain('handlePreviewPageDragEnd')
+    expect(pageInteractionsSource).toContain('handlePreviewPageDoubleClick')
+    expect(pageInteractionsSource).toContain('handlePreviewPageShiftClick')
     expect(previewPaneSource).toContain('onPageDoubleClick')
     expect(previewPaneSource).toContain('onPageDragMove')
-    expect(appSource).toContain('createSourceRangeBetweenSourceRanges')
-    expect(appSource).toContain('applyDocumentDragSelection')
-    expect(appSource).toContain('applyDocumentDoubleClickSelection')
-    expect(appSource).toContain('applyDocumentShiftClickSelection')
-    expect(appSource).toContain('documentDragRequestIdRef')
+    expect(pageInteractionsSource).toContain('createSourceRangeBetweenSourceRanges')
+    expect(pageInteractionsSource).toContain('applyDocumentDragSelection')
+    expect(pageInteractionsSource).toContain('applyDocumentDoubleClickSelection')
+    expect(pageInteractionsSource).toContain('applyDocumentShiftClickSelection')
+    expect(pageInteractionsSource).toContain('documentDragRequestIdRef')
     expect(documentPointerSource).toContain('shiftKey')
     expect(previewPaneSource).toContain('onDoubleClick')
     expect(previewPaneSource).toContain('setPointerCapture')
     expect(previewPaneSource).toContain('onPointerMove')
     expect(previewPaneSource).toContain('onPointerUp')
-    expect(appSource).toContain('resolveSourceRangeForPagePoint')
+    expect(pageInteractionsSource).toContain('resolveSourceRangeForPagePoint')
     expect(documentPointerSource).not.toContain('window.getSelection()')
     expect(documentPointerSource).not.toContain('.textContent')
   })
 
   test('uses the active preview snapshot when resolving document clicks from anchor drafts', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
-    const resolverStart = appSource.indexOf('function resolveSourceRangeForPagePoint')
-    const resolverSource = appSource.slice(
+    const pageInteractionsSource = readFileSync(paths.documentPageInteractionsPath, 'utf8')
+    const resolverStart = pageInteractionsSource.indexOf('function resolveSourceRangeForPagePoint')
+    const resolverSource = pageInteractionsSource.slice(
       resolverStart,
-      appSource.indexOf('\n  }\n}', resolverStart)
+      pageInteractionsSource.indexOf('\n  }\n}', resolverStart)
     )
 
     expect(resolverStart).toBeGreaterThan(0)
@@ -349,15 +351,15 @@ describe('Typst preview layout CSS: document editing', () => {
   })
 
   test('uses placeholder anchor fallback for empty-document provider misses', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
-    const clickStart = appSource.indexOf('function handlePreviewPagePoint')
-    const clickSource = appSource.slice(
+    const pageInteractionsSource = readFileSync(paths.documentPageInteractionsPath, 'utf8')
+    const clickStart = pageInteractionsSource.indexOf('function handlePreviewPagePoint')
+    const clickSource = pageInteractionsSource.slice(
       clickStart,
-      appSource.indexOf('  function resolveSourceRangeForPagePoint', clickStart)
+      pageInteractionsSource.indexOf('  function resolveSourceRangeForPagePoint', clickStart)
     )
 
     expect(clickStart).toBeGreaterThan(0)
-    expect(appSource).toContain('applyDocumentProviderMissPlaceholderAnchor')
+    expect(pageInteractionsSource).toContain('applyDocumentProviderMissPlaceholderAnchor')
     expect(clickSource).toContain(
       'return applyDocumentProviderMissPlaceholderAnchor(currentState)'
     )
