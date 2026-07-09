@@ -180,6 +180,12 @@
   pointer-events: none;
 }
 
+.typstIncrementalSvgRoot .pseudo-link {
+  fill: transparent;
+  stroke: none;
+  pointer-events: none;
+}
+
 .typstIncrementalSvgRoot foreignObject {
   visibility: hidden;
   color: transparent;
