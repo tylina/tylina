@@ -10,6 +10,7 @@ export function createLayoutTestPaths() {
 
   return {
     appPreferencesPath: join(rendererSrcPath, 'app/preferences.ts'),
+    compileUseQueuePath: join(rendererSrcPath, 'compile/use-compile-queue.ts'),
     documentKeyboardShortcutsPath: join(rendererSrcPath, 'document/keyboard-shortcuts.ts'),
     documentInputBridgePath: join(rendererSrcPath, 'document/input-bridge.ts'),
     documentPageInteractionsPath: join(rendererSrcPath, 'document/page-interactions.ts'),

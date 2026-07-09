@@ -7,7 +7,6 @@ import type {
   KeyboardEvent
 } from 'react'
 
-import type { IncrementalSvgFrame } from '../../shared/document-intelligence'
 import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
@@ -27,7 +26,6 @@ import {
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
-  applyIncrementalSvgRenderResult,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   applySelectionLadderExpansion,
@@ -46,7 +44,6 @@ import {
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
   createDocumentWhitespaceHint,
-  createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState,
@@ -55,12 +52,9 @@ import {
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
-  createCompileErrorSummary,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
   emitRenderedEvent,
-  markEditorCompileFailed,
-  markEditorCompiling,
   openEditorSourceFile,
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
@@ -71,7 +65,6 @@ import {
   type DocumentDeletionDirection,
   type DocumentMoveGranularity,
   type EditorState,
-  type IncrementalSvgRenderStateResult,
   type Mode,
   type SourceSelection
 } from './editor/state'
@@ -135,19 +128,10 @@ import type {
 } from '../../shared/workspace-persistence'
 import {
   WorkspaceNoMainDocumentSurface,
-  type ActiveWhitespaceHintDisplay,
-  type IncrementalSvgRenderJob
+  type ActiveWhitespaceHintDisplay
 } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
-import {
-  createLatestOnlyAsyncQueue,
-  type LatestOnlyAsyncQueue
-} from './async/latest-only-queue'
-import {
-  canApplyEditorCompileResult,
-  createEditorCompileQueueRequest,
-  type EditorCompileQueueRequest
-} from './compile/flow'
+import { useEditorCompileQueue } from './compile/use-compile-queue'
 import {
   createDocumentArrowDirection,
   isDocumentArrowKey,
@@ -188,12 +172,9 @@ export function App(): JSX.Element {
   )
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
-  const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
-  const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
-    useState<IncrementalSvgRenderJob | null>(null)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
@@ -328,11 +309,23 @@ export function App(): JSX.Element {
     sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
       ? editorState.compileError
       : null
-  const compileRequestKey = createEditorCompileRequestKey(editorState)
   const shouldShowCompileNotice =
     !isBrowsingWorkspaceWithoutMain &&
     editorState.compileStatus === 'failed' &&
     editorState.compileError
+  const {
+    incrementalSvgRenderJob,
+    handleIncrementalSvgRenderResult,
+    handleIncrementalSvgRenderError,
+    handleIncrementalSvgRendererReset
+  } = useEditorCompileQueue({
+    documentIntelligence,
+    editorState,
+    editorStateRef,
+    setEditorState,
+    hasLoadedWorkspaceSession,
+    isBrowsingWorkspaceWithoutMain
+  })
   const {
     handlePreviewPageDragStart,
     handlePreviewPageDragMove,
@@ -619,83 +612,6 @@ export function App(): JSX.Element {
 
   useEffect(() => {
     if (!documentIntelligence) {
-      compileQueueRef.current?.dispose()
-      compileQueueRef.current = null
-      return
-    }
-
-    const compileQueue = createLatestOnlyAsyncQueue<
-      EditorCompileQueueRequest,
-      IncrementalSvgFrame
-    >({
-      getKey: (request) => request.queueKey,
-      run: (request) =>
-        documentIntelligence.compileToIncrementalSvgFrame({
-          workspace: request.workspace,
-          full: request.baseSourceRevision === null
-        }),
-      onResolve: (request, frame) => {
-        if (canApplyEditorCompileResult(editorStateRef.current, request)) {
-          setIncrementalSvgRenderJob({ request, frame })
-        }
-      },
-      onReject: (request, error) => {
-        setEditorState((currentState) =>
-          canApplyEditorCompileResult(currentState, request)
-            ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
-            : currentState
-        )
-      }
-    })
-
-    compileQueueRef.current = compileQueue
-    return () => {
-      compileQueue.dispose()
-      if (compileQueueRef.current === compileQueue) {
-        compileQueueRef.current = null
-      }
-    }
-  }, [documentIntelligence])
-
-  useEffect(() => {
-    if (!documentIntelligence || !hasLoadedWorkspaceSession || isBrowsingWorkspaceWithoutMain) {
-      return
-    }
-
-    const request = createEditorCompileQueueRequest(editorState)
-    const compileDelayMs = createEditorCompileDelayMs(editorState)
-    let compileTimeoutId: number | null = null
-
-    const compile = (): void => {
-      setEditorState((currentState) =>
-        canApplyEditorCompileResult(currentState, request)
-          ? markEditorCompiling(currentState)
-          : currentState
-      )
-
-      compileQueueRef.current?.enqueue(request)
-    }
-
-    if (compileDelayMs > 0) {
-      compileTimeoutId = window.setTimeout(compile, compileDelayMs)
-    } else {
-      compile()
-    }
-
-    return () => {
-      if (compileTimeoutId !== null) {
-        window.clearTimeout(compileTimeoutId)
-      }
-    }
-  }, [
-    documentIntelligence,
-    hasLoadedWorkspaceSession,
-    isBrowsingWorkspaceWithoutMain,
-    compileRequestKey
-  ])
-
-  useEffect(() => {
-    if (!documentIntelligence) {
       return
     }
 
@@ -815,51 +731,6 @@ export function App(): JSX.Element {
     editorState.selectedSourceRange?.start.offset,
     editorState.selectedSourceRange?.end.offset
   ])
-
-  const handleIncrementalSvgRenderResult = (
-    request: EditorCompileQueueRequest,
-    result: IncrementalSvgRenderStateResult
-  ): void => {
-    setIncrementalSvgRenderJob((currentJob) =>
-      currentJob?.request.queueKey === request.queueKey ? null : currentJob
-    )
-    setEditorState((currentState) =>
-      canApplyEditorCompileResult(currentState, request)
-        ? applyIncrementalSvgRenderResult(currentState, result)
-        : currentState
-    )
-  }
-
-  const handleIncrementalSvgRenderError = (
-    request: EditorCompileQueueRequest,
-    error: unknown
-  ): void => {
-    setIncrementalSvgRenderJob((currentJob) =>
-      currentJob?.request.queueKey === request.queueKey ? null : currentJob
-    )
-    if (request.baseSourceRevision !== null) {
-      compileQueueRef.current?.enqueue(
-        createEditorCompileQueueRequest(editorStateRef.current, {
-          forceFullRender: true
-        })
-      )
-      return
-    }
-
-    console.error('Incremental SVG render failed after full render reset', error)
-  }
-
-  const handleIncrementalSvgRendererReset = (): void => {
-    if (!documentIntelligence || editorStateRef.current.preview.kind !== 'typst') {
-      return
-    }
-
-    compileQueueRef.current?.enqueue(
-      createEditorCompileQueueRequest(editorStateRef.current, {
-        forceFullRender: true
-      })
-    )
-  }
 
   const documentPane = (
     <DocumentPane

@@ -9,14 +9,17 @@ const paths = createLayoutTestPaths()
 describe('Typst preview layout CSS: incremental rendering', () => {
   test('queues compile requests latest-only instead of starting concurrent sidecar renders', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
+    const compileQueueSource = `${appSource}\n${compileUseQueueSource}`
 
-    expect(appSource).toContain('createLatestOnlyAsyncQueue')
-    expect(appSource).toContain('compileQueueRef')
-    expect(appSource).toContain('compileQueueRef.current?.enqueue')
-    expect(appSource).toContain('compileToIncrementalSvgFrame')
-    expect(appSource).not.toContain('compileToSvgPagePatch')
-    expect(appSource).toContain('getKey: (request) => request.queueKey')
-    expect(appSource).not.toContain('void documentIntelligence\n        .compileToIncrementalSvgFrame')
+    expect(appSource).toContain('useEditorCompileQueue')
+    expect(compileUseQueueSource).toContain('createLatestOnlyAsyncQueue')
+    expect(compileUseQueueSource).toContain('compileQueueRef')
+    expect(compileUseQueueSource).toContain('compileQueueRef.current?.enqueue')
+    expect(compileUseQueueSource).toContain('compileToIncrementalSvgFrame')
+    expect(compileQueueSource).not.toContain('compileToSvgPagePatch')
+    expect(compileUseQueueSource).toContain('getKey: (request) => request.queueKey')
+    expect(compileUseQueueSource).not.toContain('void documentIntelligence\n        .compileToIncrementalSvgFrame')
   })
 
   test('does not expose the old SVG page patch fallback through the desktop app boundary', () => {
@@ -33,19 +36,21 @@ describe('Typst preview layout CSS: incremental rendering', () => {
 
   test('rehydrates the incremental SVG DOM with a full frame after PreviewPane remounts', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const compileQueueSource = `${appSource}\n${compileUseQueueSource}`
 
     expect(appSource).toContain('handleIncrementalSvgRendererReset')
-    expect(appSource).toContain('forceFullRender: true')
+    expect(compileQueueSource).toContain('forceFullRender: true')
     expect(previewPaneSource).toContain("incrementalSvgRenderJob.frame.frameKind !== 'new'")
     expect(previewPaneSource).toContain('rootElement.querySelector')
     expect(appSource).toContain('onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}')
   })
 
   test('does not surface incremental SVG DOM render errors as Typst compile failures', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
-    const renderErrorHandlerMatch = appSource.match(
-      /const handleIncrementalSvgRenderError = \([\s\S]*?\n  \}/u
+    const compileUseQueueSource = readFileSync(paths.compileUseQueuePath, 'utf8')
+    const renderErrorHandlerMatch = compileUseQueueSource.match(
+      /function handleIncrementalSvgRenderError\([\s\S]*?\n  \}/u
     )
 
     expect(renderErrorHandlerMatch?.[0]).toContain('request.baseSourceRevision !== null')
