@@ -1,0 +1,210 @@
+import type { SourceRange } from '@tylina/document-intelligence'
+import { createDocumentTextRunSelection } from '../source-text'
+import {
+  createSourceRangeBetweenSourceRanges,
+  createSourceRangeForSelection
+} from '../source-pane'
+import { isSameSourceRange } from '../source-range'
+import type { EditorState } from '../types'
+import { createPendingSourcePatchAfterClearingDocumentAnchor } from './pending-anchor'
+import {
+  applySelectedSourceRange,
+  isWorkspaceEditableSourceRange
+} from './source-selection'
+
+export function applySelectionLadderExpansion(
+  state: EditorState,
+  expandedSourceRange: SourceRange
+): EditorState {
+  const currentRange = state.selectedSourceRange
+  if (!currentRange || isSameSourceRange(currentRange, expandedSourceRange)) {
+    return state
+  }
+
+  return {
+    ...applySelectedSourceRange(state, expandedSourceRange),
+    selectionLadderStack: [...state.selectionLadderStack, currentRange]
+  }
+}
+
+export function applySelectionLadderShrink(state: EditorState): EditorState {
+  const previousRange = state.selectionLadderStack.at(-1)
+  if (!previousRange) {
+    return state
+  }
+
+  return {
+    ...applySelectedSourceRange(state, previousRange),
+    selectionLadderStack: state.selectionLadderStack.slice(0, -1)
+  }
+}
+
+export function applyDocumentDragSelection(
+  state: EditorState,
+  {
+    selectedSourceRange,
+    anchorRange,
+    focusRange
+  }: {
+    selectedSourceRange: SourceRange
+    anchorRange: SourceRange
+    focusRange: SourceRange
+  }
+): EditorState {
+  if (
+    !isWorkspaceEditableSourceRange(state.workspace, selectedSourceRange) ||
+    !isWorkspaceEditableSourceRange(state.workspace, anchorRange) ||
+    !isWorkspaceEditableSourceRange(state.workspace, focusRange)
+  ) {
+    return state
+  }
+
+  const canContinueMainFileSelection =
+    selectedSourceRange.filePath === state.workspace.mainFilePath &&
+    anchorRange.filePath === state.workspace.mainFilePath &&
+    focusRange.filePath === state.workspace.mainFilePath
+  const documentSelectionAnchorOffset = canContinueMainFileSelection
+    ? anchorRange.start.offset
+    : null
+  const documentSelectionFocusOffset = canContinueMainFileSelection
+    ? focusRange.end.offset
+    : null
+
+  if (
+    isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
+    state.documentSelectionAnchorOffset === documentSelectionAnchorOffset &&
+    state.documentSelectionFocusOffset === documentSelectionFocusOffset
+  ) {
+    return state
+  }
+
+  return {
+    ...state,
+    activeSourceFilePath:
+      state.workspace.files[selectedSourceRange.filePath]
+        ? selectedSourceRange.filePath
+        : state.activeSourceFilePath,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
+    documentSelectionAnchorOffset,
+    documentSelectionFocusOffset,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+export function applyDocumentShiftClickSelection(
+  state: EditorState,
+  focusRange: SourceRange
+): EditorState {
+  const currentRange = state.selectedSourceRange
+  if (!currentRange || currentRange.filePath !== focusRange.filePath) {
+    return state
+  }
+
+  const source = state.workspace.files[focusRange.filePath]?.contents
+  if (source === undefined) {
+    return state
+  }
+
+  const anchorOffset =
+    focusRange.filePath === state.workspace.mainFilePath &&
+    state.documentSelectionAnchorOffset !== null
+      ? state.documentSelectionAnchorOffset
+      : currentRange.start.offset
+  const anchorRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection: { start: anchorOffset, end: anchorOffset }
+  })
+  if (!anchorRange) {
+    return state
+  }
+
+  const selectedRange = createSourceRangeBetweenSourceRanges({
+    source,
+    anchorRange,
+    focusRange
+  })
+
+  return selectedRange
+    ? applyDocumentDragSelection(state, {
+        selectedSourceRange: selectedRange,
+        anchorRange,
+        focusRange
+      })
+    : state
+}
+
+export function canApplyResolvedDocumentDragSelection({
+  currentRequestId,
+  lastAppliedRequestId,
+  requestId,
+  requireActiveDrag,
+  hasActiveDrag
+}: {
+  currentRequestId: number
+  lastAppliedRequestId: number
+  requestId: number
+  requireActiveDrag: boolean
+  hasActiveDrag: boolean
+}): boolean {
+  if (requestId <= lastAppliedRequestId) {
+    return false
+  }
+
+  if (requireActiveDrag) {
+    return hasActiveDrag
+  }
+
+  return requestId === currentRequestId
+}
+
+export function applyDocumentDoubleClickSelection(
+  state: EditorState,
+  focusRange: SourceRange
+): EditorState {
+  const source = state.workspace.files[focusRange.filePath]?.contents
+  if (source === undefined) {
+    return state
+  }
+
+  const selection = createDocumentTextRunSelection({
+    source,
+    focusRange
+  })
+  if (!selection) {
+    return state
+  }
+
+  const selectedSourceRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection
+  })
+  const anchorRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection: { start: selection.start, end: selection.start }
+  })
+  const focusBoundaryRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: focusRange.filePath,
+    selection: { start: selection.end, end: selection.end }
+  })
+
+  return selectedSourceRange && anchorRange && focusBoundaryRange
+    ? applyDocumentDragSelection(state, {
+        selectedSourceRange,
+        anchorRange,
+        focusRange: focusBoundaryRange
+      })
+    : state
+}
