@@ -8,20 +8,15 @@ import {
   applyDocumentInsertLineBelow,
   applyDocumentCaretMappingResult,
   applyDocumentSelectionMove,
-  applyDocumentTargetMoveIntent,
   applyDocumentTextInput,
   applyEditorHistoryRedo,
   applyEditorHistoryUndo,
   applySelectedRenderedSelectionBoxes,
-  applySelectedSourceRange,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   applySourceEditorSelection,
-  applySourceLensPreviewDraft,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  cancelSourceLensPreviewDraft,
-  commitSourceLensPreviewDraft,
   createDocumentWhitespaceHint,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -47,33 +42,17 @@ import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-reso
 import { useDocumentInputHandlers } from './document/use-document-input-handlers'
 import { useDocumentPageInteractions } from './document/page-interactions'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
+import { createSourceLensDraftSessionKey } from './source-lens/model'
 import {
-  createClosedSourceLensCommitTarget,
-  createDocumentTargetSourceLensDraft,
-  createLabelTriggerSourceLensDraft,
-  createSourceLensDraftSessionKey,
-  createSourceLensDraftReplacement,
-  matchesClosedSourceLensCommitTarget,
-  canCommitSourceLensDraftValue,
-  hasSuccessfulSourceLensPreviewDraftForValue,
-  shouldExitClosedSourceLensInvisibleTarget,
-  shouldPreviewSourceLensDraftBeforeFinish,
-  shouldUseDocumentTargetSourceLensExitMove,
-  type ClosedSourceLensCommitTarget,
-  type SourceLensDraft
-} from './source-lens/model'
+  useSourceLensController,
+  type SourceLensExitTargetResolver
+} from './source-lens/use-source-lens-controller'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import {
-  createEmptyDocumentStartSourceRange,
-  createLanguageVersionedSourceLensDraft,
-  createSourceLensLanguageContextForDraft,
-  createSourceLensTriggerDraftForKey,
   isPendingAnchoredSourceLensTriggerKey,
   isSameSourceRange,
-  pickNextSelectionLadderRange,
-  type PendingAnchoredSourceLensTrigger,
-  type PendingAnchoredSourceLensTriggerKey
+  pickNextSelectionLadderRange
 } from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
 import { TemplateGalleryModal } from './templates/gallery/ui'
@@ -121,20 +100,8 @@ export function App(): JSX.Element {
   )
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
-  const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
-  const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
-  sourceLensDraftRef.current = sourceLensDraft
-  const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
-  const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
-  const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
-    useState<PendingAnchoredSourceLensTrigger | null>(null)
-  const pendingAnchoredSourceLensTriggerRef =
-    useRef<PendingAnchoredSourceLensTrigger | null>(null)
-  pendingAnchoredSourceLensTriggerRef.current = pendingAnchoredSourceLensTrigger
-  const closedSourceLensCommitTargetRef =
-    useRef<ClosedSourceLensCommitTarget | null>(null)
-  const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
-  const sourceLensExitMoveRequestRef = useRef(0)
+  const resolveDocumentTargetMoveFromStateRef =
+    useRef<SourceLensExitTargetResolver | null>(null)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
   )
@@ -179,19 +146,6 @@ export function App(): JSX.Element {
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
-  const {
-    handleDocumentPaste,
-    handleDocumentCopy,
-    handleDocumentCut,
-    handleDocumentCompositionStart,
-    handleDocumentCompositionEnd,
-    handleDocumentInputBridgeInput
-  } = useDocumentInputHandlers({
-    editorState,
-    setEditorState,
-    sourceSelection,
-    pendingAnchoredSourceLensTriggerRef
-  })
   const isDocumentEditingSurfaceActive =
     editorState.mode === 'document' ||
     (editorState.mode === 'split' && editorState.activeEditingSurface === 'document')
@@ -213,16 +167,50 @@ export function App(): JSX.Element {
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
   })
+  const {
+    sourceLensDraft,
+    sourceLensDraftRef,
+    sourceLensFocusReturnRequest,
+    pendingAnchoredSourceLensTriggerRef,
+    sourceLensLanguageContext,
+    canCommitSourceLensDraft,
+    openSourceLensDraft,
+    openPendingAnchoredSourceLensTrigger,
+    openLabelTriggerSourceLens,
+    openDocumentTargetSourceLensDraft,
+    handleOpenSourceLens,
+    handleChangeSourceLensDraft,
+    handleCommitSourceLens,
+    handleCancelSourceLens,
+    requestSourceLensFinish,
+    handleDocumentFeedbackTarget
+  } = useSourceLensController({
+    editorState,
+    editorStateRef,
+    setEditorState,
+    isDocumentEditingSurfaceActive,
+    selectedWorkspaceSourceText,
+    resolveDocumentTargetMoveFromStateRef
+  })
+  const {
+    handleDocumentPaste,
+    handleDocumentCopy,
+    handleDocumentCut,
+    handleDocumentCompositionStart,
+    handleDocumentCompositionEnd,
+    handleDocumentInputBridgeInput
+  } = useDocumentInputHandlers({
+    editorState,
+    setEditorState,
+    sourceSelection,
+    pendingAnchoredSourceLensTriggerRef
+  })
   const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
     whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
   const documentWhitespaceHint = activeWhitespaceHintDisplay
     ? createDocumentWhitespaceHint(editorState)
     : null
   const sourcePaneState = createSourcePaneState(editorState)
-  const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
-    state: editorState,
-    draft: sourceLensDraft
-  })
   const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,
     session: sourceEditorLanguageServiceSession,
@@ -262,22 +250,6 @@ export function App(): JSX.Element {
         selectedWorkspaceSourceText &&
         editorState.selectedRenderedSelectionBoxes.length > 0
     )
-  const hasSourceLensPreviewDraft =
-    editorState.pendingSourcePatch?.kind === 'source-lens-preview'
-  const hasSuccessfulSourceLensPreviewDraft =
-    hasSuccessfulSourceLensPreviewDraftForValue({
-      state: editorState,
-      draft: sourceLensDraft
-    })
-  const canCommitSourceLensDraft =
-    canCommitSourceLensDraftValue({
-      draft: sourceLensDraft,
-      hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraft
-    })
-  const sourceLensError =
-    sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
-      ? editorState.compileError
-      : null
   const shouldShowCompileNotice =
     !isBrowsingWorkspaceWithoutMain &&
     editorState.compileStatus === 'failed' &&
@@ -318,6 +290,7 @@ export function App(): JSX.Element {
     setEditorState,
     openSourceLensDraft
   })
+  resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
 
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
@@ -358,138 +331,6 @@ export function App(): JSX.Element {
       persistWhitespaceHintDisplayState(display)
     })
   }, [editorSettings])
-
-  useEffect(() => {
-    if (!sourceLensDraft) {
-      return
-    }
-
-    if (
-      !isDocumentEditingSurfaceActive ||
-      editorState.workspace.sourceRevision !== sourceLensDraft.sourceRevision ||
-      !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
-    ) {
-      setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
-      sourceLensDraftRef.current = null
-      setSourceLensDraft(null)
-    }
-  }, [
-    editorState.mode,
-    editorState.activeEditingSurface,
-    editorState.workspace.sourceRevision,
-    editorState.selectedSourceRange?.filePath,
-    editorState.selectedSourceRange?.start.offset,
-    editorState.selectedSourceRange?.end.offset,
-    sourceLensDraft
-  ])
-
-  useEffect(() => {
-    if (!pendingAnchoredSourceLensTrigger) {
-      return
-    }
-
-    if (sourceLensDraft) {
-      updatePendingAnchoredSourceLensTrigger(null)
-      return
-    }
-
-    if (
-      !isDocumentEditingSurfaceActive ||
-      editorState.workspace.sourceRevision !==
-        pendingAnchoredSourceLensTrigger.sourceRevision
-    ) {
-      updatePendingAnchoredSourceLensTrigger(null)
-      return
-    }
-
-    const triggerDraft = createSourceLensTriggerDraftForKey(
-      editorState,
-      pendingAnchoredSourceLensTrigger.key,
-      { range: pendingAnchoredSourceLensTrigger.range }
-    )
-    if (!triggerDraft) {
-      return
-    }
-
-    updatePendingAnchoredSourceLensTrigger(null)
-    openSourceLensDraft(triggerDraft)
-  }, [
-    editorState.compileStatus,
-    editorState.mode,
-    editorState.activeEditingSurface,
-    editorState.workspace.sourceRevision,
-    editorState.selectedSourceRange?.filePath,
-    editorState.selectedSourceRange?.start.offset,
-    editorState.selectedSourceRange?.end.offset,
-    editorState.selectedRenderedPositions.length,
-    isDocumentEditingSurfaceActive,
-    pendingAnchoredSourceLensTrigger,
-    sourceLensDraft
-  ])
-
-  useEffect(() => {
-    if (!sourceLensDraft) {
-      if (sourceLensPendingFinish) {
-        setSourceLensPendingFinish(false)
-      }
-      return
-    }
-
-    if (!sourceLensPendingFinish) {
-      return
-    }
-
-    if (canCommitSourceLensDraft) {
-      setSourceLensPendingFinish(false)
-      handleCommitSourceLens()
-      return
-    }
-
-    if (sourceLensError) {
-      setSourceLensPendingFinish(false)
-      handleCancelSourceLens()
-    }
-  }, [canCommitSourceLensDraft, sourceLensDraft, sourceLensError, sourceLensPendingFinish])
-
-  useEffect(() => {
-    const direction = sourceLensExitMoveDirectionRef.current
-    if (!direction || sourceLensDraft) {
-      return
-    }
-
-    sourceLensExitMoveDirectionRef.current = null
-    const requestId = sourceLensExitMoveRequestRef.current + 1
-    sourceLensExitMoveRequestRef.current = requestId
-    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, 'character', () => {
-      if (sourceLensExitMoveRequestRef.current === requestId) {
-        sourceLensExitMoveRequestRef.current = 0
-      }
-    })
-  }, [
-    sourceLensDraft,
-    editorState.workspace.sourceRevision,
-    editorState.selectedSourceRange?.filePath,
-    editorState.selectedSourceRange?.start.offset,
-    editorState.selectedSourceRange?.end.offset
-  ])
-
-  useEffect(() => {
-    openDocumentTargetSourceLensDraftIfNeeded()
-  }, [
-    editorState.mode,
-    editorState.activeEditingSurface,
-    editorState.compileStatus,
-    editorState.workspace.sourceRevision,
-    editorState.documentInvisibleSourceTarget?.range.filePath,
-    editorState.documentInvisibleSourceTarget?.range.start.offset,
-    editorState.documentInvisibleSourceTarget?.range.end.offset,
-    editorState.documentInvisibleSourceTarget?.anchorBoxes.length,
-    editorState.documentProviderCoarseTarget?.range.filePath,
-    editorState.documentProviderCoarseTarget?.range.start.offset,
-    editorState.documentProviderCoarseTarget?.range.end.offset,
-    editorState.documentProviderCoarseTarget?.anchorBoxes.length,
-    sourceLensDraft
-  ])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -550,28 +391,8 @@ export function App(): JSX.Element {
           currentStateBeforeMapping.preview.kind === 'typst' &&
           isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
 
-        if (canApplyMappingToCurrentState) {
-          const closedSourceLensCommitTarget = closedSourceLensCommitTargetRef.current
-          if (
-            result.kind === 'target' &&
-            shouldExitClosedSourceLensInvisibleTarget({
-              commitTarget: closedSourceLensCommitTarget,
-              sourceRevision: currentStateBeforeMapping.workspace.sourceRevision,
-              selectedSourceRange: currentStateBeforeMapping.selectedSourceRange,
-              target: result.target
-            })
-          ) {
-            closedSourceLensCommitTargetRef.current = null
-            sourceLensExitMoveDirectionRef.current = 'right'
-          } else if (
-            matchesClosedSourceLensCommitTarget({
-              commitTarget: closedSourceLensCommitTarget,
-              sourceRevision: currentStateBeforeMapping.workspace.sourceRevision,
-              selectedSourceRange: currentStateBeforeMapping.selectedSourceRange
-            })
-          ) {
-            closedSourceLensCommitTargetRef.current = null
-          }
+        if (canApplyMappingToCurrentState && result.kind === 'target') {
+          handleDocumentFeedbackTarget(currentStateBeforeMapping, result.target)
         }
 
         setEditorState((currentState) => {
@@ -749,57 +570,6 @@ export function App(): JSX.Element {
     </main>
   )
 
-  function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
-    const nextDraft = createLanguageVersionedSourceLensDraft(triggerDraft)
-    updatePendingAnchoredSourceLensTrigger(null)
-    sourceLensDraftRef.current = nextDraft
-    setSourceLensDraft(nextDraft)
-  }
-
-  function updatePendingAnchoredSourceLensTrigger(
-    trigger: PendingAnchoredSourceLensTrigger | null
-  ): void {
-    pendingAnchoredSourceLensTriggerRef.current = trigger
-    setPendingAnchoredSourceLensTrigger(trigger)
-  }
-
-  function requestAnchoredSourceLensTrigger(
-    key: PendingAnchoredSourceLensTriggerKey
-  ): boolean {
-    const sourceState = editorStateRef.current
-    const range =
-      sourceState.selectedSourceRange ?? createEmptyDocumentStartSourceRange(sourceState)
-    if (!range || range.start.offset !== range.end.offset) {
-      return false
-    }
-
-    updatePendingAnchoredSourceLensTrigger({
-      key,
-      range,
-      sourceRevision: sourceState.workspace.sourceRevision
-    })
-    setEditorState((currentState) =>
-      applyDocumentTargetMoveIntent(currentState, {
-        kind: 'placeholder-anchor',
-        range
-      }) ?? currentState
-    )
-    return true
-  }
-
-  function openDocumentTargetSourceLensDraftIfNeeded(): void {
-    if (sourceLensDraft || sourceLensExitMoveRequestRef.current !== 0) {
-      return
-    }
-
-    const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
-    if (!documentTargetDraft) {
-      return
-    }
-
-    setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
-  }
-
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
       return
@@ -864,13 +634,7 @@ export function App(): JSX.Element {
       !sourceLensDraft
     ) {
       event.preventDefault()
-      const triggerDraft = createSourceLensTriggerDraftForKey(editorState, event.key)
-      if (triggerDraft) {
-        openSourceLensDraft(triggerDraft)
-        return
-      }
-
-      requestAnchoredSourceLensTrigger(event.key)
+      openPendingAnchoredSourceLensTrigger(event.key)
       return
     }
 
@@ -887,10 +651,8 @@ export function App(): JSX.Element {
       event.key === '<' &&
       !sourceLensDraft
     ) {
-      const triggerDraft = createLabelTriggerSourceLensDraft(editorState)
-      if (triggerDraft) {
+      if (openLabelTriggerSourceLens()) {
         event.preventDefault()
-        openSourceLensDraft(triggerDraft)
         return
       }
 
@@ -918,12 +680,8 @@ export function App(): JSX.Element {
         return
       }
 
-      if (!sourceLensDraft) {
-        const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
-        if (documentTargetDraft) {
-          setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
-          return
-        }
+      if (!sourceLensDraft && openDocumentTargetSourceLensDraft()) {
+        return
       }
 
       if (
@@ -1014,180 +772,6 @@ export function App(): JSX.Element {
 
   function handleShrinkSelection(): void {
     setEditorState((currentState) => applySelectionLadderShrink(currentState))
-  }
-
-  function handleOpenSourceLens(): void {
-    const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
-    if (documentTargetDraft) {
-      setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
-      return
-    }
-
-    if (
-      !editorState.selectedSourceRange ||
-      !selectedWorkspaceSourceText ||
-      editorState.selectedRenderedSelectionBoxes.length === 0
-    ) {
-      return
-    }
-
-    setSourceLensDraft({
-      range: editorState.selectedSourceRange,
-      value: selectedWorkspaceSourceText,
-      originalValue: selectedWorkspaceSourceText,
-      anchorBoxes: editorState.selectedRenderedSelectionBoxes.map((box) => ({ ...box })),
-      sourceRevision: editorState.workspace.sourceRevision,
-      languageVersion: 1
-    })
-  }
-
-  function handleChangeSourceLensDraft(value: string): void {
-    const draft = sourceLensDraftRef.current
-    if (!draft) {
-      return
-    }
-
-    const nextDraft = {
-      ...draft,
-      value,
-      languageVersion: (draft.languageVersion ?? 1) + 1
-    }
-    sourceLensDraftRef.current = nextDraft
-    setSourceLensDraft(nextDraft)
-    setEditorState((currentState) =>
-      applySourceLensPreviewDraft(currentState, {
-        range: nextDraft.range,
-        replacement: createSourceLensDraftReplacement(nextDraft)
-      })
-    )
-  }
-
-  function handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void {
-    const draft = sourceLensDraftRef.current
-    if (!draft) {
-      return
-    }
-
-    scheduleDocumentTargetSourceLensExitMove(
-      exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
-    )
-
-    if (draft.value === draft.originalValue) {
-      closedSourceLensCommitTargetRef.current = null
-      setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
-      sourceLensDraftRef.current = null
-      setSourceLensDraft(null)
-      requestSourceLensFocusReturn()
-      return
-    }
-
-    if (
-      !canCommitSourceLensDraftValue({
-        draft,
-        hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
-          state: editorStateRef.current,
-          draft
-        })
-      })
-    ) {
-      return
-    }
-
-    const replacement = createSourceLensDraftReplacement(draft)
-    closedSourceLensCommitTargetRef.current = createClosedSourceLensCommitTarget({
-      draft,
-      replacement,
-      sourceRevision: editorStateRef.current.workspace.sourceRevision + 1
-    })
-    setEditorState((currentState) => {
-      const draftedState = applySourceLensPreviewDraft(currentState, {
-        range: draft.range,
-        replacement
-      })
-
-      return commitSourceLensPreviewDraft(draftedState)
-    })
-    sourceLensDraftRef.current = null
-    setSourceLensDraft(null)
-    requestSourceLensFocusReturn()
-  }
-
-  function handleCancelSourceLens(): void {
-    setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
-    sourceLensDraftRef.current = null
-    setSourceLensDraft(null)
-    setSourceLensPendingFinish(false)
-    requestSourceLensFocusReturn()
-  }
-
-  function requestSourceLensFinish(direction?: DocumentArrowDirection): void {
-    const draft = sourceLensDraftRef.current
-    if (!draft) {
-      return
-    }
-
-    const exitDirection = direction ?? 'down'
-
-    if (
-      canCommitSourceLensDraftValue({
-        draft,
-        hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
-          state: editorStateRef.current,
-          draft
-        })
-      })
-    ) {
-      handleCommitSourceLens(direction)
-      return
-    }
-
-    if (
-      shouldPreviewSourceLensDraftBeforeFinish({
-        draft,
-        hasPreviewDraft: hasSourceLensPreviewDraft
-      })
-    ) {
-      scheduleDocumentTargetSourceLensExitMove(exitDirection)
-      setEditorState((currentState) =>
-        applySourceLensPreviewDraft(currentState, {
-          range: draft.range,
-          replacement: createSourceLensDraftReplacement(draft)
-        })
-      )
-      setSourceLensPendingFinish(true)
-      return
-    }
-
-    if (sourceLensError) {
-      scheduleDocumentTargetSourceLensExitMove(exitDirection)
-      handleCancelSourceLens()
-      return
-    }
-
-    scheduleDocumentTargetSourceLensExitMove(exitDirection)
-    setSourceLensPendingFinish(true)
-  }
-
-  function scheduleDocumentTargetSourceLensExitMove(direction?: DocumentArrowDirection): void {
-    if (!direction || !shouldUseDocumentTargetSourceLensExitMove(sourceLensDraft?.triggerKind)) {
-      return
-    }
-
-    sourceLensExitMoveDirectionRef.current = direction
-  }
-
-  function requestSourceLensFocusReturn(): void {
-    setSourceLensFocusReturnRequest((request) => request + 1)
-  }
-
-  function restoreSourceLensAnchorSelection(currentState: EditorState): EditorState {
-    const cancelledState = cancelSourceLensPreviewDraft(currentState)
-    if (!sourceLensDraft || sourceLensDraft.triggerKind) {
-      return cancelledState
-    }
-
-    const restoredRangeState = applySelectedSourceRange(cancelledState, sourceLensDraft.range)
-    return applySelectedRenderedSelectionBoxes(restoredRangeState, sourceLensDraft.anchorBoxes)
   }
 
   function handleSourceSelection(

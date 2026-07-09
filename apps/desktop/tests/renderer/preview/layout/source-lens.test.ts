@@ -23,6 +23,7 @@ describe('Typst preview layout CSS: source lens', () => {
 
   test('uses Monaco and Tinymist context for source lens editing', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const sourceLensUiSource = readFileSync(paths.sourceLensUiPath, 'utf8')
     const sourceLensMonacoEditorUiSource = readFileSync(
@@ -43,7 +44,7 @@ describe('Typst preview layout CSS: source lens', () => {
       sourceLensMonacoLanguageProviderCacheSource
     ].join('\n')
 
-    expect(appSource).toContain('createSourceLensLanguageContext')
+    expect(sourceLensControllerSource).toContain('createSourceLensLanguageContextForDraft')
     expect(appSource).toContain('sourceLensLanguageContext')
     expect(sourceLensUiSource).toContain('SourceLensMonacoEditor')
     expect(previewPaneSource).toContain('triggerKind={sourceLensDraft.triggerKind}')
@@ -177,29 +178,30 @@ describe('Typst preview layout CSS: source lens', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const sourceLensAppBridgeSource = readFileSync(paths.sourceLensAppBridgePath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
     const sourceLensUiSource = readFileSync(paths.sourceLensUiPath, 'utf8')
     const sourceLensMonacoEditorUiSource = readFileSync(
       paths.sourceLensMonacoEditorUiPath,
       'utf8'
     )
-    const lensSource = `${appSource}\n${sourceLensAppBridgeSource}\n${previewPaneSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
+    const lensSource = `${appSource}\n${sourceLensAppBridgeSource}\n${sourceLensControllerSource}\n${previewPaneSource}\n${sourceLensUiSource}\n${sourceLensMonacoEditorUiSource}`
 
     expect(appSource).toContain('sourceLensDraft')
     expect(appSource).toContain('handleOpenSourceLens')
     expect(appSource).toContain('handleChangeSourceLensDraft')
     expect(appSource).toContain('handleCommitSourceLens')
     expect(appSource).toContain('handleCancelSourceLens')
-    expect(appSource).toContain('applySourceLensPreviewDraft')
-    expect(appSource).toContain('commitSourceLensPreviewDraft')
-    expect(appSource).toContain('cancelSourceLensPreviewDraft')
+    expect(sourceLensControllerSource).toContain('applySourceLensPreviewDraft')
+    expect(sourceLensControllerSource).toContain('commitSourceLensPreviewDraft')
+    expect(sourceLensControllerSource).toContain('cancelSourceLensPreviewDraft')
     expect(appSource).toContain('applyDocumentInsertLineBelow')
     expect(appSource).toContain('isDocumentInsertLineBelowShortcut')
-    expect(appSource).toContain('createSourceLensTriggerDraftForKey')
+    expect(sourceLensControllerSource).toContain('createSourceLensTriggerDraftForKey')
     expect(sourceLensAppBridgeSource).toContain('createInlineMathTriggerSourceLensDraft')
     expect(sourceLensAppBridgeSource).toContain('createCodeTriggerSourceLensDraft')
     expect(sourceLensAppBridgeSource).toContain('createReferenceTriggerSourceLensDraft')
-    expect(appSource).toContain('createDocumentTargetSourceLensDraft')
-    expect(appSource).toContain('createLabelTriggerSourceLensDraft')
+    expect(sourceLensControllerSource).toContain('createDocumentTargetSourceLensDraft')
+    expect(sourceLensControllerSource).toContain('createLabelTriggerSourceLensDraft')
     expect(previewPaneSource).toContain("from '../source-lens/ui'")
     expect(sourceLensAppBridgeSource).toContain("key === '$'")
     expect(sourceLensAppBridgeSource).toContain("key === '#'")
@@ -243,7 +245,9 @@ describe('Typst preview layout CSS: source lens', () => {
     expect(lensSource).toContain(
       'sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement'
     )
-    expect(appSource).toContain("editorState.pendingSourcePatch?.kind === 'source-lens-preview'")
+    expect(sourceLensControllerSource).toContain(
+      "editorState.pendingSourcePatch?.kind === 'source-lens-preview'"
+    )
     expect(appSource).toContain('shouldShowCompileNotice')
     expect(appSource).not.toContain('!(sourceLensDraft && hasSourceLensPreviewDraft)')
     expect(lensSource).toContain("key === 'Escape'")
@@ -281,25 +285,29 @@ describe('Typst preview layout CSS: source lens', () => {
 
   test('finishes source lens edits on blur or boundary arrow without stale commits', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
     const sourceLensUiSource = readFileSync(paths.sourceLensUiPath, 'utf8')
     const sourceLensMonacoEditorUiSource = readFileSync(
       paths.sourceLensMonacoEditorUiPath,
       'utf8'
     )
 
-    expect(appSource).toContain('sourceLensPendingFinish')
-    expect(appSource).toContain('requestSourceLensFinish')
-    expect(appSource).toContain('setSourceLensPendingFinish(true)')
-    expect(appSource).toContain('sourceLensExitMoveDirectionRef')
-    expect(appSource).toContain('sourceLensExitMoveRequestRef')
-    expect(appSource).toContain(
+    expect(sourceLensControllerSource).toContain('sourceLensPendingFinish')
+    expect(sourceLensControllerSource).toContain('requestSourceLensFinish')
+    expect(sourceLensControllerSource).toContain('setSourceLensPendingFinish(true)')
+    expect(sourceLensControllerSource).toContain('sourceLensExitMoveDirectionRef')
+    expect(sourceLensControllerSource).toContain('sourceLensExitMoveRequestRef')
+    expect(sourceLensControllerSource).toContain(
       "exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'"
     )
-    expect(appSource).toContain('resolveDocumentTargetMoveFromState')
-    expect(appSource).toContain('canCommitSourceLensDraft')
-    expect(appSource).toContain('handleCommitSourceLens(direction)')
-    expect(appSource).toContain('sourceLensError')
-    expect(appSource).toContain('handleCancelSourceLens()')
+    expect(appSource).toContain(
+      'resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState'
+    )
+    expect(sourceLensControllerSource).toContain('resolveDocumentTargetMoveFromStateRef')
+    expect(sourceLensControllerSource).toContain('canCommitSourceLensDraft')
+    expect(sourceLensControllerSource).toContain('handleCommitSourceLens(direction)')
+    expect(sourceLensControllerSource).toContain('sourceLensError')
+    expect(sourceLensControllerSource).toContain('handleCancelSourceLens()')
     expect(sourceLensUiSource).toContain('onRequestFinish')
     expect(sourceLensMonacoEditorUiSource).toContain('createSourceLensBoundaryFinishDirection')
     expect(sourceLensMonacoEditorUiSource).toContain(
@@ -317,10 +325,12 @@ describe('Typst preview layout CSS: source lens', () => {
   })
 
   test('opens trigger source lenses without immediately drafting invalid source', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
-    const openDraftStart = appSource.indexOf('function openSourceLensDraft')
-    const openDraftEnd = appSource.indexOf('function openDocumentTargetSourceLensDraftIfNeeded')
-    const openDraftSource = appSource.slice(openDraftStart, openDraftEnd)
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
+    const openDraftStart = sourceLensControllerSource.indexOf('function openSourceLensDraft')
+    const openDraftEnd = sourceLensControllerSource.indexOf(
+      'function updatePendingAnchoredSourceLensTrigger'
+    )
+    const openDraftSource = sourceLensControllerSource.slice(openDraftStart, openDraftEnd)
 
     expect(openDraftStart).toBeGreaterThan(0)
     expect(openDraftEnd).toBeGreaterThan(openDraftStart)
@@ -329,21 +339,24 @@ describe('Typst preview layout CSS: source lens', () => {
   })
 
   test('keeps anchored source lens trigger replacement range separate from placeholder state', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
 
-    expect(appSource).toContain('{ range: pendingAnchoredSourceLensTrigger.range }')
-    expect(appSource).not.toContain(
+    expect(sourceLensControllerSource).toContain(
+      '{ range: pendingAnchoredSourceLensTrigger.range }'
+    )
+    expect(sourceLensControllerSource).not.toContain(
       '!isSameSourceRange(editorState.selectedSourceRange, pendingAnchoredSourceLensTrigger.range)'
     )
   })
 
   test('restores the Document input bridge focus after source lens finish', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const documentPreviewSource = `${appSource}\n${previewPaneSource}`
 
     expect(appSource).toContain('sourceLensFocusReturnRequest')
-    expect(appSource).toContain('setSourceLensFocusReturnRequest')
+    expect(sourceLensControllerSource).toContain('setSourceLensFocusReturnRequest')
     expect(appSource).toContain('documentFocusRequest={sourceLensFocusReturnRequest}')
     expect(previewPaneSource).toContain('documentFocusRequest?: number')
     expect(previewPaneSource).toContain('documentFocusRequest > 0')
@@ -353,13 +366,13 @@ describe('Typst preview layout CSS: source lens', () => {
   })
 
   test('restores the source lens anchor selection when cancelling without a preview draft', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
 
-    expect(appSource).toContain('restoreSourceLensAnchorSelection')
-    expect(appSource).toContain(
+    expect(sourceLensControllerSource).toContain('restoreSourceLensAnchorSelection')
+    expect(sourceLensControllerSource).toContain(
       'const restoredRangeState = applySelectedSourceRange(cancelledState, sourceLensDraft.range)'
     )
-    expect(appSource).toContain(
+    expect(sourceLensControllerSource).toContain(
       'applySelectedRenderedSelectionBoxes(restoredRangeState, sourceLensDraft.anchorBoxes)'
     )
   })
@@ -393,7 +406,7 @@ describe('Typst preview layout CSS: source lens', () => {
     const enterBranch = appSource.indexOf("if (event.key === 'Enter')")
     const enterBranchSource = appSource.slice(enterBranch, appSource.indexOf("if (isDocumentArrowKey(event.key))"))
     const documentTargetLensBranch = enterBranchSource.indexOf(
-      'createDocumentTargetSourceLensDraft(editorState)'
+      'openDocumentTargetSourceLensDraft()'
     )
     const selectionLensBranch = enterBranchSource.indexOf('shouldOpenDocumentSelectionLensOnEnter')
     const finalNewlineBranch = enterBranchSource.lastIndexOf(
@@ -407,11 +420,11 @@ describe('Typst preview layout CSS: source lens', () => {
   })
 
   test('auto-opens source lens when document navigation reaches a source-backed target', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
+    const sourceLensControllerSource = readFileSync(paths.sourceLensControllerPath, 'utf8')
 
-    expect(appSource).toContain('openDocumentTargetSourceLensDraftIfNeeded')
-    expect(appSource).toMatch(
-      /useEffect\(\(\) => \{[\s\S]*openDocumentTargetSourceLensDraftIfNeeded\(\)[\s\S]*documentInvisibleSourceTarget[\s\S]*documentProviderCoarseTarget/
+    expect(sourceLensControllerSource).toContain('openDocumentTargetSourceLensDraft')
+    expect(sourceLensControllerSource).toMatch(
+      /useEffect\(\(\) => \{[\s\S]*openDocumentTargetSourceLensDraft\(\)[\s\S]*documentInvisibleSourceTarget[\s\S]*documentProviderCoarseTarget/
     )
   })
 })
