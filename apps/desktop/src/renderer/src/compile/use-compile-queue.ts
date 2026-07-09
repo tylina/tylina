@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type {
@@ -142,10 +142,10 @@ export function useEditorCompileQueue({
     setEditorState
   ])
 
-  function handleIncrementalSvgRenderResult(
+  const handleIncrementalSvgRenderResult = useCallback((
     request: EditorCompileQueueRequest,
     result: IncrementalSvgRenderStateResult
-  ): void {
+  ): void => {
     setIncrementalSvgRenderJob((currentJob) =>
       currentJob?.request.queueKey === request.queueKey ? null : currentJob
     )
@@ -154,12 +154,12 @@ export function useEditorCompileQueue({
         ? applyIncrementalSvgRenderResult(currentState, result)
         : currentState
     )
-  }
+  }, [setEditorState])
 
-  function handleIncrementalSvgRenderError(
+  const handleIncrementalSvgRenderError = useCallback((
     request: EditorCompileQueueRequest,
     error: unknown
-  ): void {
+  ): void => {
     setIncrementalSvgRenderJob((currentJob) =>
       currentJob?.request.queueKey === request.queueKey ? null : currentJob
     )
@@ -173,9 +173,9 @@ export function useEditorCompileQueue({
     }
 
     console.error('Incremental SVG render failed after full render reset', error)
-  }
+  }, [editorStateRef])
 
-  function handleIncrementalSvgRendererReset(): void {
+  const handleIncrementalSvgRendererReset = useCallback((): void => {
     if (!documentIntelligence || editorStateRef.current.preview.kind !== 'typst') {
       return
     }
@@ -185,7 +185,7 @@ export function useEditorCompileQueue({
         forceFullRender: true
       })
     )
-  }
+  }, [documentIntelligence, editorStateRef])
 
   return {
     incrementalSvgRenderJob,
