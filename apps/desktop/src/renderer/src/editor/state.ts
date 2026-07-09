@@ -75,9 +75,7 @@ export {
 } from './rendered-event'
 export type { TestModeSnapshot } from './rendered-event'
 export {
-  SOURCE_LENS_PREVIEW_DEBOUNCE_MS,
   createCompileErrorSummary,
-  createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createRenderedHitForPagePoint

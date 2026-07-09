@@ -2,7 +2,6 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  SOURCE_LENS_PREVIEW_DEBOUNCE_MS,
   applyDocumentBackspace,
   applyDocumentCompositionCancel,
   applyDocumentCompositionCommit,
@@ -37,7 +36,6 @@ import {
   canResolveSelectedRenderedSelection,
   commitSourceLensPreviewDraft,
   createCompileErrorSummary,
-  createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createDocumentCaretMoveTargetRange,

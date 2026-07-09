@@ -2,7 +2,6 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  SOURCE_LENS_PREVIEW_DEBOUNCE_MS,
   applyDocumentBackspace,
   applyDocumentCompositionCancel,
   applyDocumentCompositionCommit,
@@ -37,7 +36,6 @@ import {
   canResolveSelectedRenderedSelection,
   commitSourceLensPreviewDraft,
   createCompileErrorSummary,
-  createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createDocumentCaretMoveTargetRange,
@@ -250,7 +248,7 @@ describe('desktop editor source lens rendering state', () => {
     ]?.contents).toBe('Alpha Beta Last\n')
   })
 
-  test('debounces compile scheduling only for source lens preview drafts', () => {
+  test('source lens previews are compile snapshots, not delayed input state', () => {
     const source = '中文段落 English mixed words.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
@@ -274,10 +272,15 @@ describe('desktop editor source lens rendering state', () => {
       replacement: 'English edited 中文'
     })
 
-    expect(createEditorCompileDelayMs(rendered)).toBe(0)
-    expect(createEditorCompileDelayMs(documentDraft)).toBe(0)
-    expect(createEditorCompileDelayMs(sourceLensDraft)).toBe(SOURCE_LENS_PREVIEW_DEBOUNCE_MS)
-    expect(SOURCE_LENS_PREVIEW_DEBOUNCE_MS).toBeGreaterThan(0)
+    expect(documentDraft.source).toBe('中文段落 typed English mixed words.\n')
+    expect(createEditorCompileWorkspace(documentDraft).files[
+      documentDraft.workspace.mainFilePath
+    ]?.contents).toBe('中文段落 typed English mixed words.\n')
+    expect(sourceLensDraft.source).toBe(source)
+    expect(createEditorCompileWorkspace(sourceLensDraft).files[
+      sourceLensDraft.workspace.mainFilePath
+    ]?.contents).toBe('中文段落 English edited 中文 mixed words.\n')
+    expect(createEditorCompileRequestKey(sourceLensDraft)).toContain('English edited 中文')
   })
 
   test('source lens successful preview updates SVG without committing the undo transaction', () => {

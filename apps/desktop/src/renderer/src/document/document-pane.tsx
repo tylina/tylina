@@ -121,6 +121,11 @@ export function DocumentPane({
       selectedRenderedPositions={state.selectedRenderedPositions}
       selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
       sourceLensDraft={sourceLensDraft}
+      preserveInputBridgePlacement={
+        !sourceLensDraft &&
+        Boolean(state.pendingSourcePatch) &&
+        state.pendingSourcePatch?.kind !== 'source-lens-preview'
+      }
       documentFocusRequest={documentFocusRequest}
       canCommitSourceLensDraft={canCommitSourceLensDraft}
       canOpenSourceLens={canOpenSourceLens}

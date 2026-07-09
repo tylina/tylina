@@ -8,7 +8,6 @@ import type {
 import {
   applyIncrementalSvgRenderResult,
   createCompileErrorSummary,
-  createEditorCompileDelayMs,
   createEditorCompileRequestKey,
   markEditorCompileFailed,
   markEditorCompiling,
@@ -110,30 +109,13 @@ export function useEditorCompileQueue({
     }
 
     const request = createEditorCompileQueueRequest(editorState)
-    const compileDelayMs = createEditorCompileDelayMs(editorState)
-    let compileTimeoutId: number | null = null
+    setEditorState((currentState) =>
+      canApplyEditorCompileResult(currentState, request)
+        ? markEditorCompiling(currentState)
+        : currentState
+    )
 
-    const compile = (): void => {
-      setEditorState((currentState) =>
-        canApplyEditorCompileResult(currentState, request)
-          ? markEditorCompiling(currentState)
-          : currentState
-      )
-
-      compileQueueRef.current?.enqueue(request)
-    }
-
-    if (compileDelayMs > 0) {
-      compileTimeoutId = window.setTimeout(compile, compileDelayMs)
-    } else {
-      compile()
-    }
-
-    return () => {
-      if (compileTimeoutId !== null) {
-        window.clearTimeout(compileTimeoutId)
-      }
-    }
+    compileQueueRef.current?.enqueue(request)
   }, [
     documentIntelligence,
     hasLoadedWorkspaceSession,

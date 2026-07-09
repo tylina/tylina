@@ -11,8 +11,6 @@ import {
 } from '../pending-source-patch'
 import type { EditorState } from '../types'
 
-export const SOURCE_LENS_PREVIEW_DEBOUNCE_MS = 120
-
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
   if (!state.pendingSourcePatch) {
     return state.workspace
@@ -71,12 +69,6 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     },
     sourceRevision: state.workspace.sourceRevision + 1
   }
-}
-
-export function createEditorCompileDelayMs(state: EditorState): number {
-  return isSourceLensPreviewPatch(state.pendingSourcePatch)
-    ? SOURCE_LENS_PREVIEW_DEBOUNCE_MS
-    : 0
 }
 
 export function createEditorCompileRequestKey(state: EditorState): string {

@@ -180,24 +180,34 @@ describe('Typst preview layout CSS: document editing', () => {
     expect(inputBridgeRule).not.toContain('\n  width: 1px;')
   })
 
-  test('does not reuse stale document input bridge placement when the provider has no caret', () => {
+  test('only retains document input bridge placement for pending source edits', () => {
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const documentPaneSource = readFileSync(paths.documentPanePath, 'utf8')
 
     expect(previewPaneSource).toContain('createDocumentInputBridgePlacement')
+    expect(previewPaneSource).toContain('preserveInputBridgePlacement')
+    expect(previewPaneSource).toContain('retainedInputBridgePlacementRef')
+    expect(previewPaneSource).toContain(
+      'inputBridgePlacement ?? retainedInputBridgePlacement'
+    )
+    expect(documentPaneSource).toContain('Boolean(state.pendingSourcePatch)')
+    expect(documentPaneSource).toContain(
+      "state.pendingSourcePatch?.kind !== 'source-lens-preview'"
+    )
     expect(previewPaneSource).not.toContain('lastInputBridgePlacementRef')
-    expect(previewPaneSource).not.toContain('lastInputBridgePlacementRef.current')
-    expect(previewPaneSource).not.toContain('?? (lastInputBridgePlacementRef.current')
   })
 
   test('keeps the native input bridge mounted during IME composition remap gaps', () => {
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
 
     expect(previewPaneSource).toContain('compositionInputBridgePlacement')
-    expect(previewPaneSource).toContain('setCompositionInputBridgePlacement(inputBridgePlacement)')
+    expect(previewPaneSource).toContain(
+      'setCompositionInputBridgePlacement(activeInputBridgePlacement)'
+    )
     expect(previewPaneSource).toContain('activeInputBridgePlacement')
     expect(previewPaneSource).toContain('const activeInputBridgePlacement = isInputBridgeComposing')
     expect(previewPaneSource).toContain('? (compositionInputBridgePlacement ?? inputBridgePlacement)')
-    expect(previewPaneSource).not.toContain('lastInputBridgePlacementRef')
+    expect(previewPaneSource).toContain('inputBridgePlacement ?? retainedInputBridgePlacement')
   })
 
   test('renders composition preedit through a rollback-only Typst draft instead of bridge text', () => {

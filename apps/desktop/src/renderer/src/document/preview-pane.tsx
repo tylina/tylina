@@ -79,6 +79,7 @@ export function PreviewPane({
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
+  preserveInputBridgePlacement = false,
   documentFocusRequest = 0,
   canCommitSourceLensDraft,
   canOpenSourceLens,
@@ -119,6 +120,7 @@ export function PreviewPane({
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
+  preserveInputBridgePlacement?: boolean
   documentFocusRequest?: number
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
@@ -175,11 +177,31 @@ export function PreviewPane({
     selectedRenderedPositions,
     svgPages
   })
+  const retainedInputBridgePlacementRef = useRef<DocumentInputBridgePlacement | null>(null)
+  useLayoutEffect(() => {
+    if (inputBridgePlacement) {
+      retainedInputBridgePlacementRef.current = inputBridgePlacement
+      return
+    }
+
+    if (!preserveInputBridgePlacement) {
+      retainedInputBridgePlacementRef.current = null
+    }
+  }, [
+    preserveInputBridgePlacement,
+    inputBridgePlacement?.pageIndex,
+    inputBridgePlacement?.style.left,
+    inputBridgePlacement?.style.top,
+    inputBridgePlacement?.style.height
+  ])
+  const retainedInputBridgePlacement = preserveInputBridgePlacement
+    ? retainedInputBridgePlacementRef.current
+    : null
   const shouldMountIncrementalSvgRoot =
     previewKind === 'typst' || previewKind === 'loading' || Boolean(incrementalSvgRenderJob)
   const activeInputBridgePlacement = isInputBridgeComposing
     ? (compositionInputBridgePlacement ?? inputBridgePlacement)
-    : inputBridgePlacement
+    : (inputBridgePlacement ?? retainedInputBridgePlacement)
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
   const whitespaceHintPosition =
@@ -637,7 +659,7 @@ export function PreviewPane({
                       event.stopPropagation()
                       cancelInputBridgeCompositionRelease()
                       event.currentTarget.value = ''
-                      setCompositionInputBridgePlacement(inputBridgePlacement)
+                      setCompositionInputBridgePlacement(activeInputBridgePlacement)
                       setIsInputBridgeComposing(true)
                       onCompositionStart?.(event)
                     }}
