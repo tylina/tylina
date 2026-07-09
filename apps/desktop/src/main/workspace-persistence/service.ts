@@ -33,9 +33,15 @@ export interface WorkspacePersistenceServiceOptions {
   recentFilePath: string
   draftsDirPath: string
   now?: () => number
-  selectWorkspaceItem?: () => Promise<WorkspaceItemSelection | null>
-  selectTypstFile?: () => Promise<string | null>
-  selectWorkspaceFolder?: () => Promise<string | null>
+  selectWorkspaceItem?: (
+    options?: WorkspacePickerOptions
+  ) => Promise<WorkspaceItemSelection | null>
+  selectTypstFile?: (options?: WorkspacePickerOptions) => Promise<string | null>
+  selectWorkspaceFolder?: (options?: WorkspacePickerOptions) => Promise<string | null>
+}
+
+export interface WorkspacePickerOptions {
+  defaultPath?: string
 }
 
 export function createWorkspacePersistenceService({
@@ -47,6 +53,14 @@ export function createWorkspacePersistenceService({
   selectTypstFile = async () => null,
   selectWorkspaceFolder = async () => null
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceApi {
+  let lastExternalWorkspacePickerDirectoryPath: string | null = null
+
+  const createWorkspacePickerOptions = async (): Promise<WorkspacePickerOptions> => ({
+    ...(lastExternalWorkspacePickerDirectoryPath
+      ? { defaultPath: lastExternalWorkspacePickerDirectoryPath }
+      : await createPersistedWorkspacePickerDefaultPath(recentFilePath))
+  })
+
   return {
     async loadSession() {
       try {
@@ -68,6 +82,9 @@ export function createWorkspacePersistenceService({
     },
     async saveSession(session) {
       const normalizedSession = normalizePersistedWorkspaceSession(session)
+      lastExternalWorkspacePickerDirectoryPath =
+        createRecentWorkspacePickerDefaultPath(normalizedSession.recentEntries) ??
+        lastExternalWorkspacePickerDirectoryPath
       const splitState = createSplitWorkspacePersistenceState({
         session: normalizedSession,
         draftsDirPath
@@ -90,21 +107,28 @@ export function createWorkspacePersistenceService({
       }
     },
     async openWorkspaceItem() {
-      const selection = await selectWorkspaceItem()
+      const selection = await selectWorkspaceItem(await createWorkspacePickerOptions())
       if (!selection) {
         return null
       }
 
+      rememberExternalWorkspacePickerDirectoryPath(selection.path)
       return selection.kind === 'workspace'
         ? openWorkspaceFolderPath(selection.path, now)
         : openTypstFilePath(selection.path, now)
     },
     async openTypstFile() {
-      const filePath = await selectTypstFile()
+      const filePath = await selectTypstFile(await createWorkspacePickerOptions())
+      if (filePath) {
+        rememberExternalWorkspacePickerDirectoryPath(filePath)
+      }
       return filePath ? openTypstFilePath(filePath, now) : null
     },
     async openWorkspaceFolder() {
-      const folderPath = await selectWorkspaceFolder()
+      const folderPath = await selectWorkspaceFolder(await createWorkspacePickerOptions())
+      if (folderPath) {
+        rememberExternalWorkspacePickerDirectoryPath(folderPath)
+      }
       return folderPath ? openWorkspaceFolderPath(folderPath, now) : null
     },
     async openRecentEntry(entry) {
@@ -118,7 +142,11 @@ export function createWorkspacePersistenceService({
           return null
         }
         const workspace = await createWorkspaceRecordFromTypstFile(normalizedEntry.mainFilePath)
-        return workspace ? createOpenResultFromRecentEntry(workspace, normalizedEntry, now()) : null
+        if (!workspace) {
+          return null
+        }
+        rememberExternalWorkspacePickerDirectoryPath(normalizedEntry.rootPath)
+        return createOpenResultFromRecentEntry(workspace, normalizedEntry, now())
       }
 
       if (normalizedEntry.kind === 'untitled') {
@@ -139,6 +167,7 @@ export function createWorkspacePersistenceService({
         if (!workspace) {
           return null
         }
+        rememberExternalWorkspacePickerDirectoryPath(normalizedEntry.rootPath)
         return createOpenResultFromRecentEntry(workspace, normalizedEntry, now())
       }
 
@@ -162,6 +191,43 @@ export function createWorkspacePersistenceService({
       )
     }
   }
+
+  function rememberExternalWorkspacePickerDirectoryPath(path: string): void {
+    lastExternalWorkspacePickerDirectoryPath = dirname(path)
+  }
+}
+
+async function createPersistedWorkspacePickerDefaultPath(
+  recentFilePath: string
+): Promise<WorkspacePickerOptions> {
+  try {
+    const recent = parsePersistedWorkspaceRecent(await readFile(recentFilePath, 'utf8'))
+    const defaultPath = createRecentWorkspacePickerDefaultPath(recent.recentEntries)
+    return defaultPath ? { defaultPath } : {}
+  } catch {
+    return {}
+  }
+}
+
+function createRecentWorkspacePickerDefaultPath(
+  recentEntries: PersistedRecentEntry[]
+): string | null {
+  return (
+    [...recentEntries]
+      .sort((left, right) => right.updatedAt - left.updatedAt)
+      .map(createRecentEntryWorkspacePickerDefaultPath)
+      .find((path): path is string => Boolean(path)) ?? null
+  )
+}
+
+function createRecentEntryWorkspacePickerDefaultPath(
+  entry: PersistedRecentEntry
+): string | null {
+  if (entry.kind === 'untitled') {
+    return null
+  }
+
+  return dirname(entry.rootPath)
 }
 
 export function registerWorkspacePersistenceIpc(

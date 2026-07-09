@@ -287,6 +287,97 @@ describe('workspace persistence service', () => {
     }
   })
 
+  test('starts workspace pickers in the parent directory of the last external recent item', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-item-default-path-'))
+    const projectsDir = join(dir, 'projects')
+    const previousWorkspacePath = join(projectsDir, 'previous-paper')
+    const previousMainFilePath = join(previousWorkspacePath, 'main.typ')
+    const nextWorkspacePath = join(projectsDir, 'next-paper')
+    const olderFilePath = join(dir, 'older.typ')
+    let workspacePickerDefaultPath: string | null = null
+    let folderPickerDefaultPath: string | null = null
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 0,
+      selectWorkspaceItem: async (options) => {
+        workspacePickerDefaultPath = options?.defaultPath ?? null
+        return { kind: 'workspace', path: nextWorkspacePath }
+      },
+      selectWorkspaceFolder: async (options) => {
+        folderPickerDefaultPath = options?.defaultPath ?? null
+        return null
+      }
+    })
+    const sessionWithExternalRecent: PersistedWorkspaceSession = {
+      ...sessionFixture,
+      currentWorkspaceRootPath: previousWorkspacePath,
+      activeSourceFilePath: previousMainFilePath,
+      workspaces: [
+        {
+          rootPath: previousWorkspacePath,
+          mainFilePath: previousMainFilePath,
+          activeSourceFilePath: previousMainFilePath,
+          files: {
+            [previousMainFilePath]: {
+              path: previousMainFilePath,
+              contents: '= Previous\n'
+            }
+          },
+          resources: {}
+        }
+      ],
+      recentEntries: [
+        {
+          kind: 'untitled',
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          label: 'Untitled',
+          updatedAt: 300
+        },
+        {
+          kind: 'workspace',
+          rootPath: previousWorkspacePath,
+          mainFilePath: previousMainFilePath,
+          label: 'previous-paper',
+          updatedAt: 200
+        },
+        {
+          kind: 'file',
+          rootPath: olderFilePath,
+          mainFilePath: olderFilePath,
+          label: 'older.typ',
+          updatedAt: 100
+        }
+      ]
+    }
+
+    try {
+      await mkdir(nextWorkspacePath, { recursive: true })
+      await writeFile(join(nextWorkspacePath, 'main.typ'), '= Next\n', 'utf8')
+      await service.saveSession(sessionWithExternalRecent)
+
+      await expect(service.openWorkspaceItem()).resolves.toMatchObject({
+        workspace: {
+          rootPath: nextWorkspacePath,
+          mainFilePath: null
+        },
+        recentEntry: {
+          kind: 'workspace',
+          rootPath: nextWorkspacePath,
+          label: 'next-paper'
+        }
+      })
+      await service.openWorkspaceFolder()
+
+      expect(workspacePickerDefaultPath).toBe(projectsDir)
+      expect(folderPickerDefaultPath).toBe(projectsDir)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('opens a new workspace folder without choosing a main file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-folder-'))
     const mainFilePath = join(dir, 'main.typ')
