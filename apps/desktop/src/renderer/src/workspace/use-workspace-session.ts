@@ -10,7 +10,10 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
-  WorkspacePersistenceApi
+  WorkspaceCreateEntryRequest,
+  WorkspaceDeleteEntryRequest,
+  WorkspacePersistenceApi,
+  WorkspaceRenameEntryRequest
 } from '../../../shared/workspace-persistence'
 import type { WorkspaceSidebarRecentEntry } from './ui-model'
 import {
@@ -42,6 +45,10 @@ export interface WorkspaceSessionController {
   handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
   handleSwitchWorkspaceMainFile(filePath: string): void
   handleOpenWorkspaceSourceFile(filePath: string): void
+  handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void
+  handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void
+  handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void
+  handleRevealWorkspacePath(path: string): void
 }
 
 export function useWorkspaceSession({
@@ -324,6 +331,60 @@ export function useWorkspaceSession({
     setEditorState((currentState) => openEditorSourceFile(currentState, filePath))
   }
 
+  function handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .createWorkspaceEntry(request)
+      .then(applyWorkspaceMutationRecord)
+      .catch((error) => console.error('Create workspace entry failed', error))
+  }
+
+  function handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .renameWorkspaceEntry(request)
+      .then(applyWorkspaceMutationRecord)
+      .catch((error) => console.error('Rename workspace entry failed', error))
+  }
+
+  function handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .deleteWorkspaceEntry(request)
+      .then(applyWorkspaceMutationRecord)
+      .catch((error) => console.error('Delete workspace entry failed', error))
+  }
+
+  function handleRevealWorkspacePath(path: string): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .revealWorkspacePath(path)
+      .catch((error) => console.error('Reveal workspace path failed', error))
+  }
+
+  function applyWorkspaceMutationRecord(record: PersistedWorkspaceRecord | null): void {
+    if (!record) {
+      return
+    }
+
+    applyPersistedWorkspaceOpenResult({
+      workspace: record,
+      recentEntry: createRecentEntryForWorkspaceMutation(record)
+    })
+  }
+
   return {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
@@ -334,6 +395,25 @@ export function useWorkspaceSession({
     handleOpenRecentEntry,
     handleDeleteRecentEntry,
     handleSwitchWorkspaceMainFile,
-    handleOpenWorkspaceSourceFile
+    handleOpenWorkspaceSourceFile,
+    handleCreateWorkspaceEntry,
+    handleRenameWorkspaceEntry,
+    handleDeleteWorkspaceEntry,
+    handleRevealWorkspacePath
   }
+}
+
+function createRecentEntryForWorkspaceMutation(record: PersistedWorkspaceRecord): PersistedRecentEntry {
+  return {
+    kind: 'workspace',
+    rootPath: record.rootPath,
+    mainFilePath: record.mainFilePath,
+    label: basename(record.rootPath),
+    updatedAt: Date.now()
+  }
+}
+
+function basename(path: string): string {
+  const normalizedPath = path.replace(/\\/g, '/').replace(/\/+$/u, '')
+  return normalizedPath.slice(normalizedPath.lastIndexOf('/') + 1)
 }

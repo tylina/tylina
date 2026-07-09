@@ -1,26 +1,40 @@
 import { useEffect, useState } from 'react'
-import type { CSSProperties, JSX } from 'react'
+import type { CSSProperties, JSX, MouseEvent } from 'react'
 import {
   IconBook,
   IconChevronDown,
+  IconCopy,
   IconDatabase,
+  IconExternalLink,
   IconFile,
   IconFileDescription,
+  IconFilePlus,
   IconFileTypography,
   IconFolder,
+  IconFolderPlus,
   IconHistory,
+  IconInfoCircle,
   IconListTree,
+  IconPencil,
   IconPhoto,
   IconPlus,
   IconSearch,
+  IconTrash,
   IconX
 } from '@tabler/icons-react'
 import type { Icon } from '@tabler/icons-react'
 
 import type {
   WorkspaceSidebarModel,
-  WorkspaceSidebarRecentEntry
+  WorkspaceSidebarRecentEntry,
+  WorkspaceSidebarTreeItem,
+  WorkspaceSidebarWorkspace
 } from './ui-model'
+import type {
+  WorkspaceCreateEntryRequest,
+  WorkspaceDeleteEntryRequest,
+  WorkspaceRenameEntryRequest
+} from '../../../shared/workspace-persistence'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 
@@ -31,7 +45,11 @@ export function WorkspaceSidebar({
   onOpenRecentEntry,
   onDeleteRecentEntry,
   onOpenSourceFile,
-  onSwitchMainFile
+  onSwitchMainFile,
+  onCreateWorkspaceEntry = () => undefined,
+  onRenameWorkspaceEntry = () => undefined,
+  onDeleteWorkspaceEntry = () => undefined,
+  onRevealWorkspacePath = () => undefined
 }: {
   model: WorkspaceSidebarModel
   onRequestOpenItem: () => Promise<'file' | 'workspace' | null>
@@ -40,6 +58,10 @@ export function WorkspaceSidebar({
   onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
+  onCreateWorkspaceEntry?: (request: WorkspaceCreateEntryRequest) => void
+  onRenameWorkspaceEntry?: (request: WorkspaceRenameEntryRequest) => void
+  onDeleteWorkspaceEntry?: (request: WorkspaceDeleteEntryRequest) => void
+  onRevealWorkspacePath?: (path: string) => void
 }): JSX.Element {
   const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
   const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
@@ -49,7 +71,22 @@ export function WorkspaceSidebar({
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
   const [pendingDeleteRecentEntryId, setPendingDeleteRecentEntryId] = useState<string | null>(null)
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState('')
+  const [fileTreeSearchQuery, setFileTreeSearchQuery] = useState('')
+  const [collapsedFolderPaths, setCollapsedFolderPaths] = useState<ReadonlySet<string>>(
+    () => new Set()
+  )
+  const [contextMenu, setContextMenu] = useState<WorkspaceContextMenuState | null>(null)
+  const [inspectedTreeItem, setInspectedTreeItem] =
+    useState<WorkspaceTreeContextItem | null>(null)
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
+  const currentSearchQuery =
+    workspaceSidebarView === 'workspaces' ? workspaceSearchQuery : fileTreeSearchQuery
+  const filteredRecentEntries = filterWorkspaceRecentEntries(
+    model.recentEntries,
+    workspaceSearchQuery
+  )
 
   useEffect(() => {
     if (activeRecentEntry?.kind === 'workspace') {
@@ -59,6 +96,12 @@ export function WorkspaceSidebar({
 
     setWorkspaceSidebarView((currentView) => (currentView === 'files' ? 'workspaces' : currentView))
   }, [activeRecentEntry?.id, activeRecentEntry?.kind])
+
+  useEffect(() => {
+    setContextMenu(null)
+    setInspectedTreeItem(null)
+    setCollapsedFolderPaths(new Set())
+  }, [activeRecentEntry?.rootPath])
 
   return (
     <aside
@@ -94,18 +137,66 @@ export function WorkspaceSidebar({
             <span className="workspaceSidebarTitle">
               {createWorkspaceSidebarTitle(workspaceSidebarView)}
             </span>
-            <span
+            <button
               className="workspaceSidebarChromeIcon"
               data-sidebar-icon="search"
-              aria-hidden="true"
+              data-search-open={isSearchOpen ? 'true' : 'false'}
+              type="button"
+              title={`Search ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+              aria-label={`Search ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+              onClick={() => setIsSearchOpen((isOpen) => !isOpen)}
             >
               <IconSearch size={16} stroke={1.8} />
-            </span>
+            </button>
           </div>
+          {isSearchOpen ? (
+            <div className="workspaceSidebarSearch">
+              <IconSearch size={15} stroke={1.8} aria-hidden="true" />
+              <input
+                className="workspaceSidebarSearchInput"
+                data-testid={
+                  workspaceSidebarView === 'workspaces'
+                    ? 'workspace-search-input'
+                    : 'file-tree-search-input'
+                }
+                value={currentSearchQuery}
+                autoFocus
+                placeholder={`Search ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+                onChange={(event) => {
+                  if (workspaceSidebarView === 'workspaces') {
+                    setWorkspaceSearchQuery(event.currentTarget.value)
+                  } else {
+                    setFileTreeSearchQuery(event.currentTarget.value)
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setIsSearchOpen(false)
+                  }
+                }}
+              />
+              {currentSearchQuery ? (
+                <button
+                  className="workspaceSidebarSearchClear"
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    if (workspaceSidebarView === 'workspaces') {
+                      setWorkspaceSearchQuery('')
+                    } else {
+                      setFileTreeSearchQuery('')
+                    }
+                  }}
+                >
+                  <IconX size={13} stroke={2} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
           {workspaceSidebarView === 'workspaces' ? (
             <section className="workspaceSidebarRecent" aria-label="Recent workspaces">
               <div className="workspaceRecentList">
-                {model.recentEntries.map((entry) => (
+                {filteredRecentEntries.map((entry) => (
                   <WorkspaceRecentItem
                     entry={entry}
                     isPendingDelete={pendingDeleteRecentEntryId === entry.id}
@@ -160,133 +251,370 @@ export function WorkspaceSidebar({
               </div>
             </section>
           ) : (
-            canShowFiles ? activeWorkspaces.map((workspace) => (
-              <section
-                className="workspaceGroup"
-                data-workspace-kind={workspace.kind}
-                data-active={workspace.isActive ? 'true' : 'false'}
-                data-unsaved={workspace.hasUnsavedChanges ? 'true' : 'false'}
-                key={workspace.id}
-              >
-                <div className="workspaceCurrentHeader workspaceGroupHeader">
-                  <span className="workspaceGroupTitle">
-                    <span className="workspaceCurrentTitle">{workspace.label}</span>
-                    {workspace.hasUnsavedChanges ? (
-                      <span className="workspaceUnsavedDot" aria-label="Unsaved changes" />
-                    ) : null}
-                  </span>
-                  <span className="workspaceGroupKind">{workspace.kind}</span>
-                </div>
-                <div
-                  className="workspaceGroupMeta"
-                  aria-label={createWorkspaceGroupMetaLabel({
-                    sourceFileCount: workspace.sourceFileCount,
-                    resourceCount: workspace.resourceCount
-                  })}
-                >
-                  <span>{workspace.sourceFileCount} typ</span>
-                  <span className="workspaceGroupMetaDivider" aria-hidden="true">
-                    /
-                  </span>
-                  <span>
-                    {workspace.resourceCount} resource{workspace.resourceCount === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <div className="workspaceFileTree">
-                  {workspace.treeItems.map((item) =>
-                    item.kind === 'folder' ? (
-                      <div
-                        className="workspaceFolderItem"
-                        data-expanded={item.isExpanded ? 'true' : 'false'}
-                        key={item.path}
-                        style={
-                          {
-                            '--workspace-file-indent': `${item.depth * 14}px`
-                          } as CSSProperties
-                        }
-                        title={item.relativePath}
-                      >
-                        <span className="workspaceTreeIcon" aria-hidden="true">
-                          <IconChevronDown size={13} stroke={1.8} />
-                        </span>
-                        <span
-                          className="workspaceTreeIcon workspaceTreeIconFolder"
-                          aria-hidden="true"
-                        >
-                          <IconFolder size={15} stroke={1.7} />
-                        </span>
-                        <span className="workspaceFileName">{item.name}</span>
-                      </div>
-                    ) : (
-                      <button
-                        className="workspaceFileButton"
-                        data-active={item.isActive ? 'true' : 'false'}
-                        data-main={item.isMain ? 'true' : 'false'}
-                        data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
-                        key={item.path}
-                        style={
-                          {
-                            '--workspace-file-indent': `${item.depth * 14}px`
-                          } as CSSProperties
-                        }
-                        type="button"
-                        title={item.relativePath}
-                        onClick={() => {
-                          if (item.canOpenAsMain) {
-                            onOpenSourceFile(item.path)
-                          }
-                        }}
-                        onDoubleClick={() => {
-                          if (item.canOpenAsMain) {
-                            onSwitchMainFile(item.path)
-                          }
-                        }}
-                      >
-                        <span
-                          className="workspaceTreeIcon workspaceTreeIconFile"
-                          data-workspace-file-icon={item.canOpenAsMain ? 'typst' : 'file'}
-                          aria-hidden="true"
-                        >
-                          {item.canOpenAsMain ? (
-                            <IconFileTypography size={15} stroke={1.65} />
-                          ) : (
-                            <IconFile size={15} stroke={1.65} />
-                          )}
-                        </span>
-                        <span className="workspaceFileName">{item.name}</span>
-                        {item.isMain ? <span className="workspaceFileMain">main</span> : null}
-                      </button>
-                    )
-                  )}
-                </div>
-                {workspace.resources.length > 0 ? (
-                  <div className="workspaceResourceTree" aria-label={`${workspace.label} resources`}>
-                    <div className="workspaceSubsectionLabel">Resources</div>
-                    {workspace.resources.map((resource) => (
-                      <div
-                        className="workspaceResourceItem"
-                        key={resource.path}
-                        title={resource.relativePath}
-                      >
-                        <span
-                          className="workspaceTreeIcon workspaceTreeIconResource"
-                          data-workspace-resource-icon={resource.kind}
-                          aria-hidden="true"
-                        >
-                          {renderWorkspaceResourceIcon(resource.kind)}
-                        </span>
-                        <span>{resource.name}</span>
-                        <span>{resource.kind}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-              </section>
-            )) : null
+            canShowFiles
+              ? activeWorkspaces.map((workspace) => (
+                  <WorkspaceFileTree
+                    workspace={workspace}
+                    collapsedFolderPaths={collapsedFolderPaths}
+                    fileTreeSearchQuery={fileTreeSearchQuery}
+                    key={workspace.id}
+                    onToggleFolder={(folderPath) =>
+                      setCollapsedFolderPaths((currentPaths) =>
+                        toggleWorkspaceFolderPath(currentPaths, folderPath)
+                      )
+                    }
+                    onOpenSourceFile={onOpenSourceFile}
+                    onSwitchMainFile={onSwitchMainFile}
+                    onContextMenu={(event, item) => {
+                      event.preventDefault()
+                      setContextMenu({
+                        x: event.clientX,
+                        y: event.clientY,
+                        item: { workspace, item }
+                      })
+                    }}
+                  />
+                ))
+              : null
           )}
+          {contextMenu ? (
+            <WorkspaceTreeContextMenu
+              state={contextMenu}
+              onClose={() => setContextMenu(null)}
+              onCreateWorkspaceEntry={onCreateWorkspaceEntry}
+              onRenameWorkspaceEntry={onRenameWorkspaceEntry}
+              onDeleteWorkspaceEntry={onDeleteWorkspaceEntry}
+              onRevealWorkspacePath={onRevealWorkspacePath}
+              onShowInfo={(item) => setInspectedTreeItem(item)}
+              onSearch={(query) => {
+                setWorkspaceSidebarView('files')
+                setIsSearchOpen(true)
+                setFileTreeSearchQuery(query)
+              }}
+            />
+          ) : null}
+          {inspectedTreeItem ? (
+            <WorkspaceTreeInfoPanel
+              item={inspectedTreeItem}
+              onClose={() => setInspectedTreeItem(null)}
+            />
+          ) : null}
         </div>
       )}
     </aside>
+  )
+}
+
+interface WorkspaceTreeContextItem {
+  workspace: WorkspaceSidebarWorkspace
+  item: WorkspaceSidebarTreeItem
+}
+
+interface WorkspaceContextMenuState {
+  x: number
+  y: number
+  item: WorkspaceTreeContextItem
+}
+
+function WorkspaceFileTree({
+  workspace,
+  collapsedFolderPaths,
+  fileTreeSearchQuery,
+  onToggleFolder,
+  onOpenSourceFile,
+  onSwitchMainFile,
+  onContextMenu
+}: {
+  workspace: WorkspaceSidebarWorkspace
+  collapsedFolderPaths: ReadonlySet<string>
+  fileTreeSearchQuery: string
+  onToggleFolder: (folderPath: string) => void
+  onOpenSourceFile: (filePath: string) => void
+  onSwitchMainFile: (filePath: string) => void
+  onContextMenu: (event: MouseEvent<HTMLElement>, item: WorkspaceSidebarTreeItem) => void
+}): JSX.Element {
+  const visibleTreeItems = createVisibleWorkspaceTreeItems({
+    treeItems: workspace.treeItems,
+    collapsedFolderPaths,
+    searchQuery: fileTreeSearchQuery
+  })
+
+  return (
+    <section
+      className="workspaceGroup"
+      data-workspace-kind={workspace.kind}
+      data-active={workspace.isActive ? 'true' : 'false'}
+      data-unsaved={workspace.hasUnsavedChanges ? 'true' : 'false'}
+    >
+      <div className="workspaceCurrentHeader workspaceGroupHeader">
+        <span className="workspaceGroupTitle">
+          <span className="workspaceCurrentTitle">{workspace.label}</span>
+          {workspace.hasUnsavedChanges ? (
+            <span className="workspaceUnsavedDot" aria-label="Unsaved changes" />
+          ) : null}
+        </span>
+        <span className="workspaceGroupKind">{workspace.kind}</span>
+      </div>
+      <div
+        className="workspaceGroupMeta"
+        aria-label={createWorkspaceGroupMetaLabel(workspace.entryCount)}
+      >
+        <span>
+          {workspace.entryCount} item{workspace.entryCount === 1 ? '' : 's'}
+        </span>
+      </div>
+      <div className="workspaceFileTree">
+        {visibleTreeItems.map((item) =>
+          item.kind === 'folder' ? (
+            <button
+              className="workspaceFolderItem"
+              data-expanded={collapsedFolderPaths.has(item.path) ? 'false' : 'true'}
+              key={item.path}
+              style={
+                {
+                  '--workspace-file-indent': `${item.depth * 14}px`
+                } as CSSProperties
+              }
+              type="button"
+              title={item.relativePath}
+              onClick={() => onToggleFolder(item.path)}
+              onContextMenu={(event) => onContextMenu(event, item)}
+            >
+              <span className="workspaceTreeIcon" aria-hidden="true">
+                <IconChevronDown size={13} stroke={1.8} />
+              </span>
+              <span className="workspaceTreeIcon workspaceTreeIconFolder" aria-hidden="true">
+                <IconFolder size={15} stroke={1.7} />
+              </span>
+              <span className="workspaceFileName">{item.name}</span>
+            </button>
+          ) : (
+            <button
+              className="workspaceFileButton"
+              data-active={item.isActive ? 'true' : 'false'}
+              data-main={item.isMain ? 'true' : 'false'}
+              data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
+              key={item.path}
+              style={
+                {
+                  '--workspace-file-indent': `${item.depth * 14}px`
+                } as CSSProperties
+              }
+              type="button"
+              title={item.relativePath}
+              onClick={() => {
+                if (item.canOpenAsSource) {
+                  onOpenSourceFile(item.path)
+                }
+              }}
+              onDoubleClick={() => {
+                if (item.canOpenAsMain) {
+                  onSwitchMainFile(item.path)
+                }
+              }}
+              onContextMenu={(event) => onContextMenu(event, item)}
+            >
+              <span
+                className="workspaceTreeIcon workspaceTreeIconFile"
+                data-workspace-file-icon={item.fileKind}
+                aria-hidden="true"
+              >
+                {renderWorkspaceFileIcon(item)}
+              </span>
+              <span className="workspaceFileName">{item.name}</span>
+              {item.isMain ? <span className="workspaceFileMain">main</span> : null}
+            </button>
+          )
+        )}
+      </div>
+    </section>
+  )
+}
+
+function WorkspaceTreeContextMenu({
+  state,
+  onClose,
+  onCreateWorkspaceEntry,
+  onRenameWorkspaceEntry,
+  onDeleteWorkspaceEntry,
+  onRevealWorkspacePath,
+  onShowInfo,
+  onSearch
+}: {
+  state: WorkspaceContextMenuState
+  onClose: () => void
+  onCreateWorkspaceEntry: (request: WorkspaceCreateEntryRequest) => void
+  onRenameWorkspaceEntry: (request: WorkspaceRenameEntryRequest) => void
+  onDeleteWorkspaceEntry: (request: WorkspaceDeleteEntryRequest) => void
+  onRevealWorkspacePath: (path: string) => void
+  onShowInfo: (item: WorkspaceTreeContextItem) => void
+  onSearch: (query: string) => void
+}): JSX.Element {
+  const { workspace, item } = state.item
+  const currentMainFilePath = workspace.mainFilePath
+  const createRequestBase = { rootPath: workspace.rootPath, currentMainFilePath }
+
+  return (
+    <div
+      className="workspaceContextMenu"
+      role="menu"
+      style={{ left: state.x, top: state.y }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      <WorkspaceContextMenuButton
+        icon={<IconFilePlus size={15} stroke={1.8} />}
+        label="New file"
+        onClick={() => {
+          const name = window.prompt('New file name')
+          if (name) {
+            onCreateWorkspaceEntry({
+              ...createRequestBase,
+              parentPath: createWorkspaceContextParentPath(item),
+              name,
+              kind: 'file'
+            })
+          }
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        icon={<IconFolderPlus size={15} stroke={1.8} />}
+        label="New folder"
+        onClick={() => {
+          const name = window.prompt('New folder name')
+          if (name) {
+            onCreateWorkspaceEntry({
+              ...createRequestBase,
+              parentPath: createWorkspaceContextParentPath(item),
+              name,
+              kind: 'folder'
+            })
+          }
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        icon={<IconSearch size={15} stroke={1.8} />}
+        label="Search"
+        onClick={() => {
+          onSearch(item.kind === 'folder' ? item.relativePath : item.name)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuSeparator />
+      <WorkspaceContextMenuButton
+        icon={<IconPencil size={15} stroke={1.8} />}
+        label="Rename"
+        onClick={() => {
+          const name = window.prompt('Rename to', item.name)
+          if (name && name !== item.name) {
+            onRenameWorkspaceEntry({
+              ...createRequestBase,
+              path: item.path,
+              name
+            })
+          }
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        icon={<IconInfoCircle size={15} stroke={1.8} />}
+        label="Show info"
+        onClick={() => {
+          onShowInfo(state.item)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        icon={<IconTrash size={15} stroke={1.8} />}
+        label="Delete"
+        destructive
+        onClick={() => {
+          if (window.confirm(`Delete "${item.name}"?`)) {
+            onDeleteWorkspaceEntry({
+              ...createRequestBase,
+              path: item.path
+            })
+          }
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuSeparator />
+      <WorkspaceContextMenuButton
+        icon={<IconCopy size={15} stroke={1.8} />}
+        label="Copy file path"
+        onClick={() => {
+          void navigator.clipboard?.writeText(item.path)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        icon={<IconExternalLink size={15} stroke={1.8} />}
+        label="Reveal in Finder"
+        onClick={() => {
+          onRevealWorkspacePath(item.path)
+          onClose()
+        }}
+      />
+    </div>
+  )
+}
+
+function WorkspaceContextMenuButton({
+  icon,
+  label,
+  destructive = false,
+  onClick
+}: {
+  icon: JSX.Element
+  label: string
+  destructive?: boolean
+  onClick: () => void
+}): JSX.Element {
+  return (
+    <button
+      className="workspaceContextMenuButton"
+      data-destructive={destructive ? 'true' : 'false'}
+      role="menuitem"
+      type="button"
+      onClick={onClick}
+    >
+      <span className="workspaceContextMenuIcon" aria-hidden="true">
+        {icon}
+      </span>
+      <span>{label}</span>
+    </button>
+  )
+}
+
+function WorkspaceContextMenuSeparator(): JSX.Element {
+  return <div className="workspaceContextMenuSeparator" role="separator" />
+}
+
+function WorkspaceTreeInfoPanel({
+  item,
+  onClose
+}: {
+  item: WorkspaceTreeContextItem
+  onClose: () => void
+}): JSX.Element {
+  return (
+    <div className="workspaceTreeInfoPanel" role="dialog" aria-label="File information">
+      <div className="workspaceTreeInfoPanelHeader">
+        <strong>{item.item.name}</strong>
+        <button type="button" aria-label="Close file information" onClick={onClose}>
+          <IconX size={14} stroke={2} aria-hidden="true" />
+        </button>
+      </div>
+      <dl>
+        <dt>Kind</dt>
+        <dd>{item.item.kind === 'folder' ? 'Folder' : item.item.fileKind}</dd>
+        <dt>Path</dt>
+        <dd>{item.item.path}</dd>
+        <dt>Workspace</dt>
+        <dd>{item.workspace.rootPath}</dd>
+      </dl>
+    </div>
   )
 }
 
@@ -397,16 +725,20 @@ function createRecentDeleteCopy(entry: WorkspaceSidebarRecentEntry): {
   }
 }
 
-function renderWorkspaceResourceIcon(
-  kind: WorkspaceSidebarModel['workspaces'][number]['resources'][number]['kind']
+function renderWorkspaceFileIcon(
+  item: Extract<WorkspaceSidebarTreeItem, { kind: 'file' }>
 ): JSX.Element {
-  const ResourceIcon = createWorkspaceResourceIcon(kind)
-  return <ResourceIcon size={14} stroke={1.65} />
+  const FileIcon = createWorkspaceFileIcon(item.fileKind)
+  return <FileIcon size={15} stroke={1.65} />
 }
 
-function createWorkspaceResourceIcon(
-  kind: WorkspaceSidebarModel['workspaces'][number]['resources'][number]['kind']
+function createWorkspaceFileIcon(
+  kind: Extract<WorkspaceSidebarTreeItem, { kind: 'file' }>['fileKind']
 ): Icon {
+  if (kind === 'typst') {
+    return IconFileTypography
+  }
+
   if (kind === 'image') {
     return IconPhoto
   }
@@ -420,6 +752,136 @@ function createWorkspaceResourceIcon(
   }
 
   return IconFileDescription
+}
+
+function filterWorkspaceRecentEntries(
+  entries: WorkspaceSidebarRecentEntry[],
+  query: string
+): WorkspaceSidebarRecentEntry[] {
+  const normalizedQuery = normalizeWorkspaceSearchQuery(query)
+  if (!normalizedQuery) {
+    return entries
+  }
+
+  return entries.filter((entry) =>
+    [
+      entry.title,
+      entry.label,
+      entry.pathSummary,
+      entry.contentSummary,
+      entry.subtitle,
+      createRecentKindLabel(entry.kind)
+    ].some((value) => normalizeWorkspaceSearchQuery(value ?? '').includes(normalizedQuery))
+  )
+}
+
+function createVisibleWorkspaceTreeItems({
+  treeItems,
+  collapsedFolderPaths,
+  searchQuery
+}: {
+  treeItems: WorkspaceSidebarTreeItem[]
+  collapsedFolderPaths: ReadonlySet<string>
+  searchQuery: string
+}): WorkspaceSidebarTreeItem[] {
+  const normalizedQuery = normalizeWorkspaceSearchQuery(searchQuery)
+  if (normalizedQuery) {
+    const visibleFolderPaths = new Set<string>()
+    const matchingItemPaths = new Set<string>()
+    for (const item of treeItems) {
+      if (!doesWorkspaceTreeItemMatchSearch(item, normalizedQuery)) {
+        continue
+      }
+
+      matchingItemPaths.add(item.path)
+      for (const ancestor of createWorkspaceTreeAncestorRelativePaths(item.relativePath)) {
+        const folder = treeItems.find(
+          (candidate) => candidate.kind === 'folder' && candidate.relativePath === ancestor
+        )
+        if (folder) {
+          visibleFolderPaths.add(folder.path)
+        }
+      }
+    }
+
+    return treeItems.filter((item) =>
+      item.kind === 'folder' ? visibleFolderPaths.has(item.path) || matchingItemPaths.has(item.path) : matchingItemPaths.has(item.path)
+    )
+  }
+
+  return treeItems.filter((item) => !isWorkspaceTreeItemHiddenByCollapsedFolder(item, collapsedFolderPaths))
+}
+
+function doesWorkspaceTreeItemMatchSearch(
+  item: WorkspaceSidebarTreeItem,
+  normalizedQuery: string
+): boolean {
+  return (
+    normalizeWorkspaceSearchQuery(item.name).includes(normalizedQuery) ||
+    normalizeWorkspaceSearchQuery(item.relativePath).includes(normalizedQuery)
+  )
+}
+
+function isWorkspaceTreeItemHiddenByCollapsedFolder(
+  item: WorkspaceSidebarTreeItem,
+  collapsedFolderPaths: ReadonlySet<string>
+): boolean {
+  return createWorkspaceTreeAncestorAbsolutePaths(item.path).some((ancestorPath) =>
+    collapsedFolderPaths.has(ancestorPath)
+  )
+}
+
+function createWorkspaceTreeAncestorRelativePaths(relativePath: string): string[] {
+  const segments = relativePath.split('/').filter(Boolean)
+  const ancestors: string[] = []
+  for (let index = 1; index < segments.length; index += 1) {
+    ancestors.push(segments.slice(0, index).join('/'))
+  }
+  return ancestors
+}
+
+function createWorkspaceTreeAncestorAbsolutePaths(path: string): string[] {
+  const segments = normalizeWorkspacePath(path).split('/').filter(Boolean)
+  const ancestors: string[] = []
+  for (let index = 1; index < segments.length; index += 1) {
+    ancestors.push(`/${segments.slice(0, index).join('/')}`)
+  }
+  return ancestors
+}
+
+function toggleWorkspaceFolderPath(
+  currentPaths: ReadonlySet<string>,
+  folderPath: string
+): ReadonlySet<string> {
+  const nextPaths = new Set(currentPaths)
+  if (nextPaths.has(folderPath)) {
+    nextPaths.delete(folderPath)
+  } else {
+    nextPaths.add(folderPath)
+  }
+  return nextPaths
+}
+
+function createWorkspaceContextParentPath(item: WorkspaceSidebarTreeItem): string {
+  if (item.kind === 'folder') {
+    return item.path
+  }
+
+  return dirname(item.path)
+}
+
+function normalizeWorkspaceSearchQuery(value: string): string {
+  return value.trim().toLocaleLowerCase()
+}
+
+function normalizeWorkspacePath(path: string): string {
+  return path.replace(/\\/g, '/')
+}
+
+function dirname(path: string): string {
+  const normalizedPath = normalizeWorkspacePath(path).replace(/\/+$/u, '')
+  const slashIndex = normalizedPath.lastIndexOf('/')
+  return slashIndex <= 0 ? '/' : normalizedPath.slice(0, slashIndex)
 }
 
 function isPointerNearWorkspaceSidebarChrome(
@@ -462,16 +924,8 @@ function createWorkspaceSidebarViewIcon(view: WorkspaceSidebarView): typeof Icon
   return IconHistory
 }
 
-function createWorkspaceGroupMetaLabel({
-  sourceFileCount,
-  resourceCount
-}: {
-  sourceFileCount: number
-  resourceCount: number
-}): string {
-  return `${sourceFileCount} ${sourceFileCount === 1 ? 'Typst file' : 'Typst files'}, ${resourceCount} ${
-    resourceCount === 1 ? 'workspace resource' : 'workspace resources'
-  }`
+function createWorkspaceGroupMetaLabel(entryCount: number): string {
+  return `${entryCount} workspace item${entryCount === 1 ? '' : 's'}`
 }
 
 function createRecentKindLabel(kind: WorkspaceSidebarRecentEntry['kind']): string {

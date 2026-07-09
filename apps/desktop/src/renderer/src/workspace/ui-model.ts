@@ -36,6 +36,7 @@ export interface WorkspaceSidebarWorkspace {
   hasUnsavedChanges: boolean
   sourceFileCount: number
   resourceCount: number
+  entryCount: number
   mainFilePath: string | null
   files: WorkspaceSidebarFile[]
   treeItems: WorkspaceSidebarTreeItem[]
@@ -49,8 +50,12 @@ export interface WorkspaceSidebarFile {
   depth: number
   isMain: boolean
   isActive: boolean
+  canOpenAsSource: boolean
   canOpenAsMain: boolean
+  fileKind: WorkspaceSidebarFileKind
 }
+
+export type WorkspaceSidebarFileKind = 'typst' | WorkspaceResource['kind']
 
 export type WorkspaceSidebarTreeItem = WorkspaceSidebarTreeFolder | WorkspaceSidebarTreeFile
 
@@ -173,6 +178,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
     hasUnsavedChanges: kind === 'untitled',
     sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
     resourceCount: resources.length,
+    entryCount: files.length + resources.length,
     mainFilePath: workspace.mainFilePath,
     files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
     treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
@@ -211,6 +217,7 @@ function createWorkspaceSidebarWorkspace({
     hasUnsavedChanges: kind === 'untitled' || workspace.sourceRevision > 0,
     sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
     resourceCount: resources.length,
+    entryCount: files.length + resources.length,
     mainFilePath: workspace.mainFilePath,
     files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
     treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
@@ -258,7 +265,9 @@ function createWorkspaceSidebarFile({
     depth: pathDepth(relativePath),
     isMain: Boolean(workspace.mainFilePath) && path === workspace.mainFilePath,
     isActive: path === activePath,
-    canOpenAsMain: path.endsWith('.typ')
+    canOpenAsSource: Boolean(workspace.files[path]),
+    canOpenAsMain: Boolean(workspace.files[path]) && path.endsWith('.typ'),
+    fileKind: createWorkspaceSidebarFileKind({ workspace, path })
   }
 }
 
@@ -272,8 +281,8 @@ function createWorkspaceSidebarTreeItems({
   const items: WorkspaceSidebarTreeItem[] = []
   const emittedFolders = new Set<string>()
 
-  for (const path of Object.keys(workspace.files).sort(compareWorkspacePaths)) {
-    const relativePath = createWorkspaceRelativePath(workspace.rootPath, path)
+  for (const entry of createWorkspaceSidebarTreeFileEntries(workspace)) {
+    const relativePath = createWorkspaceRelativePath(workspace.rootPath, entry.path)
     const segments = relativePath.split('/').filter(Boolean)
     let folderRelativePath = ''
 
@@ -288,12 +297,45 @@ function createWorkspaceSidebarTreeItems({
     }
 
     items.push({
-      ...createWorkspaceSidebarFile({ workspace, path, activePath }),
+      ...createWorkspaceSidebarFile({ workspace, path: entry.path, activePath }),
       kind: 'file'
     })
   }
 
   return items
+}
+
+function createWorkspaceSidebarTreeFileEntries(
+  workspace: WorkspaceSidebarFileSource
+): Array<{ path: string }> {
+  const entries = new Map<string, { path: string }>()
+  for (const path of Object.keys(workspace.files)) {
+    entries.set(path, { path })
+  }
+  for (const resource of Object.values(workspace.resources)) {
+    entries.set(resource.path, { path: resource.path })
+  }
+
+  return Array.from(entries.values()).sort((left, right) =>
+    compareWorkspacePaths(
+      createWorkspaceRelativePath(workspace.rootPath, left.path),
+      createWorkspaceRelativePath(workspace.rootPath, right.path)
+    )
+  )
+}
+
+function createWorkspaceSidebarFileKind({
+  workspace,
+  path
+}: {
+  workspace: WorkspaceSidebarFileSource
+  path: string
+}): WorkspaceSidebarFileKind {
+  if (workspace.files[path]?.path === path && path.endsWith('.typ')) {
+    return 'typst'
+  }
+
+  return workspace.resources[path]?.kind ?? 'other'
 }
 
 function createWorkspaceSidebarTreeFolder({
@@ -429,7 +471,7 @@ function createWorkspaceSidebarRecentEntry({
     rootPath: entry.rootPath,
     mainFilePath: entry.mainFilePath,
     subtitle: workspace
-      ? `${workspace.sourceFileCount} typ / ${workspace.resourceCount} resource${workspace.resourceCount === 1 ? '' : 's'}`
+      ? `${workspace.entryCount} item${workspace.entryCount === 1 ? '' : 's'}`
       : entry.mainFilePath
         ? basename(entry.mainFilePath)
         : 'No main file',

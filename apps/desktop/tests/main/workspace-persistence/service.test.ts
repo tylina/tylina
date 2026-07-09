@@ -428,6 +428,112 @@ describe('workspace persistence service', () => {
     }
   })
 
+  test('keeps unknown ordinary files in workspace records as other resources', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-folder-other-file-'))
+    const notesPath = join(dir, 'notes.md')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 0,
+      selectWorkspaceFolder: async () => dir
+    })
+
+    try {
+      await writeFile(join(dir, 'main.typ'), '= Main\n', 'utf8')
+      await writeFile(notesPath, '# Notes\n', 'utf8')
+
+      await expect(service.openWorkspaceFolder()).resolves.toMatchObject({
+        workspace: {
+          rootPath: dir,
+          resources: {
+            [notesPath]: {
+              path: notesPath,
+              kind: 'other',
+              contentsBase64: Buffer.from('# Notes\n').toString('base64')
+            }
+          }
+        }
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('creates renames and deletes workspace file tree entries on disk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-file-tree-mutations-'))
+    const mainFilePath = join(dir, 'main.typ')
+    const sectionsDir = join(dir, 'sections')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+
+    try {
+      await writeFile(mainFilePath, '= Main\n', 'utf8')
+      const createdFolder = await service.createWorkspaceEntry({
+        rootPath: dir,
+        currentMainFilePath: mainFilePath,
+        parentPath: dir,
+        name: 'sections',
+        kind: 'folder'
+      })
+      expect(createdFolder?.rootPath).toBe(dir)
+
+      const createdFilePath = join(sectionsDir, 'intro.typ')
+      const createdFile = await service.createWorkspaceEntry({
+        rootPath: dir,
+        currentMainFilePath: mainFilePath,
+        parentPath: sectionsDir,
+        name: 'intro.typ',
+        kind: 'file'
+      })
+      expect(createdFile?.files[createdFilePath]).toEqual({
+        path: createdFilePath,
+        contents: ''
+      })
+
+      const renamedFilePath = join(sectionsDir, 'opening.typ')
+      const renamedFile = await service.renameWorkspaceEntry({
+        rootPath: dir,
+        currentMainFilePath: mainFilePath,
+        path: createdFilePath,
+        name: 'opening.typ'
+      })
+      expect(renamedFile?.files[createdFilePath]).toBeUndefined()
+      expect(renamedFile?.files[renamedFilePath]).toEqual({
+        path: renamedFilePath,
+        contents: ''
+      })
+
+      const renamedFolderPath = join(dir, 'chapters')
+      const movedMainFilePath = join(renamedFolderPath, 'opening.typ')
+      const renamedFolder = await service.renameWorkspaceEntry({
+        rootPath: dir,
+        currentMainFilePath: renamedFilePath,
+        path: sectionsDir,
+        name: 'chapters'
+      })
+      expect(renamedFolder?.mainFilePath).toBe(movedMainFilePath)
+      expect(renamedFolder?.files[movedMainFilePath]).toEqual({
+        path: movedMainFilePath,
+        contents: ''
+      })
+
+      const deletedFolder = await service.deleteWorkspaceEntry({
+        rootPath: dir,
+        currentMainFilePath: movedMainFilePath,
+        path: renamedFolderPath
+      })
+      expect(deletedFolder?.mainFilePath).toBeNull()
+      expect(deletedFolder?.files[movedMainFilePath]).toBeUndefined()
+      await expect(readFile(movedMainFilePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('opens a recent workspace entry and keeps the recorded main file when it still exists', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-recent-folder-'))
     const mainFilePath = join(dir, 'main.typ')

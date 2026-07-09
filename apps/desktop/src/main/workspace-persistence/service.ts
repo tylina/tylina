@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 
 import {
   WORKSPACE_PERSISTENCE_CHANNELS,
@@ -8,8 +8,11 @@ import {
   type PersistedWorkspaceOpenResult,
   type PersistedWorkspaceRecord,
   type PersistedWorkspaceSession,
+  type WorkspaceCreateEntryRequest,
+  type WorkspaceDeleteEntryRequest,
   type WorkspaceItemSelection,
-  type WorkspacePersistenceApi
+  type WorkspacePersistenceApi,
+  type WorkspaceRenameEntryRequest
 } from '../../shared/workspace-persistence'
 import {
   createTypstSourceSummary,
@@ -38,6 +41,7 @@ export interface WorkspacePersistenceServiceOptions {
   ) => Promise<WorkspaceItemSelection | null>
   selectTypstFile?: (options?: WorkspacePickerOptions) => Promise<string | null>
   selectWorkspaceFolder?: (options?: WorkspacePickerOptions) => Promise<string | null>
+  revealPathInFinder?: (path: string) => Promise<void> | void
 }
 
 export interface WorkspacePickerOptions {
@@ -51,7 +55,8 @@ export function createWorkspacePersistenceService({
   now = Date.now,
   selectWorkspaceItem = async () => null,
   selectTypstFile = async () => null,
-  selectWorkspaceFolder = async () => null
+  selectWorkspaceFolder = async () => null,
+  revealPathInFinder = async () => undefined
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceApi {
   let lastExternalWorkspacePickerDirectoryPath: string | null = null
 
@@ -189,11 +194,122 @@ export function createWorkspacePersistenceService({
           force: true
         }
       )
+    },
+    async createWorkspaceEntry(request) {
+      return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
+        const targetPath = createWorkspaceChildPath({
+          rootPath,
+          parentPath: request.parentPath,
+          name: request.name
+        })
+        if (!targetPath) {
+          return null
+        }
+
+        if (request.kind === 'folder') {
+          await mkdir(targetPath, { recursive: false })
+        } else {
+          await mkdir(dirname(targetPath), { recursive: true })
+          await writeFile(targetPath, '', { encoding: 'utf8', flag: 'wx' })
+        }
+
+        return {
+          rootPath,
+          preferredMainFilePath: currentMainFilePath
+        }
+      })
+    },
+    async renameWorkspaceEntry(request) {
+      return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
+        const sourcePath = createWorkspaceExistingEntryPath({
+          rootPath,
+          path: request.path,
+          allowRoot: false
+        })
+        if (!sourcePath) {
+          return null
+        }
+
+        const targetPath = createWorkspaceChildPath({
+          rootPath,
+          parentPath: dirname(sourcePath),
+          name: request.name
+        })
+        if (!targetPath) {
+          return null
+        }
+
+        await rename(sourcePath, targetPath)
+        const movedMainFilePath = currentMainFilePath
+          ? createMovedWorkspacePath({
+              fromPath: sourcePath,
+              toPath: targetPath,
+              path: currentMainFilePath
+            })
+          : null
+        return {
+          rootPath,
+          preferredMainFilePath: movedMainFilePath ?? currentMainFilePath
+        }
+      })
+    },
+    async deleteWorkspaceEntry(request) {
+      return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
+        const targetPath = createWorkspaceExistingEntryPath({
+          rootPath,
+          path: request.path,
+          allowRoot: false
+        })
+        if (!targetPath) {
+          return null
+        }
+
+        await rm(targetPath, { recursive: true, force: true })
+        const deletesMainFile =
+          currentMainFilePath !== null &&
+          isWorkspacePath({ rootPath: targetPath, path: currentMainFilePath, allowRoot: true })
+        return {
+          rootPath,
+          preferredMainFilePath: deletesMainFile ? null : currentMainFilePath
+        }
+      })
+    },
+    async revealWorkspacePath(path) {
+      await revealPathInFinder(path)
     }
   }
 
   function rememberExternalWorkspacePickerDirectoryPath(path: string): void {
     lastExternalWorkspacePickerDirectoryPath = dirname(path)
+  }
+}
+
+async function mutateWorkspaceFolder(
+  request: WorkspaceCreateEntryRequest | WorkspaceRenameEntryRequest | WorkspaceDeleteEntryRequest,
+  mutate: (context: {
+    rootPath: string
+    currentMainFilePath: string | null
+  }) => Promise<{ rootPath: string; preferredMainFilePath: string | null } | null>
+): Promise<PersistedWorkspaceRecord | null> {
+  const rootPath = createWorkspaceExistingEntryPath({
+    rootPath: request.rootPath,
+    path: request.rootPath,
+    allowRoot: true
+  })
+  if (!rootPath) {
+    return null
+  }
+
+  try {
+    const result = await mutate({
+      rootPath,
+      currentMainFilePath: request.currentMainFilePath
+    })
+    return result
+      ? createWorkspaceRecordFromFolder(result.rootPath, result.preferredMainFilePath)
+      : null
+  } catch {
+    return null
   }
 }
 
@@ -250,6 +366,18 @@ export function registerWorkspacePersistenceIpc(
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, (_event, entry: unknown) =>
     service.deleteRecentEntry(entry as PersistedRecentEntry)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.createWorkspaceEntry, (_event, request: unknown) =>
+    service.createWorkspaceEntry(request as WorkspaceCreateEntryRequest)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.renameWorkspaceEntry, (_event, request: unknown) =>
+    service.renameWorkspaceEntry(request as WorkspaceRenameEntryRequest)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, (_event, request: unknown) =>
+    service.deleteWorkspaceEntry(request as WorkspaceDeleteEntryRequest)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, (_event, path: unknown) =>
+    service.revealWorkspacePath(typeof path === 'string' ? path : '')
   )
 }
 
@@ -382,13 +510,9 @@ async function createWorkspaceRecordFromFolder(
     if (entry.kind === 'typ') {
       continue
     }
-    const resourceKind = createWorkspaceResourceKind(entry.path)
-    if (!resourceKind) {
-      continue
-    }
     resources[entry.path] = {
       path: entry.path,
-      kind: resourceKind,
+      kind: createWorkspaceResourceKind(entry.path) ?? 'other',
       contentsBase64: (await readFile(entry.path)).toString('base64')
     }
   }
@@ -440,10 +564,99 @@ async function scanWorkspaceFolderInto(
       continue
     }
 
-    if (createWorkspaceResourceKind(path)) {
-      scannedEntries.push({ path, kind: 'resource' })
-    }
+    scannedEntries.push({ path, kind: 'resource' })
   }
+}
+
+function createWorkspaceChildPath({
+  rootPath,
+  parentPath,
+  name
+}: {
+  rootPath: string
+  parentPath: string
+  name: string
+}): string | null {
+  if (!isSafeWorkspaceEntryName(name)) {
+    return null
+  }
+
+  const normalizedParentPath = createWorkspaceExistingEntryPath({
+    rootPath,
+    path: parentPath,
+    allowRoot: true
+  })
+  if (!normalizedParentPath) {
+    return null
+  }
+
+  const childPath = resolve(normalizedParentPath, name)
+  return isWorkspacePath({ rootPath, path: childPath, allowRoot: false }) ? childPath : null
+}
+
+function createWorkspaceExistingEntryPath({
+  rootPath,
+  path,
+  allowRoot
+}: {
+  rootPath: string
+  path: string
+  allowRoot: boolean
+}): string | null {
+  const normalizedPath = resolve(path)
+  return isWorkspacePath({ rootPath, path: normalizedPath, allowRoot }) ? normalizedPath : null
+}
+
+function isWorkspacePath({
+  rootPath,
+  path,
+  allowRoot
+}: {
+  rootPath: string
+  path: string
+  allowRoot: boolean
+}): boolean {
+  const normalizedRootPath = resolve(rootPath)
+  const normalizedPath = resolve(path)
+  if (normalizedPath === normalizedRootPath) {
+    return allowRoot
+  }
+
+  return normalizedPath.startsWith(`${normalizedRootPath}/`)
+}
+
+function createMovedWorkspacePath({
+  fromPath,
+  toPath,
+  path
+}: {
+  fromPath: string
+  toPath: string
+  path: string
+}): string | null {
+  const normalizedFromPath = resolve(fromPath)
+  const normalizedPath = resolve(path)
+  if (normalizedPath === normalizedFromPath) {
+    return resolve(toPath)
+  }
+
+  if (!isWorkspacePath({ rootPath: normalizedFromPath, path: normalizedPath, allowRoot: false })) {
+    return null
+  }
+
+  return join(resolve(toPath), relative(normalizedFromPath, normalizedPath))
+}
+
+function isSafeWorkspaceEntryName(name: string): boolean {
+  const trimmedName = name.trim()
+  return (
+    trimmedName.length > 0 &&
+    trimmedName === name &&
+    !trimmedName.includes('/') &&
+    !trimmedName.includes('\\') &&
+    trimmedName !== '.' &&
+    trimmedName !== '..'
+  )
 }
 
 function shouldSkipWorkspaceDirectory(name: string): boolean {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
 import { join } from 'node:path'
 
 import {
@@ -67,7 +67,8 @@ registerWorkspacePersistenceIpc(
     draftsDirPath: workspacePersistencePaths.draftsDirPath,
     selectWorkspaceItem,
     selectTypstFile,
-    selectWorkspaceFolder
+    selectWorkspaceFolder,
+    revealPathInFinder: (path) => shell.showItemInFolder(path)
   })
 )
 const templateGalleryService = createTemplateGalleryService({

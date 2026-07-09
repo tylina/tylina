@@ -159,6 +159,7 @@ describe('WorkspaceSidebar', () => {
                 hasUnsavedChanges: false,
                 sourceFileCount: 2,
                 resourceCount: 1,
+                entryCount: 3,
                 mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
                 files: [],
                 treeItems: [
@@ -178,7 +179,9 @@ describe('WorkspaceSidebar', () => {
                     depth: 0,
                     isMain: true,
                     isActive: true,
-                    canOpenAsMain: true
+                    canOpenAsSource: true,
+                    canOpenAsMain: true,
+                    fileKind: 'typst'
                   },
                   {
                     kind: 'file',
@@ -188,7 +191,29 @@ describe('WorkspaceSidebar', () => {
                     depth: 1,
                     isMain: false,
                     isActive: false,
-                    canOpenAsMain: true
+                    canOpenAsSource: true,
+                    canOpenAsMain: true,
+                    fileKind: 'typst'
+                  },
+                  {
+                    kind: 'folder',
+                    path: '/Users/orangex4/workspace/paper/images',
+                    name: 'images',
+                    relativePath: 'images',
+                    depth: 0,
+                    isExpanded: true
+                  },
+                  {
+                    kind: 'file',
+                    path: '/Users/orangex4/workspace/paper/images/logo.svg',
+                    name: 'logo.svg',
+                    relativePath: 'images/logo.svg',
+                    depth: 1,
+                    isMain: false,
+                    isActive: false,
+                    canOpenAsSource: false,
+                    canOpenAsMain: false,
+                    fileKind: 'image'
                   }
                 ],
                 resources: [
@@ -215,7 +240,8 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Files')
     expect(container.querySelector('.workspaceTreeIconFolder')).toBeTruthy()
     expect(container.querySelectorAll('[data-workspace-file-icon="typst"]')).toHaveLength(2)
-    expect(container.querySelector('[data-workspace-resource-icon="image"]')).toBeTruthy()
+    expect(container.querySelector('[data-workspace-file-icon="image"]')).toBeTruthy()
+    expect(container.querySelector('.workspaceResourceTree')).toBeNull()
 
     click(container, '[title="chapters/intro.typ"]')
     expect(onOpenSourceFile).toHaveBeenCalledWith(
@@ -440,6 +466,158 @@ describe('WorkspaceSidebar', () => {
     expect(onRequestOpenItem).toHaveBeenCalledTimes(2)
     expect(screenText(container)).toContain('Files')
   })
+
+  test('searches recent workspaces and file tree entries separately', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    expect(screenText(container)).toContain('Files')
+    click(container, '[data-sidebar-view-toggle]')
+    click(container, '[data-sidebar-icon="search"]')
+    changeInput(container, '[data-testid="workspace-search-input"]', 'scratch')
+
+    expect(screenText(container)).toContain('scratch.typ')
+    expect(screenText(container)).not.toContain('paper')
+
+    click(container, '[data-sidebar-view-toggle]')
+    changeInput(container, '[data-testid="file-tree-search-input"]', 'logo')
+
+    expect(screenText(container)).toContain('logo.svg')
+    expect(screenText(container)).toContain('images')
+    expect(screenText(container)).not.toContain('intro.typ')
+  })
+
+  test('collapses and expands folders in the ordinary file tree', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    expect(screenText(container)).toContain('intro.typ')
+    click(container, '[title="chapters"]')
+    expect(screenText(container)).not.toContain('intro.typ')
+    click(container, '[title="chapters"]')
+    expect(screenText(container)).toContain('intro.typ')
+  })
+
+  test('opens a file tree context menu with real action callbacks', () => {
+    const onCreateWorkspaceEntry = vi.fn()
+    const onRenameWorkspaceEntry = vi.fn()
+    const onDeleteWorkspaceEntry = vi.fn()
+    const onRevealWorkspacePath = vi.fn()
+    const promptSpy = vi.fn(() => 'created.typ')
+    const confirmSpy = vi.fn(() => true)
+    Object.defineProperty(window, 'prompt', {
+      value: promptSpy,
+      configurable: true
+    })
+    Object.defineProperty(window, 'confirm', {
+      value: confirmSpy,
+      configurable: true
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onCreateWorkspaceEntry={onCreateWorkspaceEntry}
+          onRenameWorkspaceEntry={onRenameWorkspaceEntry}
+          onDeleteWorkspaceEntry={onDeleteWorkspaceEntry}
+          onRevealWorkspacePath={onRevealWorkspacePath}
+        />
+      )
+    })
+
+    contextMenu(container, '[title="chapters"]')
+    expect(screenText(container)).toContain('New file')
+    expect(screenText(container)).toContain('New folder')
+    expect(screenText(container)).toContain('Reveal in Finder')
+
+    click(container, '.workspaceContextMenuButton')
+    expect(onCreateWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/orangex4/workspace/paper',
+      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      parentPath: '/Users/orangex4/workspace/paper/chapters',
+      name: 'created.typ',
+      kind: 'file'
+    })
+
+    promptSpy.mockReturnValue('renamed.typ')
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Rename')
+    expect(onRenameWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/orangex4/workspace/paper',
+      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+      name: 'renamed.typ'
+    })
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Delete')
+    expect(onDeleteWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/orangex4/workspace/paper',
+      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      path: '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    })
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Reveal in Finder')
+    expect(onRevealWorkspacePath).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    Reflect.deleteProperty(window, 'prompt')
+    Reflect.deleteProperty(window, 'confirm')
+  })
 })
 
 function createSidebarModel(recentEntries: WorkspaceSidebarRecentEntry[]): WorkspaceSidebarModel {
@@ -484,6 +662,99 @@ function createRecentEntry({
   }
 }
 
+function createFileTreeSidebarModel(): WorkspaceSidebarModel {
+  return {
+    isCollapsed: false,
+    recentEntries: [
+      createRecentEntry({
+        kind: 'workspace',
+        label: 'paper',
+        updatedAt: 20,
+        isActive: true
+      }),
+      createRecentEntry({ kind: 'file', label: 'scratch.typ', updatedAt: 10 })
+    ],
+    workspaces: [
+      {
+        id: '/Users/orangex4/workspace/paper',
+        kind: 'project',
+        label: 'paper',
+        rootPath: '/Users/orangex4/workspace/paper',
+        isActive: true,
+        isVirtual: false,
+        hasUnsavedChanges: false,
+        sourceFileCount: 2,
+        resourceCount: 1,
+        entryCount: 3,
+        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        files: [],
+        resources: [
+          {
+            path: '/Users/orangex4/workspace/paper/images/logo.svg',
+            name: 'logo.svg',
+            relativePath: 'images/logo.svg',
+            kind: 'image'
+          }
+        ],
+        treeItems: [
+          {
+            kind: 'folder',
+            path: '/Users/orangex4/workspace/paper/chapters',
+            name: 'chapters',
+            relativePath: 'chapters',
+            depth: 0,
+            isExpanded: true
+          },
+          {
+            kind: 'file',
+            path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+            name: 'intro.typ',
+            relativePath: 'chapters/intro.typ',
+            depth: 1,
+            isMain: false,
+            isActive: false,
+            canOpenAsSource: true,
+            canOpenAsMain: true,
+            fileKind: 'typst'
+          },
+          {
+            kind: 'folder',
+            path: '/Users/orangex4/workspace/paper/images',
+            name: 'images',
+            relativePath: 'images',
+            depth: 0,
+            isExpanded: true
+          },
+          {
+            kind: 'file',
+            path: '/Users/orangex4/workspace/paper/images/logo.svg',
+            name: 'logo.svg',
+            relativePath: 'images/logo.svg',
+            depth: 1,
+            isMain: false,
+            isActive: false,
+            canOpenAsSource: false,
+            canOpenAsMain: false,
+            fileKind: 'image'
+          },
+          {
+            kind: 'file',
+            path: '/Users/orangex4/workspace/paper/main.typ',
+            name: 'main.typ',
+            relativePath: 'main.typ',
+            depth: 0,
+            isMain: true,
+            isActive: true,
+            canOpenAsSource: true,
+            canOpenAsMain: true,
+            fileKind: 'typst'
+          }
+        ]
+      }
+    ]
+  }
+}
+
 function click(container: HTMLElement, selector: string): void {
   const element = container.querySelector<HTMLElement>(selector)
   expect(element).toBeTruthy()
@@ -497,6 +768,45 @@ function doubleClick(container: HTMLElement, selector: string): void {
   expect(element).toBeTruthy()
   act(() => {
     element?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+  })
+}
+
+function contextMenu(container: HTMLElement, selector: string): void {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        clientX: 24,
+        clientY: 24
+      })
+    )
+  })
+}
+
+function changeInput(container: HTMLElement, selector: string, value: string): void {
+  const element = container.querySelector<HTMLInputElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    if (element) {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(element, value)
+      element.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  })
+}
+
+function clickByText(container: HTMLElement, text: string): void {
+  const element = Array.from(container.querySelectorAll<HTMLElement>('button')).find(
+    (button) => button.textContent?.trim() === text
+  )
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   })
 }
 

@@ -7,11 +7,16 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   openTypstFile: 'tylina:workspace-persistence:open-typst-file',
   openWorkspaceFolder: 'tylina:workspace-persistence:open-workspace-folder',
   openRecentEntry: 'tylina:workspace-persistence:open-recent-entry',
-  deleteRecentEntry: 'tylina:workspace-persistence:delete-recent-entry'
+  deleteRecentEntry: 'tylina:workspace-persistence:delete-recent-entry',
+  createWorkspaceEntry: 'tylina:workspace-persistence:create-workspace-entry',
+  renameWorkspaceEntry: 'tylina:workspace-persistence:rename-workspace-entry',
+  deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
+  revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path'
 } as const
 
 export type PersistedEditorMode = 'document' | 'split'
 export type PersistedRecentEntryKind = 'untitled' | 'workspace' | 'file'
+export type WorkspaceEntryCreateKind = 'file' | 'folder'
 export type WorkspaceItemSelection =
   | { kind: 'file'; path: string }
   | { kind: 'workspace'; path: string }
@@ -49,6 +54,26 @@ export interface PersistedWorkspaceOpenResult {
   recentEntry: PersistedRecentEntry
 }
 
+export interface WorkspaceEntryMutationBase {
+  rootPath: string
+  currentMainFilePath: string | null
+}
+
+export interface WorkspaceCreateEntryRequest extends WorkspaceEntryMutationBase {
+  parentPath: string
+  name: string
+  kind: WorkspaceEntryCreateKind
+}
+
+export interface WorkspaceRenameEntryRequest extends WorkspaceEntryMutationBase {
+  path: string
+  name: string
+}
+
+export interface WorkspaceDeleteEntryRequest extends WorkspaceEntryMutationBase {
+  path: string
+}
+
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
   saveSession(session: PersistedWorkspaceSession): Promise<void>
@@ -57,4 +82,14 @@ export interface WorkspacePersistenceApi {
   openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>
   openRecentEntry(entry: PersistedRecentEntry): Promise<PersistedWorkspaceOpenResult | null>
   deleteRecentEntry(entry: PersistedRecentEntry): Promise<void>
+  createWorkspaceEntry(
+    request: WorkspaceCreateEntryRequest
+  ): Promise<PersistedWorkspaceRecord | null>
+  renameWorkspaceEntry(
+    request: WorkspaceRenameEntryRequest
+  ): Promise<PersistedWorkspaceRecord | null>
+  deleteWorkspaceEntry(
+    request: WorkspaceDeleteEntryRequest
+  ): Promise<PersistedWorkspaceRecord | null>
+  revealWorkspacePath(path: string): Promise<void>
 }

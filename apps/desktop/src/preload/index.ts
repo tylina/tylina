@@ -122,6 +122,18 @@ const api: TylinaApi = {
     },
     deleteRecentEntry(entry) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, entry)
+    },
+    createWorkspaceEntry(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.createWorkspaceEntry, request)
+    },
+    renameWorkspaceEntry(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.renameWorkspaceEntry, request)
+    },
+    deleteWorkspaceEntry(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, request)
+    },
+    revealWorkspacePath(path) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, path)
     }
   },
   templateGallery: {

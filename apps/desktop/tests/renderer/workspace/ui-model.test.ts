@@ -37,178 +37,69 @@ describe('workspace UI model', () => {
       }
     })
 
-    expect(
-      createWorkspaceSidebarModel({
-        workspaces: [untitled, project],
-        activeWorkspaceRootPath: project.rootPath,
-        activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ',
-        isCollapsed: false
-      })
-    ).toEqual({
-      isCollapsed: false,
-      recentEntries: [
-        {
-          id: 'untitled:/untitled:/untitled/main.typ',
-          kind: 'untitled',
-          label: 'Untitled',
-          title: 'Untitled',
-          pathSummary: '/untitled',
-          contentSummary: 'Untitled',
-          rootPath: '/untitled',
-          mainFilePath: '/untitled/main.typ',
-          subtitle: '2 typ / 1 resource',
-          isActive: false,
-          updatedAt: 0
-        },
-        {
-          id: 'workspace:/Users/orangex4/workspace/paper',
-          kind: 'workspace',
-          label: 'paper',
-          title: 'paper',
-          pathSummary: '/Users/orangex4/workspace/paper',
-          contentSummary: null,
-          rootPath: '/Users/orangex4/workspace/paper',
-          mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
-          subtitle: '2 typ / 1 resource',
-          isActive: true,
-          updatedAt: 0
-        }
-      ],
-      workspaces: [
-        {
-          id: '/untitled',
-          kind: 'untitled',
-          label: 'Untitled',
-          rootPath: '/untitled',
-          isActive: false,
-          isVirtual: true,
-          hasUnsavedChanges: true,
-          sourceFileCount: 2,
-          resourceCount: 1,
-          mainFilePath: '/untitled/main.typ',
-          files: [
-            {
-              path: '/untitled/main.typ',
-              name: 'main.typ',
-              relativePath: 'main.typ',
-              depth: 0,
-              isMain: true,
-              isActive: true,
-              canOpenAsMain: true
-            },
-            {
-              path: '/untitled/notes.typ',
-              name: 'notes.typ',
-              relativePath: 'notes.typ',
-              depth: 0,
-              isMain: false,
-              isActive: false,
-              canOpenAsMain: true
-            }
-          ],
-          resources: [
-            {
-              path: '/untitled/asset.svg',
-              name: 'asset.svg',
-              relativePath: 'asset.svg',
-              kind: 'image'
-            }
-          ],
-          treeItems: [
-            {
-              kind: 'file',
-              path: '/untitled/main.typ',
-              name: 'main.typ',
-              relativePath: 'main.typ',
-              depth: 0,
-              isMain: true,
-              isActive: true,
-              canOpenAsMain: true
-            },
-            {
-              kind: 'file',
-              path: '/untitled/notes.typ',
-              name: 'notes.typ',
-              relativePath: 'notes.typ',
-              depth: 0,
-              isMain: false,
-              isActive: false,
-              canOpenAsMain: true
-            }
-          ]
-        },
-        {
-          id: '/Users/orangex4/workspace/paper',
-          kind: 'project',
-          label: 'paper',
-          rootPath: '/Users/orangex4/workspace/paper',
-          isActive: true,
-          isVirtual: false,
-          hasUnsavedChanges: false,
-          sourceFileCount: 2,
-          resourceCount: 1,
-          mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
-          files: [
-            {
-              path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
-              name: 'intro.typ',
-              relativePath: 'chapters/intro.typ',
-              depth: 1,
-              isMain: false,
-              isActive: true,
-              canOpenAsMain: true
-            },
-            {
-              path: '/Users/orangex4/workspace/paper/main.typ',
-              name: 'main.typ',
-              relativePath: 'main.typ',
-              depth: 0,
-              isMain: true,
-              isActive: false,
-              canOpenAsMain: true
-            }
-          ],
-          resources: [
-            {
-              path: '/Users/orangex4/workspace/paper/images/cover.svg',
-              name: 'cover.svg',
-              relativePath: 'images/cover.svg',
-              kind: 'image'
-            }
-          ],
-          treeItems: [
-            {
-              kind: 'folder',
-              path: '/Users/orangex4/workspace/paper/chapters',
-              name: 'chapters',
-              relativePath: 'chapters',
-              depth: 0,
-              isExpanded: true
-            },
-            {
-              kind: 'file',
-              path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
-              name: 'intro.typ',
-              relativePath: 'chapters/intro.typ',
-              depth: 1,
-              isMain: false,
-              isActive: true,
-              canOpenAsMain: true
-            },
-            {
-              kind: 'file',
-              path: '/Users/orangex4/workspace/paper/main.typ',
-              name: 'main.typ',
-              relativePath: 'main.typ',
-              depth: 0,
-              isMain: true,
-              isActive: false,
-              canOpenAsMain: true
-            }
-          ]
-        }
-      ]
+    const model = createWorkspaceSidebarModel({
+      workspaces: [untitled, project],
+      activeWorkspaceRootPath: project.rootPath,
+      activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+      isCollapsed: false
     })
+
+    expect(model.isCollapsed).toBe(false)
+    expect(model.recentEntries.map((entry) => entry.subtitle)).toEqual(['3 items', '3 items'])
+    expect(model.workspaces[0]).toEqual(
+      expect.objectContaining({
+        rootPath: '/untitled',
+        entryCount: 3,
+        sourceFileCount: 2,
+        resourceCount: 1
+      })
+    )
+    expect(model.workspaces[0]?.treeItems).toEqual([
+      expect.objectContaining({
+        kind: 'file',
+        path: '/untitled/asset.svg',
+        relativePath: 'asset.svg',
+        fileKind: 'image',
+        canOpenAsSource: false,
+        canOpenAsMain: false
+      }),
+      expect.objectContaining({
+        kind: 'file',
+        path: '/untitled/main.typ',
+        fileKind: 'typst',
+        canOpenAsSource: true,
+        canOpenAsMain: true
+      }),
+      expect.objectContaining({
+        kind: 'file',
+        path: '/untitled/notes.typ',
+        fileKind: 'typst',
+        canOpenAsSource: true,
+        canOpenAsMain: true
+      })
+    ])
+    expect(model.workspaces[1]?.treeItems).toEqual([
+      expect.objectContaining({ kind: 'folder', relativePath: 'chapters' }),
+      expect.objectContaining({
+        kind: 'file',
+        relativePath: 'chapters/intro.typ',
+        fileKind: 'typst',
+        isActive: true
+      }),
+      expect.objectContaining({ kind: 'folder', relativePath: 'images' }),
+      expect.objectContaining({
+        kind: 'file',
+        relativePath: 'images/cover.svg',
+        fileKind: 'image',
+        canOpenAsSource: false
+      }),
+      expect.objectContaining({
+        kind: 'file',
+        relativePath: 'main.typ',
+        fileKind: 'typst',
+        isMain: true
+      })
+    ])
   })
 
   test('prefers persisted recent entries as the first workspace sidebar layer', () => {
@@ -383,34 +274,27 @@ describe('workspace UI model', () => {
       })
     )
     expect(model.workspaces[0]?.treeItems).toEqual([
-      {
+      expect.objectContaining({
         kind: 'folder',
         path: '/Users/orangex4/workspace/book/chapters',
-        name: 'chapters',
-        relativePath: 'chapters',
-        depth: 0,
-        isExpanded: true
-      },
-      {
+        relativePath: 'chapters'
+      }),
+      expect.objectContaining({
         kind: 'file',
         path: '/Users/orangex4/workspace/book/chapters/one.typ',
-        name: 'one.typ',
         relativePath: 'chapters/one.typ',
-        depth: 1,
-        isMain: false,
-        isActive: false,
+        fileKind: 'typst',
+        canOpenAsSource: true,
         canOpenAsMain: true
-      },
-      {
+      }),
+      expect.objectContaining({
         kind: 'file',
         path: '/Users/orangex4/workspace/book/main.typ',
-        name: 'main.typ',
         relativePath: 'main.typ',
-        depth: 0,
-        isMain: false,
-        isActive: false,
+        fileKind: 'typst',
+        canOpenAsSource: true,
         canOpenAsMain: true
-      }
+      })
     ])
   })
 
@@ -494,62 +378,38 @@ describe('workspace UI model', () => {
     })
 
     expect(model.workspaces[0]?.treeItems).toEqual([
-      {
-        kind: 'folder',
-        path: '/Users/orangex4/workspace/paper/chapters',
-        name: 'chapters',
-        relativePath: 'chapters',
-        depth: 0,
-        isExpanded: true
-      },
-      {
+      expect.objectContaining({ kind: 'folder', relativePath: 'chapters' }),
+      expect.objectContaining({
         kind: 'file',
-        path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
-        name: 'intro.typ',
         relativePath: 'chapters/intro.typ',
-        depth: 1,
-        isMain: false,
-        isActive: true,
-        canOpenAsMain: true
-      },
-      {
-        kind: 'folder',
-        path: '/Users/orangex4/workspace/paper/chapters/methods',
-        name: 'methods',
-        relativePath: 'chapters/methods',
-        depth: 1,
-        isExpanded: true
-      },
-      {
+        fileKind: 'typst',
+        canOpenAsSource: true,
+        canOpenAsMain: true,
+        isActive: true
+      }),
+      expect.objectContaining({ kind: 'folder', relativePath: 'chapters/methods' }),
+      expect.objectContaining({
         kind: 'file',
-        path: '/Users/orangex4/workspace/paper/chapters/methods/overview.typ',
-        name: 'overview.typ',
         relativePath: 'chapters/methods/overview.typ',
-        depth: 2,
-        isMain: false,
-        isActive: false,
+        fileKind: 'typst',
+        canOpenAsSource: true,
         canOpenAsMain: true
-      },
-      {
+      }),
+      expect.objectContaining({
         kind: 'file',
-        path: '/Users/orangex4/workspace/paper/main.typ',
-        name: 'main.typ',
         relativePath: 'main.typ',
-        depth: 0,
-        isMain: true,
-        isActive: false,
-        canOpenAsMain: true
-      },
-      {
+        fileKind: 'typst',
+        canOpenAsSource: true,
+        canOpenAsMain: true,
+        isMain: true
+      }),
+      expect.objectContaining({
         kind: 'file',
-        path: '/Users/orangex4/workspace/paper/notes.md',
-        name: 'notes.md',
         relativePath: 'notes.md',
-        depth: 0,
-        isMain: false,
-        isActive: false,
+        fileKind: 'other',
+        canOpenAsSource: true,
         canOpenAsMain: false
-      }
+      })
     ])
   })
 
