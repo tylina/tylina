@@ -74,7 +74,7 @@ export function WorkspaceSidebar({
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState('')
   const [fileTreeSearchQuery, setFileTreeSearchQuery] = useState('')
-  const [collapsedFolderPaths, setCollapsedFolderPaths] = useState<ReadonlySet<string>>(
+  const [expandedFolderPaths, setExpandedFolderPaths] = useState<ReadonlySet<string>>(
     () => new Set()
   )
   const [contextMenu, setContextMenu] = useState<WorkspaceContextMenuState | null>(null)
@@ -100,7 +100,7 @@ export function WorkspaceSidebar({
   useEffect(() => {
     setContextMenu(null)
     setInspectedTreeItem(null)
-    setCollapsedFolderPaths(new Set())
+    setExpandedFolderPaths(new Set())
   }, [activeRecentEntry?.rootPath])
 
   return (
@@ -255,11 +255,11 @@ export function WorkspaceSidebar({
               ? activeWorkspaces.map((workspace) => (
                   <WorkspaceFileTree
                     workspace={workspace}
-                    collapsedFolderPaths={collapsedFolderPaths}
+                    expandedFolderPaths={expandedFolderPaths}
                     fileTreeSearchQuery={fileTreeSearchQuery}
                     key={workspace.id}
                     onToggleFolder={(folderPath) =>
-                      setCollapsedFolderPaths((currentPaths) =>
+                      setExpandedFolderPaths((currentPaths) =>
                         toggleWorkspaceFolderPath(currentPaths, folderPath)
                       )
                     }
@@ -318,7 +318,7 @@ interface WorkspaceContextMenuState {
 
 function WorkspaceFileTree({
   workspace,
-  collapsedFolderPaths,
+  expandedFolderPaths,
   fileTreeSearchQuery,
   onToggleFolder,
   onOpenSourceFile,
@@ -326,7 +326,7 @@ function WorkspaceFileTree({
   onContextMenu
 }: {
   workspace: WorkspaceSidebarWorkspace
-  collapsedFolderPaths: ReadonlySet<string>
+  expandedFolderPaths: ReadonlySet<string>
   fileTreeSearchQuery: string
   onToggleFolder: (folderPath: string) => void
   onOpenSourceFile: (filePath: string) => void
@@ -335,7 +335,7 @@ function WorkspaceFileTree({
 }): JSX.Element {
   const visibleTreeItems = createVisibleWorkspaceTreeItems({
     treeItems: workspace.treeItems,
-    collapsedFolderPaths,
+    expandedFolderPaths,
     searchQuery: fileTreeSearchQuery
   })
 
@@ -368,7 +368,7 @@ function WorkspaceFileTree({
           item.kind === 'folder' ? (
             <button
               className="workspaceFolderItem"
-              data-expanded={collapsedFolderPaths.has(item.path) ? 'false' : 'true'}
+              data-expanded={expandedFolderPaths.has(item.path) ? 'true' : 'false'}
               key={item.path}
               style={
                 {
@@ -777,11 +777,11 @@ function filterWorkspaceRecentEntries(
 
 function createVisibleWorkspaceTreeItems({
   treeItems,
-  collapsedFolderPaths,
+  expandedFolderPaths,
   searchQuery
 }: {
   treeItems: WorkspaceSidebarTreeItem[]
-  collapsedFolderPaths: ReadonlySet<string>
+  expandedFolderPaths: ReadonlySet<string>
   searchQuery: string
 }): WorkspaceSidebarTreeItem[] {
   const normalizedQuery = normalizeWorkspaceSearchQuery(searchQuery)
@@ -805,11 +805,15 @@ function createVisibleWorkspaceTreeItems({
     }
 
     return treeItems.filter((item) =>
-      item.kind === 'folder' ? visibleFolderPaths.has(item.path) || matchingItemPaths.has(item.path) : matchingItemPaths.has(item.path)
+      item.kind === 'folder'
+        ? visibleFolderPaths.has(item.path) || matchingItemPaths.has(item.path)
+        : matchingItemPaths.has(item.path)
     )
   }
 
-  return treeItems.filter((item) => !isWorkspaceTreeItemHiddenByCollapsedFolder(item, collapsedFolderPaths))
+  return treeItems.filter((item) =>
+    isWorkspaceTreeItemVisibleByExpandedFolders(item, treeItems, expandedFolderPaths)
+  )
 }
 
 function doesWorkspaceTreeItemMatchSearch(
@@ -822,13 +826,21 @@ function doesWorkspaceTreeItemMatchSearch(
   )
 }
 
-function isWorkspaceTreeItemHiddenByCollapsedFolder(
+function isWorkspaceTreeItemVisibleByExpandedFolders(
   item: WorkspaceSidebarTreeItem,
-  collapsedFolderPaths: ReadonlySet<string>
+  treeItems: WorkspaceSidebarTreeItem[],
+  expandedFolderPaths: ReadonlySet<string>
 ): boolean {
-  return createWorkspaceTreeAncestorAbsolutePaths(item.path).some((ancestorPath) =>
-    collapsedFolderPaths.has(ancestorPath)
-  )
+  for (const ancestor of createWorkspaceTreeAncestorRelativePaths(item.relativePath)) {
+    const folder = treeItems.find(
+      (candidate) => candidate.kind === 'folder' && candidate.relativePath === ancestor
+    )
+    if (folder && !expandedFolderPaths.has(folder.path)) {
+      return false
+    }
+  }
+
+  return true
 }
 
 function createWorkspaceTreeAncestorRelativePaths(relativePath: string): string[] {
@@ -836,15 +848,6 @@ function createWorkspaceTreeAncestorRelativePaths(relativePath: string): string[
   const ancestors: string[] = []
   for (let index = 1; index < segments.length; index += 1) {
     ancestors.push(segments.slice(0, index).join('/'))
-  }
-  return ancestors
-}
-
-function createWorkspaceTreeAncestorAbsolutePaths(path: string): string[] {
-  const segments = normalizeWorkspacePath(path).split('/').filter(Boolean)
-  const ancestors: string[] = []
-  for (let index = 1; index < segments.length; index += 1) {
-    ancestors.push(`/${segments.slice(0, index).join('/')}`)
   }
   return ancestors
 }

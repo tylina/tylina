@@ -317,7 +317,7 @@ function createWorkspaceSidebarTreeFileEntries(
   }
 
   return Array.from(entries.values()).sort((left, right) =>
-    compareWorkspacePaths(
+    compareWorkspaceTreeEntryPaths(
       createWorkspaceRelativePath(workspace.rootPath, left.path),
       createWorkspaceRelativePath(workspace.rootPath, right.path)
     )
@@ -566,6 +566,36 @@ function createWorkspaceAbsolutePath(rootPath: string, relativePath: string): st
 
 function compareWorkspacePaths(left: string, right: string): number {
   return normalizePath(left).localeCompare(normalizePath(right), 'en')
+}
+
+function compareWorkspaceTreeEntryPaths(left: string, right: string): number {
+  const leftSegments = normalizePath(left).split('/').filter(Boolean)
+  const rightSegments = normalizePath(right).split('/').filter(Boolean)
+  const segmentCount = Math.max(leftSegments.length, rightSegments.length)
+
+  for (let index = 0; index < segmentCount; index += 1) {
+    const leftSegment = leftSegments[index]
+    const rightSegment = rightSegments[index]
+    if (leftSegment === undefined) {
+      return -1
+    }
+    if (rightSegment === undefined) {
+      return 1
+    }
+    if (leftSegment === rightSegment) {
+      continue
+    }
+
+    const leftIsFolderAtLevel = index < leftSegments.length - 1
+    const rightIsFolderAtLevel = index < rightSegments.length - 1
+    if (leftIsFolderAtLevel !== rightIsFolderAtLevel) {
+      return leftIsFolderAtLevel ? -1 : 1
+    }
+
+    return leftSegment.localeCompare(rightSegment, 'en')
+  }
+
+  return 0
 }
 
 function normalizePath(path: string): string {

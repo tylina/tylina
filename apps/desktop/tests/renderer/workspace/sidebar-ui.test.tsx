@@ -239,10 +239,11 @@ describe('WorkspaceSidebar', () => {
 
     expect(screenText(container)).toContain('Files')
     expect(container.querySelector('.workspaceTreeIconFolder')).toBeTruthy()
-    expect(container.querySelectorAll('[data-workspace-file-icon="typst"]')).toHaveLength(2)
-    expect(container.querySelector('[data-workspace-file-icon="image"]')).toBeTruthy()
+    expect(container.querySelectorAll('[data-workspace-file-icon="typst"]')).toHaveLength(1)
+    expect(container.querySelector('[data-workspace-file-icon="image"]')).toBeNull()
     expect(container.querySelector('.workspaceResourceTree')).toBeNull()
 
+    click(container, '[title="chapters"]')
     click(container, '[title="chapters/intro.typ"]')
     expect(onOpenSourceFile).toHaveBeenCalledWith(
       '/Users/orangex4/workspace/paper/chapters/intro.typ'
@@ -506,7 +507,7 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).not.toContain('intro.typ')
   })
 
-  test('collapses and expands folders in the ordinary file tree', () => {
+  test('keeps folders collapsed by default and expands them on click', () => {
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -529,11 +530,11 @@ describe('WorkspaceSidebar', () => {
       )
     })
 
-    expect(screenText(container)).toContain('intro.typ')
-    click(container, '[title="chapters"]')
     expect(screenText(container)).not.toContain('intro.typ')
     click(container, '[title="chapters"]')
     expect(screenText(container)).toContain('intro.typ')
+    click(container, '[title="chapters"]')
+    expect(screenText(container)).not.toContain('intro.typ')
   })
 
   test('opens a file tree context menu with real action callbacks', () => {
@@ -592,6 +593,7 @@ describe('WorkspaceSidebar', () => {
     })
 
     promptSpy.mockReturnValue('renamed.typ')
+    click(container, '[title="chapters"]')
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Rename')
     expect(onRenameWorkspaceEntry).toHaveBeenCalledWith({

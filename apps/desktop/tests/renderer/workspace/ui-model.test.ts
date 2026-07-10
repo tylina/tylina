@@ -365,6 +365,7 @@ describe('workspace UI model', () => {
       rootPath: '/Users/orangex4/workspace/paper',
       mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
       files: {
+        '/Users/orangex4/workspace/paper/aaa.typ': '= Aaa\n',
         '/Users/orangex4/workspace/paper/main.typ': '= Paper\n',
         '/Users/orangex4/workspace/paper/chapters/intro.typ': '= Intro\n',
         '/Users/orangex4/workspace/paper/chapters/methods/overview.typ': '= Methods\n',
@@ -379,6 +380,14 @@ describe('workspace UI model', () => {
 
     expect(model.workspaces[0]?.treeItems).toEqual([
       expect.objectContaining({ kind: 'folder', relativePath: 'chapters' }),
+      expect.objectContaining({ kind: 'folder', relativePath: 'chapters/methods' }),
+      expect.objectContaining({
+        kind: 'file',
+        relativePath: 'chapters/methods/overview.typ',
+        fileKind: 'typst',
+        canOpenAsSource: true,
+        canOpenAsMain: true
+      }),
       expect.objectContaining({
         kind: 'file',
         relativePath: 'chapters/intro.typ',
@@ -387,10 +396,9 @@ describe('workspace UI model', () => {
         canOpenAsMain: true,
         isActive: true
       }),
-      expect.objectContaining({ kind: 'folder', relativePath: 'chapters/methods' }),
       expect.objectContaining({
         kind: 'file',
-        relativePath: 'chapters/methods/overview.typ',
+        relativePath: 'aaa.typ',
         fileKind: 'typst',
         canOpenAsSource: true,
         canOpenAsMain: true
