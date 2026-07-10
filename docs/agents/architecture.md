@@ -1,0 +1,234 @@
+# Tylina 架构边界
+
+本文档定义当前产品必须维持的系统边界。它不记录 commit 历史，也不固定尚未验证的 IPC 名称或内部类型。
+
+## 核心不变量
+
+1. Typst source 与 workspace resources 是唯一 canonical state。
+2. Document、Split、Monaco、SVG、selection overlay、placeholder 和 lens 都是视图或 editing surface。
+3. Document 语义来自真实 Typst/Tinymist 编译、frame/span、syntax tree、source mapping 或 LSP；前端不解析 Typst 结构。
+4. 编译和渲染可以落后于输入，但不能阻塞、丢失、重排或重复用户编辑。
+5. 任何 rendered mapping 都属于特定 source revision 与 render generation；旧 artifact 不能映射新 source。
+
+## 状态分层
+
+Tylina 同时需要三类状态，不能混写:
+
+### Canonical workspace
+
+- workspace root、main file、active Source file；
+- `.typ` 文件和图片、数据、bib、字体等资源；
+- committed source revision；
+- 用户可撤销的 source/resource patch history；
+- Draft、单文件或真实 workspace 的持久化身份。
+
+### Transient editing state
+
+- Document pending input；
+- IME composition preedit；
+- preview-only placeholder anchor；
+- source lens draft；
+- Monaco suggestion、hover 和 selection；
+- 当前 editing surface、Document target 与 return target。
+
+Transient state 可以编译预览，但不能自行进入 canonical source 或 history。确认、composition commit 或明确 source edit 才形成 canonical patch。
+
+### Successful artifact
+
+- 最近一次成功编译的 document/frame；
+- incremental vector artifact 与 SVG DOM；
+- page metadata；
+- source-to-rendered 与 rendered-to-source query context；
+- diagnostics、revision 和 generation。
+
+编译失败时保留最近成功 artifact，但旧 artifact 只能与它自己的 source revision 一起使用。
+
+## 运行时分层
+
+### Renderer
+
+React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。
+
+主要职责边界:
+
+- `document`: Document surface、pointer、keyboard、IME、feedback 与 scrolling；
+- `editor/state`: canonical/transient 编辑状态与 history；
+- `source-lens`: lens model、布局、Monaco 和 finish lifecycle；
+- `source-editor`: Monaco model 与 Tinymist language-service bridge；
+- `preview`: typst.ts incremental SVG session、page decoration 与 overlays；
+- `workspace`: recents、file tree、session 与 renderer persistence model；
+- `templates`: gallery state、filtering 与 UI；
+- `compile` / `async`: request identity、single-flight 与 latest-result 调度。
+
+### Main 与 preload
+
+Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。
+
+Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
+
+### Document intelligence
+
+`packages/document-intelligence` 是 TypeScript 边界层，负责:
+
+- provider contract；
+- UTF-16 editor offset 与 UTF-8 Typst byte offset 转换；
+- long-lived sidecar client；
+- workspace files/resources 请求；
+- rendered hit、source range、target、caret 和 selection box 映射。
+
+Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
+
+### Rust sidecar
+
+`crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、semantic target 和增量 render artifact。
+
+Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `local/tinymist`，并保持改动最小、可上游。
+
+### Tinymist LSP
+
+Tinymist LSP 是 Source、lens 和未来 Invisible code area 的共同语言服务。它提供或可提供:
+
+- completion、resolve、snippets 与 commit characters；
+- hover、signature help、diagnostics 与 code actions；
+- syntax + semantic highlighting；
+- definition、references、rename 与 workspace symbols；
+- document symbols、folding、selection ranges 与 document links；
+- colors、inlay hints、formatting、lint 与 on-enter；
+- memory files/resources、project resolution 与 `tinymist.pinMain`。
+
+Tylina 不为这些能力写正则替代物。服务未声明某个 capability 时，前端不伪造支持，例如当前不能用 full semantic tokens 冒充 range semantic tokens。
+
+## 编译与输入调度
+
+输入状态必须先同步更新，再异步编译。正确流程是:
+
+```text
+input intent
+  -> update canonical or transient source immediately
+  -> enqueue latest workspace revision
+  -> at most one compile runs
+  -> replace pending request with newest revision
+  -> apply result only if request identity still matches
+```
+
+这不是时间延迟式 debounce。中间 compile request 可以合并，中间用户编辑不能合并丢失。
+
+必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。慢编译时 input bridge 与当前 editing surface 不能被卸载。
+
+开发模式默认使用 release sidecar，以免 Rust debug 性能掩盖真实交互；需要调试 Rust 时使用显式 debug 命令。性能报告必须注明 profile。
+
+## 增量渲染
+
+Document 默认使用 typst.ts/Tinymist 风格的 vector artifact 与增量 SVG DOM:
+
+- long-lived render session；
+- `new` / `diff-v1` frame；
+- merge 后只 patch 变化 DOM；
+- `.typst-page` metadata、page transform、clip 和 page gap；
+- source revision、render generation 和 stale-result guard；
+- 页面始终保持清晰 SVG。
+
+Canvas、PNG 或其它 raster 可以用于缩略图、离屏缓存或专门 viewer，但不能成为默认 Document 视觉层。
+
+渲染 root 在 loading、模式切换和 frame 更新间必须稳定。不能把新 frame patch 到已经脱离 DOM 的旧 root，也不能因为只渲染 viewport 而让视窗外页面永久空白。
+
+下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、generation guard、idle prefetch 和 cleanup。是否采用 viewport partial rendering 必须由多页滚动测试证明，不先写兼容 fallback。
+
+## Source Mapping 与 Document Target
+
+Rendered hit 至少绑定:
+
+- page index 与 page-space coordinate；
+- page metadata；
+- source revision；
+- render generation。
+
+Provider 返回 file path、source range、target kind 和 rendered geometry。Target kind 至少区分 text、visible structure、invisible source、provider coarse 与 no exact target。
+
+禁止从以下内容反向生成 source range:
+
+- SVG `textContent` 或 DOM order；
+- visible text 与 source 字符串匹配；
+- function/parameter 名称；
+- frontend bracket、line prefix 或 regex scan；
+- debug span 或 semantic text layer 的未验证含义。
+
+外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件模式只允许编辑该文件；workspace 模式只允许编辑 root 内受管理文件。
+
+## Monaco 与 LSP 生命周期
+
+- 每个 Source document 有稳定 URI 与 Monaco model。
+- Workspace 切换、active file 切换和 main pin 是不同状态；单击文件只改变 active Source，双击才改变 main。
+- LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。
+- Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。
+- Source editor 使用 `typst` language id；lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
+- Source 获焦时只使用 Monaco 原生 caret/selection/history。Document mirror 是 decoration，不参与 Source 编辑状态。
+- Inlay stale cache只能复用同一 URI、range 和 source scope 的真实结果；真实空结果会清空缓存。
+
+Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
+
+## Workspace 与持久化
+
+产品对象分为:
+
+- Draft: Tylina app data 中的真实单 `.typ` 文件；
+- File: 用户磁盘中的单 `.typ` 文件；
+- Workspace: 用户选择的目录，可有多个 source/resource 和可空 main。
+
+持久化根由 Electron `userData` 决定，测试可用 `TYLINA_USER_DATA_DIR` 覆盖。版本目录 `v1/` 当前职责:
+
+- `settings.json`: 低频用户设置；
+- `recent.json`: 最近工作、workspace/session 与 view state；
+- `templates.json`: 收藏和最近模板；
+- `drafts/<id>/main.typ`: Draft canonical source；
+- `drafts/<id>/metadata.json`: 仅 Draft 的标题与恢复信息。
+
+普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。删除 Draft 删除 app data 中对应目录；移除 recent file/workspace 不删除用户文件。
+
+打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
+
+## Template 初始化
+
+Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 init 能力。
+
+- `[template].path` 决定复制的完整模板目录；
+- `[template].entrypoint` 只决定初始 active/main file；
+- `Open as Draft` 初始化到 Tylina drafts；
+- `Open with Folder` 初始化到用户选择目录；
+- 普通用户目录不写 Tylina template metadata。
+
+缩略图和 catalog 后续可以缓存，但缓存必须有版本、失效、失败和离线策略。不要把临时 HTTP workaround 变成永久内容协议。
+
+## History
+
+Canonical history 记录 source/resource patch，而不是 SVG、DOM 或 Monaco view state。
+
+- Document direct edit、lens commit、Source edit 和 future tool patch 最终进入同一 workspace history；
+- lens preview、IME preedit、placeholder、selection 与 compile result 不进入 history；
+- Source Monaco 可以有自然的输入分组，但跨 surface undo 必须最终按 canonical transaction 解释；
+- 不能为了复用 Monaco history 破坏 Source 自由编辑或 Document transaction。
+
+## 容易回归的边界
+
+以下已经成立的行为仍应保留在测试和架构说明中:
+
+- Lens trigger 与 preview 不污染 canonical source、Source Monaco 或 history；
+- Lens replacement range 在打开时固定，placeholder/remap 不得吞掉相邻空行；
+- 中文 IME preedit 可预览，确认只提交一次，确认后的首个普通字符不丢失；
+- Compile pending 不卸载 input bridge，不丢快速输入；
+- SVG 页面清晰、多页可滚动、模式或项目切换后不白屏；
+- Document 不横向滚动，caret reveal 不把页面吸到顶部；
+- Source 获焦时不触发 Document structure selection/lens；
+- active Source 文件目录只默认展开，用户仍能收起；被隐藏的活动文件由最近可见祖先高亮；
+- semantic text layer 不可见、不可选、不可交互；
+- 旧成功 preview 不映射当前失败 source。
+
+## 验证层级
+
+1. 纯状态测试: target、navigation、history、queue、workspace、persistence、lens patch。
+2. 真实 provider/sidecar 测试: source mapping、targets、UTF 转换、resources、packages、incremental frame。
+3. 真实 Tinymist LSP smoke: capabilities 与多文件 response。
+4. Electron/Playwright/CDP: IME、focus、scroll、SVG、lens、Monaco、workspace、templates。
+5. 大 fixture benchmark: cold/warm compile、render/patch、source query、p50/p95、stale result 与输入完整性。
+
+测试证据应固化为断言和 fixture。临时截图路径、一次本机耗时和 commit 过程不写进长期文档。

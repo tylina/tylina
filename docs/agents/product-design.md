@@ -1,0 +1,231 @@
+# Tylina 产品与界面设计
+
+本文档定义 Tylina 的产品气质和可观察体验。它回答“用户应该感受到什么”，不固定未经验证的像素、组件 API 或实现协议。
+
+## 产品目标
+
+Tylina 是 Typora-like 的 Typst 桌面编辑器。用户主要面对排版后的文档，像使用普通写作工具一样点击、输入、选择、删除和局部编辑；需要理解或修改复杂源码时，再自然进入 Split 或 source lens。
+
+产品首先服务长期写作，而不是展示 Typst 功能。它应当:
+
+- document-first，而不是 IDE-first；
+- local-first，真实文件、草稿和资源都可理解、可恢复；
+- source-backed，不维护第二份富文本模型；
+- 安静、精确、可信，避免用视觉热闹掩盖编辑能力缺口；
+- 对中文、英文、数学、代码和复杂 Typst 包保持同一套交互语言。
+
+## 设计气质
+
+Tylina 的视觉关键词是克制、清晰、轻、原生感和内容优先。
+
+- 大面积留白属于文档，而不是营销 hero 或装饰背景。
+- 控件只在需要时出现；静默写作时，页面、文字和 caret 是主要视觉信号。
+- 色彩用于状态和层级，不用于装饰。默认界面以中性灰、黑白和少量冷色强调构成，避免单一蓝紫、暖棕或渐变主导。
+- 边框、阴影和圆角都要轻。不要把每个区域做成 card，也不要 card 套 card。
+- 使用现有图标库，优先 `@tabler/icons-react`；不手画常见图标，不用带文字的圆角块替代熟悉符号。
+- 动效表达状态变化，例如 chrome 淡入、caret 闪烁、lens 出现和 selection 迁移。动效短而自然，不能拖慢操作或让布局漂移。
+- 紧凑区域使用紧凑字号。大标题只属于真实文档内容，不属于侧栏、弹层或工具面板。
+
+审美判断不是“让界面更漂亮”的后置工作。它要帮助用户分辨当前可编辑位置、选中范围、临时源码、错误和真实文档，降低认知负担。
+
+## 产品表面
+
+用户层面只有两个主要视图:
+
+- Document: 默认写作面，只显示排版文档和极少量 chrome。
+- Split: 左侧 Monaco Source，右侧与 Document 完全相同的文档面。
+
+Source 不是单独的产品模式。源码编辑是 Split 左侧、source lens、Invisible Parts code area 等明确 editing surface。这样既保留自由源码编辑，也避免把用户从文档直接抛进纯 IDE 页面。
+
+Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方向键、selection、lens、错误和滚动行为。Split 只增加 Source 面板，不产生第二套 Document 实现。
+
+## 自然可达性
+
+每个编辑动作按以下顺序选择最自然的入口:
+
+1. 能在 Document 直接完成，就显示 caret 并直接编辑。
+2. 目标是一个可见结构，就显示明确 selection；Enter 或自然触发打开 source lens。
+3. 目标是不可见源码，就打开局部 lens 或页面间 code area。
+4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
+
+不能可靠完成时，应保留反馈并明确限制，不用假 caret、假 selection、常驻按钮或自动切模式伪装成可用。
+
+## Window Chrome
+
+默认窗口接近 Zen mode:
+
+- 文档标题属于原生 titlebar 或等价 window chrome，不在 Document 内容顶部重复显示。
+- 右上角只保留高价值入口，例如侧栏和 Document/Split 切换。
+- 控件在鼠标静默时完全隐藏；鼠标移动到 titlebar 或相关热区附近、键盘 focus-visible、或控件正在交互时才淡入。触发范围是“靠近”，不是必须精准 hover 到不可见按钮。
+- 隐藏控件不应占据可点击热区，避免拦截文档交互。
+- 不显示常驻 toolbar、状态栏、字数面板、错误面板或 inspector。
+
+空文档也直接进入可写状态，不显示 landing page。首次真实内容尚未准备好时，使用 loading 状态，而不是展示示例正文。
+
+## Document Surface
+
+- 页面使用清晰 SVG，不默认光栅化。
+- SVG 宽度跟随 Document 可用宽度；Document 不出现横向滚动条。
+- 页面贴合预览区域，不额外添加左、右或顶部装饰边距。
+- 多页之间只用窄的 `#fafafa` 浅灰间隔表达分页，不增加卡片边框或投影。
+- SVG 内部的 Typst 页面边距属于文档本身，Tylina 不裁掉。
+- 语义文本层、`foreignObject` 或调试层不得可见、可选或可交互。
+
+Caret 必须清晰但不突兀。默认从实色开始闪烁；颜色应根据背景保持对比，深色内容上可变亮，浅色内容上保持深色。Selection 高度应与当前位置文本和 caret 一致，不只覆盖字形上半部。
+
+当键盘导航把当前反馈移出视口时，Document 只滚动到足以看见新 caret、selection 或 lens 的位置，不把所在页面强制吸到顶部。
+
+## Source 与 Split
+
+Split 默认左 Source、右 Document，分隔线可拖动并记忆比例。
+
+- Source 获焦时遵循普通 Monaco 编辑语义。Document 的结构 selection、placeholder 和自动 lens 规则不能侵入 Source。
+- Document 获焦时，Source 只被动镜像 source caret/range；不能同时显示 Monaco 原生 selection 和 Tylina mirror selection。
+- Source 默认自动折行，滚动条轻且窄。
+- 语法高亮来自 Tinymist TextMate grammar，语义高亮来自真实 Tinymist semantic tokens。
+- Completion、hover、diagnostics、inlay hints 和其它 LSP UI 应克制。无结果时不显示占位弹层；刷新时尽量保留上一份仍然有效的真实结果，避免闪烁。
+- Document 与 Source 的 selection、scroll 和 active file 同步应尽力而为，但不能阻塞 Source 的自由编辑。
+
+## Source Lens
+
+Lens 是贴近当前范围的临时源码编辑面，不是 modal、属性检查器或 document-flow 内容。
+
+布局原则:
+
+- 优先放在全部 selection boxes 的下方；空间不足时放上方，再选择视口内不遮挡目标的位置。
+- 只受 Document 可视区域约束，不被单个 SVG 页面边界限制。
+- 左边缘尽量与 selection 左边缘对齐；超出视口时整体平移，而不是制造横向滚动。
+- 宽高随内容增长。短内容保持单行和短宽；多行内容尽量利用可视空间，达到最大高度后才出现内部滚动。
+- Lens 不覆盖正在编辑的 selection；必要时在上、下候选区继续移动。
+- 用户可以临时拖动 lens，位置只属于当前会话。
+
+视觉原则:
+
+- Lens 本体轻、清楚，语法高亮和 caret 是主要内容。
+- 确认与取消是 lens 外侧两个紧邻的圆形 icon 按钮，保留细描边；不塞进编辑器内部，不形成 toolbar。
+- 不显示多余标题、说明、快捷键文字或大面积错误区。
+- 错误复用全局轻量错误位置或贴近当前 editing surface 的提示，不在 lens 下方堆醒目面板。
+
+交互原则见 `document-editing-model.md`。Lens 必须使用 Monaco/Tinymist 能力，并保持 Enter 确认、Escape 取消、边界方向键离开和外部点击 finish 的统一语义。
+
+## Workspace 侧栏
+
+侧栏默认收起，由右上角入口打开。它不是常驻 IDE explorer。
+
+侧栏只在两个视图间轮换:
+
+- Workspaces: 最近工作、Draft、单 `.typ` 文件和 workspace 文件夹。
+- Files: 当前真实 workspace 的文件树。
+
+单文件和 Draft 只有一个文档，不进入 Files。真实 workspace 才显示文件树。
+
+Workspaces:
+
+- 最近项显示名称、路径和轻量摘要；workspace 显示文件夹名和路径。
+- 行本身就是打开入口，不再放一个“打开”按钮。
+- 当前项不可重复打开，避免重入 loading。
+- 删除 Draft 表示删除 Tylina 持久化草稿，需要明确确认；移除文件或 workspace 只从 Recents 删除，不碰用户磁盘。
+- 列表末尾保留无边框、默认空白的操作位；鼠标靠近后在中间显示新建 Draft 和统一打开文件/文件夹图标。
+
+Files:
+
+- 同级文件夹排在文件前；文件夹默认折叠。
+- 活动 Source 文件变化时，默认展开它的祖先目录；用户随后可以手动收起。
+- 活动文件被收起时，由最近可见祖先目录承接高亮；切到新文件后再展开新路径。
+- 单击 `.typ` 打开 Source 文件，双击才切换 main file。
+- 当前 main 只是一种编译入口，不应让其祖先目录永久无法收起。
+- 文件图标、层级、搜索和右键操作保持轻量，不显示 IDE 式 badges 墙。
+
+## Templates
+
+Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Universe 页面布局。
+
+- 支持搜索、分类、学科、收藏和最近模板。
+- 应用的 `Templates` 菜单先提供 Gallery 入口，再列出有限数量的收藏模板，用分隔线隔开最近模板快捷项。
+- 中间列表优先用于快速比较，右侧详情用于确认；两者的图片都完整 `contain`、居中，并让边框贴合图片比例。
+- 不同长宽比的封面不能被裁切、拉伸或挤入说明区域。
+- 详情说明和操作区固定在剩余布局中，不随封面高宽漂移或重叠。
+- 收藏按钮在列表和详情都可点击，收藏态使用实心星形。
+- 操作文案是 `Open as Draft` 与 `Open with Folder`。
+- 初始化复制 `typst.toml` 中 `[template].path` 指向的整个模板目录；entrypoint 只决定打开和编译哪个文件。
+
+首次加载可以先显示稳定骨架；缩略图失败应有安静的占位，不反复闪烁或发起无限请求。后续缓存设计必须有失效策略，不能为了“有缓存”引入难以维护的自制协议。
+
+## 辅助工具层
+
+Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工具，但它们不应全部常驻在默认界面。
+
+具体功能是否进入产品、采用哪个范围，统一在 `product-decisions.md` 决定；本节只约束被采纳后的 UI 形态。
+
+优先考虑:
+
+- exported document outline 与 source syntax outline，明确区分两者；
+- labels/references 管理、undefined/duplicate/unused 提示；
+- symbol palette，支持搜索、分类和插入；手写符号识别后置；
+- document summary: page/word/character、fonts、resources 与 compile inputs；
+- font browser: 搜索、复制 Typst family name、生成 `#set text`；
+- find/replace 与 workspace full-text search；
+- resource paste/drop、图片/数据/字体导入；
+- package 浏览、文档、安装与本地 package 管理；
+- profiling、lint、format 与可解释的 performance report；
+- PDF/SVG/PNG，以及验证成熟后再开放的 HTML/Markdown/Text export。
+
+这些工具通过 titlebar menu、command palette、临时 popover、workspace 视图或独立 modal 进入。无关时完全隐藏，不新增常驻 activity bar。
+
+Typesetter 的 magnifier、色觉模拟和 centered scrolling 值得作为阅读/无障碍偏好评估。Hilbert 的 matrix、plot、diagram、citation 和 visual builder 可作为后置插件化工具；它们必须生成清楚、可继续编辑的 Typst source，不能成为 Core Document 编辑能力的替代品。
+
+## Draft、文件与工作区
+
+- Draft 是 Tylina app data 中的真实 `.typ` 文件，可以有多个、可改名、自动恢复。
+- 只有 Save、Save As 或明确保存动作才把 Draft 移到用户选择的位置。
+- 单文件直接编辑该文件。
+- Workspace 打开目录后可以没有 main；用户双击 `.typ` 才设为 main。重新打开时可以恢复上次 main。
+- 打开新的目录时，旧 Source 与 Document 立即退出，不继续显示上一个项目内容。
+- 文件选择器优先回到上次打开位置的同级目录，减少重复导航。
+
+## Loading、Pending 与错误
+
+首屏和项目切换期间使用白底 loading 层覆盖旧主视图，文案保持简短，例如 `Loading`。没有成功渲染前，不展示假页面或假 caret。
+
+已经有成功预览时:
+
+- 编译 pending 保留上一版成功 SVG，但不让旧 mapping 冒充当前 source。
+- 新输入先得到编辑反馈，不能等待编译才进入状态。
+- 编译失败保留成功预览，并在相关 editing surface 附近给轻量错误。
+- 无错误时不显示常驻 diagnostics 或 status。
+
+错误提示说明发生了什么和下一步，不自动切换 Split，不抢走输入焦点。
+
+## 空白提示
+
+Typst 会折叠部分空格和空行，但用户仍需知道这些 source 状态。Caret 位于连续空白处时，可以显示极小、半透明的计数气泡:
+
+- 符号模式: 空格使用 `␣`，换行使用换行符号；单个换行不显示数字 `1`。
+- 颜色模式: 只显示数字，用深中性灰和深蓝区分类型。
+- 关闭: 完全不显示。
+
+提示不参与 source mapping，不改变布局，不遮挡文字。它属于用户偏好设置，不是永久可见的编辑器标记。
+
+## IME、键盘与无障碍
+
+- 中文 IME 候选窗跟随真实 Document 或 lens caret，不出现在窗口左上角。
+- Composition preedit 可以实时预览，但不进入 canonical source 或 history；确认后只提交最终文本一次。
+- 输入法确认后的第一个普通字符、空格或数字不能被吞。
+- 键盘导航、selection、lens 和 Workspace 都应有 focus-visible 与 aria label。
+- 图标按钮提供 tooltip；不依赖颜色独自表达错误、收藏或选中。
+- 常用操作应能通过鼠标发现，快捷键是效率入口，不是唯一入口。
+
+## UX 验收
+
+视觉或交互改动完成前，至少检查:
+
+- Document-only 与 Split 右侧是否一致；
+- 中文、英文、数学和大字号 caret/selection 是否对齐；
+- Lens 是否在视口内、避开目标、获得焦点且不会残留 Monaco widget；
+- 快速输入、Backspace、IME 和慢编译是否不丢操作；
+- 页面切换、项目切换和增量 SVG 更新是否不白屏、不跳页、不模糊；
+- 侧栏、titlebar 和弹层静默时是否足够安静；
+- 窄窗口、长文本、不同封面比例和多页文档是否无溢出或遮挡；
+- 错误、loading、pending 与成功状态是否不会互相冒充。
+
+真实窗口截图是检查手段，不是文档历史。通过后把可复现行为固化进测试，不在本文件累积临时截图路径。

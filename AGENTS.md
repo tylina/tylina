@@ -1,51 +1,51 @@
 # Tylina Agent Rules
 
-Short project-specific rules. General coding hygiene is not repeated here.
+Project-specific rules only. General coding hygiene is intentionally omitted.
 
-## Read The Project
+## Read By Task
 
-- Before behavior changes, read the relevant parts of `docs/agents/roadmap.md`, `todos.md`, `document-editing-model.md`, and `backend-readiness.md`.
-- Treat docs as direction, not frozen truth. If verified implementation changes the plan, update `docs/agents`.
-- Core references that Tylina will rely on: `local/tinymist`, `local/typst.ts`, `local/monaco-editor`.
-- Product references for similar Typst IDE/editor experience: `local/typesetter`, `local/hilbert-editor`.
-- Typst example corpus: `local/github/compiled`.
+- Product and UI work: `docs/agents/product-design.md`.
+- Document interaction work: `docs/agents/document-editing-model.md`.
+- Compiler, renderer, provider, LSP, workspace, or persistence work: `docs/agents/architecture.md`.
+- Priorities and acceptance: `docs/agents/roadmap.md` and `docs/agents/todos.md`.
+- Unresolved feature and product choices: `docs/agents/product-decisions.md`.
+- External implementation research: `docs/agents/reference-projects.md`.
+- Read only the relevant sections. Update a contract when verified behavior changes; do not append implementation diaries.
 
-## Use The Right Process
+## Product Invariants
 
-- Use superpowers skills when they apply: brainstorming for design, systematic debugging for bugs, TDD for behavior changes, verification-before-completion before success claims.
-- Bugs need root cause first: reproduce, trace data flow, add a failing regression test, then fix.
-
-## Product Architecture
-
-- Tylina is a Typora-like Typst editor. Document mode is the default experience; Typst source is the only canonical state.
-- Rendered SVG is only a visual, hit-test, caret/selection, and lens surface. It is not a document model.
-- Real editing must use Typst/Tinymist-aware providers, real Typst compilation, real source mapping, or real Tinymist LSP.
-- Source/Split is free-form source editing. It must not become a fallback excuse for missing Document behavior.
+- Tylina is a document-first, Typora-like Typst editor. Document is the default surface; Split is the explicit source surface.
+- Typst source and resources are the only canonical document state. SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
+- Document editing uses real Typst/Tinymist compilation, source mapping, semantic targets, or LSP. Source editing remains free-form.
+- Preserve Chinese IME, source history, last-successful preview, and responsive input while compilation is pending.
 
 ## No Shortcuts
 
-- Do not infer Typst structure with regex, function names, parameter names, line prefixes, bracket matching, frontend scans, SVG text, DOM order, debug spans, semantic text layers, or visible text matching.
-- Do not add one-off logic for cases like `#let`, `figure`, `caption`, `rect`, spaces, newlines, or a specific key sequence.
-- Delete or rewrite old code/tests that protect scaffold behavior, fake caret, heuristic mapping, DOM mapping, or wrong UX.
-- Placeholder anchors are preview-only or mapping-query-only. They must never enter canonical source, history, Source editor text, clipboard output, or user files.
+- Never infer Typst structure from regexes, function or parameter names, brackets, line prefixes, SVG text, DOM order, debug spans, or visible-text matching.
+- Do not add one-off behavior for a sample function, package, whitespace shape, or key sequence. Fix the provider/state boundary that owns the behavior.
+- Placeholder anchors are preview-only or query-only. They never enter canonical source, history, Monaco, clipboard data, or user files.
+- Delete obsolete scaffold, heuristic, compatibility, and fallback paths when the current design makes them wrong.
 
-## Document Editing
+## Work Method
 
-- While Document is active, state must resolve to exactly one feedback target: text caret, visible structure selection, invisible-source lens/code area, provider-coarse lens, or placeholder anchor.
-- Target priority is `text span > visible structure / invisible source > placeholder anchor`.
-- `#`, `$`, `@`, and attachable `<label>` should open source-lens drafts when direct editing would break compilation or require source context.
-- Lens draft success may update preview. Only confirmation writes source/history. Failed drafts keep the last successful preview.
-- Document-only and Split-right Document must share the same input, IME, arrows, selection, deletion, Enter, lens, and invisible-parts behavior.
-- Do not regress Chinese IME. Changes to Document input bridge, lens, Source editor, compile queue, anchors, or focus handling must preserve composition, candidate confirmation, and post-IME normal typing.
-
-## Code Shape
-
-- Keep these responsibilities separated: provider adapters, editor state, Document target/navigation, input bridge/IME, source lens, source editor/LSP, renderer overlays, workspace persistence, template gallery.
-- Do not add new source or test files over 1000 lines.
-- When touching oversized files, extract focused modules or tests instead of adding more mixed responsibility.
+- When available, use the matching Superpowers workflow for design, systematic debugging, TDD, and verification before completion.
+- For bugs: reproduce, trace the state transition, add the smallest failing regression test, then fix the root cause.
+- Keep input state synchronous. Compilation may coalesce revisions, but it must not block, drop, or reorder user edits.
 
 ## Verification
 
-- Prefer precise state/model regression tests for Document target, navigation, selection, lens, placeholder, source patch, workspace, and persistence behavior.
-- UX-sensitive work also needs real-window proof: Electron/CDP/Playwright, screenshots, or equivalent checks for caret, selection, lens, IME, scroll, SVG, workspace, and templates.
-- Source mapping, Document target, LSP, compilation, and incremental SVG should use real Tinymist/Typst or the real sidecar. Mocks only prove boundaries.
+- Prefer precise state/model regression tests for behavior and state transitions.
+- Mapping, targets, compilation, LSP, and incremental rendering require real Tinymist/Typst or the real sidecar; mocks only prove boundaries.
+- UX-sensitive changes also require real-window checks for layout, caret, selection, lens, IME, scrolling, workspace, or templates.
+
+## Code Shape
+
+- Keep provider adapters, editor state, Document targets/navigation, input/IME, source lens, Source/LSP, rendering, workspace persistence, and templates separate.
+- Source and test files stay below 1000 lines. When touching an oversized file, extract a focused module instead of extending mixed responsibility.
+- Tests live under the matching domain in `apps/desktop/tests` or the relevant Rust crate test tree.
+
+## References
+
+- Core: `local/tinymist`, `local/typst`, `local/typst.ts`, `local/monaco-editor`.
+- Product: `local/typesetter`, `local/hilbert-editor`.
+- Fixtures: `local/github/compiled`.
