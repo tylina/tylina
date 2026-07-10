@@ -1,0 +1,101 @@
+import { describe, expect, test, vi } from 'vitest'
+
+import { createWorkspaceState } from '@tylina/document-intelligence'
+
+import type { ExportApi } from '../../../src/shared/export'
+import {
+  chooseExportDestination,
+  executeExport,
+  normalizeTinymistExportResponse
+} from '../../../src/renderer/src/export/execution'
+import { createDefaultExportSettings } from '../../../src/renderer/src/export/model'
+import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+
+describe('export execution', () => {
+  test('exports canonical workspace source and delegates only file writing to main', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': '= Current source\n' }
+    })
+    const response = {
+      path: null,
+      data: Buffer.from('%PDF').toString('base64')
+    }
+    const session = {
+      exportDocument: vi.fn(async () => response)
+    } as unknown as SourceEditorLanguageServiceSession
+    const api = createExportApi()
+
+    const result = await executeExport({
+      api,
+      session,
+      workspace,
+      settings: createDefaultExportSettings('pdf'),
+      destination: null,
+      reveal: true
+    })
+
+    expect(session.exportDocument).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ rootPath: '/project' }),
+      command: 'tinymist.exportPdf',
+      options: {}
+    })
+    expect(api.writeResult).toHaveBeenCalledWith({
+      workspaceRootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      format: 'pdf',
+      extension: 'pdf',
+      response,
+      destination: null,
+      pageNumberTemplate: undefined,
+      reveal: true
+    })
+    expect(result.paths).toEqual(['/project/main.pdf'])
+  })
+
+  test('chooses a directory for unmerged page exports', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/deck.typ',
+      files: { '/project/deck.typ': '#pagebreak()\n' }
+    })
+    const api = createExportApi()
+
+    await chooseExportDestination({
+      api,
+      workspace,
+      settings: createDefaultExportSettings('svg')
+    })
+
+    expect(api.chooseDestination).toHaveBeenCalledWith({
+      workspaceRootPath: '/project',
+      mainFilePath: '/project/deck.typ',
+      format: 'svg',
+      extension: 'svg',
+      multiple: true
+    })
+  })
+
+  test('normalizes Tinymist paged responses that use the Rust field name', () => {
+    expect(
+      normalizeTinymistExportResponse({
+        total_pages: 2,
+        items: [{ page: 0, path: '/tmp/page-1.png', data: 'AA==' }]
+      })
+    ).toEqual({
+      totalPages: 2,
+      items: [{ page: 0, path: '/tmp/page-1.png', data: 'AA==' }]
+    })
+  })
+})
+
+function createExportApi(): ExportApi {
+  return {
+    resolveWorkspace: vi.fn(async ({ workspace }) => workspace),
+    chooseDestination: vi.fn(async () => ({ kind: 'directory' as const, path: '/exports' })),
+    writeResult: vi.fn(async () => ({ paths: ['/project/main.pdf'] })),
+    onQuickPdf: vi.fn(() => () => undefined),
+    onShowTool: vi.fn(() => () => undefined)
+  }
+}

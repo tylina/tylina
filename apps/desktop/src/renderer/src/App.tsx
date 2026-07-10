@@ -56,6 +56,9 @@ import {
 } from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
 import { TemplateGalleryModal } from './templates/gallery/ui'
+import { ExportToolModal } from './export/tool-ui'
+import { useExportController } from './export/use-export-controller'
+import { QuickExportNotice } from './export/quick-notice'
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import { useWorkspaceSession } from './workspace/use-workspace-session'
@@ -97,6 +100,7 @@ export function App(): JSX.Element {
   const editorSettings = window.tylina?.editorSettings
   const workspacePersistence = window.tylina?.workspacePersistence
   const templateGallery = window.tylina?.templateGallery
+  const exportApi = window.tylina?.export
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
@@ -233,6 +237,12 @@ export function App(): JSX.Element {
       syncedSourceEditorDocument?.uri === sourceLensLanguageContext.document.uri &&
       syncedSourceEditorDocument.version === sourceLensLanguageContext.document.version
   )
+  const exportController = useExportController({
+    api: exportApi,
+    session: sourceEditorLanguageServiceSession,
+    workspace: editorState.workspace,
+    canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
+  })
   const workspaceSidebarModel = createWorkspaceSidebarModel({
     workspaces: [editorState.workspace],
     browsingWorkspace: browsingWorkspaceRecord,
@@ -577,6 +587,15 @@ export function App(): JSX.Element {
           onOpenResult={applyPersistedWorkspaceOpenResult}
         />
       ) : null}
+      {exportApi ? (
+        <ExportToolModal
+          isOpen={exportController.isExportToolOpen}
+          onClose={exportController.closeExportTool}
+          onChooseDestination={exportController.chooseDestination}
+          onExport={exportController.runExport}
+        />
+      ) : null}
+      <QuickExportNotice notice={exportController.quickExportNotice} />
     </main>
   )
 

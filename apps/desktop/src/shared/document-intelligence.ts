@@ -9,6 +9,7 @@ import type {
 
 import type { SourceEditorLanguageServiceApi } from './source-editor-language-service'
 import type { EditorSettingsApi } from './editor-settings'
+import type { ExportApi } from './export'
 import type { TemplateGalleryApi } from './template-gallery'
 import type { WorkspacePersistenceApi } from './workspace-persistence'
 
@@ -135,6 +136,7 @@ export interface TylinaApi {
   }
   sourceEditorLanguageService: SourceEditorLanguageServiceApi
   editorSettings: EditorSettingsApi
+  export: ExportApi
   workspacePersistence: WorkspacePersistenceApi
   templateGallery: TemplateGalleryApi
 }

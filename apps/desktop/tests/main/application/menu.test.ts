@@ -8,6 +8,8 @@ describe('application menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
+    const onQuickExportPdf = vi.fn()
+    const onOpenExportTool = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
       platform: 'linux',
@@ -31,13 +33,16 @@ describe('application menu', () => {
       whitespaceHintDisplay: 'symbol',
       onSetWhitespaceHintDisplay,
       onOpenTemplateGallery,
-      onOpenTemplate
+      onOpenTemplate,
+      onQuickExportPdf,
+      onOpenExportTool
     })
 
     expect(menu.map((item) => item.label)).toEqual([
       'File',
       'Edit',
       'Templates',
+      'Export',
       'View',
       'Window'
     ])
@@ -54,6 +59,12 @@ describe('application menu', () => {
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')
+
+    const exportItems = expectSubmenuItems(menu.find((item) => item.label === 'Export'))
+    exportItems[0].click?.({} as never, undefined as never, {} as never)
+    exportItems[2].click?.({} as never, undefined as never, {} as never)
+    expect(onQuickExportPdf).toHaveBeenCalledOnce()
+    expect(onOpenExportTool).toHaveBeenCalledOnce()
   })
 })
 

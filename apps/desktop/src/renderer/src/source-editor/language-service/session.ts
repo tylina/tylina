@@ -31,6 +31,15 @@ export interface SourceEditorLanguageServiceSession {
     document: SourceEditorDocument
     contentChanges?: SourceEditorTextDocumentContentChange[]
   }): Promise<void>
+  exportDocument({
+    workspace,
+    command,
+    options
+  }: {
+    workspace: WorkspaceState
+    command: string
+    options: Record<string, unknown>
+  }): Promise<unknown>
   closeDocument({ document }: { document: Pick<SourceEditorDocument, 'uri'> }): Promise<void>
   closeWorkspaceDocuments(): Promise<void>
   dispose(): void
@@ -56,6 +65,56 @@ export function createSourceEditorLanguageServiceSession({
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
   let pinnedMainFilePath: string | null = null
   let supportsCompletionItemResolve = false
+
+  async function syncCurrentDocument({
+    workspace,
+    document,
+    contentChanges
+  }: {
+    workspace: WorkspaceState
+    document: SourceEditorDocument
+    contentChanges?: SourceEditorTextDocumentContentChange[]
+  }): Promise<boolean> {
+    const sessionToken = await ensureInitialized(workspace)
+    if (!sessionToken) {
+      return false
+    }
+    await syncWorkspaceResources({
+      client,
+      workspace,
+      syncedResourceContentsByUri
+    })
+    if (!isCurrentWorkspaceSession(sessionToken)) {
+      return false
+    }
+    await closeStaleWorkspaceDocuments({
+      client,
+      documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document })
+    })
+    if (!isCurrentWorkspaceSession(sessionToken)) {
+      return false
+    }
+    await syncWorkspaceDocuments({
+      client,
+      workspace,
+      activeDocument: document,
+      activeContentChanges: contentChanges
+    })
+    if (!isCurrentWorkspaceSession(sessionToken)) {
+      return false
+    }
+    await pinWorkspaceMainFile({
+      client,
+      workspace,
+      pinnedMainFilePathRef: {
+        get: () => pinnedMainFilePath,
+        set: (filePath) => {
+          pinnedMainFilePath = filePath
+        }
+      }
+    })
+    return isCurrentWorkspaceSession(sessionToken)
+  }
 
   async function ensureInitialized(workspace: WorkspaceState): Promise<WorkspaceSessionToken | null> {
     const languageServiceWorkspace = createSourceEditorLanguageServiceWorkspace(workspace)
@@ -125,43 +184,21 @@ export function createSourceEditorLanguageServiceSession({
     },
 
     async syncDocument({ workspace, document, contentChanges }) {
-      const sessionToken = await ensureInitialized(workspace)
-      if (!sessionToken) {
-        return
-      }
-      await syncWorkspaceResources({
-        client,
+      await syncCurrentDocument({ workspace, document, contentChanges })
+    },
+
+    async exportDocument({ workspace, command, options }) {
+      const document = createSourceEditorDocument({
         workspace,
-        syncedResourceContentsByUri
+        filePath: workspace.mainFilePath
       })
-      if (!isCurrentWorkspaceSession(sessionToken)) {
-        return
+      const isReady = await syncCurrentDocument({ workspace, document })
+      if (!isReady) {
+        throw new Error('Tinymist workspace changed while preparing the export')
       }
-      await closeStaleWorkspaceDocuments({
-        client,
-        documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document })
-      })
-      if (!isCurrentWorkspaceSession(sessionToken)) {
-        return
-      }
-      await syncWorkspaceDocuments({
-        client,
-        workspace,
-        activeDocument: document,
-        activeContentChanges: contentChanges
-      })
-      if (!isCurrentWorkspaceSession(sessionToken)) {
-        return
-      }
-      await pinWorkspaceMainFile({
-        client,
-        workspace,
-        pinnedMainFilePathRef: {
-          get: () => pinnedMainFilePath,
-          set: (filePath) => {
-            pinnedMainFilePath = filePath
-          }
-        }
+      return client.executeCommand({
+        command,
+        args: [document.filePath, options, { write: false, open: false }]
       })
     },
 

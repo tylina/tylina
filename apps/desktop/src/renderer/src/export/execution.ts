@@ -1,0 +1,130 @@
+import type { WorkspaceState } from '@tylina/document-intelligence'
+
+import type {
+  ExportApi,
+  ExportDestination,
+  TinymistExportResponse,
+  WriteExportResultResponse
+} from '../../../shared/export'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import {
+  createTinymistExportCommand,
+  getExportExtension,
+  isPagedFileExport,
+  validateExportSettings,
+  type ExportSettings
+} from './model'
+
+export async function executeExport({
+  api,
+  session,
+  workspace,
+  settings,
+  destination,
+  reveal
+}: {
+  api: ExportApi
+  session: SourceEditorLanguageServiceSession
+  workspace: WorkspaceState
+  settings: ExportSettings
+  destination: ExportDestination | null
+  reveal: boolean
+}): Promise<WriteExportResultResponse> {
+  const validationErrors = validateExportSettings(settings)
+  const firstError = Object.values(validationErrors)[0]
+  if (firstError) {
+    throw new Error(firstError)
+  }
+
+  const request = createTinymistExportCommand(settings)
+  const exportWorkspace = await api.resolveWorkspace({ workspace })
+  const response = normalizeTinymistExportResponse(
+    await session.exportDocument({
+      workspace: exportWorkspace,
+      command: request.command,
+      options: request.options
+    })
+  )
+
+  return api.writeResult({
+    workspaceRootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    format: settings.format,
+    extension: getExportExtension(settings),
+    response,
+    destination,
+    pageNumberTemplate:
+      isPagedFileExport(settings) && settings.pageNumberTemplate.trim()
+        ? settings.pageNumberTemplate.trim()
+        : undefined,
+    reveal
+  })
+}
+
+export function chooseExportDestination({
+  api,
+  workspace,
+  settings
+}: {
+  api: ExportApi
+  workspace: WorkspaceState
+  settings: ExportSettings
+}): Promise<ExportDestination | null> {
+  return api.chooseDestination({
+    workspaceRootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    format: settings.format,
+    extension: getExportExtension(settings),
+    multiple: isPagedFileExport(settings)
+  })
+}
+
+export function normalizeTinymistExportResponse(value: unknown): TinymistExportResponse {
+  if (!isRecord(value)) {
+    throw new Error('Tinymist returned no export result')
+  }
+
+  if (Array.isArray(value.items)) {
+    const totalPages = asNonNegativeInteger(value.totalPages ?? value.total_pages)
+    const items = value.items.map((item) => {
+      if (!isRecord(item)) {
+        throw new Error('Tinymist returned an invalid paged export result')
+      }
+      return {
+        page: asNonNegativeInteger(item.page),
+        path: asNullableString(item.path),
+        data: asNullableString(item.data)
+      }
+    })
+    if (items.length === 0) {
+      throw new Error('Tinymist exported no pages')
+    }
+    return { totalPages, items }
+  }
+
+  return {
+    path: asNullableString(value.path),
+    data: asNullableString(value.data)
+  }
+}
+
+function asNullableString(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null
+  }
+  if (typeof value !== 'string') {
+    throw new Error('Tinymist returned invalid export data')
+  }
+  return value
+}
+
+function asNonNegativeInteger(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new Error('Tinymist returned invalid page metadata')
+  }
+  return value
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}

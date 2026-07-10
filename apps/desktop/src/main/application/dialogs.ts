@@ -1,5 +1,6 @@
-import { dialog, type OpenDialogOptions } from 'electron'
+import { dialog, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 
+import type { ExportFormatId } from '../../shared/export'
 import type { WorkspaceItemSelection } from '../../shared/workspace-persistence'
 
 interface WorkspaceDialogOptions {
@@ -63,6 +64,37 @@ export async function selectWorkspaceFolder({
 export async function selectTemplateProjectFolder(): Promise<string | null> {
   const result = await dialog.showOpenDialog({
     title: 'Create Typst Project from Template',
+    properties: ['openDirectory', 'createDirectory']
+  })
+  return result.canceled ? null : result.filePaths[0] ?? null
+}
+
+export async function selectExportFile({
+  defaultPath,
+  extension,
+  format
+}: {
+  defaultPath: string
+  extension: string
+  format: ExportFormatId
+}): Promise<string | null> {
+  const options: SaveDialogOptions = {
+    title: `Export ${format.toUpperCase()}`,
+    defaultPath,
+    filters: [{ name: format.toUpperCase(), extensions: [extension] }]
+  }
+  const result = await dialog.showSaveDialog(options)
+  return result.canceled ? null : result.filePath ?? null
+}
+
+export async function selectExportDirectory({
+  defaultPath
+}: {
+  defaultPath: string
+}): Promise<string | null> {
+  const result = await dialog.showOpenDialog({
+    title: 'Choose Export Folder',
+    defaultPath,
     properties: ['openDirectory', 'createDirectory']
   })
   return result.canceled ? null : result.filePaths[0] ?? null

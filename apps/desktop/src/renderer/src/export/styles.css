@@ -1,0 +1,481 @@
+.exportToolBackdrop {
+  position: fixed;
+  z-index: 45;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(247, 248, 250, 0.9);
+  color: #22252b;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  backdrop-filter: blur(2px);
+}
+
+.exportTool {
+  display: grid;
+  width: min(980px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 48px));
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: 64px minmax(0, 1fr) 76px;
+  overflow: hidden;
+  border: 1px solid #d8dce3;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 24px 64px rgba(34, 39, 48, 0.15);
+}
+
+.exportToolHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 0 24px;
+  border-bottom: 1px solid #e8eaf0;
+}
+
+.exportToolHeader > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.exportToolHeader h2,
+.exportOptionsHeading h3 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+.exportToolHeader h2 {
+  font-size: 18px;
+  font-weight: 680;
+}
+
+.exportToolHeader span,
+.exportOptionsHeading span {
+  color: #858b96;
+  font-size: 12px;
+}
+
+.exportToolIconButton {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #5d626b;
+  background: transparent;
+  cursor: default;
+}
+
+.exportToolIconButton:hover:not(:disabled) {
+  color: #17191d;
+  background: #f1f2f5;
+}
+
+.exportToolBody {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: 166px minmax(0, 1fr);
+}
+
+.exportFormatRail {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 10px;
+  border-right: 1px solid #e8eaf0;
+  background: #fafbfc;
+}
+
+.exportFormatRail button {
+  display: grid;
+  width: 100%;
+  min-height: 40px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 5px;
+  color: #5c626c;
+  background: transparent;
+  cursor: default;
+  text-align: left;
+}
+
+.exportFormatRail button:hover {
+  color: #24272d;
+  background: #f0f2f5;
+}
+
+.exportFormatRail button.isActive {
+  color: #174f91;
+  background: #e9f0f9;
+  font-weight: 650;
+}
+
+.exportOptionsPane {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: 58px minmax(0, 1fr);
+}
+
+.exportOptionsHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 20px 34px 12px;
+}
+
+.exportOptionsHeading h3 {
+  font-size: 16px;
+  font-weight: 670;
+}
+
+.exportOptionsScroll {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 34px 30px;
+  scrollbar-width: thin;
+  scrollbar-color: #c7cbd3 transparent;
+}
+
+.exportField,
+.exportToggle {
+  display: grid;
+  min-height: 58px;
+  grid-template-columns: minmax(132px, 0.32fr) minmax(220px, 1fr);
+  align-items: center;
+  column-gap: 24px;
+  border-bottom: 1px solid #eff0f3;
+}
+
+.exportField > span,
+.exportToggle > span {
+  color: #4c515a;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.exportFieldControl {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+
+.exportField input[type='text'],
+.exportField input[type='number'],
+.exportField select {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cfd3db;
+  border-radius: 5px;
+  outline: none;
+  color: #25282e;
+  background: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.exportField input:focus,
+.exportField select:focus {
+  border-color: #6b96cb;
+  box-shadow: 0 0 0 2px rgba(77, 130, 193, 0.13);
+}
+
+.exportField input::placeholder {
+  color: #a0a5ae;
+}
+
+.exportFieldControl small {
+  flex: 0 0 auto;
+  color: #7c828d;
+  font-size: 11px;
+}
+
+.exportField em {
+  grid-column: 2;
+  align-self: start;
+  margin: -7px 0 7px;
+  color: #a23d3d;
+  font-size: 11px;
+  font-style: normal;
+}
+
+.exportField.hasError input,
+.exportField.hasError select {
+  border-color: #c98181;
+}
+
+.exportToggle input[type='checkbox'] {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  appearance: none;
+  border-radius: 9px;
+  outline: none;
+  background: #c8ccd3;
+  cursor: default;
+  transition: background 120ms ease;
+}
+
+.exportToggle input[type='checkbox']::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(22, 25, 30, 0.25);
+  content: '';
+  transition: transform 120ms ease;
+}
+
+.exportToggle input[type='checkbox']:checked {
+  background: #3775ba;
+}
+
+.exportToggle input[type='checkbox']:checked::after {
+  transform: translateX(14px);
+}
+
+.exportColorControl {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.exportColorControl input[type='color'] {
+  width: 34px;
+  height: 34px;
+  padding: 3px;
+  border: 1px solid #cfd3db;
+  border-radius: 5px;
+  background: #ffffff;
+}
+
+.exportNoOptions {
+  padding: 18px 0;
+  border-top: 1px solid #eff0f3;
+  border-bottom: 1px solid #eff0f3;
+  color: #858b95;
+  font-size: 13px;
+}
+
+.exportToolFooter {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  padding: 12px 18px 12px 24px;
+  border-top: 1px solid #e8eaf0;
+  background: #fbfbfc;
+}
+
+.exportDestination {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.exportDestination button {
+  display: inline-flex;
+  height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid #ccd1d9;
+  border-radius: 5px;
+  color: #34383f;
+  background: #ffffff;
+  cursor: default;
+}
+
+.exportDestination button:hover:not(:disabled) {
+  border-color: #aeb5c0;
+  background: #f7f8fa;
+}
+
+.exportDestinationPath {
+  min-width: 0;
+  overflow: hidden;
+  color: #777d87;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exportToolActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+}
+
+.exportRevealToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #666c76;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.exportRevealToggle input {
+  margin: 0;
+  accent-color: #3977ba;
+}
+
+.exportRunButton {
+  display: inline-flex;
+  min-width: 104px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 16px;
+  border: 1px solid #2868ae;
+  border-radius: 5px;
+  color: #ffffff;
+  background: #3477bd;
+  cursor: default;
+  font-weight: 650;
+}
+
+.exportRunButton:hover:not(:disabled) {
+  background: #2d6dac;
+}
+
+.exportRunButton:disabled {
+  border-color: #aebdce;
+  background: #aebdce;
+}
+
+.exportStatus {
+  display: inline-flex;
+  max-width: 220px;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exportStatus.isSuccess {
+  color: #28704b;
+}
+
+.exportStatus.isError {
+  color: #9b3c3c;
+}
+
+.exportSpinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: export-spin 700ms linear infinite;
+}
+
+@keyframes export-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.quickExportNotice {
+  position: fixed;
+  z-index: 38;
+  right: 22px;
+  bottom: 20px;
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid rgba(191, 197, 207, 0.9);
+  border-radius: 6px;
+  color: #3f444d;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 7px 22px rgba(29, 34, 42, 0.12);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  font-size: 12px;
+}
+
+.quickExportNotice.isError {
+  color: #963c3c;
+}
+
+@media (max-width: 720px) {
+  .exportToolBackdrop {
+    padding: 10px;
+  }
+
+  .exportTool {
+    width: calc(100vw - 20px);
+    height: calc(100vh - 20px);
+    grid-template-rows: 58px minmax(0, 1fr) auto;
+  }
+
+  .exportToolBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .exportFormatRail {
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid #e8eaf0;
+  }
+
+  .exportFormatRail button {
+    width: auto;
+    min-width: 84px;
+  }
+
+  .exportField,
+  .exportToggle {
+    grid-template-columns: minmax(100px, 0.35fr) minmax(150px, 1fr);
+  }
+
+  .exportToolFooter {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .exportToolActions {
+    justify-content: space-between;
+  }
+}

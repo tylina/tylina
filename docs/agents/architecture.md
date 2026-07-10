@@ -58,6 +58,7 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 - `preview`: typst.ts incremental SVG session、page decoration 与 overlays；
 - `workspace`: recents、file tree、session 与 renderer persistence model；
 - `templates`: gallery state、filtering 与 UI；
+- `export`: Tinymist command/options、当前 workspace 同步、Export Tool 与状态提示；
 - `compile` / `async`: request identity、single-flight 与 latest-result 调度。
 
 ### Main 与 preload
@@ -65,6 +66,8 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。
 
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
+
+导出遵守同一边界: renderer 只提交当前 canonical workspace、格式参数与用户选择的 destination；main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数据并调用系统 reveal。普通文件与 workspace 不复制到临时目录，Draft 路径转换只存在于 main export/persistence 边界。
 
 ### Document intelligence
 
@@ -97,6 +100,22 @@ Tinymist LSP 是 Source、lens 和未来 Invisible code area 的共同语言服�
 - memory files/resources、project resolution 与 `tinymist.pinMain`。
 
 Tylina 不为这些能力写正则替代物。服务未声明某个 capability 时，前端不伪造支持，例如当前不能用 full semantic tokens 冒充 range semantic tokens。
+
+## 导出链路
+
+导出复用 Tinymist LSP 的 `tinymist.export*` commands，不在 renderer 或 Rust sidecar 重写 PDF/image/conversion 引擎:
+
+```text
+canonical workspace
+  -> resolve Draft to real storage paths when needed
+  -> sync all memory files/resources
+  -> tinymist.pinMain
+  -> tinymist.export* with write:false, open:false
+  -> validate single/paged response
+  -> main writes files and optionally reveals the first result
+```
+
+Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化成 `totalPages` 后再进入产品模型。导出响应中的建议 path 不直接信任；最终路径来自 Tylina 默认规则或原生 destination dialog。多页模板只解释 Tinymist 已有的 `{p}`、`{0p}`/`{n}` 与 `{t}`。
 
 ## 编译与输入调度
 

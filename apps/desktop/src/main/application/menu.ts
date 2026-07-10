@@ -12,7 +12,9 @@ export function createApplicationMenuTemplate({
   whitespaceHintDisplay,
   onSetWhitespaceHintDisplay,
   onOpenTemplateGallery,
-  onOpenTemplate
+  onOpenTemplate,
+  onQuickExportPdf,
+  onOpenExportTool
 }: {
   appName: string
   platform: NodeJS.Platform
@@ -21,6 +23,8 @@ export function createApplicationMenuTemplate({
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
+  onQuickExportPdf: () => void
+  onOpenExportTool: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
     favoriteTemplates: templateState?.favoriteTemplates ?? [],
@@ -57,6 +61,21 @@ export function createApplicationMenuTemplate({
     {
       label: 'Templates',
       submenu: templatesSubmenu
+    },
+    {
+      label: 'Export',
+      submenu: [
+        {
+          label: 'Export as PDF',
+          accelerator: 'CmdOrCtrl+Shift+E',
+          click: onQuickExportPdf
+        },
+        { type: 'separator' },
+        {
+          label: 'Export Tool…',
+          click: onOpenExportTool
+        }
+      ]
     },
     {
       label: 'View',

@@ -9,6 +9,7 @@ import {
   normalizeWhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
+import { EXPORT_CHANNELS } from '../shared/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 
@@ -99,6 +100,27 @@ const api: TylinaApi = {
           listener
         )
       }
+    }
+  },
+  export: {
+    resolveWorkspace(request) {
+      return ipcRenderer.invoke(EXPORT_CHANNELS.resolveWorkspace, request)
+    },
+    chooseDestination(request) {
+      return ipcRenderer.invoke(EXPORT_CHANNELS.chooseDestination, request)
+    },
+    writeResult(request) {
+      return ipcRenderer.invoke(EXPORT_CHANNELS.writeResult, request)
+    },
+    onQuickPdf(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EXPORT_CHANNELS.quickPdf, listener)
+      return () => ipcRenderer.removeListener(EXPORT_CHANNELS.quickPdf, listener)
+    },
+    onShowTool(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EXPORT_CHANNELS.showTool, listener)
+      return () => ipcRenderer.removeListener(EXPORT_CHANNELS.showTool, listener)
     }
   },
   workspacePersistence: {

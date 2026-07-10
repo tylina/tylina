@@ -26,6 +26,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Document 已有真实 caret/selection、placeholder、draft compile、history、IME input bridge 与 source lens 基础；
 - Source/Lens 已接真实 Tinymist LSP、TextMate syntax 与 semantic tokens；
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
+- 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
 - 生产代码与测试已按 document/editor/source-lens/source-editor/workspace/templates 等域拆分。
 
 这些只是基础，不代表相应用户流程已经完整。容易回归的边界写在 `architecture.md` 与 `document-editing-model.md`，完成历史由 git 和测试承担。
@@ -154,7 +155,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - source formatting/lint/find/replace；
 - syntax/exported outline、labels、symbols、fonts、packages；
 - document summary、profiling 与 resource operations；
-- PDF/SVG/PNG export，成熟后再评估 HTML/Markdown/Text。
+- 已接入导出格式的真实项目质量验收，以及 PDFPC/slides/PPTX 后续路线。
 
 ### F. 复杂结构与包
 

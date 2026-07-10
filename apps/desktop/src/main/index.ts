@@ -25,7 +25,10 @@ import {
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
 import { createApplicationMenuTemplate } from './application/menu'
 import { createMainWindow } from './application/window'
+import { createExportFileService, registerExportIpc } from './export/service'
 import {
+  selectExportDirectory,
+  selectExportFile,
   selectTemplateProjectFolder,
   selectTypstFile,
   selectWorkspaceFolder,
@@ -37,6 +40,7 @@ import {
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
+import { EXPORT_CHANNELS } from '../shared/export'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -81,6 +85,15 @@ const templateGalleryService = createTemplateGalleryService({
   })
 })
 registerTemplateGalleryIpc(ipcMain, templateGalleryService, () => refreshApplicationMenu())
+registerExportIpc(
+  ipcMain,
+  createExportFileService({
+    draftsDirPath: workspacePersistencePaths.draftsDirPath,
+    chooseFile: selectExportFile,
+    chooseDirectory: selectExportDirectory,
+    revealPath: (path) => shell.showItemInFolder(path)
+  })
+)
 ipcMain.handle(
   EDITOR_SETTINGS_CHANNELS.updateWhitespaceHintDisplay,
   (_event, value: unknown) => {
@@ -135,7 +148,9 @@ async function refreshApplicationMenu(): Promise<void> {
         whitespaceHintDisplay,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onOpenTemplateGallery: () => showTemplateGallery(null),
-        onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec })
+        onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
+        onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
+        onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool)
       })
     )
   )
@@ -154,4 +169,9 @@ function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {
 function showTemplateGallery(payload: { spec?: string } | null): void {
   const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   targetWindow?.webContents.send(TEMPLATE_GALLERY_CHANNELS.showBrowser, payload)
+}
+
+function showExportAction(channel: string): void {
+  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  targetWindow?.webContents.send(channel)
 }

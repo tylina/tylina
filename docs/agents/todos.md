@@ -110,7 +110,8 @@
 - [ ] 区分并实现 exported document outline 与 source syntax outline。
 - [ ] 评估 Labels/References、Symbols、Fonts、Packages、Document Summary 与 Profiling 的克制工具入口。
 - [ ] 参考 Tinymist on-enter、lint、formatter 与 resource paste/drop，避免前端复制 Typst 语义。
-- [ ] 设计 PDF/SVG/PNG export；HTML/Markdown/Text 只在真实 Tinymist output 质量验收后开放。
+- [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收已接入的 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
+- [ ] 评估 Tinymist Bundle 的安全目录写入；在内存导出不受支持前不提供假实现。
 - [ ] 完成外部 package/source 的只读 navigation UX，不允许 Document 或 lens 编辑 workspace 外文件。
 
 ## P2: Typst 写作结构

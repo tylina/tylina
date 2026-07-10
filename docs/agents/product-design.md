@@ -151,6 +151,21 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 
 首次加载可以先显示稳定骨架；缩略图失败应有安静的占位，不反复闪烁或发起无限请求。后续缓存设计必须有失效策略，不能为了“有缓存”引入难以维护的自制协议。
 
+## 导出
+
+`Export` 菜单提供两个层级:
+
+- `Export as PDF` 直接导出当前 main，在 source 所在实体目录生成同名 PDF，并让 Finder 或系统文件浏览器定位该文件；
+- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text 与 Query。
+
+导出读取当前 canonical workspace，而不是重新读取可能过期的磁盘 source。Renderer 在执行前同步全部内存 `.typ` 文件与 resources、pin main，再调用真实 Tinymist export command；Tinymist 只返回内存数据，Electron main 负责原生 destination dialog、受控写盘和 reveal。
+
+Draft 在产品状态中保留 `/drafts/<id>` 身份，但导出前由 main 映射到 `Application Support/Tylina/v1/drafts/<id>` 的真实路径，并仍以当前内存内容覆盖 Tinymist workspace。这个转换是存储边界，不允许扩散成 UI 路径特判。
+
+Export Tool 使用格式侧栏、参数表单和固定底部操作区，不复制 Tinymist 的卡片布局。PNG/SVG 支持页范围、分页文件名与合并；PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
+
+Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。PDFPC、HTML Slides 与 PPTX 继续按 `product-decisions.md` 的独立质量路线评估。
+
 ## 辅助工具层
 
 Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工具，但它们不应全部常驻在默认界面。
@@ -168,7 +183,7 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - resource paste/drop、图片/数据/字体导入；
 - package 浏览、文档、安装与本地 package 管理；
 - profiling、lint、format 与可解释的 performance report；
-- PDF/SVG/PNG，以及验证成熟后再开放的 HTML/Markdown/Text export。
+- 导出后的格式质量检查、PDFPC 与 slides/PPTX 路线。
 
 这些工具通过 titlebar menu、command palette、临时 popover、workspace 视图或独立 modal 进入。无关时完全隐藏，不新增常驻 activity bar。
 
