@@ -8,6 +8,8 @@ import {
   type PersistedWorkspaceOpenResult,
   type PersistedWorkspaceRecord,
   type PersistedWorkspaceSession,
+  type WorkspaceFolderChangedEvent,
+  type WorkspaceFolderRefreshRequest,
   type WorkspaceCreateEntryRequest,
   type WorkspaceDeleteEntryRequest,
   type WorkspaceItemSelection,
@@ -30,6 +32,10 @@ import {
   createSplitWorkspacePersistenceState,
   readPersistedDraftWorkspace
 } from './drafts'
+import {
+  createWorkspaceFolderWatcher,
+  type WorkspaceFolderWatcher
+} from './watcher'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -42,10 +48,25 @@ export interface WorkspacePersistenceServiceOptions {
   selectTypstFile?: (options?: WorkspacePickerOptions) => Promise<string | null>
   selectWorkspaceFolder?: (options?: WorkspacePickerOptions) => Promise<string | null>
   revealPathInFinder?: (path: string) => Promise<void> | void
+  showPathInfo?: (path: string) => Promise<void> | void
+  openPath?: (path: string) => Promise<void> | void
+  copyText?: (text: string) => Promise<void> | void
 }
 
 export interface WorkspacePickerOptions {
   defaultPath?: string
+}
+
+export interface WorkspacePersistenceService
+  extends Omit<
+    WorkspacePersistenceApi,
+    'setWorkspaceFolderWatch' | 'onWorkspaceFolderChanged'
+  > {
+  watchWorkspaceFolder(
+    rootPath: string | null,
+    onChanged: (event: WorkspaceFolderChangedEvent) => void
+  ): Promise<void>
+  dispose(): void
 }
 
 export function createWorkspacePersistenceService({
@@ -56,9 +77,13 @@ export function createWorkspacePersistenceService({
   selectWorkspaceItem = async () => null,
   selectTypstFile = async () => null,
   selectWorkspaceFolder = async () => null,
-  revealPathInFinder = async () => undefined
-}: WorkspacePersistenceServiceOptions): WorkspacePersistenceApi {
+  revealPathInFinder = async () => undefined,
+  showPathInfo = revealPathInFinder,
+  openPath = revealPathInFinder,
+  copyText = async () => undefined
+}: WorkspacePersistenceServiceOptions): WorkspacePersistenceService {
   let lastExternalWorkspacePickerDirectoryPath: string | null = null
+  let workspaceFolderWatcher: WorkspaceFolderWatcher | null = null
 
   const createWorkspacePickerOptions = async (): Promise<WorkspacePickerOptions> => ({
     ...(lastExternalWorkspacePickerDirectoryPath
@@ -276,11 +301,59 @@ export function createWorkspacePersistenceService({
     },
     async revealWorkspacePath(path) {
       await revealPathInFinder(path)
+    },
+    async showWorkspacePathInfo(path) {
+      await showPathInfo(path)
+    },
+    async openWorkspacePath(path) {
+      await openPath(path)
+    },
+    async copyWorkspaceText(text) {
+      await copyText(text)
+    },
+    async refreshWorkspaceFolder(request) {
+      return refreshWorkspaceFolder(request)
+    },
+    async watchWorkspaceFolder(rootPath, onChanged) {
+      workspaceFolderWatcher?.close()
+      workspaceFolderWatcher = null
+      if (!rootPath) {
+        return
+      }
+
+      const normalizedRootPath = resolve(rootPath)
+      workspaceFolderWatcher = createWorkspaceFolderWatcher({
+        rootPath: normalizedRootPath,
+        onInvalidate: () => onChanged({ rootPath: normalizedRootPath })
+      })
+    },
+    dispose() {
+      workspaceFolderWatcher?.close()
+      workspaceFolderWatcher = null
     }
   }
 
   function rememberExternalWorkspacePickerDirectoryPath(path: string): void {
     lastExternalWorkspacePickerDirectoryPath = dirname(path)
+  }
+}
+
+async function refreshWorkspaceFolder(
+  request: WorkspaceFolderRefreshRequest
+): Promise<PersistedWorkspaceRecord | null> {
+  const rootPath = createWorkspaceExistingEntryPath({
+    rootPath: request.rootPath,
+    path: request.rootPath,
+    allowRoot: true
+  })
+  if (!rootPath) {
+    return null
+  }
+
+  try {
+    return await createWorkspaceRecordFromFolder(rootPath, request.currentMainFilePath)
+  } catch {
+    return null
   }
 }
 
@@ -348,7 +421,7 @@ function createRecentEntryWorkspacePickerDefaultPath(
 
 export function registerWorkspacePersistenceIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
-  service: WorkspacePersistenceApi
+  service: WorkspacePersistenceService
 ): void {
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.loadSession, () => service.loadSession())
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, (_event, session: unknown) =>
@@ -379,6 +452,38 @@ export function registerWorkspacePersistenceIpc(
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, (_event, path: unknown) =>
     service.revealWorkspacePath(typeof path === 'string' ? path : '')
   )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.showWorkspacePathInfo, (_event, path: unknown) =>
+    service.showWorkspacePathInfo(typeof path === 'string' ? path : '')
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspacePath, (_event, path: unknown) =>
+    service.openWorkspacePath(typeof path === 'string' ? path : '')
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.copyWorkspaceText, (_event, text: unknown) =>
+    service.copyWorkspaceText(typeof text === 'string' ? text : '')
+  )
+  ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.refreshWorkspaceFolder,
+    (_event, request: unknown) =>
+      service.refreshWorkspaceFolder(normalizeWorkspaceFolderRefreshRequest(request))
+  )
+  ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch,
+    (event, rootPath: unknown) =>
+      service.watchWorkspaceFolder(typeof rootPath === 'string' ? rootPath : null, (change) => {
+        if (!event.sender.isDestroyed()) {
+          event.sender.send(WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged, change)
+        }
+      })
+  )
+}
+
+function normalizeWorkspaceFolderRefreshRequest(value: unknown): WorkspaceFolderRefreshRequest {
+  const request = value as Partial<WorkspaceFolderRefreshRequest>
+  return {
+    rootPath: typeof request?.rootPath === 'string' ? request.rootPath : '',
+    currentMainFilePath:
+      typeof request?.currentMainFilePath === 'string' ? request.currentMainFilePath : null
+  }
 }
 
 function createOpenResultFromRecentEntry(

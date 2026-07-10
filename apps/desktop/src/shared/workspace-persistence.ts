@@ -11,7 +11,13 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   createWorkspaceEntry: 'tylina:workspace-persistence:create-workspace-entry',
   renameWorkspaceEntry: 'tylina:workspace-persistence:rename-workspace-entry',
   deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
-  revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path'
+  revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path',
+  showWorkspacePathInfo: 'tylina:workspace-persistence:show-workspace-path-info',
+  openWorkspacePath: 'tylina:workspace-persistence:open-workspace-path',
+  copyWorkspaceText: 'tylina:workspace-persistence:copy-workspace-text',
+  refreshWorkspaceFolder: 'tylina:workspace-persistence:refresh-workspace-folder',
+  setWorkspaceFolderWatch: 'tylina:workspace-persistence:set-workspace-folder-watch',
+  workspaceFolderChanged: 'tylina:workspace-persistence:workspace-folder-changed'
 } as const
 
 export type PersistedEditorMode = 'document' | 'split'
@@ -74,6 +80,15 @@ export interface WorkspaceDeleteEntryRequest extends WorkspaceEntryMutationBase 
   path: string
 }
 
+export interface WorkspaceFolderRefreshRequest {
+  rootPath: string
+  currentMainFilePath: string | null
+}
+
+export interface WorkspaceFolderChangedEvent {
+  rootPath: string
+}
+
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
   saveSession(session: PersistedWorkspaceSession): Promise<void>
@@ -92,4 +107,12 @@ export interface WorkspacePersistenceApi {
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>
   revealWorkspacePath(path: string): Promise<void>
+  showWorkspacePathInfo(path: string): Promise<void>
+  openWorkspacePath(path: string): Promise<void>
+  copyWorkspaceText(text: string): Promise<void>
+  refreshWorkspaceFolder(
+    request: WorkspaceFolderRefreshRequest
+  ): Promise<PersistedWorkspaceRecord | null>
+  setWorkspaceFolderWatch(rootPath: string | null): Promise<void>
+  onWorkspaceFolderChanged(handler: (event: WorkspaceFolderChangedEvent) => void): () => void
 }

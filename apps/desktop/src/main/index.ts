@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, shell } from 'electron'
 import { join } from 'node:path'
 
 import {
@@ -25,6 +25,7 @@ import {
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
 import { createApplicationMenuTemplate } from './application/menu'
 import { createMainWindow } from './application/window'
+import { createHostPathActions } from './application/path-actions'
 import { createExportFileService, registerExportIpc } from './export/service'
 import {
   selectExportDirectory,
@@ -52,6 +53,13 @@ const workspacePersistencePaths = createWorkspacePersistencePaths(
     overridePath: process.env.TYLINA_USER_DATA_DIR
   })
 )
+const hostPathActions = createHostPathActions({
+  platform: process.platform,
+  revealPath: (path) => shell.showItemInFolder(path),
+  openPath: async (path) => {
+    await shell.openPath(path)
+  }
+})
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 
 if (isDev && remoteDebuggingPort) {
@@ -63,17 +71,21 @@ registerDocumentIntelligenceIpc(
   createDocumentIntelligenceService(createDefaultSidecarProcessOptions())
 )
 registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
+const workspacePersistenceService = createWorkspacePersistenceService({
+  settingsFilePath: workspacePersistencePaths.settingsFilePath,
+  recentFilePath: workspacePersistencePaths.recentFilePath,
+  draftsDirPath: workspacePersistencePaths.draftsDirPath,
+  selectWorkspaceItem,
+  selectTypstFile,
+  selectWorkspaceFolder,
+  revealPathInFinder: (path) => shell.showItemInFolder(path),
+  showPathInfo: hostPathActions.showPathInfo,
+  openPath: hostPathActions.openPath,
+  copyText: (text) => clipboard.writeText(text)
+})
 registerWorkspacePersistenceIpc(
   ipcMain,
-  createWorkspacePersistenceService({
-    settingsFilePath: workspacePersistencePaths.settingsFilePath,
-    recentFilePath: workspacePersistencePaths.recentFilePath,
-    draftsDirPath: workspacePersistencePaths.draftsDirPath,
-    selectWorkspaceItem,
-    selectTypstFile,
-    selectWorkspaceFolder,
-    revealPathInFinder: (path) => shell.showItemInFolder(path)
-  })
+  workspacePersistenceService
 )
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
@@ -133,6 +145,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('before-quit', () => {
+  workspacePersistenceService.dispose()
   sourceEditorLanguageService.dispose?.()
   templateLanguageService.dispose?.()
 })

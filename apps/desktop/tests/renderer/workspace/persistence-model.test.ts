@@ -14,6 +14,7 @@ import {
   createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
   createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
   applyPersistedWorkspaceOpenResultToState,
+  reconcileWorkspaceFolderSnapshot,
   createPersistedRecentEntryId,
   filterPersistedRecentEntriesByRemovedIds,
   removePersistedRecentEntry,
@@ -26,6 +27,70 @@ const draftMainFilePath = `${draftRootPath}/main.typ`
 const draftNotesFilePath = `${draftRootPath}/notes.typ`
 
 describe('workspace persistence model', () => {
+  test('merges disk tree changes without overwriting locally edited Typst source', () => {
+    const rootPath = '/project'
+    const mainFilePath = `${rootPath}/main.typ`
+    const previousDisk = {
+      rootPath,
+      mainFilePath,
+      activeSourceFilePath: mainFilePath,
+      files: {
+        [mainFilePath]: { path: mainFilePath, contents: '= Main\n' }
+      },
+      resources: {}
+    }
+    const current = {
+      ...previousDisk,
+      files: {
+        [mainFilePath]: { path: mainFilePath, contents: '= Locally edited\n' }
+      }
+    }
+    const pdfPath = `${rootPath}/main.pdf`
+    const nextDisk = {
+      ...previousDisk,
+      files: {
+        [mainFilePath]: { path: mainFilePath, contents: '= Externally edited\n' }
+      },
+      resources: {
+        [pdfPath]: { path: pdfPath, kind: 'other' as const, contentsBase64: 'JVBERg==' }
+      }
+    }
+
+    expect(
+      reconcileWorkspaceFolderSnapshot({ current, previousDisk, nextDisk })
+    ).toEqual({
+      ...current,
+      resources: nextDisk.resources
+    })
+  })
+
+  test('accepts external Typst edits when the in-memory file still matches the prior disk snapshot', () => {
+    const rootPath = '/project'
+    const mainFilePath = `${rootPath}/main.typ`
+    const previousDisk = {
+      rootPath,
+      mainFilePath,
+      activeSourceFilePath: mainFilePath,
+      files: {
+        [mainFilePath]: { path: mainFilePath, contents: '= Main\n' }
+      },
+      resources: {}
+    }
+    const nextDisk = {
+      ...previousDisk,
+      files: {
+        [mainFilePath]: { path: mainFilePath, contents: '= External\n' }
+      }
+    }
+
+    expect(
+      reconcileWorkspaceFolderSnapshot({
+        current: previousDisk,
+        previousDisk,
+        nextDisk
+      }).files[mainFilePath]?.contents
+    ).toBe('= External\n')
+  })
   test('serializes the active workspace, main file, active file, mode, and sidebar state', () => {
     const workspace = createWorkspaceState({
       rootPath: draftRootPath,

@@ -133,6 +133,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - recents、templates 与 settings；
 - 外部文件只读/不可编辑边界；
 - file tree、search 与系统 dialog。
+- 目录 workspace 的文件树由主进程监听并异步重扫；新增输出（如 PDF）自动出现，内存中尚未保存的 source 优先于磁盘快照。
 
 ### D. Compiler、Renderer 与 Provider
 

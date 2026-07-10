@@ -156,6 +156,33 @@ const api: TylinaApi = {
     },
     revealWorkspacePath(path) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, path)
+    },
+    showWorkspacePathInfo(path) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.showWorkspacePathInfo, path)
+    },
+    openWorkspacePath(path) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspacePath, path)
+    },
+    copyWorkspaceText(text) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.copyWorkspaceText, text)
+    },
+    refreshWorkspaceFolder(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.refreshWorkspaceFolder, request)
+    },
+    setWorkspaceFolderWatch(rootPath) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch, rootPath)
+    },
+    onWorkspaceFolderChanged(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const event = value as { rootPath?: unknown }
+        if (typeof event.rootPath === 'string') {
+          handler({ rootPath: event.rootPath })
+        }
+      }
+      ipcRenderer.on(WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged, listener)
+      return () => {
+        ipcRenderer.removeListener(WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged, listener)
+      }
     }
   },
   templateGallery: {

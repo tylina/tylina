@@ -87,7 +87,8 @@
 - [ ] 验证新 workspace 可无 main；双击设置 main，重新打开恢复上次 main，切换 workspace 清空旧 Document/Source。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步。
-- [ ] 处理磁盘文件 watcher、source rename cache invalidation 与 imported/include dependency 更新。
+- [x] 目录 workspace 的 Files tree 监听磁盘新增、删除与资源变化；导出文件无需手动刷新即可出现，刷新不得覆盖本地未保存的 Typst source。
+- [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；不持久化 SVG 或 transient draft。
 

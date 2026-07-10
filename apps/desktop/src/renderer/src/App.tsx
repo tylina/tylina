@@ -136,7 +136,10 @@ export function App(): JSX.Element {
     handleCreateWorkspaceEntry,
     handleRenameWorkspaceEntry,
     handleDeleteWorkspaceEntry,
-    handleRevealWorkspacePath
+    handleRevealWorkspacePath,
+    handleShowWorkspacePathInfo,
+    handleOpenWorkspacePath,
+    handleCopyWorkspaceText
   } = useWorkspaceSession({
     workspacePersistence,
     editorState,
@@ -518,6 +521,9 @@ export function App(): JSX.Element {
         onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
         onRevealWorkspacePath={handleRevealWorkspacePath}
+        onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
+        onOpenWorkspacePath={handleOpenWorkspacePath}
+        onCopyWorkspaceText={handleCopyWorkspaceText}
       />
       <AppTitlebar
         editorMode={editorState.mode}

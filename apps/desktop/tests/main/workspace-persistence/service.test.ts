@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import type { PersistedWorkspaceSession } from '../../../src/shared/workspace-persistence'
 import { createWorkspacePersistenceService } from '../../../src/main/workspace-persistence/service'
@@ -781,5 +781,93 @@ describe('workspace persistence service', () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+
+  test('refreshes an open workspace folder after files are created on disk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-refresh-workspace-'))
+    const mainFilePath = join(dir, 'main.typ')
+    const exportedPdfPath = join(dir, 'main.pdf')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+
+    try {
+      await writeFile(mainFilePath, '= Main\n', 'utf8')
+      await writeFile(exportedPdfPath, '%PDF fixture', 'utf8')
+
+      await expect(
+        service.refreshWorkspaceFolder({
+          rootPath: dir,
+          currentMainFilePath: mainFilePath
+        })
+      ).resolves.toMatchObject({
+        rootPath: dir,
+        mainFilePath,
+        resources: {
+          [exportedPdfPath]: {
+            path: exportedPdfPath,
+            kind: 'other'
+          }
+        }
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('notifies the renderer when a watched workspace folder changes on disk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-watch-workspace-'))
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+    let resolveChange: ((rootPath: string) => void) | null = null
+    const changed = new Promise<string>((resolve) => {
+      resolveChange = resolve
+    })
+
+    try {
+      await service.watchWorkspaceFolder(dir, (event) => resolveChange?.(event.rootPath))
+      await writeFile(join(dir, 'main.pdf'), '%PDF fixture', 'utf8')
+
+      await expect(
+        Promise.race([
+          changed,
+          new Promise<string>((_resolve, reject) => {
+            setTimeout(() => reject(new Error('workspace watcher timed out')), 2_000)
+          })
+        ])
+      ).resolves.toBe(dir)
+    } finally {
+      service.dispose()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('delegates file info and default-open actions to the host shell', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-workspace-shell-'))
+    const path = join(dir, 'main.typ')
+    const showPathInfo = vi.fn(async () => undefined)
+    const openPath = vi.fn(async () => undefined)
+    const copyText = vi.fn(async () => undefined)
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      showPathInfo,
+      openPath,
+      copyText
+    })
+
+    await service.showWorkspacePathInfo(path)
+    await service.openWorkspacePath(path)
+    await service.copyWorkspaceText('main.typ')
+
+    expect(showPathInfo).toHaveBeenCalledWith(path)
+    expect(openPath).toHaveBeenCalledWith(path)
+    expect(copyText).toHaveBeenCalledWith('main.typ')
   })
 })

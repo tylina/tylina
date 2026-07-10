@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { CSSProperties, JSX, MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, JSX, MouseEvent, RefObject } from 'react'
 import {
   IconBook,
   IconChevronDown,
@@ -55,7 +55,10 @@ export function WorkspaceSidebar({
   onCreateWorkspaceEntry = () => undefined,
   onRenameWorkspaceEntry = () => undefined,
   onDeleteWorkspaceEntry = () => undefined,
-  onRevealWorkspacePath = () => undefined
+  onRevealWorkspacePath = () => undefined,
+  onShowWorkspacePathInfo = () => undefined,
+  onOpenWorkspacePath = () => undefined,
+  onCopyWorkspaceText = () => undefined
 }: {
   model: WorkspaceSidebarModel
   onRequestOpenItem: () => Promise<'file' | 'workspace' | null>
@@ -68,6 +71,9 @@ export function WorkspaceSidebar({
   onRenameWorkspaceEntry?: (request: WorkspaceRenameEntryRequest) => void
   onDeleteWorkspaceEntry?: (request: WorkspaceDeleteEntryRequest) => void
   onRevealWorkspacePath?: (path: string) => void
+  onShowWorkspacePathInfo?: (path: string) => void
+  onOpenWorkspacePath?: (path: string) => void
+  onCopyWorkspaceText?: (text: string) => void
 }): JSX.Element {
   const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
   const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
@@ -84,8 +90,7 @@ export function WorkspaceSidebar({
     () => new Set()
   )
   const [contextMenu, setContextMenu] = useState<WorkspaceContextMenuState | null>(null)
-  const [inspectedTreeItem, setInspectedTreeItem] =
-    useState<WorkspaceTreeContextItem | null>(null)
+  const contextMenuRef = useRef<HTMLDivElement | null>(null)
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
   const currentSearchQuery =
     workspaceSidebarView === 'workspaces' ? workspaceSearchQuery : fileTreeSearchQuery
@@ -106,7 +111,6 @@ export function WorkspaceSidebar({
 
   useEffect(() => {
     setContextMenu(null)
-    setInspectedTreeItem(null)
     setExpandedFolderPaths(new Set())
   }, [activeRecentEntry?.rootPath])
 
@@ -115,6 +119,27 @@ export function WorkspaceSidebar({
       revealActiveWorkspaceFileAncestors(currentPaths, activeWorkspaces)
     )
   }, [activeFileExpansionKey])
+
+  useEffect(() => {
+    if (!contextMenu) {
+      return
+    }
+
+    const closeOnOutsidePointerDown = (event: PointerEvent): void => {
+      const target = event.target
+      if (target instanceof Node && contextMenuRef.current?.contains(target)) {
+        return
+      }
+      setContextMenu(null)
+    }
+    const closeOnWindowBlur = (): void => setContextMenu(null)
+    window.addEventListener('pointerdown', closeOnOutsidePointerDown, true)
+    window.addEventListener('blur', closeOnWindowBlur)
+    return () => {
+      window.removeEventListener('pointerdown', closeOnOutsidePointerDown, true)
+      window.removeEventListener('blur', closeOnWindowBlur)
+    }
+  }, [contextMenu])
 
   return (
     <aside
@@ -292,24 +317,21 @@ export function WorkspaceSidebar({
           )}
           {contextMenu ? (
             <WorkspaceTreeContextMenu
+              menuRef={contextMenuRef}
               state={contextMenu}
               onClose={() => setContextMenu(null)}
               onCreateWorkspaceEntry={onCreateWorkspaceEntry}
               onRenameWorkspaceEntry={onRenameWorkspaceEntry}
               onDeleteWorkspaceEntry={onDeleteWorkspaceEntry}
               onRevealWorkspacePath={onRevealWorkspacePath}
-              onShowInfo={(item) => setInspectedTreeItem(item)}
+              onShowInfo={(item) => onShowWorkspacePathInfo(item.item.path)}
+              onOpenPath={onOpenWorkspacePath}
+              onCopyText={onCopyWorkspaceText}
               onSearch={(query) => {
                 setWorkspaceSidebarView('files')
                 setIsSearchOpen(true)
                 setFileTreeSearchQuery(query)
               }}
-            />
-          ) : null}
-          {inspectedTreeItem ? (
-            <WorkspaceTreeInfoPanel
-              item={inspectedTreeItem}
-              onClose={() => setInspectedTreeItem(null)}
             />
           ) : null}
         </div>
@@ -450,6 +472,7 @@ function WorkspaceFileTree({
 }
 
 function WorkspaceTreeContextMenu({
+  menuRef,
   state,
   onClose,
   onCreateWorkspaceEntry,
@@ -457,8 +480,11 @@ function WorkspaceTreeContextMenu({
   onDeleteWorkspaceEntry,
   onRevealWorkspacePath,
   onShowInfo,
+  onOpenPath,
+  onCopyText,
   onSearch
 }: {
+  menuRef: RefObject<HTMLDivElement | null>
   state: WorkspaceContextMenuState
   onClose: () => void
   onCreateWorkspaceEntry: (request: WorkspaceCreateEntryRequest) => void
@@ -466,6 +492,8 @@ function WorkspaceTreeContextMenu({
   onDeleteWorkspaceEntry: (request: WorkspaceDeleteEntryRequest) => void
   onRevealWorkspacePath: (path: string) => void
   onShowInfo: (item: WorkspaceTreeContextItem) => void
+  onOpenPath: (path: string) => void
+  onCopyText: (text: string) => void
   onSearch: (query: string) => void
 }): JSX.Element {
   const { workspace, item } = state.item
@@ -474,6 +502,7 @@ function WorkspaceTreeContextMenu({
 
   return (
     <div
+      ref={menuRef}
       className="workspaceContextMenu"
       role="menu"
       style={{ left: state.x, top: state.y }}
@@ -544,6 +573,14 @@ function WorkspaceTreeContextMenu({
         }}
       />
       <WorkspaceContextMenuButton
+        icon={<IconExternalLink size={15} stroke={1.8} />}
+        label="Open with default application"
+        onClick={() => {
+          onOpenPath(item.path)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
         icon={<IconTrash size={15} stroke={1.8} />}
         label="Delete"
         destructive
@@ -560,15 +597,23 @@ function WorkspaceTreeContextMenu({
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconCopy size={15} stroke={1.8} />}
-        label="Copy file path"
+        label="Copy full path"
         onClick={() => {
-          void navigator.clipboard?.writeText(item.path)
+          onCopyText(item.path)
+          onClose()
+        }}
+      />
+      <WorkspaceContextMenuButton
+        icon={<IconCopy size={15} stroke={1.8} />}
+        label="Copy relative path"
+        onClick={() => {
+          onCopyText(item.relativePath)
           onClose()
         }}
       />
       <WorkspaceContextMenuButton
         icon={<IconExternalLink size={15} stroke={1.8} />}
-        label="Reveal in Finder"
+        label="Reveal in File Manager"
         onClick={() => {
           onRevealWorkspacePath(item.path)
           onClose()
@@ -607,33 +652,6 @@ function WorkspaceContextMenuButton({
 
 function WorkspaceContextMenuSeparator(): JSX.Element {
   return <div className="workspaceContextMenuSeparator" role="separator" />
-}
-
-function WorkspaceTreeInfoPanel({
-  item,
-  onClose
-}: {
-  item: WorkspaceTreeContextItem
-  onClose: () => void
-}): JSX.Element {
-  return (
-    <div className="workspaceTreeInfoPanel" role="dialog" aria-label="File information">
-      <div className="workspaceTreeInfoPanelHeader">
-        <strong>{item.item.name}</strong>
-        <button type="button" aria-label="Close file information" onClick={onClose}>
-          <IconX size={14} stroke={2} aria-hidden="true" />
-        </button>
-      </div>
-      <dl>
-        <dt>Kind</dt>
-        <dd>{item.item.kind === 'folder' ? 'Folder' : item.item.fileKind}</dd>
-        <dt>Path</dt>
-        <dd>{item.item.path}</dd>
-        <dt>Workspace</dt>
-        <dd>{item.workspace.rootPath}</dd>
-      </dl>
-    </div>
-  )
 }
 
 function WorkspaceRecentItem({

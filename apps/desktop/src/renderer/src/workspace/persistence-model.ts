@@ -93,6 +93,73 @@ export function createBrowsingWorkspaceRecordFromPersistedWorkspaceSession(
   return record && record.mainFilePath === null ? record : null
 }
 
+export function reconcileWorkspaceFolderSnapshot({
+  current,
+  previousDisk,
+  nextDisk
+}: {
+  current: PersistedWorkspaceRecord
+  previousDisk: PersistedWorkspaceRecord
+  nextDisk: PersistedWorkspaceRecord
+}): PersistedWorkspaceRecord {
+  if (
+    current.rootPath !== previousDisk.rootPath ||
+    current.rootPath !== nextDisk.rootPath
+  ) {
+    return current
+  }
+
+  const files: PersistedWorkspaceRecord['files'] = {}
+  const diskFilePaths = new Set(Object.keys(nextDisk.files))
+  for (const [path, diskFile] of Object.entries(nextDisk.files)) {
+    const currentFile = current.files[path]
+    const previousDiskFile = previousDisk.files[path]
+    files[path] =
+      currentFile && previousDiskFile && currentFile.contents !== previousDiskFile.contents
+        ? { ...currentFile }
+        : { ...diskFile }
+  }
+
+  for (const [path, currentFile] of Object.entries(current.files)) {
+    if (diskFilePaths.has(path)) {
+      continue
+    }
+    const previousDiskFile = previousDisk.files[path]
+    if (!previousDiskFile || currentFile.contents !== previousDiskFile.contents) {
+      files[path] = { ...currentFile }
+    }
+  }
+
+  const mainFilePath = selectExistingWorkspaceFilePath(
+    files,
+    current.mainFilePath,
+    nextDisk.mainFilePath
+  )
+  const activeSourceFilePath = selectExistingWorkspaceFilePath(
+    files,
+    current.activeSourceFilePath,
+    mainFilePath,
+    nextDisk.activeSourceFilePath
+  )
+
+  return {
+    rootPath: current.rootPath,
+    mainFilePath,
+    activeSourceFilePath,
+    files,
+    resources: Object.fromEntries(
+      Object.entries(nextDisk.resources).map(([path, resource]) => [path, { ...resource }])
+    )
+  }
+}
+
+function selectExistingWorkspaceFilePath(
+  files: PersistedWorkspaceRecord['files'],
+  ...paths: Array<string | null>
+): string | null {
+  return paths.find((path): path is string => Boolean(path && files[path])) ?? null
+}
+
 export function mergePersistedRecentEntries(
   entries: PersistedRecentEntry[],
   limit = 20
@@ -299,7 +366,7 @@ function areStringArraysEqual(left: string[], right: string[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index])
 }
 
-function createPersistedWorkspaceRecord({
+export function createPersistedWorkspaceRecord({
   workspace,
   activeSourceFilePath
 }: {

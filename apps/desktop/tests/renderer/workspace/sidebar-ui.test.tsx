@@ -658,6 +658,9 @@ describe('WorkspaceSidebar', () => {
     const onRenameWorkspaceEntry = vi.fn()
     const onDeleteWorkspaceEntry = vi.fn()
     const onRevealWorkspacePath = vi.fn()
+    const onShowWorkspacePathInfo = vi.fn()
+    const onOpenWorkspacePath = vi.fn()
+    const onCopyWorkspaceText = vi.fn()
     const promptSpy = vi.fn(() => 'created.typ')
     const confirmSpy = vi.fn(() => true)
     Object.defineProperty(window, 'prompt', {
@@ -690,6 +693,9 @@ describe('WorkspaceSidebar', () => {
           onRenameWorkspaceEntry={onRenameWorkspaceEntry}
           onDeleteWorkspaceEntry={onDeleteWorkspaceEntry}
           onRevealWorkspacePath={onRevealWorkspacePath}
+          onShowWorkspacePathInfo={onShowWorkspacePathInfo}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+          onCopyWorkspaceText={onCopyWorkspaceText}
         />
       )
     })
@@ -697,7 +703,11 @@ describe('WorkspaceSidebar', () => {
     contextMenu(container, '[title="chapters"]')
     expect(screenText(container)).toContain('New file')
     expect(screenText(container)).toContain('New folder')
-    expect(screenText(container)).toContain('Reveal in Finder')
+    expect(screenText(container)).toContain('Reveal in File Manager')
+    expect(screenText(container)).toContain('Show info')
+    expect(screenText(container)).toContain('Open with default application')
+    expect(screenText(container)).toContain('Copy full path')
+    expect(screenText(container)).toContain('Copy relative path')
 
     click(container, '.workspaceContextMenuButton')
     expect(onCreateWorkspaceEntry).toHaveBeenCalledWith({
@@ -728,13 +738,75 @@ describe('WorkspaceSidebar', () => {
     })
 
     contextMenu(container, '[title="chapters/intro.typ"]')
-    clickByText(container, 'Reveal in Finder')
+    clickByText(container, 'Show info')
+    expect(onShowWorkspacePathInfo).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Open with default application')
+    expect(onOpenWorkspacePath).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Copy full path')
+    expect(onCopyWorkspaceText).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Copy relative path')
+    expect(onCopyWorkspaceText).toHaveBeenCalledWith('chapters/intro.typ')
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Reveal in File Manager')
     expect(onRevealWorkspacePath).toHaveBeenCalledWith(
       '/Users/orangex4/workspace/paper/chapters/intro.typ'
     )
 
     Reflect.deleteProperty(window, 'prompt')
     Reflect.deleteProperty(window, 'confirm')
+  })
+
+  test('closes the file tree context menu on an outside pointer press or window blur', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    contextMenu(container, '[title="main.typ"]')
+    expect(container.querySelector('.workspaceContextMenu')).toBeTruthy()
+
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    expect(container.querySelector('.workspaceContextMenu')).toBeNull()
+
+    contextMenu(container, '[title="main.typ"]')
+    expect(container.querySelector('.workspaceContextMenu')).toBeTruthy()
+
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    expect(container.querySelector('.workspaceContextMenu')).toBeNull()
   })
 })
 
