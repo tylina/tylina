@@ -201,6 +201,17 @@ export function removePersistedRecentEntry(
   return entries.filter((entry) => createPersistedRecentEntryId(entry) !== idToRemove)
 }
 
+export function replacePersistedRecentEntry(
+  entries: PersistedRecentEntry[],
+  entryToReplace: { kind: PersistedRecentEntry['kind']; rootPath: string; mainFilePath: string | null },
+  replacement: PersistedRecentEntry
+): PersistedRecentEntry[] {
+  return mergePersistedRecentEntries([
+    replacement,
+    ...removePersistedRecentEntry(entries, entryToReplace)
+  ])
+}
+
 export function selectNextPersistedRecentEntryAfterRemoval(
   entries: PersistedRecentEntry[],
   entryToRemove: { kind: PersistedRecentEntry['kind']; rootPath: string; mainFilePath: string | null }

@@ -1,0 +1,436 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import { WorkspaceSidebar } from '../../../src/renderer/src/workspace/sidebar-ui'
+import type {
+  WorkspaceSidebarModel,
+  WorkspaceSidebarRecentEntry
+} from '../../../src/renderer/src/workspace/ui-model'
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true
+
+let mountedRoots: Array<() => void> = []
+
+afterEach(() => {
+  act(() => {
+    for (const unmount of mountedRoots.splice(0)) {
+      unmount()
+    }
+  })
+})
+
+describe('WorkspaceSidebar context menus', () => {
+  test('opens a file tree context menu with real action callbacks', () => {
+    const onCreateWorkspaceEntry = vi.fn()
+    const onRenameWorkspaceEntry = vi.fn()
+    const onDeleteWorkspaceEntry = vi.fn()
+    const onRevealWorkspacePath = vi.fn()
+    const onShowWorkspacePathInfo = vi.fn()
+    const onOpenWorkspacePath = vi.fn()
+    const onCopyWorkspaceText = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onCreateWorkspaceEntry={onCreateWorkspaceEntry}
+          onRenameWorkspaceEntry={onRenameWorkspaceEntry}
+          onDeleteWorkspaceEntry={onDeleteWorkspaceEntry}
+          onRevealWorkspacePath={onRevealWorkspacePath}
+          onShowWorkspacePathInfo={onShowWorkspacePathInfo}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+          onCopyWorkspaceText={onCopyWorkspaceText}
+        />
+      )
+    })
+
+    contextMenu(container, '[title="chapters"]')
+    expect(screenText(container)).toContain('New file')
+    expect(screenText(container)).toContain('New folder')
+    expect(screenText(container)).toContain('Reveal in File Manager')
+    expect(screenText(container)).toContain('Show info')
+    expect(screenText(container)).toContain('Open with default application')
+    expect(screenText(container)).toContain('Copy full path')
+    expect(screenText(container)).toContain('Copy relative path')
+
+    click(container, '.workspaceContextMenuButton')
+    changeInput(container, '[data-workspace-name-input]', 'created.typ')
+    click(container, '[data-workspace-name-confirm]')
+    expect(onCreateWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/orangex4/workspace/paper',
+      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      parentPath: '/Users/orangex4/workspace/paper/chapters',
+      name: 'created.typ',
+      kind: 'file'
+    })
+
+    click(container, '[title="chapters"]')
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Rename')
+    changeInput(container, '[data-workspace-name-input]', 'renamed.typ')
+    click(container, '[data-workspace-name-confirm]')
+    expect(onRenameWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/orangex4/workspace/paper',
+      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+      name: 'renamed.typ'
+    })
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Delete')
+    expect(container.querySelector('[data-workspace-delete-dialog]')).toBeTruthy()
+    click(container, '[data-workspace-delete-confirm]')
+    expect(onDeleteWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/orangex4/workspace/paper',
+      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      path: '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    })
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Show info')
+    expect(onShowWorkspacePathInfo).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Open with default application')
+    expect(onOpenWorkspacePath).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Copy full path')
+    expect(onCopyWorkspaceText).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Copy relative path')
+    expect(onCopyWorkspaceText).toHaveBeenCalledWith('chapters/intro.typ')
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Reveal in File Manager')
+    expect(onRevealWorkspacePath).toHaveBeenCalledWith(
+      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+    )
+
+  })
+
+  test('closes the file tree context menu on an outside pointer press or window blur', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    contextMenu(container, '[title="main.typ"]')
+    expect(container.querySelector('.workspaceContextMenu')).toBeTruthy()
+
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    })
+    expect(container.querySelector('.workspaceContextMenu')).toBeNull()
+
+    contextMenu(container, '[title="main.typ"]')
+    expect(container.querySelector('.workspaceContextMenu')).toBeTruthy()
+
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    expect(container.querySelector('.workspaceContextMenu')).toBeNull()
+  })
+
+  test('highlights the active recent project and exposes its common context actions', () => {
+    const onRenameRecentEntry = vi.fn()
+    const onShowWorkspacePathInfo = vi.fn()
+    const onOpenWorkspacePath = vi.fn()
+    const onRevealWorkspacePath = vi.fn()
+    const onCopyWorkspaceText = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([
+            createRecentEntry({ kind: 'workspace', label: 'paper', updatedAt: 20, isActive: true })
+          ])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onRenameRecentEntry={onRenameRecentEntry}
+          onShowWorkspacePathInfo={onShowWorkspacePathInfo}
+          onOpenWorkspacePath={onOpenWorkspacePath}
+          onRevealWorkspacePath={onRevealWorkspacePath}
+          onCopyWorkspaceText={onCopyWorkspaceText}
+        />
+      )
+    })
+
+    click(container, '[data-sidebar-view-toggle]')
+
+    const activeItem = container.querySelector('[data-recent-kind="workspace"]')
+    expect(activeItem?.getAttribute('data-active')).toBe('true')
+    expect(activeItem?.hasAttribute('disabled')).toBe(true)
+
+    contextMenu(container, '[data-recent-kind="workspace"]')
+    expect(screenText(container)).toContain('Rename')
+    expect(screenText(container)).toContain('Show info')
+    expect(screenText(container)).toContain('Open with default application')
+    expect(screenText(container)).toContain('Copy full path')
+    expect(screenText(container)).toContain('Reveal in File Manager')
+    expect(screenText(container)).toContain('Remove from Recents')
+
+    clickByText(container, 'Rename')
+    expect(container.querySelector('[data-workspace-name-dialog]')).toBeTruthy()
+    changeInput(container, '[data-workspace-name-input]', 'thesis')
+    click(container, '[data-workspace-name-confirm]')
+    expect(onRenameRecentEntry).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'workspace', label: 'paper' }),
+      'thesis'
+    )
+  })
+})
+
+function createSidebarModel(recentEntries: WorkspaceSidebarRecentEntry[]): WorkspaceSidebarModel {
+  return {
+    isCollapsed: false,
+    recentEntries,
+    workspaces: []
+  }
+}
+
+function createRecentEntry({
+  kind,
+  label,
+  updatedAt,
+  isActive = false
+}: {
+  kind: WorkspaceSidebarRecentEntry['kind']
+  label: string
+  updatedAt: number
+  isActive?: boolean
+}): WorkspaceSidebarRecentEntry {
+  const rootPath =
+    kind === 'workspace'
+      ? `/Users/orangex4/workspace/${label}`
+      : kind === 'untitled'
+        ? '/drafts/20260706-154530'
+        : `/Users/orangex4/Desktop/${label}`
+  const mainFilePath = kind === 'workspace' || kind === 'untitled' ? `${rootPath}/main.typ` : rootPath
+
+  return {
+    id: `${kind}:${rootPath}:${mainFilePath}`,
+    kind,
+    label,
+    title: label,
+    pathSummary: rootPath,
+    contentSummary: kind === 'workspace' ? null : 'Example document',
+    rootPath,
+    mainFilePath,
+    subtitle: 'main.typ',
+    isActive,
+    updatedAt
+  }
+}
+
+function createFileTreeSidebarModel(): WorkspaceSidebarModel {
+  return {
+    isCollapsed: false,
+    recentEntries: [
+      createRecentEntry({
+        kind: 'workspace',
+        label: 'paper',
+        updatedAt: 20,
+        isActive: true
+      }),
+      createRecentEntry({ kind: 'file', label: 'scratch.typ', updatedAt: 10 })
+    ],
+    workspaces: [
+      {
+        id: '/Users/orangex4/workspace/paper',
+        kind: 'project',
+        label: 'paper',
+        rootPath: '/Users/orangex4/workspace/paper',
+        isActive: true,
+        isVirtual: false,
+        hasUnsavedChanges: false,
+        sourceFileCount: 2,
+        resourceCount: 1,
+        entryCount: 3,
+        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        files: [],
+        resources: [
+          {
+            path: '/Users/orangex4/workspace/paper/images/logo.svg',
+            name: 'logo.svg',
+            relativePath: 'images/logo.svg',
+            kind: 'image'
+          }
+        ],
+        treeItems: [
+          {
+            kind: 'folder',
+            path: '/Users/orangex4/workspace/paper/chapters',
+            name: 'chapters',
+            relativePath: 'chapters',
+            depth: 0,
+            isExpanded: true
+          },
+          {
+            kind: 'file',
+            path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+            name: 'intro.typ',
+            relativePath: 'chapters/intro.typ',
+            depth: 1,
+            isMain: false,
+            isActive: false,
+            canOpenAsSource: true,
+            canOpenAsMain: true,
+            fileKind: 'typst'
+          },
+          {
+            kind: 'folder',
+            path: '/Users/orangex4/workspace/paper/images',
+            name: 'images',
+            relativePath: 'images',
+            depth: 0,
+            isExpanded: true
+          },
+          {
+            kind: 'file',
+            path: '/Users/orangex4/workspace/paper/images/logo.svg',
+            name: 'logo.svg',
+            relativePath: 'images/logo.svg',
+            depth: 1,
+            isMain: false,
+            isActive: false,
+            canOpenAsSource: false,
+            canOpenAsMain: false,
+            fileKind: 'image'
+          },
+          {
+            kind: 'file',
+            path: '/Users/orangex4/workspace/paper/main.typ',
+            name: 'main.typ',
+            relativePath: 'main.typ',
+            depth: 0,
+            isMain: true,
+            isActive: true,
+            canOpenAsSource: true,
+            canOpenAsMain: true,
+            fileKind: 'typst'
+          }
+        ]
+      }
+    ]
+  }
+}
+
+function click(container: HTMLElement, selector: string): void {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+}
+
+function doubleClick(container: HTMLElement, selector: string): void {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+  })
+}
+
+function contextMenu(container: HTMLElement, selector: string): void {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        clientX: 24,
+        clientY: 24
+      })
+    )
+  })
+}
+
+function changeInput(container: HTMLElement, selector: string, value: string): void {
+  const element = container.querySelector<HTMLInputElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    if (element) {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(element, value)
+      element.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  })
+}
+
+function clickByText(container: HTMLElement, text: string): void {
+  const element = Array.from(container.querySelectorAll<HTMLElement>('button')).find(
+    (button) => button.textContent?.trim() === text
+  )
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+}
+
+async function clickAsync(container: HTMLElement, selector: string): Promise<void> {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  await act(async () => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+}
+
+function screenText(container: HTMLElement): string {
+  return container.textContent ?? ''
+}

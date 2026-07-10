@@ -1,6 +1,6 @@
 import type { IpcMain } from 'electron'
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 import {
   WORKSPACE_PERSISTENCE_CHANNELS,
@@ -10,6 +10,10 @@ import {
   type PersistedWorkspaceSession,
   type WorkspaceFolderChangedEvent,
   type WorkspaceFolderRefreshRequest,
+  type WorkspacePathMove,
+  type WorkspaceRecentEntryRenameRequest,
+  type WorkspaceRecentEntryRenameResult,
+  type WorkspaceRenameEntryResult,
   type WorkspaceCreateEntryRequest,
   type WorkspaceDeleteEntryRequest,
   type WorkspaceItemSelection,
@@ -51,6 +55,10 @@ export interface WorkspacePersistenceServiceOptions {
   showPathInfo?: (path: string) => Promise<void> | void
   openPath?: (path: string) => Promise<void> | void
   copyText?: (text: string) => Promise<void> | void
+  createWorkspaceFolderWatcher?: (options: {
+    rootPath: string
+    onInvalidate: () => void
+  }) => WorkspaceFolderWatcher
 }
 
 export interface WorkspacePickerOptions {
@@ -80,7 +88,8 @@ export function createWorkspacePersistenceService({
   revealPathInFinder = async () => undefined,
   showPathInfo = revealPathInFinder,
   openPath = revealPathInFinder,
-  copyText = async () => undefined
+  copyText = async () => undefined,
+  createWorkspaceFolderWatcher: createFolderWatcher = createWorkspaceFolderWatcher
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceService {
   let lastExternalWorkspacePickerDirectoryPath: string | null = null
   let workspaceFolderWatcher: WorkspaceFolderWatcher | null = null
@@ -90,6 +99,51 @@ export function createWorkspacePersistenceService({
       ? { defaultPath: lastExternalWorkspacePickerDirectoryPath }
       : await createPersistedWorkspacePickerDefaultPath(recentFilePath))
   })
+
+  async function renameRecentEntry(
+    request: WorkspaceRecentEntryRenameRequest
+  ): Promise<WorkspaceRecentEntryRenameResult | null> {
+    const entry = normalizeRecentEntry(request.entry)
+    if (!entry) {
+      return null
+    }
+
+    const updatedAt = now()
+    if (entry.kind === 'untitled') {
+      const label = normalizeDraftLabel(request.name)
+      return label
+        ? { entry: { ...entry, label, updatedAt }, pathMove: null }
+        : null
+    }
+
+    const sourcePath = resolve(entry.rootPath)
+    const targetName =
+      entry.kind === 'file'
+        ? createRenamedTypstFileName(sourcePath, request.name)
+        : isSafeWorkspaceEntryName(request.name)
+          ? request.name
+          : null
+    if (!targetName) {
+      return null
+    }
+
+    const targetPath = resolve(dirname(sourcePath), targetName)
+    const nextEntry = createRenamedRecentEntry({
+      entry,
+      rootPath: targetPath,
+      updatedAt
+    })
+    if (targetPath === sourcePath) {
+      return { entry: nextEntry, pathMove: null }
+    }
+
+    await rename(sourcePath, targetPath)
+    rememberExternalWorkspacePickerDirectoryPath(targetPath)
+    return {
+      entry: nextEntry,
+      pathMove: { fromPath: sourcePath, toPath: targetPath }
+    }
+  }
 
   return {
     async loadSession() {
@@ -220,6 +274,9 @@ export function createWorkspacePersistenceService({
         }
       )
     },
+    async renameRecentEntry(request) {
+      return renameRecentEntry(request)
+    },
     async createWorkspaceEntry(request) {
       return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
         const targetPath = createWorkspaceChildPath({
@@ -244,8 +301,14 @@ export function createWorkspacePersistenceService({
         }
       })
     },
-    async renameWorkspaceEntry(request) {
-      return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
+    async renameWorkspaceEntry(
+      request
+    ): Promise<WorkspaceRenameEntryResult | null> {
+      let pathMove: WorkspacePathMove | null = null
+      const workspace = await mutateWorkspaceFolder(request, async ({
+        rootPath,
+        currentMainFilePath
+      }) => {
         const sourcePath = createWorkspaceExistingEntryPath({
           rootPath,
           path: request.path,
@@ -265,6 +328,7 @@ export function createWorkspacePersistenceService({
         }
 
         await rename(sourcePath, targetPath)
+        pathMove = { fromPath: sourcePath, toPath: targetPath }
         const movedMainFilePath = currentMainFilePath
           ? createMovedWorkspacePath({
               fromPath: sourcePath,
@@ -277,6 +341,7 @@ export function createWorkspacePersistenceService({
           preferredMainFilePath: movedMainFilePath ?? currentMainFilePath
         }
       })
+      return workspace && pathMove ? { workspace, pathMove } : null
     },
     async deleteWorkspaceEntry(request) {
       return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
@@ -322,7 +387,7 @@ export function createWorkspacePersistenceService({
       }
 
       const normalizedRootPath = resolve(rootPath)
-      workspaceFolderWatcher = createWorkspaceFolderWatcher({
+      workspaceFolderWatcher = createFolderWatcher({
         rootPath: normalizedRootPath,
         onInvalidate: () => onChanged({ rootPath: normalizedRootPath })
       })
@@ -439,6 +504,9 @@ export function registerWorkspacePersistenceIpc(
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, (_event, entry: unknown) =>
     service.deleteRecentEntry(entry as PersistedRecentEntry)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.renameRecentEntry, (_event, request: unknown) =>
+    service.renameRecentEntry(request as WorkspaceRecentEntryRenameRequest)
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.createWorkspaceEntry, (_event, request: unknown) =>
     service.createWorkspaceEntry(request as WorkspaceCreateEntryRequest)
@@ -750,6 +818,63 @@ function createMovedWorkspacePath({
   }
 
   return join(resolve(toPath), relative(normalizedFromPath, normalizedPath))
+}
+
+function createRenamedRecentEntry({
+  entry,
+  rootPath,
+  updatedAt
+}: {
+  entry: PersistedRecentEntry
+  rootPath: string
+  updatedAt: number
+}): PersistedRecentEntry {
+  if (entry.kind === 'file') {
+    return {
+      ...entry,
+      rootPath,
+      mainFilePath: rootPath,
+      label: basename(rootPath),
+      updatedAt
+    }
+  }
+
+  return {
+    ...entry,
+    rootPath,
+    mainFilePath: entry.mainFilePath
+      ? createMovedWorkspacePath({
+          fromPath: entry.rootPath,
+          toPath: rootPath,
+          path: entry.mainFilePath
+        })
+      : null,
+    label: basename(rootPath),
+    updatedAt
+  }
+}
+
+function createRenamedTypstFileName(sourcePath: string, name: string): string | null {
+  if (!isSafeWorkspaceEntryName(name)) {
+    return null
+  }
+
+  const extension = extname(sourcePath)
+  if (extension.toLowerCase() !== '.typ') {
+    return null
+  }
+
+  const requestedExtension = extname(name)
+  if (requestedExtension && requestedExtension.toLowerCase() !== extension.toLowerCase()) {
+    return null
+  }
+
+  return requestedExtension ? name : `${name}${extension}`
+}
+
+function normalizeDraftLabel(name: string): string | null {
+  const label = name.trim()
+  return label.length > 0 && label.length <= 120 && !/[\r\n]/u.test(label) ? label : null
 }
 
 function isSafeWorkspaceEntryName(name: string): boolean {

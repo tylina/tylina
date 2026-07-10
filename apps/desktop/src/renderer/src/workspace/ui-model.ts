@@ -3,6 +3,11 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord
 } from '../../../shared/workspace-persistence'
+import {
+  createDefaultDraftTitle,
+  createRecentEntryTitle,
+  isPersistedRecentEntryActive
+} from './current-entry'
 
 export type WorkspaceSidebarKind = 'untitled' | 'project'
 
@@ -407,9 +412,9 @@ function createWorkspaceSidebarRecentEntries({
           entry,
           workspaces: sourceWorkspaces
         }),
-        isActive: isRecentEntryActive(entry, {
-          activeRootPath,
-          activeMainFilePath
+        isActive: isPersistedRecentEntryActive(entry, {
+          rootPath: activeRootPath,
+          mainFilePath: activeMainFilePath
       }),
       locale
     })
@@ -421,27 +426,6 @@ function createWorkspaceSidebarRecentEntries({
           right.updatedAt - left.updatedAt || left.label.localeCompare(right.label, 'en')
       )
     : entries
-}
-
-function isRecentEntryActive(
-  entry: PersistedRecentEntry,
-  {
-    activeRootPath,
-    activeMainFilePath
-  }: {
-    activeRootPath: string | undefined
-    activeMainFilePath: string | null | undefined
-  }
-): boolean {
-  if (entry.kind === 'workspace') {
-    return entry.rootPath === activeRootPath
-  }
-
-  if (!activeMainFilePath || entry.mainFilePath !== activeMainFilePath) {
-    return false
-  }
-
-  return entry.rootPath === activeMainFilePath
 }
 
 function createWorkspaceSidebarRecentEntry({
@@ -484,18 +468,6 @@ function createWorkspaceSidebarRecentEntryId(entry: PersistedRecentEntry): strin
   return entry.kind === 'workspace'
     ? `${entry.kind}:${entry.rootPath}`
     : `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
-}
-
-function createRecentEntryTitle(entry: PersistedRecentEntry, locale: string): string {
-  if (entry.kind !== 'untitled') {
-    return entry.label
-  }
-
-  return entry.label === 'Untitled' ? createDefaultDraftTitle(locale) : entry.label
-}
-
-function createDefaultDraftTitle(locale: string): string {
-  return locale.toLowerCase().startsWith('zh') ? '未命名' : 'Untitled'
 }
 
 function createRecentEntryWorkspaceFileContents({

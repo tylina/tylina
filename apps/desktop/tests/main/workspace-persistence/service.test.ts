@@ -501,8 +501,9 @@ describe('workspace persistence service', () => {
         path: createdFilePath,
         name: 'opening.typ'
       })
-      expect(renamedFile?.files[createdFilePath]).toBeUndefined()
-      expect(renamedFile?.files[renamedFilePath]).toEqual({
+      expect(renamedFile?.pathMove).toEqual({ fromPath: createdFilePath, toPath: renamedFilePath })
+      expect(renamedFile?.workspace.files[createdFilePath]).toBeUndefined()
+      expect(renamedFile?.workspace.files[renamedFilePath]).toEqual({
         path: renamedFilePath,
         contents: ''
       })
@@ -515,8 +516,9 @@ describe('workspace persistence service', () => {
         path: sectionsDir,
         name: 'chapters'
       })
-      expect(renamedFolder?.mainFilePath).toBe(movedMainFilePath)
-      expect(renamedFolder?.files[movedMainFilePath]).toEqual({
+      expect(renamedFolder?.pathMove).toEqual({ fromPath: sectionsDir, toPath: renamedFolderPath })
+      expect(renamedFolder?.workspace.mainFilePath).toBe(movedMainFilePath)
+      expect(renamedFolder?.workspace.files[movedMainFilePath]).toEqual({
         path: movedMainFilePath,
         contents: ''
       })
@@ -869,5 +871,90 @@ describe('workspace persistence service', () => {
     expect(showPathInfo).toHaveBeenCalledWith(path)
     expect(openPath).toHaveBeenCalledWith(path)
     expect(copyText).toHaveBeenCalledWith('main.typ')
+  })
+
+  test('renames Draft labels and moves standalone files or workspace folders on disk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-rename-recent-'))
+    const filePath = join(dir, 'chapter.typ')
+    const workspacePath = join(dir, 'paper')
+    const workspaceMainFilePath = join(workspacePath, 'main.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 123
+    })
+
+    try {
+      await writeFile(filePath, '= Chapter\n', 'utf8')
+      await mkdir(workspacePath)
+      await writeFile(workspaceMainFilePath, '= Paper\n', 'utf8')
+
+      await expect(
+        service.renameRecentEntry({
+          entry: {
+            kind: 'untitled',
+            rootPath: draftRootPath,
+            mainFilePath: draftMainFilePath,
+            label: 'Untitled',
+            updatedAt: 1
+          },
+          name: 'Research notes'
+        })
+      ).resolves.toMatchObject({
+        entry: { kind: 'untitled', label: 'Research notes', updatedAt: 123 },
+        pathMove: null
+      })
+
+      const renamedFilePath = join(dir, 'chapter-two.typ')
+      await expect(
+        service.renameRecentEntry({
+          entry: {
+            kind: 'file',
+            rootPath: filePath,
+            mainFilePath: filePath,
+            label: 'chapter.typ',
+            updatedAt: 1
+          },
+          name: 'chapter-two'
+        })
+      ).resolves.toMatchObject({
+        entry: {
+          kind: 'file',
+          rootPath: renamedFilePath,
+          mainFilePath: renamedFilePath,
+          label: 'chapter-two.typ'
+        },
+        pathMove: { fromPath: filePath, toPath: renamedFilePath }
+      })
+      await expect(readFile(renamedFilePath, 'utf8')).resolves.toBe('= Chapter\n')
+
+      const renamedWorkspacePath = join(dir, 'thesis')
+      await expect(
+        service.renameRecentEntry({
+          entry: {
+            kind: 'workspace',
+            rootPath: workspacePath,
+            mainFilePath: workspaceMainFilePath,
+            label: 'paper',
+            updatedAt: 1
+          },
+          name: 'thesis'
+        })
+      ).resolves.toMatchObject({
+        entry: {
+          kind: 'workspace',
+          rootPath: renamedWorkspacePath,
+          mainFilePath: join(renamedWorkspacePath, 'main.typ'),
+          label: 'thesis'
+        },
+        pathMove: { fromPath: workspacePath, toPath: renamedWorkspacePath }
+      })
+      await expect(readFile(join(renamedWorkspacePath, 'main.typ'), 'utf8')).resolves.toBe(
+        '= Paper\n'
+      )
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

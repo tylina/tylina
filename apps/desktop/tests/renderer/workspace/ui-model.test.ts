@@ -184,6 +184,46 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('keeps a renamed Draft active after switching to its virtual root', () => {
+    const firstDraftRootPath = '/drafts/20260710-101010'
+    const firstDraftMainFilePath = `${firstDraftRootPath}/main.typ`
+    const secondDraftRootPath = '/drafts/20260710-102020'
+    const secondDraftMainFilePath = `${secondDraftRootPath}/main.typ`
+    const workspace = createWorkspaceState({
+      rootPath: secondDraftRootPath,
+      mainFilePath: secondDraftMainFilePath,
+      files: {
+        [secondDraftMainFilePath]: '= Second draft\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      activeWorkspaceRootPath: secondDraftRootPath,
+      recentEntries: [
+        {
+          kind: 'untitled',
+          rootPath: firstDraftRootPath,
+          mainFilePath: firstDraftMainFilePath,
+          label: 'Research notes',
+          updatedAt: 10
+        },
+        {
+          kind: 'untitled',
+          rootPath: secondDraftRootPath,
+          mainFilePath: `${secondDraftRootPath}/previous-main.typ`,
+          label: 'Lecture draft',
+          updatedAt: 20
+        }
+      ]
+    })
+
+    expect(model.recentEntries.map(({ title, isActive }) => ({ title, isActive }))).toEqual([
+      { title: 'Lecture draft', isActive: true },
+      { title: 'Research notes', isActive: false }
+    ])
+  })
+
   test('treats an empty persisted recent list as intentionally empty', () => {
     const workspace = createWorkspaceState({
       rootPath: '/Users/orangex4/workspace/paper',

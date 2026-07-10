@@ -61,6 +61,7 @@ import { useExportController } from './export/use-export-controller'
 import { QuickExportNotice } from './export/quick-notice'
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace/ui-model'
+import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useWorkspaceSession } from './workspace/use-workspace-session'
 import {
   WorkspaceNoMainDocumentSurface,
@@ -131,6 +132,7 @@ export function App(): JSX.Element {
     handleCreateDraftWorkspace,
     handleOpenRecentEntry,
     handleDeleteRecentEntry,
+    handleRenameRecentEntry,
     handleSwitchWorkspaceMainFile,
     handleOpenWorkspaceSourceFile,
     handleCreateWorkspaceEntry,
@@ -258,8 +260,14 @@ export function App(): JSX.Element {
     locale: navigator.language
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
-  const activeWorkspaceTitle =
-    workspaceSidebarModel.recentEntries.find((entry) => entry.isActive)?.title ?? 'Untitled'
+  const activeWorkspaceTitle = createActiveWorkspaceTitle({
+    recentEntries: workspaceRecentEntries,
+    identity: {
+      rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+      mainFilePath: browsingWorkspaceRecord?.mainFilePath ?? editorState.workspace.mainFilePath
+    },
+    locale: navigator.language
+  })
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedSourceText)
   const canOpenSourceLens =
@@ -515,6 +523,7 @@ export function App(): JSX.Element {
         onCreateDraft={handleCreateDraftWorkspace}
         onOpenRecentEntry={handleOpenRecentEntry}
         onDeleteRecentEntry={handleDeleteRecentEntry}
+        onRenameRecentEntry={handleRenameRecentEntry}
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
         onCreateWorkspaceEntry={handleCreateWorkspaceEntry}

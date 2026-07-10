@@ -1,25 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, JSX, MouseEvent, RefObject } from 'react'
+import type { CSSProperties, JSX, MouseEvent } from 'react'
 import {
   IconBook,
   IconChevronDown,
-  IconCopy,
   IconDatabase,
-  IconExternalLink,
-  IconFile,
   IconFileDescription,
-  IconFilePlus,
   IconFileTypography,
   IconFolder,
-  IconFolderPlus,
   IconHistory,
-  IconInfoCircle,
   IconListTree,
-  IconPencil,
   IconPhoto,
   IconPlus,
   IconSearch,
-  IconTrash,
   IconX
 } from '@tabler/icons-react'
 import type { Icon } from '@tabler/icons-react'
@@ -30,6 +22,18 @@ import type {
   WorkspaceSidebarTreeItem,
   WorkspaceSidebarWorkspace
 } from './ui-model'
+import {
+  WorkspaceDeleteDialog,
+  WorkspaceNameDialog,
+  WorkspaceRecentContextMenu,
+  WorkspaceTreeContextMenu
+} from './context-menu'
+import type {
+  WorkspaceContextMenuState,
+  WorkspaceDeleteDialogRequest,
+  WorkspaceNameDialogRequest,
+  WorkspaceRecentContextMenuState
+} from './context-menu'
 import {
   createActiveWorkspaceFileExpansionKey,
   createWorkspaceTreeActiveRepresentativePath,
@@ -50,6 +54,7 @@ export function WorkspaceSidebar({
   onCreateDraft,
   onOpenRecentEntry,
   onDeleteRecentEntry,
+  onRenameRecentEntry = () => undefined,
   onOpenSourceFile,
   onSwitchMainFile,
   onCreateWorkspaceEntry = () => undefined,
@@ -65,6 +70,7 @@ export function WorkspaceSidebar({
   onCreateDraft: () => void
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
+  onRenameRecentEntry?: (entry: WorkspaceSidebarRecentEntry, name: string) => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
   onCreateWorkspaceEntry?: (request: WorkspaceCreateEntryRequest) => void
@@ -91,6 +97,13 @@ export function WorkspaceSidebar({
   )
   const [contextMenu, setContextMenu] = useState<WorkspaceContextMenuState | null>(null)
   const contextMenuRef = useRef<HTMLDivElement | null>(null)
+  const [recentContextMenu, setRecentContextMenu] =
+    useState<WorkspaceRecentContextMenuState | null>(null)
+  const recentContextMenuRef = useRef<HTMLDivElement | null>(null)
+  const [workspaceNameDialogRequest, setWorkspaceNameDialogRequest] =
+    useState<WorkspaceNameDialogRequest | null>(null)
+  const [workspaceDeleteDialogRequest, setWorkspaceDeleteDialogRequest] =
+    useState<WorkspaceDeleteDialogRequest | null>(null)
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
   const currentSearchQuery =
     workspaceSidebarView === 'workspaces' ? workspaceSearchQuery : fileTreeSearchQuery
@@ -111,6 +124,9 @@ export function WorkspaceSidebar({
 
   useEffect(() => {
     setContextMenu(null)
+    setRecentContextMenu(null)
+    setWorkspaceNameDialogRequest(null)
+    setWorkspaceDeleteDialogRequest(null)
     setExpandedFolderPaths(new Set())
   }, [activeRecentEntry?.rootPath])
 
@@ -121,25 +137,32 @@ export function WorkspaceSidebar({
   }, [activeFileExpansionKey])
 
   useEffect(() => {
-    if (!contextMenu) {
+    if (!contextMenu && !recentContextMenu) {
       return
     }
 
     const closeOnOutsidePointerDown = (event: PointerEvent): void => {
       const target = event.target
-      if (target instanceof Node && contextMenuRef.current?.contains(target)) {
+      if (
+        target instanceof Node &&
+        (contextMenuRef.current?.contains(target) || recentContextMenuRef.current?.contains(target))
+      ) {
         return
       }
       setContextMenu(null)
+      setRecentContextMenu(null)
     }
-    const closeOnWindowBlur = (): void => setContextMenu(null)
+    const closeOnWindowBlur = (): void => {
+      setContextMenu(null)
+      setRecentContextMenu(null)
+    }
     window.addEventListener('pointerdown', closeOnOutsidePointerDown, true)
     window.addEventListener('blur', closeOnWindowBlur)
     return () => {
       window.removeEventListener('pointerdown', closeOnOutsidePointerDown, true)
       window.removeEventListener('blur', closeOnWindowBlur)
     }
-  }, [contextMenu])
+  }, [contextMenu, recentContextMenu])
 
   return (
     <aside
@@ -253,6 +276,12 @@ export function WorkspaceSidebar({
                       setWorkspaceSidebarView(entry.kind === 'workspace' ? 'files' : 'workspaces')
                     }}
                     onRequestDelete={() => setPendingDeleteRecentEntryId(entry.id)}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      setPendingDeleteRecentEntryId(null)
+                      setContextMenu(null)
+                      setRecentContextMenu({ x: event.clientX, y: event.clientY, entry })
+                    }}
                   />
                 ))}
                 <div className="workspaceRecentCreateSlot" aria-label="Create untitled draft">
@@ -305,6 +334,7 @@ export function WorkspaceSidebar({
                     onSwitchMainFile={onSwitchMainFile}
                     onContextMenu={(event, item) => {
                       event.preventDefault()
+                      setRecentContextMenu(null)
                       setContextMenu({
                         x: event.clientX,
                         y: event.clientY,
@@ -320,9 +350,14 @@ export function WorkspaceSidebar({
               menuRef={contextMenuRef}
               state={contextMenu}
               onClose={() => setContextMenu(null)}
-              onCreateWorkspaceEntry={onCreateWorkspaceEntry}
-              onRenameWorkspaceEntry={onRenameWorkspaceEntry}
-              onDeleteWorkspaceEntry={onDeleteWorkspaceEntry}
+              onRequestNameDialog={(request) => {
+                setWorkspaceNameDialogRequest(request)
+                setContextMenu(null)
+              }}
+              onRequestDelete={(request, name) => {
+                setWorkspaceDeleteDialogRequest({ request, name })
+                setContextMenu(null)
+              }}
               onRevealWorkspacePath={onRevealWorkspacePath}
               onShowInfo={(item) => onShowWorkspacePathInfo(item.item.path)}
               onOpenPath={onOpenWorkspacePath}
@@ -334,21 +369,63 @@ export function WorkspaceSidebar({
               }}
             />
           ) : null}
+          {recentContextMenu ? (
+            <WorkspaceRecentContextMenu
+              menuRef={recentContextMenuRef}
+              state={recentContextMenu}
+              onClose={() => setRecentContextMenu(null)}
+              onOpen={(entry) => {
+                if (!entry.isActive) {
+                  onOpenRecentEntry(entry)
+                  setWorkspaceSidebarView(entry.kind === 'workspace' ? 'files' : 'workspaces')
+                }
+              }}
+              onRequestRename={(entry) => {
+                setWorkspaceNameDialogRequest({
+                  kind: 'rename-recent',
+                  entry,
+                  initialName: entry.title,
+                  submitLabel: 'Rename'
+                })
+                setRecentContextMenu(null)
+              }}
+              onRequestDelete={(entry) => setPendingDeleteRecentEntryId(entry.id)}
+              onShowInfo={onShowWorkspacePathInfo}
+              onOpenPath={onOpenWorkspacePath}
+              onCopyText={onCopyWorkspaceText}
+              onReveal={onRevealWorkspacePath}
+            />
+          ) : null}
+          {workspaceNameDialogRequest ? (
+            <WorkspaceNameDialog
+              request={workspaceNameDialogRequest}
+              onCancel={() => setWorkspaceNameDialogRequest(null)}
+              onSubmit={(name) => {
+                if (workspaceNameDialogRequest.kind === 'create-entry') {
+                  onCreateWorkspaceEntry({ ...workspaceNameDialogRequest.request, name })
+                } else if (workspaceNameDialogRequest.kind === 'rename-tree-entry') {
+                  onRenameWorkspaceEntry({ ...workspaceNameDialogRequest.request, name })
+                } else {
+                  onRenameRecentEntry(workspaceNameDialogRequest.entry, name)
+                }
+                setWorkspaceNameDialogRequest(null)
+              }}
+            />
+          ) : null}
+          {workspaceDeleteDialogRequest ? (
+            <WorkspaceDeleteDialog
+              request={workspaceDeleteDialogRequest}
+              onCancel={() => setWorkspaceDeleteDialogRequest(null)}
+              onConfirm={() => {
+                onDeleteWorkspaceEntry(workspaceDeleteDialogRequest.request)
+                setWorkspaceDeleteDialogRequest(null)
+              }}
+            />
+          ) : null}
         </div>
       )}
     </aside>
   )
-}
-
-interface WorkspaceTreeContextItem {
-  workspace: WorkspaceSidebarWorkspace
-  item: WorkspaceSidebarTreeItem
-}
-
-interface WorkspaceContextMenuState {
-  x: number
-  y: number
-  item: WorkspaceTreeContextItem
 }
 
 function WorkspaceFileTree({
@@ -471,196 +548,14 @@ function WorkspaceFileTree({
   )
 }
 
-function WorkspaceTreeContextMenu({
-  menuRef,
-  state,
-  onClose,
-  onCreateWorkspaceEntry,
-  onRenameWorkspaceEntry,
-  onDeleteWorkspaceEntry,
-  onRevealWorkspacePath,
-  onShowInfo,
-  onOpenPath,
-  onCopyText,
-  onSearch
-}: {
-  menuRef: RefObject<HTMLDivElement | null>
-  state: WorkspaceContextMenuState
-  onClose: () => void
-  onCreateWorkspaceEntry: (request: WorkspaceCreateEntryRequest) => void
-  onRenameWorkspaceEntry: (request: WorkspaceRenameEntryRequest) => void
-  onDeleteWorkspaceEntry: (request: WorkspaceDeleteEntryRequest) => void
-  onRevealWorkspacePath: (path: string) => void
-  onShowInfo: (item: WorkspaceTreeContextItem) => void
-  onOpenPath: (path: string) => void
-  onCopyText: (text: string) => void
-  onSearch: (query: string) => void
-}): JSX.Element {
-  const { workspace, item } = state.item
-  const currentMainFilePath = workspace.mainFilePath
-  const createRequestBase = { rootPath: workspace.rootPath, currentMainFilePath }
-
-  return (
-    <div
-      ref={menuRef}
-      className="workspaceContextMenu"
-      role="menu"
-      style={{ left: state.x, top: state.y }}
-      onClick={(event) => event.stopPropagation()}
-    >
-      <WorkspaceContextMenuButton
-        icon={<IconFilePlus size={15} stroke={1.8} />}
-        label="New file"
-        onClick={() => {
-          const name = window.prompt('New file name')
-          if (name) {
-            onCreateWorkspaceEntry({
-              ...createRequestBase,
-              parentPath: createWorkspaceContextParentPath(item),
-              name,
-              kind: 'file'
-            })
-          }
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconFolderPlus size={15} stroke={1.8} />}
-        label="New folder"
-        onClick={() => {
-          const name = window.prompt('New folder name')
-          if (name) {
-            onCreateWorkspaceEntry({
-              ...createRequestBase,
-              parentPath: createWorkspaceContextParentPath(item),
-              name,
-              kind: 'folder'
-            })
-          }
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconSearch size={15} stroke={1.8} />}
-        label="Search"
-        onClick={() => {
-          onSearch(item.kind === 'folder' ? item.relativePath : item.name)
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuSeparator />
-      <WorkspaceContextMenuButton
-        icon={<IconPencil size={15} stroke={1.8} />}
-        label="Rename"
-        onClick={() => {
-          const name = window.prompt('Rename to', item.name)
-          if (name && name !== item.name) {
-            onRenameWorkspaceEntry({
-              ...createRequestBase,
-              path: item.path,
-              name
-            })
-          }
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconInfoCircle size={15} stroke={1.8} />}
-        label="Show info"
-        onClick={() => {
-          onShowInfo(state.item)
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconExternalLink size={15} stroke={1.8} />}
-        label="Open with default application"
-        onClick={() => {
-          onOpenPath(item.path)
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconTrash size={15} stroke={1.8} />}
-        label="Delete"
-        destructive
-        onClick={() => {
-          if (window.confirm(`Delete "${item.name}"?`)) {
-            onDeleteWorkspaceEntry({
-              ...createRequestBase,
-              path: item.path
-            })
-          }
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuSeparator />
-      <WorkspaceContextMenuButton
-        icon={<IconCopy size={15} stroke={1.8} />}
-        label="Copy full path"
-        onClick={() => {
-          onCopyText(item.path)
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconCopy size={15} stroke={1.8} />}
-        label="Copy relative path"
-        onClick={() => {
-          onCopyText(item.relativePath)
-          onClose()
-        }}
-      />
-      <WorkspaceContextMenuButton
-        icon={<IconExternalLink size={15} stroke={1.8} />}
-        label="Reveal in File Manager"
-        onClick={() => {
-          onRevealWorkspacePath(item.path)
-          onClose()
-        }}
-      />
-    </div>
-  )
-}
-
-function WorkspaceContextMenuButton({
-  icon,
-  label,
-  destructive = false,
-  onClick
-}: {
-  icon: JSX.Element
-  label: string
-  destructive?: boolean
-  onClick: () => void
-}): JSX.Element {
-  return (
-    <button
-      className="workspaceContextMenuButton"
-      data-destructive={destructive ? 'true' : 'false'}
-      role="menuitem"
-      type="button"
-      onClick={onClick}
-    >
-      <span className="workspaceContextMenuIcon" aria-hidden="true">
-        {icon}
-      </span>
-      <span>{label}</span>
-    </button>
-  )
-}
-
-function WorkspaceContextMenuSeparator(): JSX.Element {
-  return <div className="workspaceContextMenuSeparator" role="separator" />
-}
-
 function WorkspaceRecentItem({
   entry,
   isPendingDelete,
   onCancelDelete,
   onConfirmDelete,
   onOpen,
-  onRequestDelete
+  onRequestDelete,
+  onContextMenu
 }: {
   entry: WorkspaceSidebarRecentEntry
   isPendingDelete: boolean
@@ -668,11 +563,16 @@ function WorkspaceRecentItem({
   onConfirmDelete: () => void
   onOpen: () => void
   onRequestDelete: () => void
+  onContextMenu: (event: MouseEvent<HTMLElement>) => void
 }): JSX.Element {
   const deleteCopy = createRecentDeleteCopy(entry)
 
   return (
-    <div className="workspaceRecentItem" data-active={entry.isActive ? 'true' : 'false'}>
+    <div
+      className="workspaceRecentItem"
+      data-active={entry.isActive ? 'true' : 'false'}
+      onContextMenu={onContextMenu}
+    >
       <button
         className="workspaceRecentButton"
         data-recent-kind={entry.kind}
@@ -892,26 +792,8 @@ function toggleWorkspaceFolderPath(
   return nextPaths
 }
 
-function createWorkspaceContextParentPath(item: WorkspaceSidebarTreeItem): string {
-  if (item.kind === 'folder') {
-    return item.path
-  }
-
-  return dirname(item.path)
-}
-
 function normalizeWorkspaceSearchQuery(value: string): string {
   return value.trim().toLocaleLowerCase()
-}
-
-function normalizeWorkspacePath(path: string): string {
-  return path.replace(/\\/g, '/')
-}
-
-function dirname(path: string): string {
-  const normalizedPath = normalizeWorkspacePath(path).replace(/\/+$/u, '')
-  const slashIndex = normalizedPath.lastIndexOf('/')
-  return slashIndex <= 0 ? '/' : normalizedPath.slice(0, slashIndex)
 }
 
 function isPointerNearWorkspaceSidebarChrome(

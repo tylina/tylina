@@ -8,6 +8,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   openWorkspaceFolder: 'tylina:workspace-persistence:open-workspace-folder',
   openRecentEntry: 'tylina:workspace-persistence:open-recent-entry',
   deleteRecentEntry: 'tylina:workspace-persistence:delete-recent-entry',
+  renameRecentEntry: 'tylina:workspace-persistence:rename-recent-entry',
   createWorkspaceEntry: 'tylina:workspace-persistence:create-workspace-entry',
   renameWorkspaceEntry: 'tylina:workspace-persistence:rename-workspace-entry',
   deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
@@ -80,6 +81,26 @@ export interface WorkspaceDeleteEntryRequest extends WorkspaceEntryMutationBase 
   path: string
 }
 
+export interface WorkspacePathMove {
+  fromPath: string
+  toPath: string
+}
+
+export interface WorkspaceRecentEntryRenameRequest {
+  entry: PersistedRecentEntry
+  name: string
+}
+
+export interface WorkspaceRecentEntryRenameResult {
+  entry: PersistedRecentEntry
+  pathMove: WorkspacePathMove | null
+}
+
+export interface WorkspaceRenameEntryResult {
+  workspace: PersistedWorkspaceRecord
+  pathMove: WorkspacePathMove
+}
+
 export interface WorkspaceFolderRefreshRequest {
   rootPath: string
   currentMainFilePath: string | null
@@ -97,12 +118,15 @@ export interface WorkspacePersistenceApi {
   openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>
   openRecentEntry(entry: PersistedRecentEntry): Promise<PersistedWorkspaceOpenResult | null>
   deleteRecentEntry(entry: PersistedRecentEntry): Promise<void>
+  renameRecentEntry(
+    request: WorkspaceRecentEntryRenameRequest
+  ): Promise<WorkspaceRecentEntryRenameResult | null>
   createWorkspaceEntry(
     request: WorkspaceCreateEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>
   renameWorkspaceEntry(
     request: WorkspaceRenameEntryRequest
-  ): Promise<PersistedWorkspaceRecord | null>
+  ): Promise<WorkspaceRenameEntryResult | null>
   deleteWorkspaceEntry(
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>

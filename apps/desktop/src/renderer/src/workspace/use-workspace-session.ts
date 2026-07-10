@@ -13,6 +13,7 @@ import type {
   WorkspaceCreateEntryRequest,
   WorkspaceDeleteEntryRequest,
   WorkspacePersistenceApi,
+  WorkspaceRenameEntryResult,
   WorkspaceRenameEntryRequest
 } from '../../../shared/workspace-persistence'
 import type { WorkspaceSidebarRecentEntry } from './ui-model'
@@ -28,8 +29,13 @@ import {
   mergePersistedRecentEntries,
   reconcileWorkspaceFolderSnapshot,
   removePersistedRecentEntry,
+  replacePersistedRecentEntry,
   selectNextPersistedRecentEntryAfterRemoval
 } from './persistence-model'
+import {
+  remapEditorWorkspacePaths,
+  remapPersistedWorkspaceRecordPaths
+} from './path-move'
 import {
   createDraftWorkspaceOpenResult,
   createWorkspaceMainFileOpenResult,
@@ -45,6 +51,7 @@ export interface WorkspaceSessionController {
   handleCreateDraftWorkspace(): void
   handleOpenRecentEntry(entry: PersistedRecentEntry): void
   handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
+  handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void
   handleSwitchWorkspaceMainFile(filePath: string): void
   handleOpenWorkspaceSourceFile(filePath: string): void
   handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void
@@ -365,6 +372,53 @@ export function useWorkspaceSession({
     }
   }
 
+  function handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .renameRecentEntry({ entry, name })
+      .then((result) => {
+        if (!result) {
+          return
+        }
+
+        const nextRecentEntries = replacePersistedRecentEntry(
+          workspaceRecentEntriesRef.current,
+          entry,
+          result.entry
+        )
+        workspaceRecentEntriesRef.current = nextRecentEntries
+        setWorkspaceRecentEntries(nextRecentEntries)
+
+        if (!entry.isActive || !result.pathMove) {
+          return
+        }
+
+        const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
+        if (
+          entry.kind === 'workspace' &&
+          currentBrowsingWorkspace?.rootPath === entry.rootPath
+        ) {
+          setBrowsingWorkspaceRecord(
+            remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, result.pathMove)
+          )
+        } else if (isActiveRecentEntryForEditorState(entry, editorStateRef.current)) {
+          setEditorState((state) => remapEditorWorkspacePaths(state, result.pathMove!))
+        }
+
+        const previousDisk = diskWorkspaceRecordRef.current
+        if (previousDisk?.rootPath === entry.rootPath) {
+          diskWorkspaceRecordRef.current = remapPersistedWorkspaceRecordPaths(
+            previousDisk,
+            result.pathMove
+          )
+        }
+      })
+      .catch((error) => console.error('Rename recent workspace failed', error))
+  }
+
   function openNextRecentEntryOrEmptyDraft(nextEntry: PersistedRecentEntry | null): void {
     if (!nextEntry || !workspacePersistence) {
       openEmptyDraftWorkspace()
@@ -469,7 +523,7 @@ export function useWorkspaceSession({
 
     void workspacePersistence
       .renameWorkspaceEntry(request)
-      .then(applyWorkspaceMutationRecord)
+      .then(applyWorkspaceRenameMutationResult)
       .catch((error) => console.error('Rename workspace entry failed', error))
   }
 
@@ -535,6 +589,44 @@ export function useWorkspaceSession({
     })
   }
 
+  function applyWorkspaceRenameMutationResult(result: WorkspaceRenameEntryResult | null): void {
+    if (!result) {
+      return
+    }
+
+    const { workspace, pathMove } = result
+    const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
+    if (currentBrowsingWorkspace?.rootPath === workspace.rootPath) {
+      setBrowsingWorkspaceRecord(remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, pathMove))
+    } else if (editorStateRef.current.workspace.rootPath === workspace.rootPath) {
+      setEditorState((state) => remapEditorWorkspacePaths(state, pathMove))
+    }
+
+    const previousDisk = diskWorkspaceRecordRef.current
+    if (previousDisk?.rootPath === workspace.rootPath) {
+      diskWorkspaceRecordRef.current = workspace
+    }
+
+    const currentRecentEntry = workspaceRecentEntriesRef.current.find(
+      (entry) => entry.kind === 'workspace' && entry.rootPath === workspace.rootPath
+    )
+    if (!currentRecentEntry) {
+      return
+    }
+
+    const nextRecentEntries = replacePersistedRecentEntry(
+      workspaceRecentEntriesRef.current,
+      currentRecentEntry,
+      {
+        ...currentRecentEntry,
+        mainFilePath: workspace.mainFilePath,
+        updatedAt: Date.now()
+      }
+    )
+    workspaceRecentEntriesRef.current = nextRecentEntries
+    setWorkspaceRecentEntries(nextRecentEntries)
+  }
+
   return {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
@@ -544,6 +636,7 @@ export function useWorkspaceSession({
     handleCreateDraftWorkspace,
     handleOpenRecentEntry,
     handleDeleteRecentEntry,
+    handleRenameRecentEntry,
     handleSwitchWorkspaceMainFile,
     handleOpenWorkspaceSourceFile,
     handleCreateWorkspaceEntry,
@@ -645,4 +738,15 @@ function createRecentEntryForWorkspaceMutation(record: PersistedWorkspaceRecord)
 function basename(path: string): string {
   const normalizedPath = path.replace(/\\/g, '/').replace(/\/+$/u, '')
   return normalizedPath.slice(normalizedPath.lastIndexOf('/') + 1)
+}
+
+function isActiveRecentEntryForEditorState(
+  entry: WorkspaceSidebarRecentEntry,
+  state: EditorState
+): boolean {
+  if (entry.kind === 'file') {
+    return state.workspace.mainFilePath === entry.mainFilePath
+  }
+
+  return state.workspace.rootPath === entry.rootPath
 }
