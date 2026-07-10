@@ -6,6 +6,7 @@ import type { ExportApi } from '../../../src/shared/export'
 import {
   chooseExportDestination,
   executeExport,
+  executeExportPreview,
   normalizeTinymistExportResponse
 } from '../../../src/renderer/src/export/execution'
 import { createDefaultExportSettings } from '../../../src/renderer/src/export/model'
@@ -87,6 +88,39 @@ describe('export execution', () => {
       totalPages: 2,
       items: [{ page: 0, path: '/tmp/page-1.png', data: 'AA==' }]
     })
+  })
+
+  test('creates page preview data without writing an export file', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': '= Preview' }
+    })
+    const session = {
+      exportDocument: vi.fn(async () => ({
+        total_pages: 1,
+        items: [{ page: 0, path: null, data: 'PHN2Zz48L3N2Zz4=' }]
+      }))
+    } as unknown as SourceEditorLanguageServiceSession
+    const api = createExportApi()
+
+    const preview = await executeExportPreview({
+      api,
+      session,
+      workspace,
+      settings: createDefaultExportSettings('svg')
+    })
+
+    expect(preview).toEqual({
+      kind: 'pages',
+      pages: [
+        {
+          pageNumber: 1,
+          imageData: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4='
+        }
+      ]
+    })
+    expect(api.writeResult).not.toHaveBeenCalled()
   })
 })
 

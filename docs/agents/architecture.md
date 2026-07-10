@@ -112,7 +112,8 @@ canonical workspace
   -> tinymist.pinMain
   -> tinymist.export* with write:false, open:false
   -> validate single/paged response
-  -> main writes files and optionally reveals the first result
+  -> preview: render pages/text in memory with latest-generation guard
+  -> export: main writes files and optionally reveals the first result
 ```
 
 Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化成 `totalPages` 后再进入产品模型。导出响应中的建议 path 不直接信任；最终路径来自 Tylina 默认规则或原生 destination dialog。多页模板只解释 Tinymist 已有的 `{p}`、`{0p}`/`{n}` 与 `{t}`。

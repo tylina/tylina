@@ -593,6 +593,7 @@ export function App(): JSX.Element {
           onClose={exportController.closeExportTool}
           onChooseDestination={exportController.chooseDestination}
           onExport={exportController.runExport}
+          onPreview={exportController.previewExport}
         />
       ) : null}
       <QuickExportNotice notice={exportController.quickExportNotice} />

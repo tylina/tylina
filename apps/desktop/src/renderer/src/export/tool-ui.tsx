@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import {
   IconAlertCircle,
   IconBrandHtml5,
@@ -19,6 +19,7 @@ import type {
   ExportDestination,
   WriteExportResultResponse
 } from '../../../shared/export'
+import type { ExportPreview } from './execution'
 import {
   EXPORT_FORMATS,
   createDefaultExportSettings,
@@ -32,7 +33,8 @@ export function ExportToolModal({
   isOpen,
   onClose,
   onChooseDestination,
-  onExport
+  onExport,
+  onPreview
 }: {
   isOpen: boolean
   onClose: () => void
@@ -42,6 +44,7 @@ export function ExportToolModal({
     destination: ExportDestination | null,
     reveal: boolean
   ) => Promise<WriteExportResultResponse>
+  onPreview: (settings: ExportSettings) => Promise<ExportPreview>
 }): JSX.Element | null {
   const [settings, setSettings] = useState(() => createDefaultExportSettings())
   const [destination, setDestination] = useState<ExportDestination | null>(null)
@@ -52,6 +55,10 @@ export function ExportToolModal({
     | { kind: 'success'; count: number }
     | { kind: 'error'; message: string }
   >({ kind: 'idle' })
+  const [previewState, setPreviewState] = useState<ExportPreviewState>({ kind: 'idle' })
+  const previewRequestRef = useRef(0)
+  const onPreviewRef = useRef(onPreview)
+  onPreviewRef.current = onPreview
   const validationErrors = validateExportSettings(settings)
   const hasValidationError = Object.keys(validationErrors).length > 0
 
@@ -67,6 +74,49 @@ export function ExportToolModal({
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, onClose, status.kind])
+
+  useEffect(() => {
+    const requestId = ++previewRequestRef.current
+    if (!isOpen) {
+      setPreviewState({ kind: 'idle' })
+      return
+    }
+    if (Object.keys(validateExportSettings(settings)).length > 0) {
+      setPreviewState({ kind: 'idle' })
+      return
+    }
+
+    setPreviewState((current) => ({
+      kind: 'loading',
+      format: settings.format,
+      previous:
+        current.kind === 'ready' && current.format === settings.format
+          ? current.preview
+          : current.kind === 'loading' && current.format === settings.format
+            ? current.previous
+            : undefined
+    }))
+    const timeoutId = window.setTimeout(() => {
+      void onPreviewRef
+        .current(settings)
+        .then((preview) => {
+          if (previewRequestRef.current === requestId) {
+            setPreviewState({ kind: 'ready', format: settings.format, preview })
+          }
+        })
+        .catch((error) => {
+          if (previewRequestRef.current === requestId) {
+            setPreviewState({
+              kind: 'error',
+              format: settings.format,
+              message: createErrorMessage(error)
+            })
+          }
+        })
+    }, 220)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [isOpen, settings])
 
   if (!isOpen) {
     return null
@@ -108,9 +158,8 @@ export function ExportToolModal({
                 type="button"
                 data-export-format={format.id}
                 onClick={() => {
-                  setSettings((current) => ({ ...current, format: format.id }))
+                  applySettingsPatch({ format: format.id })
                   setDestination(null)
-                  setStatus({ kind: 'idle' })
                 }}
               >
                 <ExportFormatIcon format={format.id} />
@@ -128,13 +177,11 @@ export function ExportToolModal({
               <ExportFormatOptions
                 settings={settings}
                 errors={validationErrors}
-                onChange={(patch) => {
-                  setSettings((current) => ({ ...current, ...patch }))
-                  setStatus({ kind: 'idle' })
-                }}
+                onChange={applySettingsPatch}
               />
             </div>
           </div>
+          <ExportPreviewPane state={previewState} />
         </div>
 
         <footer className="exportToolFooter">
@@ -193,6 +240,12 @@ export function ExportToolModal({
     }
   }
 
+  function applySettingsPatch(patch: Partial<ExportSettings>): void {
+    previewRequestRef.current += 1
+    setSettings((current) => ({ ...current, ...patch }))
+    setStatus({ kind: 'idle' })
+  }
+
   async function handleExport(): Promise<void> {
     setStatus({ kind: 'running' })
     try {
@@ -203,6 +256,71 @@ export function ExportToolModal({
     }
   }
 }
+
+function ExportPreviewPane({
+  state
+}: {
+  state: ExportPreviewState
+}): JSX.Element {
+  const preview =
+    state.kind === 'ready'
+      ? state.preview
+      : state.kind === 'loading'
+        ? state.previous
+        : undefined
+  const pageCount =
+    preview?.kind === 'pages'
+      ? preview.pages.length
+      : null
+  return (
+    <aside className="exportPreviewPane" aria-label="Export preview">
+      <div className="exportPreviewHeading">
+        <h3>Preview</h3>
+        {state.kind === 'loading' && preview ? (
+          <span>Updating</span>
+        ) : pageCount !== null ? (
+          <span>{pageCount} {pageCount === 1 ? 'page' : 'pages'}</span>
+        ) : null}
+      </div>
+      <div className="exportPreviewContent">
+        {preview?.kind === 'pages' ? (
+          <div className="exportPreviewPages">
+            {preview.pages.map((page) => (
+              <figure key={page.pageNumber} data-export-preview-page={page.pageNumber}>
+                <img src={page.imageData} alt={`Export preview page ${page.pageNumber}`} />
+                <figcaption>{page.pageNumber}</figcaption>
+              </figure>
+            ))}
+          </div>
+        ) : preview?.kind === 'text' ? (
+          <pre className="exportTextPreview">{preview.text}</pre>
+        ) : state.kind === 'loading' ? (
+          <div className="exportPreviewLoading" role="status">
+            <span className="exportPreviewSpinner" aria-hidden="true" />
+            <span>Rendering</span>
+          </div>
+        ) : state.kind === 'error' ? (
+          <div className="exportPreviewError" role="status" title={state.message}>
+            <IconAlertCircle size={18} stroke={1.7} />
+            <span>{state.message}</span>
+          </div>
+        ) : (
+          <div className="exportPreviewEmpty">Preview unavailable</div>
+        )}
+      </div>
+    </aside>
+  )
+}
+
+type ExportPreviewState =
+  | { kind: 'idle' }
+  | {
+      kind: 'loading'
+      format: ExportSettings['format']
+      previous?: ExportPreview
+    }
+  | { kind: 'ready'; format: ExportSettings['format']; preview: ExportPreview }
+  | { kind: 'error'; format: ExportSettings['format']; message: string }
 
 function ExportFormatOptions({
   settings,

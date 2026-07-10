@@ -26,6 +26,16 @@ describe('ExportToolModal', () => {
       path: '/exports'
     }))
     const onExport = vi.fn(async () => ({ paths: ['/exports/page-1.png'] }))
+    const onPreview = vi.fn(async () => ({
+      kind: 'pages' as const,
+      pages: [
+        {
+          pageNumber: 1,
+          imageData:
+            'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mNk+M/wHwAF/gL+Xw7yGQAAAABJRU5ErkJggg=='
+        }
+      ]
+    }))
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -41,12 +51,20 @@ describe('ExportToolModal', () => {
           onClose={vi.fn()}
           onChooseDestination={onChooseDestination}
           onExport={onExport}
+          onPreview={onPreview}
         />
       )
     })
 
     expect(text(container)).toContain('Export')
     expect(text(container)).toContain('PDF')
+    expect(text(container)).toContain('Preview')
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 260))
+    })
+    expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ format: 'pdf' }))
+    expect(container.querySelector('[data-export-preview-page="1"]')).not.toBeNull()
 
     await act(async () => {
       click(container, '[data-export-format="png"]')
@@ -72,6 +90,61 @@ describe('ExportToolModal', () => {
     )
     expect(text(container)).toContain('Exported 1 file')
   })
+
+  test('ignores a delayed preview from the previously selected format', async () => {
+    const pdfPreview = createDeferred<{
+      kind: 'pages'
+      pages: Array<{ pageNumber: number; imageData: string }>
+    }>()
+    const pngPreview = createDeferred<{
+      kind: 'pages'
+      pages: Array<{ pageNumber: number; imageData: string }>
+    }>()
+    const onPreview = vi.fn((settings: { format: string }) =>
+      settings.format === 'pdf' ? pdfPreview.promise : pngPreview.promise
+    )
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <ExportToolModal
+          isOpen
+          onClose={vi.fn()}
+          onChooseDestination={vi.fn(async () => null)}
+          onExport={vi.fn(async () => ({ paths: [] }))}
+          onPreview={onPreview}
+        />
+      )
+      await new Promise((resolve) => setTimeout(resolve, 240))
+    })
+
+    await act(async () => {
+      click(container, '[data-export-format="png"]')
+      await new Promise((resolve) => setTimeout(resolve, 240))
+      pngPreview.resolve({
+        kind: 'pages',
+        pages: [{ pageNumber: 2, imageData: 'data:image/png;base64,cG5n' }]
+      })
+      await Promise.resolve()
+    })
+    expect(container.querySelector('[data-export-preview-page="2"]')).not.toBeNull()
+
+    await act(async () => {
+      pdfPreview.resolve({
+        kind: 'pages',
+        pages: [{ pageNumber: 1, imageData: 'data:image/png;base64,cGRm' }]
+      })
+      await Promise.resolve()
+    })
+    expect(container.querySelector('[data-export-preview-page="2"]')).not.toBeNull()
+    expect(container.querySelector('[data-export-preview-page="1"]')).toBeNull()
+  })
 })
 
 function click(container: HTMLElement, selector: string): void {
@@ -84,4 +157,15 @@ function click(container: HTMLElement, selector: string): void {
 
 function text(container: HTMLElement): string {
   return container.textContent?.replace(/\s+/gu, ' ').trim() ?? ''
+}
+
+function createDeferred<T>(): {
+  promise: Promise<T>
+  resolve(value: T): void
+} {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((innerResolve) => {
+    resolve = innerResolve
+  })
+  return { promise, resolve }
 }

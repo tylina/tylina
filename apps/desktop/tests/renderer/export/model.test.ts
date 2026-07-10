@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createDefaultExportSettings,
   createTinymistExportCommand,
+  createTinymistPreviewCommand,
   validateExportSettings
 } from '../../../src/renderer/src/export/model'
 
@@ -65,5 +66,23 @@ describe('export model', () => {
         querySelector: '   '
       })
     ).toEqual({ querySelector: 'A query selector is required.' })
+  })
+
+  test('uses real PNG export for a PDF visual preview', () => {
+    expect(
+      createTinymistPreviewCommand({
+        ...createDefaultExportSettings('pdf'),
+        pages: '2-3'
+      })
+    ).toEqual({
+      command: 'tinymist.exportPng',
+      options: {
+        pages: ['2-3'],
+        fill: '#ffffff',
+        ppi: 96
+      },
+      previewKind: 'pages',
+      mimeType: 'image/png'
+    })
   })
 })

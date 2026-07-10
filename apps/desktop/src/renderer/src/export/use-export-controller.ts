@@ -7,7 +7,12 @@ import type {
   WriteExportResultResponse
 } from '../../../shared/export'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
-import { chooseExportDestination, executeExport } from './execution'
+import {
+  chooseExportDestination,
+  executeExport,
+  executeExportPreview,
+  type ExportPreview
+} from './execution'
 import { createDefaultExportSettings, type ExportSettings } from './model'
 
 export type QuickExportNoticeState =
@@ -31,6 +36,7 @@ export function useExportController({
   quickExportNotice: QuickExportNoticeState
   closeExportTool(): void
   chooseDestination(settings: ExportSettings): Promise<ExportDestination | null>
+  previewExport(settings: ExportSettings): Promise<ExportPreview>
   runExport(
     settings: ExportSettings,
     destination: ExportDestination | null,
@@ -88,6 +94,15 @@ export function useExportController({
       const ready = requireExportDependencies({ api, session, canExport })
       return chooseExportDestination({
         api: ready.api,
+        workspace: workspaceRef.current,
+        settings
+      })
+    },
+    async previewExport(settings) {
+      const ready = requireExportDependencies({ api, session, canExport })
+      return executeExportPreview({
+        api: ready.api,
+        session: ready.session,
         workspace: workspaceRef.current,
         settings
       })

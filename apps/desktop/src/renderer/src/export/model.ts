@@ -35,6 +35,11 @@ export interface TinymistExportCommand {
   options: Record<string, unknown>
 }
 
+export interface TinymistPreviewCommand extends TinymistExportCommand {
+  previewKind: 'pages' | 'text'
+  mimeType?: 'image/png' | 'image/svg+xml'
+}
+
 export type ExportValidationErrors = Partial<Record<keyof ExportSettings, string>>
 
 export const EXPORT_FORMATS: ExportFormatDefinition[] = [
@@ -91,6 +96,32 @@ export function createTinymistExportCommand(
     command: COMMANDS[settings.format],
     options: createFormatOptions(settings)
   }
+}
+
+export function createTinymistPreviewCommand(
+  settings: ExportSettings
+): TinymistPreviewCommand {
+  if (settings.format === 'pdf') {
+    return {
+      command: COMMANDS.png,
+      options: compactOptions({
+        pages: parsePageRanges(settings.pages),
+        fill: '#ffffff',
+        ppi: 96
+      }),
+      previewKind: 'pages',
+      mimeType: 'image/png'
+    }
+  }
+
+  const command = createTinymistExportCommand(settings)
+  if (settings.format === 'png') {
+    return { ...command, previewKind: 'pages', mimeType: 'image/png' }
+  }
+  if (settings.format === 'svg') {
+    return { ...command, previewKind: 'pages', mimeType: 'image/svg+xml' }
+  }
+  return { ...command, previewKind: 'text' }
 }
 
 export function getExportFormatDefinition(format: ExportFormatId): ExportFormatDefinition {

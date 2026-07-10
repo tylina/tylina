@@ -9,11 +9,19 @@ import type {
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import {
   createTinymistExportCommand,
+  createTinymistPreviewCommand,
   getExportExtension,
   isPagedFileExport,
   validateExportSettings,
   type ExportSettings
 } from './model'
+
+export type ExportPreview =
+  | {
+      kind: 'pages'
+      pages: Array<{ pageNumber: number; imageData: string }>
+    }
+  | { kind: 'text'; text: string }
 
 export async function executeExport({
   api,
@@ -79,6 +87,58 @@ export function chooseExportDestination({
   })
 }
 
+export async function executeExportPreview({
+  api,
+  session,
+  workspace,
+  settings
+}: {
+  api: ExportApi
+  session: SourceEditorLanguageServiceSession
+  workspace: WorkspaceState
+  settings: ExportSettings
+}): Promise<ExportPreview> {
+  const validationErrors = validateExportSettings(settings)
+  const firstError = Object.values(validationErrors)[0]
+  if (firstError) {
+    throw new Error(firstError)
+  }
+
+  const request = createTinymistPreviewCommand(settings)
+  const exportWorkspace = await api.resolveWorkspace({ workspace })
+  const response = normalizeTinymistExportResponse(
+    await session.exportDocument({
+      workspace: exportWorkspace,
+      command: request.command,
+      options: request.options
+    })
+  )
+
+  if (request.previewKind === 'pages') {
+    const pages = 'items' in response
+      ? response.items.map((item) => ({
+          pageNumber: item.page + 1,
+          data: requireExportData(item.data)
+        }))
+      : [{ pageNumber: 1, data: requireExportData(response.data) }]
+    return {
+      kind: 'pages',
+      pages: pages.map((page) => ({
+        pageNumber: page.pageNumber,
+        imageData: `data:${request.mimeType};base64,${page.data}`
+      }))
+    }
+  }
+
+  const data = 'items' in response
+    ? requireExportData(response.items[0]?.data ?? null)
+    : requireExportData(response.data)
+  return {
+    kind: 'text',
+    text: decodeBase64Text(data)
+  }
+}
+
 export function normalizeTinymistExportResponse(value: unknown): TinymistExportResponse {
   if (!isRecord(value)) {
     throw new Error('Tinymist returned no export result')
@@ -116,6 +176,19 @@ function asNullableString(value: unknown): string | null {
     throw new Error('Tinymist returned invalid export data')
   }
   return value
+}
+
+function requireExportData(value: string | null): string {
+  if (!value) {
+    throw new Error('Tinymist returned no preview data')
+  }
+  return value
+}
+
+function decodeBase64Text(value: string): string {
+  const binary = globalThis.atob(value)
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
 }
 
 function asNonNegativeInteger(value: unknown): number {

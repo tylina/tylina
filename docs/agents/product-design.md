@@ -162,7 +162,7 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 
 Draft 在产品状态中保留 `/drafts/<id>` 身份，但导出前由 main 映射到 `Application Support/Tylina/v1/drafts/<id>` 的真实路径，并仍以当前内存内容覆盖 Tinymist workspace。这个转换是存储边界，不允许扩散成 UI 路径特判。
 
-Export Tool 使用格式侧栏、参数表单和固定底部操作区，不复制 Tinymist 的卡片布局。PNG/SVG 支持页范围、分页文件名与合并；PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
+Export Tool 使用格式侧栏、参数表单、真实 preview 和固定底部操作区，不复制 Tinymist 的卡片布局。PDF preview 通过 Tinymist PNG export 生成，PNG/SVG 显示真实页面，HTML/Markdown/TeX/Text/Query 显示 UTF-8 文本结果；preview 不写盘，参数变化只接受最新 generation，并在同格式刷新时保留上一版结果避免闪白。PNG/SVG 支持页范围、分页文件名与合并；PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
 
 Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。PDFPC、HTML Slides 与 PPTX 继续按 `product-decisions.md` 的独立质量路线评估。
 
