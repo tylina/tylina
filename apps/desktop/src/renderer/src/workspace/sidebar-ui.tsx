@@ -30,6 +30,12 @@ import type {
   WorkspaceSidebarTreeItem,
   WorkspaceSidebarWorkspace
 } from './ui-model'
+import {
+  createActiveWorkspaceFileExpansionKey,
+  createWorkspaceTreeActiveRepresentativePath,
+  createWorkspaceTreeAncestorRelativePaths,
+  revealActiveWorkspaceFileAncestors
+} from './tree-expansion'
 import type {
   WorkspaceCreateEntryRequest,
   WorkspaceDeleteEntryRequest,
@@ -87,6 +93,7 @@ export function WorkspaceSidebar({
     model.recentEntries,
     workspaceSearchQuery
   )
+  const activeFileExpansionKey = createActiveWorkspaceFileExpansionKey(activeWorkspaces)
 
   useEffect(() => {
     if (activeRecentEntry?.kind === 'workspace') {
@@ -102,6 +109,12 @@ export function WorkspaceSidebar({
     setInspectedTreeItem(null)
     setExpandedFolderPaths(new Set())
   }, [activeRecentEntry?.rootPath])
+
+  useEffect(() => {
+    setExpandedFolderPaths((currentPaths) =>
+      revealActiveWorkspaceFileAncestors(currentPaths, activeWorkspaces)
+    )
+  }, [activeFileExpansionKey])
 
   return (
     <aside
@@ -338,6 +351,10 @@ function WorkspaceFileTree({
     expandedFolderPaths,
     searchQuery: fileTreeSearchQuery
   })
+  const activeTreeItemPath = createWorkspaceTreeActiveRepresentativePath(
+    workspace,
+    new Set(visibleTreeItems.map((item) => item.path))
+  )
 
   return (
     <section
@@ -368,6 +385,7 @@ function WorkspaceFileTree({
           item.kind === 'folder' ? (
             <button
               className="workspaceFolderItem"
+              data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
               data-expanded={expandedFolderPaths.has(item.path) ? 'true' : 'false'}
               key={item.path}
               style={
@@ -391,7 +409,7 @@ function WorkspaceFileTree({
           ) : (
             <button
               className="workspaceFileButton"
-              data-active={item.isActive ? 'true' : 'false'}
+              data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
               data-main={item.isMain ? 'true' : 'false'}
               data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
               key={item.path}
@@ -841,15 +859,6 @@ function isWorkspaceTreeItemVisibleByExpandedFolders(
   }
 
   return true
-}
-
-function createWorkspaceTreeAncestorRelativePaths(relativePath: string): string[] {
-  const segments = relativePath.split('/').filter(Boolean)
-  const ancestors: string[] = []
-  for (let index = 1; index < segments.length; index += 1) {
-    ancestors.push(segments.slice(0, index).join('/'))
-  }
-  return ancestors
 }
 
 function toggleWorkspaceFolderPath(

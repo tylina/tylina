@@ -537,6 +537,122 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).not.toContain('intro.typ')
   })
 
+  test('expands ancestor folders for the active source file but still lets users close them', () => {
+    const model = createFileTreeSidebarModel()
+    const workspace = model.workspaces[0]
+    expect(workspace).toBeTruthy()
+    if (!workspace) {
+      return
+    }
+
+    const nestedActiveFilePath = `${workspace.rootPath}/chapters/methods/overview.typ`
+    const nextActiveFilePath = `${workspace.rootPath}/appendix/notes.typ`
+    workspace.treeItems = [
+      {
+        kind: 'folder',
+        path: `${workspace.rootPath}/chapters`,
+        name: 'chapters',
+        relativePath: 'chapters',
+        depth: 0,
+        isExpanded: true
+      },
+      {
+        kind: 'folder',
+        path: `${workspace.rootPath}/chapters/methods`,
+        name: 'methods',
+        relativePath: 'chapters/methods',
+        depth: 1,
+        isExpanded: true
+      },
+      {
+        kind: 'file',
+        path: nestedActiveFilePath,
+        name: 'overview.typ',
+        relativePath: 'chapters/methods/overview.typ',
+        depth: 2,
+        isMain: false,
+        isActive: true,
+        canOpenAsSource: true,
+        canOpenAsMain: true,
+        fileKind: 'typst'
+      },
+      {
+        kind: 'folder',
+        path: `${workspace.rootPath}/appendix`,
+        name: 'appendix',
+        relativePath: 'appendix',
+        depth: 0,
+        isExpanded: true
+      },
+      {
+        kind: 'file',
+        path: nextActiveFilePath,
+        name: 'notes.typ',
+        relativePath: 'appendix/notes.typ',
+        depth: 1,
+        isMain: false,
+        isActive: false,
+        canOpenAsSource: true,
+        canOpenAsMain: true,
+        fileKind: 'typst'
+      }
+    ]
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const renderSidebar = (): void => {
+      root.render(
+        <WorkspaceSidebar
+          model={model}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    }
+
+    act(() => {
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      renderSidebar()
+    })
+
+    expect(screenText(container)).toContain('methods')
+    expect(screenText(container)).toContain('overview.typ')
+    expect(screenText(container)).not.toContain('notes.typ')
+    expect(
+      container
+        .querySelector('[title="chapters/methods/overview.typ"]')
+        ?.getAttribute('data-active')
+    ).toBe('true')
+
+    click(container, '[title="chapters"]')
+    expect(screenText(container)).not.toContain('methods')
+    expect(screenText(container)).not.toContain('overview.typ')
+    expect(container.querySelector('[title="chapters"]')?.getAttribute('data-active')).toBe('true')
+
+    workspace.treeItems = workspace.treeItems.map((item) =>
+      item.kind === 'file'
+        ? { ...item, isActive: item.path === nextActiveFilePath }
+        : item
+    )
+    act(renderSidebar)
+
+    expect(screenText(container)).toContain('notes.typ')
+    expect(screenText(container)).not.toContain('methods')
+    expect(
+      container.querySelector('[title="appendix/notes.typ"]')?.getAttribute('data-active')
+    ).toBe('true')
+    expect(container.querySelector('[title="chapters"]')?.getAttribute('data-active')).toBe(
+      'false'
+    )
+  })
+
   test('opens a file tree context menu with real action callbacks', () => {
     const onCreateWorkspaceEntry = vi.fn()
     const onRenameWorkspaceEntry = vi.fn()

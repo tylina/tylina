@@ -493,8 +493,13 @@
   color: #5d6f9f;
 }
 
-.workspaceFileButton[data-active='true'] {
+.workspaceFileButton[data-active='true'],
+.workspaceFolderItem[data-active='true'] {
   background: #eeeeef;
+}
+
+.workspaceFolderItem[data-active='true'] {
+  color: #333333;
 }
 
 .workspaceFileButton[data-main='true'] {
