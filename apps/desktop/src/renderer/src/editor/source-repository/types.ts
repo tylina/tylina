@@ -1,0 +1,117 @@
+export interface Disposable {
+  dispose(): void
+}
+
+export interface SourceTextReader {
+  read(): string | null
+}
+
+export interface SourceTextSnapshot {
+  getText(): string
+}
+
+export interface SourceTextChange {
+  rangeOffset: number
+  rangeLength: number
+  text: string
+}
+
+export interface WorkspaceTextModelChangeEvent {
+  changes: readonly SourceTextChange[]
+  isUndoing?: boolean
+  isRedoing?: boolean
+}
+
+export interface WorkspaceTextEdit {
+  start: number
+  end: number
+  insert: string
+}
+
+export interface WorkspaceTextModel {
+  readonly uri: string
+  getValue(): string
+  getVersionId(): number
+  createSnapshot(): SourceTextReader
+  applyEdits(edits: readonly WorkspaceTextEdit[]): void
+  onDidChangeContent(
+    listener: (event: WorkspaceTextModelChangeEvent) => void
+  ): Disposable
+  dispose(): void
+}
+
+export interface WorkspaceTextModelFactory {
+  createModel(input: {
+    filePath: string
+    uri: string
+    contents: string
+  }): WorkspaceTextModel
+  createUri(filePath: string): string
+}
+
+export interface WorkspaceSourceFileSnapshot {
+  readonly path: string
+  readonly text: SourceTextSnapshot
+  readonly version: number
+  readonly modelVersion: number | null
+}
+
+export interface WorkspaceSourceResource {
+  readonly path: string
+  readonly kind: 'image' | 'data' | 'bibliography' | 'font' | 'other'
+  readonly contentsBase64?: string
+}
+
+export interface WorkspaceSourceSnapshot {
+  readonly id: string
+  readonly rootPath: string
+  readonly mainFilePath: string
+  readonly files: ReadonlyMap<string, WorkspaceSourceFileSnapshot>
+  readonly resources: ReadonlyMap<string, WorkspaceSourceResource>
+  readonly revision: number
+}
+
+export interface WorkspaceSourceChange {
+  readonly workspaceId: string
+  readonly workspaceRevision: number
+  readonly filePath: string
+  readonly fileVersion: number
+  readonly modelVersion: number
+  readonly changes: readonly SourceTextChange[]
+  readonly origin: 'native' | 'command'
+  readonly isUndoing: boolean
+  readonly isRedoing: boolean
+  readonly snapshot: WorkspaceSourceSnapshot
+}
+
+export interface WorkspaceSourceEditCommand {
+  readonly workspaceId: string
+  readonly workspaceRevision: number
+  readonly filePath: string
+  readonly fileVersion: number
+  readonly edits: readonly WorkspaceTextEdit[]
+}
+
+export type WorkspaceSourceEditResult =
+  | {
+      status: 'applied' | 'noop'
+      snapshot: WorkspaceSourceSnapshot
+    }
+  | {
+      status: 'stale'
+      currentRevision: number
+      currentFileVersion: number | null
+    }
+  | {
+      status: 'invalid'
+      reason: string
+    }
+
+export interface WorkspaceSourceRepositoryOptions {
+  id: string
+  rootPath: string
+  mainFilePath: string
+  files: Readonly<Record<string, string>>
+  resources?: Readonly<Record<string, WorkspaceSourceResource>>
+  modelFactory: WorkspaceTextModelFactory
+}
