@@ -41,6 +41,11 @@ interface PendingModelChange {
   isRedoing: boolean
 }
 
+interface WorkspaceMutation {
+  origin: WorkspaceSourceChange['origin']
+  changes: Map<string, PendingModelChange>
+}
+
 type WorkspaceSourceSubscriber = (change: WorkspaceSourceChange) => void
 
 export class WorkspaceSourceRepository {
@@ -55,7 +60,7 @@ export class WorkspaceSourceRepository {
 
   #revision = 0
   #snapshot: WorkspaceSourceSnapshot
-  #pendingCommandChange: PendingModelChange | null = null
+  #mutation: WorkspaceMutation | null = null
   #publishing = false
   #disposed = false
 
@@ -142,6 +147,43 @@ export class WorkspaceSourceRepository {
     }
   }
 
+  getMaterializedModels(): readonly WorkspaceTextModel[] {
+    this.#assertActive()
+    return [...this.#files.values()].flatMap((file) =>
+      file.kind === 'model' ? [file.model] : []
+    )
+  }
+
+  runWorkspaceMutation<Result>(
+    origin: Exclude<WorkspaceSourceChange['origin'], 'native'>,
+    operation: () => Result
+  ): Result {
+    this.#beginMutation(origin)
+    try {
+      const result = operation()
+      this.#finishMutation()
+      return result
+    } catch (error) {
+      this.#cancelMutation()
+      throw error
+    }
+  }
+
+  async runWorkspaceMutationAsync<Result>(
+    origin: Exclude<WorkspaceSourceChange['origin'], 'native'>,
+    operation: () => Promise<Result>
+  ): Promise<Result> {
+    this.#beginMutation(origin)
+    try {
+      const result = await operation()
+      this.#finishMutation()
+      return result
+    } catch (error) {
+      this.#cancelMutation()
+      throw error
+    }
+  }
+
   applyTextEdit(command: WorkspaceSourceEditCommand): WorkspaceSourceEditResult {
     this.#assertActive()
     const currentFile = this.#files.get(command.filePath)
@@ -166,7 +208,7 @@ export class WorkspaceSourceRepository {
     }
 
     const currentText = this.#readFileText(currentFile)
-    const validatedEdits = validateTextEdits(command.edits, currentText.length)
+    const validatedEdits = normalizeWorkspaceTextEdits(command.edits, currentText.length)
     if ('reason' in validatedEdits) {
       return { status: 'invalid', reason: validatedEdits.reason }
     }
@@ -181,28 +223,15 @@ export class WorkspaceSourceRepository {
     }
 
     const model = this.getModel(command.filePath)
-    this.#pendingCommandChange = {
-      file: this.#requireMaterializedFile(command.filePath),
-      changes: [],
-      isUndoing: false,
-      isRedoing: false
-    }
-
-    try {
+    const changeCount = this.runWorkspaceMutation('command', () => {
       model.applyEdits(validatedEdits.edits)
-    } catch (error) {
-      this.#pendingCommandChange = null
-      throw error
-    }
+      return this.#mutation?.changes.size ?? 0
+    })
 
-    const pendingChange = this.#pendingCommandChange
-    this.#pendingCommandChange = null
-
-    if (!pendingChange || pendingChange.changes.length === 0) {
+    if (changeCount === 0) {
       throw new Error('Workspace text model applied an edit without a content change event')
     }
 
-    this.#publishModelChange(pendingChange, 'command')
     return { status: 'applied', snapshot: this.#snapshot }
   }
 
@@ -238,50 +267,84 @@ export class WorkspaceSourceRepository {
       return
     }
 
-    if (this.#pendingCommandChange) {
-      if (this.#pendingCommandChange.file !== file) {
-        throw new Error('A single-file source command changed an unrelated model')
+    if (this.#mutation) {
+      const pending = this.#mutation.changes.get(file.path)
+      if (pending) {
+        pending.changes.push(...changes)
+        pending.isUndoing ||= event.isUndoing === true
+        pending.isRedoing ||= event.isRedoing === true
+      } else {
+        this.#mutation.changes.set(file.path, {
+          file,
+          changes,
+          isUndoing: event.isUndoing === true,
+          isRedoing: event.isRedoing === true
+        })
       }
-
-      this.#pendingCommandChange.changes.push(...changes)
-      this.#pendingCommandChange.isUndoing ||= event.isUndoing === true
-      this.#pendingCommandChange.isRedoing ||= event.isRedoing === true
       return
     }
 
-    this.#publishModelChange(
+    this.#publishChanges('native', [
       {
         file,
         changes,
         isUndoing: event.isUndoing === true,
         isRedoing: event.isRedoing === true
-      },
-      'native'
-    )
+      }
+    ])
   }
 
-  #publishModelChange(
-    pending: PendingModelChange,
-    origin: WorkspaceSourceChange['origin']
+  #publishChanges(
+    origin: WorkspaceSourceChange['origin'],
+    pendingChanges: readonly PendingModelChange[]
   ): void {
-    pending.file.version += 1
-    pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
+    if (pendingChanges.length === 0) {
+      return
+    }
+
+    for (const pending of pendingChanges) {
+      pending.file.version += 1
+      pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
+    }
     this.#revision += 1
     this.#snapshot = this.#createSnapshot()
 
     this.#notificationQueue.push({
       workspaceId: this.#id,
       workspaceRevision: this.#revision,
-      filePath: pending.file.path,
-      fileVersion: pending.file.version,
-      modelVersion: pending.file.model.getVersionId(),
-      changes: pending.changes,
+      files: pendingChanges.map((pending) => ({
+        filePath: pending.file.path,
+        fileVersion: pending.file.version,
+        modelVersion: pending.file.model.getVersionId(),
+        changes: pending.changes,
+        isUndoing: pending.isUndoing,
+        isRedoing: pending.isRedoing
+      })),
       origin,
-      isUndoing: pending.isUndoing,
-      isRedoing: pending.isRedoing,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
+  }
+
+  #beginMutation(origin: Exclude<WorkspaceSourceChange['origin'], 'native'>): void {
+    this.#assertActive()
+    if (this.#mutation) {
+      throw new Error('Workspace source repository already has an active mutation')
+    }
+    this.#mutation = { origin, changes: new Map() }
+  }
+
+  #finishMutation(): void {
+    const mutation = this.#mutation
+    if (!mutation) {
+      throw new Error('Workspace source repository has no active mutation')
+    }
+    this.#mutation = null
+    this.#publishChanges(mutation.origin, [...mutation.changes.values()])
+  }
+
+  #cancelMutation(): void {
+    this.#mutation = null
   }
 
   #flushNotifications(): void {
@@ -358,7 +421,7 @@ export class WorkspaceSourceRepository {
   }
 }
 
-function validateTextEdits(
+export function normalizeWorkspaceTextEdits(
   edits: readonly WorkspaceTextEdit[],
   textLength: number
 ): { edits: WorkspaceTextEdit[] } | { reason: string } {

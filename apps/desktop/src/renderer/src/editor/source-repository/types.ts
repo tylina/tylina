@@ -71,16 +71,20 @@ export interface WorkspaceSourceSnapshot {
   readonly revision: number
 }
 
-export interface WorkspaceSourceChange {
-  readonly workspaceId: string
-  readonly workspaceRevision: number
+export interface WorkspaceSourceFileChange {
   readonly filePath: string
   readonly fileVersion: number
   readonly modelVersion: number
   readonly changes: readonly SourceTextChange[]
-  readonly origin: 'native' | 'command'
   readonly isUndoing: boolean
   readonly isRedoing: boolean
+}
+
+export interface WorkspaceSourceChange {
+  readonly workspaceId: string
+  readonly workspaceRevision: number
+  readonly files: readonly WorkspaceSourceFileChange[]
+  readonly origin: 'native' | 'command' | 'undo' | 'redo'
   readonly snapshot: WorkspaceSourceSnapshot
 }
 

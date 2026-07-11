@@ -11,6 +11,7 @@ export type {
   WorkspaceSourceChange,
   WorkspaceSourceEditCommand,
   WorkspaceSourceEditResult,
+  WorkspaceSourceFileChange,
   WorkspaceSourceFileSnapshot,
   WorkspaceSourceRepositoryOptions,
   WorkspaceSourceResource,

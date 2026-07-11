@@ -1,0 +1,217 @@
+// @vitest-environment happy-dom
+
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+
+import { MonacoWorkspaceSourceRepository } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
+import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+
+let workspaceId = 0
+const repositories: MonacoWorkspaceSourceRepository[] = []
+
+beforeAll(() => {
+  initializeTylinaMonacoServices()
+})
+
+afterEach(() => {
+  for (const repository of repositories.splice(0)) {
+    repository.dispose()
+  }
+  for (const model of monaco.editor.getModels()) {
+    model.dispose()
+  }
+})
+
+function createRepository(): MonacoWorkspaceSourceRepository {
+  workspaceId += 1
+  const rootPath = `/workspace-${workspaceId}`
+  const repository = new MonacoWorkspaceSourceRepository({
+    id: `workspace-${workspaceId}`,
+    rootPath,
+    mainFilePath: `${rootPath}/main.typ`,
+    files: {
+      [`${rootPath}/main.typ`]: 'Main',
+      [`${rootPath}/chapter.typ`]: 'Chapter'
+    },
+    languageId: 'plaintext'
+  })
+  repositories.push(repository)
+  return repository
+}
+
+function createTwoFileCommand(repository: MonacoWorkspaceSourceRepository) {
+  const snapshot = repository.getSnapshot()
+  const mainPath = snapshot.mainFilePath
+  const chapterPath = `${snapshot.rootPath}/chapter.typ`
+  return {
+    workspaceId: snapshot.id,
+    workspaceRevision: snapshot.revision,
+    label: 'Update workspace',
+    code: 'tylina.workspaceEdit',
+    files: [
+      {
+        filePath: mainPath,
+        fileVersion: snapshot.files.get(mainPath)?.version ?? -1,
+        edits: [{ start: 4, end: 4, insert: '!' }]
+      },
+      {
+        filePath: chapterPath,
+        fileVersion: snapshot.files.get(chapterPath)?.version ?? -1,
+        edits: [{ start: 7, end: 7, insert: '?' }]
+      }
+    ]
+  }
+}
+
+describe('MonacoWorkspaceSourceRepository', () => {
+  test('publishes multi-file apply, undo, and redo as one workspace transaction each', async () => {
+    const repository = createRepository()
+    const events: Array<{
+      origin: string
+      revision: number
+      fileVersions: number[]
+      paths: string[]
+    }> = []
+    repository.subscribe((change) => {
+      events.push({
+        origin: change.origin,
+        revision: change.workspaceRevision,
+        fileVersions: change.files.map((file) => file.fileVersion),
+        paths: change.files.map((file) => file.filePath)
+      })
+    })
+    const command = createTwoFileCommand(repository)
+
+    expect(repository.applyWorkspaceTextEdit(command).status).toBe('applied')
+    expect(repository.getSnapshot().revision).toBe(1)
+    expect(repository.getSnapshot().files.get(command.files[0].filePath)?.text.getText()).toBe(
+      'Main!'
+    )
+    expect(repository.getSnapshot().files.get(command.files[1].filePath)?.text.getText()).toBe(
+      'Chapter?'
+    )
+
+    expect(await repository.undo(command.files[1].filePath)).toMatchObject({ status: 'applied' })
+    expect(repository.getSnapshot().revision).toBe(2)
+    expect(repository.getSnapshot().files.get(command.files[0].filePath)?.text.getText()).toBe(
+      'Main'
+    )
+    expect(repository.getSnapshot().files.get(command.files[1].filePath)?.text.getText()).toBe(
+      'Chapter'
+    )
+
+    expect(await repository.redo(command.files[0].filePath)).toMatchObject({ status: 'applied' })
+    expect(repository.getSnapshot().revision).toBe(3)
+    expect(events).toEqual([
+      {
+        origin: 'command',
+        revision: 1,
+        fileVersions: [1, 1],
+        paths: command.files.map((file) => file.filePath)
+      },
+      {
+        origin: 'undo',
+        revision: 2,
+        fileVersions: [2, 2],
+        paths: command.files.map((file) => file.filePath)
+      },
+      {
+        origin: 'redo',
+        revision: 3,
+        fileVersions: [3, 3],
+        paths: command.files.map((file) => file.filePath)
+      }
+    ])
+  })
+
+  test('rejects stale or invalid commands before materializing any Monaco model', () => {
+    const repository = createRepository()
+    const command = createTwoFileCommand(repository)
+
+    expect(
+      repository.applyWorkspaceTextEdit({ ...command, workspaceRevision: 99 })
+    ).toMatchObject({ status: 'stale' })
+    expect(
+      repository.applyWorkspaceTextEdit({
+        ...command,
+        files: [
+          command.files[0],
+          { ...command.files[1], edits: [{ start: 0, end: 99, insert: '' }] }
+        ]
+      })
+    ).toMatchObject({ status: 'invalid' })
+    expect(monaco.editor.getModels()).toHaveLength(0)
+    expect(repository.getSnapshot().revision).toBe(0)
+  })
+
+  test('suppresses apply and rollback model events when an atomic edit fails', () => {
+    const repository = createRepository()
+    const command = createTwoFileCommand(repository)
+    const main = repository.getModel(command.files[0].filePath)
+    const chapter = repository.getModel(command.files[1].filePath)
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+    vi.spyOn(chapter, 'applyEdits').mockImplementationOnce(() => {
+      throw new Error('fixture model failure')
+    })
+
+    expect(() => repository.applyWorkspaceTextEdit(command)).toThrow('fixture model failure')
+
+    expect(main.getValue()).toBe('Main')
+    expect(chapter.getValue()).toBe('Chapter')
+    expect(repository.getSnapshot().revision).toBe(0)
+    expect(repository.getSnapshot().files.get(command.files[0].filePath)?.version).toBe(0)
+    expect(repository.getSnapshot().files.get(command.files[1].filePath)?.version).toBe(0)
+    expect(subscriber).not.toHaveBeenCalled()
+  })
+
+  test('keeps a diverged atomic history intact and does not publish a rejected undo', async () => {
+    const repository = createRepository()
+    const command = createTwoFileCommand(repository)
+    repository.applyWorkspaceTextEdit(command)
+    const chapter = repository.getModel(command.files[1].filePath)
+    const end = chapter.getPositionAt(chapter.getValueLength())
+    chapter.pushEditOperations(
+      null,
+      [
+        {
+          range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column),
+          text: '!'
+        }
+      ],
+      () => null
+    )
+    const revisionBeforeUndo = repository.getSnapshot().revision
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+
+    const result = await repository.undo(command.files[0].filePath)
+
+    expect(result.status).toBe('conflict')
+    expect(repository.getSnapshot().revision).toBe(revisionBeforeUndo)
+    expect(subscriber).not.toHaveBeenCalled()
+  })
+
+  test('clears Monaco history ownership before the same paths are reopened', async () => {
+    const first = createRepository()
+    const command = createTwoFileCommand(first)
+    first.applyWorkspaceTextEdit(command)
+    const options = first.getSnapshot()
+    first.dispose()
+    repositories.splice(repositories.indexOf(first), 1)
+
+    const reopened = new MonacoWorkspaceSourceRepository({
+      id: `${options.id}-reopened`,
+      rootPath: options.rootPath,
+      mainFilePath: options.mainFilePath,
+      files: Object.fromEntries(
+        [...options.files].map(([path, file]) => [path, file.text.getText()])
+      ),
+      languageId: 'plaintext'
+    })
+    repositories.push(reopened)
+
+    expect(await reopened.undo(options.mainFilePath)).toMatchObject({ status: 'noop' })
+    expect(reopened.getSnapshot().revision).toBe(0)
+  })
+})

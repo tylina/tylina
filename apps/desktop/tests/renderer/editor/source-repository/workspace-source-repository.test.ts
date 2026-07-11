@@ -148,10 +148,14 @@ describe('WorkspaceSourceRepository', () => {
     const model = repository.getModel('/workspace/main.typ') as TestTextModel
     const changes: Array<{ revision: number; fileVersion: number; text: string }> = []
     repository.subscribe((change) => {
+      const file = change.files[0]
+      if (!file) {
+        throw new Error('Expected source file change')
+      }
       changes.push({
         revision: change.workspaceRevision,
-        fileVersion: change.fileVersion,
-        text: change.snapshot.files.get(change.filePath)?.text.getText() ?? ''
+        fileVersion: file.fileVersion,
+        text: change.snapshot.files.get(file.filePath)?.text.getText() ?? ''
       })
     })
 
@@ -234,7 +238,7 @@ describe('WorkspaceSourceRepository', () => {
     expect(changes.mock.calls[0]?.[0]).toMatchObject({
       origin: 'command',
       workspaceRevision: 1,
-      fileVersion: 1
+      files: [{ fileVersion: 1 }]
     })
   })
 

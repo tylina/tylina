@@ -78,9 +78,11 @@ describe('MonacoWorkspaceTextModel', () => {
     )
     expect(subscriber).toHaveBeenCalledTimes(1)
     expect(subscriber.mock.calls[0]?.[0]).toMatchObject({
-      changes: [{ rangeOffset: 1, rangeLength: 2, text: '🙂' }],
-      modelVersion: 2,
-      fileVersion: 1
+      files: [{
+        changes: [{ rangeOffset: 1, rangeLength: 2, text: '🙂' }],
+        modelVersion: 2,
+        fileVersion: 1
+      }]
     })
   })
 
@@ -88,10 +90,14 @@ describe('MonacoWorkspaceTextModel', () => {
     const repository = createRepository()
     const events: Array<{ revision: number; undoing: boolean; text: string }> = []
     repository.subscribe((change) => {
+      const file = change.files[0]
+      if (!file) {
+        throw new Error('Expected source file change')
+      }
       events.push({
         revision: change.workspaceRevision,
-        undoing: change.isUndoing,
-        text: change.snapshot.files.get(change.filePath)?.text.getText() ?? ''
+        undoing: file.isUndoing,
+        text: change.snapshot.files.get(file.filePath)?.text.getText() ?? ''
       })
     })
     repository.applyTextEdit({
