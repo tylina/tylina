@@ -15,10 +15,12 @@ import type {
   SourceEditorCaretViewportRect,
   SourceEditorInsertionRequest
 } from '../source-editor/model'
+import { createSymbolInsertionTarget } from './insertion-target'
 import {
-  createSymbolInsertionTarget,
-  type SymbolInsertionTarget
-} from './insertion-target'
+  advanceSymbolInsertionSession,
+  isCurrentSymbolInsertionSession,
+  type SymbolInsertionSession
+} from './insertion-session'
 import {
   loadTinymistSymbols,
   resolveTinymistSymbolInsertion
@@ -33,11 +35,13 @@ interface SymbolPaletteShowApi {
   onShow(handler: () => void): () => void
 }
 
-interface SymbolPaletteInsertionSession {
-  activeSurface: 'document' | 'source'
-  rootPath: string
-  sourceRevision: number
-  target: SymbolInsertionTarget | null
+interface PendingSourceSymbolInsertion {
+  id: number
+  session: SymbolInsertionSession
+  insertionText: string
+  expectedSource: string
+  resolve(): void
+  reject(error: Error): void
 }
 
 export function useSymbolPaletteController({
@@ -66,7 +70,8 @@ export function useSymbolPaletteController({
     selection: SourceSelection
   } | null>(null)
   const sourceCaretViewportRectRef = useRef<SourceEditorCaretViewportRect | null>(null)
-  const insertionSessionRef = useRef<SymbolPaletteInsertionSession | null>(null)
+  const insertionSessionRef = useRef<SymbolInsertionSession | null>(null)
+  const pendingSourceInsertionRef = useRef<PendingSourceSymbolInsertion | null>(null)
 
   const loadSymbols = useCallback(() => {
     if (!languageServiceSession) {
@@ -81,47 +86,75 @@ export function useSymbolPaletteController({
   const insertSymbol = useCallback(async (symbol: TypstSymbol) => {
     const state = editorStateRef.current
     const insertionSession = insertionSessionRef.current
+    const repository = sourceRepository()
+    const snapshot = repository.getSnapshot()
     if (!languageServiceSession) {
       throw new Error('Tinymist is not ready')
     }
-    if (
-      !insertionSession ||
-      insertionSession.rootPath !== state.workspace.rootPath ||
-      insertionSession.sourceRevision !== state.workspace.sourceRevision
-    ) {
+    if (!isCurrentSymbolInsertionSession(insertionSession, snapshot)) {
       throw new Error('The document changed after opening the symbol palette')
     }
     const target = insertionSession.target
     if (!target) {
       throw new Error('Choose an editable position before inserting a symbol')
     }
-    if (!state.workspace.files[target.filePath]) {
+    if (!snapshot.files.has(target.filePath)) {
       throw new Error('The selected source file is not editable in this workspace')
     }
 
+    const insertionState =
+      state.workspace.rootPath === snapshot.rootPath &&
+      state.workspace.sourceRevision === snapshot.revision
+        ? state
+        : projectWorkspaceSourceSnapshot(state, snapshot)
+
     const insertionText = await resolveTinymistSymbolInsertion({
       session: languageServiceSession,
-      workspace: state.workspace,
+      workspace: insertionState.workspace,
       filePath: target.filePath,
       startOffset: target.startOffset,
       endOffset: target.endOffset,
       symbol
     })
     const currentState = editorStateRef.current
+    const currentSnapshot = repository.getSnapshot()
     if (
-      currentState.workspace.rootPath !== state.workspace.rootPath ||
-      currentState.workspace.sourceRevision !== state.workspace.sourceRevision
+      insertionSessionRef.current !== insertionSession ||
+      currentSnapshot.rootPath !== snapshot.rootPath ||
+      currentSnapshot.revision !== snapshot.revision
     ) {
       throw new Error('The document changed while resolving the symbol insertion')
     }
 
     if (insertionSession.activeSurface === 'source') {
+      if (pendingSourceInsertionRef.current) {
+        throw new Error('The previous symbol insertion is still being applied')
+      }
       sourceInsertionRequestIdRef.current += 1
-      setSourceInsertionRequest({
-        id: sourceInsertionRequestIdRef.current,
-        documentUri: createSourcePaneState(currentState).document.uri,
-        text: insertionText,
-        selection: { start: target.startOffset, end: target.endOffset }
+      const requestId = sourceInsertionRequestIdRef.current
+      const originalSource = currentSnapshot.files.get(target.filePath)?.text.getText()
+      if (originalSource === undefined) {
+        throw new Error('The selected source file disappeared')
+      }
+      const expectedSource =
+        originalSource.slice(0, target.startOffset) +
+        insertionText +
+        originalSource.slice(target.endOffset)
+      await new Promise<void>((resolve, reject) => {
+        pendingSourceInsertionRef.current = {
+          id: requestId,
+          session: insertionSession,
+          insertionText,
+          expectedSource,
+          resolve,
+          reject
+        }
+        setSourceInsertionRequest({
+          id: requestId,
+          documentUri: createSourcePaneState(insertionState).document.uri,
+          text: insertionText,
+          selection: { start: target.startOffset, end: target.endOffset }
+        })
       })
       return
     }
@@ -133,15 +166,13 @@ export function useSymbolPaletteController({
     ) {
       throw new Error('The Document insertion target changed while choosing a symbol')
     }
-    const repository = sourceRepository()
-    const snapshot = repository.getSnapshot()
-    const file = snapshot.files.get(target.filePath)
-    if (!file || snapshot.revision !== currentState.workspace.sourceRevision) {
+    const file = currentSnapshot.files.get(target.filePath)
+    if (!file) {
       throw new Error('The source is not ready for an atomic symbol edit')
     }
     const result = repository.applyWorkspaceTextEdit({
-      workspaceId: snapshot.id,
-      workspaceRevision: snapshot.revision,
+      workspaceId: currentSnapshot.id,
+      workspaceRevision: currentSnapshot.revision,
       label: 'Insert symbol',
       code: 'tylina.symbol.insert',
       files: [{
@@ -157,6 +188,11 @@ export function useSymbolPaletteController({
     if (result.status !== 'applied') {
       throw new Error('The source is not ready for an atomic symbol edit')
     }
+    insertionSessionRef.current = advanceSymbolInsertionSession({
+      session: insertionSession,
+      sourceRevision: result.snapshot.revision,
+      insertionText
+    })
     const nextSource = result.snapshot.files.get(target.filePath)?.text.getText()
     if (nextSource === undefined) {
       throw new Error('The inserted symbol source disappeared')
@@ -177,7 +213,6 @@ export function useSymbolPaletteController({
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     }))
-    setDocumentFocusRequest((request) => request + 1)
   }, [editorStateRef, languageServiceSession, setEditorState, sourceRepository])
 
   useEffect(() => {
@@ -186,22 +221,27 @@ export function useSymbolPaletteController({
     }
     return api.onShow(() => {
       const state = editorStateRef.current
+      const snapshot = sourceRepository().getSnapshot()
       const paneState = createSourcePaneState(state)
       const sourceSelectionState = sourceSelectionRef.current
       insertionSessionRef.current = {
         activeSurface: state.activeEditingSurface,
-        rootPath: state.workspace.rootPath,
-        sourceRevision: state.workspace.sourceRevision,
-        target: createSymbolInsertionTarget({
-          activeSurface: state.activeEditingSurface,
-          hasActiveSourceLens,
-          sourceFilePath: paneState.filePath,
-          sourceSelection:
-            sourceSelectionState?.filePath === paneState.filePath
-              ? sourceSelectionState.selection
-              : null,
-          documentRange: state.selectedSourceRange
-        })
+        rootPath: snapshot.rootPath,
+        sourceRevision: snapshot.revision,
+        target:
+          state.activeEditingSurface === 'document' &&
+          state.workspace.sourceRevision !== snapshot.revision
+            ? null
+            : createSymbolInsertionTarget({
+                activeSurface: state.activeEditingSurface,
+                hasActiveSourceLens,
+                sourceFilePath: paneState.filePath,
+                sourceSelection:
+                  sourceSelectionState?.filePath === paneState.filePath
+                    ? sourceSelectionState.selection
+                    : null,
+                documentRange: state.selectedSourceRange
+              })
       }
       setAnchorRect(
         state.activeEditingSurface === 'source'
@@ -214,9 +254,15 @@ export function useSymbolPaletteController({
       )
       setIsOpen(true)
     })
-  }, [api, editorStateRef, hasActiveSourceLens])
+  }, [api, editorStateRef, hasActiveSourceLens, sourceRepository])
 
-  const close = useCallback(() => setIsOpen(false), [])
+  const close = useCallback(() => {
+    setIsOpen(false)
+    insertionSessionRef.current = null
+    if (editorStateRef.current.activeEditingSurface === 'document') {
+      setDocumentFocusRequest((request) => request + 1)
+    }
+  }, [editorStateRef])
   const recordSourceSelection = useCallback(
     (filePath: string, selection: SourceSelection): void => {
       sourceSelectionRef.current = { filePath, selection }
@@ -230,8 +276,34 @@ export function useSymbolPaletteController({
     []
   )
   const acknowledgeSourceInsertion = useCallback((requestId: number): void => {
+    const pending = pendingSourceInsertionRef.current
+    if (pending?.id === requestId) {
+      pendingSourceInsertionRef.current = null
+      const snapshot = sourceRepository().getSnapshot()
+      const fileSource = pending.session.target
+        ? snapshot.files.get(pending.session.target.filePath)?.text.getText()
+        : undefined
+      const wasApplied =
+        snapshot.rootPath === pending.session.rootPath &&
+        snapshot.revision === pending.session.sourceRevision + 1 &&
+        fileSource === pending.expectedSource
+      if (wasApplied && insertionSessionRef.current === pending.session) {
+        insertionSessionRef.current = advanceSymbolInsertionSession({
+          session: pending.session,
+          sourceRevision: snapshot.revision,
+          insertionText: pending.insertionText
+        })
+      } else if (!wasApplied && insertionSessionRef.current === pending.session) {
+        insertionSessionRef.current = null
+      }
+      if (wasApplied) {
+        pending.resolve()
+      } else {
+        pending.reject(new Error('The source editor did not apply the symbol insertion'))
+      }
+    }
     setSourceInsertionRequest((request) => request?.id === requestId ? null : request)
-  }, [])
+  }, [sourceRepository])
 
   return {
     isOpen,

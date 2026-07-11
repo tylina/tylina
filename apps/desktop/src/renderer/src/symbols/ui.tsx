@@ -179,7 +179,6 @@ export function SymbolPalettePopover({
     try {
       await onInsert(symbol)
       setStatus('idle')
-      onClose()
     } catch (insertError: unknown) {
       setError(formatSymbolPaletteError(insertError))
       setStatus('idle')

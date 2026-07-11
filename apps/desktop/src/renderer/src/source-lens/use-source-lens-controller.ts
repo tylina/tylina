@@ -25,7 +25,6 @@ import {
   createSourceLensDraftReplacement,
   matchesClosedSourceLensCommitTarget,
   shouldExitClosedSourceLensInvisibleTarget,
-  shouldUseDocumentTargetSourceLensExitMove,
   type ClosedSourceLensCommitTarget,
   type SourceLensHistoryRequest,
   type SourceLensDraft
@@ -92,6 +91,7 @@ export function useSourceLensController({
   sourceRepository: () => MonacoWorkspaceSourceRepository
 }): SourceLensController {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
+  const sourceLensSessionSequenceRef = useRef(0)
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
@@ -227,7 +227,11 @@ export function useSourceLensController({
   ])
 
   function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
-    const nextDraft = createLanguageVersionedSourceLensDraft(triggerDraft)
+    sourceLensSessionSequenceRef.current += 1
+    const nextDraft = createLanguageVersionedSourceLensDraft(
+      triggerDraft,
+      sourceLensSessionSequenceRef.current
+    )
     updatePendingAnchoredSourceLensTrigger(null)
     sourceLensDraftRef.current = nextDraft
     setSourceLensDraft(nextDraft)
@@ -296,14 +300,14 @@ export function useSourceLensController({
       return false
     }
 
-    setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
+    openSourceLensDraft(documentTargetDraft)
     return true
   }
 
   function handleOpenSourceLens(): void {
     const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
     if (documentTargetDraft) {
-      setSourceLensDraft(createLanguageVersionedSourceLensDraft(documentTargetDraft))
+      openSourceLensDraft(documentTargetDraft)
       return
     }
 
@@ -315,7 +319,7 @@ export function useSourceLensController({
       return
     }
 
-    setSourceLensDraft({
+    openSourceLensDraft({
       range: editorState.selectedSourceRange,
       value: selectedWorkspaceSourceText,
       originalValue: selectedWorkspaceSourceText,
@@ -340,21 +344,18 @@ export function useSourceLensController({
     setSourceLensDraft(nextDraft)
     setEditorState((currentState) =>
       applySourceLensPreviewDraft(currentState, {
+        sessionId: requireSourceLensSessionId(nextDraft),
         range: nextDraft.range,
         replacement: createSourceLensDraftReplacement(nextDraft)
       })
     )
   }
 
-  function handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void {
+  function handleCommitSourceLens(): void {
     const draft = sourceLensDraftRef.current
     if (!draft) {
       return
     }
-
-    scheduleDocumentTargetSourceLensExitMove(
-      exitDirection ?? sourceLensExitMoveDirectionRef.current ?? 'down'
-    )
 
     if (draft.value === draft.originalValue) {
       closedSourceLensCommitTargetRef.current = null
@@ -444,10 +445,8 @@ export function useSourceLensController({
       return
     }
 
-    const exitDirection = direction ?? 'down'
-
-    scheduleDocumentTargetSourceLensExitMove(exitDirection)
-    handleCommitSourceLens(direction)
+    scheduleSourceLensExitMove(direction)
+    handleCommitSourceLens()
   }
 
   function handleDocumentFeedbackTarget(
@@ -479,8 +478,8 @@ export function useSourceLensController({
     }
   }
 
-  function scheduleDocumentTargetSourceLensExitMove(direction?: DocumentArrowDirection): void {
-    if (!direction || !shouldUseDocumentTargetSourceLensExitMove(sourceLensDraft?.triggerKind)) {
+  function scheduleSourceLensExitMove(direction?: DocumentArrowDirection): void {
+    if (!direction) {
       return
     }
 
@@ -533,4 +532,11 @@ export function useSourceLensController({
     requestSourceLensHistory,
     handleDocumentFeedbackTarget
   }
+}
+
+function requireSourceLensSessionId(draft: SourceLensDraft): number {
+  if (draft.sessionId === undefined) {
+    throw new Error('Active source lens draft has no session identity')
+  }
+  return draft.sessionId
 }

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  applySourceLensPreviewDraft,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState
@@ -47,6 +48,32 @@ describe('orthogonal transient preview state', () => {
     expect(compileWorkspace.sourceRevision).toBe(state.workspace.sourceRevision + 1)
     expect(createEditorCompileRequestKey(previewState)).not.toBe(
       createEditorCompileRequestKey(state)
+    )
+  })
+
+  test('rejects compile results from an identical but closed source lens session', () => {
+    const state = createInitialEditorState('Main')
+    const caret = createCollapsedSourceRange({
+      source: readWorkspaceMainSource(state.workspace),
+      mainFilePath: state.workspace.mainFilePath,
+      offset: readWorkspaceMainSource(state.workspace).length
+    })
+    const firstSession = applySourceLensPreviewDraft(state, {
+      sessionId: 1,
+      range: caret,
+      replacement: '$x$'
+    })
+    const reopenedSession = applySourceLensPreviewDraft(state, {
+      sessionId: 2,
+      range: caret,
+      replacement: '$x$'
+    })
+
+    expect(createEditorCompileWorkspace(firstSession)).toEqual(
+      createEditorCompileWorkspace(reopenedSession)
+    )
+    expect(createEditorCompileRequestKey(firstSession)).not.toBe(
+      createEditorCompileRequestKey(reopenedSession)
     )
   })
 })

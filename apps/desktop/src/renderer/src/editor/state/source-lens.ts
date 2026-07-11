@@ -10,15 +10,18 @@ import type {
 export function applySourceLensPreviewDraft(
   state: EditorState,
   {
+    sessionId,
     range,
     replacement
   }: {
+    sessionId: number
     range: SourceRange
     replacement: string
   }
 ): EditorState {
   const activePatch =
     state.sourceLensPreview &&
+    state.sourceLensPreview.sessionId === sessionId &&
     isSameSourceRange(state.sourceLensPreview.sourceRange, range)
       ? state.sourceLensPreview
       : null
@@ -65,6 +68,7 @@ export function applySourceLensPreviewDraft(
       }
     : {
         kind: 'source-lens-preview',
+        sessionId,
         filePath,
         originalSource,
         draftSource: nextSource,

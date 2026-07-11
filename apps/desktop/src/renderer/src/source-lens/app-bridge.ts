@@ -44,10 +44,12 @@ export function createSourceLensLanguageContextForDraft({
 }
 
 export function createLanguageVersionedSourceLensDraft(
-  draft: SourceLensDraft
+  draft: SourceLensDraft,
+  sessionId: number
 ): SourceLensDraft {
   return {
     ...draft,
+    sessionId,
     languageVersion: 1
   }
 }

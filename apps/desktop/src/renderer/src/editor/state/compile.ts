@@ -43,6 +43,7 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     'compile-input',
     state.workspace.sourceRevision,
     state.workspace.mainFilePath,
+    state.sourceLensPreview?.sessionId ?? null,
     state.sourceLensPreview?.filePath ?? null,
     state.sourceLensPreview?.draftSource ?? null,
     state.documentComposition?.draftSource ?? null,

@@ -5,6 +5,7 @@ import type { EditorState, RenderedSelectionBox } from '../editor/state'
 import { readWorkspaceMainSource } from '../editor/workspace-source'
 
 export interface SourceLensDraft {
+  sessionId?: number
   range: SourceRange
   value: string
   originalValue: string
@@ -199,6 +200,10 @@ export function shouldExitClosedSourceLensInvisibleTarget({
 }
 
 export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string {
+  if (draft.sessionId !== undefined) {
+    return `source-lens-session-${draft.sessionId}`
+  }
+
   return [
     draft.range.filePath,
     draft.range.start.offset,
@@ -503,12 +508,6 @@ export function createDocumentTargetSourceLensDraft(state: EditorState): SourceL
     createInvisibleSourceTargetSourceLensDraft(state) ??
     createProviderCoarseTargetSourceLensDraft(state)
   )
-}
-
-export function shouldUseDocumentTargetSourceLensExitMove(
-  triggerKind: SourceLensDraft['triggerKind'] | undefined
-): boolean {
-  return triggerKind === 'invisible-source' || triggerKind === 'provider-coarse'
 }
 
 function createBlockSourceLensEditableValue(sourceText: string): {

@@ -294,6 +294,7 @@ describe('source lens document targets', () => {
     const editedDraft = draft && { ...draft, value: '#let x = 1' }
     const previewed = editedDraft
       ? applySourceLensPreviewDraft(invisibleTarget, {
+          sessionId: 1,
           range: editedDraft.range,
           replacement: createSourceLensDraftReplacement(editedDraft)
         })

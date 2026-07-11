@@ -72,12 +72,12 @@ describe('SymbolPalettePopover', () => {
       ;(container.querySelector('[title="Insert sym.integral"]') as HTMLButtonElement).click()
     })
     expect(onInsert).toHaveBeenCalledWith(symbols[1])
-    expect(onClose).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
 
     await act(async () => {
       ;(container.querySelector('[title="Insert sym.integral"]') as HTMLButtonElement).click()
     })
     expect(onInsert).toHaveBeenCalledTimes(2)
-    expect(onClose).toHaveBeenCalledTimes(2)
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

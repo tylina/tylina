@@ -12,8 +12,7 @@ import {
   shouldAutoTriggerSourceLensSuggest,
   shouldCancelSourceLensOnBackspace,
   shouldFinishSourceLensOnBoundaryArrow,
-  shouldRequestSourceLensBoundaryFinishAfterArrow,
-  shouldUseDocumentTargetSourceLensExitMove
+  shouldRequestSourceLensBoundaryFinishAfterArrow
 } from '../../../../src/renderer/src/source-lens/model'
 
 import { createSourceRangeForOffsets } from './helpers'
@@ -51,13 +50,9 @@ describe('source lens session boundary', () => {
       ...draft,
       sourceRevision: rendered.workspace.sourceRevision + 1
     })).not.toBe(createSourceLensDraftSessionKey(draft))
-  })
-
-  test('uses document target exit movement for invisible and provider coarse lenses', () => {
-    expect(shouldUseDocumentTargetSourceLensExitMove('invisible-source')).toBe(true)
-    expect(shouldUseDocumentTargetSourceLensExitMove('provider-coarse')).toBe(true)
-    expect(shouldUseDocumentTargetSourceLensExitMove('inline-math')).toBe(false)
-    expect(shouldUseDocumentTargetSourceLensExitMove(undefined)).toBe(false)
+    expect(createSourceLensDraftSessionKey({ ...draft, sessionId: 1 })).not.toBe(
+      createSourceLensDraftSessionKey({ ...draft, sessionId: 2 })
+    )
   })
 
   test('auto-triggers Monaco suggestions only for semantic trigger lenses', () => {
