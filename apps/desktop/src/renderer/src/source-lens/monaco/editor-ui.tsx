@@ -17,6 +17,7 @@ import {
   type SourceLensLanguageContext
 } from '../language-context'
 import { registerSourceLensMonacoLanguageProviders } from './language-providers'
+import { MonacoCompositionGate } from '../../source-editor/monaco/composition-gate'
 import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
@@ -78,6 +79,8 @@ export function SourceLensMonacoEditor({
   const onCancelRef = useRef(onCancel)
   const onRequestFinishRef = useRef(onRequestFinish)
   const modelUriRef = useRef<string | null>(null)
+  const compositionGateRef = useRef(new MonacoCompositionGate())
+  const compositionPublishPendingRef = useRef(0)
 
   languageContextRef.current = languageContext
   diagnosticMarkersRef.current = diagnosticMarkers
@@ -213,15 +216,46 @@ export function SourceLensMonacoEditor({
 
     const disposables = [
       editor.onDidChangeModelContent(() => {
-        if (!applyingExternalChangeRef.current) {
+        if (
+          !applyingExternalChangeRef.current &&
+          !compositionGateRef.current.isActive &&
+          compositionPublishPendingRef.current === 0
+        ) {
           const nextValue = model.getValue()
           lastLocalValueRef.current = nextValue
           onChangeRef.current(nextValue)
         }
       }),
+      editor.onDidCompositionStart(() => {
+        compositionPublishPendingRef.current = 0
+        compositionGateRef.current.begin(model.getVersionId())
+      }),
+      editor.onDidCompositionEnd(() => {
+        const completed = compositionGateRef.current.end()
+        if (!completed || applyingExternalChangeRef.current) {
+          return
+        }
+        compositionPublishPendingRef.current = completed.id
+        queueMicrotask(() => {
+          if (
+            compositionPublishPendingRef.current !== completed.id ||
+            modelRef.current !== model ||
+            editorRef.current !== editor
+          ) {
+            return
+          }
+          compositionPublishPendingRef.current = 0
+          const nextValue = model.getValue()
+          lastLocalValueRef.current = nextValue
+          onChangeRef.current(nextValue)
+        })
+      }),
       editor.onKeyDown((event) => {
         const browserEvent = event.browserEvent
         const key = browserEvent.key
+        if (browserEvent.isComposing || compositionGateRef.current.isActive) {
+          return
+        }
         if (key === 'Escape') {
           event.preventDefault()
           hideSourceLensMonacoOverlayWidgets()
@@ -312,6 +346,8 @@ export function SourceLensMonacoEditor({
       hideSourceLensMonacoOverlayWidgets()
       editor.dispose()
       model.dispose()
+      compositionGateRef.current.cancel()
+      compositionPublishPendingRef.current = 0
       editorRef.current = null
       modelRef.current = null
     }
@@ -319,7 +355,12 @@ export function SourceLensMonacoEditor({
 
   useEffect(() => {
     const editor = editorRef.current
-    if (!editor || !historyRequest) {
+    if (
+      !editor ||
+      !historyRequest ||
+      compositionGateRef.current.isActive ||
+      compositionPublishPendingRef.current !== 0
+    ) {
       return
     }
     editor.trigger('application-menu', historyRequest.direction, null)

@@ -22,6 +22,7 @@ import {
   TYLINA_TYPST_MONACO_THEME
 } from './typst-config'
 import { registerSourceEditorHistoryCommands } from './history-commands'
+import { MonacoCompositionGate } from './composition-gate'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -68,7 +69,8 @@ export function MonacoSourceEditor({
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
   const handledInsertionRequestRef = useRef<number | null>(null)
-  const isComposingRef = useRef(false)
+  const compositionGateRef = useRef(new MonacoCompositionGate())
+  const compositionEndPendingRef = useRef(0)
   const sourceDocumentRef = useRef(sourceDocument)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
@@ -163,18 +165,37 @@ export function MonacoSourceEditor({
       editor.onDidFocusEditorText(onActivate),
       editor.onMouseDown(onActivate),
       editor.onDidCompositionStart(() => {
-        isComposingRef.current = true
+        compositionEndPendingRef.current = 0
+        compositionGateRef.current.begin(model.getVersionId())
         onCompositionStart()
       }),
       editor.onDidCompositionEnd(() => {
-        isComposingRef.current = false
-        onCompositionEnd()
-        onSelectSourceRange(
-          createSourceSelectionFromMonacoSelection(model, editor.getSelection())
-        )
+        const completed = compositionGateRef.current.end()
+        if (!completed) {
+          return
+        }
+        compositionEndPendingRef.current = completed.id
+        queueMicrotask(() => {
+          if (
+            compositionEndPendingRef.current !== completed.id ||
+            editorRef.current !== editor ||
+            modelRef.current !== model
+          ) {
+            return
+          }
+          compositionEndPendingRef.current = 0
+          onCompositionEnd()
+          onSelectSourceRange(
+            createSourceSelectionFromMonacoSelection(model, editor.getSelection())
+          )
+        })
       }),
       editor.onDidChangeCursorSelection(() => {
-        if (applyingExternalChangeRef.current || isComposingRef.current) {
+        if (
+          applyingExternalChangeRef.current ||
+          compositionGateRef.current.isActive ||
+          compositionEndPendingRef.current !== 0
+        ) {
           return
         }
 
@@ -202,6 +223,8 @@ export function MonacoSourceEditor({
       monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
       activeRangeDecorations.clear()
       editor.dispose()
+      compositionGateRef.current.cancel()
+      compositionEndPendingRef.current = 0
       onCaretViewportRectChangeRef.current(null)
       editorRef.current = null
       if (activeRangeDecorationsRef.current === activeRangeDecorations) {
