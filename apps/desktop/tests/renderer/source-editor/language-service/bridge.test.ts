@@ -107,26 +107,26 @@ describe('source editor language service bridge', () => {
 
   test('creates project file URIs without losing spaces or CJK path segments', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/论文 项目',
-      mainFilePath: '/Users/orangex4/workspace/论文 项目/main.typ',
+      rootPath: '/Users/example/workspace/论文 项目',
+      mainFilePath: '/Users/example/workspace/论文 项目/main.typ',
       files: {
-        '/Users/orangex4/workspace/论文 项目/main.typ': '= Main\n',
-        '/Users/orangex4/workspace/论文 项目/chapters/第一章.typ': '= 第一章\n'
+        '/Users/example/workspace/论文 项目/main.typ': '= Main\n',
+        '/Users/example/workspace/论文 项目/chapters/第一章.typ': '= 第一章\n'
       }
     })
 
     const model = createSourceEditorLanguageServiceWorkspace(workspace)
 
-    expect(model.rootUri).toBe('file:///Users/orangex4/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE')
+    expect(model.rootUri).toBe('file:///Users/example/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE')
     expect(model.workspaceFolders).toEqual([
       {
-        uri: 'file:///Users/orangex4/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE',
+        uri: 'file:///Users/example/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE',
         name: '论文 项目'
       }
     ])
     expect(model.memoryFiles.map((file) => file.uri)).toEqual([
-      'file:///Users/orangex4/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE/chapters/%E7%AC%AC%E4%B8%80%E7%AB%A0.typ',
-      'file:///Users/orangex4/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE/main.typ'
+      'file:///Users/example/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE/chapters/%E7%AC%AC%E4%B8%80%E7%AB%A0.typ',
+      'file:///Users/example/workspace/%E8%AE%BA%E6%96%87%20%E9%A1%B9%E7%9B%AE/main.typ'
     ])
   })
 

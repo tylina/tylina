@@ -22,15 +22,15 @@ describe('workspace UI model', () => {
       }
     })
     const project = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n',
-        '/Users/orangex4/workspace/paper/chapters/intro.typ': '= Intro\n'
+        '/Users/example/workspace/paper/main.typ': '= Paper\n',
+        '/Users/example/workspace/paper/chapters/intro.typ': '= Intro\n'
       },
       resources: {
-        '/Users/orangex4/workspace/paper/images/cover.svg': {
-          path: '/Users/orangex4/workspace/paper/images/cover.svg',
+        '/Users/example/workspace/paper/images/cover.svg': {
+          path: '/Users/example/workspace/paper/images/cover.svg',
           kind: 'image',
           contentsBase64: 'PHN2ZyAvPg=='
         }
@@ -40,7 +40,7 @@ describe('workspace UI model', () => {
     const model = createWorkspaceSidebarModel({
       workspaces: [untitled, project],
       activeWorkspaceRootPath: project.rootPath,
-      activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+      activeFilePath: '/Users/example/workspace/paper/chapters/intro.typ',
       isCollapsed: false
     })
 
@@ -104,11 +104,11 @@ describe('workspace UI model', () => {
 
   test('prefers persisted recent entries as the first workspace sidebar layer', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n',
-        '/Users/orangex4/Desktop/scratch.typ': '= Scratch file\n正文\n',
+        '/Users/example/workspace/paper/main.typ': '= Paper\n',
+        '/Users/example/Desktop/scratch.typ': '= Scratch file\n正文\n',
         '/untitled/main.typ': '= Untitled draft title\n'
       }
     })
@@ -119,8 +119,8 @@ describe('workspace UI model', () => {
       recentEntries: [
         {
           kind: 'file',
-          rootPath: '/Users/orangex4/Desktop/scratch.typ',
-          mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+          rootPath: '/Users/example/Desktop/scratch.typ',
+          mainFilePath: '/Users/example/Desktop/scratch.typ',
           label: 'scratch.typ',
           updatedAt: 20
         },
@@ -143,27 +143,27 @@ describe('workspace UI model', () => {
 
     expect(model.recentEntries).toEqual([
       {
-        id: 'workspace:/Users/orangex4/workspace/paper',
+        id: 'workspace:/Users/example/workspace/paper',
         kind: 'workspace',
         label: 'paper',
         title: 'paper',
-        pathSummary: '/Users/orangex4/workspace/paper',
+        pathSummary: '/Users/example/workspace/paper',
         contentSummary: null,
-        rootPath: '/Users/orangex4/workspace/paper',
-        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        rootPath: '/Users/example/workspace/paper',
+        mainFilePath: '/Users/example/workspace/paper/main.typ',
         subtitle: 'main.typ',
         isActive: true,
         updatedAt: 30
       },
       {
-        id: 'file:/Users/orangex4/Desktop/scratch.typ:/Users/orangex4/Desktop/scratch.typ',
+        id: 'file:/Users/example/Desktop/scratch.typ:/Users/example/Desktop/scratch.typ',
         kind: 'file',
         label: 'scratch.typ',
         title: 'scratch.typ',
-        pathSummary: '/Users/orangex4/Desktop/scratch.typ',
+        pathSummary: '/Users/example/Desktop/scratch.typ',
         contentSummary: 'Scratch file',
-        rootPath: '/Users/orangex4/Desktop/scratch.typ',
-        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        rootPath: '/Users/example/Desktop/scratch.typ',
+        mainFilePath: '/Users/example/Desktop/scratch.typ',
         subtitle: 'scratch.typ',
         isActive: false,
         updatedAt: 20
@@ -226,10 +226,10 @@ describe('workspace UI model', () => {
 
   test('treats an empty persisted recent list as intentionally empty', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n'
+        '/Users/example/workspace/paper/main.typ': '= Paper\n'
       }
     })
 
@@ -248,7 +248,7 @@ describe('workspace UI model', () => {
       recentEntries: [
         {
           kind: 'workspace',
-          rootPath: '/Users/orangex4/workspace/book',
+          rootPath: '/Users/example/workspace/book',
           mainFilePath: null,
           label: 'book',
           updatedAt: 40
@@ -258,13 +258,13 @@ describe('workspace UI model', () => {
 
     expect(model.recentEntries).toEqual([
       {
-        id: 'workspace:/Users/orangex4/workspace/book',
+        id: 'workspace:/Users/example/workspace/book',
         kind: 'workspace',
         label: 'book',
         title: 'book',
-        pathSummary: '/Users/orangex4/workspace/book',
+        pathSummary: '/Users/example/workspace/book',
         contentSummary: null,
-        rootPath: '/Users/orangex4/workspace/book',
+        rootPath: '/Users/example/workspace/book',
         mainFilePath: null,
         subtitle: 'No main file',
         isActive: false,
@@ -277,26 +277,26 @@ describe('workspace UI model', () => {
     const model = createWorkspaceSidebarModel({
       workspaces: [],
       browsingWorkspace: {
-        rootPath: '/Users/orangex4/workspace/book',
+        rootPath: '/Users/example/workspace/book',
         mainFilePath: null,
         activeSourceFilePath: null,
         files: {
-          '/Users/orangex4/workspace/book/main.typ': {
-            path: '/Users/orangex4/workspace/book/main.typ',
+          '/Users/example/workspace/book/main.typ': {
+            path: '/Users/example/workspace/book/main.typ',
             contents: '= Main\n'
           },
-          '/Users/orangex4/workspace/book/chapters/one.typ': {
-            path: '/Users/orangex4/workspace/book/chapters/one.typ',
+          '/Users/example/workspace/book/chapters/one.typ': {
+            path: '/Users/example/workspace/book/chapters/one.typ',
             contents: '= One\n'
           }
         },
         resources: {}
       },
-      activeWorkspaceRootPath: '/Users/orangex4/workspace/book',
+      activeWorkspaceRootPath: '/Users/example/workspace/book',
       recentEntries: [
         {
           kind: 'workspace',
-          rootPath: '/Users/orangex4/workspace/book',
+          rootPath: '/Users/example/workspace/book',
           mainFilePath: null,
           label: 'book',
           updatedAt: 40
@@ -307,7 +307,7 @@ describe('workspace UI model', () => {
     expect(model.recentEntries[0]?.isActive).toBe(true)
     expect(model.workspaces[0]).toEqual(
       expect.objectContaining({
-        rootPath: '/Users/orangex4/workspace/book',
+        rootPath: '/Users/example/workspace/book',
         mainFilePath: null,
         isActive: true,
         sourceFileCount: 2
@@ -316,12 +316,12 @@ describe('workspace UI model', () => {
     expect(model.workspaces[0]?.treeItems).toEqual([
       expect.objectContaining({
         kind: 'folder',
-        path: '/Users/orangex4/workspace/book/chapters',
+        path: '/Users/example/workspace/book/chapters',
         relativePath: 'chapters'
       }),
       expect.objectContaining({
         kind: 'file',
-        path: '/Users/orangex4/workspace/book/chapters/one.typ',
+        path: '/Users/example/workspace/book/chapters/one.typ',
         relativePath: 'chapters/one.typ',
         fileKind: 'typst',
         canOpenAsSource: true,
@@ -329,7 +329,7 @@ describe('workspace UI model', () => {
       }),
       expect.objectContaining({
         kind: 'file',
-        path: '/Users/orangex4/workspace/book/main.typ',
+        path: '/Users/example/workspace/book/main.typ',
         relativePath: 'main.typ',
         fileKind: 'typst',
         canOpenAsSource: true,
@@ -379,22 +379,22 @@ describe('workspace UI model', () => {
 
   test('switches a workspace main file without inventing a source revision', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/book',
-      mainFilePath: '/Users/orangex4/workspace/book/main.typ',
+      rootPath: '/Users/example/workspace/book',
+      mainFilePath: '/Users/example/workspace/book/main.typ',
       files: {
-        '/Users/orangex4/workspace/book/main.typ': '= Main\n',
-        '/Users/orangex4/workspace/book/chapter.typ': '= Chapter\n'
+        '/Users/example/workspace/book/main.typ': '= Main\n',
+        '/Users/example/workspace/book/chapter.typ': '= Chapter\n'
       }
     })
 
     const switched = setWorkspaceMainFile(
       workspace,
-      '/Users/orangex4/workspace/book/chapter.typ'
+      '/Users/example/workspace/book/chapter.typ'
     )
 
     expect(switched).toEqual({
       ...workspace,
-      mainFilePath: '/Users/orangex4/workspace/book/chapter.typ'
+      mainFilePath: '/Users/example/workspace/book/chapter.typ'
     })
     expect(switched.sourceRevision).toBe(workspace.sourceRevision)
     expect(switched.renderGeneration).toBe(workspace.renderGeneration)
@@ -402,20 +402,20 @@ describe('workspace UI model', () => {
 
   test('builds folder-aware file tree entries for Monaco-ready workspace navigation', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper/aaa.typ': '= Aaa\n',
-        '/Users/orangex4/workspace/paper/main.typ': '= Paper\n',
-        '/Users/orangex4/workspace/paper/chapters/intro.typ': '= Intro\n',
-        '/Users/orangex4/workspace/paper/chapters/methods/overview.typ': '= Methods\n',
-        '/Users/orangex4/workspace/paper/notes.md': '# Notes\n'
+        '/Users/example/workspace/paper/aaa.typ': '= Aaa\n',
+        '/Users/example/workspace/paper/main.typ': '= Paper\n',
+        '/Users/example/workspace/paper/chapters/intro.typ': '= Intro\n',
+        '/Users/example/workspace/paper/chapters/methods/overview.typ': '= Methods\n',
+        '/Users/example/workspace/paper/notes.md': '# Notes\n'
       }
     })
 
     const model = createWorkspaceSidebarModel({
       workspaces: [workspace],
-      activeFilePath: '/Users/orangex4/workspace/paper/chapters/intro.typ'
+      activeFilePath: '/Users/example/workspace/paper/chapters/intro.typ'
     })
 
     expect(model.workspaces[0]?.treeItems).toEqual([
@@ -500,16 +500,16 @@ describe('workspace UI model', () => {
   test('marks changed project workspaces as unsaved without treating them as virtual', () => {
     const workspace = {
       ...createWorkspaceState({
-        rootPath: '/Users/orangex4/workspace/paper',
-        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        rootPath: '/Users/example/workspace/paper',
+        mainFilePath: '/Users/example/workspace/paper/main.typ',
         files: {
-          '/Users/orangex4/workspace/paper/main.typ': '= Main\n',
-          '/Users/orangex4/workspace/paper/notes.typ': '= Notes\n',
-          '/Users/orangex4/workspace/paper/readme.md': '# Notes\n'
+          '/Users/example/workspace/paper/main.typ': '= Main\n',
+          '/Users/example/workspace/paper/notes.typ': '= Notes\n',
+          '/Users/example/workspace/paper/readme.md': '# Notes\n'
         },
         resources: {
-          '/Users/orangex4/workspace/paper/data.csv': {
-            path: '/Users/orangex4/workspace/paper/data.csv',
+          '/Users/example/workspace/paper/data.csv': {
+            path: '/Users/example/workspace/paper/data.csv',
             kind: 'data',
             contentsBase64: 'YSxiCg=='
           }

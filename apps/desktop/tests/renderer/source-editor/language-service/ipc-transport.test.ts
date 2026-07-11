@@ -88,10 +88,10 @@ describe('source editor language service IPC transport', () => {
 
   test('declares workspace executeCommand support for Tinymist pin main', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper/main.typ': '= Tylina\n'
+        '/Users/example/workspace/paper/main.typ': '= Tylina\n'
       }
     })
 

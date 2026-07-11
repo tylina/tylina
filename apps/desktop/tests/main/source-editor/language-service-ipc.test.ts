@@ -148,12 +148,12 @@ describe('source editor language service IPC', () => {
       createTransport
     )
     const firstInitialize = {
-      rootUri: 'file:///Users/orangex4/workspace/paper-a',
-      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-a', name: 'paper-a' }]
+      rootUri: 'file:///Users/example/workspace/paper-a',
+      workspaceFolders: [{ uri: 'file:///Users/example/workspace/paper-a', name: 'paper-a' }]
     }
     const secondInitialize = {
-      rootUri: 'file:///Users/orangex4/workspace/paper-b',
-      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-b', name: 'paper-b' }]
+      rootUri: 'file:///Users/example/workspace/paper-b',
+      workspaceFolders: [{ uri: 'file:///Users/example/workspace/paper-b', name: 'paper-b' }]
     }
 
     await expect(service.request('initialize', firstInitialize)).resolves.toEqual({
@@ -200,12 +200,12 @@ describe('source editor language service IPC', () => {
       createTransport
     )
     const firstInitializeParams = {
-      rootUri: 'file:///Users/orangex4/workspace/paper-a',
-      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-a', name: 'paper-a' }]
+      rootUri: 'file:///Users/example/workspace/paper-a',
+      workspaceFolders: [{ uri: 'file:///Users/example/workspace/paper-a', name: 'paper-a' }]
     }
     const secondInitializeParams = {
-      rootUri: 'file:///Users/orangex4/workspace/paper-b',
-      workspaceFolders: [{ uri: 'file:///Users/orangex4/workspace/paper-b', name: 'paper-b' }]
+      rootUri: 'file:///Users/example/workspace/paper-b',
+      workspaceFolders: [{ uri: 'file:///Users/example/workspace/paper-b', name: 'paper-b' }]
     }
 
     const firstInitializeRequest = service

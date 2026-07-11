@@ -13,8 +13,8 @@ describe('source editor URI helpers', () => {
   })
 
   test('keeps file URIs stable for Monaco source editor model identity checks', () => {
-    expect(createMonacoSourceEditorUriKey('file:///Users/orangex4/workspace/main.typ')).toBe(
-      'file:///Users/orangex4/workspace/main.typ'
+    expect(createMonacoSourceEditorUriKey('file:///Users/example/workspace/main.typ')).toBe(
+      'file:///Users/example/workspace/main.typ'
     )
   })
 })

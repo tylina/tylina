@@ -65,7 +65,7 @@ describe('source editor language service request routing', () => {
 
     const result = await client.executeCommand({
       command: 'tinymist.pinMain',
-      args: ['/Users/orangex4/workspace/paper/main.typ']
+      args: ['/Users/example/workspace/paper/main.typ']
     })
 
     expect(result).toBeNull()
@@ -74,7 +74,7 @@ describe('source editor language service request routing', () => {
         method: 'workspace/executeCommand',
         params: {
           command: 'tinymist.pinMain',
-          arguments: ['/Users/orangex4/workspace/paper/main.typ']
+          arguments: ['/Users/example/workspace/paper/main.typ']
         }
       }
     ])

@@ -74,9 +74,9 @@ describe('WorkspaceSidebar context menus', () => {
     changeInput(container, '[data-workspace-name-input]', 'created.typ')
     click(container, '[data-workspace-name-confirm]')
     expect(onCreateWorkspaceEntry).toHaveBeenCalledWith({
-      rootPath: '/Users/orangex4/workspace/paper',
-      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
-      parentPath: '/Users/orangex4/workspace/paper/chapters',
+      rootPath: '/Users/example/workspace/paper',
+      currentMainFilePath: '/Users/example/workspace/paper/main.typ',
+      parentPath: '/Users/example/workspace/paper/chapters',
       name: 'created.typ',
       kind: 'file'
     })
@@ -87,9 +87,9 @@ describe('WorkspaceSidebar context menus', () => {
     changeInput(container, '[data-workspace-name-input]', 'renamed.typ')
     click(container, '[data-workspace-name-confirm]')
     expect(onRenameWorkspaceEntry).toHaveBeenCalledWith({
-      rootPath: '/Users/orangex4/workspace/paper',
-      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
-      path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+      rootPath: '/Users/example/workspace/paper',
+      currentMainFilePath: '/Users/example/workspace/paper/main.typ',
+      path: '/Users/example/workspace/paper/chapters/intro.typ',
       name: 'renamed.typ'
     })
 
@@ -98,27 +98,27 @@ describe('WorkspaceSidebar context menus', () => {
     expect(container.querySelector('[data-workspace-delete-dialog]')).toBeTruthy()
     click(container, '[data-workspace-delete-confirm]')
     expect(onDeleteWorkspaceEntry).toHaveBeenCalledWith({
-      rootPath: '/Users/orangex4/workspace/paper',
-      currentMainFilePath: '/Users/orangex4/workspace/paper/main.typ',
-      path: '/Users/orangex4/workspace/paper/chapters/intro.typ'
+      rootPath: '/Users/example/workspace/paper',
+      currentMainFilePath: '/Users/example/workspace/paper/main.typ',
+      path: '/Users/example/workspace/paper/chapters/intro.typ'
     })
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Show info')
     expect(onShowWorkspacePathInfo).toHaveBeenCalledWith(
-      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+      '/Users/example/workspace/paper/chapters/intro.typ'
     )
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Open with default application')
     expect(onOpenWorkspacePath).toHaveBeenCalledWith(
-      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+      '/Users/example/workspace/paper/chapters/intro.typ'
     )
 
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Copy full path')
     expect(onCopyWorkspaceText).toHaveBeenCalledWith(
-      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+      '/Users/example/workspace/paper/chapters/intro.typ'
     )
 
     contextMenu(container, '[title="chapters/intro.typ"]')
@@ -128,7 +128,7 @@ describe('WorkspaceSidebar context menus', () => {
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Reveal in File Manager')
     expect(onRevealWorkspacePath).toHaveBeenCalledWith(
-      '/Users/orangex4/workspace/paper/chapters/intro.typ'
+      '/Users/example/workspace/paper/chapters/intro.typ'
     )
 
   })
@@ -254,10 +254,10 @@ function createRecentEntry({
 }): WorkspaceSidebarRecentEntry {
   const rootPath =
     kind === 'workspace'
-      ? `/Users/orangex4/workspace/${label}`
+      ? `/Users/example/workspace/${label}`
       : kind === 'untitled'
         ? '/drafts/20260706-154530'
-        : `/Users/orangex4/Desktop/${label}`
+        : `/Users/example/Desktop/${label}`
   const mainFilePath = kind === 'workspace' || kind === 'untitled' ? `${rootPath}/main.typ` : rootPath
 
   return {
@@ -289,21 +289,21 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
     ],
     workspaces: [
       {
-        id: '/Users/orangex4/workspace/paper',
+        id: '/Users/example/workspace/paper',
         kind: 'project',
         label: 'paper',
-        rootPath: '/Users/orangex4/workspace/paper',
+        rootPath: '/Users/example/workspace/paper',
         isActive: true,
         isVirtual: false,
         hasUnsavedChanges: false,
         sourceFileCount: 2,
         resourceCount: 1,
         entryCount: 3,
-        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        mainFilePath: '/Users/example/workspace/paper/main.typ',
         files: [],
         resources: [
           {
-            path: '/Users/orangex4/workspace/paper/images/logo.svg',
+            path: '/Users/example/workspace/paper/images/logo.svg',
             name: 'logo.svg',
             relativePath: 'images/logo.svg',
             kind: 'image'
@@ -312,7 +312,7 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
         treeItems: [
           {
             kind: 'folder',
-            path: '/Users/orangex4/workspace/paper/chapters',
+            path: '/Users/example/workspace/paper/chapters',
             name: 'chapters',
             relativePath: 'chapters',
             depth: 0,
@@ -320,7 +320,7 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
           },
           {
             kind: 'file',
-            path: '/Users/orangex4/workspace/paper/chapters/intro.typ',
+            path: '/Users/example/workspace/paper/chapters/intro.typ',
             name: 'intro.typ',
             relativePath: 'chapters/intro.typ',
             depth: 1,
@@ -332,7 +332,7 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
           },
           {
             kind: 'folder',
-            path: '/Users/orangex4/workspace/paper/images',
+            path: '/Users/example/workspace/paper/images',
             name: 'images',
             relativePath: 'images',
             depth: 0,
@@ -340,7 +340,7 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
           },
           {
             kind: 'file',
-            path: '/Users/orangex4/workspace/paper/images/logo.svg',
+            path: '/Users/example/workspace/paper/images/logo.svg',
             name: 'logo.svg',
             relativePath: 'images/logo.svg',
             depth: 1,
@@ -352,7 +352,7 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
           },
           {
             kind: 'file',
-            path: '/Users/orangex4/workspace/paper/main.typ',
+            path: '/Users/example/workspace/paper/main.typ',
             name: 'main.typ',
             relativePath: 'main.typ',
             depth: 0,

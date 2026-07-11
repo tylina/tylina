@@ -160,19 +160,19 @@ describe('source editor language service session', () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper/main.typ': '#import "chapter.typ": body\n#body\n',
-        '/Users/orangex4/workspace/paper/chapter.typ': '#let body = [Chapter]\n'
+        '/Users/example/workspace/paper/main.typ': '#import "chapter.typ": body\n#body\n',
+        '/Users/example/workspace/paper/chapter.typ': '#let body = [Chapter]\n'
       }
     })
     const switchedWorkspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/chapter.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/chapter.typ',
       files: {
-        '/Users/orangex4/workspace/paper/main.typ': '#import "chapter.typ": body\n#body\n',
-        '/Users/orangex4/workspace/paper/chapter.typ': '#let body = [Chapter]\n'
+        '/Users/example/workspace/paper/main.typ': '#import "chapter.typ": body\n#body\n',
+        '/Users/example/workspace/paper/chapter.typ': '#let body = [Chapter]\n'
       }
     })
     const session = createSourceEditorLanguageServiceSession({ api })
@@ -202,14 +202,14 @@ describe('source editor language service session', () => {
         method: 'workspace/executeCommand',
         params: {
           command: 'tinymist.pinMain',
-          arguments: ['/Users/orangex4/workspace/paper/main.typ']
+          arguments: ['/Users/example/workspace/paper/main.typ']
         }
       },
       {
         method: 'workspace/executeCommand',
         params: {
           command: 'tinymist.pinMain',
-          arguments: ['/Users/orangex4/workspace/paper/chapter.typ']
+          arguments: ['/Users/example/workspace/paper/chapter.typ']
         }
       }
     ])
@@ -219,17 +219,17 @@ describe('source editor language service session', () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
     const firstWorkspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper-a',
-      mainFilePath: '/Users/orangex4/workspace/paper-a/main.typ',
+      rootPath: '/Users/example/workspace/paper-a',
+      mainFilePath: '/Users/example/workspace/paper-a/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper-a/main.typ': '= Paper A\n'
+        '/Users/example/workspace/paper-a/main.typ': '= Paper A\n'
       }
     })
     const secondWorkspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper-b',
-      mainFilePath: '/Users/orangex4/workspace/paper-b/main.typ',
+      rootPath: '/Users/example/workspace/paper-b',
+      mainFilePath: '/Users/example/workspace/paper-b/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper-b/main.typ': '= Paper B\n'
+        '/Users/example/workspace/paper-b/main.typ': '= Paper B\n'
       }
     })
     const session = createSourceEditorLanguageServiceSession({ api })
@@ -259,15 +259,15 @@ describe('source editor language service session', () => {
     expect(requests[0]).toMatchObject({
       method: 'initialize',
       params: {
-        rootPath: '/Users/orangex4/workspace/paper-a',
-        rootUri: 'file:///Users/orangex4/workspace/paper-a'
+        rootPath: '/Users/example/workspace/paper-a',
+        rootUri: 'file:///Users/example/workspace/paper-a'
       }
     })
     expect(requests[2]).toMatchObject({
       method: 'initialize',
       params: {
-        rootPath: '/Users/orangex4/workspace/paper-b',
-        rootUri: 'file:///Users/orangex4/workspace/paper-b'
+        rootPath: '/Users/example/workspace/paper-b',
+        rootUri: 'file:///Users/example/workspace/paper-b'
       }
     })
     expect(vi.mocked(api.notify).mock.calls.map(([message]) => message.method)).toEqual([
@@ -280,7 +280,7 @@ describe('source editor language service session', () => {
       method: 'textDocument/didOpen',
       params: {
         textDocument: {
-          uri: 'file:///Users/orangex4/workspace/paper-b/main.typ',
+          uri: 'file:///Users/example/workspace/paper-b/main.typ',
           text: '= Paper B\n'
         }
       }
@@ -294,27 +294,27 @@ describe('source editor language service session', () => {
     vi.mocked(api.request).mockImplementation(async (message) => {
       if (message.method === 'initialize') {
         const rootUri = getRequestRootUri(message)
-        if (rootUri === 'file:///Users/orangex4/workspace/paper-a') {
+        if (rootUri === 'file:///Users/example/workspace/paper-a') {
           return firstInitialize.promise
         }
-        if (rootUri === 'file:///Users/orangex4/workspace/paper-b') {
+        if (rootUri === 'file:///Users/example/workspace/paper-b') {
           return secondInitialize.promise
         }
       }
       return {}
     })
     const firstWorkspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper-a',
-      mainFilePath: '/Users/orangex4/workspace/paper-a/main.typ',
+      rootPath: '/Users/example/workspace/paper-a',
+      mainFilePath: '/Users/example/workspace/paper-a/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper-a/main.typ': '= Paper A\n'
+        '/Users/example/workspace/paper-a/main.typ': '= Paper A\n'
       }
     })
     const secondWorkspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/workspace/paper-b',
-      mainFilePath: '/Users/orangex4/workspace/paper-b/main.typ',
+      rootPath: '/Users/example/workspace/paper-b',
+      mainFilePath: '/Users/example/workspace/paper-b/main.typ',
       files: {
-        '/Users/orangex4/workspace/paper-b/main.typ': '= Paper B\n'
+        '/Users/example/workspace/paper-b/main.typ': '= Paper B\n'
       }
     })
     const session = createSourceEditorLanguageServiceSession({ api })
@@ -349,7 +349,7 @@ describe('source editor language service session', () => {
         method: 'textDocument/didOpen',
         params: {
           textDocument: {
-            uri: 'file:///Users/orangex4/workspace/paper-b/main.typ',
+            uri: 'file:///Users/example/workspace/paper-b/main.typ',
             languageId: 'typst',
             version: 1,
             text: '= Paper B\n'
@@ -367,7 +367,7 @@ describe('source editor language service session', () => {
         method: 'workspace/executeCommand',
         params: {
           command: 'tinymist.pinMain',
-          arguments: ['/Users/orangex4/workspace/paper-b/main.typ']
+          arguments: ['/Users/example/workspace/paper-b/main.typ']
         }
       }
     ])

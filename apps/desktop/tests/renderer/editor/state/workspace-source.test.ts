@@ -229,7 +229,7 @@ describe('desktop editor workspace source state', () => {
   test('document source range selection rejects package or external file locations', () => {
     const mainSource = '#import "@preview/theorion:0.6.0": *\n#theorem[Title][Body]\n'
     const packageFilePath =
-      '/Users/orangex4/Library/Caches/typst/packages/preview/theorion/0.6.0/lib.typ'
+      '/Users/example/Library/Caches/typst/packages/preview/theorion/0.6.0/lib.typ'
     const packageSource = '#let theorem(title, body) = block(body)\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(mainSource), [
       {

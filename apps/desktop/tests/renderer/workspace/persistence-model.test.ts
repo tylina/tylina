@@ -146,10 +146,10 @@ describe('workspace persistence model', () => {
 
   test('keeps existing recent entries while refreshing the current entry timestamp', () => {
     const workspace = createWorkspaceState({
-      rootPath: '/Users/orangex4/Desktop',
-      mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+      rootPath: '/Users/example/Desktop',
+      mainFilePath: '/Users/example/Desktop/scratch.typ',
       files: {
-        '/Users/orangex4/Desktop/scratch.typ': '= Scratch\n'
+        '/Users/example/Desktop/scratch.typ': '= Scratch\n'
       }
     })
     const state = createInitialEditorStateFromWorkspace(workspace)
@@ -161,15 +161,15 @@ describe('workspace persistence model', () => {
       recentEntries: [
         {
           kind: 'file',
-          rootPath: '/Users/orangex4/Desktop/scratch.typ',
-          mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+          rootPath: '/Users/example/Desktop/scratch.typ',
+          mainFilePath: '/Users/example/Desktop/scratch.typ',
           label: 'scratch.typ',
           updatedAt: 10
         },
         {
           kind: 'workspace',
-          rootPath: '/Users/orangex4/workspace/paper',
-          mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+          rootPath: '/Users/example/workspace/paper',
+          mainFilePath: '/Users/example/workspace/paper/main.typ',
           label: 'paper',
           updatedAt: 20
         }
@@ -179,16 +179,16 @@ describe('workspace persistence model', () => {
     expect(session.recentEntries).toEqual([
       {
         kind: 'file',
-        rootPath: '/Users/orangex4/Desktop/scratch.typ',
-        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        rootPath: '/Users/example/Desktop/scratch.typ',
+        mainFilePath: '/Users/example/Desktop/scratch.typ',
         label: 'scratch.typ',
         contentSummary: 'Scratch',
         updatedAt: 50
       },
       {
         kind: 'workspace',
-        rootPath: '/Users/orangex4/workspace/paper',
-        mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+        rootPath: '/Users/example/workspace/paper',
+        mainFilePath: '/Users/example/workspace/paper/main.typ',
         label: 'paper',
         updatedAt: 20
       }
@@ -270,7 +270,7 @@ describe('workspace persistence model', () => {
       })
     )
 
-    const fileMainPath = '/Users/orangex4/Desktop/scratch.typ'
+    const fileMainPath = '/Users/example/Desktop/scratch.typ'
     const fileResult = applyPersistedWorkspaceOpenResultToState({
       currentState,
       sidebarCollapsed: true,
@@ -278,7 +278,7 @@ describe('workspace persistence model', () => {
       recentEntries: [],
       result: {
         workspace: {
-          rootPath: '/Users/orangex4/Desktop',
+          rootPath: '/Users/example/Desktop',
           mainFilePath: fileMainPath,
           activeSourceFilePath: fileMainPath,
           files: {
@@ -295,10 +295,10 @@ describe('workspace persistence model', () => {
         }
       }
     })
-    expect(fileResult.state.workspace.rootPath).toBe('/Users/orangex4/Desktop')
+    expect(fileResult.state.workspace.rootPath).toBe('/Users/example/Desktop')
     expect(fileResult.recentEntries[0]?.kind).toBe('file')
 
-    const workspaceMainPath = '/Users/orangex4/workspace/book/main.typ'
+    const workspaceMainPath = '/Users/example/workspace/book/main.typ'
     const workspaceResult = applyPersistedWorkspaceOpenResultToState({
       currentState: fileResult.state,
       sidebarCollapsed: true,
@@ -306,7 +306,7 @@ describe('workspace persistence model', () => {
       recentEntries: fileResult.recentEntries,
       result: {
         workspace: {
-          rootPath: '/Users/orangex4/workspace/book',
+          rootPath: '/Users/example/workspace/book',
           mainFilePath: workspaceMainPath,
           activeSourceFilePath: workspaceMainPath,
           files: {
@@ -316,14 +316,14 @@ describe('workspace persistence model', () => {
         },
         recentEntry: {
           kind: 'workspace',
-          rootPath: '/Users/orangex4/workspace/book',
+          rootPath: '/Users/example/workspace/book',
           mainFilePath: workspaceMainPath,
           label: 'book',
           updatedAt: 20
         }
       }
     })
-    expect(workspaceResult.state.workspace.rootPath).toBe('/Users/orangex4/workspace/book')
+    expect(workspaceResult.state.workspace.rootPath).toBe('/Users/example/workspace/book')
     expect(workspaceResult.recentEntries[0]?.kind).toBe('workspace')
 
     const draftResult = applyPersistedWorkspaceOpenResultToState({
@@ -363,10 +363,10 @@ describe('workspace persistence model', () => {
       {
         ...createInitialEditorStateFromWorkspace(
           createWorkspaceState({
-            rootPath: '/Users/orangex4/workspace/book',
-            mainFilePath: '/Users/orangex4/workspace/book/main.typ',
+            rootPath: '/Users/example/workspace/book',
+            mainFilePath: '/Users/example/workspace/book/main.typ',
             files: {
-              '/Users/orangex4/workspace/book/main.typ': '= Book\n'
+              '/Users/example/workspace/book/main.typ': '= Book\n'
             }
           })
         ),
@@ -419,16 +419,16 @@ describe('workspace persistence model', () => {
 
   test('creates a persisted session for a no-main browsing workspace without inventing a main file', () => {
     const workspaceRecord = {
-      rootPath: '/Users/orangex4/workspace/book',
+      rootPath: '/Users/example/workspace/book',
       mainFilePath: null,
       activeSourceFilePath: null,
       files: {
-        '/Users/orangex4/workspace/book/main.typ': {
-          path: '/Users/orangex4/workspace/book/main.typ',
+        '/Users/example/workspace/book/main.typ': {
+          path: '/Users/example/workspace/book/main.typ',
           contents: '= Book\n'
         },
-        '/Users/orangex4/workspace/book/chapter.typ': {
-          path: '/Users/orangex4/workspace/book/chapter.typ',
+        '/Users/example/workspace/book/chapter.typ': {
+          path: '/Users/example/workspace/book/chapter.typ',
           contents: '= Chapter\n'
         }
       },
@@ -473,12 +473,12 @@ describe('workspace persistence model', () => {
 
   test('restores a persisted no-main workspace as a browsing workspace record', () => {
     const workspaceRecord = {
-      rootPath: '/Users/orangex4/workspace/book',
+      rootPath: '/Users/example/workspace/book',
       mainFilePath: null,
       activeSourceFilePath: null,
       files: {
-        '/Users/orangex4/workspace/book/main.typ': {
-          path: '/Users/orangex4/workspace/book/main.typ',
+        '/Users/example/workspace/book/main.typ': {
+          path: '/Users/example/workspace/book/main.typ',
           contents: '= Book\n'
         }
       },
@@ -552,8 +552,8 @@ describe('workspace persistence model', () => {
       },
       {
         kind: 'file' as const,
-        rootPath: '/Users/orangex4/Desktop/scratch.typ',
-        mainFilePath: '/Users/orangex4/Desktop/scratch.typ',
+        rootPath: '/Users/example/Desktop/scratch.typ',
+        mainFilePath: '/Users/example/Desktop/scratch.typ',
         label: 'scratch.typ',
         updatedAt: 20
       }
@@ -571,7 +571,7 @@ describe('workspace persistence model', () => {
   test('selects the next recent entry after removing the current one', () => {
     const currentEntry = {
       kind: 'workspace' as const,
-      rootPath: '/Users/orangex4/workspace/paper',
+      rootPath: '/Users/example/workspace/paper',
       mainFilePath: null,
       label: 'paper',
       updatedAt: 30
@@ -601,8 +601,8 @@ describe('workspace persistence model', () => {
     }
     const remainingEntry = {
       kind: 'workspace' as const,
-      rootPath: '/Users/orangex4/workspace/paper',
-      mainFilePath: '/Users/orangex4/workspace/paper/main.typ',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
       label: 'paper',
       updatedAt: 20
     }
