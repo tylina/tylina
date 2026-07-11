@@ -15,6 +15,7 @@ import {
 import type {
   Disposable,
   WorkspaceSourceChange,
+  WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditResult,
   WorkspaceSourceRepositoryOptions,
   WorkspaceSourceSnapshot,
@@ -67,6 +68,22 @@ export class MonacoWorkspaceSourceRepository {
 
   subscribe(subscriber: (change: WorkspaceSourceChange) => void): Disposable {
     return this.#repository.subscribe(subscriber)
+  }
+
+  beginComposition(filePath: string): WorkspaceSourceCompositionSnapshot {
+    return this.#repository.beginComposition(filePath)
+  }
+
+  getCompositionSnapshot(): WorkspaceSourceCompositionSnapshot {
+    return this.#repository.getCompositionSnapshot()
+  }
+
+  endComposition(filePath: string): WorkspaceSourceSnapshot {
+    return this.#repository.endComposition(filePath)
+  }
+
+  cancelComposition(filePath: string): WorkspaceSourceSnapshot {
+    return this.#repository.cancelComposition(filePath)
   }
 
   applyWorkspaceTextEdit(

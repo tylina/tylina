@@ -6,6 +6,7 @@ import type {
   Disposable,
   SourceTextChange,
   WorkspaceSourceChange,
+  WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditCommand,
   WorkspaceSourceEditResult,
   WorkspaceSourceFileSnapshot,
@@ -46,6 +47,14 @@ interface WorkspaceMutation {
   changes: Map<string, PendingModelChange>
 }
 
+interface SourceComposition {
+  file: MaterializedSourceFile
+  startModelVersion: number
+  committedText: WorkspaceSourceFileSnapshot['text']
+  committedTextLength: number
+  changed: boolean
+}
+
 type WorkspaceSourceSubscriber = (change: WorkspaceSourceChange) => void
 
 export class WorkspaceSourceRepository {
@@ -61,6 +70,7 @@ export class WorkspaceSourceRepository {
   #revision = 0
   #snapshot: WorkspaceSourceSnapshot
   #mutation: WorkspaceMutation | null = null
+  #composition: SourceComposition | null = null
   #publishing = false
   #disposed = false
 
@@ -154,6 +164,78 @@ export class WorkspaceSourceRepository {
     )
   }
 
+  beginComposition(filePath: string): WorkspaceSourceCompositionSnapshot {
+    this.#assertActive()
+    if (this.#mutation) {
+      throw new Error('Cannot start source composition during a workspace mutation')
+    }
+    if (this.#composition) {
+      throw new Error('Workspace source repository already has an active composition')
+    }
+
+    const model = this.getModel(filePath)
+    const file = this.#requireMaterializedFile(filePath)
+    const committedText = file.text
+    this.#composition = {
+      file,
+      startModelVersion: model.getVersionId(),
+      committedText,
+      committedTextLength: committedText.getText().length,
+      changed: false
+    }
+    return this.getCompositionSnapshot()
+  }
+
+  getCompositionSnapshot(): WorkspaceSourceCompositionSnapshot {
+    this.#assertActive()
+    const composition = this.#composition
+    if (!composition) {
+      throw new Error('Workspace source repository has no active composition')
+    }
+
+    return Object.freeze({
+      filePath: composition.file.path,
+      startModelVersion: composition.startModelVersion,
+      currentModelVersion: composition.file.model.getVersionId(),
+      text: createReaderSourceTextSnapshot(composition.file.model.createSnapshot())
+    })
+  }
+
+  endComposition(filePath: string): WorkspaceSourceSnapshot {
+    const composition = this.#requireComposition(filePath)
+    this.#composition = null
+
+    const finalText = composition.file.model.getValue()
+    if (!composition.changed || finalText === composition.committedText.getText()) {
+      return this.#snapshot
+    }
+
+    this.#publishChanges('composition', [
+      {
+        file: composition.file,
+        changes: [
+          {
+            rangeOffset: 0,
+            rangeLength: composition.committedTextLength,
+            text: finalText
+          }
+        ],
+        isUndoing: false,
+        isRedoing: false
+      }
+    ])
+    return this.#snapshot
+  }
+
+  cancelComposition(filePath: string): WorkspaceSourceSnapshot {
+    const composition = this.#requireComposition(filePath)
+    if (composition.file.model.getValue() !== composition.committedText.getText()) {
+      throw new Error('Monaco did not restore the committed source before composition cancel')
+    }
+    this.#composition = null
+    return this.#snapshot
+  }
+
   runWorkspaceMutation<Result>(
     origin: Exclude<WorkspaceSourceChange['origin'], 'native'>,
     operation: () => Result
@@ -241,6 +323,7 @@ export class WorkspaceSourceRepository {
     }
 
     this.#disposed = true
+    this.#composition = null
     this.#subscribers.clear()
     this.#notificationQueue.length = 0
 
@@ -264,6 +347,11 @@ export class WorkspaceSourceRepository {
 
     const changes = event.changes.map((change) => ({ ...change }))
     if (changes.length === 0) {
+      return
+    }
+
+    if (this.#composition?.file === file) {
+      this.#composition.changed = true
       return
     }
 
@@ -328,6 +416,9 @@ export class WorkspaceSourceRepository {
 
   #beginMutation(origin: Exclude<WorkspaceSourceChange['origin'], 'native'>): void {
     this.#assertActive()
+    if (this.#composition) {
+      throw new Error('Cannot mutate canonical source during an active composition')
+    }
     if (this.#mutation) {
       throw new Error('Workspace source repository already has an active mutation')
     }
@@ -412,6 +503,15 @@ export class WorkspaceSourceRepository {
       throw new Error(`Workspace source file is not materialized: ${filePath}`)
     }
     return file
+  }
+
+  #requireComposition(filePath: string): SourceComposition {
+    this.#assertActive()
+    const composition = this.#composition
+    if (!composition || composition.file.path !== filePath) {
+      throw new Error(`Workspace source composition does not own file: ${filePath}`)
+    }
+    return composition
   }
 
   #assertActive(): void {

@@ -84,8 +84,15 @@ export interface WorkspaceSourceChange {
   readonly workspaceId: string
   readonly workspaceRevision: number
   readonly files: readonly WorkspaceSourceFileChange[]
-  readonly origin: 'native' | 'command' | 'undo' | 'redo'
+  readonly origin: 'native' | 'command' | 'undo' | 'redo' | 'composition'
   readonly snapshot: WorkspaceSourceSnapshot
+}
+
+export interface WorkspaceSourceCompositionSnapshot {
+  readonly filePath: string
+  readonly startModelVersion: number
+  readonly currentModelVersion: number
+  readonly text: SourceTextSnapshot
 }
 
 export interface WorkspaceSourceEditCommand {

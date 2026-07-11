@@ -296,6 +296,80 @@ describe('WorkspaceSourceRepository', () => {
     expect(factory.createModel).not.toHaveBeenCalled()
   })
 
+  test('keeps Monaco-style preedit transient and publishes composition end once', () => {
+    const { repository } = createRepository()
+    const model = repository.getModel('/workspace/main.typ') as TestTextModel
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+
+    const started = repository.beginComposition('/workspace/main.typ')
+    model.type(4, 'n')
+    model.type(5, 'i')
+
+    expect(started.text.getText()).toBe('Main')
+    expect(repository.getSnapshot().revision).toBe(0)
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')?.text.getText()).toBe(
+      'Main'
+    )
+    expect(repository.getCompositionSnapshot()).toMatchObject({
+      filePath: '/workspace/main.typ',
+      startModelVersion: 1,
+      currentModelVersion: 3
+    })
+    expect(repository.getCompositionSnapshot().text.getText()).toBe('Mainni')
+    expect(subscriber).not.toHaveBeenCalled()
+
+    repository.endComposition('/workspace/main.typ')
+
+    expect(repository.getSnapshot().revision).toBe(1)
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')?.version).toBe(1)
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')?.text.getText()).toBe(
+      'Mainni'
+    )
+    expect(subscriber).toHaveBeenCalledTimes(1)
+    expect(subscriber.mock.calls[0]?.[0]).toMatchObject({
+      origin: 'composition',
+      files: [
+        {
+          changes: [{ rangeOffset: 0, rangeLength: 4, text: 'Mainni' }]
+        }
+      ]
+    })
+  })
+
+  test('publishes nothing when Monaco restores the committed text before composition cancel', () => {
+    const { repository } = createRepository()
+    const model = repository.getModel('/workspace/main.typ') as TestTextModel
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+    repository.beginComposition('/workspace/main.typ')
+    model.type(4, 'x')
+    model.applyEdits([{ start: 4, end: 5, insert: '' }])
+
+    repository.cancelComposition('/workspace/main.typ')
+
+    expect(repository.getSnapshot().revision).toBe(0)
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')?.text.getText()).toBe(
+      'Main'
+    )
+    expect(subscriber).not.toHaveBeenCalled()
+  })
+
+  test('blocks canonical commands until active composition ends or cancels', () => {
+    const { repository } = createRepository()
+    repository.beginComposition('/workspace/main.typ')
+
+    expect(() =>
+      repository.applyTextEdit({
+        workspaceId: 'workspace-1',
+        workspaceRevision: 0,
+        filePath: '/workspace/main.typ',
+        fileVersion: 0,
+        edits: [{ start: 0, end: 0, insert: 'A' }]
+      })
+    ).toThrow('active composition')
+  })
+
   test('disposes models and ignores stale model events after workspace close', () => {
     const { repository } = createRepository()
     const model = repository.getModel('/workspace/main.typ') as TestTextModel
