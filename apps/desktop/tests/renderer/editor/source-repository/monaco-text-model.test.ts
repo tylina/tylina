@@ -1,0 +1,127 @@
+// @vitest-environment happy-dom
+
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+
+import {
+  WorkspaceSourceRepository
+} from '../../../../src/renderer/src/editor/source-repository'
+import {
+  MonacoWorkspaceTextModelFactory,
+  requireMonacoTextModel
+} from '../../../../src/renderer/src/editor/source-repository/monaco-text-model'
+
+const repositories: WorkspaceSourceRepository[] = []
+
+afterEach(() => {
+  for (const repository of repositories.splice(0)) {
+    repository.dispose()
+  }
+  for (const model of monaco.editor.getModels()) {
+    model.dispose()
+  }
+})
+
+function createRepository(): WorkspaceSourceRepository {
+  const repository = new WorkspaceSourceRepository({
+    id: 'workspace-monaco',
+    rootPath: '/workspace',
+    mainFilePath: '/workspace/main.typ',
+    files: {
+      '/workspace/main.typ': '中😀文'
+    },
+    modelFactory: new MonacoWorkspaceTextModelFactory('plaintext')
+  })
+  repositories.push(repository)
+  return repository
+}
+
+describe('MonacoWorkspaceTextModel', () => {
+  test('uses a real file URI and refuses a second owner for the same model', () => {
+    const factory = new MonacoWorkspaceTextModelFactory('plaintext')
+    const uri = factory.createUri('/workspace/main.typ')
+    const first = factory.createModel({
+      filePath: '/workspace/main.typ',
+      uri,
+      contents: 'Main'
+    })
+
+    expect(first.model.uri.scheme).toBe('file')
+    expect(first.model.uri.path).toBe('/workspace/main.typ')
+    expect(() =>
+      factory.createModel({
+        filePath: '/workspace/main.typ',
+        uri,
+        contents: 'Other'
+      })
+    ).toThrow('already owns')
+
+    first.dispose()
+  })
+
+  test('applies UTF-16 offset edits through Monaco and publishes exact content changes', () => {
+    const repository = createRepository()
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+
+    const result = repository.applyTextEdit({
+      workspaceId: 'workspace-monaco',
+      workspaceRevision: 0,
+      filePath: '/workspace/main.typ',
+      fileVersion: 0,
+      edits: [{ start: 1, end: 3, insert: '🙂' }]
+    })
+
+    expect(result.status).toBe('applied')
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')?.text.getText()).toBe(
+      '中🙂文'
+    )
+    expect(subscriber).toHaveBeenCalledTimes(1)
+    expect(subscriber.mock.calls[0]?.[0]).toMatchObject({
+      changes: [{ rangeOffset: 1, rangeLength: 2, text: '🙂' }],
+      modelVersion: 2,
+      fileVersion: 1
+    })
+  })
+
+  test('keeps Monaco undo as the inverse store and observes undo as one new repository revision', async () => {
+    const repository = createRepository()
+    const events: Array<{ revision: number; undoing: boolean; text: string }> = []
+    repository.subscribe((change) => {
+      events.push({
+        revision: change.workspaceRevision,
+        undoing: change.isUndoing,
+        text: change.snapshot.files.get(change.filePath)?.text.getText() ?? ''
+      })
+    })
+    repository.applyTextEdit({
+      workspaceId: 'workspace-monaco',
+      workspaceRevision: 0,
+      filePath: '/workspace/main.typ',
+      fileVersion: 0,
+      edits: [{ start: 0, end: 0, insert: 'A' }]
+    })
+
+    const model = requireMonacoTextModel(repository.getModel('/workspace/main.typ'))
+    await model.undo()
+
+    expect(events).toEqual([
+      { revision: 1, undoing: false, text: 'A中😀文' },
+      { revision: 2, undoing: true, text: '中😀文' }
+    ])
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')).toMatchObject({
+      version: 2
+    })
+  })
+
+  test('disposes the Monaco model only when its workspace repository closes', () => {
+    const repository = createRepository()
+    const model = requireMonacoTextModel(repository.getModel('/workspace/main.typ'))
+
+    expect(model.isDisposed()).toBe(false)
+    repository.dispose()
+    repositories.splice(repositories.indexOf(repository), 1)
+
+    expect(model.isDisposed()).toBe(true)
+  })
+})
