@@ -1,7 +1,4 @@
-import {
-  applySourcePatchTransaction,
-  type SourceRange
-} from '@tylina/document-intelligence'
+import type { SourceRange } from '@tylina/document-intelligence'
 import { isSourceLensPreviewPatch } from '../pending-source-patch'
 import { createSourceSelectionForRange } from '../source-pane'
 import { createCollapsedSourceRange } from '../source-text'
@@ -129,63 +126,5 @@ export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
       ...box
     })),
     preview: patch.originalPreview
-  }
-}
-
-export function commitSourceLensPreviewDraft(state: EditorState): EditorState {
-  if (!isSourceLensPreviewPatch(state.pendingSourcePatch)) {
-    return state
-  }
-
-  const patch = state.pendingSourcePatch
-  if (patch.draftSource === patch.originalSource) {
-    return cancelSourceLensPreviewDraft(state)
-  }
-
-  const draftSourceRevision = state.workspace.sourceRevision + 1
-  if (
-    state.compileStatus !== 'success' ||
-    state.preview.snapshot.sourceRevision !== draftSourceRevision
-  ) {
-    return state
-  }
-
-  const committedSource =
-    state.workspace.files[patch.filePath]?.contents ?? patch.originalSource
-  if (committedSource !== patch.originalSource) {
-    return state
-  }
-
-  const { workspace, history } = applySourcePatchTransaction({
-    workspace: state.workspace,
-    history: state.history,
-    patch: {
-      path: patch.filePath,
-      before: patch.originalSource,
-      after: patch.draftSource
-    },
-    viewState: {
-      mode: state.mode,
-      selectedSourceRange: patch.selectedSourceRange
-    }
-  })
-
-  return {
-    ...state,
-    source:
-      patch.filePath === state.workspace.mainFilePath
-        ? patch.draftSource
-        : workspace.files[workspace.mainFilePath]?.contents ?? state.source,
-    workspace,
-    history,
-    pendingSourcePatch: null,
-    compileError: null,
-    selectedSourceRange: patch.selectedSourceRange,
-    documentStructureSelectionReturnTarget: null,
-    documentInvisibleSourceTarget: null,
-    documentProviderCoarseTarget: null,
-    selectionLadderStack: [],
-    selectedRenderedPositions: [],
-    selectedRenderedSelectionBoxes: []
   }
 }

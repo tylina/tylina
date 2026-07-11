@@ -68,6 +68,8 @@ export function useWorkspaceSession({
   editorState,
   editorStateRef,
   setEditorState,
+  replaceEditorState,
+  switchEditorMainFile,
   isWorkspaceSidebarCollapsed,
   onLoadSidebarCollapsed,
   hasDocumentIntelligence
@@ -76,6 +78,8 @@ export function useWorkspaceSession({
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
+  replaceEditorState(state: EditorState): void
+  switchEditorMainFile(filePath: string): void
   isWorkspaceSidebarCollapsed: boolean
   onLoadSidebarCollapsed(sidebarCollapsed: boolean): void
   hasDocumentIntelligence: boolean
@@ -131,7 +135,7 @@ export function useWorkspaceSession({
             setBrowsingWorkspaceRecord(browsingWorkspace)
           } else {
             setBrowsingWorkspaceRecord(null)
-            setEditorState(
+            replaceEditorState(
               createEditorStateFromPersistedWorkspaceSession(session, {
                 hasDocumentIntelligence
               })
@@ -226,9 +230,14 @@ export function useWorkspaceSession({
             return
           }
 
-          setEditorState((state) =>
-            applyWorkspaceFolderRefreshToEditorState(state, refreshedRecord)
+          const currentState = editorStateRef.current
+          const refreshedState = applyWorkspaceFolderRefreshToEditorState(
+            currentState,
+            refreshedRecord
           )
+          if (refreshedState !== currentState) {
+            replaceEditorState(refreshedState)
+          }
         })
         .catch((error) => console.error('Workspace folder refresh failed', error))
     })
@@ -405,7 +414,7 @@ export function useWorkspaceSession({
             remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, result.pathMove)
           )
         } else if (isActiveRecentEntryForEditorState(entry, editorStateRef.current)) {
-          setEditorState((state) => remapEditorWorkspacePaths(state, result.pathMove!))
+          replaceEditorState(remapEditorWorkspacePaths(editorStateRef.current, result.pathMove!))
         }
 
         const previousDisk = diskWorkspaceRecordRef.current
@@ -475,7 +484,7 @@ export function useWorkspaceSession({
     })
 
     setWorkspaceRecentEntries(applied.recentEntries)
-    setEditorState(applied.state)
+    replaceEditorState(applied.state)
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {
@@ -490,7 +499,7 @@ export function useWorkspaceSession({
       return
     }
 
-    setEditorState((currentState) => switchEditorWorkspaceMainFile(currentState, filePath))
+    switchEditorMainFile(filePath)
   }
 
   function handleOpenWorkspaceSourceFile(filePath: string): void {
@@ -599,7 +608,7 @@ export function useWorkspaceSession({
     if (currentBrowsingWorkspace?.rootPath === workspace.rootPath) {
       setBrowsingWorkspaceRecord(remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, pathMove))
     } else if (editorStateRef.current.workspace.rootPath === workspace.rootPath) {
-      setEditorState((state) => remapEditorWorkspacePaths(state, pathMove))
+      replaceEditorState(remapEditorWorkspacePaths(editorStateRef.current, pathMove))
     }
 
     const previousDisk = diskWorkspaceRecordRef.current

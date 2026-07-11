@@ -20,6 +20,7 @@ export interface WorkspaceTextModelChangeEvent {
   changes: readonly SourceTextChange[]
   isUndoing?: boolean
   isRedoing?: boolean
+  resultingSelections?: readonly WorkspaceTextSelection[] | null
 }
 
 export interface WorkspaceTextEdit {
@@ -28,12 +29,21 @@ export interface WorkspaceTextEdit {
   insert: string
 }
 
+export interface WorkspaceTextSelection {
+  anchor: number
+  head: number
+}
+
 export interface WorkspaceTextModel {
   readonly uri: string
   getValue(): string
   getVersionId(): number
   createSnapshot(): SourceTextReader
-  applyEdits(edits: readonly WorkspaceTextEdit[]): void
+  applyEdits(
+    edits: readonly WorkspaceTextEdit[],
+    beforeSelections?: readonly WorkspaceTextSelection[] | null,
+    afterSelections?: readonly WorkspaceTextSelection[] | null
+  ): void
   onDidChangeContent(
     listener: (event: WorkspaceTextModelChangeEvent) => void
   ): Disposable
@@ -78,13 +88,14 @@ export interface WorkspaceSourceFileChange {
   readonly changes: readonly SourceTextChange[]
   readonly isUndoing: boolean
   readonly isRedoing: boolean
+  readonly resultingSelections: readonly WorkspaceTextSelection[] | null
 }
 
 export interface WorkspaceSourceChange {
   readonly workspaceId: string
   readonly workspaceRevision: number
   readonly files: readonly WorkspaceSourceFileChange[]
-  readonly origin: 'native' | 'command' | 'undo' | 'redo' | 'composition'
+  readonly origin: 'native' | 'command' | 'undo' | 'redo' | 'composition' | 'workspace'
   readonly snapshot: WorkspaceSourceSnapshot
 }
 
@@ -101,6 +112,8 @@ export interface WorkspaceSourceEditCommand {
   readonly filePath: string
   readonly fileVersion: number
   readonly edits: readonly WorkspaceTextEdit[]
+  readonly beforeSelections?: readonly WorkspaceTextSelection[] | null
+  readonly afterSelections?: readonly WorkspaceTextSelection[] | null
 }
 
 export type WorkspaceSourceEditResult =

@@ -56,7 +56,6 @@ export type {
   EditingSurface,
   EditorState,
   Mode,
-  PendingDocumentSourcePatch,
   PendingSourcePatch,
   SourceLensPreviewPatch
 } from './types'
@@ -81,11 +80,6 @@ export {
   createEditorCompileWorkspace,
   createRenderedHitForPagePoint
 } from './state/compile'
-export { applyEditorHistoryRedo, applyEditorHistoryUndo } from './state/history'
-export {
-  applyAtomicSourceEdit,
-  type AtomicSourceEdit
-} from './state/atomic-source-edit'
 export {
   applyDocumentDoubleClickSelection,
   applyDocumentDragSelection,
@@ -116,25 +110,11 @@ export {
 } from './state/source-selection'
 export {
   applySourceLensPreviewDraft,
-  cancelSourceLensPreviewDraft,
-  commitSourceLensPreviewDraft
+  cancelSourceLensPreviewDraft
 } from './state/source-lens'
 export {
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
-  applyDocumentInsertLineBelow,
-  applyDocumentPaste,
-  applyDocumentTextInput
-} from './state/document-editing'
-export {
   openEditorSourceFile,
-  switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
+  switchEditorWorkspaceMainFile
 } from './state/source-file'
 export {
   activateDocumentEditingSurface,

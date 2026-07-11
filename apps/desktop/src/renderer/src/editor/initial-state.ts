@@ -1,5 +1,4 @@
 import {
-  createHistoryState,
   createWorkspaceState,
   type WorkspaceState
 } from '@tylina/document-intelligence'
@@ -68,7 +67,6 @@ export function createInitialEditorState(source = initialSource): EditorState {
     source,
     activeSourceFilePath: workspace.mainFilePath,
     workspace: rendered.workspace,
-    history: createHistoryState(),
     pendingSourcePatch: null,
     compileStatus: 'scaffold',
     compileError: null,
@@ -99,7 +97,6 @@ export function createInitialEditorStateFromWorkspace(
     source,
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: rendered.workspace,
-    history: createHistoryState(),
     pendingSourcePatch: null,
     compileStatus: 'scaffold',
     compileError: null,
@@ -131,7 +128,6 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     source,
     activeSourceFilePath: workspace.mainFilePath,
     workspace,
-    history: createHistoryState(),
     pendingSourcePatch: null,
     compileStatus: 'first-render-pending',
     compileError: null,
@@ -161,7 +157,6 @@ export function createInitialLoadingEditorStateFromWorkspace(
     source,
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: runtimeWorkspace,
-    history: createHistoryState(),
     pendingSourcePatch: null,
     compileStatus: 'first-render-pending',
     compileError: null,

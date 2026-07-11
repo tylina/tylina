@@ -14,21 +14,17 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  commitSourceLensPreviewDraft,
   type DocumentArrowDirection,
   type DocumentMoveGranularity,
   type EditorState
 } from '../editor/state'
 import {
-  canCommitSourceLensDraftValue,
   createClosedSourceLensCommitTarget,
   createDocumentTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
   createSourceLensDraftReplacement,
-  hasSuccessfulSourceLensPreviewDraftForValue,
   matchesClosedSourceLensCommitTarget,
   shouldExitClosedSourceLensInvisibleTarget,
-  shouldPreviewSourceLensDraftBeforeFinish,
   shouldUseDocumentTargetSourceLensExitMove,
   type ClosedSourceLensCommitTarget,
   type SourceLensDraft
@@ -42,6 +38,10 @@ import {
   type PendingAnchoredSourceLensTrigger,
   type PendingAnchoredSourceLensTriggerKey
 } from './app-bridge'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
+import { createSourceSelectionForRange } from '../editor/source-pane'
+import { createCollapsedSourceRange } from '../editor/source-text'
 
 export type SourceLensExitTargetResolver = (
   sourceState: EditorState,
@@ -77,7 +77,8 @@ export function useSourceLensController({
   setEditorState,
   isDocumentEditingSurfaceActive,
   selectedWorkspaceSourceText,
-  resolveDocumentTargetMoveFromStateRef
+  resolveDocumentTargetMoveFromStateRef,
+  sourceRepository
 }: {
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
@@ -85,12 +86,12 @@ export function useSourceLensController({
   isDocumentEditingSurfaceActive: boolean
   selectedWorkspaceSourceText: string | null
   resolveDocumentTargetMoveFromStateRef: MutableRefObject<SourceLensExitTargetResolver | null>
+  sourceRepository: () => MonacoWorkspaceSourceRepository
 }): SourceLensController {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
-  const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
     useState<PendingAnchoredSourceLensTrigger | null>(null)
   const pendingAnchoredSourceLensTriggerRef =
@@ -106,16 +107,7 @@ export function useSourceLensController({
   })
   const hasSourceLensPreviewDraft =
     editorState.pendingSourcePatch?.kind === 'source-lens-preview'
-  const hasSuccessfulSourceLensPreviewDraft =
-    hasSuccessfulSourceLensPreviewDraftForValue({
-      state: editorState,
-      draft: sourceLensDraft
-    })
-  const canCommitSourceLensDraft =
-    canCommitSourceLensDraftValue({
-      draft: sourceLensDraft,
-      hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraft
-    })
+  const canCommitSourceLensDraft = Boolean(sourceLensDraft)
   const sourceLensError =
     sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
       ? editorState.compileError
@@ -188,30 +180,6 @@ export function useSourceLensController({
     pendingAnchoredSourceLensTrigger,
     sourceLensDraft
   ])
-
-  useEffect(() => {
-    if (!sourceLensDraft) {
-      if (sourceLensPendingFinish) {
-        setSourceLensPendingFinish(false)
-      }
-      return
-    }
-
-    if (!sourceLensPendingFinish) {
-      return
-    }
-
-    if (canCommitSourceLensDraft) {
-      setSourceLensPendingFinish(false)
-      handleCommitSourceLens()
-      return
-    }
-
-    if (sourceLensError) {
-      setSourceLensPendingFinish(false)
-      handleCancelSourceLens()
-    }
-  }, [canCommitSourceLensDraft, sourceLensDraft, sourceLensError, sourceLensPendingFinish])
 
   useEffect(() => {
     const direction = sourceLensExitMoveDirectionRef.current
@@ -393,32 +361,67 @@ export function useSourceLensController({
       return
     }
 
-    if (
-      !canCommitSourceLensDraftValue({
-        draft,
-        hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
-          state: editorStateRef.current,
-          draft
-        })
-      })
-    ) {
+    const repository = sourceRepository()
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(draft.range.filePath)
+    const originalSource = file?.text.getText()
+    if (!file || originalSource === undefined || snapshot.revision !== draft.sourceRevision) {
       return
     }
 
     const replacement = createSourceLensDraftReplacement(draft)
+    const selection = createSourceSelectionForRange({
+      source: originalSource,
+      mainFilePath: draft.range.filePath,
+      selectedSourceRange: draft.range
+    })
+    if (!selection) {
+      return
+    }
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Edit source lens',
+      code: 'tylina.sourceLens.finish',
+      files: [{
+        filePath: draft.range.filePath,
+        fileVersion: file.version,
+        edits: [{
+          start: selection.start,
+          end: selection.end,
+          insert: replacement
+        }]
+      }]
+    })
+    if (result.status !== 'applied') {
+      return
+    }
+    const committedSource = result.snapshot.files.get(draft.range.filePath)?.text.getText()
+    if (committedSource === undefined) {
+      return
+    }
+    const selectedSourceRange = createCollapsedSourceRange({
+      source: committedSource,
+      mainFilePath: draft.range.filePath,
+      offset: selection.start + replacement.length
+    })
     closedSourceLensCommitTargetRef.current = createClosedSourceLensCommitTarget({
       draft,
       replacement,
-      sourceRevision: editorStateRef.current.workspace.sourceRevision + 1
+      sourceRevision: result.snapshot.revision
     })
-    setEditorState((currentState) => {
-      const draftedState = applySourceLensPreviewDraft(currentState, {
-        range: draft.range,
-        replacement
-      })
-
-      return commitSourceLensPreviewDraft(draftedState)
-    })
+    setEditorState((state) => ({
+      ...projectWorkspaceSourceSnapshot(state, result.snapshot),
+      pendingSourcePatch: null,
+      compileError: null,
+      selectedSourceRange,
+      selectionLadderStack: [],
+      documentStructureSelectionReturnTarget: null,
+      documentInvisibleSourceTarget: null,
+      documentProviderCoarseTarget: null,
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    }))
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     requestSourceLensFocusReturn()
@@ -428,7 +431,6 @@ export function useSourceLensController({
     setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
-    setSourceLensPendingFinish(false)
     requestSourceLensFocusReturn()
   }
 
@@ -440,44 +442,8 @@ export function useSourceLensController({
 
     const exitDirection = direction ?? 'down'
 
-    if (
-      canCommitSourceLensDraftValue({
-        draft,
-        hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
-          state: editorStateRef.current,
-          draft
-        })
-      })
-    ) {
-      handleCommitSourceLens(direction)
-      return
-    }
-
-    if (
-      shouldPreviewSourceLensDraftBeforeFinish({
-        draft,
-        hasPreviewDraft: hasSourceLensPreviewDraft
-      })
-    ) {
-      scheduleDocumentTargetSourceLensExitMove(exitDirection)
-      setEditorState((currentState) =>
-        applySourceLensPreviewDraft(currentState, {
-          range: draft.range,
-          replacement: createSourceLensDraftReplacement(draft)
-        })
-      )
-      setSourceLensPendingFinish(true)
-      return
-    }
-
-    if (sourceLensError) {
-      scheduleDocumentTargetSourceLensExitMove(exitDirection)
-      handleCancelSourceLens()
-      return
-    }
-
     scheduleDocumentTargetSourceLensExitMove(exitDirection)
-    setSourceLensPendingFinish(true)
+    handleCommitSourceLens(direction)
   }
 
   function handleDocumentFeedbackTarget(

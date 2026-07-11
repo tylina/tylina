@@ -4,7 +4,8 @@ import type {
   Disposable,
   WorkspaceTextEdit,
   WorkspaceTextModel,
-  WorkspaceTextModelFactory
+  WorkspaceTextModelFactory,
+  WorkspaceTextSelection
 } from './types'
 
 export class MonacoWorkspaceTextModel implements WorkspaceTextModel {
@@ -30,22 +31,35 @@ export class MonacoWorkspaceTextModel implements WorkspaceTextModel {
     return this.model.createSnapshot()
   }
 
-  applyEdits(edits: readonly WorkspaceTextEdit[]): void {
+  applyEdits(
+    edits: readonly WorkspaceTextEdit[],
+    beforeSelections: readonly WorkspaceTextSelection[] | null = null,
+    afterSelections: readonly WorkspaceTextSelection[] | null = null
+  ): void {
     this.model.pushEditOperations(
-      null,
+      createMonacoSelections(this.model, beforeSelections),
       edits.map((edit) => ({
         range: createMonacoRange(this.model, edit.start, edit.end),
         text: edit.insert,
         forceMoveMarkers: true
       })),
-      () => null
+      () => createMonacoSelections(this.model, afterSelections)
     )
   }
 
   onDidChangeContent(
     listener: Parameters<WorkspaceTextModel['onDidChangeContent']>[0]
   ): Disposable {
-    return this.model.onDidChangeContent((event) => {
+    const internalModel = this.model as unknown as {
+      onDidChangeContentOrInjectedText(
+        listener: (event: unknown) => void
+      ): monaco.IDisposable
+    }
+    return internalModel.onDidChangeContentOrInjectedText((internalEvent) => {
+      const event = readInternalContentChangeEvent(internalEvent)
+      if (!event) {
+        return
+      }
       listener({
         changes: event.changes.map((change) => ({
           rangeOffset: change.rangeOffset,
@@ -53,7 +67,11 @@ export class MonacoWorkspaceTextModel implements WorkspaceTextModel {
           text: change.text
         })),
         isUndoing: event.isUndoing,
-        isRedoing: event.isRedoing
+        isRedoing: event.isRedoing,
+        resultingSelections: event.resultingSelection?.map((selection) => ({
+          anchor: this.model.getOffsetAt(selection.getSelectionStart()),
+          head: this.model.getOffsetAt(selection.getPosition())
+        })) ?? null
       })
     })
   }
@@ -63,15 +81,74 @@ export class MonacoWorkspaceTextModel implements WorkspaceTextModel {
   }
 }
 
+function readInternalContentChangeEvent(event: unknown):
+  | (monaco.editor.IModelContentChangedEvent & {
+      resultingSelection: readonly monaco.Selection[] | null
+    })
+  | null {
+  if (
+    typeof event !== 'object' ||
+    event === null ||
+    !('contentChangedEvent' in event) ||
+    !('rawContentChangedEvent' in event)
+  ) {
+    return null
+  }
+  const contentChangedEvent = event.contentChangedEvent
+  const rawContentChangedEvent = event.rawContentChangedEvent
+  if (
+    typeof contentChangedEvent !== 'object' ||
+    contentChangedEvent === null ||
+    typeof rawContentChangedEvent !== 'object' ||
+    rawContentChangedEvent === null
+  ) {
+    return null
+  }
+  return Object.assign(contentChangedEvent, {
+    resultingSelection:
+      'resultingSelection' in rawContentChangedEvent &&
+      Array.isArray(rawContentChangedEvent.resultingSelection)
+        ? rawContentChangedEvent.resultingSelection as monaco.Selection[]
+        : null
+  }) as monaco.editor.IModelContentChangedEvent & {
+    resultingSelection: readonly monaco.Selection[] | null
+  }
+}
+
+function createMonacoSelections(
+  model: monaco.editor.ITextModel,
+  selections: readonly WorkspaceTextSelection[] | null
+): monaco.Selection[] | null {
+  if (!selections) {
+    return null
+  }
+  return selections.map((selection) => {
+    const anchor = model.getPositionAt(selection.anchor)
+    const head = model.getPositionAt(selection.head)
+    return new monaco.Selection(
+      anchor.lineNumber,
+      anchor.column,
+      head.lineNumber,
+      head.column
+    )
+  })
+}
+
 export class MonacoWorkspaceTextModelFactory implements WorkspaceTextModelFactory {
   readonly #languageId: string
+  readonly #createUri: (filePath: string) => string
 
-  constructor(languageId: string) {
+  constructor(
+    languageId: string,
+    createUri: (filePath: string) => string = (filePath) =>
+      monaco.Uri.file(filePath).toString()
+  ) {
     this.#languageId = languageId
+    this.#createUri = createUri
   }
 
   createUri(filePath: string): string {
-    return monaco.Uri.file(filePath).toString()
+    return this.#createUri(filePath)
   }
 
   createModel({

@@ -21,10 +21,11 @@ import {
   configureMonaco,
   TYLINA_TYPST_MONACO_THEME
 } from './typst-config'
+import { registerSourceEditorHistoryCommands } from './history-commands'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
-  source: string
+  model: monaco.editor.ITextModel
   sourceSelection: SourceSelection | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   languageServiceSession: SourceEditorLanguageServiceSession | null
@@ -32,7 +33,10 @@ export interface MonacoSourceEditorProps {
   isActive: boolean
   insertionRequest: SourceEditorInsertionRequest | null
   onActivate: () => void
-  onChange: (nextSource: string) => void
+  onCompositionStart: () => void
+  onCompositionEnd: () => void
+  onUndo: () => unknown
+  onRedo: () => unknown
   onSelectSourceRange: (selection: SourceSelection) => void
   onCaretViewportRectChange: (rect: SourceEditorCaretViewportRect | null) => void
   onInsertionApplied: (requestId: number) => void
@@ -42,14 +46,17 @@ export const SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-editor-lsp'
 
 export function MonacoSourceEditor({
   sourceDocument,
-  source,
+  model,
   sourceSelection,
   diagnosticMarkers,
   languageServiceSession,
   isActive,
   insertionRequest,
   onActivate,
-  onChange,
+  onCompositionStart,
+  onCompositionEnd,
+  onUndo,
+  onRedo,
   onSelectSourceRange,
   onCaretViewportRectChange,
   onInsertionApplied
@@ -61,14 +68,19 @@ export function MonacoSourceEditor({
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
   const handledInsertionRequestRef = useRef<number | null>(null)
+  const isComposingRef = useRef(false)
   const sourceDocumentRef = useRef(sourceDocument)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
   const onCaretViewportRectChangeRef = useRef(onCaretViewportRectChange)
+  const onUndoRef = useRef(onUndo)
+  const onRedoRef = useRef(onRedo)
   sourceDocumentRef.current = sourceDocument
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
   onCaretViewportRectChangeRef.current = onCaretViewportRectChange
+  onUndoRef.current = onUndo
+  onRedoRef.current = onRedo
 
   useEffect(() => {
     configureMonaco()
@@ -78,14 +90,10 @@ export function MonacoSourceEditor({
       return
     }
 
-    const uri = monaco.Uri.parse(sourceDocument.uri)
-    const existingModel = monaco.editor.getModel(uri)
-    const model =
-      existingModel ?? monaco.editor.createModel(source, sourceDocument.languageId, uri)
-    modelRef.current = model
-    if (model.getValue() !== source) {
-      model.setValue(source)
+    if (model.uri.toString() !== sourceDocument.uri) {
+      throw new Error(`Source editor model URI does not match document: ${sourceDocument.uri}`)
     }
+    modelRef.current = model
     applyMonacoDiagnosticMarkers({
       model,
       sourceDocument,
@@ -147,17 +155,26 @@ export function MonacoSourceEditor({
     }
 
     const disposables = [
+      ...registerSourceEditorHistoryCommands({
+        editor,
+        undo: () => onUndoRef.current(),
+        redo: () => onRedoRef.current()
+      }),
       editor.onDidFocusEditorText(onActivate),
       editor.onMouseDown(onActivate),
-      editor.onDidChangeModelContent(() => {
-        if (applyingExternalChangeRef.current) {
-          return
-        }
-
-        onChange(model.getValue())
+      editor.onDidCompositionStart(() => {
+        isComposingRef.current = true
+        onCompositionStart()
+      }),
+      editor.onDidCompositionEnd(() => {
+        isComposingRef.current = false
+        onCompositionEnd()
+        onSelectSourceRange(
+          createSourceSelectionFromMonacoSelection(model, editor.getSelection())
+        )
       }),
       editor.onDidChangeCursorSelection(() => {
-        if (applyingExternalChangeRef.current) {
+        if (applyingExternalChangeRef.current || isComposingRef.current) {
           return
         }
 
@@ -190,25 +207,11 @@ export function MonacoSourceEditor({
       if (activeRangeDecorationsRef.current === activeRangeDecorations) {
         activeRangeDecorationsRef.current = null
       }
-      if (!existingModel) {
-        model.dispose()
-      }
       if (modelRef.current === model) {
         modelRef.current = null
       }
     }
-  }, [sourceDocument.uri])
-
-  useEffect(() => {
-    const model = modelRef.current
-    if (!model || model.getValue() === source) {
-      return
-    }
-
-    runMonacoExternalSync(applyingExternalChangeRef, () => {
-      model.setValue(source)
-    })
-  }, [source])
+  }, [model, sourceDocument.uri])
 
   useEffect(() => {
     const editor = editorRef.current

@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 
@@ -155,54 +141,6 @@ describe('desktop editor preview rendering state', () => {
     })
   })
 
-  test('source edits advance source revision and scaffold render generation', () => {
-    const state = createInitialEditorState()
-    const nextState = updateEditorSource(state, '= Changed\n\nMore text\n')
-
-    expect(nextState.source).toBe('= Changed\n\nMore text\n')
-    expect(nextState.workspace.sourceRevision).toBe(1)
-    expect(nextState.workspace.renderGeneration).toBe(2)
-    expect(nextState.preview.lines).toEqual(['= Changed', 'More text'])
-    expect(createTestModeSnapshot(nextState)).toMatchObject({
-      compileStatus: 'scaffold',
-      compileError: null,
-      previewKind: 'scaffold',
-      renderGeneration: 2,
-      sourceRevision: 1
-    })
-  })
-
-  test('source edits keep the previous successful Typst preview until compile succeeds again', () => {
-    const state = applyRenderedSvgPages(createInitialEditorState(), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Tylina</text></svg>'
-      }
-    ])
-
-    const nextState = updateEditorSource(state, '= Broken $math\n')
-
-    expect(nextState.source).toBe('= Broken $math\n')
-    expect(nextState.workspace.sourceRevision).toBe(1)
-    expect(nextState.workspace.renderGeneration).toBe(state.workspace.renderGeneration)
-    expect(nextState.compileStatus).toBe('success')
-    expect(nextState.preview).toBe(state.preview)
-    expect(createTestModeSnapshot(nextState)).toMatchObject({
-      compileError: null,
-      previewKind: 'typst',
-      renderGeneration: state.workspace.renderGeneration,
-      sourceRevision: 1,
-      pageMetadata: [
-        {
-          pageIndex: 0,
-          pageSize: { width: 595, height: 842 },
-          pageOffset: { x: 0, y: 0 }
-        }
-      ]
-    })
-    expect(nextState.preview.snapshot.sourceRevision).toBe(0)
-  })
 
   test('applies real SVG pages as a Typst preview render', () => {
     const state = createInitialEditorState()

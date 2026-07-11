@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 
 import {
-  applyAtomicSourceEdit,
   createSourcePaneState,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
+import { createCollapsedSourceRange } from '../editor/source-text'
 import { queryDocumentScrollTargetRects } from '../document/scroll'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type {
@@ -43,13 +45,15 @@ export function useSymbolPaletteController({
   hasActiveSourceLens,
   languageServiceSession,
   editorStateRef,
-  setEditorState
+  setEditorState,
+  sourceRepository
 }: {
   api: SymbolPaletteShowApi | undefined
   hasActiveSourceLens: boolean
   languageServiceSession: SourceEditorLanguageServiceSession | null
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
+  sourceRepository: () => MonacoWorkspaceSourceRepository
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [anchorRect, setAnchorRect] = useState<SymbolPaletteAnchorRect | null>(null)
@@ -129,18 +133,50 @@ export function useSymbolPaletteController({
     ) {
       throw new Error('The Document insertion target changed while choosing a symbol')
     }
-    const nextState = applyAtomicSourceEdit(currentState, {
-      filePath: target.filePath,
-      startOffset: target.startOffset,
-      endOffset: target.endOffset,
-      replacement: insertionText
-    })
-    if (nextState === currentState) {
+    const repository = sourceRepository()
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(target.filePath)
+    if (!file || snapshot.revision !== currentState.workspace.sourceRevision) {
       throw new Error('The source is not ready for an atomic symbol edit')
     }
-    setEditorState(nextState)
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Insert symbol',
+      code: 'tylina.symbol.insert',
+      files: [{
+        filePath: target.filePath,
+        fileVersion: file.version,
+        edits: [{
+          start: target.startOffset,
+          end: target.endOffset,
+          insert: insertionText
+        }]
+      }]
+    })
+    if (result.status !== 'applied') {
+      throw new Error('The source is not ready for an atomic symbol edit')
+    }
+    const nextSource = result.snapshot.files.get(target.filePath)?.text.getText()
+    if (nextSource === undefined) {
+      throw new Error('The inserted symbol source disappeared')
+    }
+    const selectedSourceRange = createCollapsedSourceRange({
+      source: nextSource,
+      mainFilePath: target.filePath,
+      offset: target.startOffset + insertionText.length
+    })
+    setEditorState((state) => ({
+      ...projectWorkspaceSourceSnapshot(state, result.snapshot),
+      pendingSourcePatch: null,
+      compileError: null,
+      selectedSourceRange,
+      selectionLadderStack: [],
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    }))
     setDocumentFocusRequest((request) => request + 1)
-  }, [editorStateRef, languageServiceSession, setEditorState])
+  }, [editorStateRef, languageServiceSession, setEditorState, sourceRepository])
 
   useEffect(() => {
     if (!api) {

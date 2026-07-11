@@ -124,6 +124,30 @@ describe('MonacoWorkspaceSourceRepository', () => {
     ])
   })
 
+  test('publishes Monaco resulting selections for headless Document undo', async () => {
+    const repository = createRepository()
+    const snapshot = repository.getSnapshot()
+    const filePath = snapshot.mainFilePath
+    const changes: import('../../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    repository.subscribe((change) => changes.push(change))
+    repository.applyDocumentTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      filePath,
+      fileVersion: 0,
+      edits: [{ start: 4, end: 4, insert: '!' }],
+      operation: { kind: 'typing', text: '!' },
+      beforeSelection: { anchor: 4, head: 4 },
+      afterSelection: { anchor: 5, head: 5 }
+    })
+
+    await repository.undo(filePath)
+
+    expect(changes.at(-1)?.files[0]?.resultingSelections).toEqual([
+      { anchor: 4, head: 4 }
+    ])
+  })
+
   test('rejects stale or invalid commands before materializing any Monaco model', () => {
     const repository = createRepository()
     const command = createTwoFileCommand(repository)

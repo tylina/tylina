@@ -1,19 +1,11 @@
-import {
-  applySourcePatchTransaction,
-  recordSuccessfulRender
-} from '@tylina/document-intelligence'
+import { recordSuccessfulRender } from '@tylina/document-intelligence'
 import type { RenderedSvgPage } from '../../../../shared/document-intelligence'
 import { getRenderedSvgPageOffset } from '../../preview/geometry'
 import {
   createRenderedSvgPagesWithReuse,
   type IncrementalSvgRenderStateResult
 } from '../preview-state'
-import {
-  isCompileOnlyPreviewPatch,
-  isDocumentAnchorPreviewPatch,
-  isDocumentCompositionPreviewPatch,
-  isSourceLensPreviewPatch
-} from '../pending-source-patch'
+import { isCompileOnlyPreviewPatch } from '../pending-source-patch'
 import type { EditorState } from '../types'
 import { createEditorCompileWorkspace } from './compile'
 
@@ -56,8 +48,7 @@ export function applyRenderedSvgPages(
     }
   }
 
-  const committedState = commitPendingSourcePatch(state)
-  const { workspace, snapshot } = recordSuccessfulRender(committedState.workspace, {
+  const { workspace, snapshot } = recordSuccessfulRender(state.workspace, {
     pages: renderedSvgPages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },
@@ -66,7 +57,7 @@ export function applyRenderedSvgPages(
   })
 
   return {
-    ...committedState,
+    ...state,
     workspace,
     compileStatus: 'success',
     compileError: null,
@@ -94,50 +85,4 @@ export function applyIncrementalSvgRenderResult(
       svg: ''
     }))
   )
-}
-
-function commitPendingSourcePatch(state: EditorState): EditorState {
-  if (!state.pendingSourcePatch) {
-    return state
-  }
-
-  if (
-    isSourceLensPreviewPatch(state.pendingSourcePatch) ||
-    isDocumentCompositionPreviewPatch(state.pendingSourcePatch) ||
-    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
-  ) {
-    return state
-  }
-
-  const committedSource =
-    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
-  if (committedSource === state.source) {
-    return { ...state, pendingSourcePatch: null }
-  }
-
-  const { workspace, history } = applySourcePatchTransaction({
-    workspace: state.workspace,
-    history: state.history,
-    patch: {
-      path: state.workspace.mainFilePath,
-      before: committedSource,
-      after: state.source
-    },
-    viewState: {
-      mode: state.mode,
-      selectedSourceRange: state.pendingSourcePatch.selectedSourceRange
-    },
-    historyGroup: state.pendingSourcePatch.historyGroup
-  })
-
-  return {
-    ...state,
-    workspace,
-    history,
-    pendingSourcePatch: null,
-    selectedSourceRange: state.pendingSourcePatch.selectedSourceRange,
-    selectionLadderStack: [],
-    documentSelectionAnchorOffset: null,
-    documentSelectionFocusOffset: null
-  }
 }

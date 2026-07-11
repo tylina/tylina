@@ -64,14 +64,21 @@ export class MonacoWorkspaceSourceRepository {
   constructor(
     options: Omit<WorkspaceSourceRepositoryOptions, 'modelFactory'> & {
       languageId: string
+      createModelUri?: (filePath: string) => string
       undoAdapter?: MonacoUndoAdapter
       documentHistory?: MonacoDocumentHistoryController
     }
   ) {
-    const { languageId, undoAdapter, documentHistory, ...repositoryOptions } = options
+    const {
+      languageId,
+      createModelUri,
+      undoAdapter,
+      documentHistory,
+      ...repositoryOptions
+    } = options
     this.#repository = new WorkspaceSourceRepository({
       ...repositoryOptions,
-      modelFactory: new MonacoWorkspaceTextModelFactory(languageId)
+      modelFactory: new MonacoWorkspaceTextModelFactory(languageId, createModelUri)
     })
     this.#undoAdapter = undoAdapter ?? new MonacoUndoAdapter()
     this.#documentHistory = documentHistory ?? new MonacoDocumentHistoryController()
@@ -83,6 +90,10 @@ export class MonacoWorkspaceSourceRepository {
 
   getModel(filePath: string): monaco.editor.ITextModel {
     return requireMonacoTextModel(this.#repository.getModel(filePath))
+  }
+
+  setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
+    return this.#repository.setMainFilePath(filePath)
   }
 
   subscribe(subscriber: (change: WorkspaceSourceChange) => void): Disposable {
@@ -237,7 +248,9 @@ export class MonacoWorkspaceSourceRepository {
       workspaceRevision: command.workspaceRevision,
       filePath: command.filePath,
       fileVersion: command.fileVersion,
-      edits: normalized.edits
+      edits: normalized.edits,
+      beforeSelections: [command.beforeSelection],
+      afterSelections: [command.afterSelection]
     })
     if (result.status === 'applied') {
       boundary.commit(command.afterSelection)

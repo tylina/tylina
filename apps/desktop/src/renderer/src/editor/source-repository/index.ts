@@ -18,6 +18,7 @@ export type {
   WorkspaceSourceResource,
   WorkspaceSourceSnapshot,
   WorkspaceTextEdit,
+  WorkspaceTextSelection,
   WorkspaceTextModel,
   WorkspaceTextModelChangeEvent,
   WorkspaceTextModelFactory

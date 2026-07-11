@@ -58,17 +58,7 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     }
   }
 
-  return {
-    ...state.workspace,
-    files: {
-      ...state.workspace.files,
-      [state.workspace.mainFilePath]: {
-        path: state.workspace.mainFilePath,
-        contents: state.source
-      }
-    },
-    sourceRevision: state.workspace.sourceRevision + 1
-  }
+  return state.workspace
 }
 
 export function createEditorCompileRequestKey(state: EditorState): string {
@@ -100,7 +90,7 @@ export function createEditorCompileRequestKey(state: EditorState): string {
   }
 
   return JSON.stringify([
-    state.pendingSourcePatch ? 'document-draft' : 'workspace',
+    'workspace',
     state.workspace.sourceRevision,
     state.workspace.mainFilePath,
     state.source

@@ -1,5 +1,4 @@
 import type {
-  HistoryState,
   SourceRange,
   WorkspaceState
 } from '@tylina/document-intelligence'
@@ -24,7 +23,6 @@ export interface EditorState {
   source: string
   activeSourceFilePath: string
   workspace: WorkspaceState
-  history: HistoryState
   pendingSourcePatch: PendingSourcePatch | null
   compileStatus: CompileStatus
   compileError: string | null
@@ -38,12 +36,6 @@ export interface EditorState {
   selectedRenderedPositions: RenderedPosition[]
   selectedRenderedSelectionBoxes: RenderedSelectionBox[]
   preview: PreviewState
-}
-
-export interface PendingDocumentSourcePatch {
-  kind?: 'document-draft'
-  selectedSourceRange: SourceRange | null
-  historyGroup?: string
 }
 
 export interface SourceLensPreviewPatch {
@@ -77,7 +69,6 @@ export interface DocumentAnchorPreviewPatch {
   kind: 'document-anchor-preview'
   selectedSourceRange: SourceRange
   anchorSource: string
-  historyGroup?: string
 }
 
 export type DocumentStructureSelectionOriginKind =
@@ -106,7 +97,6 @@ export interface DocumentProviderCoarseTarget {
 }
 
 export type PendingSourcePatch =
-  | PendingDocumentSourcePatch
   | SourceLensPreviewPatch
   | DocumentCompositionPreviewPatch
   | DocumentAnchorPreviewPatch

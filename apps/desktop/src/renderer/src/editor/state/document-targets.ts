@@ -19,9 +19,6 @@ import {
 } from '../source-pane'
 import { isDocumentAnchorPreviewPatch } from '../pending-source-patch'
 import {
-  applyDocumentBackspace,
-  applyDocumentDelete,
-  createDocumentAnchorPreviewSource,
   createDocumentPlaceholderAnchorPreviewSource,
   createEditableDocumentSelection,
   isDocumentEditingSurfaceActive
@@ -254,9 +251,7 @@ export function applyDocumentDeletionTargetResolution(
     !target ||
     target.kind === 'text'
   ) {
-    return direction === 'backspace'
-      ? applyDocumentBackspace(state, granularity)
-      : applyDocumentDelete(state)
+    return state
   }
 
   const selectedSourceRange =
@@ -734,18 +729,12 @@ function applyDocumentTargetCaretRange(
   state: EditorState,
   selectedSourceRange: SourceRange
 ): EditorState {
-  const anchorSource = createDocumentAnchorPreviewSource(state.source, selectedSourceRange)
   return {
     ...state,
-    pendingSourcePatch: anchorSource
-      ? {
-          kind: 'document-anchor-preview',
-          selectedSourceRange,
-          anchorSource
-        }
-      : state.pendingSourcePatch?.kind === 'document-anchor-preview'
-        ? null
-        : state.pendingSourcePatch,
+    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
+      state,
+      selectedSourceRange
+    ),
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],

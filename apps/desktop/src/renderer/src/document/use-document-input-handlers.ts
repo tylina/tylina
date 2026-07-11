@@ -1,4 +1,4 @@
-import { useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
+import { useRef, type MutableRefObject } from 'react'
 import type {
   ClipboardEvent as ReactClipboardEvent,
   CompositionEvent as ReactCompositionEvent,
@@ -6,16 +6,11 @@ import type {
 } from 'react'
 
 import {
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   createSelectedSourceText,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
+import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import {
   extractDocumentCompositionEndText,
   extractDocumentInputBridgeText,
@@ -37,13 +32,13 @@ export interface DocumentInputHandlers {
 
 export function useDocumentInputHandlers({
   editorState,
-  setEditorState,
   sourceSelection,
+  sourceCommands,
   pendingAnchoredSourceLensTriggerRef
 }: {
   editorState: EditorState
-  setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceSelection: SourceSelection | null
+  sourceCommands: DocumentSourceCommands
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
 }): DocumentInputHandlers {
   const documentCompositionActiveRef = useRef(false)
@@ -61,7 +56,7 @@ export function useDocumentInputHandlers({
     }
 
     event.preventDefault()
-    setEditorState((currentState) => applyDocumentPaste(currentState, text))
+    sourceCommands.paste(text)
   }
 
   function handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void {
@@ -90,13 +85,14 @@ export function useDocumentInputHandlers({
 
     event.preventDefault()
     event.clipboardData.setData('text/plain', text)
-    setEditorState((currentState) => applyDocumentCut(currentState))
+    sourceCommands.cut()
   }
 
   function handleDocumentCompositionStart(): void {
     documentCompositionActiveRef.current = true
     documentCompositionCommitTextRef.current = null
     documentCompositionJustEndedRef.current = false
+    sourceCommands.beginComposition()
   }
 
   function handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void {
@@ -105,12 +101,12 @@ export function useDocumentInputHandlers({
     documentCompositionJustEndedRef.current = true
     if (!text) {
       documentCompositionCommitTextRef.current = null
-      setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
+      sourceCommands.cancelComposition()
       return
     }
 
     documentCompositionCommitTextRef.current = text
-    setEditorState((currentState) => applyDocumentCompositionCommit(currentState, text))
+    sourceCommands.commitComposition(text)
   }
 
   function handleDocumentInputBridgeInput(
@@ -119,7 +115,7 @@ export function useDocumentInputHandlers({
     const nativeEvent = event.nativeEvent as InputEvent
     if (nativeEvent.isComposing) {
       const text = extractDocumentInputBridgeText(event)
-      setEditorState((currentState) => applyDocumentCompositionPreview(currentState, text))
+      sourceCommands.updateComposition(text)
       return
     }
 
@@ -151,7 +147,7 @@ export function useDocumentInputHandlers({
     }
 
     if (resolution.action === 'cancel-composition') {
-      setEditorState((currentState) => applyDocumentCompositionCancel(currentState))
+      sourceCommands.cancelComposition()
       return
     }
 
@@ -162,13 +158,11 @@ export function useDocumentInputHandlers({
       return
     }
 
-    setEditorState((currentState) => {
-      if (resolution.action === 'commit-composition') {
-        return applyDocumentCompositionCommit(currentState, resolution.text)
-      }
-
-      return applyDocumentTextInput(currentState, resolution.text)
-    })
+    if (resolution.action === 'commit-composition') {
+      sourceCommands.commitComposition(resolution.text)
+      return
+    }
+    sourceCommands.insertText(resolution.text)
   }
 
   return {

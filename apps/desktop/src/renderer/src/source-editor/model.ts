@@ -42,6 +42,28 @@ export interface SourceEditorCaretViewportRect {
   bottom: number
 }
 
+export interface SourceEditorTextModelView {
+  readonly uri: { toString(): string }
+  getValue(): string
+  getVersionId(): number
+}
+
+export function bindSourceEditorDocumentToModel(
+  document: SourceEditorDocument,
+  model: SourceEditorTextModelView
+): SourceEditorDocument {
+  const uri = model.uri.toString()
+  if (uri !== document.uri) {
+    throw new Error(`Source editor model URI does not match document: ${document.uri}`)
+  }
+
+  return {
+    ...document,
+    version: model.getVersionId(),
+    text: model.getValue()
+  }
+}
+
 export function createSourceEditorDocument({
   workspace,
   filePath

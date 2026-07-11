@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
@@ -333,97 +319,6 @@ describe('desktop editor document selection state', () => {
     ).toBeNull()
   })
 
-  test('replaces a selected English source range from document input', () => {
-    const source = 'Hello draft world.\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello draft world.</text></svg>'
-      }
-    ])
-    const start = source.indexOf('draft')
-    const end = start + 'draft'.length
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, start, end)
-    )
-
-    const nextState = applyDocumentTextInput(selected, 'published')
-
-    expect(nextState.source).toBe('Hello published world.\n')
-    expect(nextState.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(nextState, start + 'published'.length)
-    )
-  })
-
-  test('delete removes a selected source range and collapses the document caret', () => {
-    const source = 'Delete selected text.\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Delete selected text.</text></svg>'
-      }
-    ])
-    const start = source.indexOf('selected ')
-    const end = start + 'selected '.length
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, start, end)
-    )
-
-    const nextState = applyDocumentDelete(selected)
-
-    expect(nextState.source).toBe('Delete text.\n')
-    expect(nextState.selectedSourceRange).toEqual(createSourceRangeForOffsets(nextState, start))
-  })
-
-  test('cut removes selected English and Chinese source text through a pending document draft', () => {
-    const source = 'Hello 中文 selected English world.\n第二行继续。\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 selected English world. 第二行继续。</text></svg>'
-      }
-    ])
-    const start = source.indexOf('中文')
-    const end = source.indexOf('world')
-    const selected = applySelectedRenderedSelectionBoxes(
-      applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, start, end)),
-      [{ pageIndex: 0, x: 72, y: 120, width: 180, height: 16 }]
-    )
-
-    const draft = applyDocumentCut(selected)
-    const nextSource = 'Hello world.\n第二行继续。\n'
-
-    expect(draft.source).toBe(nextSource)
-    expect(draft.pendingSourcePatch).toEqual({
-      selectedSourceRange: createSourceRangeForOffsets(draft, start)
-    })
-    expect(draft.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
-    expect(draft.workspace.files[draft.workspace.mainFilePath]?.contents).toBe(source)
-    expect(draft.selectedRenderedPositions).toEqual([])
-    expect(draft.selectedRenderedSelectionBoxes).toEqual([])
-
-    const committed = commitRenderedDraft(draft)
-    expect(committed.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
-    expect(committed.workspace.files[committed.workspace.mainFilePath]?.contents).toBe(nextSource)
-    expect(committed.history.undoStack).toHaveLength(1)
-    expect(committed.history.undoStack[0]).toMatchObject({
-      kind: 'source-patch',
-      patch: {
-        path: committed.workspace.mainFilePath,
-        before: source,
-        after: nextSource
-      },
-      viewState: {
-        mode: 'document',
-        selectedSourceRange: createSourceRangeForOffsets(committed, start)
-      }
-    })
-  })
 
   test('opens a source lens on Enter for any document selection, but not text carets', () => {
     const source = 'Text before.\n#rect(width: 40pt, height: 20pt)\nText after.\n'
@@ -460,36 +355,6 @@ describe('desktop editor document selection state', () => {
     expect(shouldOpenDocumentSelectionLensOnEnter(structureSelection)).toBe(true)
   })
 
-  test('paste replaces a selected source range and preserves newlines in source', () => {
-    const source = 'Before middle after.\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Before middle after.</text></svg>'
-      }
-    ])
-    const start = source.indexOf('middle')
-    const end = start + 'middle'.length
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, start, end)
-    )
-
-    const nextState = applyDocumentPaste(selected, '粘贴\ntext')
-    const nextSource = 'Before 粘贴\ntext after.\n'
-    const caretOffset = start + '粘贴\ntext'.length
-
-    expect(nextState.source).toBe(nextSource)
-    expect(nextState.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(nextState, caretOffset)
-    )
-    expect(nextState.selectedSourceRange?.start).toMatchObject({
-      line: 1,
-      column: 'text'.length,
-      offset: caretOffset
-    })
-  })
 
 
 })

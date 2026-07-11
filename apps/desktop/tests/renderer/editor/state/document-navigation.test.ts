@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
@@ -102,7 +88,6 @@ describe('desktop editor document navigation state', () => {
     )
 
     expect(movedRight.source).toBe(source)
-    expect(movedRight.history.undoStack).toHaveLength(0)
     expect(movedRight.selectedRenderedPositions).toEqual([])
     expect(movedRight.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(movedRight, englishOffset + 'E'.length)
@@ -357,23 +342,6 @@ describe('desktop editor document navigation state', () => {
     )
   })
 
-  test('cut does not delete the next character at a collapsed document caret', () => {
-    const source = 'Hello 中文 English.\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello 中文 English.</text></svg>'
-      }
-    ])
-    const offset = source.indexOf('中文')
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, offset)
-    )
-
-    expect(applyDocumentCut(selected)).toBe(selected)
-  })
 
 
 })

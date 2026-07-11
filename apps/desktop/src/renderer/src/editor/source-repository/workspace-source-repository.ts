@@ -14,7 +14,8 @@ import type {
   WorkspaceSourceSnapshot,
   WorkspaceTextEdit,
   WorkspaceTextModel,
-  WorkspaceTextModelChangeEvent
+  WorkspaceTextModelChangeEvent,
+  WorkspaceTextSelection
 } from './types'
 
 interface RawSourceFile {
@@ -40,6 +41,7 @@ interface PendingModelChange {
   changes: SourceTextChange[]
   isUndoing: boolean
   isRedoing: boolean
+  resultingSelections: WorkspaceTextSelection[] | null
 }
 
 interface WorkspaceMutation {
@@ -60,7 +62,7 @@ type WorkspaceSourceSubscriber = (change: WorkspaceSourceChange) => void
 export class WorkspaceSourceRepository {
   readonly #id: string
   readonly #rootPath: string
-  readonly #mainFilePath: string
+  #mainFilePath: string
   readonly #modelFactory: WorkspaceSourceRepositoryOptions['modelFactory']
   readonly #files = new Map<string, SourceFile>()
   readonly #resources: WorkspaceSourceSnapshot['resources']
@@ -164,6 +166,32 @@ export class WorkspaceSourceRepository {
     )
   }
 
+  setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
+    this.#assertActive()
+    if (this.#composition || this.#mutation) {
+      throw new Error('Cannot switch workspace main file during an active edit')
+    }
+    if (!this.#files.has(filePath)) {
+      throw new Error(`Workspace main file does not exist: ${filePath}`)
+    }
+    if (filePath === this.#mainFilePath) {
+      return this.#snapshot
+    }
+
+    this.#mainFilePath = filePath
+    this.#revision += 1
+    this.#snapshot = this.#createSnapshot()
+    this.#notificationQueue.push({
+      workspaceId: this.#id,
+      workspaceRevision: this.#revision,
+      files: [],
+      origin: 'workspace',
+      snapshot: this.#snapshot
+    })
+    this.#flushNotifications()
+    return this.#snapshot
+  }
+
   beginComposition(filePath: string): WorkspaceSourceCompositionSnapshot {
     this.#assertActive()
     if (this.#mutation) {
@@ -221,7 +249,8 @@ export class WorkspaceSourceRepository {
           }
         ],
         isUndoing: false,
-        isRedoing: false
+        isRedoing: false,
+        resultingSelections: null
       }
     ])
     return this.#snapshot
@@ -306,7 +335,11 @@ export class WorkspaceSourceRepository {
 
     const model = this.getModel(command.filePath)
     const changeCount = this.runWorkspaceMutation('command', () => {
-      model.applyEdits(validatedEdits.edits)
+      model.applyEdits(
+        validatedEdits.edits,
+        command.beforeSelections,
+        command.afterSelections
+      )
       return this.#mutation?.changes.size ?? 0
     })
 
@@ -361,12 +394,14 @@ export class WorkspaceSourceRepository {
         pending.changes.push(...changes)
         pending.isUndoing ||= event.isUndoing === true
         pending.isRedoing ||= event.isRedoing === true
+        pending.resultingSelections = copySelections(event.resultingSelections)
       } else {
         this.#mutation.changes.set(file.path, {
           file,
           changes,
           isUndoing: event.isUndoing === true,
-          isRedoing: event.isRedoing === true
+          isRedoing: event.isRedoing === true,
+          resultingSelections: copySelections(event.resultingSelections)
         })
       }
       return
@@ -377,7 +412,8 @@ export class WorkspaceSourceRepository {
         file,
         changes,
         isUndoing: event.isUndoing === true,
-        isRedoing: event.isRedoing === true
+        isRedoing: event.isRedoing === true,
+        resultingSelections: copySelections(event.resultingSelections)
       }
     ])
   }
@@ -406,7 +442,8 @@ export class WorkspaceSourceRepository {
         modelVersion: pending.file.model.getVersionId(),
         changes: pending.changes,
         isUndoing: pending.isUndoing,
-        isRedoing: pending.isRedoing
+        isRedoing: pending.isRedoing,
+        resultingSelections: pending.resultingSelections
       })),
       origin,
       snapshot: this.#snapshot
@@ -563,4 +600,10 @@ function requireNonEmpty(value: string, label: string): string {
     throw new Error(`Expected a non-empty ${label}`)
   }
   return value
+}
+
+function copySelections(
+  selections: readonly WorkspaceTextSelection[] | null | undefined
+): WorkspaceTextSelection[] | null {
+  return selections ? selections.map((selection) => ({ ...selection })) : null
 }

@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
@@ -273,89 +259,6 @@ describe('desktop editor overlay rendering state', () => {
     expect(anchor.verticalPlacement).toBe('below')
   })
 
-  test('does not resolve rendered positions for a pending document draft selection', () => {
-    const source = 'Hello world.\n中文继续。\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
-      }
-    ])
-    const offset = source.indexOf('继续')
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, offset)
-    )
-
-    const draft = applyDocumentCompositionCommit(selected, '输入 typed ')
-    const committedSource = draft.workspace.files[draft.workspace.mainFilePath]?.contents
-
-    expect(draft.compileStatus).toBe('success')
-    expect(draft.source).toBe('Hello world.\n中文输入 typed 继续。\n')
-    expect(committedSource).toBe(source)
-    expect(draft.selectedSourceRange?.start.offset).toBeGreaterThan(source.length)
-    expect(canResolveSelectedRenderedCaret(draft)).toBe(false)
-    expect(canResolveSelectedRenderedCaret(commitRenderedDraft(draft))).toBe(true)
-  })
-
-  test('uses a preview-only anchor after typing trailing whitespace in document text', () => {
-    const source = 'Alpha\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Alpha</text></svg>'
-      }
-    ])
-    const lineEnd = source.indexOf('\n')
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, lineEnd)
-    )
-
-    const spaceDraft = applyDocumentTextInput(selected, ' ')
-    const compileWorkspace = createEditorCompileWorkspace(spaceDraft)
-
-    expect(spaceDraft.source).toBe('Alpha \n')
-    expect(spaceDraft.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(spaceDraft, lineEnd + 1)
-    )
-    expect(spaceDraft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
-    expect(spaceDraft.source).not.toContain('\u00A0')
-    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
-      'Alpha \u00A0\n'
-    )
-  })
-
-  test('uses a preview-only anchor after Backspace leaves the caret after trailing whitespace', () => {
-    const source = 'AB C\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>AB C</text></svg>'
-      }
-    ])
-    const caretOffset = source.indexOf('C') + 'C'.length
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, caretOffset)
-    )
-
-    const draft = applyDocumentBackspace(selected)
-    const compileWorkspace = createEditorCompileWorkspace(draft)
-
-    expect(draft.source).toBe('AB \n')
-    expect(draft.selectedSourceRange).toEqual(
-      createSourceRangeForOffsets(draft, source.indexOf('C'))
-    )
-    expect(draft.pendingSourcePatch?.kind).toBe('document-anchor-preview')
-    expect(draft.source).not.toContain('\u00A0')
-    expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
-      'AB \u00A0\n'
-    )
-  })
 
   test('uses placeholder as the provider-null else branch for trailing whitespace targets', () => {
     const source = 'Alpha \nBeta\n'

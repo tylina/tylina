@@ -1,4 +1,4 @@
-import { createHistoryState, createWorkspaceState, type SourceRange } from '@tylina/document-intelligence'
+import { createWorkspaceState, type SourceRange } from '@tylina/document-intelligence'
 import { describe, expect, test } from 'vitest'
 
 import { createInitialEditorStateFromWorkspace } from '../../../src/renderer/src/editor/state'
@@ -9,7 +9,7 @@ const mainFilePath = `${rootPath}/main.typ`
 const introFilePath = `${rootPath}/sections/intro.typ`
 
 describe('workspace path moves', () => {
-  test('moves an active workspace without losing source, history, or source ranges', () => {
+  test('moves an active workspace without losing source or source ranges', () => {
     const workspace = createWorkspaceState({
       rootPath,
       mainFilePath,
@@ -35,16 +35,6 @@ describe('workspace path moves', () => {
         enteredByDirection: 'left' as const,
         originRange: range,
         originKind: 'text-caret' as const
-      },
-      history: {
-        ...createHistoryState(),
-        undoStack: [
-          {
-            kind: 'source-patch' as const,
-            patch: { path: introFilePath, before: '= I\n', after: '= Intro\n' },
-            viewState: { selectedSourceRange: range }
-          }
-        ]
       }
     }
 
@@ -62,10 +52,6 @@ describe('workspace path moves', () => {
     expect(moved.activeSourceFilePath).toBe('/project/thesis/sections/intro.typ')
     expect(moved.selectedSourceRange?.filePath).toBe('/project/thesis/sections/intro.typ')
     expect(moved.documentStructureSelectionReturnTarget?.originRange.filePath).toBe(
-      '/project/thesis/sections/intro.typ'
-    )
-    expect(moved.history.undoStack[0]?.patch.path).toBe('/project/thesis/sections/intro.typ')
-    expect(moved.history.undoStack[0]?.viewState?.selectedSourceRange?.filePath).toBe(
       '/project/thesis/sections/intro.typ'
     )
     expect(moved.workspace.sourceRevision).toBe(workspace.sourceRevision + 1)

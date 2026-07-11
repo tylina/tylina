@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 

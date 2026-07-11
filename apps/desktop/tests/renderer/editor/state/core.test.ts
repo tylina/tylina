@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
@@ -80,36 +66,6 @@ import {
 } from './helpers'
 
 describe('desktop editor core state', () => {
-  test('source editing after a failed document draft replaces the draft instead of asserting against committed source', () => {
-    const source = 'Hello world.\n中文继续。\n'
-    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
-      {
-        pageIndex: 0,
-        pageSize: { width: 595, height: 842 },
-        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello world.</text><text>中文继续。</text></svg>'
-      }
-    ])
-    const offset = source.indexOf('world')
-    const selected = applySelectedSourceRange(
-      rendered,
-      createSourceRangeForOffsets(rendered, offset)
-    )
-    const failedDraft = markEditorCompileFailed(
-      applyDocumentTextInput(selected, '$'),
-      'failed to compile Typst source'
-    )
-
-    const sourceEdited = updateEditorSource(setEditorMode(failedDraft, 'source'), source)
-
-    expect(sourceEdited.source).toBe(source)
-    expect(sourceEdited.workspace.files[sourceEdited.workspace.mainFilePath]?.contents).toBe(
-      source
-    )
-    expect(sourceEdited.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
-    expect(sourceEdited.history.undoStack).toHaveLength(0)
-    expect(sourceEdited.compileStatus).toBe('failed')
-  })
-
   test('moves the document caret up and down by source line while preserving the column', () => {
     const source = 'Alpha\n中文Beta\nGamma\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
@@ -205,21 +161,14 @@ describe('desktop editor core state', () => {
     expect(applyDocumentCaretMove(selected, 'right').selectedRenderedSelectionBoxes).toEqual([])
   })
 
-  test('does not open missing, non-Typst, or pending-draft source files', () => {
+  test('does not open missing or non-Typst source files', () => {
     const state = withWorkspaceFile(
       createInitialEditorState('= Main\n'),
       '/untitled/readme.md',
       '# Notes\n'
     )
-    const selected = applySelectedSourceRange(
-      state,
-      createSourceRangeForOffsets(state, '= '.length)
-    )
-    const draft = applyDocumentTextInput(selected, 'Draft ')
-
     expect(openEditorSourceFile(state, '/untitled/missing.typ')).toBe(state)
     expect(openEditorSourceFile(state, '/untitled/readme.md')).toBe(state)
-    expect(openEditorSourceFile(draft, '/untitled/main.typ')).toBe(draft)
   })
 
 

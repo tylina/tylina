@@ -2,15 +2,8 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   TYLINA_RENDERED_EVENT,
-  applyDocumentBackspace,
-  applyDocumentCompositionCancel,
-  applyDocumentCompositionCommit,
-  applyDocumentCompositionPreview,
-  applyDocumentCut,
-  applyDocumentDelete,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentInsertLineBelow,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -18,8 +11,6 @@ import {
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
-  applyDocumentPaste,
-  applyDocumentTextInput,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applySourceEditorSelection,
@@ -29,12 +20,9 @@ import {
   applySelectedSourceRange,
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   canApplyResolvedDocumentDragSelection,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
-  commitSourceLensPreviewDraft,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -70,8 +58,6 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
-  updateEditorSource,
-  updateEditorSourceFile
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
@@ -259,76 +245,6 @@ describe('desktop editor workspace source state', () => {
     })
   })
 
-  test('source pane edits an imported file without rewriting the main source', () => {
-    const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
-    const depFilePath = '/untitled/dep.typ'
-    const depSource = '#let dep_text = [Imported 中文 English]\n'
-    const rendered = applyRenderedSvgPages(
-      withWorkspaceFile(createInitialEditorState(mainSource), depFilePath, depSource),
-      [
-        {
-          pageIndex: 0,
-          pageSize: { width: 595, height: 842 },
-          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported 中文 English</text></svg>'
-        }
-      ]
-    )
-    const nextDepSource = '#let dep_text = [Imported 中文 English edited]\n'
-
-    const edited = updateEditorSourceFile(
-      setEditorMode(rendered, 'source'),
-      depFilePath,
-      nextDepSource
-    )
-
-    expect(edited.source).toBe(mainSource)
-    expect(edited.workspace.files[edited.workspace.mainFilePath]?.contents).toBe(mainSource)
-    expect(edited.workspace.files[depFilePath]?.contents).toBe(nextDepSource)
-    expect(edited.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision + 1)
-    expect(edited.preview).toBe(rendered.preview)
-    expect(edited.history.undoStack[0]).toMatchObject({
-      kind: 'source-patch',
-      patch: {
-        path: depFilePath,
-        before: depSource,
-        after: nextDepSource
-      }
-    })
-
-    const undone = applyEditorHistoryUndo(edited)
-    expect(undone.source).toBe(mainSource)
-    expect(undone.workspace.files[undone.workspace.mainFilePath]?.contents).toBe(mainSource)
-    expect(undone.workspace.files[depFilePath]?.contents).toBe(depSource)
-  })
-
-  test('source pane stays on the imported file after editing it', () => {
-    const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
-    const depFilePath = '/untitled/dep.typ'
-    const depSource = '#let dep_text = [Imported 中文 English]\n'
-    const rendered = applyRenderedSvgPages(
-      withWorkspaceFile(createInitialEditorState(mainSource), depFilePath, depSource),
-      [
-        {
-          pageIndex: 0,
-          pageSize: { width: 595, height: 842 },
-          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Imported 中文 English</text></svg>'
-        }
-      ]
-    )
-    const start = depSource.indexOf('English')
-    const selected = applySelectedSourceRange(
-      setEditorMode(rendered, 'source'),
-      createSourceRangeForFileOffsets(depSource, depFilePath, start)
-    )
-    const nextDepSource = '#let dep_text = [Imported 中文 English edited]\n'
-
-    const edited = updateEditorSourceFile(selected, depFilePath, nextDepSource)
-
-    expect(createSourcePaneState(edited)).toMatchObject({
-      filePath: depFilePath,
-      source: nextDepSource
-    })
-  })
 
   test('opens a workspace Typst file in the source pane without switching the main file', () => {
     const mainSource = '#import "dep.typ": dep_text\n#dep_text\n'
@@ -351,7 +267,6 @@ describe('desktop editor workspace source state', () => {
     expect(opened.source).toBe(mainSource)
     expect(opened.workspace.files[depFilePath]?.contents).toBe(depSource)
     expect(opened.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
-    expect(opened.history).toBe(rendered.history)
     expect(opened.selectedSourceRange).toBeNull()
     expect(opened.selectedRenderedPositions).toEqual([])
     expect(opened.selectedRenderedSelectionBoxes).toEqual([])
@@ -381,7 +296,6 @@ describe('desktop editor workspace source state', () => {
     expect(switched.workspace.files[chapterPath]?.contents).toBe(chapterSource)
     expect(switched.activeSourceFilePath).toBe(chapterPath)
     expect(switched.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
-    expect(switched.history).toBe(rendered.history)
     expect(switched.pendingSourcePatch).toBeNull()
     expect(switched.selectedSourceRange).toBeNull()
     expect(switched.selectedRenderedPositions).toEqual([])

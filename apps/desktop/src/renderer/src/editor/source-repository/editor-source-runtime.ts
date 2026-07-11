@@ -1,0 +1,197 @@
+import type { WorkspaceState } from '@tylina/document-intelligence'
+
+import { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-repository'
+import {
+  initializeTylinaMonacoServices,
+  type MonacoWorkspaceEditHandler
+} from './monaco-workspace-edit-bridge'
+import type { Disposable, WorkspaceSourceChange } from './types'
+import { createSourceEditorUri } from '../../source-editor/model'
+
+let workspaceGeneration = 0
+
+export class EditorSourceRuntime {
+  #repository: MonacoWorkspaceSourceRepository
+  #subscription: Disposable
+  #workspace: WorkspaceState
+  readonly #onChange: (change: WorkspaceSourceChange) => void
+  readonly #workspaceEditHandler: MonacoWorkspaceEditHandler
+
+  constructor({
+    workspace,
+    onChange
+  }: {
+    workspace: WorkspaceState
+    onChange: (change: WorkspaceSourceChange) => void
+  }) {
+    const bridge = initializeTylinaMonacoServices()
+    this.#onChange = onChange
+    this.#workspace = workspace
+    this.#repository = createRepository(workspace)
+    this.#subscription = this.#repository.subscribe(onChange)
+    this.#workspaceEditHandler = (edits) => this.#applyMonacoWorkspaceEdit(edits)
+    bridge.bind(this.#workspaceEditHandler)
+  }
+
+  get repository(): MonacoWorkspaceSourceRepository {
+    return this.#repository
+  }
+
+  openWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
+    const previousRepository = this.#repository
+    const previousSubscription = this.#subscription
+    const nextRepository = createRepository(workspace)
+    const nextSubscription = nextRepository.subscribe(this.#onChange)
+
+    this.#repository = nextRepository
+    this.#workspace = workspace
+    this.#subscription = nextSubscription
+    previousSubscription.dispose()
+    previousRepository.dispose()
+    return nextRepository
+  }
+
+  dispose(): void {
+    initializeTylinaMonacoServices().unbind(this.#workspaceEditHandler)
+    this.#subscription.dispose()
+    this.#repository.dispose()
+  }
+
+  async #applyMonacoWorkspaceEdit(editsInput: unknown): Promise<{
+    ariaSummary: string
+    isApplied: boolean
+  }> {
+    const edits = readBulkEdits(editsInput)
+    const snapshot = this.#repository.getSnapshot()
+    const editsByFile = new Map<string, Array<{ start: number; end: number; insert: string }>>()
+
+    for (const edit of edits) {
+      const resource = readResourceUri(edit)
+      const filePath = [...snapshot.files.keys()].find(
+        (path) => createSourceEditorUri({ workspace: this.#workspace, filePath: path }) === resource
+      )
+      if (!filePath) {
+        throw new Error(`Monaco workspace edit targets an unmanaged resource: ${resource}`)
+      }
+      const textEdit = readTextEdit(edit)
+      const model = this.#repository.getModel(filePath)
+      const versionId = readOptionalNumber(edit, 'versionId')
+      if (versionId !== null && versionId !== model.getVersionId()) {
+        throw new Error(`Monaco workspace edit model version is stale: ${resource}`)
+      }
+      const start = model.getOffsetAt({
+        lineNumber: textEdit.range.startLineNumber,
+        column: textEdit.range.startColumn
+      })
+      const end = model.getOffsetAt({
+        lineNumber: textEdit.range.endLineNumber,
+        column: textEdit.range.endColumn
+      })
+      const fileEdits = editsByFile.get(filePath) ?? []
+      fileEdits.push({ start, end, insert: textEdit.text })
+      editsByFile.set(filePath, fileEdits)
+    }
+
+    const result = this.#repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Apply language service edit',
+      code: 'tylina.monaco.bulkEdit',
+      files: [...editsByFile].map(([filePath, fileEdits]) => ({
+        filePath,
+        fileVersion: snapshot.files.get(filePath)?.version ?? -1,
+        edits: fileEdits
+      }))
+    })
+    if (result.status === 'stale' || result.status === 'invalid') {
+      throw new Error(
+        result.status === 'invalid'
+          ? result.reason
+          : 'Monaco workspace edit became stale before apply'
+      )
+    }
+
+    return {
+      ariaSummary: result.status === 'applied'
+        ? `Applied ${edits.length} edits in ${editsByFile.size} files`
+        : 'No source changes',
+      isApplied: result.status === 'applied'
+    }
+  }
+}
+
+function createRepository(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
+  workspaceGeneration += 1
+  return new MonacoWorkspaceSourceRepository({
+    id: `workspace-${workspaceGeneration}`,
+    rootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    files: Object.fromEntries(
+      Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
+    ),
+    resources: workspace.resources,
+    languageId: 'typst',
+    createModelUri: (filePath) => createSourceEditorUri({ workspace, filePath })
+  })
+}
+
+function readBulkEdits(input: unknown): unknown[] {
+  if (Array.isArray(input)) {
+    return input
+  }
+  if (isRecord(input) && Array.isArray(input.edits)) {
+    return input.edits
+  }
+  throw new Error('Monaco workspace edit has an unsupported shape')
+}
+
+function readResourceUri(edit: unknown): string {
+  if (!isRecord(edit) || !isRecord(edit.resource) || typeof edit.resource.toString !== 'function') {
+    throw new Error('Monaco resource operation is not supported by the text edit bridge')
+  }
+  return String(edit.resource.toString())
+}
+
+function readTextEdit(edit: unknown): {
+  range: {
+    startLineNumber: number
+    startColumn: number
+    endLineNumber: number
+    endColumn: number
+  }
+  text: string
+} {
+  if (!isRecord(edit) || !isRecord(edit.textEdit) || !isRecord(edit.textEdit.range)) {
+    throw new Error('Monaco resource operation is not supported by the text edit bridge')
+  }
+  const { range } = edit.textEdit
+  const values = [
+    range.startLineNumber,
+    range.startColumn,
+    range.endLineNumber,
+    range.endColumn
+  ]
+  if (values.some((value) => typeof value !== 'number') || typeof edit.textEdit.text !== 'string') {
+    throw new Error('Monaco text edit range is invalid')
+  }
+  return {
+    range: {
+      startLineNumber: range.startLineNumber as number,
+      startColumn: range.startColumn as number,
+      endLineNumber: range.endLineNumber as number,
+      endColumn: range.endColumn as number
+    },
+    text: edit.textEdit.text
+  }
+}
+
+function readOptionalNumber(value: unknown, key: string): number | null {
+  if (!isRecord(value) || typeof value[key] !== 'number') {
+    return null
+  }
+  return value[key]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}

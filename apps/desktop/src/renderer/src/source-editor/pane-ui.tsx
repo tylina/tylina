@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { SourceSelection } from '../editor/state'
 import { MonacoSourceEditor } from './monaco/ui'
@@ -12,7 +13,7 @@ import type {
 
 export function SourcePane({
   sourceDocument,
-  source,
+  model,
   sourceSelection,
   diagnosticMarkers,
   languageServiceSession,
@@ -20,13 +21,16 @@ export function SourcePane({
   isActive,
   insertionRequest,
   onActivate,
-  onChange,
+  onCompositionStart,
+  onCompositionEnd,
+  onUndo,
+  onRedo,
   onSelectSourceRange,
   onCaretViewportRectChange,
   onInsertionApplied
 }: {
   sourceDocument: SourceEditorDocument
-  source: string
+  model: monaco.editor.ITextModel
   sourceSelection: SourceSelection | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   languageServiceSession: SourceEditorLanguageServiceSession | null
@@ -34,7 +38,10 @@ export function SourcePane({
   isActive: boolean
   insertionRequest: SourceEditorInsertionRequest | null
   onActivate: () => void
-  onChange: (nextSource: string) => void
+  onCompositionStart: () => void
+  onCompositionEnd: () => void
+  onUndo: () => unknown
+  onRedo: () => unknown
   onSelectSourceRange: (selection: SourceSelection) => void
   onCaretViewportRectChange: (rect: SourceEditorCaretViewportRect | null) => void
   onInsertionApplied: (requestId: number) => void
@@ -49,7 +56,7 @@ export function SourcePane({
     >
       <MonacoSourceEditor
         sourceDocument={sourceDocument}
-        source={source}
+        model={model}
         sourceSelection={sourceSelection}
         diagnosticMarkers={diagnosticMarkers}
         languageServiceSession={languageServiceSession}
@@ -57,7 +64,10 @@ export function SourcePane({
         isActive={isActive}
         insertionRequest={insertionRequest}
         onActivate={onActivate}
-        onChange={onChange}
+        onCompositionStart={onCompositionStart}
+        onCompositionEnd={onCompositionEnd}
+        onUndo={onUndo}
+        onRedo={onRedo}
         onSelectSourceRange={onSelectSourceRange}
         onCaretViewportRectChange={onCaretViewportRectChange}
         onInsertionApplied={onInsertionApplied}

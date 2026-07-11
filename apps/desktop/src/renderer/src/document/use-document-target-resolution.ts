@@ -2,11 +2,8 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
-  applyDocumentDelete,
-  applyDocumentBackspace,
   applyDocumentDeletionTargetResolution,
   applyDocumentTargetMoveIntent,
-  applyDocumentTextInput,
   canApplyDocumentTargetMoveResolution,
   createDocumentCaretMoveTargetRange,
   createDocumentDeletionTargetContext,
@@ -21,6 +18,7 @@ import {
   type DocumentMoveGranularity,
   type EditorState
 } from '../editor/state'
+import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import {
   createLabelAttachTargetSourceLensDraft,
   type SourceLensDraft
@@ -53,11 +51,13 @@ export function useDocumentTargetResolution({
   documentIntelligence,
   editorStateRef,
   setEditorState,
+  sourceCommands,
   openSourceLensDraft
 }: {
   documentIntelligence: DocumentTargetResolutionProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
+  sourceCommands: DocumentSourceCommands
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
 }): DocumentTargetResolutionController {
   function resolveDocumentTargetMove(
@@ -128,11 +128,7 @@ export function useDocumentTargetResolution({
     granularity: DocumentDeletionGranularity = 'character'
   ): void {
     if (!documentIntelligence) {
-      setEditorState((currentState) =>
-        direction === 'backspace'
-          ? applyDocumentBackspace(currentState, granularity)
-          : applyDocumentDelete(currentState)
-      )
+      sourceCommands.delete(direction, granularity)
       return
     }
 
@@ -140,11 +136,7 @@ export function useDocumentTargetResolution({
     const probeRange = createDocumentDeletionTargetProbeRange(sourceState, direction)
     const context = createDocumentDeletionTargetContext(sourceState, direction)
     if (!probeRange || !context || !sourceState.selectedSourceRange) {
-      setEditorState((currentState) =>
-        direction === 'backspace'
-          ? applyDocumentBackspace(currentState, granularity)
-          : applyDocumentDelete(currentState)
-      )
+      sourceCommands.delete(direction, granularity)
       return
     }
 
@@ -160,6 +152,19 @@ export function useDocumentTargetResolution({
         context
       })
       .then((target) => {
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          return
+        }
+        if (!target || target.kind === 'text') {
+          sourceCommands.delete(direction, granularity)
+          return
+        }
+
         setEditorState((currentState) => {
           if (!canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,
@@ -182,14 +187,14 @@ export function useDocumentTargetResolution({
 
   function resolveLabelAttachTrigger(): void {
     if (!documentIntelligence) {
-      setEditorState((currentState) => applyDocumentTextInput(currentState, '<'))
+      sourceCommands.insertText('<')
       return
     }
 
     const sourceState = editorStateRef.current
     const selectedRange = sourceState.selectedSourceRange
     if (!selectedRange || selectedRange.start.offset !== selectedRange.end.offset) {
-      setEditorState((currentState) => applyDocumentTextInput(currentState, '<'))
+      sourceCommands.insertText('<')
       return
     }
 
@@ -217,30 +222,21 @@ export function useDocumentTargetResolution({
 
         const triggerDraft = createLabelAttachTargetSourceLensDraft(currentState, target)
         if (!triggerDraft) {
-          setEditorState((latestState) =>
-            canApplyDocumentTargetMoveResolution(latestState, {
-              requestKey,
-              workspace,
-              previousRange
-            })
-              ? applyDocumentTextInput(latestState, '<')
-              : latestState
-          )
+          sourceCommands.insertText('<')
           return
         }
 
         openSourceLensDraft(triggerDraft)
       })
       .catch(() => {
-        setEditorState((currentState) =>
-          canApplyDocumentTargetMoveResolution(currentState, {
+        const currentState = editorStateRef.current
+        if (canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,
             workspace,
             previousRange
-          })
-            ? applyDocumentTextInput(currentState, '<')
-            : currentState
-        )
+          })) {
+          sourceCommands.insertText('<')
+        }
       })
   }
 

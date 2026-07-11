@@ -1,0 +1,75 @@
+// @vitest-environment happy-dom
+
+import { createWorkspaceState } from '@tylina/document-intelligence'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+
+import { EditorSourceRuntime } from '../../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+
+const runtimes: EditorSourceRuntime[] = []
+
+afterEach(() => {
+  for (const runtime of runtimes.splice(0)) {
+    runtime.dispose()
+  }
+  for (const model of monaco.editor.getModels()) {
+    model.dispose()
+  }
+})
+
+function createWorkspace(rootPath: string, source: string) {
+  return createWorkspaceState({
+    rootPath,
+    mainFilePath: `${rootPath}/main.typ`,
+    files: { [`${rootPath}/main.typ`]: source }
+  })
+}
+
+describe('EditorSourceRuntime', () => {
+  test('owns one repository until an explicit workspace open replaces it', () => {
+    const onChange = vi.fn()
+    const runtime = new EditorSourceRuntime({
+      workspace: createWorkspace('/first', 'First'),
+      onChange
+    })
+    runtimes.push(runtime)
+    const first = runtime.repository
+    const firstModel = first.getModel('/first/main.typ')
+
+    const second = runtime.openWorkspace(createWorkspace('/second', 'Second'))
+
+    expect(second).not.toBe(first)
+    expect(firstModel.isDisposed()).toBe(true)
+    expect(second.getSnapshot().files.get('/second/main.typ')?.text.getText()).toBe('Second')
+  })
+
+  test('forwards repository transactions synchronously to one projection callback', () => {
+    const onChange = vi.fn()
+    const runtime = new EditorSourceRuntime({
+      workspace: createWorkspace('/workspace', 'Main'),
+      onChange
+    })
+    runtimes.push(runtime)
+    const snapshot = runtime.repository.getSnapshot()
+
+    runtime.repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Insert',
+      code: 'test',
+      files: [
+        {
+          filePath: snapshot.mainFilePath,
+          fileVersion: 0,
+          edits: [{ start: 4, end: 4, insert: '!' }]
+        }
+      ]
+    })
+
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0]?.[0]).toMatchObject({
+      workspaceRevision: 1,
+      files: [{ filePath: '/workspace/main.typ', fileVersion: 1 }]
+    })
+  })
+})

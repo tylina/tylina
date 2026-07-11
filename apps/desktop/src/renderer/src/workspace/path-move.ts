@@ -33,49 +33,7 @@ export function remapEditorWorkspacePaths(
       state.documentProviderCoarseTarget,
       pathMove
     ),
-    pendingSourcePatch: remapPendingSourcePatch(state.pendingSourcePatch, pathMove),
-    history: {
-      undoStack: state.history.undoStack.map((transaction) => ({
-        ...transaction,
-        patch: {
-          ...transaction.patch,
-          path: remapWorkspacePath(transaction.patch.path, pathMove)
-        },
-        viewState: transaction.viewState
-          ? {
-              ...transaction.viewState,
-              ...(transaction.viewState.selectedSourceRange === undefined
-                ? {}
-                : {
-                    selectedSourceRange: remapSourceRange(
-                      transaction.viewState.selectedSourceRange,
-                      pathMove
-                    )
-                  })
-            }
-          : undefined
-      })),
-      redoStack: state.history.redoStack.map((transaction) => ({
-        ...transaction,
-        patch: {
-          ...transaction.patch,
-          path: remapWorkspacePath(transaction.patch.path, pathMove)
-        },
-        viewState: transaction.viewState
-          ? {
-              ...transaction.viewState,
-              ...(transaction.viewState.selectedSourceRange === undefined
-                ? {}
-                : {
-                    selectedSourceRange: remapSourceRange(
-                      transaction.viewState.selectedSourceRange,
-                      pathMove
-                    )
-                  })
-            }
-          : undefined
-      }))
-    }
+    pendingSourcePatch: remapPendingSourcePatch(state.pendingSourcePatch, pathMove)
   }
 }
 
@@ -204,10 +162,7 @@ function remapPendingSourcePatch(
     }
   }
 
-  return {
-    ...patch,
-    selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
-  }
+  return patch
 }
 
 function remapSourceLensPreviewPatch(

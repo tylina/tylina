@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import {
+  bindSourceEditorDocumentToModel,
   createSourceEditorDocument,
   createSourceEditorDraftDocument,
   createSourceEditorNativeSelection,
@@ -47,6 +48,42 @@ describe('source editor model', () => {
       version: 1,
       text: '= 标题\nEnglish 😀 text\n'
     })
+  })
+
+  test('uses the attached Monaco model text and monotonic document version for LSP sync', () => {
+    const document = {
+      filePath: '/untitled/main.typ',
+      uri: 'untitled:///main.typ',
+      languageId: 'typst' as const,
+      version: 1,
+      text: '= Old\n'
+    }
+
+    expect(bindSourceEditorDocumentToModel(document, {
+      uri: { toString: () => document.uri },
+      getValue: () => '= New\n',
+      getVersionId: () => 9
+    })).toEqual({
+      ...document,
+      version: 9,
+      text: '= New\n'
+    })
+  })
+
+  test('rejects binding a source document to a different Monaco resource', () => {
+    const document = {
+      filePath: '/untitled/main.typ',
+      uri: 'untitled:///main.typ',
+      languageId: 'typst' as const,
+      version: 1,
+      text: ''
+    }
+
+    expect(() => bindSourceEditorDocumentToModel(document, {
+      uri: { toString: () => 'untitled:///other.typ' },
+      getValue: () => '',
+      getVersionId: () => 1
+    })).toThrow('model URI does not match document')
   })
 
   test('maps source offsets to zero-based UTF-16 LSP positions', () => {

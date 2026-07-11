@@ -5,12 +5,8 @@ import {
   TYLINA_RENDERED_EVENT,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
-  applyDocumentInsertLineBelow,
   applyDocumentCaretMappingResult,
   applyDocumentSelectionMove,
-  applyDocumentTextInput,
-  applyEditorHistoryRedo,
-  applyEditorHistoryUndo,
   applySelectedRenderedSelectionBoxes,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
@@ -32,7 +28,7 @@ import {
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
-  updateEditorSourceFile,
+  switchEditorWorkspaceMainFile,
   type DocumentArrowDirection,
   type EditorState,
   type Mode,
@@ -55,6 +51,7 @@ import {
   pickNextSelectionLadderRange
 } from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
+import { bindSourceEditorDocumentToModel } from './source-editor/model'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
 import { useExportController } from './export/use-export-controller'
@@ -96,6 +93,12 @@ import {
   persistWhitespaceHintDisplayState,
   persistWorkspaceSidebarCollapsedState
 } from './app/preferences'
+import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
+import { DocumentSourceCommands } from './editor/source-repository/document-source-commands'
+import {
+  projectWorkspaceSourceChange,
+  projectWorkspaceSourceSnapshot
+} from './editor/source-repository/editor-state-projection'
 
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
@@ -110,6 +113,42 @@ export function App(): JSX.Element {
   )
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
+  const editorSourceRuntimeRef = useRef<EditorSourceRuntime | null>(null)
+  if (!editorSourceRuntimeRef.current) {
+    editorSourceRuntimeRef.current = new EditorSourceRuntime({
+      workspace: editorState.workspace,
+      onChange(change) {
+        setEditorState((currentState) => projectWorkspaceSourceChange(currentState, change))
+      }
+    })
+  }
+  const documentSourceCommandsRef = useRef<DocumentSourceCommands | null>(null)
+  if (!documentSourceCommandsRef.current) {
+    documentSourceCommandsRef.current = new DocumentSourceCommands({
+      repository: () => editorSourceRuntimeRef.current!.repository,
+      getState: () => editorStateRef.current,
+      setState: (update) => setEditorState(update)
+    })
+  }
+  const replaceEditorState = useCallback((nextState: EditorState) => {
+    const repository = editorSourceRuntimeRef.current?.openWorkspace(nextState.workspace)
+    documentSourceCommandsRef.current?.reset()
+    setEditorState(
+      repository
+        ? projectWorkspaceSourceSnapshot(nextState, repository.getSnapshot())
+        : nextState
+    )
+  }, [])
+  const switchEditorMainFile = useCallback((filePath: string) => {
+    const currentState = editorStateRef.current
+    const switchedState = switchEditorWorkspaceMainFile(currentState, filePath)
+    if (switchedState === currentState) {
+      return
+    }
+    const snapshot = editorSourceRuntimeRef.current!.repository.setMainFilePath(filePath)
+    documentSourceCommandsRef.current?.reset()
+    setEditorState(projectWorkspaceSourceSnapshot(switchedState, snapshot))
+  }, [])
   const resolveDocumentTargetMoveFromStateRef =
     useRef<SourceLensExitTargetResolver | null>(null)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
@@ -150,6 +189,8 @@ export function App(): JSX.Element {
     editorState,
     editorStateRef,
     setEditorState,
+    replaceEditorState,
+    switchEditorMainFile,
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed(sidebarCollapsed) {
       setIsWorkspaceSidebarCollapsed(sidebarCollapsed)
@@ -208,7 +249,8 @@ export function App(): JSX.Element {
     setEditorState,
     isDocumentEditingSurfaceActive,
     selectedWorkspaceSourceText,
-    resolveDocumentTargetMoveFromStateRef
+    resolveDocumentTargetMoveFromStateRef,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository
   })
   const {
     handleDocumentPaste,
@@ -219,8 +261,8 @@ export function App(): JSX.Element {
     handleDocumentInputBridgeInput
   } = useDocumentInputHandlers({
     editorState,
-    setEditorState,
     sourceSelection,
+    sourceCommands: documentSourceCommandsRef.current,
     pendingAnchoredSourceLensTriggerRef
   })
   const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
@@ -228,7 +270,17 @@ export function App(): JSX.Element {
   const documentWhitespaceHint = activeWhitespaceHintDisplay
     ? createDocumentWhitespaceHint(editorState)
     : null
-  const sourcePaneState = createSourcePaneState(editorState)
+  const projectedSourcePaneState = createSourcePaneState(editorState)
+  const sourceRepository = editorSourceRuntimeRef.current.repository
+  const sourcePaneModel = sourceRepository.getModel(projectedSourcePaneState.filePath)
+  const sourcePaneState = {
+    ...projectedSourcePaneState,
+    source: sourcePaneModel.getValue(),
+    document: bindSourceEditorDocumentToModel(
+      projectedSourcePaneState.document,
+      sourcePaneModel
+    )
+  }
   const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,
     session: sourceEditorLanguageServiceSession,
@@ -250,7 +302,8 @@ export function App(): JSX.Element {
     hasActiveSourceLens: Boolean(sourceLensDraft),
     languageServiceSession: sourceEditorLanguageServiceSession,
     editorStateRef,
-    setEditorState
+    setEditorState,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository
   })
   const exportController = useExportController({
     api: exportApi,
@@ -325,9 +378,17 @@ export function App(): JSX.Element {
     documentIntelligence,
     editorStateRef,
     setEditorState,
+    sourceCommands: documentSourceCommandsRef.current,
     openSourceLensDraft
   })
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
+
+  useEffect(() => {
+    return () => {
+      editorSourceRuntimeRef.current?.dispose()
+      editorSourceRuntimeRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
@@ -579,7 +640,7 @@ export function App(): JSX.Element {
             sourcePane={
               <SourcePane
                 sourceDocument={sourcePaneState.document}
-                source={sourcePaneState.source}
+                model={sourcePaneModel}
                 sourceSelection={sourcePaneState.sourceSelection}
                 diagnosticMarkers={sourceEditorDiagnosticMarkers}
                 languageServiceSession={sourceEditorLanguageServiceSession}
@@ -590,13 +651,16 @@ export function App(): JSX.Element {
                 isActive={editorState.activeEditingSurface === 'source'}
                 insertionRequest={symbolPaletteController.sourceInsertionRequest}
                 onActivate={handleActivateSourceSurface}
-                onChange={(source) =>
-                  setEditorState((currentState) =>
-                    updateEditorSourceFile(currentState, sourcePaneState.filePath, source)
-                  )
-                }
+                onCompositionStart={() => {
+                  sourceRepository.beginComposition(sourcePaneState.filePath)
+                }}
+                onCompositionEnd={() => {
+                  sourceRepository.endComposition(sourcePaneState.filePath)
+                }}
+                onUndo={() => sourceRepository.undo(sourcePaneState.filePath)}
+                onRedo={() => sourceRepository.redo(sourcePaneState.filePath)}
                 onSelectSourceRange={(selection) =>
-                  handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
+                  handleSourceSelection(sourcePaneState.filePath, sourcePaneModel.getValue(), selection)
                 }
                 onCaretViewportRectChange={(rect) => {
                   symbolPaletteController.recordSourceCaretViewportRect(rect)
@@ -654,13 +718,13 @@ export function App(): JSX.Element {
 
     if (isUndoShortcut(event)) {
       event.preventDefault()
-      setEditorState((currentState) => applyEditorHistoryUndo(currentState))
+      void sourceRepository.undo(sourcePaneState.filePath)
       return
     }
 
     if (isRedoShortcut(event)) {
       event.preventDefault()
-      setEditorState((currentState) => applyEditorHistoryRedo(currentState))
+      void sourceRepository.redo(sourcePaneState.filePath)
       return
     }
 
@@ -669,7 +733,7 @@ export function App(): JSX.Element {
       sourceSelection
     ) {
       event.preventDefault()
-      setEditorState((currentState) => applyDocumentInsertLineBelow(currentState))
+      documentSourceCommandsRef.current?.insertLineBelow()
       return
     }
 
@@ -756,7 +820,7 @@ export function App(): JSX.Element {
     if (event.key === 'Enter') {
       event.preventDefault()
       if (event.shiftKey) {
-        setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
+        documentSourceCommandsRef.current?.insertText('\n')
         return
       }
 
@@ -774,7 +838,7 @@ export function App(): JSX.Element {
         return
       }
 
-      setEditorState((currentState) => applyDocumentTextInput(currentState, '\n'))
+      documentSourceCommandsRef.current?.insertText('\n')
       return
     }
 
@@ -794,7 +858,7 @@ export function App(): JSX.Element {
 
     if (event.key.length === 1) {
       event.preventDefault()
-      setEditorState((currentState) => applyDocumentTextInput(currentState, event.key))
+      documentSourceCommandsRef.current?.insertText(event.key)
     }
   }
 
