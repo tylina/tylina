@@ -615,9 +615,9 @@ Table、matrix、formula、diagram、plot 等使用统一模式:
 
 Renderer 只允许 lexical/UI 判断，例如空字符串、collapsed selection、Unicode text boundary 或是否存在 whitespace；它不能据此断言 Typst structure。
 
-## 这套结构会删除什么
+## 禁止重新引入的旧结构
 
-迁移完成后应删除，而不是包一层兼容:
+已经迁移的路径与后续迁移都应删除旧结构，而不是包一层兼容:
 
 - `EditorState.source` 与 workspace main source 的双份 canonical state；
 - 普通 Document `pendingSourcePatch` 和 render-success commit；

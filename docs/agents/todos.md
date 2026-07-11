@@ -30,10 +30,7 @@
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 empty heading/list/enum/term/style/raw 的退化、合并与连续删除，不留下坏 marker。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
-- [ ] 建立 stable workspace Monaco model repository；Source view attach/detach 不 dispose model，删除 prop `setValue` 与 `onChange(fullString)` 双写路径。
-- [ ] 复用 Monaco 原生词段、Backspace/Delete、paste、completion/snippet undo；Document input bridge 只对齐 input type/selection continuity boundary，验证 `abc def` 不逐字撤销，以及 `test` 连删三字母后一次 undo 完整恢复。
-- [ ] 用固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 协调 single model 与 non-splittable atomic workspace/resource elements；覆盖 diverged-resource conflict、无 split/flush 和 external baseline cascade，删除并行 core patch history。
-- [ ] 键盘、renderer UI 与 Electron menu undo/redo 按 active owner/resource 统一路由；Lens 保留 session-local undo，finish 后 canonical model 只形成一个 undo element。
+- [ ] 把 `MonacoUndoAdapter` 从已完成的 single/multi-file text atomic element 扩展到 create/rename/delete/binary resource element，并接入 revisioned durability queue；保持 external baseline cascade、diverged-resource conflict 和 no split/flush contract。
 
 ### Placeholder 与空白
 
@@ -88,7 +85,7 @@
 - [ ] 完成 recent file/workspace 重命名或移除 UX；移除不删除用户磁盘，删除 Draft 才删除 app data。
 - [ ] 验证新 workspace 可无 main；双击设置 main，重新打开恢复上次 main，切换 workspace 清空旧 Document/Source。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
-- [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步。
+- [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction；同 root 外部 refresh 已保留未变 model/history并只对变化 resource 建立 baseline barrier。
 - [x] 目录 workspace 的 Files tree 监听磁盘新增、删除与资源变化；导出文件无需手动刷新即可出现，刷新不得覆盖本地未保存的 Typst source。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。

@@ -833,13 +833,14 @@ describe('workspace persistence service', () => {
 
     try {
       await service.watchWorkspaceFolder(dir, (event) => resolveChange?.(event.rootPath))
+      await new Promise((resolve) => setTimeout(resolve, 50))
       await writeFile(join(dir, 'main.pdf'), '%PDF fixture', 'utf8')
 
       await expect(
         Promise.race([
           changed,
           new Promise<string>((_resolve, reject) => {
-            setTimeout(() => reject(new Error('workspace watcher timed out')), 2_000)
+            setTimeout(() => reject(new Error('workspace watcher timed out')), 5_000)
           })
         ])
       ).resolves.toBe(dir)

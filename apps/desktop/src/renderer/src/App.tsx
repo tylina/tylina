@@ -267,10 +267,12 @@ export function App(): JSX.Element {
       return
     }
     const state = editorStateRef.current
-    const filePath =
-      state.activeEditingSurface === 'source'
-        ? createSourcePaneState(state).filePath
-        : state.workspace.mainFilePath
+    const filePath = state.activeEditingSurface === 'source'
+      ? createSourcePaneState(state).filePath
+      : state.selectedSourceRange?.filePath
+    if (!filePath) {
+      return
+    }
     void repository[direction](filePath)
   }
   useEffect(() => {
