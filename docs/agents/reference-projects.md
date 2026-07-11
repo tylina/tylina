@@ -32,6 +32,14 @@ VS Code 扩展重点:
 
 Tinymist 的 exported Outline 与 LSP document symbols 不同: 前者对应最终排版文档目录，后者对应当前 source syntax。Tylina 后续若提供 Outline，需要明确区分，不能把两者混成一个假目录。
 
+编辑协议优先复用 Tinymist/LSP 已有边界:
+
+- `experimental/onEnter` 基于 Typst syntax 返回 `TextEdit[]`，renderer 不再实现 list/math/comment continuation；
+- completion、format、rename 与 code action 使用 `TextEdit`、versioned `TextDocumentEdit` 或 `WorkspaceEdit`；
+- `interactCodeContext` 提供 syntax-aware mode/style/path query，但它不是通用编辑器，客户端只消费结果；
+- `WorkspaceEdit.documentChanges` 已能表达多文件 text edit 和 create/rename/delete resource operation，Tylina 不另造工具专用 patch 协议。
+- Tinymist `ServerState::edit_source` 按 LSP content changes 调用 Typst `Source::edit`，preview actor 也区分 sync/update/remove memory files；Tylina 的长期 sidecar 应发送 ordered changed-file updates，失步时才 full resync，不为每次 keypress 重传整个 workspace。
+
 不要直接嵌入 Tinymist preview 或 VS Code activity bar。Tylina 复用能力与生命周期，但重新设计为 document-first 产品。
 
 ### Typst
@@ -67,6 +75,17 @@ Typst source range、编译行为和 rendered frame 优先于前端对“看起�
 参考 model/URI lifecycle、editor ownership、decorations、IME、completion/hover/diagnostics、semantic tokens、inlay hints 和多 model 管理。
 
 Monaco 是 source editing surface，不是 Document model。任何 Monaco/Tinymist bridge 参考都要验证 Electron dispose、UTF-16 ranges、大文档和多文件生命周期。
+
+可直接复用 Monaco public model/editor 能力: selection、IME/composition、clipboard、completion/snippet、`IModelContentChangedEvent.changes`、`pushEditOperations`、stack boundaries 与 undo/redo。固定版本源码还验证了:
+
+- `cursorTypeEditOperations` 不是逐字建栈：普通字符、first/consecutive space 的 operation type 会形成词段边界；例如 `abc def` 的第一笔 undo 是 ` def`；
+- `cursorDeleteOperations` 按 deleting-left/deleting-right 合并连续 Backspace/Delete，并在方向、跨行或 selection 等边界关闭；
+- `editStack` 压缩连续 `TextChange`，保存 before/after cursor state；`ITextModel.pushEditOperations` 是进入该 stack 的 public path；
+- standalone bulk edit 只逐 model 调用 `pushEditOperations`，不支持 resource operation，也没有把多个 model 组成一个 workspace element；
+- rename、code action、paste/drop controllers 通过 `IBulkEditService` apply edits，因此 Tylina 若要保证统一 repository/history，必须在首个 Monaco service 初始化前注册自己的 late-bound bulk bridge；只改 language provider 返回值不够；
+- internal `UndoRedoService`、edit-stack elements 已实现 resource/workspace stack、group/source、multi-model undo、invalidated resource 与 model detach/reattach 所需机制；但 `MultiModelEditStackElement.split()` 会允许只撤销当前文件，non-splittable conflict 又可能触发 service flush，因此不能未经 adapter policy 直接当作原子 WorkspaceEdit。
+
+因此 Tylina 不再并行实现 core patch history。Production 只允许一个固定 Monaco 版本的 `MonacoUndoAdapter` import internal undo/edit-stack module，用 contract/upgrade tests 封装 single model、non-splittable atomic workspace element、resource preflight、selection restoration、dispose/reopen 和 undo routing；diverged resource 必须在调用 service 前返回 conflict，不能进入 split/flush fallback。其它 feature code 只能使用 adapter/public model API；未来有等价 public API 时替换 adapter 内部。
 
 ### Tyraria
 

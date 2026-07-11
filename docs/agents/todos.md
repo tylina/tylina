@@ -30,8 +30,10 @@
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 empty heading/list/enum/term/style/raw 的退化、合并与连续删除，不留下坏 marker。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
-- [ ] 改进 Document transaction grouping，使普通单词输入、IME、结构动作和 lens commit 的 undo 粒度自然。
-- [ ] 设计 Source 与 Document 的 canonical history 协调，不以牺牲 Monaco 原生编辑体验为代价强行共用 Monaco history。
+- [ ] 建立 stable workspace Monaco model repository；Source view attach/detach 不 dispose model，删除 prop `setValue` 与 `onChange(fullString)` 双写路径。
+- [ ] 复用 Monaco 原生词段、Backspace/Delete、paste、completion/snippet undo；Document input bridge 只对齐 input type/selection continuity boundary，验证 `abc def` 不逐字撤销，以及 `test` 连删三字母后一次 undo 完整恢复。
+- [ ] 用固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 协调 single model 与 non-splittable atomic workspace/resource elements；覆盖 diverged-resource conflict、无 split/flush 和 external baseline cascade，删除并行 core patch history。
+- [ ] 键盘、renderer UI 与 Electron menu undo/redo 按 active owner/resource 统一路由；Lens 保留 session-local undo，finish 后 canonical model 只形成一个 undo element。
 
 ### Placeholder 与空白
 
@@ -53,8 +55,8 @@
 ### Lens lifecycle
 
 - [ ] 完整测试 collapsed trigger 是零长度插入、selection lens 才替换，任何 lens 都不吞相邻空行或恢复旧文本。
-- [ ] 统一 Enter/check、Escape/x、blur、外部点击和 boundary arrow 的 finish transaction；pending 不能提交旧成功结果。
-- [ ] Lens 关闭后把外部 click hit 或 arrow direction 合并进同一事务，进入正确相邻 Document target。
+- [ ] 统一 Enter/check、Escape/x、outside pointer 和 boundary arrow 的 session command；owned blur 不 finish，确认同步提交当前 draft，compile 不决定 commit。
+- [ ] Lens 原子 finish transition 保存 outside pointer/arrow continuation；commit 后只在 exact 新 artifact 上解析目标，失败时保留 source selection，不复用旧 hit geometry。
 - [ ] 空 lens Backspace 取消；非空 lens 正常删除；Monaco suggest 可见时 Enter 先接受 completion。
 - [ ] Lens close/unmount 清理 suggest、hover、color picker 与 overflow widgets，不拦截后续 Document。
 - [ ] Lens error 复用克制的文档错误位置，不在编辑器下方堆显眼面板。

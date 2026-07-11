@@ -170,7 +170,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 优先 fixture: table/figure/raw、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying。不能因为一个 literal 能 lens edit 就宣称整个 package 支持完成。
 
-Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。它们必须输出清楚可维护的 Typst source，并与 canonical history、resources 和 errors 集成。
+Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。它们必须输出清楚可维护的 Typst source，并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。
 
 ## 里程碑
 
@@ -181,7 +181,7 @@ Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工�
 - Document active 永远有反馈；
 - 中英文输入、IME、连续输入/删除、paste、undo/redo 不丢；
 - 空白/marker/structure navigation 不失焦或循环；
-- Lens trigger、selection lens、commit/cancel/blur/boundary arrow 稳定；
+- Lens trigger、selection lens、commit/cancel、owned focus、outside pointer 与 boundary arrow 稳定；
 - Document-only 与 Split-right 行为一致；
 - 常见回归有状态测试与真实窗口矩阵。
 

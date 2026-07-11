@@ -61,10 +61,11 @@
 
 已采纳基础 Symbol Palette。它是贴近当前 caret/selection、优先放在下方且空间不足时移到上方的小型非模态浮框，不用居中 modal 遮住文档。符号与 glyph 来自 Tinymist `/symbols`，插入模式由 `modeAt` 决定；Markup symbol 以 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为分隔符。点击候选产生一个 exact range/replacement 的原子 source transaction，不进入普通键盘输入状态机。分类使用可见的纵向滚动列表，不依赖触控板横向手势。入口位于 Tools 菜单，当前支持搜索、分类以及 Document/Source 插入。
 
+Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 EditTarget，DOM blur 不能让插入位置退回文件开头。Lens target 优先修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed atomic source edit。Stale target 必须刷新或拒绝，不能回退到其它 surface 或猜 offset。每次插入后更新 resulting selection，支持连续插入。
+
 待决定:
 
 - 是否同时支持最近使用与收藏；
-- Lens 打开期间如何保持工具交互和 Monaco history；
 - 是否增加 command palette 入口。
 
 ### D2: 手写符号识别
@@ -239,8 +240,9 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 待决定:
 
 - 实验、后置或不做；
-- 是否要求第二阶段 round-trip reopen；
-- 是否接受为生成块加入显式、可读的 metadata comment，还是坚持纯 Fletcher source。
+- 是否要求第二阶段 round-trip reopen。
+
+已确定不依赖 Tylina-only metadata comment 识别生成块。插件可以只做 insertion；若支持 reopen/edit existing source，必须由 package-aware provider/codec 识别普通、可维护的 Fletcher source。
 
 ### D11: Matrix、Plot、CeTZ/Fletcher Builders
 
@@ -256,7 +258,7 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 初步建议: Matrix 可在 Quiver 之后单独评估；其它后置，不进入 Core MVP。
 
-待决定: 是否把“可生成维护良好的 Typst source”作为所有 visual builder 的硬门槛。
+已确定“生成维护良好、脱离 Tylina 仍可编译和继续编辑的 Typst source”是所有 visual builder 的硬门槛。Round-trip existing-source editing 可以按工具后置，但不能用隐藏 metadata 或 Tylina document model 换取。
 
 ## Slides 与导出
 

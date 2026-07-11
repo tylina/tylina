@@ -12,12 +12,12 @@ Typst source 仍是唯一 canonical state。Document 接收的是文档意图，
 
 Document 编辑维护以下边界:
 
-- committed source: 最近确认的 canonical source；
-- transient draft: 普通输入 pending、IME preedit、lens draft 或 placeholder compile source；
+- committed source: 最近被 source repository 接受的 canonical source，不等待编译确认；
+- transient draft: IME preedit、lens draft 或 placeholder compile source；
 - successful preview: 最近一次成功编译且带 revision/generation 的 artifact；
-- history: 只记录确认后的 source/resource transaction。
+- history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
-Draft 可以实时编译和更新 preview，但不能自动进入 history。Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
+普通 Document 输入、删除、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
 
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
 
@@ -33,6 +33,8 @@ Draft 可以实时编译和更新 preview，但不能自动进入 history。Lens
 
 不能出现全部为空的“失焦”状态。真正失去 Document feedback 只允许发生在用户明确聚焦 Monaco、workspace、modal 或其它控件时。
 
+每种反馈都先拥有当前 `SourceSelection`；rendered geometry 是带 artifact identity 的 projection。Source edit 已接受但新 compile/mapping pending 时，反馈进入 `pending-mapping` 子状态并继续接收输入，允许暂时显示 last-known caret hint；该 hint 不能用于 hit test、navigation、placeholder 分类或新的 edit target。不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret。
+
 Target resolution 的优先级是:
 
 ```text
@@ -42,6 +44,8 @@ exact rendered text span
 ```
 
 Placeholder 是最后分支，不是先插入字符再看能不能用。如果 placeholder compile 失败，说明前面的 target 分类或 anchor 方案有误，不能静默猜一个坐标。
+
+只有 exact 当前 snapshot 的 provider/mapping 已证明 selection 无 glyph 时才能创建 placeholder。Compile/mapping 尚 pending 不是 placeholder 证据。
 
 ## Provider 责任
 
@@ -236,7 +240,7 @@ Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed rang
 
 ### Text selection
 
-删除当前 source range，成功编译后折叠到新的 provider-backed caret/anchor。
+删除当前 source range后立即把 source selection 折叠到 replacement 边界；新的 rendered caret/anchor 等 exact compile/mapping result，不复用旧 geometry。
 
 ### 邻接结构
 
@@ -250,7 +254,7 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 
 ### Structure selection
 
-删除完整 structure range，进入 draft compile；成功后解析相邻 target，失败恢复原 selection。Trailing label 属于外层 structure 时一同删除。
+删除完整 structure range 后立即提交 canonical source edit 并折叠 source selection；随后只用 exact 新 revision 解析相邻 rendered target。Compile 失败保留 source、selection、错误和 undo，不从旧 preview 恢复。Trailing label 属于外层 structure 时一同删除。
 
 ### Empty style/marker
 
@@ -263,7 +267,7 @@ Strong/emph/raw 文本删空后，成对 marker 一起退化，不能留下 `**`
 | text caret | 新行、段落或列表续写 | 输入换行 | 在下方插入新行并跳转 |
 | text selection | 打开 selection lens | 用换行替换选区 | 在下方插入新行并跳转 |
 | structure selection | 打开 selection lens | 不猜测结构替换 | 结构后插入新行并跳转 |
-| lens | 确认最新成功 draft | lens 内换行 | lens 内插入新行并跳转 |
+| lens | 确认当前 draft | lens 内换行 | lens 内插入新行并跳转 |
 | invisible code area | 按该 editing surface 的 source 规则 | source 换行 | source 新行 |
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
@@ -307,7 +311,7 @@ Placeholder 只为“合法但无 rendered text”的位置提供真实布局 an
 - anchor 不进入 source、workspace file、history、Monaco、clipboard 或 persistence；
 - anchor source range 与 canonical range 必须有显式映射；
 - anchor 不能改变 lens replacement range；
-- anchor draft 与 IME draft 可以组合，但不能互相覆盖 identity；
+- anchor projection 与 composition/edit session 使用独立 identity；真实 preedit/draft text 能提供 glyph 时暂停 anchor overlay；
 - compile 失败必须暴露为 target/anchor bug。
 
 当前真实 Typst 验证表明 NBSP 能为 heading/list/term slot 产生 span，而字面 ZWS 在这些 marker slot 不稳定。除非新的真实测试推翻该结论，统一 anchor 继续使用 NBSP；ZWS 不作为默认替代。普通空行与复杂 slot 可以使用不同 compile-only 表达，但不能靠前端特判函数名。
@@ -335,18 +339,18 @@ Replacement range 在 lens 生命周期内不可由 placeholder、selection boxe
 
 Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
-- 成功: 更新 preview，但不推进 canonical revision/history；
+- 成功: 更新匹配 session identity 的 transient preview，但不推进 canonical revision/history；
 - 失败: 保留最近成功 preview，显示轻量错误；
-- pending: 不能使用旧成功结果启用确认。
+- pending: 可以继续编辑和同步确认当前 draft；旧结果只用于显示，不能用于当前 mapping/navigation。
 
 Source Monaco 仍显示 committed source，不显示 lens draft。
 
 ### 确认与取消
 
-- Enter 或 check: 只有当前 draft 成功时 commit；
-- Escape 或 x: 恢复 original source、preview、feedback 与 history；
+- Enter 或 check: 同步 commit 当前 draft；compile 结果只提供反馈，不决定 commit；
+- Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变；
 - 空 lens 中 Backspace: 取消 lens；非空时正常删除；
-- blur、外部点击或边界方向键: 执行 finish，成功 commit、失败 cancel、pending 等待最新结果。
+- owned tool/popover focus 不触发 finish；外部点击或边界方向键同步 commit 当前 draft 后离开。Escape/x 才是明确 cancel。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 
@@ -354,10 +358,10 @@ Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 
 
 普通方向键先在 lens 中移动。Caret/selection 已到边界并继续向外时:
 
-1. 执行 finish；
+1. 同步 commit 当前 draft；
 2. 从原 target 对应边界和方向请求相邻 Document target；
 3. invisible lens 从 invisible range 外侧开始，避免重开同一 target；
-4. 若没有相邻 target，保持最近合法反馈。
+4. 若新 source 尚无成功 mapping，保持 source-backed selection 与 last-successful preview，不使用旧 geometry 猜相邻 target。
 
 Lens UI 规格见 `product-design.md`。
 
@@ -378,7 +382,7 @@ Strip 是轻量 Source editor，复用 Monaco/Tinymist、diagnostics、history �
 
 Source 获焦时是自由文本编辑器:
 
-- 普通 Monaco caret、selection、IME、undo/redo；
+- 普通 Monaco caret、selection、IME 与原生词段/delete undo/redo 体验；stable canonical model 的 undo service 就是唯一 text history，editor command router 只负责按 active owner/resource 分发；
 - 可以暂时不可编译；
 - 不自动 structure selection；
 - 不自动打开 Document lens；
@@ -405,11 +409,15 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 
 ## History 与 Undo
 
-- Document 普通连续输入可以合并为自然 transaction；
+- Document 普通输入对齐 Monaco 的 text/first-space/consecutive-space boundary；`abc def` 先撤销 ` def` 再撤销 `abc`，不能逐字撤销；
+- 连续 Backspace 与连续 Delete 分别合并；合并结果不能取决于期间发生了几次 compile；
+- caret/selection move、操作方向变化、Enter、paste、结构动作、lens commit、IME commit 与 tool edit 关闭当前输入 batch；
 - Enter、结构创建/删除、lens commit、paste 与 IME commit 是明确边界；
 - preview draft、placeholder、composition preedit 和 lens cancel 不产生 transaction；
+- Source/Lens Monaco composition 的 undo grouping、cancel/no-op 与 redo branch 语义由 pinned Monaco 真实窗口 characterization 固定；Tylina 不额外 push boundary、restore snapshot 或修改 private stack arrays；
+- compile pending 或 failed 时，已接受的 canonical edit 仍必须立即可 undo 与 autosave；
 - Undo/redo 后重新使用 provider 解析 target，不复用旧 rendered geometry；
-- Source 与 Document 最终共享 canonical history，但不能为了统一而破坏 Monaco 的自由编辑体验。
+- Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。Source 使用 Monaco 原生词段、delete、paste、completion/snippet 分组；Document input bridge 只映射相同 boundary。普通 undo 面向 active resource，多文件/resource WorkspaceEdit 由同一 adapter 形成原子 workspace element。
 
 ## 必须长期保留的回归场景
 

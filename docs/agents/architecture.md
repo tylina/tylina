@@ -1,5 +1,7 @@
 # Tylina 架构边界
 
+Document/source-based 编辑核心的目标结构与渐进迁移阶段见 `document-editing-refactor.md`。
+
 本文档定义当前产品必须维持的系统边界。它不记录 commit 历史，也不固定尚未验证的 IPC 名称或内部类型。
 
 ## 核心不变量
@@ -9,6 +11,18 @@
 3. Document 语义来自真实 Typst/Tinymist 编译、frame/span、syntax tree、source mapping 或 LSP；前端不解析 Typst 结构。
 4. 编译和渲染可以落后于输入，但不能阻塞、丢失、重排或重复用户编辑。
 5. 任何 rendered mapping 都属于特定 source revision 与 render generation；旧 artifact 不能映射新 source。
+6. 任意合法 Typst workspace 都能原样打开、自由 Source 编辑和无损保存；Tylina 不要求转换成自己的文档方言。
+
+## Source universality
+
+Tylina 不建立自己的 document AST、block tree、table schema、富文本 JSON 或其它 canonical 中间表示。Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一结构能力来源。
+
+- 打开项目不 normalization、不重排源码、不注入隐藏 marker 或 Tylina metadata。
+- Document 与可视化工具只编辑 provider 能证明的 source range；不能证明时降级到 Lens 或 Source，而不是猜测或拒绝打开整个项目。
+- Table、math、diagram、citation 等工具可以持有可丢弃的 UI form/draft state，但 commit 必须生成可审计的 Typst source edit；关闭 UI 后仅凭 source 仍能完整编译和继续编辑。
+- 工具编辑现有结构时必须由 Tinymist/Typst-aware provider 解析目标并生成 edit；不能从显示文本、DOM、函数名或括号扫描重建结构。
+- Provider、LSP、内置工具和未来插件统一使用 versioned text edits / workspace edits。内部 offset-normalized splice 只是一种执行格式，不是文档模型。
+- Unsupported 只表示某个可视化 surface 不能安全编辑该 target，不表示 source 或 workspace 不受支持。
 
 ## 状态分层
 
@@ -19,19 +33,20 @@ Tylina 同时需要三类状态，不能混写:
 - workspace root、main file、active Source file；
 - `.typ` 文件和图片、数据、bib、字体等资源；
 - committed source revision；
-- 用户可撤销的 source/resource patch history；
+- 已接受、尚在等待 compile 的 source edit；
+- stable Monaco text models 与同一 undo service 中可撤销的 source/resource actions；
 - Draft、单文件或真实 workspace 的持久化身份。
 
 ### Transient editing state
 
-- Document pending input；
+- 尚未被 input bridge 接受的 browser/platform input；
 - IME composition preedit；
 - preview-only placeholder anchor；
 - source lens draft；
 - Monaco suggestion、hover 和 selection；
 - 当前 editing surface、Document target 与 return target。
 
-Transient state 可以编译预览，但不能自行进入 canonical source 或 history。确认、composition commit 或明确 source edit 才形成 canonical patch。
+Transient state 可以编译预览，但不能自行成为 canonical source 或 Tylina completed history action。Source IME preedit 可短暂存在 stable model/native edit stack 中；repository 不发布它，end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。普通 Document/Source 输入一旦被 source repository 接受就是明确 source edit，必须同步推进 canonical workspace revision；Lens finish 与 composition commit 才形成各自的 canonical action。编译结果不能提交或回滚 source edit。
 
 ### Successful artifact
 
@@ -52,9 +67,10 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 主要职责边界:
 
 - `document`: Document surface、pointer、keyboard、IME、feedback 与 scrolling；
-- `editor/state`: canonical/transient 编辑状态与 history；
+- `editor/source-repository`: stable Monaco models、canonical revisions、WorkspaceEdit 与 undo adapter；
+- `editor/state`: transient interaction、selection 与 view projection identity；
 - `source-lens`: lens model、布局、Monaco 和 finish lifecycle；
-- `source-editor`: Monaco model 与 Tinymist language-service bridge；
+- `source-editor`: Monaco view binding 与 Tinymist language-service bridge；
 - `preview`: typst.ts incremental SVG session、page decoration 与 overlays；
 - `workspace`: recents、file tree、session 与 renderer persistence model；
 - `templates`: gallery state、filtering 与 UI；
@@ -177,17 +193,18 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 
 ## Monaco 与 LSP 生命周期
 
-- 每个 Source document 有稳定 URI 与 Monaco model。
+- 每个 materialized Source document 有稳定 URI 与 Monaco model；model 由 workspace source repository 持有，Source view 只 attach/detach，不能在 mode switch/unmount 时 dispose 或用 prop `setValue` 重建。
 - Workspace 切换、active file 切换和 main pin 是不同状态；单击文件只改变 active Source，双击才改变 main。
 - LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。
 - Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。
 - Source editor 使用 `typst` language id；lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
-- Source 获焦时只使用 Monaco 原生 caret/selection/history。Document mirror 是 decoration，不参与 Source 编辑状态。
+- Monaco model 是 canonical Typst source 的内存 text buffer/undo implementation，不是 Document AST。Document、Source、tool 与 Lens commit 对同一文件最终修改同一个 stable model；repository 同步把 content changes 发布为 workspace revision/LSP/persistence notification，不维护另一份可写 source。
+- Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；Document mirror 是 decoration，不参与 Source 编辑状态。Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，end/cancel 后必须重新满足 model/repository 一致性。
 - Inlay stale cache只能复用同一 URI、range 和 source scope 的真实结果；真实空结果会清空缓存。
 
 Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
 
-Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。插入事务携带打开工具时的真实 file/source selection，并在 mode-aware 文本上处理 Unicode token boundary。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。已经拥有 exact source range 与 replacement 的工具操作必须作为原子 source transaction 进入 workspace history，不得伪装成 keyboard text input 而进入 typing/IME/anchor draft 状态机。手写识别只产生 symbol candidate names；不能绕过 active editing surface、Monaco history 或 workspace transaction 直接写 source。
+Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。工具捕获当前 source snapshot/file/selection；Lens target 修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed canonical source edit。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。已经拥有 exact source range 与 replacement 的工具操作不得伪装成 keyboard input 或进入 anchor/composition。手写识别只产生 symbol candidate names；不能绕过 active editing owner、session adapter 或 workspace edit kernel 直接写 source。
 
 ## Workspace 与持久化
 
@@ -223,12 +240,15 @@ Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 init 能力�
 
 ## History
 
-Canonical history 记录 source/resource patch，而不是 SVG、DOM 或 Monaco view state。
+Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或普通 Monaco view state。
 
-- Document direct edit、lens commit、Source edit 和 future tool patch 最终进入同一 workspace history；
-- lens preview、IME preedit、placeholder、selection 与 compile result 不进入 history；
-- Source Monaco 可以有自然的输入分组，但跨 surface undo 必须最终按 canonical transaction 解释；
-- 不能为了复用 Monaco history 破坏 Source 自由编辑或 Document transaction。
+- Canonical text 只有 Monaco undo service 一套 history；不存在 Source native history 与 core patch history 并行。Document direct edit、lens commit、Source edit 和 future tool patch 最终进入同一 file model/resource stack；
+- lens preview、placeholder、selection 与 compile result 不进入 history。Source/Lens IME preedit 可暂存在 Monaco native model/edit stack，但 Tylina 不额外 push/restore/改写 stack；final text 是否形成 action、cancel/no-op 与 redo 语义由 pinned Monaco characterization 固定；
+- Source 原生复用 Monaco 的字符/空格词段、Backspace/Delete、paste、completion/snippet 与 multi-cursor 分组；Document input bridge 只映射 input type/selection continuity 到相同 stack boundaries，不能退化成逐字撤销；
+- Lens 等 transient Monaco session 可以保留局部 history，commit 后在 canonical model 中只形成一个 undo element；
+- undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；触及多个 files/resources 的 WorkspaceEdit 是一个 non-splittable atomic workspace element；只有它仍位于所有 affected resource 顶部时才 undo/redo，否则报告 conflict 而不 split/flush stacks；
+- Monaco standalone public bulk edit 不足以处理 multi-model/resource history，原生 `MultiModelEditStackElement` 也允许按文件 split。只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina atomic policy；其它模块不能 import private API；
+- canonical model content event 同步推进 workspace revision，undo/redo event 不能再登记成一笔新 history。
 
 ## 容易回归的边界
 
