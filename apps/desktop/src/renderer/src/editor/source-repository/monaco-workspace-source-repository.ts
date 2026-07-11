@@ -20,6 +20,7 @@ import {
 import type {
   Disposable,
   WorkspaceSourceChange,
+  WorkspaceSourceBaseline,
   WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditResult,
   WorkspaceSourceRepositoryOptions,
@@ -94,6 +95,21 @@ export class MonacoWorkspaceSourceRepository {
 
   setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
     return this.#repository.setMainFilePath(filePath)
+  }
+
+  replaceBaseline(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
+    const current = this.#repository.getSnapshot()
+    for (const [path, file] of current.files) {
+      if (baseline.files[path] === file.text.getText()) {
+        continue
+      }
+      const model = this.#repository.getMaterializedModel(path)
+      if (model) {
+        this.#undoAdapter.invalidate(requireMonacoTextModel(model))
+      }
+    }
+    this.#documentHistory.reset()
+    return this.#repository.replaceBaseline(baseline)
   }
 
   subscribe(subscriber: (change: WorkspaceSourceChange) => void): Disposable {

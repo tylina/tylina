@@ -51,6 +51,23 @@ export class EditorSourceRuntime {
     return nextRepository
   }
 
+  syncWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
+    const snapshot = this.#repository.getSnapshot()
+    if (snapshot.rootPath !== workspace.rootPath) {
+      return this.openWorkspace(workspace)
+    }
+
+    this.#workspace = workspace
+    this.#repository.replaceBaseline({
+      mainFilePath: workspace.mainFilePath,
+      files: Object.fromEntries(
+        Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
+      ),
+      resources: workspace.resources
+    })
+    return this.#repository
+  }
+
   dispose(): void {
     initializeTylinaMonacoServices().unbind(this.#workspaceEditHandler)
     this.#subscription.dispose()

@@ -13,6 +13,7 @@ import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/
 import { DocumentSourceCommands } from '../../../../src/renderer/src/editor/source-repository/document-source-commands'
 import { EditorSourceRuntime } from '../../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import { projectWorkspaceSourceChange } from '../../../../src/renderer/src/editor/source-repository/editor-state-projection'
+import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
 
 const runtimes: EditorSourceRuntime[] = []
 
@@ -74,9 +75,9 @@ describe('DocumentSourceCommands', () => {
       expect(harness.commands.insertText(character)?.status).toBe('applied')
     }
 
-    expect(harness.getState().source).toBe('Main')
+    expect(readWorkspaceMainSource(harness.getState().workspace)).toBe('Main')
     expect(harness.runtime.repository.getSnapshot().revision).toBe(4)
-    expect(harness.flush().source).toBe('Maintest')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Maintest')
     expect(harness.getState().selectedSourceRange?.start.offset).toBe(8)
   })
 
@@ -85,7 +86,7 @@ describe('DocumentSourceCommands', () => {
 
     harness.commands.insertText('=')
 
-    expect(harness.flush().source).toBe('=')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('=')
   })
 
   test('uses Unicode source boundaries for consecutive deletion', async () => {
@@ -94,9 +95,9 @@ describe('DocumentSourceCommands', () => {
     harness.commands.delete('backspace')
     harness.commands.delete('backspace')
 
-    expect(harness.flush().source).toBe('中')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中')
     await harness.runtime.repository.undo('/untitled/main.typ')
-    expect(harness.flush().source).toBe('中😀文')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中😀文')
   })
 
   test('keeps IME preedit transient and commits one standalone canonical action', async () => {
@@ -106,19 +107,19 @@ describe('DocumentSourceCommands', () => {
     harness.commands.updateComposition('输入')
     const previewed = harness.flush()
 
-    expect(previewed.source).toBe('中A文')
+    expect(readWorkspaceMainSource(previewed.workspace)).toBe('中A文')
     expect(harness.runtime.repository.getSnapshot().revision).toBe(0)
     expect(previewed.documentComposition?.draftSource).toBe('中A文输入')
     expect(createEditorCompileWorkspace(previewed).files['/untitled/main.typ']?.contents)
       .toBe('中A文输入')
 
     expect(harness.commands.commitComposition('输入')?.status).toBe('applied')
-    expect(harness.flush().source).toBe('中A文输入')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中A文输入')
     expect(harness.getState().documentComposition).toBeNull()
     expect(harness.runtime.repository.getSnapshot().revision).toBe(1)
 
     await harness.runtime.repository.undo('/untitled/main.typ')
-    expect(harness.flush().source).toBe('中A文')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中A文')
   })
 
   test('cancels IME preedit without changing canonical source or history', async () => {
@@ -130,7 +131,7 @@ describe('DocumentSourceCommands', () => {
     harness.commands.cancelComposition()
 
     expect(harness.flush().documentComposition).toBeNull()
-    expect(harness.getState().source).toBe('Main')
+    expect(readWorkspaceMainSource(harness.getState().workspace)).toBe('Main')
     expect(harness.runtime.repository.getSnapshot().revision).toBe(0)
     expect(await harness.runtime.repository.undo('/untitled/main.typ')).toMatchObject({
       status: 'noop'

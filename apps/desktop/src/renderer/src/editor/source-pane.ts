@@ -29,7 +29,6 @@ export interface SourcePaneSelectionScrollMetrics {
 }
 
 export interface SourcePaneEditorState {
-  source: string
   activeSourceFilePath: string
   workspace: WorkspaceState
   selectedSourceRange: SourceRange | null
@@ -124,10 +123,7 @@ export function createSourcePaneState(state: SourcePaneEditorState): SourcePaneS
       : state.workspace.files[state.activeSourceFilePath]
         ? state.activeSourceFilePath
         : state.workspace.mainFilePath
-  const source =
-    filePath === state.workspace.mainFilePath
-      ? state.source
-      : state.workspace.files[filePath]?.contents ?? ''
+  const source = state.workspace.files[filePath]?.contents ?? ''
   const selectedSourceRange =
     state.selectedSourceRange?.filePath === filePath ? state.selectedSourceRange : null
   const document = {

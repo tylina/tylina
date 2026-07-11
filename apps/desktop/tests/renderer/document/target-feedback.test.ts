@@ -23,6 +23,7 @@ import {
   createSourceRangeForSelection,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
+import { readWorkspaceMainSource } from '../../../src/renderer/src/editor/workspace-source'
 
 describe('document target feedback', () => {
   test('keeps the existing caret feedback when ArrowUp cannot leave the first line', () => {
@@ -628,9 +629,11 @@ After figure.
 
     expect(previewedAnchor.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(failed.documentAnchor).toBeNull()
-    expect(failed.source).toBe(rendered.source)
+    expect(readWorkspaceMainSource(failed.workspace)).toBe(
+      readWorkspaceMainSource(rendered.workspace)
+    )
     expect(failed.workspace.files[failed.workspace.mainFilePath]?.contents).toBe(
-      rendered.source
+      readWorkspaceMainSource(rendered.workspace)
     )
     expect(failed.selectedSourceRange).toEqual(sourceRange(rendered, structureStart))
     expect(failed.selectedRenderedPositions).toEqual([])
@@ -745,7 +748,7 @@ After figure.
       direction: 'left',
       intent: 'delete'
     })
-    expect(resolved.source).toBe(source)
+    expect(readWorkspaceMainSource(resolved.workspace)).toBe(source)
     expect(resolved.selectedSourceRange).toEqual(
       sourceRange(rendered, structureStart, structureEnd)
     )
@@ -783,7 +786,7 @@ After figure.
       direction: 'right',
       intent: 'delete'
     })
-    expect(resolved.source).toBe(source)
+    expect(readWorkspaceMainSource(resolved.workspace)).toBe(source)
     expect(resolved.selectedSourceRange).toEqual(sourceRange(rendered, setStart, setEnd))
     expect(resolved.documentInvisibleSourceTarget).toEqual({
       enteredByDirection: 'right',
@@ -877,7 +880,7 @@ function sourceRange(
   endOffset = startOffset
 ): NonNullable<EditorState['selectedSourceRange']> {
   const range = createSourceRangeForSelection({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     selection: {
       start: startOffset,

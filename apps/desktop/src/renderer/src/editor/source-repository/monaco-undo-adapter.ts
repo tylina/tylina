@@ -173,7 +173,34 @@ export class MonacoUndoAdapter {
   }
 
   invalidate(model: monaco.editor.ITextModel): void {
-    this.#undoRedoService.removeElements(model.uri)
+    const invalidated = new Map<string, monaco.editor.ITextModel>([
+      [model.uri.toString(), model]
+    ])
+    const pending = [model]
+    while (pending.length > 0) {
+      const current = pending.pop()
+      if (!current) {
+        continue
+      }
+      const elements = this.#undoRedoService.getElements(current.uri)
+      for (const element of [...elements.past, ...elements.future]) {
+        const atomic = this.#atomicElements.get(element as object)
+        if (!atomic) {
+          continue
+        }
+        for (const coupledModel of atomic.models) {
+          const resource = coupledModel.uri.toString()
+          if (!invalidated.has(resource)) {
+            invalidated.set(resource, coupledModel)
+            pending.push(coupledModel)
+          }
+        }
+      }
+    }
+
+    for (const invalidatedModel of invalidated.values()) {
+      this.#undoRedoService.removeElements(invalidatedModel.uri)
+    }
   }
 
   async #runUndoRedo(

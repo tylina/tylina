@@ -1,5 +1,6 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 import type { EditorState } from '../editor/state'
+import { readWorkspaceMainSource } from '../editor/workspace-source'
 import { createSourceEditorDocument } from '../source-editor/model'
 import {
   createCodeTriggerSourceLensDraft,
@@ -94,7 +95,7 @@ export function isSameSourceRange(
 export function createEmptyDocumentStartSourceRange(
   state: EditorState
 ): SourceRange | null {
-  if (state.source.length > 0) {
+  if (readWorkspaceMainSource(state.workspace).length > 0) {
     return null
   }
 

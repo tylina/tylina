@@ -2,6 +2,11 @@ import {
   applyRenderedSvgPages,
   type EditorState
 } from '../../../../src/renderer/src/editor/state'
+import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
+
+export function readEditorMainSource(state: EditorState): string {
+  return readWorkspaceMainSource(state.workspace)
+}
 
 export function createSourceRangeForOffsets(
   state: EditorState,
@@ -59,7 +64,7 @@ function createSourcePositionForOffset(
   state: EditorState,
   offset: number
 ): NonNullable<EditorState['selectedSourceRange']>['start'] {
-  const prefix = state.source.slice(0, offset)
+  const prefix = readEditorMainSource(state).slice(0, offset)
   const lastLineBreak = prefix.lastIndexOf('\n')
 
   return {

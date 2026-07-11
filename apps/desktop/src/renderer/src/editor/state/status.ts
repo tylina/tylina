@@ -5,6 +5,7 @@ import type {
   DocumentCompositionPreviewPatch,
   EditorState
 } from '../types'
+import { readWorkspaceMainSource } from '../workspace-source'
 
 const DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE =
   'DocumentTarget placeholder anchor failed: resolver must identify a text span, visible structure selection, or invisible source target before using a placeholder.'
@@ -68,8 +69,7 @@ export function markDocumentAnchorPreviewCompileFailed(
   patch: DocumentAnchorPreviewPatch,
   compileError: string
 ): EditorState {
-  const committedSource =
-    state.workspace.files[state.workspace.mainFilePath]?.contents ?? state.source
+  const committedSource = readWorkspaceMainSource(state.workspace)
   const selectedOffset = Math.max(
     0,
     Math.min(patch.selectedSourceRange.start.offset, committedSource.length)
@@ -83,7 +83,6 @@ export function markDocumentAnchorPreviewCompileFailed(
 
   if (
     state.documentAnchor === null &&
-    state.source === committedSource &&
     state.compileStatus === 'failed' &&
     state.compileError === resolvedCompileError
   ) {

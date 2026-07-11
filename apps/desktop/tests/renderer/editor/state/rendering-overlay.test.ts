@@ -62,7 +62,8 @@ import {
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets,
-  commitRenderedDraft
+  commitRenderedDraft,
+  readEditorMainSource
 } from './helpers'
 
 describe('desktop editor overlay rendering state', () => {
@@ -287,7 +288,7 @@ describe('desktop editor overlay rendering state', () => {
     expect(placeholderIntent.kind).toBe('placeholder-anchor')
     expect(placeholderState?.selectedSourceRange).toEqual(whitespaceCandidate)
     expect(placeholderState?.documentAnchor?.kind).toBe('document-anchor-preview')
-    expect(placeholderState?.source).toBe(source)
+    expect(placeholderState && readEditorMainSource(placeholderState)).toBe(source)
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'Alpha \u00A0\nBeta\n'
     )
@@ -353,7 +354,7 @@ describe('desktop editor overlay rendering state', () => {
       createSourceRangeForOffsets(anchored, spaceStart + 1)
     )
     expect(anchored.documentAnchor?.kind).toBe('document-anchor-preview')
-    expect(anchored.source).toBe(source)
+    expect(readEditorMainSource(anchored)).toBe(source)
     expect(createEditorCompileWorkspace(anchored).files[
       anchored.workspace.mainFilePath
     ]?.contents).toBe('Alpha \u00A0 Beta\n')

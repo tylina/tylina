@@ -35,7 +35,6 @@ export function projectWorkspaceSourceSnapshot(
 
   return {
     ...state,
-    source: mainSource,
     activeSourceFilePath: files[state.activeSourceFilePath]
       ? state.activeSourceFilePath
       : snapshot.mainFilePath,
@@ -54,6 +53,9 @@ export function projectWorkspaceSourceChange(
   state: EditorState,
   change: WorkspaceSourceChange
 ): EditorState {
+  if (change.origin === 'workspace') {
+    return projectWorkspaceSourceSnapshot(state, change.snapshot)
+  }
   if (
     state.workspace.rootPath !== change.snapshot.rootPath ||
     state.workspace.mainFilePath !== change.snapshot.mainFilePath
@@ -103,7 +105,6 @@ export function projectWorkspaceSourceChange(
 
   return {
     ...state,
-    source: mainSource,
     workspace: {
       ...state.workspace,
       files,

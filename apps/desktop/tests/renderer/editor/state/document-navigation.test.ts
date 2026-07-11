@@ -61,7 +61,8 @@ import {
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
-  createSourceRangeForOffsets
+  createSourceRangeForOffsets,
+  readEditorMainSource
 } from './helpers'
 
 describe('desktop editor document navigation state', () => {
@@ -87,7 +88,7 @@ describe('desktop editor document navigation state', () => {
       'left'
     )
 
-    expect(movedRight.source).toBe(source)
+    expect(readEditorMainSource(movedRight)).toBe(source)
     expect(movedRight.selectedRenderedPositions).toEqual([])
     expect(movedRight.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(movedRight, englishOffset + 'E'.length)

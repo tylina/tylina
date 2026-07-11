@@ -20,7 +20,6 @@ export type CompileStatus =
 export interface EditorState {
   mode: Mode
   activeEditingSurface: EditingSurface
-  source: string
   activeSourceFilePath: string
   workspace: WorkspaceState
   sourceLensPreview: SourceLensPreviewPatch | null

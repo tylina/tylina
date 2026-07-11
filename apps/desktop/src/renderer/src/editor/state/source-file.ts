@@ -22,7 +22,6 @@ export function switchEditorWorkspaceMainFile(
 
   return {
     ...state,
-    source: file.contents,
     workspace,
     selectedSourceRange: null,
     selectionLadderStack: [],

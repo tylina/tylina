@@ -370,6 +370,59 @@ describe('WorkspaceSourceRepository', () => {
     ).toThrow('active composition')
   })
 
+  test('reconciles an external baseline without replacing unchanged materialized models', () => {
+    const { repository } = createRepository()
+    const model = repository.getModel('/workspace/main.typ') as TestTextModel
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+
+    repository.replaceBaseline({
+      mainFilePath: '/workspace/main.typ',
+      files: {
+        '/workspace/main.typ': 'Main',
+        '/workspace/new.typ': 'New'
+      },
+      resources: {
+        '/workspace/image.svg': {
+          path: '/workspace/image.svg',
+          kind: 'image',
+          contentsBase64: 'PHN2Zy8+'
+        }
+      }
+    })
+
+    expect(repository.getModel('/workspace/main.typ')).toBe(model)
+    expect(model.isDisposed()).toBe(false)
+    expect(repository.getSnapshot().files.has('/workspace/chapter.typ')).toBe(false)
+    expect(repository.getSnapshot().files.get('/workspace/new.typ')?.text.getText()).toBe('New')
+    expect(repository.getSnapshot().resources.has('/workspace/image.svg')).toBe(true)
+    expect(repository.getSnapshot().revision).toBe(1)
+    expect(subscriber).toHaveBeenCalledWith(expect.objectContaining({ origin: 'workspace' }))
+  })
+
+  test('replaces a changed materialized baseline in one workspace revision', () => {
+    const { repository } = createRepository()
+    const model = repository.getModel('/workspace/main.typ') as TestTextModel
+    const subscriber = vi.fn()
+    repository.subscribe(subscriber)
+
+    repository.replaceBaseline({
+      mainFilePath: '/workspace/main.typ',
+      files: {
+        '/workspace/main.typ': 'External',
+        '/workspace/chapter.typ': 'Chapter'
+      }
+    })
+
+    expect(repository.getModel('/workspace/main.typ')).toBe(model)
+    expect(model.getValue()).toBe('External')
+    expect(repository.getSnapshot().files.get('/workspace/main.typ')).toMatchObject({
+      version: 1
+    })
+    expect(repository.getSnapshot().revision).toBe(1)
+    expect(subscriber).toHaveBeenCalledTimes(1)
+  })
+
   test('disposes models and ignores stale model events after workspace close', () => {
     const { repository } = createRepository()
     const model = repository.getModel('/workspace/main.typ') as TestTextModel

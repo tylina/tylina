@@ -10,6 +10,7 @@ import {
   createStringSourceTextSnapshot,
   type WorkspaceSourceSnapshot
 } from '../../../../src/renderer/src/editor/source-repository'
+import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
 
 function createSnapshot(revision: number, main = 'Main', chapter = 'Chapter') {
   return {
@@ -58,7 +59,7 @@ describe('editor state source projection', () => {
   test('creates a complete read-only view from a repository workspace snapshot', () => {
     const projected = projectWorkspaceSourceSnapshot(createState(), createSnapshot(4))
 
-    expect(projected.source).toBe('Main')
+    expect(readWorkspaceMainSource(projected.workspace)).toBe('Main')
     expect(projected.workspace.sourceRevision).toBe(4)
     expect(projected.workspace.files).toEqual({
       '/workspace/main.typ': { path: '/workspace/main.typ', contents: 'Main' },
@@ -90,7 +91,7 @@ describe('editor state source projection', () => {
       ]
     })
 
-    expect(projected.source).toBe('Main!')
+    expect(readWorkspaceMainSource(projected.workspace)).toBe('Main!')
     expect(projected.workspace.files['/workspace/chapter.typ']).toBe(
       state.workspace.files['/workspace/chapter.typ']
     )

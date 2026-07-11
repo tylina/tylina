@@ -9,6 +9,7 @@ export type {
   SourceTextReader,
   SourceTextSnapshot,
   WorkspaceSourceChange,
+  WorkspaceSourceBaseline,
   WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditCommand,
   WorkspaceSourceEditResult,

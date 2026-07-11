@@ -1,4 +1,5 @@
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
+import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
 
 export function createSourceRangeForOffsets(
   state: EditorState,
@@ -16,7 +17,7 @@ function createSourcePositionForOffset(
   state: EditorState,
   offset: number
 ): NonNullable<EditorState['selectedSourceRange']>['start'] {
-  const sourceBeforeOffset = state.source.slice(0, offset)
+  const sourceBeforeOffset = readWorkspaceMainSource(state.workspace).slice(0, offset)
   const lines = sourceBeforeOffset.split('\n')
 
   return {

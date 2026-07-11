@@ -131,24 +131,6 @@ export function createWorkspaceState({
   }
 }
 
-export function updateWorkspaceFile(
-  workspace: WorkspaceState,
-  file: WorkspaceFile
-): WorkspaceState {
-  if (workspace.files[file.path]?.contents === file.contents) {
-    return workspace
-  }
-
-  return {
-    ...workspace,
-    files: {
-      ...workspace.files,
-      [file.path]: { ...file }
-    },
-    sourceRevision: workspace.sourceRevision + 1
-  }
-}
-
 export function recordSuccessfulRender(
   workspace: WorkspaceState,
   renderResult: { pages: RenderedPageMetadata[] }

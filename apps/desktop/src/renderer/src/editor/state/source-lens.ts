@@ -26,7 +26,7 @@ export function applySourceLensPreviewDraft(
   const originalSource =
     activePatch?.originalSource ??
     state.workspace.files[filePath]?.contents ??
-    (filePath === state.workspace.mainFilePath ? state.source : null)
+    null
   if (originalSource === null) {
     return state
   }

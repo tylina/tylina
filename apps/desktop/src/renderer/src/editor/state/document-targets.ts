@@ -40,6 +40,7 @@ import type {
   DocumentTargetMoveIntent,
   EditorState
 } from '../types'
+import { readWorkspaceMainSource } from '../workspace-source'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
@@ -71,14 +72,14 @@ export function createDocumentCaretMoveTargetRange(
   }
 
   const offset = createDocumentCaretMoveOffset(
-    state.source,
+    readWorkspaceMainSource(state.workspace),
     selection,
     direction,
     granularity
   )
 
   return createCollapsedSourceRange({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     offset
   })
@@ -90,7 +91,7 @@ function createDocumentTargetBoundaryMoveRange(
   direction: DocumentArrowDirection
 ): SourceRange | null {
   const selection = createSourceSelectionForRange({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     selectedSourceRange: range
   })
@@ -99,12 +100,12 @@ function createDocumentTargetBoundaryMoveRange(
   }
 
   return createCollapsedSourceRange({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     offset:
       direction === 'left' || direction === 'up'
-        ? previousSourceOffset(state.source, selection.start)
-        : nextSourceOffset(state.source, selection.end)
+        ? previousSourceOffset(readWorkspaceMainSource(state.workspace), selection.start)
+        : nextSourceOffset(readWorkspaceMainSource(state.workspace), selection.end)
   })
 }
 
@@ -200,20 +201,20 @@ export function createDocumentDeletionTargetProbeRange(
     }
 
     return createCollapsedSourceRange({
-      source: state.source,
+      source: readWorkspaceMainSource(state.workspace),
       mainFilePath: state.workspace.mainFilePath,
-      offset: previousSourceOffset(state.source, selection.start)
+      offset: previousSourceOffset(readWorkspaceMainSource(state.workspace), selection.start)
     })
   }
 
-  if (selection.end === state.source.length) {
+  if (selection.end === readWorkspaceMainSource(state.workspace).length) {
     return null
   }
 
   return createCollapsedSourceRange({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
-    offset: nextSourceOffset(state.source, selection.end)
+    offset: nextSourceOffset(readWorkspaceMainSource(state.workspace), selection.end)
   })
 }
 
@@ -255,7 +256,7 @@ export function applyDocumentDeletionTargetResolution(
   const selectedSourceRange =
     state.selectedSourceRange ??
     createCollapsedSourceRange({
-      source: state.source,
+      source: readWorkspaceMainSource(state.workspace),
       mainFilePath: state.workspace.mainFilePath,
       offset: selection.start
     })
@@ -404,14 +405,14 @@ export function applyDocumentCaretMove(
 }
 
 export function applyDocumentProviderMissPlaceholderAnchor(state: EditorState): EditorState {
-  if (!isDocumentEditingSurfaceActive(state) || state.source.length > 0) {
+  if (!isDocumentEditingSurfaceActive(state) || readWorkspaceMainSource(state.workspace).length > 0) {
     return state
   }
 
   return applyDocumentPlaceholderAnchorRange(
     state,
     createCollapsedSourceRange({
-      source: state.source,
+      source: readWorkspaceMainSource(state.workspace),
       mainFilePath: state.workspace.mainFilePath,
       offset: 0
     })
@@ -537,13 +538,13 @@ export function applyDocumentSelectionMove(
     state.documentSelectionFocusOffset ??
     (isBackwardDocumentArrowDirection(direction) ? selection.start : selection.end)
   const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
-    state.source,
+    readWorkspaceMainSource(state.workspace),
     focusOffset,
     direction,
     granularity
   )
   const selectedSourceRange = createSourceRangeForSelection({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     selection: {
       start: Math.min(anchorOffset, nextFocusOffset),
@@ -756,7 +757,7 @@ function applyDocumentPlaceholderAnchorRange(
   selectedSourceRange: SourceRange
 ): EditorState {
   const anchorSource = createDocumentPlaceholderAnchorPreviewSource(
-    state.source,
+    readWorkspaceMainSource(state.workspace),
     selectedSourceRange
   )
   return {

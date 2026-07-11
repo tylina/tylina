@@ -139,3 +139,9 @@ export interface WorkspaceSourceRepositoryOptions {
   resources?: Readonly<Record<string, WorkspaceSourceResource>>
   modelFactory: WorkspaceTextModelFactory
 }
+
+export interface WorkspaceSourceBaseline {
+  readonly mainFilePath: string
+  readonly files: Readonly<Record<string, string>>
+  readonly resources?: Readonly<Record<string, WorkspaceSourceResource>>
+}

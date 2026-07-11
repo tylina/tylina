@@ -6,14 +6,15 @@ import {
   createInitialEditorState
 } from '../../../../src/renderer/src/editor/state'
 import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/source-text'
+import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
 
 describe('orthogonal transient preview state', () => {
   test('derives compile input without modifying canonical workspace source', () => {
     const state = createInitialEditorState('Main')
     const caret = createCollapsedSourceRange({
-      source: state.source,
+      source: readWorkspaceMainSource(state.workspace),
       mainFilePath: state.workspace.mainFilePath,
-      offset: state.source.length
+      offset: readWorkspaceMainSource(state.workspace).length
     })
     const previewState = {
       ...state,
@@ -38,7 +39,7 @@ describe('orthogonal transient preview state', () => {
 
     const compileWorkspace = createEditorCompileWorkspace(previewState)
 
-    expect(previewState.source).toBe('Main')
+    expect(readWorkspaceMainSource(previewState.workspace)).toBe('Main')
     expect(previewState.workspace.files[state.workspace.mainFilePath]?.contents).toBe('Main')
     expect(compileWorkspace.files[state.workspace.mainFilePath]?.contents).toBe(
       'Main候选\u00A0'

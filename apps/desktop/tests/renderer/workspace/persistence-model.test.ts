@@ -20,6 +20,7 @@ import {
   removePersistedRecentEntry,
   selectNextPersistedRecentEntryAfterRemoval
 } from '../../../src/renderer/src/workspace/persistence-model'
+import { readWorkspaceMainSource } from '../../../src/renderer/src/editor/workspace-source'
 
 const draftId = '20260706-154530'
 const draftRootPath = `/drafts/${draftId}`
@@ -250,7 +251,7 @@ describe('workspace persistence model', () => {
     expect(restored.workspace.rootPath).toBe(draftRootPath)
     expect(restored.workspace.mainFilePath).toBe(draftNotesFilePath)
     expect(restored.activeSourceFilePath).toBe(draftMainFilePath)
-    expect(restored.source).toBe('= Notes\n')
+    expect(readWorkspaceMainSource(restored.workspace)).toBe('= Notes\n')
     expect(restored.mode).toBe('split')
     expect(restored.compileStatus).toBe('first-render-pending')
     expect(restored.preview.kind).toBe('loading')

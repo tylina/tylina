@@ -43,20 +43,5 @@ export function canApplyDocumentTargetMoveResolution(
 }
 
 function createCanonicalDocumentTargetWorkspace(state: EditorState): WorkspaceState {
-  const mainFile = state.workspace.files[state.workspace.mainFilePath]
-  if (mainFile?.contents === state.source) {
-    return state.workspace
-  }
-
-  return {
-    ...state.workspace,
-    files: {
-      ...state.workspace.files,
-      [state.workspace.mainFilePath]: {
-        path: state.workspace.mainFilePath,
-        contents: state.source
-      }
-    },
-    sourceRevision: state.workspace.sourceRevision + 1
-  }
+  return state.workspace
 }

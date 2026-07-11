@@ -96,9 +96,11 @@ function stateAt(source: string, offset: number): DocumentWhitespaceHintState {
   return {
     mode: 'document',
     activeEditingSurface: 'document',
-    source,
     workspace: {
-      mainFilePath
+      mainFilePath,
+      files: {
+        [mainFilePath]: { contents: source }
+      }
     },
     selectedSourceRange: {
       filePath: mainFilePath,

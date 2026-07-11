@@ -6,6 +6,7 @@ import {
   type SourceSelection
 } from '../source-pane'
 import type { EditorState } from '../types'
+import { readWorkspaceMainSource } from '../workspace-source'
 
 const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
 
@@ -29,7 +30,7 @@ export function createEditableDocumentSelection(state: EditorState): SourceSelec
   }
 
   return createSourceSelectionForRange({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     selectedSourceRange: state.selectedSourceRange
   })

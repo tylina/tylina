@@ -239,6 +239,57 @@ describe('MonacoWorkspaceSourceRepository', () => {
     expect(reopened.getSnapshot().revision).toBe(0)
   })
 
+  test('invalidates every branch coupled to an externally replaced atomic resource', async () => {
+    const repository = createRepository()
+    const command = createTwoFileCommand(repository)
+    repository.applyWorkspaceTextEdit(command)
+    const snapshot = repository.getSnapshot()
+
+    repository.replaceBaseline({
+      mainFilePath: snapshot.mainFilePath,
+      files: {
+        [command.files[0].filePath]: 'External',
+        [command.files[1].filePath]: 'Chapter?'
+      }
+    })
+
+    expect(await repository.undo(command.files[1].filePath)).toMatchObject({ status: 'noop' })
+    expect(repository.getSnapshot().files.get(command.files[0].filePath)?.text.getText())
+      .toBe('External')
+    expect(repository.getSnapshot().files.get(command.files[1].filePath)?.text.getText())
+      .toBe('Chapter?')
+  })
+
+  test('preserves native history when a baseline refresh changes only resources', async () => {
+    const repository = createRepository()
+    const snapshot = repository.getSnapshot()
+    const model = repository.getModel(snapshot.mainFilePath)
+    const end = model.getPositionAt(model.getValueLength())
+    model.pushEditOperations(null, [{
+      range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column),
+      text: '!'
+    }], () => null)
+    const edited = repository.getSnapshot()
+
+    repository.replaceBaseline({
+      mainFilePath: edited.mainFilePath,
+      files: Object.fromEntries(
+        [...edited.files].map(([path, file]) => [path, file.text.getText()])
+      ),
+      resources: {
+        [`${edited.rootPath}/image.svg`]: {
+          path: `${edited.rootPath}/image.svg`,
+          kind: 'image',
+          contentsBase64: 'PHN2Zy8+'
+        }
+      }
+    })
+
+    expect(repository.getModel(edited.mainFilePath)).toBe(model)
+    expect(await repository.undo(edited.mainFilePath)).toMatchObject({ status: 'applied' })
+    expect(repository.getSnapshot().files.get(edited.mainFilePath)?.text.getText()).toBe('Main')
+  })
+
   test('publishes every Document input synchronously while Monaco groups word-level undo', async () => {
     const repository = createRepository()
     const initial = repository.getSnapshot()

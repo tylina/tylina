@@ -64,7 +64,6 @@ export function createInitialEditorState(source = initialSource): EditorState {
   return {
     mode: 'document',
     activeEditingSurface: 'document',
-    source,
     activeSourceFilePath: workspace.mainFilePath,
     workspace: rendered.workspace,
     sourceLensPreview: null,
@@ -96,7 +95,6 @@ export function createInitialEditorStateFromWorkspace(
   return {
     mode: 'document',
     activeEditingSurface: 'document',
-    source,
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: rendered.workspace,
     sourceLensPreview: null,
@@ -129,7 +127,6 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
   return {
     mode: 'document',
     activeEditingSurface: 'document',
-    source,
     activeSourceFilePath: workspace.mainFilePath,
     workspace,
     sourceLensPreview: null,
@@ -154,13 +151,10 @@ export function createInitialLoadingEditorStateFromWorkspace(
   workspace: WorkspaceState
 ): EditorState {
   const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
-  const source =
-    runtimeWorkspace.files[runtimeWorkspace.mainFilePath]?.contents ?? initialSource
 
   return {
     mode: 'document',
     activeEditingSurface: 'document',
-    source,
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: runtimeWorkspace,
     sourceLensPreview: null,

@@ -2,6 +2,7 @@ import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
 import type { EditorState, RenderedSelectionBox } from '../editor/state'
+import { readWorkspaceMainSource } from '../editor/workspace-source'
 
 export interface SourceLensDraft {
   range: SourceRange
@@ -611,7 +612,7 @@ function createSelectionLabelTriggerSourceLensDraft(
     state.selectedSourceRange.end.offset
   )
   const range = createSourceRangeForSelection({
-    source: state.source,
+    source: readWorkspaceMainSource(state.workspace),
     mainFilePath: state.workspace.mainFilePath,
     selection: { start: insertionOffset, end: insertionOffset }
   })

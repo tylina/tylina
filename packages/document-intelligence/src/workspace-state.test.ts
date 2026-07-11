@@ -3,8 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createRenderedHitForSnapshot,
   createWorkspaceState,
-  recordSuccessfulRender,
-  updateWorkspaceFile
+  recordSuccessfulRender
 } from './index'
 
 describe('workspace state', () => {
@@ -29,53 +28,17 @@ describe('workspace state', () => {
     })
   })
 
-  test('increments source revision when a file changes without advancing render generation', () => {
-    const workspace = createWorkspaceState({
-      rootPath: '/project',
-      mainFilePath: '/project/main.typ',
-      files: {
-        '/project/main.typ': '= Title\n'
-      }
-    })
-
-    const nextWorkspace = updateWorkspaceFile(workspace, {
-      path: '/project/main.typ',
-      contents: '= Changed\n'
-    })
-
-    expect(nextWorkspace.sourceRevision).toBe(1)
-    expect(nextWorkspace.renderGeneration).toBe(0)
-    expect(nextWorkspace.files['/project/main.typ']?.contents).toBe('= Changed\n')
-  })
-
-  test('does not increment source revision when file contents are unchanged', () => {
-    const workspace = createWorkspaceState({
-      rootPath: '/project',
-      mainFilePath: '/project/main.typ',
-      files: {
-        '/project/main.typ': '= Title\n'
-      }
-    })
-
-    const nextWorkspace = updateWorkspaceFile(workspace, {
-      path: '/project/main.typ',
-      contents: '= Title\n'
-    })
-
-    expect(nextWorkspace).toBe(workspace)
-  })
-
   test('records successful renders as snapshots tied to the current source revision', () => {
-    const workspace = updateWorkspaceFile(
-      createWorkspaceState({
+    const workspace = {
+      ...createWorkspaceState({
         rootPath: '/project',
         mainFilePath: '/project/main.typ',
         files: {
-          '/project/main.typ': '= Title\n'
+          '/project/main.typ': '= Changed\n'
         }
       }),
-      { path: '/project/main.typ', contents: '= Changed\n' }
-    )
+      sourceRevision: 1
+    }
 
     const result = recordSuccessfulRender(workspace, {
       pages: [{ pageIndex: 0, pageSize: { width: 595, height: 842 }, pageOffset: { x: 0, y: 0 } }]

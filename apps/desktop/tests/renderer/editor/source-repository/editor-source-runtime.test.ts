@@ -72,4 +72,24 @@ describe('EditorSourceRuntime', () => {
       files: [{ filePath: '/workspace/main.typ', fileVersion: 1 }]
     })
   })
+
+  test('keeps the repository and stable models for a same-root baseline refresh', () => {
+    const runtime = new EditorSourceRuntime({
+      workspace: createWorkspace('/workspace', 'Main'),
+      onChange: vi.fn()
+    })
+    runtimes.push(runtime)
+    const repository = runtime.repository
+    const model = repository.getModel('/workspace/main.typ')
+    const refreshed = createWorkspace('/workspace', 'Main')
+    refreshed.resources['/workspace/image.svg'] = {
+      path: '/workspace/image.svg',
+      kind: 'image',
+      contentsBase64: 'PHN2Zy8+'
+    }
+
+    expect(runtime.syncWorkspace(refreshed)).toBe(repository)
+    expect(runtime.repository.getModel('/workspace/main.typ')).toBe(model)
+    expect(model.isDisposed()).toBe(false)
+  })
 })

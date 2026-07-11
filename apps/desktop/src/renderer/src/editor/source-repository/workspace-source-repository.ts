@@ -6,11 +6,13 @@ import type {
   Disposable,
   SourceTextChange,
   WorkspaceSourceChange,
+  WorkspaceSourceBaseline,
   WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditCommand,
   WorkspaceSourceEditResult,
   WorkspaceSourceFileSnapshot,
   WorkspaceSourceRepositoryOptions,
+  WorkspaceSourceResource,
   WorkspaceSourceSnapshot,
   WorkspaceTextEdit,
   WorkspaceTextModel,
@@ -65,7 +67,7 @@ export class WorkspaceSourceRepository {
   #mainFilePath: string
   readonly #modelFactory: WorkspaceSourceRepositoryOptions['modelFactory']
   readonly #files = new Map<string, SourceFile>()
-  readonly #resources: WorkspaceSourceSnapshot['resources']
+  readonly #resources = new Map<string, WorkspaceSourceResource>()
   readonly #subscribers = new Set<WorkspaceSourceSubscriber>()
   readonly #notificationQueue: WorkspaceSourceChange[] = []
 
@@ -95,12 +97,9 @@ export class WorkspaceSourceRepository {
       throw new Error(`Workspace main file does not exist: ${this.#mainFilePath}`)
     }
 
-    this.#resources = new Map(
-      Object.entries(options.resources ?? {}).map(([path, resource]) => [
-        path,
-        Object.freeze({ ...resource, path })
-      ])
-    )
+    for (const [path, resource] of Object.entries(options.resources ?? {})) {
+      this.#resources.set(path, Object.freeze({ ...resource, path }))
+    }
     this.#snapshot = this.#createSnapshot()
   }
 
@@ -164,6 +163,126 @@ export class WorkspaceSourceRepository {
     return [...this.#files.values()].flatMap((file) =>
       file.kind === 'model' ? [file.model] : []
     )
+  }
+
+  getMaterializedModel(filePath: string): WorkspaceTextModel | null {
+    this.#assertActive()
+    const file = this.#files.get(filePath)
+    return file?.kind === 'model' ? file.model : null
+  }
+
+  replaceBaseline(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
+    this.#assertActive()
+    if (this.#composition || this.#mutation) {
+      throw new Error('Cannot replace workspace baseline during an active edit')
+    }
+    if (baseline.files[baseline.mainFilePath] === undefined) {
+      throw new Error(`Workspace baseline main file does not exist: ${baseline.mainFilePath}`)
+    }
+
+    const nextResources = new Map(
+      Object.entries(baseline.resources ?? {}).map(([path, resource]) => [
+        path,
+        Object.freeze({ ...resource, path })
+      ])
+    )
+    const changedPaths = new Set<string>()
+    for (const [path, file] of this.#files) {
+      if (baseline.files[path] !== this.#readFileText(file)) {
+        changedPaths.add(path)
+      }
+    }
+    for (const path of Object.keys(baseline.files)) {
+      if (!this.#files.has(path)) {
+        changedPaths.add(path)
+      }
+    }
+    const resourcesChanged = !areResourceMapsEqual(this.#resources, nextResources)
+    if (
+      changedPaths.size === 0 &&
+      !resourcesChanged &&
+      baseline.mainFilePath === this.#mainFilePath
+    ) {
+      return this.#snapshot
+    }
+
+    const changedModels: Array<{ file: MaterializedSourceFile; before: string }> = []
+    this.#mutation = { origin: 'workspace', changes: new Map() }
+    try {
+      for (const path of changedPaths) {
+        const current = this.#files.get(path)
+        const nextText = baseline.files[path]
+        if (current?.kind !== 'model' || nextText === undefined) {
+          continue
+        }
+        const before = current.model.getValue()
+        changedModels.push({ file: current, before })
+        current.model.applyEdits([{ start: 0, end: before.length, insert: nextText }])
+      }
+    } catch (error) {
+      for (const { file, before } of changedModels.reverse()) {
+        const current = file.model.getValue()
+        if (current !== before) {
+          file.model.applyEdits([{ start: 0, end: current.length, insert: before }])
+        }
+      }
+      this.#mutation = null
+      throw error
+    }
+
+    const mutation = this.#mutation
+    this.#mutation = null
+    for (const [path, current] of [...this.#files]) {
+      const nextText = baseline.files[path]
+      if (nextText === undefined) {
+        if (current.kind === 'model') {
+          current.modelSubscription.dispose()
+          current.model.dispose()
+        }
+        this.#files.delete(path)
+      } else if (current.kind === 'raw' && current.contents !== nextText) {
+        this.#files.set(path, {
+          ...current,
+          contents: nextText,
+          version: current.version + 1
+        })
+      }
+    }
+    for (const [path, contents] of Object.entries(baseline.files)) {
+      if (!this.#files.has(path)) {
+        this.#files.set(path, { kind: 'raw', path, contents, version: 0 })
+      }
+    }
+    this.#resources.clear()
+    for (const [path, resource] of nextResources) {
+      this.#resources.set(path, resource)
+    }
+    this.#mainFilePath = baseline.mainFilePath
+
+    const pendingChanges = [...(mutation?.changes.values() ?? [])]
+    for (const pending of pendingChanges) {
+      pending.file.version += 1
+      pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
+    }
+    this.#revision += 1
+    this.#snapshot = this.#createSnapshot()
+    this.#notificationQueue.push({
+      workspaceId: this.#id,
+      workspaceRevision: this.#revision,
+      files: pendingChanges.map((pending) => ({
+        filePath: pending.file.path,
+        fileVersion: pending.file.version,
+        modelVersion: pending.file.model.getVersionId(),
+        changes: pending.changes,
+        isUndoing: false,
+        isRedoing: false,
+        resultingSelections: null
+      })),
+      origin: 'workspace',
+      snapshot: this.#snapshot
+    })
+    this.#flushNotifications()
+    return this.#snapshot
   }
 
   setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
@@ -561,6 +680,26 @@ export class WorkspaceSourceRepository {
       throw new Error('Workspace source repository has been disposed')
     }
   }
+}
+
+function areResourceMapsEqual(
+  left: ReadonlyMap<string, WorkspaceSourceResource>,
+  right: ReadonlyMap<string, WorkspaceSourceResource>
+): boolean {
+  if (left.size !== right.size) {
+    return false
+  }
+  for (const [path, resource] of left) {
+    const other = right.get(path)
+    if (
+      !other ||
+      resource.kind !== other.kind ||
+      resource.contentsBase64 !== other.contentsBase64
+    ) {
+      return false
+    }
+  }
+  return true
 }
 
 export function normalizeWorkspaceTextEdits(

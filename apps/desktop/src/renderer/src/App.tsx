@@ -99,6 +99,7 @@ import {
   projectWorkspaceSourceChange,
   projectWorkspaceSourceSnapshot
 } from './editor/source-repository/editor-state-projection'
+import { readWorkspaceMainSource } from './editor/workspace-source'
 
 export function App(): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
@@ -131,7 +132,7 @@ export function App(): JSX.Element {
     })
   }
   const replaceEditorState = useCallback((nextState: EditorState) => {
-    const repository = editorSourceRuntimeRef.current?.openWorkspace(nextState.workspace)
+    const repository = editorSourceRuntimeRef.current?.syncWorkspace(nextState.workspace)
     documentSourceCommandsRef.current?.reset()
     setEditorState(
       repository
@@ -201,7 +202,7 @@ export function App(): JSX.Element {
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isProviderUnavailable = !documentIntelligence
   const sourceSelection = createSourceSelectionForRange({
-    source: editorState.source,
+    source: readWorkspaceMainSource(editorState.workspace),
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
@@ -218,7 +219,7 @@ export function App(): JSX.Element {
     Boolean(documentIntelligence && sourceSelection) &&
     editorState.preview.kind === 'typst'
   const selectedSourceText = createSelectedSourceText({
-    source: editorState.source,
+    source: readWorkspaceMainSource(editorState.workspace),
     mainFilePath: editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
@@ -477,7 +478,7 @@ export function App(): JSX.Element {
     const mappingRequestKey = createEditorCompileRequestKey(editorState)
     const selectedRange = editorState.selectedSourceRange
     const selectedSource =
-      workspace.files[selectedRange.filePath]?.contents ?? editorState.source
+      workspace.files[selectedRange.filePath]?.contents ?? readWorkspaceMainSource(editorState.workspace)
     let cancelled = false
 
     const renderedMappingPromise = shouldResolveSelection

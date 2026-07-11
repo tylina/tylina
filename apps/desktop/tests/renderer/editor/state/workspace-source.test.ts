@@ -63,6 +63,7 @@ import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import {
   createSourceRangeForOffsets,
   createSourceRangeForFileOffsets,
+  readEditorMainSource,
   withWorkspaceFile
 } from './helpers'
 
@@ -209,7 +210,7 @@ describe('desktop editor workspace source state', () => {
       sourceSelection: { start, end }
     })
     expect(selected.workspace.mainFilePath).toBe('/untitled/main.typ')
-    expect(selected.source).toBe(mainSource)
+    expect(readEditorMainSource(selected)).toBe(mainSource)
   })
 
   test('document source range selection rejects package or external file locations', () => {
@@ -264,7 +265,7 @@ describe('desktop editor workspace source state', () => {
     expect(opened.activeEditingSurface).toBe('source')
     expect(opened.activeSourceFilePath).toBe(depFilePath)
     expect(opened.workspace.mainFilePath).toBe('/untitled/main.typ')
-    expect(opened.source).toBe(mainSource)
+    expect(readEditorMainSource(opened)).toBe(mainSource)
     expect(opened.workspace.files[depFilePath]?.contents).toBe(depSource)
     expect(opened.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
     expect(opened.selectedSourceRange).toBeNull()
@@ -292,7 +293,7 @@ describe('desktop editor workspace source state', () => {
     const switched = switchEditorWorkspaceMainFile(rendered, chapterPath)
 
     expect(switched.workspace.mainFilePath).toBe(chapterPath)
-    expect(switched.source).toBe(chapterSource)
+    expect(readEditorMainSource(switched)).toBe(chapterSource)
     expect(switched.workspace.files[chapterPath]?.contents).toBe(chapterSource)
     expect(switched.activeSourceFilePath).toBe(chapterPath)
     expect(switched.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)

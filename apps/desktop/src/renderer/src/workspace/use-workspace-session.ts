@@ -696,7 +696,6 @@ function applyWorkspaceFolderRefreshToEditorState(
 
   return {
     ...state,
-    source: files[mainFilePath]?.contents ?? state.source,
     activeSourceFilePath,
     workspace: {
       ...state.workspace,
