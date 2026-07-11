@@ -60,7 +60,7 @@ describe('source editor model', () => {
     }
 
     expect(bindSourceEditorDocumentToModel(document, {
-      uri: { toString: () => document.uri },
+      uri: { toString: () => 'untitled:/main.typ' },
       getValue: () => '= New\n',
       getVersionId: () => 9
     })).toEqual({

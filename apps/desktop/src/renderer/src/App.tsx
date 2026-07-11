@@ -16,8 +16,6 @@ import {
   createDocumentWhitespaceHint,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
-  createInitialEditorState,
-  createInitialLoadingEditorState,
   createRenderedEventDetail,
   createSelectedSourceText,
   createSelectedWorkspaceSourceText,
@@ -101,7 +99,13 @@ import {
 } from './editor/source-repository/editor-state-projection'
 import { readWorkspaceMainSource } from './editor/workspace-source'
 
-export function App(): JSX.Element {
+export function App({
+  initialEditorState,
+  editorSourceRuntime
+}: {
+  initialEditorState: EditorState
+  editorSourceRuntime: EditorSourceRuntime
+}): JSX.Element {
   const documentIntelligence = window.tylina?.documentIntelligence
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
   const editorSettings = window.tylina?.editorSettings
@@ -109,20 +113,16 @@ export function App(): JSX.Element {
   const templateGallery = window.tylina?.templateGallery
   const exportApi = window.tylina?.export
   const symbolPalette = window.tylina?.symbolPalette
-  const [editorState, setEditorState] = useState<EditorState>(() =>
-    documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
-  )
+  const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
-  const editorSourceRuntimeRef = useRef<EditorSourceRuntime | null>(null)
-  if (!editorSourceRuntimeRef.current) {
-    editorSourceRuntimeRef.current = new EditorSourceRuntime({
-      workspace: editorState.workspace,
-      onChange(change) {
-        setEditorState((currentState) => projectWorkspaceSourceChange(currentState, change))
-      }
+  const editorSourceRuntimeRef = useRef(editorSourceRuntime)
+  useEffect(() => {
+    editorSourceRuntime.setChangeHandler((change) => {
+      setEditorState((currentState) => projectWorkspaceSourceChange(currentState, change))
     })
-  }
+    return () => editorSourceRuntime.setChangeHandler(null)
+  }, [editorSourceRuntime])
   const documentSourceCommandsRef = useRef<DocumentSourceCommands | null>(null)
   if (!documentSourceCommandsRef.current) {
     documentSourceCommandsRef.current = new DocumentSourceCommands({
@@ -417,13 +417,6 @@ export function App(): JSX.Element {
     openSourceLensDraft
   })
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
-
-  useEffect(() => {
-    return () => {
-      editorSourceRuntimeRef.current?.dispose()
-      editorSourceRuntimeRef.current = null
-    }
-  }, [])
 
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)

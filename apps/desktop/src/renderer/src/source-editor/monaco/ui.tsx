@@ -23,6 +23,7 @@ import {
 } from './typst-config'
 import { registerSourceEditorHistoryCommands } from './history-commands'
 import { MonacoCompositionGate } from './composition-gate'
+import { isSameMonacoSourceEditorUri } from '../uri'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -92,7 +93,7 @@ export function MonacoSourceEditor({
       return
     }
 
-    if (model.uri.toString() !== sourceDocument.uri) {
+    if (!isSameMonacoSourceEditorUri(model.uri.toString(), sourceDocument.uri)) {
       throw new Error(`Source editor model URI does not match document: ${sourceDocument.uri}`)
     }
     modelRef.current = model

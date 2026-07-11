@@ -7,6 +7,7 @@ import {
 } from './monaco-workspace-edit-bridge'
 import type { Disposable, WorkspaceSourceChange } from './types'
 import { createSourceEditorUri } from '../../source-editor/model'
+import { isSameMonacoSourceEditorUri } from '../../source-editor/uri'
 
 let workspaceGeneration = 0
 
@@ -14,7 +15,7 @@ export class EditorSourceRuntime {
   #repository: MonacoWorkspaceSourceRepository
   #subscription: Disposable
   #workspace: WorkspaceState
-  readonly #onChange: (change: WorkspaceSourceChange) => void
+  #onChange: ((change: WorkspaceSourceChange) => void) | null
   readonly #workspaceEditHandler: MonacoWorkspaceEditHandler
 
   constructor({
@@ -22,13 +23,13 @@ export class EditorSourceRuntime {
     onChange
   }: {
     workspace: WorkspaceState
-    onChange: (change: WorkspaceSourceChange) => void
+    onChange?: (change: WorkspaceSourceChange) => void
   }) {
     const bridge = initializeTylinaMonacoServices()
-    this.#onChange = onChange
+    this.#onChange = onChange ?? null
     this.#workspace = workspace
     this.#repository = createRepository(workspace)
-    this.#subscription = this.#repository.subscribe(onChange)
+    this.#subscription = this.#repository.subscribe((change) => this.#onChange?.(change))
     this.#workspaceEditHandler = (edits) => this.#applyMonacoWorkspaceEdit(edits)
     bridge.bind(this.#workspaceEditHandler)
   }
@@ -37,11 +38,15 @@ export class EditorSourceRuntime {
     return this.#repository
   }
 
+  setChangeHandler(handler: ((change: WorkspaceSourceChange) => void) | null): void {
+    this.#onChange = handler
+  }
+
   openWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
     const previousRepository = this.#repository
     const previousSubscription = this.#subscription
     const nextRepository = createRepository(workspace)
-    const nextSubscription = nextRepository.subscribe(this.#onChange)
+    const nextSubscription = nextRepository.subscribe((change) => this.#onChange?.(change))
 
     this.#repository = nextRepository
     this.#workspace = workspace
@@ -84,8 +89,11 @@ export class EditorSourceRuntime {
 
     for (const edit of edits) {
       const resource = readResourceUri(edit)
-      const filePath = [...snapshot.files.keys()].find(
-        (path) => createSourceEditorUri({ workspace: this.#workspace, filePath: path }) === resource
+      const filePath = [...snapshot.files.keys()].find((path) =>
+        isSameMonacoSourceEditorUri(
+          createSourceEditorUri({ workspace: this.#workspace, filePath: path }),
+          resource
+        )
       )
       if (!filePath) {
         throw new Error(`Monaco workspace edit targets an unmanaged resource: ${resource}`)

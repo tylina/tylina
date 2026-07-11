@@ -1,4 +1,5 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
+import { isSameMonacoSourceEditorUri } from './uri'
 
 export interface LspPosition {
   line: number
@@ -53,7 +54,7 @@ export function bindSourceEditorDocumentToModel(
   model: SourceEditorTextModelView
 ): SourceEditorDocument {
   const uri = model.uri.toString()
-  if (uri !== document.uri) {
+  if (!isSameMonacoSourceEditorUri(uri, document.uri)) {
     throw new Error(`Source editor model URI does not match document: ${document.uri}`)
   }
 
