@@ -35,6 +35,12 @@ import {
 } from '../../source-editor/monaco/language-features'
 import { createSourceEditorFormattingOptions } from '../../source-editor/monaco/formatting'
 import {
+  createMonacoCompletionRange,
+  createSourceEditorCompletionContextFromMonaco,
+  emptyMonacoCodeActionList,
+  emptyMonacoInlayHintList
+} from '../../source-editor/monaco/language-provider-helpers'
+import {
   TINYMIST_COMPLETION_TRIGGER_CHARACTERS,
   TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS
 } from '../../source-editor/monaco/typst-config'
@@ -66,14 +72,10 @@ import {
   localizeSourceLensRenameWorkspaceEdit
 } from '../language-navigation'
 import {
-  createMonacoCompletionRange,
-  createSourceEditorCompletionContextFromMonaco,
   createSourceLensHover,
   createSourceLensLanguageFeatureDocumentRequest,
   createSourceLensLanguageFeatureRangeRequest,
-  createSourceLensLanguageFeatureRequest,
-  emptySourceLensMonacoCodeActionList,
-  emptySourceLensMonacoInlayHintList
+  createSourceLensLanguageFeatureRequest
 } from './language-provider-helpers'
 import {
   createSourceLensInlayHintCacheScope,
@@ -459,7 +461,7 @@ export function registerSourceLensMonacoLanguageProviders({
           languageServiceSessionRef
         })
         if (!request) {
-          return emptySourceLensMonacoCodeActionList()
+          return emptyMonacoCodeActionList()
         }
 
         try {
@@ -479,7 +481,7 @@ export function registerSourceLensMonacoLanguageProviders({
           })
         } catch (error) {
           console.error('Source lens code action failed', error)
-          return emptySourceLensMonacoCodeActionList()
+          return emptyMonacoCodeActionList()
         }
       },
       async resolveCodeAction(action) {
@@ -726,7 +728,7 @@ export function registerSourceLensMonacoLanguageProviders({
           languageServiceSessionRef
         })
         if (!request) {
-          return emptySourceLensMonacoInlayHintList()
+          return emptyMonacoInlayHintList()
         }
 
         try {
@@ -759,7 +761,7 @@ export function registerSourceLensMonacoLanguageProviders({
               uri: request.context.document.uri,
               scope: createSourceLensInlayHintCacheScope(request.context),
               range
-            }) ?? emptySourceLensMonacoInlayHintList()
+            }) ?? emptyMonacoInlayHintList()
           )
         }
       },

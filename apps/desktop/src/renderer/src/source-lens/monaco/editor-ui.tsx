@@ -16,7 +16,7 @@ import {
   localizeSourceLensDiagnosticMarkers,
   type SourceLensLanguageContext
 } from '../language-context'
-import { registerSourceLensMonacoLanguageProviders } from './language-providers'
+import { bindSourceLensMonacoLanguageProviders } from './language-provider-registry'
 import { MonacoCompositionGate } from '../../source-editor/monaco/composition-gate'
 import {
   applySourceLensTextInput,
@@ -472,19 +472,17 @@ export function SourceLensMonacoEditor({
   useEffect(() => {
     configureMonaco()
 
-    const disposables = registerSourceLensMonacoLanguageProviders({
+    const binding = bindSourceLensMonacoLanguageProviders({
       languageId: TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
-      modelRef,
-      languageContextRef,
-      languageServiceSessionRef,
-      diagnosticMarkersRef
+      binding: {
+        modelRef,
+        languageContextRef,
+        languageServiceSessionRef,
+        diagnosticMarkersRef
+      }
     })
 
-    return () => {
-      for (const disposable of disposables) {
-        disposable.dispose()
-      }
-    }
+    return () => binding.dispose()
   }, [])
 
   return (

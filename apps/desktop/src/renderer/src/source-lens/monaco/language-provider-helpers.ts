@@ -45,26 +45,6 @@ export function createSourceLensHover({
   }
 }
 
-export function createSourceEditorCompletionContextFromMonaco(
-  context: monaco.languages.CompletionContext
-): { triggerKind: 1 | 2 | 3; triggerCharacter?: string } {
-  switch (context.triggerKind) {
-    case monaco.languages.CompletionTriggerKind.Invoke:
-      return { triggerKind: 1 }
-    case monaco.languages.CompletionTriggerKind.TriggerCharacter:
-      return {
-        triggerKind: 2,
-        ...(typeof context.triggerCharacter === 'string' && context.triggerCharacter.length > 0
-          ? { triggerCharacter: context.triggerCharacter }
-          : {})
-      }
-    case monaco.languages.CompletionTriggerKind.TriggerForIncompleteCompletions:
-      return { triggerKind: 3 }
-    default:
-      return { triggerKind: 1 }
-  }
-}
-
 export function createSourceLensLanguageFeatureRequest({
   model,
   modelRef,
@@ -197,31 +177,4 @@ export function createSourceLensLanguageFeatureDocumentRequest({
     context,
     session
   }
-}
-
-export function emptySourceLensMonacoInlayHintList(): monaco.languages.InlayHintList {
-  return {
-    hints: [],
-    dispose() {}
-  }
-}
-
-export function emptySourceLensMonacoCodeActionList(): monaco.languages.CodeActionList {
-  return {
-    actions: [],
-    dispose() {}
-  }
-}
-
-export function createMonacoCompletionRange(
-  model: monaco.editor.ITextModel,
-  position: monaco.Position
-): monaco.Range {
-  const word = model.getWordUntilPosition(position)
-  return new monaco.Range(
-    position.lineNumber,
-    word.startColumn,
-    position.lineNumber,
-    word.endColumn
-  )
 }

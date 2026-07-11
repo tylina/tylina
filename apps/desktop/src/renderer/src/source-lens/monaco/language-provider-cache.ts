@@ -10,7 +10,7 @@ export interface SourceLensSemanticTokensCacheEntry {
 export function createSourceLensInlayHintCacheScope(
   context: SourceLensLanguageContext
 ): string {
-  return `${context.replaceRange.start}:${context.replaceRange.end}`
+  return `${context.sessionId}:${context.document.version}:${context.replaceRange.start}:${context.replaceRange.end}`
 }
 
 export async function requestSourceLensSemanticTokens({

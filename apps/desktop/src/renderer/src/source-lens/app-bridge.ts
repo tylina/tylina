@@ -30,6 +30,7 @@ export function createSourceLensLanguageContextForDraft({
   })
 
   return createSourceLensLanguageContext({
+    sessionId: requireActiveSourceLensSessionId(draft),
     document,
     replaceRange: {
       start: draft.range.start.offset,
@@ -41,6 +42,13 @@ export function createSourceLensLanguageContextForDraft({
     selection: draft.initialSelection ?? { start: 0, end: 0 },
     version: state.workspace.sourceRevision + 2 + (draft.languageVersion ?? 0)
   })
+}
+
+function requireActiveSourceLensSessionId(draft: SourceLensDraft): number {
+  if (draft.sessionId === undefined) {
+    throw new Error('Active source lens draft has no session identity')
+  }
+  return draft.sessionId
 }
 
 export function createLanguageVersionedSourceLensDraft(

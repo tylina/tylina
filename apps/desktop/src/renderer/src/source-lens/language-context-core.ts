@@ -5,6 +5,7 @@ import {
 } from '../source-editor/model'
 
 export interface SourceLensLanguageContext {
+  sessionId: number
   document: SourceEditorDocument
   localText: string
   replaceRange: SourceEditorSelection
@@ -20,7 +21,8 @@ export function createSourceLensLanguageContext({
   replacementPrefix = '',
   replacementSuffix = '',
   selection,
-  version
+  version,
+  sessionId = 0
 }: {
   document: SourceEditorDocument
   replaceRange: SourceEditorSelection
@@ -29,6 +31,7 @@ export function createSourceLensLanguageContext({
   replacementSuffix?: string
   selection: SourceEditorSelection
   version: number
+  sessionId?: number
 }): SourceLensLanguageContext {
   const normalizedReplaceRange = normalizeSelection(document.text, replaceRange)
   const normalizedLocalSelection = normalizeSelection(value, selection)
@@ -50,6 +53,7 @@ export function createSourceLensLanguageContext({
   }
 
   return {
+    sessionId,
     document: draft.document,
     localText: value,
     replaceRange: normalizedReplaceRange,
