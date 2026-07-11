@@ -378,6 +378,10 @@ Document 默认只在 visible targets 间导航。Option/Alt 或可点击入口�
 
 Strip 是轻量 Source editor，复用 Monaco/Tinymist、diagnostics、history 和 finish lifecycle。它可以显示 source line number；不连续范围用轻间隔分组。
 
+Option/Alt reveal 依赖 provider 对 exact canonical snapshot 返回的完整 segment list。每个 segment 至少包含 stable identity、file/range、`prefix | page-between | page-local | suffix` ownership，以及相邻/归属 page index；ownership 由 syntax-backed invisible ranges、source order 和真实 rendered page mapping 推导，前端不能从 `set/show/pagebreak` 名称或 range 是否位于文件边界猜测。
+
+Prefix、suffix 与 page-between code area 直接 attach 对应 file 的 canonical Monaco model，并把 provider range 投影成受限 strip；它不是 local draft 或第二份 source。普通输入立即形成 canonical edit/history，多个 strip 与 Source 共享同一 undo service。Option/Alt 松开只 detach view，不回滚已经接受的编辑。Range 随 Monaco decorations/edit tracking 更新；provider snapshot 失效后先关闭旧 strip，再查询新 segments。Page-local 与 ownership 不确定的 segment 继续使用 Lens。
+
 ## Source 与 Split
 
 Source 获焦时是自由文本编辑器:

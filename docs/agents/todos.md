@@ -68,9 +68,9 @@
 
 ### Invisible Parts
 
-- [ ] Provider 根据 source order 与 visible ranges 输出 prefix、page-between、page-local、suffix segments。
+- [ ] Provider 在 exact workspace revision 上根据 syntax-backed invisible ranges、source order 与真实 rendered page mapping 输出带 stable identity、file/range、相邻 page 的 prefix、page-between、page-local、suffix segments；现有单点 `invisibleSource` target 不足以枚举 code area。
 - [ ] Option/Alt 与可点击入口显示所有当前相关 invisible parts；关闭后恢复纯 Document。
-- [ ] Prefix/suffix/page-between 使用轻量 Monaco code area，page-local 使用 affordance 后打开 lens。
+- [ ] Prefix/suffix/page-between 直接 attach canonical Monaco model，以 tracked provider range 形成轻量 code area 并共享 Source history/LSP；Option 松开只 detach view。page-local 或 ownership 不确定时使用 affordance 后打开 Lens。
 - [ ] 第一页前提供可选空 prefix strip，用于创建 `set/show/let/import`，但默认不污染 source。
 - [ ] `pagebreak` 等分页 source 归属真实页间位置；页内 `set/show/let/comment` 不被错误搬到页间。
 - [ ] Invisible code area 复用 LSP、history、diagnostics、line numbers 与 finish lifecycle。

@@ -206,6 +206,8 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 
 Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
 
+Invisible code area 需要独立 provider query 在 exact workspace revision 上枚举 syntax-backed invisible segments，并用真实 rendered ranges/pages 标注 `prefix | page-between | page-local | suffix` ownership。`DocumentTarget.kind === invisibleSource` 只足以打开当前 Lens，不足以在前端枚举或放置 strips。Code area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图；不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。
+
 Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。工具捕获当前 source snapshot/file/selection；Lens target 修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed canonical source edit。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。已经拥有 exact source range 与 replacement 的工具操作不得伪装成 keyboard input 或进入 anchor/composition。手写识别只产生 symbol candidate names；不能绕过 active editing owner、session adapter 或 workspace edit kernel 直接写 source。
 
 ## Workspace 与持久化
