@@ -28,6 +28,20 @@ export interface SourceEditorDraftDocument {
   sourceSelection: SourceEditorSelection
 }
 
+export interface SourceEditorInsertionRequest {
+  id: number
+  documentUri: string
+  text: string
+  selection: SourceEditorSelection
+}
+
+export interface SourceEditorCaretViewportRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
 export function createSourceEditorDocument({
   workspace,
   filePath

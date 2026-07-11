@@ -27,8 +27,8 @@
 
 | ID | 方向 | 初步建议 | 状态 |
 | --- | --- | --- | --- |
-| D1 | Symbol Palette | 采纳 | 待决定 |
-| D2 | 手写符号识别 | 实验后决定 | 待决定 |
+| D1 | Symbol Palette | 采纳 | 已采纳基础版 |
+| D2 | 手写符号识别 | 实验后决定 | 已进入离线实验 |
 | D3 | 字体中心 | 采纳 | 待决定 |
 | D4 | 文档导航与缩略图 | 分阶段采纳 | 待决定 |
 | D5 | Labels、References 与 Citation | 分阶段采纳 | 待决定 |
@@ -59,13 +59,13 @@
 
 价值很明确，且 Tinymist 已有 symbol 数据和插入能力。Tylina 主要需要重新设计入口和 active editing surface 的插入事务。
 
-初步建议: 采纳基础 Symbol Palette。
+已采纳基础 Symbol Palette。它是贴近当前 caret/selection、优先放在下方且空间不足时移到上方的小型非模态浮框，不用居中 modal 遮住文档。符号与 glyph 来自 Tinymist `/symbols`，插入模式由 `modeAt` 决定；Markup symbol 以 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为分隔符。点击候选产生一个 exact range/replacement 的原子 source transaction，不进入普通键盘输入状态机。分类使用可见的纵向滚动列表，不依赖触控板横向手势。入口位于 Tools 菜单，当前支持搜索、分类以及 Document/Source 插入。
 
 待决定:
 
-- 是否进入 Core MVP；
 - 是否同时支持最近使用与收藏；
-- Document 中插入 symbol 时，是否直接输入或先进入 math/code lens，由 provider context 决定。
+- Lens 打开期间如何保持工具交互和 Monaco history；
+- 是否增加 command palette 入口。
 
 ### D2: 手写符号识别
 
@@ -80,9 +80,7 @@
 - 必须验证离线可用、响应速度和常见数学符号召回率；
 - 识别结果只负责搜索，不直接改写 source。
 
-初步建议: 先复用 Tinymist 的真实识别能力做离线 spike；基础 Symbol Palette 成熟前不单独推进。
-
-待决定: 实验、后置或不做。
+当前作为 Symbol Palette 的 Draw tab 实验，复用 Tinymist 采用的 Detypify 本地 ONNX 模型。Canvas 在 pointer move 时直接消费 coalesced samples 并绘制，一笔结束后才提交识别，不能让 React state 或模型推理阻塞笔迹。候选只过滤同一份 Tinymist symbol 资源，点击候选后仍走正常的 mode-aware 插入事务。进入稳定产品前还需验证 packaged 离线资源、触控笔画和常用符号召回率。
 
 ### D3: 字体中心
 

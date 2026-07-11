@@ -11,6 +11,10 @@ export default defineConfig({
   },
   renderer: {
     root: resolve('src/renderer'),
+    assetsInclude: ['**/*.onnx'],
+    optimizeDeps: {
+      exclude: ['detypify-service', 'onnxruntime-web']
+    },
     plugins: [react()]
   }
 })

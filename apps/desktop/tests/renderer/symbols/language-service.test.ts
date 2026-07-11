@@ -1,0 +1,125 @@
+import { createWorkspaceState } from '@tylina/document-intelligence'
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  loadTinymistSymbols,
+  resolveTinymistSymbolInsertion
+} from '../../../src/renderer/src/symbols/language-service'
+import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+
+describe('symbol palette Tinymist bridge', () => {
+  test('loads real symbol resources through tinymist.getResources', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': '= Title\n' }
+    })
+    const session = createSession({ symbols: [
+      { id: 'sym.alpha', category: 'greek', value: 'α' }
+    ] })
+
+    await expect(loadTinymistSymbols({ session, workspace })).resolves.toEqual([
+      { id: 'sym.alpha', category: 'greek', value: 'α' }
+    ])
+    expect(session.executeSyncedCommand).toHaveBeenCalledWith(expect.objectContaining({
+      workspace,
+      command: 'tinymist.getResources',
+      args: ['/symbols']
+    }))
+  })
+
+  test('asks Tinymist for the syntax mode at the exact source offset', async () => {
+    const source = '= Title\n$ x $\n'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': source }
+    })
+    const session = createSession([{ mode: 'math' }])
+
+    await expect(resolveTinymistSymbolInsertion({
+      session,
+      workspace,
+      filePath: workspace.mainFilePath,
+      startOffset: source.indexOf('x'),
+      endOffset: source.indexOf('x') + 1,
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+    })).resolves.toBe('alpha')
+
+    expect(session.executeSyncedCommand).toHaveBeenCalledWith(expect.objectContaining({
+      command: 'tinymist.interactCodeContext',
+      args: [expect.objectContaining({
+        query: [{ kind: 'modeAt', position: { line: 1, character: 2 } }]
+      })]
+    }))
+  })
+
+  test('keeps a markup symbol lexically separate from adjacent Chinese text', async () => {
+    const source = '中文\n'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': source }
+    })
+
+    await expect(resolveTinymistSymbolInsertion({
+      session: createSession([{ mode: 'markup' }]),
+      workspace,
+      filePath: workspace.mainFilePath,
+      startOffset: 1,
+      endOffset: 1,
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+    })).resolves.toBe('#sym.alpha ')
+  })
+
+  test('adds source whitespace before a following newline', async () => {
+    const source = '中\n'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': source }
+    })
+
+    await expect(resolveTinymistSymbolInsertion({
+      session: createSession([{ mode: 'markup' }]),
+      workspace,
+      filePath: workspace.mainFilePath,
+      startOffset: 1,
+      endOffset: 1,
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+    })).resolves.toBe('#sym.alpha ')
+  })
+
+  test('separates a math symbol from identifiers on both sides', async () => {
+    const source = '$xy$'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': source }
+    })
+
+    await expect(resolveTinymistSymbolInsertion({
+      session: createSession([{ mode: 'math' }]),
+      workspace,
+      filePath: workspace.mainFilePath,
+      startOffset: 2,
+      endOffset: 2,
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+    })).resolves.toBe(' alpha ')
+  })
+})
+
+function createSession(response: unknown): SourceEditorLanguageServiceSession {
+  const executeSyncedCommand = vi.fn(async () => response) as unknown as
+    SourceEditorLanguageServiceSession['executeSyncedCommand']
+  return {
+    client: {} as never,
+    supportsCompletionItemResolve: () => false,
+    syncDocument: vi.fn(),
+    exportDocument: vi.fn(),
+    executeSyncedCommand,
+    closeDocument: vi.fn(),
+    closeWorkspaceDocuments: vi.fn(),
+    dispose: vi.fn()
+  }
+}

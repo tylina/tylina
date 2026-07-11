@@ -13,7 +13,9 @@ import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../language-service/session'
 import {
   createSourceEditorNativeSelection,
-  type SourceEditorDocument
+  type SourceEditorCaretViewportRect,
+  type SourceEditorDocument,
+  type SourceEditorInsertionRequest
 } from '../model'
 import {
   configureMonaco,
@@ -28,9 +30,12 @@ export interface MonacoSourceEditorProps {
   languageServiceSession: SourceEditorLanguageServiceSession | null
   isLanguageServiceDocumentSynced: boolean
   isActive: boolean
+  insertionRequest: SourceEditorInsertionRequest | null
   onActivate: () => void
   onChange: (nextSource: string) => void
   onSelectSourceRange: (selection: SourceSelection) => void
+  onCaretViewportRectChange: (rect: SourceEditorCaretViewportRect | null) => void
+  onInsertionApplied: (requestId: number) => void
 }
 
 export const SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-editor-lsp'
@@ -42,9 +47,12 @@ export function MonacoSourceEditor({
   diagnosticMarkers,
   languageServiceSession,
   isActive,
+  insertionRequest,
   onActivate,
   onChange,
-  onSelectSourceRange
+  onSelectSourceRange,
+  onCaretViewportRectChange,
+  onInsertionApplied
 }: MonacoSourceEditorProps): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
@@ -52,12 +60,15 @@ export function MonacoSourceEditor({
   const activeRangeDecorationsRef =
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
+  const handledInsertionRequestRef = useRef<number | null>(null)
   const sourceDocumentRef = useRef(sourceDocument)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
+  const onCaretViewportRectChangeRef = useRef(onCaretViewportRectChange)
   sourceDocumentRef.current = sourceDocument
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
+  onCaretViewportRectChangeRef.current = onCaretViewportRectChange
 
   useEffect(() => {
     configureMonaco()
@@ -116,6 +127,25 @@ export function MonacoSourceEditor({
     const activeRangeDecorations = editor.createDecorationsCollection()
     activeRangeDecorationsRef.current = activeRangeDecorations
 
+    const reportCaretViewportRect = (): void => {
+      const selection = editor.getSelection()
+      const position = selection?.getPosition()
+      const visiblePosition = position ? editor.getScrolledVisiblePosition(position) : null
+      if (!visiblePosition) {
+        onCaretViewportRectChangeRef.current(null)
+        return
+      }
+      const containerRect = container.getBoundingClientRect()
+      const left = containerRect.left + visiblePosition.left
+      const top = containerRect.top + visiblePosition.top
+      onCaretViewportRectChangeRef.current({
+        left,
+        top,
+        right: left + 2,
+        bottom: top + visiblePosition.height
+      })
+    }
+
     const disposables = [
       editor.onDidFocusEditorText(onActivate),
       editor.onMouseDown(onActivate),
@@ -132,7 +162,10 @@ export function MonacoSourceEditor({
         }
 
         onSelectSourceRange(createSourceSelectionFromMonacoSelection(model, editor.getSelection()))
-      })
+        reportCaretViewportRect()
+      }),
+      editor.onDidScrollChange(reportCaretViewportRect),
+      editor.onDidLayoutChange(reportCaretViewportRect)
     ]
 
     applyMonacoSourceSelection({
@@ -143,6 +176,7 @@ export function MonacoSourceEditor({
       activeRangeDecorations,
       applyingExternalChangeRef
     })
+    reportCaretViewportRect()
 
     return () => {
       for (const disposable of disposables) {
@@ -151,6 +185,7 @@ export function MonacoSourceEditor({
       monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
       activeRangeDecorations.clear()
       editor.dispose()
+      onCaretViewportRectChangeRef.current(null)
       editorRef.current = null
       if (activeRangeDecorationsRef.current === activeRangeDecorations) {
         activeRangeDecorationsRef.current = null
@@ -178,6 +213,39 @@ export function MonacoSourceEditor({
   useEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
+    if (
+      !editor ||
+      !model ||
+      !insertionRequest ||
+      insertionRequest.documentUri !== sourceDocument.uri ||
+      handledInsertionRequestRef.current === insertionRequest.id
+    ) {
+      return
+    }
+
+    const start = model.getPositionAt(insertionRequest.selection.start)
+    const end = model.getPositionAt(insertionRequest.selection.end)
+    const selection = new monaco.Range(
+      start.lineNumber,
+      start.column,
+      end.lineNumber,
+      end.column
+    )
+    handledInsertionRequestRef.current = insertionRequest.id
+    editor.pushUndoStop()
+    editor.executeEdits('symbol-palette', [{
+      range: selection,
+      text: insertionRequest.text,
+      forceMoveMarkers: true
+    }])
+    editor.pushUndoStop()
+    editor.focus()
+    onInsertionApplied(insertionRequest.id)
+  }, [insertionRequest, onInsertionApplied, sourceDocument.uri])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    const model = modelRef.current
     if (!editor || !model) {
       return
     }
@@ -190,6 +258,21 @@ export function MonacoSourceEditor({
       activeRangeDecorations: activeRangeDecorationsRef.current,
       applyingExternalChangeRef
     })
+    const selection = editor.getSelection()
+    const position = selection?.getPosition()
+    const visiblePosition = position ? editor.getScrolledVisiblePosition(position) : null
+    const container = containerRef.current
+    if (visiblePosition && container) {
+      const containerRect = container.getBoundingClientRect()
+      const left = containerRect.left + visiblePosition.left
+      const top = containerRect.top + visiblePosition.top
+      onCaretViewportRectChangeRef.current({
+        left,
+        top,
+        right: left + 2,
+        bottom: top + visiblePosition.height
+      })
+    }
   }, [isActive, sourceSelection?.start, sourceSelection?.end])
 
   useEffect(() => {

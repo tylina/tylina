@@ -40,6 +40,17 @@ export interface SourceEditorLanguageServiceSession {
     command: string
     options: Record<string, unknown>
   }): Promise<unknown>
+  executeSyncedCommand<TResponse = unknown>({
+    workspace,
+    document,
+    command,
+    args
+  }: {
+    workspace: WorkspaceState
+    document: SourceEditorDocument
+    command: string
+    args?: unknown[]
+  }): Promise<TResponse>
   closeDocument({ document }: { document: Pick<SourceEditorDocument, 'uri'> }): Promise<void>
   closeWorkspaceDocuments(): Promise<void>
   dispose(): void
@@ -200,6 +211,24 @@ export function createSourceEditorLanguageServiceSession({
         command,
         args: [document.filePath, options, { write: false, open: false }]
       })
+    },
+
+    async executeSyncedCommand<TResponse>({
+      workspace,
+      document,
+      command,
+      args
+    }: {
+      workspace: WorkspaceState
+      document: SourceEditorDocument
+      command: string
+      args?: unknown[]
+    }) {
+      const isReady = await syncCurrentDocument({ workspace, document })
+      if (!isReady) {
+        throw new Error('Tinymist workspace changed while preparing the request')
+      }
+      return client.executeCommand<TResponse>({ command, args })
     },
 
     async closeDocument({ document }) {

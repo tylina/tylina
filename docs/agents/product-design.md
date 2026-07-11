@@ -176,7 +176,7 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 
 - exported document outline 与 source syntax outline，明确区分两者；
 - labels/references 管理、undefined/duplicate/unused 提示；
-- symbol palette，支持搜索、分类和插入；手写符号识别后置；
+- symbol palette，支持搜索、分类和 mode-aware 插入；Draw tab 可用离线手写候选，但不直接改写 source；
 - document summary: page/word/character、fonts、resources 与 compile inputs；
 - font browser: 搜索、复制 Typst family name、生成 `#set text`；
 - find/replace 与 workspace full-text search；

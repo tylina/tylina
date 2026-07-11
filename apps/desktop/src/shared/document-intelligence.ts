@@ -11,6 +11,7 @@ import type { SourceEditorLanguageServiceApi } from './source-editor-language-se
 import type { EditorSettingsApi } from './editor-settings'
 import type { ExportApi } from './export'
 import type { TemplateGalleryApi } from './template-gallery'
+import type { SymbolPaletteApi } from './symbol-palette'
 import type { WorkspacePersistenceApi } from './workspace-persistence'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
@@ -139,4 +140,5 @@ export interface TylinaApi {
   export: ExportApi
   workspacePersistence: WorkspacePersistenceApi
   templateGallery: TemplateGalleryApi
+  symbolPalette: SymbolPaletteApi
 }

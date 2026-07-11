@@ -370,7 +370,10 @@ describe('Typst preview layout CSS: source lens', () => {
 
     expect(appSource).toContain('sourceLensFocusReturnRequest')
     expect(sourceLensControllerSource).toContain('setSourceLensFocusReturnRequest')
-    expect(appSource).toContain('documentFocusRequest={sourceLensFocusReturnRequest}')
+    expect(appSource).toContain('documentFocusRequest={')
+    expect(appSource).toContain(
+      'sourceLensFocusReturnRequest + symbolPaletteController.documentFocusRequest'
+    )
     expect(previewPaneSource).toContain('documentFocusRequest?: number')
     expect(previewPaneSource).toContain('documentFocusRequest > 0')
     expect(documentPreviewSource).toMatch(

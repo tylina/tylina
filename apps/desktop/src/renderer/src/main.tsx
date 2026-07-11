@@ -4,6 +4,7 @@ import { App } from './App'
 import './styles.css'
 import './templates/gallery/styles.css'
 import './export/styles.css'
+import './symbols/styles.css'
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   activateDocumentEditingSurface,
+  applyAtomicSourceEdit,
   applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
@@ -143,6 +144,60 @@ describe('source lens trigger drafts', () => {
       initialSelection: { start: 1, end: 1 },
       triggerKind: 'inline-math'
     })
+  })
+
+  test('opens an inline math lens at the caret after an atomic symbol source edit', () => {
+    const source = 'Text\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
+      {
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>Text</text></svg>'
+      }
+    ])
+    const insertionOffset = source.indexOf('\n')
+    const selected = applySelectedRenderedPositions(
+      applySelectedSourceRange(
+        rendered,
+        createSourceRangeForOffsets(rendered, insertionOffset)
+      ),
+      [{ pageIndex: 0, x: 118, y: 96, height: 16, kind: 'text' }]
+    )
+    const withSymbol = applyAtomicSourceEdit(selected, {
+      filePath: selected.workspace.mainFilePath,
+      startOffset: insertionOffset,
+      endOffset: insertionOffset,
+      replacement: '#sym.Alpha '
+    })
+
+    expect(withSymbol.source).toBe('Text#sym.Alpha \n')
+    expect(withSymbol.workspace.files[withSymbol.workspace.mainFilePath]?.contents).toBe(
+      withSymbol.source
+    )
+    expect(withSymbol.pendingSourcePatch).toBeNull()
+
+    const mapped = applySelectedRenderedPositions(
+      applyRenderedSvgPages(withSymbol, [
+        {
+          pageIndex: 0,
+          pageSize: { width: 595, height: 842 },
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>TextΑ</text></svg>'
+        }
+      ]),
+      [{ pageIndex: 0, x: 146, y: 96, height: 16, kind: 'text' }]
+    )
+    const lensDraft = createInlineMathTriggerSourceLensDraft(mapped)
+    const previewed = lensDraft
+      ? applySourceLensPreviewDraft(mapped, {
+          range: lensDraft.range,
+          replacement: '$x$'
+        })
+      : mapped
+
+    expect(lensDraft?.range.start.offset).toBe(insertionOffset + '#sym.Alpha '.length)
+    expect(createEditorCompileWorkspace(previewed).files[
+      previewed.workspace.mainFilePath
+    ]?.contents).toBe('Text#sym.Alpha $x$\n')
   })
 
   test('creates a code trigger draft from a provider-backed document text caret', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
 
 import {
@@ -59,6 +59,8 @@ import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
 import { useExportController } from './export/use-export-controller'
 import { QuickExportNotice } from './export/quick-notice'
+import { SymbolPalettePopover } from './symbols/ui'
+import { useSymbolPaletteController } from './symbols/use-symbol-palette-controller'
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
@@ -102,6 +104,7 @@ export function App(): JSX.Element {
   const workspacePersistence = window.tylina?.workspacePersistence
   const templateGallery = window.tylina?.templateGallery
   const exportApi = window.tylina?.export
+  const symbolPalette = window.tylina?.symbolPalette
   const [editorState, setEditorState] = useState<EditorState>(() =>
     documentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   )
@@ -242,6 +245,13 @@ export function App(): JSX.Element {
       syncedSourceEditorDocument?.uri === sourceLensLanguageContext.document.uri &&
       syncedSourceEditorDocument.version === sourceLensLanguageContext.document.version
   )
+  const symbolPaletteController = useSymbolPaletteController({
+    api: symbolPalette,
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    languageServiceSession: sourceEditorLanguageServiceSession,
+    editorStateRef,
+    setEditorState
+  })
   const exportController = useExportController({
     api: exportApi,
     session: sourceEditorLanguageServiceSession,
@@ -467,7 +477,9 @@ export function App(): JSX.Element {
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
       sourceLensDraft={sourceLensDraft}
-      documentFocusRequest={sourceLensFocusReturnRequest}
+      documentFocusRequest={
+        sourceLensFocusReturnRequest + symbolPaletteController.documentFocusRequest
+      }
       canCommitSourceLensDraft={canCommitSourceLensDraft}
       canOpenSourceLens={canOpenSourceLens}
       sourceLensLanguageContext={sourceLensLanguageContext}
@@ -576,6 +588,7 @@ export function App(): JSX.Element {
                   syncedSourceEditorDocument.version === sourcePaneState.document.version
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
+                insertionRequest={symbolPaletteController.sourceInsertionRequest}
                 onActivate={handleActivateSourceSurface}
                 onChange={(source) =>
                   setEditorState((currentState) =>
@@ -585,6 +598,12 @@ export function App(): JSX.Element {
                 onSelectSourceRange={(selection) =>
                   handleSourceSelection(sourcePaneState.filePath, sourcePaneState.source, selection)
                 }
+                onCaretViewportRectChange={(rect) => {
+                  symbolPaletteController.recordSourceCaretViewportRect(rect)
+                }}
+                onInsertionApplied={(requestId) => {
+                  symbolPaletteController.acknowledgeSourceInsertion(requestId)
+                }}
               />
             }
             documentPane={documentPane}
@@ -609,6 +628,15 @@ export function App(): JSX.Element {
           onChooseDestination={exportController.chooseDestination}
           onExport={exportController.runExport}
           onPreview={exportController.previewExport}
+        />
+      ) : null}
+      {symbolPalette ? (
+        <SymbolPalettePopover
+          isOpen={symbolPaletteController.isOpen}
+          anchorRect={symbolPaletteController.anchorRect}
+          loadSymbols={symbolPaletteController.loadSymbols}
+          onClose={symbolPaletteController.close}
+          onInsert={symbolPaletteController.insertSymbol}
         />
       ) : null}
       <QuickExportNotice notice={exportController.quickExportNotice} />
@@ -831,6 +859,7 @@ export function App(): JSX.Element {
     source: string,
     selection: SourceSelection
   ): void {
+    symbolPaletteController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       applySourceEditorSelection(
         currentState,

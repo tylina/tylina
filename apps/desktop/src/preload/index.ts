@@ -11,6 +11,7 @@ import {
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
 import { EXPORT_CHANNELS } from '../shared/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
+import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 
 const api: TylinaApi = {
@@ -212,6 +213,13 @@ const api: TylinaApi = {
       return () => {
         ipcRenderer.removeListener(TEMPLATE_GALLERY_CHANNELS.showBrowser, listener)
       }
+    }
+  },
+  symbolPalette: {
+    onShow(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(SYMBOL_PALETTE_CHANNELS.show, listener)
+      return () => ipcRenderer.removeListener(SYMBOL_PALETTE_CHANNELS.show, listener)
     }
   }
 }

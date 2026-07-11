@@ -187,6 +187,8 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 
 Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
 
+Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。插入事务携带打开工具时的真实 file/source selection，并在 mode-aware 文本上处理 Unicode token boundary。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。已经拥有 exact source range 与 replacement 的工具操作必须作为原子 source transaction 进入 workspace history，不得伪装成 keyboard text input 而进入 typing/IME/anchor draft 状态机。手写识别只产生 symbol candidate names；不能绕过 active editing surface、Monaco history 或 workspace transaction 直接写 source。
+
 ## Workspace 与持久化
 
 产品对象分为:

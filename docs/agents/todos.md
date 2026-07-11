@@ -109,7 +109,8 @@
 - [ ] 稳定 inlay hints refresh/cache，提供用户开关；新结果前不闪烁，真实空结果能清空。
 - [ ] 实现 find/replace 与 workspace full-text search 的产品入口。
 - [ ] 区分并实现 exported document outline 与 source syntax outline。
-- [ ] 评估 Labels/References、Symbols、Fonts、Packages、Document Summary 与 Profiling 的克制工具入口。
+- [ ] 完善 Symbol Palette 的最近使用/收藏、键盘导航、Lens 持续插入和 packaged 离线手写验收；基础搜索、分类、Draw 候选及 Document/Source mode-aware 插入已完成。
+- [ ] 评估 Labels/References、Fonts、Packages、Document Summary 与 Profiling 的克制工具入口。
 - [ ] 参考 Tinymist on-enter、lint、formatter 与 resource paste/drop，避免前端复制 Typst 语义。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收已接入的 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
 - [ ] 评估 Tinymist Bundle 的安全目录写入；在内存导出不受支持前不提供假实现。

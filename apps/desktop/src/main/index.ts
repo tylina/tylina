@@ -42,6 +42,7 @@ import {
 } from '../shared/editor-settings'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { EXPORT_CHANNELS } from '../shared/export'
+import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -162,6 +163,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
+        onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool)
       })
@@ -185,6 +187,10 @@ function showTemplateGallery(payload: { spec?: string } | null): void {
 }
 
 function showExportAction(channel: string): void {
+  showRendererAction(channel)
+}
+
+function showRendererAction(channel: string): void {
   const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   targetWindow?.webContents.send(channel)
 }

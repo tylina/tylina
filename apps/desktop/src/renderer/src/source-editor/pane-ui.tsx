@@ -4,7 +4,11 @@ import type { SourceSelection } from '../editor/state'
 import { MonacoSourceEditor } from './monaco/ui'
 import type { SourceEditorDiagnosticMarker } from './language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from './language-service/session'
-import type { SourceEditorDocument } from './model'
+import type {
+  SourceEditorCaretViewportRect,
+  SourceEditorDocument,
+  SourceEditorInsertionRequest
+} from './model'
 
 export function SourcePane({
   sourceDocument,
@@ -14,9 +18,12 @@ export function SourcePane({
   languageServiceSession,
   isLanguageServiceDocumentSynced,
   isActive,
+  insertionRequest,
   onActivate,
   onChange,
-  onSelectSourceRange
+  onSelectSourceRange,
+  onCaretViewportRectChange,
+  onInsertionApplied
 }: {
   sourceDocument: SourceEditorDocument
   source: string
@@ -25,9 +32,12 @@ export function SourcePane({
   languageServiceSession: SourceEditorLanguageServiceSession | null
   isLanguageServiceDocumentSynced: boolean
   isActive: boolean
+  insertionRequest: SourceEditorInsertionRequest | null
   onActivate: () => void
   onChange: (nextSource: string) => void
   onSelectSourceRange: (selection: SourceSelection) => void
+  onCaretViewportRectChange: (rect: SourceEditorCaretViewportRect | null) => void
+  onInsertionApplied: (requestId: number) => void
 }): JSX.Element {
   return (
     <div
@@ -45,9 +55,12 @@ export function SourcePane({
         languageServiceSession={languageServiceSession}
         isLanguageServiceDocumentSynced={isLanguageServiceDocumentSynced}
         isActive={isActive}
+        insertionRequest={insertionRequest}
         onActivate={onActivate}
         onChange={onChange}
         onSelectSourceRange={onSelectSourceRange}
+        onCaretViewportRectChange={onCaretViewportRectChange}
+        onInsertionApplied={onInsertionApplied}
       />
     </div>
   )

@@ -83,6 +83,10 @@ export {
 } from './state/compile'
 export { applyEditorHistoryRedo, applyEditorHistoryUndo } from './state/history'
 export {
+  applyAtomicSourceEdit,
+  type AtomicSourceEdit
+} from './state/atomic-source-edit'
+export {
   applyDocumentDoubleClickSelection,
   applyDocumentDragSelection,
   applyDocumentShiftClickSelection,

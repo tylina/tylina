@@ -1,0 +1,83 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import { SymbolPalettePopover } from '../../../src/renderer/src/symbols/ui'
+import type { TypstSymbol } from '../../../src/renderer/src/symbols/model'
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true
+
+let mountedRoots: Array<() => void> = []
+
+afterEach(() => {
+  act(() => {
+    for (const unmount of mountedRoots.splice(0)) {
+      unmount()
+    }
+  })
+})
+
+describe('SymbolPalettePopover', () => {
+  test('loads, filters, categorizes, and inserts Tinymist symbols', async () => {
+    const symbols: TypstSymbol[] = [
+      { id: 'sym.alpha', category: 'greek', value: 'α' },
+      { id: 'sym.integral', category: 'calculus', value: '∫' }
+    ]
+    const loadSymbols = vi.fn(async () => symbols)
+    const onInsert = vi.fn(async () => undefined)
+    const onClose = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <SymbolPalettePopover
+          isOpen
+          loadSymbols={loadSymbols}
+          onClose={onClose}
+          onInsert={onInsert}
+        />
+      )
+    })
+
+    expect(loadSymbols).toHaveBeenCalledOnce()
+    expect(container.querySelector('.symbolPaletteBackdrop')).toBeNull()
+    expect(container.querySelector('[aria-modal="true"]')).toBeNull()
+    expect(
+      container.querySelector('[data-testid="symbol-palette"]')?.getAttribute('data-placement')
+    ).toBe('below')
+    expect(container.textContent).toContain('Greek')
+    expect(container.textContent).toContain('alpha')
+    expect(container.textContent).toContain('integral')
+    expect(
+      container.querySelector('[aria-label="Symbol categories"]')
+        ?.getAttribute('data-orientation')
+    ).toBe('vertical')
+
+    await act(async () => {
+      ;(container.querySelector('[data-symbol-category="calculus"]') as HTMLButtonElement).click()
+    })
+    expect(container.textContent).not.toContain('alpha')
+    expect(container.textContent).toContain('integral')
+
+    await act(async () => {
+      ;(container.querySelector('[title="Insert sym.integral"]') as HTMLButtonElement).click()
+    })
+    expect(onInsert).toHaveBeenCalledWith(symbols[1])
+    expect(onClose).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      ;(container.querySelector('[title="Insert sym.integral"]') as HTMLButtonElement).click()
+    })
+    expect(onInsert).toHaveBeenCalledTimes(2)
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})

@@ -13,6 +13,7 @@ export function createApplicationMenuTemplate({
   onSetWhitespaceHintDisplay,
   onOpenTemplateGallery,
   onOpenTemplate,
+  onOpenSymbolPalette,
   onQuickExportPdf,
   onOpenExportTool
 }: {
@@ -23,6 +24,7 @@ export function createApplicationMenuTemplate({
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
+  onOpenSymbolPalette: () => void
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
 }): MenuItemConstructorOptions[] {
@@ -61,6 +63,15 @@ export function createApplicationMenuTemplate({
     {
       label: 'Templates',
       submenu: templatesSubmenu
+    },
+    {
+      label: 'Tools',
+      submenu: [
+        {
+          label: 'Symbols…',
+          click: onOpenSymbolPalette
+        }
+      ]
     },
     {
       label: 'Export',
