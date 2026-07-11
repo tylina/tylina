@@ -214,4 +214,38 @@ describe('MonacoWorkspaceSourceRepository', () => {
     expect(await reopened.undo(options.mainFilePath)).toMatchObject({ status: 'noop' })
     expect(reopened.getSnapshot().revision).toBe(0)
   })
+
+  test('publishes every Document input synchronously while Monaco groups word-level undo', async () => {
+    const repository = createRepository()
+    const initial = repository.getSnapshot()
+    const filePath = initial.mainFilePath
+    let offset = initial.files.get(filePath)?.text.getText().length ?? 0
+
+    for (const character of 'abc def') {
+      const snapshot = repository.getSnapshot()
+      const fileVersion = snapshot.files.get(filePath)?.version ?? -1
+      const result = repository.applyDocumentTextEdit({
+        workspaceId: snapshot.id,
+        workspaceRevision: snapshot.revision,
+        filePath,
+        fileVersion,
+        edits: [{ start: offset, end: offset, insert: character }],
+        operation: { kind: 'typing', text: character },
+        beforeSelection: { anchor: offset, head: offset },
+        afterSelection: { anchor: offset + 1, head: offset + 1 }
+      })
+      expect(result.status).toBe('applied')
+      offset += 1
+    }
+
+    expect(repository.getSnapshot().revision).toBe(7)
+    expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Mainabc def')
+
+    await repository.undo(filePath)
+    expect(repository.getSnapshot().revision).toBe(8)
+    expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Mainabc')
+    await repository.undo(filePath)
+    expect(repository.getSnapshot().revision).toBe(9)
+    expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Main')
+  })
 })

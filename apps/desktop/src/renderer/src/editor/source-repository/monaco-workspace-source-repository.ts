@@ -5,6 +5,11 @@ import {
   type MonacoUndoRedoResult
 } from './monaco-undo-adapter'
 import {
+  MonacoDocumentHistoryController,
+  type DocumentHistoryOperation,
+  type DocumentHistorySelection
+} from './monaco-document-history'
+import {
   MonacoWorkspaceTextModelFactory,
   requireMonacoTextModel
 } from './monaco-text-model'
@@ -36,6 +41,17 @@ export interface MonacoWorkspaceTextEditCommand {
   files: readonly MonacoWorkspaceFileEdit[]
 }
 
+export interface MonacoDocumentTextEditCommand {
+  workspaceId: string
+  workspaceRevision: number
+  filePath: string
+  fileVersion: number
+  edits: readonly WorkspaceTextEdit[]
+  operation: DocumentHistoryOperation
+  beforeSelection: DocumentHistorySelection
+  afterSelection: DocumentHistorySelection
+}
+
 export type MonacoWorkspaceUndoRedoResult =
   | { status: 'applied' | 'noop'; snapshot: WorkspaceSourceSnapshot }
   | { status: 'conflict' | 'invalid'; reason: string }
@@ -43,19 +59,22 @@ export type MonacoWorkspaceUndoRedoResult =
 export class MonacoWorkspaceSourceRepository {
   readonly #repository: WorkspaceSourceRepository
   readonly #undoAdapter: MonacoUndoAdapter
+  readonly #documentHistory: MonacoDocumentHistoryController
 
   constructor(
     options: Omit<WorkspaceSourceRepositoryOptions, 'modelFactory'> & {
       languageId: string
       undoAdapter?: MonacoUndoAdapter
+      documentHistory?: MonacoDocumentHistoryController
     }
   ) {
-    const { languageId, undoAdapter, ...repositoryOptions } = options
+    const { languageId, undoAdapter, documentHistory, ...repositoryOptions } = options
     this.#repository = new WorkspaceSourceRepository({
       ...repositoryOptions,
       modelFactory: new MonacoWorkspaceTextModelFactory(languageId)
     })
     this.#undoAdapter = undoAdapter ?? new MonacoUndoAdapter()
+    this.#documentHistory = documentHistory ?? new MonacoDocumentHistoryController()
   }
 
   getSnapshot(): WorkspaceSourceSnapshot {
@@ -178,6 +197,56 @@ export class MonacoWorkspaceSourceRepository {
     }
   }
 
+  applyDocumentTextEdit(command: MonacoDocumentTextEditCommand): WorkspaceSourceEditResult {
+    const snapshot = this.#repository.getSnapshot()
+    const file = snapshot.files.get(command.filePath)
+    if (
+      command.workspaceId !== snapshot.id ||
+      command.workspaceRevision !== snapshot.revision ||
+      file?.version !== command.fileVersion
+    ) {
+      return {
+        status: 'stale',
+        currentRevision: snapshot.revision,
+        currentFileVersion: file?.version ?? null
+      }
+    }
+
+    const currentText = file.text.getText()
+    const normalized = normalizeWorkspaceTextEdits(command.edits, currentText.length)
+    if ('reason' in normalized) {
+      return { status: 'invalid', reason: normalized.reason }
+    }
+    if (
+      normalized.edits.length === 0 ||
+      normalized.edits.every(
+        (edit) => currentText.slice(edit.start, edit.end) === edit.insert
+      )
+    ) {
+      return { status: 'noop', snapshot }
+    }
+
+    const model = this.getModel(command.filePath)
+    const boundary = this.#documentHistory.begin(
+      model,
+      command.operation,
+      command.beforeSelection
+    )
+    const result = this.#repository.applyTextEdit({
+      workspaceId: command.workspaceId,
+      workspaceRevision: command.workspaceRevision,
+      filePath: command.filePath,
+      fileVersion: command.fileVersion,
+      edits: normalized.edits
+    })
+    if (result.status === 'applied') {
+      boundary.commit(command.afterSelection)
+    } else {
+      boundary.cancel()
+    }
+    return result
+  }
+
   async undo(filePath: string): Promise<MonacoWorkspaceUndoRedoResult> {
     return this.#runUndoRedo('undo', filePath)
   }
@@ -187,6 +256,7 @@ export class MonacoWorkspaceSourceRepository {
   }
 
   dispose(): void {
+    this.#documentHistory.reset()
     for (const model of this.#repository.getMaterializedModels()) {
       this.#undoAdapter.invalidate(requireMonacoTextModel(model))
     }
