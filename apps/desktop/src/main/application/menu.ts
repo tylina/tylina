@@ -15,7 +15,9 @@ export function createApplicationMenuTemplate({
   onOpenTemplate,
   onOpenSymbolPalette,
   onQuickExportPdf,
-  onOpenExportTool
+  onOpenExportTool,
+  onUndo,
+  onRedo
 }: {
   appName: string
   platform: NodeJS.Platform
@@ -27,6 +29,8 @@ export function createApplicationMenuTemplate({
   onOpenSymbolPalette: () => void
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
+  onUndo: () => void
+  onRedo: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
     favoriteTemplates: templateState?.favoriteTemplates ?? [],
@@ -51,8 +55,16 @@ export function createApplicationMenuTemplate({
     {
       label: 'Edit',
       submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
+        {
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          click: onUndo
+        },
+        {
+          label: 'Redo',
+          accelerator: platform === 'darwin' ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y',
+          click: onRedo
+        },
         { type: 'separator' },
         { role: 'cut' },
         { role: 'copy' },

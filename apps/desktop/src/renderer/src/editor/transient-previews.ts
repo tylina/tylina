@@ -1,0 +1,13 @@
+import type { EditorState } from './types'
+
+export function hasTransientPreview(state: EditorState): boolean {
+  return Boolean(
+    state.sourceLensPreview ||
+    state.documentComposition ||
+    state.documentAnchor
+  )
+}
+
+export function hasCompileOnlyPreview(state: EditorState): boolean {
+  return hasTransientPreview(state)
+}

@@ -17,14 +17,12 @@ import {
   createSourceSelectionForRange,
   type SourceSelection
 } from '../source-pane'
-import { isDocumentAnchorPreviewPatch } from '../pending-source-patch'
 import {
   createDocumentPlaceholderAnchorPreviewSource,
   createEditableDocumentSelection,
   isDocumentEditingSurfaceActive
 } from './document-editing'
 import { applySelectedRenderedPositions } from './rendered-feedback'
-import { createPendingSourcePatchAfterClearingDocumentAnchor } from './pending-anchor'
 import { applySelectedSourceRange } from './source-selection'
 import {
   cloneSourceRange,
@@ -338,7 +336,7 @@ function hasActiveDocumentFeedback(state: EditorState): boolean {
     state.selectedRenderedSelectionBoxes.length > 0 ||
     state.documentInvisibleSourceTarget !== null ||
     state.documentProviderCoarseTarget !== null ||
-    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+    state.documentAnchor !== null
   )
 }
 
@@ -349,8 +347,8 @@ function createDocumentStructureSelectionOrigin(
 ): DocumentStructureSelectionReturnTarget {
   const originRange = cloneSourceRange(state.selectedSourceRange ?? fallbackOriginRange)
   const originKind =
-    isDocumentAnchorPreviewPatch(state.pendingSourcePatch) &&
-    isSameSourceRange(state.pendingSourcePatch.selectedSourceRange, originRange)
+    state.documentAnchor &&
+    isSameSourceRange(state.documentAnchor.selectedSourceRange, originRange)
       ? 'placeholder-anchor'
       : isCollapsedSourceRange(originRange)
         ? 'text-caret'
@@ -431,10 +429,7 @@ export function applyDocumentStructureSelectionRange(
       selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: {
@@ -462,10 +457,7 @@ function applyDocumentInvisibleSourceRange(
       selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -495,10 +487,7 @@ function applyDocumentProviderCoarseRange(
       selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -564,10 +553,7 @@ export function applyDocumentSelectionMove(
 
   return {
     ...state,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     selectedSourceRange,
     selectionLadderStack: [],
     documentSelectionAnchorOffset: anchorOffset,
@@ -731,10 +717,7 @@ function applyDocumentTargetCaretRange(
 ): EditorState {
   return {
     ...state,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -754,10 +737,7 @@ function applyDocumentTextCaretRange(
 ): EditorState {
   return {
     ...state,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],
@@ -781,15 +761,13 @@ function applyDocumentPlaceholderAnchorRange(
   )
   return {
     ...state,
-    pendingSourcePatch: anchorSource
+    documentAnchor: anchorSource
       ? {
           kind: 'document-anchor-preview',
           selectedSourceRange,
           anchorSource
         }
-      : state.pendingSourcePatch?.kind === 'document-anchor-preview'
-        ? null
-        : state.pendingSourcePatch,
+      : null,
     compileError: null,
     selectedSourceRange,
     selectionLadderStack: [],

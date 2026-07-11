@@ -108,6 +108,10 @@ export class MonacoWorkspaceSourceRepository {
     return this.#repository.getCompositionSnapshot()
   }
 
+  hasActiveComposition(): boolean {
+    return this.#repository.hasActiveComposition()
+  }
+
   endComposition(filePath: string): WorkspaceSourceSnapshot {
     return this.#repository.endComposition(filePath)
   }

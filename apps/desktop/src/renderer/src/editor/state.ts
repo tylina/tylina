@@ -56,7 +56,6 @@ export type {
   EditingSurface,
   EditorState,
   Mode,
-  PendingSourcePatch,
   SourceLensPreviewPatch
 } from './types'
 export {

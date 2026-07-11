@@ -11,6 +11,8 @@ describe('application menu', () => {
     const onQuickExportPdf = vi.fn()
     const onOpenExportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
+    const onUndo = vi.fn()
+    const onRedo = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
       platform: 'linux',
@@ -37,7 +39,9 @@ describe('application menu', () => {
       onOpenTemplate,
       onOpenSymbolPalette,
       onQuickExportPdf,
-      onOpenExportTool
+      onOpenExportTool,
+      onUndo,
+      onRedo
     })
 
     expect(menu.map((item) => item.label)).toEqual([
@@ -72,6 +76,14 @@ describe('application menu', () => {
     exportItems[2].click?.({} as never, undefined as never, {} as never)
     expect(onQuickExportPdf).toHaveBeenCalledOnce()
     expect(onOpenExportTool).toHaveBeenCalledOnce()
+
+    const editItems = expectSubmenuItems(menu.find((item) => item.label === 'Edit'))
+    editItems[0].click?.({} as never, undefined as never, {} as never)
+    editItems[1].click?.({} as never, undefined as never, {} as never)
+    expect(editItems[0]).not.toHaveProperty('role')
+    expect(editItems[1]).not.toHaveProperty('role')
+    expect(onUndo).toHaveBeenCalledOnce()
+    expect(onRedo).toHaveBeenCalledOnce()
   })
 })
 

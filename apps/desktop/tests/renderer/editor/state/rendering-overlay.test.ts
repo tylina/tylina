@@ -286,7 +286,7 @@ describe('desktop editor overlay rendering state', () => {
 
     expect(placeholderIntent.kind).toBe('placeholder-anchor')
     expect(placeholderState?.selectedSourceRange).toEqual(whitespaceCandidate)
-    expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(placeholderState?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(placeholderState?.source).toBe(source)
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'Alpha \u00A0\nBeta\n'
@@ -352,7 +352,7 @@ describe('desktop editor overlay rendering state', () => {
     expect(anchored.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(anchored, spaceStart + 1)
     )
-    expect(anchored.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(anchored.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(anchored.source).toBe(source)
     expect(createEditorCompileWorkspace(anchored).files[
       anchored.workspace.mainFilePath

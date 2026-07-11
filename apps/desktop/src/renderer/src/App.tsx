@@ -230,6 +230,7 @@ export function App(): JSX.Element {
     sourceLensDraft,
     sourceLensDraftRef,
     sourceLensFocusReturnRequest,
+    sourceLensHistoryRequest,
     pendingAnchoredSourceLensTriggerRef,
     sourceLensLanguageContext,
     canCommitSourceLensDraft,
@@ -242,6 +243,7 @@ export function App(): JSX.Element {
     handleCommitSourceLens,
     handleCancelSourceLens,
     requestSourceLensFinish,
+    requestSourceLensHistory,
     handleDocumentFeedbackTarget
   } = useSourceLensController({
     editorState,
@@ -252,6 +254,36 @@ export function App(): JSX.Element {
     resolveDocumentTargetMoveFromStateRef,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository
   })
+  const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
+  editorHistoryCommandRef.current = (direction) => {
+    if (sourceLensDraftRef.current) {
+      requestSourceLensHistory(direction)
+      return
+    }
+
+    const repository = editorSourceRuntimeRef.current!.repository
+    if (editorStateRef.current.documentComposition || repository.hasActiveComposition()) {
+      return
+    }
+    const state = editorStateRef.current
+    const filePath =
+      state.activeEditingSurface === 'source'
+        ? createSourcePaneState(state).filePath
+        : state.workspace.mainFilePath
+    void repository[direction](filePath)
+  }
+  useEffect(() => {
+    const commands = window.tylina?.editorCommands
+    if (!commands) {
+      return
+    }
+    const disposeUndo = commands.onUndo(() => editorHistoryCommandRef.current('undo'))
+    const disposeRedo = commands.onRedo(() => editorHistoryCommandRef.current('redo'))
+    return () => {
+      disposeUndo()
+      disposeRedo()
+    }
+  }, [])
   const {
     handleDocumentPaste,
     handleDocumentCopy,
@@ -523,7 +555,11 @@ export function App(): JSX.Element {
     documentIntelligence,
     editorState.compileStatus,
     editorState.preview.kind,
-    Boolean(editorState.pendingSourcePatch),
+    Boolean(
+      editorState.sourceLensPreview ||
+      editorState.documentComposition ||
+      editorState.documentAnchor
+    ),
     createEditorCompileRequestKey(editorState),
     editorState.workspace.renderGeneration,
     editorState.workspace.sourceRevision,
@@ -538,6 +574,7 @@ export function App(): JSX.Element {
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
       sourceLensDraft={sourceLensDraft}
+      sourceLensHistoryRequest={sourceLensHistoryRequest}
       documentFocusRequest={
         sourceLensFocusReturnRequest + symbolPaletteController.documentFocusRequest
       }
@@ -657,8 +694,8 @@ export function App(): JSX.Element {
                 onCompositionEnd={() => {
                   sourceRepository.endComposition(sourcePaneState.filePath)
                 }}
-                onUndo={() => sourceRepository.undo(sourcePaneState.filePath)}
-                onRedo={() => sourceRepository.redo(sourcePaneState.filePath)}
+                onUndo={() => editorHistoryCommandRef.current('undo')}
+                onRedo={() => editorHistoryCommandRef.current('redo')}
                 onSelectSourceRange={(selection) =>
                   handleSourceSelection(sourcePaneState.filePath, sourcePaneModel.getValue(), selection)
                 }
@@ -718,13 +755,13 @@ export function App(): JSX.Element {
 
     if (isUndoShortcut(event)) {
       event.preventDefault()
-      void sourceRepository.undo(sourcePaneState.filePath)
+      editorHistoryCommandRef.current('undo')
       return
     }
 
     if (isRedoShortcut(event)) {
       event.preventDefault()
-      void sourceRepository.redo(sourcePaneState.filePath)
+      editorHistoryCommandRef.current('redo')
       return
     }
 

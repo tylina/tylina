@@ -27,6 +27,7 @@ import {
   shouldExitClosedSourceLensInvisibleTarget,
   shouldUseDocumentTargetSourceLensExitMove,
   type ClosedSourceLensCommitTarget,
+  type SourceLensHistoryRequest,
   type SourceLensDraft
 } from './model'
 import {
@@ -54,6 +55,7 @@ export interface SourceLensController {
   sourceLensDraft: SourceLensDraft | null
   sourceLensDraftRef: MutableRefObject<SourceLensDraft | null>
   sourceLensFocusReturnRequest: number
+  sourceLensHistoryRequest: SourceLensHistoryRequest | null
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
   sourceLensLanguageContext: ReturnType<typeof createSourceLensLanguageContextForDraft>
   hasSourceLensPreviewDraft: boolean
@@ -68,6 +70,7 @@ export interface SourceLensController {
   handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void
   handleCancelSourceLens(): void
   requestSourceLensFinish(direction?: DocumentArrowDirection): void
+  requestSourceLensHistory(direction: SourceLensHistoryRequest['direction']): void
   handleDocumentFeedbackTarget(currentState: EditorState, target: DocumentTarget | null): void
 }
 
@@ -92,6 +95,8 @@ export function useSourceLensController({
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
+  const [sourceLensHistoryRequest, setSourceLensHistoryRequest] =
+    useState<SourceLensHistoryRequest | null>(null)
   const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
     useState<PendingAnchoredSourceLensTrigger | null>(null)
   const pendingAnchoredSourceLensTriggerRef =
@@ -105,8 +110,7 @@ export function useSourceLensController({
     state: editorState,
     draft: sourceLensDraft
   })
-  const hasSourceLensPreviewDraft =
-    editorState.pendingSourcePatch?.kind === 'source-lens-preview'
+  const hasSourceLensPreviewDraft = editorState.sourceLensPreview !== null
   const canCommitSourceLensDraft = Boolean(sourceLensDraft)
   const sourceLensError =
     sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
@@ -412,7 +416,7 @@ export function useSourceLensController({
     })
     setEditorState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
-      pendingSourcePatch: null,
+      sourceLensPreview: null,
       compileError: null,
       selectedSourceRange,
       selectionLadderStack: [],
@@ -487,6 +491,16 @@ export function useSourceLensController({
     setSourceLensFocusReturnRequest((request) => request + 1)
   }
 
+  function requestSourceLensHistory(direction: SourceLensHistoryRequest['direction']): void {
+    if (!sourceLensDraftRef.current) {
+      return
+    }
+    setSourceLensHistoryRequest((request) => ({
+      id: (request?.id ?? 0) + 1,
+      direction
+    }))
+  }
+
   function restoreSourceLensAnchorSelection(currentState: EditorState): EditorState {
     const cancelledState = cancelSourceLensPreviewDraft(currentState)
     if (!sourceLensDraft || sourceLensDraft.triggerKind) {
@@ -501,6 +515,7 @@ export function useSourceLensController({
     sourceLensDraft,
     sourceLensDraftRef,
     sourceLensFocusReturnRequest,
+    sourceLensHistoryRequest,
     pendingAnchoredSourceLensTriggerRef,
     sourceLensLanguageContext,
     hasSourceLensPreviewDraft,
@@ -515,6 +530,7 @@ export function useSourceLensController({
     handleCommitSourceLens,
     handleCancelSourceLens,
     requestSourceLensFinish,
+    requestSourceLensHistory,
     handleDocumentFeedbackTarget
   }
 }

@@ -16,7 +16,6 @@ import type {
   DocumentDeletionGranularity,
   EditorState
 } from '../types'
-import { isDocumentCompositionPreviewPatch } from '../pending-source-patch'
 import { projectWorkspaceSourceSnapshot } from './editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-repository'
 import type { WorkspaceSourceEditResult } from './types'
@@ -226,10 +225,8 @@ export class DocumentSourceCommands {
       offset: context.selection.start + text.length
     })
     this.#setState((state) => {
-      const activePatch = isDocumentCompositionPreviewPatch(state.pendingSourcePatch)
-        ? state.pendingSourcePatch
-        : null
-      const pendingSourcePatch: DocumentCompositionPreviewPatch = activePatch
+      const activePatch = state.documentComposition
+      const documentComposition: DocumentCompositionPreviewPatch = activePatch
         ? { ...activePatch, draftSource, selectedSourceRange }
         : {
             kind: 'document-composition-preview',
@@ -250,7 +247,7 @@ export class DocumentSourceCommands {
 
       return {
         ...state,
-        pendingSourcePatch,
+        documentComposition,
         compileError: null,
         selectedSourceRange,
         selectionLadderStack: [],
@@ -263,17 +260,17 @@ export class DocumentSourceCommands {
   cancelComposition(): void {
     this.#compositionContext = null
     this.#setState((state) => {
-      if (!isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
+      if (!state.documentComposition) {
         return state
       }
-      const patch = state.pendingSourcePatch
+      const patch = state.documentComposition
       return {
         ...state,
         workspace: {
           ...state.workspace,
           renderGeneration: patch.originalRenderGeneration
         },
-        pendingSourcePatch: null,
+        documentComposition: null,
         compileStatus: patch.originalCompileStatus,
         compileError: null,
         selectedSourceRange: patch.sourceRange,
@@ -294,6 +291,7 @@ export class DocumentSourceCommands {
     const state = this.#getState()
     if (
       state.documentInvisibleSourceTarget ||
+      state.sourceLensPreview ||
       !(
         state.mode === 'document' ||
         (state.mode === 'split' && state.activeEditingSurface === 'document')
@@ -386,7 +384,8 @@ export class DocumentSourceCommands {
     })
     this.#setState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
-      pendingSourcePatch: null,
+      documentComposition: null,
+      documentAnchor: null,
       compileError: null,
       selectedSourceRange,
       selectionLadderStack: [],

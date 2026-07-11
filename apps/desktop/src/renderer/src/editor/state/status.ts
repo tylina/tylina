@@ -1,8 +1,4 @@
 import { createCollapsedSourceRange } from '../source-text'
-import {
-  isDocumentAnchorPreviewPatch,
-  isDocumentCompositionPreviewPatch
-} from '../pending-source-patch'
 import type {
   CompileStatus,
   DocumentAnchorPreviewPatch,
@@ -30,14 +26,14 @@ export function markEditorCompiling(state: EditorState): EditorState {
 }
 
 export function markEditorCompileFailed(state: EditorState, compileError: string): EditorState {
-  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
-    return markDocumentCompositionPreviewCompileFailed(state, state.pendingSourcePatch)
+  if (state.documentComposition) {
+    return markDocumentCompositionPreviewCompileFailed(state, state.documentComposition)
   }
 
-  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
+  if (state.documentAnchor) {
     return markDocumentAnchorPreviewCompileFailed(
       state,
-      state.pendingSourcePatch,
+      state.documentAnchor,
       compileError
     )
   }
@@ -86,7 +82,7 @@ export function markDocumentAnchorPreviewCompileFailed(
   const resolvedCompileError = `${DOCUMENT_ANCHOR_PLACEHOLDER_FAILURE} ${compileError}`
 
   if (
-    state.pendingSourcePatch === null &&
+    state.documentAnchor === null &&
     state.source === committedSource &&
     state.compileStatus === 'failed' &&
     state.compileError === resolvedCompileError
@@ -96,8 +92,7 @@ export function markDocumentAnchorPreviewCompileFailed(
 
   return {
     ...state,
-    source: committedSource,
-    pendingSourcePatch: null,
+    documentAnchor: null,
     compileStatus: 'failed',
     compileError: resolvedCompileError,
     selectedSourceRange,

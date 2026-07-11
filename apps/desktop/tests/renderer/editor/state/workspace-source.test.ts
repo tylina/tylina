@@ -296,7 +296,7 @@ describe('desktop editor workspace source state', () => {
     expect(switched.workspace.files[chapterPath]?.contents).toBe(chapterSource)
     expect(switched.activeSourceFilePath).toBe(chapterPath)
     expect(switched.workspace.sourceRevision).toBe(rendered.workspace.sourceRevision)
-    expect(switched.pendingSourcePatch).toBeNull()
+    expect(switched.documentAnchor).toBeNull()
     expect(switched.selectedSourceRange).toBeNull()
     expect(switched.selectedRenderedPositions).toEqual([])
     expect(switched.selectedRenderedSelectionBoxes).toEqual([])

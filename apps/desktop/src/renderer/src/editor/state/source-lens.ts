@@ -1,5 +1,4 @@
 import type { SourceRange } from '@tylina/document-intelligence'
-import { isSourceLensPreviewPatch } from '../pending-source-patch'
 import { createSourceSelectionForRange } from '../source-pane'
 import { createCollapsedSourceRange } from '../source-text'
 import { isSameSourceRange } from '../source-range'
@@ -19,9 +18,9 @@ export function applySourceLensPreviewDraft(
   }
 ): EditorState {
   const activePatch =
-    isSourceLensPreviewPatch(state.pendingSourcePatch) &&
-    isSameSourceRange(state.pendingSourcePatch.sourceRange, range)
-      ? state.pendingSourcePatch
+    state.sourceLensPreview &&
+    isSameSourceRange(state.sourceLensPreview.sourceRange, range)
+      ? state.sourceLensPreview
       : null
   const filePath = activePatch?.filePath ?? range.filePath
   const originalSource =
@@ -58,7 +57,7 @@ export function applySourceLensPreviewDraft(
     mainFilePath: filePath,
     offset: selection.start + replacement.length
   })
-  const pendingSourcePatch: SourceLensPreviewPatch = activePatch
+  const sourceLensPreview: SourceLensPreviewPatch = activePatch
     ? {
         ...activePatch,
         draftSource: nextSource,
@@ -84,8 +83,7 @@ export function applySourceLensPreviewDraft(
 
   return {
     ...state,
-    source: state.source,
-    pendingSourcePatch,
+    sourceLensPreview,
     compileStatus: 'compiling',
     compileError: null,
     selectedSourceRange: range,
@@ -100,21 +98,19 @@ export function applySourceLensPreviewDraft(
 }
 
 export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
-  if (!isSourceLensPreviewPatch(state.pendingSourcePatch)) {
+  if (!state.sourceLensPreview) {
     return state
   }
 
-  const patch = state.pendingSourcePatch
+  const patch = state.sourceLensPreview
 
   return {
     ...state,
-    source:
-      patch.filePath === state.workspace.mainFilePath ? patch.originalSource : state.source,
     workspace: {
       ...state.workspace,
       renderGeneration: patch.originalRenderGeneration
     },
-    pendingSourcePatch: null,
+    sourceLensPreview: null,
     compileStatus: patch.originalCompileStatus,
     compileError: null,
     selectedSourceRange: patch.sourceRange,

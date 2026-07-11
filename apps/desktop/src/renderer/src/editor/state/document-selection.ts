@@ -6,7 +6,6 @@ import {
 } from '../source-pane'
 import { isSameSourceRange } from '../source-range'
 import type { EditorState } from '../types'
-import { createPendingSourcePatchAfterClearingDocumentAnchor } from './pending-anchor'
 import {
   applySelectedSourceRange,
   isWorkspaceEditableSourceRange
@@ -84,10 +83,7 @@ export function applyDocumentDragSelection(
       state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,

@@ -13,9 +13,22 @@ import { EXPORT_CHANNELS } from '../shared/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
+import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 
 const api: TylinaApi = {
   platform: process.platform,
+  editorCommands: {
+    onUndo(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.undo, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.undo, listener)
+    },
+    onRedo(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.redo, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.redo, listener)
+    }
+  },
   documentIntelligence: {
     compileToSvgPages(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)

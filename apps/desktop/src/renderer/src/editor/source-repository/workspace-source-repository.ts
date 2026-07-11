@@ -229,6 +229,11 @@ export class WorkspaceSourceRepository {
     })
   }
 
+  hasActiveComposition(): boolean {
+    this.#assertActive()
+    return this.#composition !== null
+  }
+
   endComposition(filePath: string): WorkspaceSourceSnapshot {
     const composition = this.#requireComposition(filePath)
     this.#composition = null

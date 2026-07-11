@@ -24,6 +24,7 @@ import {
 } from './template-gallery/service'
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
 import { createApplicationMenuTemplate } from './application/menu'
+import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import { createMainWindow } from './application/window'
 import { createHostPathActions } from './application/path-actions'
 import { createExportFileService, registerExportIpc } from './export/service'
@@ -165,7 +166,9 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
-        onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool)
+        onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
+        onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
+        onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo)
       })
     )
   )

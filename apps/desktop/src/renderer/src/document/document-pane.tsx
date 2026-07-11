@@ -9,7 +9,7 @@ import type {
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
-import type { SourceLensDraft } from '../source-lens/model'
+import type { SourceLensDraft, SourceLensHistoryRequest } from '../source-lens/model'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import type {
   DocumentArrowDirection,
@@ -30,6 +30,7 @@ export interface DocumentPaneProps {
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   sourceLensDraft: SourceLensDraft | null
+  sourceLensHistoryRequest: SourceLensHistoryRequest | null
   documentFocusRequest: number
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
@@ -77,6 +78,7 @@ export function DocumentPane({
   documentWhitespaceHint,
   whitespaceHintDisplay,
   sourceLensDraft,
+  sourceLensHistoryRequest,
   documentFocusRequest,
   canCommitSourceLensDraft,
   canOpenSourceLens,
@@ -121,10 +123,10 @@ export function DocumentPane({
       selectedRenderedPositions={state.selectedRenderedPositions}
       selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
       sourceLensDraft={sourceLensDraft}
+      sourceLensHistoryRequest={sourceLensHistoryRequest}
       preserveInputBridgePlacement={
         !sourceLensDraft &&
-        Boolean(state.pendingSourcePatch) &&
-        state.pendingSourcePatch?.kind !== 'source-lens-preview'
+        Boolean(state.documentComposition || state.documentAnchor)
       }
       documentFocusRequest={documentFocusRequest}
       canCommitSourceLensDraft={canCommitSourceLensDraft}

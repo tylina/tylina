@@ -1,4 +1,5 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
+import { hasTransientPreview } from '../transient-previews'
 import type { EditorState } from '../types'
 
 export function switchEditorWorkspaceMainFile(
@@ -10,7 +11,7 @@ export function switchEditorWorkspaceMainFile(
     return state
   }
 
-  if (state.pendingSourcePatch) {
+  if (hasTransientPreview(state)) {
     return state
   }
 
@@ -23,7 +24,6 @@ export function switchEditorWorkspaceMainFile(
     ...state,
     source: file.contents,
     workspace,
-    pendingSourcePatch: null,
     selectedSourceRange: null,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
@@ -39,7 +39,7 @@ export function switchEditorWorkspaceMainFile(
 
 export function openEditorSourceFile(state: EditorState, filePath: string): EditorState {
   const file = state.workspace.files[filePath]
-  if (!file || !filePath.endsWith('.typ') || state.pendingSourcePatch) {
+  if (!file || !filePath.endsWith('.typ') || hasTransientPreview(state)) {
     return state
   }
 

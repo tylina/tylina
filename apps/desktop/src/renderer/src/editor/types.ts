@@ -23,7 +23,9 @@ export interface EditorState {
   source: string
   activeSourceFilePath: string
   workspace: WorkspaceState
-  pendingSourcePatch: PendingSourcePatch | null
+  sourceLensPreview: SourceLensPreviewPatch | null
+  documentComposition: DocumentCompositionPreviewPatch | null
+  documentAnchor: DocumentAnchorPreviewPatch | null
   compileStatus: CompileStatus
   compileError: string | null
   selectedSourceRange: SourceRange | null
@@ -95,11 +97,6 @@ export interface DocumentProviderCoarseTarget {
   returnRange: SourceRange
   anchorBoxes: RenderedSelectionBox[]
 }
-
-export type PendingSourcePatch =
-  | SourceLensPreviewPatch
-  | DocumentCompositionPreviewPatch
-  | DocumentAnchorPreviewPatch
 
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentMoveGranularity = 'character' | 'word'

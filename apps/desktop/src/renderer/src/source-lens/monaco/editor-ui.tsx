@@ -26,9 +26,11 @@ import {
   type SourceLensBoundaryArrowKey,
   type SourceLensTextSelection
 } from '../model'
+import type { SourceLensHistoryRequest } from '../model'
 
 export interface SourceLensMonacoEditorProps {
   value: string
+  historyRequest: SourceLensHistoryRequest | null
   rowCount: number
   initialSelection?: SourceLensTextSelection
   shouldFocus: boolean
@@ -46,6 +48,7 @@ let sourceLensMonacoModelId = 0
 
 export function SourceLensMonacoEditor({
   value,
+  historyRequest,
   rowCount,
   initialSelection,
   shouldFocus,
@@ -313,6 +316,14 @@ export function SourceLensMonacoEditor({
       modelRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!editor || !historyRequest) {
+      return
+    }
+    editor.trigger('application-menu', historyRequest.direction, null)
+  }, [historyRequest?.id])
 
   useEffect(() => {
     const model = modelRef.current

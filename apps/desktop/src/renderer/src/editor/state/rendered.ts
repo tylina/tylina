@@ -5,7 +5,7 @@ import {
   createRenderedSvgPagesWithReuse,
   type IncrementalSvgRenderStateResult
 } from '../preview-state'
-import { isCompileOnlyPreviewPatch } from '../pending-source-patch'
+import { hasCompileOnlyPreview } from '../transient-previews'
 import type { EditorState } from '../types'
 import { createEditorCompileWorkspace } from './compile'
 
@@ -15,7 +15,7 @@ export function applyRenderedSvgPages(
 ): EditorState {
   const renderedSvgPages = createRenderedSvgPagesWithReuse(state.preview.svgPages, svgPages)
 
-  if (isCompileOnlyPreviewPatch(state.pendingSourcePatch)) {
+  if (hasCompileOnlyPreview(state)) {
     const compileWorkspace = createEditorCompileWorkspace(state)
     const { workspace, snapshot } = recordSuccessfulRender(compileWorkspace, {
       pages: renderedSvgPages.map((page) => ({

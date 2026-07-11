@@ -130,7 +130,7 @@ describe('desktop editor core state', () => {
     expect(boundaryCandidate).toEqual(rectStartRange)
     expect(repeatedTargetIntent.kind).toBe('visible-structure')
     expect(escapedState?.selectedSourceRange).toEqual(rectStartRange)
-    expect(escapedState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(escapedState?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
       'Alpha\n\u00A0#rect(width: 40pt, height: 20pt)\nBeta\n'
     )

@@ -2,13 +2,11 @@ import type {
   SourceRange,
   WorkspaceState
 } from '@tylina/document-intelligence'
-import { isDocumentAnchorPreviewPatch } from '../pending-source-patch'
 import {
   createSourceSelectionForRange
 } from '../source-pane'
 import { isSameSourceRange } from '../source-range'
 import type { EditorState } from '../types'
-import { createPendingSourcePatchAfterClearingDocumentAnchor } from './pending-anchor'
 
 export function applySelectedSourceRange(
   state: EditorState,
@@ -23,7 +21,7 @@ export function applySelectedSourceRange(
 
   if (
     isSameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
-    !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+    state.documentAnchor === null
   ) {
     return state
   }
@@ -34,10 +32,7 @@ export function applySelectedSourceRange(
       selectedSourceRange && state.workspace.files[selectedSourceRange.filePath]
         ? selectedSourceRange.filePath
         : state.activeSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(
-      state,
-      selectedSourceRange
-    ),
+    documentAnchor: null,
     selectedSourceRange,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
@@ -71,7 +66,7 @@ export function applySourceEditorSelection(
     state.selectedRenderedPositions.length === 0 &&
     state.selectedRenderedSelectionBoxes.length === 0 &&
     state.activeSourceFilePath === nextActiveSourceFilePath &&
-    !isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+    state.documentAnchor === null
   ) {
     return state
   }
@@ -80,7 +75,7 @@ export function applySourceEditorSelection(
     ...state,
     activeEditingSurface: 'source',
     activeSourceFilePath: nextActiveSourceFilePath,
-    pendingSourcePatch: createPendingSourcePatchAfterClearingDocumentAnchor(state, null),
+    documentAnchor: null,
     selectedSourceRange: null,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,

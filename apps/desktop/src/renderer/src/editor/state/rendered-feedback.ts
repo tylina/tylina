@@ -1,11 +1,7 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 import type { RenderedPosition } from '../../../../shared/document-intelligence'
-import {
-  isDocumentAnchorPreviewPatch,
-  isDocumentCompositionPreviewPatch
-} from '../pending-source-patch'
 import { isCollapsedSourceRange } from '../source-range'
-import type { EditorState, PendingSourcePatch } from '../types'
+import type { EditorState } from '../types'
 import { createEditorCompileWorkspace } from './compile'
 import { markDocumentAnchorPreviewCompileFailed } from './status'
 
@@ -15,11 +11,11 @@ export function applySelectedRenderedPositions(
 ): EditorState {
   if (
     selectedRenderedPositions.length === 0 &&
-    isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+    state.documentAnchor
   ) {
     return markDocumentAnchorPreviewCompileFailed(
       state,
-      state.pendingSourcePatch,
+      state.documentAnchor,
       'no rendered text caret positions for placeholder anchor'
     )
   }
@@ -57,7 +53,7 @@ export function canResolveSelectedRenderedCaret(
 ): state is EditorState & { selectedSourceRange: SourceRange } {
   const mappingWorkspace = createEditorCompileWorkspace(state)
   return (
-    canResolveRenderedMappingForPendingSourcePatch(state.pendingSourcePatch) &&
+    state.sourceLensPreview === null &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
     state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
@@ -72,7 +68,7 @@ export function canResolveSelectedRenderedSelection(
 ): state is EditorState & { selectedSourceRange: SourceRange } {
   const mappingWorkspace = createEditorCompileWorkspace(state)
   return (
-    canResolveRenderedMappingForPendingSourcePatch(state.pendingSourcePatch) &&
+    state.sourceLensPreview === null &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
     state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
@@ -88,14 +84,4 @@ function isInvisibleWhitespaceRange(range: SourceRange, source: string): boolean
   const start = Math.min(range.start.offset, range.end.offset)
   const end = Math.max(range.start.offset, range.end.offset)
   return start < end && source.slice(start, end).trim().length === 0
-}
-
-function canResolveRenderedMappingForPendingSourcePatch(
-  pendingSourcePatch: PendingSourcePatch | null
-): boolean {
-  return (
-    !pendingSourcePatch ||
-    isDocumentCompositionPreviewPatch(pendingSourcePatch) ||
-    isDocumentAnchorPreviewPatch(pendingSourcePatch)
-  )
 }

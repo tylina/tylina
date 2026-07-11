@@ -3,11 +3,11 @@ import type { SourceRange, WorkspaceResource, WorkspaceState } from '@tylina/doc
 import type { WorkspacePathMove } from '../../../shared/workspace-persistence'
 import type {
   DocumentCompositionPreviewPatch,
+  DocumentAnchorPreviewPatch,
   DocumentInvisibleSourceTarget,
   DocumentProviderCoarseTarget,
   DocumentStructureSelectionReturnTarget,
   EditorState,
-  PendingSourcePatch,
   SourceLensPreviewPatch
 } from '../editor/types'
 
@@ -33,7 +33,12 @@ export function remapEditorWorkspacePaths(
       state.documentProviderCoarseTarget,
       pathMove
     ),
-    pendingSourcePatch: remapPendingSourcePatch(state.pendingSourcePatch, pathMove)
+    sourceLensPreview: remapSourceLensPreviewPatch(state.sourceLensPreview, pathMove),
+    documentComposition: remapDocumentCompositionPreviewPatch(
+      state.documentComposition,
+      pathMove
+    ),
+    documentAnchor: remapDocumentAnchorPreviewPatch(state.documentAnchor, pathMove)
   }
 }
 
@@ -139,53 +144,43 @@ function remapProviderCoarseTarget(
     : null
 }
 
-function remapPendingSourcePatch(
-  patch: PendingSourcePatch | null,
+function remapDocumentAnchorPreviewPatch(
+  patch: DocumentAnchorPreviewPatch | null,
   pathMove: WorkspacePathMove
-): PendingSourcePatch | null {
-  if (!patch) {
-    return null
-  }
-
-  if (patch.kind === 'source-lens-preview') {
-    return remapSourceLensPreviewPatch(patch, pathMove)
-  }
-
-  if (patch.kind === 'document-composition-preview') {
-    return remapDocumentCompositionPreviewPatch(patch, pathMove)
-  }
-
-  if (patch.kind === 'document-anchor-preview') {
-    return {
-      ...patch,
-      selectedSourceRange: remapSourceRangeValue(patch.selectedSourceRange, pathMove)
-    }
-  }
-
+): DocumentAnchorPreviewPatch | null {
   return patch
+    ? {
+        ...patch,
+        selectedSourceRange: remapSourceRangeValue(patch.selectedSourceRange, pathMove)
+      }
+    : null
 }
 
 function remapSourceLensPreviewPatch(
-  patch: SourceLensPreviewPatch,
+  patch: SourceLensPreviewPatch | null,
   pathMove: WorkspacePathMove
-): SourceLensPreviewPatch {
-  return {
-    ...patch,
-    filePath: remapWorkspacePath(patch.filePath, pathMove),
-    sourceRange: remapSourceRangeValue(patch.sourceRange, pathMove),
-    selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
-  }
+): SourceLensPreviewPatch | null {
+  return patch
+    ? {
+        ...patch,
+        filePath: remapWorkspacePath(patch.filePath, pathMove),
+        sourceRange: remapSourceRangeValue(patch.sourceRange, pathMove),
+        selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
+      }
+    : null
 }
 
 function remapDocumentCompositionPreviewPatch(
-  patch: DocumentCompositionPreviewPatch,
+  patch: DocumentCompositionPreviewPatch | null,
   pathMove: WorkspacePathMove
-): DocumentCompositionPreviewPatch {
-  return {
-    ...patch,
-    sourceRange: remapSourceRangeValue(patch.sourceRange, pathMove),
-    selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
-  }
+): DocumentCompositionPreviewPatch | null {
+  return patch
+    ? {
+        ...patch,
+        sourceRange: remapSourceRangeValue(patch.sourceRange, pathMove),
+        selectedSourceRange: remapSourceRange(patch.selectedSourceRange, pathMove)
+      }
+    : null
 }
 
 function remapSourceRange(

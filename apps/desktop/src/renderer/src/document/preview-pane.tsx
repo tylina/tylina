@@ -12,7 +12,11 @@ import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
-import { createSourceLensDraftSessionKey, type SourceLensDraft } from '../source-lens/model'
+import {
+  createSourceLensDraftSessionKey,
+  type SourceLensDraft,
+  type SourceLensHistoryRequest
+} from '../source-lens/model'
 import { SourceLensButton, SourceLensEditor } from '../source-lens/ui'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import {
@@ -79,6 +83,7 @@ export function PreviewPane({
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
+  sourceLensHistoryRequest,
   preserveInputBridgePlacement = false,
   documentFocusRequest = 0,
   canCommitSourceLensDraft,
@@ -120,6 +125,7 @@ export function PreviewPane({
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
+  sourceLensHistoryRequest?: SourceLensHistoryRequest | null
   preserveInputBridgePlacement?: boolean
   documentFocusRequest?: number
   canCommitSourceLensDraft: boolean
@@ -726,6 +732,7 @@ export function PreviewPane({
                     selectionBoxes={sourceLensAvoidanceBoxes}
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
+                    historyRequest={sourceLensHistoryRequest ?? null}
                     initialSelection={sourceLensDraft.initialSelection}
                     triggerKind={sourceLensDraft.triggerKind}
                     canCommit={canCommitSourceLensDraft}

@@ -70,7 +70,7 @@ describe('document target feedback', () => {
 
     expect(candidateRange).toEqual(selected.selectedSourceRange)
     expect(nextState).toBe(selected)
-    expect(nextState?.pendingSourcePatch).toBeNull()
+    expect(nextState?.documentAnchor).toBeNull()
     expect(nextState?.selectedRenderedPositions).toEqual(selected.selectedRenderedPositions)
   })
 
@@ -108,13 +108,13 @@ describe('document target feedback', () => {
       )
 
     expect(firstUpRange).toEqual(sourceRange(rendered, 1))
-    expect(firstUp?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(firstUp?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(firstUp ?? rendered).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('\n\u00A0\n= Tylina\n')
     expect(secondUpRange).toEqual(sourceRange(rendered, 0))
     expect(secondUp?.selectedSourceRange).toEqual(sourceRange(rendered, 0))
-    expect(secondUp?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(secondUp?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(secondUp ?? rendered).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('\u00A0\n\n= Tylina\n')
@@ -141,8 +141,8 @@ describe('document target feedback', () => {
 
     const clickedState = applySelectedSourceRange(anchorState, sourceRange(rendered, anchorOffset))
 
-    expect(anchorState.pendingSourcePatch?.kind).toBe('document-anchor-preview')
-    expect(clickedState.pendingSourcePatch).toBeNull()
+    expect(anchorState.documentAnchor?.kind).toBe('document-anchor-preview')
+    expect(clickedState.documentAnchor).toBeNull()
     expect(clickedState.selectedSourceRange).toEqual(sourceRange(rendered, anchorOffset))
   })
 
@@ -170,7 +170,7 @@ describe('document target feedback', () => {
     )
 
     expect(boundaryState?.selectedSourceRange).toEqual(sourceRange(rendered, structureStart))
-    expect(boundaryState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(boundaryState?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(boundaryState ?? selectedStructure).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('\u00A0#rect()[test]\n')
@@ -203,9 +203,9 @@ describe('document target feedback', () => {
       enterStructureIntent
     )
 
-    expect(boundaryState.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(boundaryState.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(structureState?.selectedSourceRange).toEqual(structureRange)
-    expect(structureState?.pendingSourcePatch).toBeNull()
+    expect(structureState?.documentAnchor).toBeNull()
   })
 
   test('continues navigation from a visible structure selection in every arrow direction', () => {
@@ -251,7 +251,7 @@ describe('document target feedback', () => {
 
       expect(candidateRange).toEqual(sourceRange(rendered, expectedOffset))
       expect(moved?.selectedSourceRange).toEqual(sourceRange(rendered, expectedOffset))
-      expect(moved?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+      expect(moved?.documentAnchor?.kind).toBe('document-anchor-preview')
       expect(createEditorCompileWorkspace(moved ?? rendered).files[
         rendered.workspace.mainFilePath
       ]?.contents).toBe(expectedSource)
@@ -314,7 +314,7 @@ describe('document target feedback', () => {
       originRange
     })
     expect(restored?.selectedSourceRange).toEqual(originRange)
-    expect(restored?.pendingSourcePatch).toBeNull()
+    expect(restored?.documentAnchor).toBeNull()
     expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
   })
 
@@ -409,7 +409,7 @@ describe('document target feedback', () => {
     )
 
     expect(textCaretState?.selectedSourceRange).toEqual(sourceRange(rendered, captionStart))
-    expect(textCaretState?.pendingSourcePatch).toBeNull()
+    expect(textCaretState?.documentAnchor).toBeNull()
     expect(textCaretState?.documentStructureSelectionReturnTarget).toBeNull()
   })
 
@@ -455,7 +455,7 @@ After figure.
     })
     expect(candidateRange).toEqual(sourceRange(rendered, structureEnd))
     expect(movedPastFigure?.selectedSourceRange).toEqual(sourceRange(rendered, structureEnd))
-    expect(movedPastFigure?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(movedPastFigure?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(movedPastFigure ?? rendered).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe(source.replace('\nAfter figure.', '\u00A0\nAfter figure.'))
@@ -487,7 +487,7 @@ After figure.
       ) ?? emptyLineAnchor
 
     expect(boundaryAnchor.selectedSourceRange).toEqual(candidateRange)
-    expect(boundaryAnchor.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(boundaryAnchor.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(boundaryAnchor).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('== 结构对象\n\n\u00A0#rect(fill: blue)[test]\n')
@@ -510,7 +510,7 @@ After figure.
     const targetWorkspace = createDocumentTargetMoveWorkspace(compilingAnchor)
     const compileWorkspace = createEditorCompileWorkspace(compilingAnchor)
 
-    expect(compilingAnchor.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(compilingAnchor.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(compilingAnchor.compileStatus).toBe('compiling')
     expect(targetWorkspace.files[targetWorkspace.mainFilePath]?.contents).toBe(source)
     expect(compileWorkspace.files[compileWorkspace.mainFilePath]?.contents).toBe(
@@ -561,10 +561,10 @@ After figure.
       )
 
     expect(firstDownRange).toEqual(sourceRange(rendered, source.indexOf('\n\n') + 1))
-    expect(firstDown?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(firstDown?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(secondDownRange).toEqual(sourceRange(rendered, source.indexOf('#rect')))
     expect(secondDown?.selectedSourceRange).toEqual(sourceRange(rendered, source.indexOf('#rect')))
-    expect(secondDown?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(secondDown?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(secondDown ?? rendered).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('== 结构对象\n\n\u00A0#rect(fill: blue)[test]\n')
@@ -597,7 +597,7 @@ After figure.
     )
 
     expect(nextState?.selectedSourceRange).toEqual(sourceRange(rendered, structureStart))
-    expect(nextState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(nextState?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(nextState ?? compilingAnchor).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('== 结构对象\n\n\u00A0#rect(fill: blue)[test]\n')
@@ -626,8 +626,8 @@ After figure.
 
     const failed = applySelectedRenderedPositions(previewedAnchor, [])
 
-    expect(previewedAnchor.pendingSourcePatch?.kind).toBe('document-anchor-preview')
-    expect(failed.pendingSourcePatch).toBeNull()
+    expect(previewedAnchor.documentAnchor?.kind).toBe('document-anchor-preview')
+    expect(failed.documentAnchor).toBeNull()
     expect(failed.source).toBe(rendered.source)
     expect(failed.workspace.files[failed.workspace.mainFilePath]?.contents).toBe(
       rendered.source
@@ -667,7 +667,7 @@ After figure.
       returnRange: sourceRange(rendered, setStart),
       anchorBoxes: [{ pageIndex: 0, x: 90, y: 96, width: 2, height: 16 }]
     })
-    expect(invisibleState?.pendingSourcePatch).toBeNull()
+    expect(invisibleState?.documentAnchor).toBeNull()
     expect(invisibleState?.selectedRenderedPositions).toEqual([])
     expect(invisibleState?.selectedRenderedSelectionBoxes).toEqual([])
   })
@@ -702,7 +702,7 @@ After figure.
       returnRange: sourceRange(rendered, coarseStart),
       anchorBoxes: [{ pageIndex: 0, x: 90, y: 120, width: 2, height: 16 }]
     })
-    expect(coarseState?.pendingSourcePatch).toBeNull()
+    expect(coarseState?.documentAnchor).toBeNull()
 
     const boxedCoarseState =
       coarseState &&
@@ -828,7 +828,7 @@ After figure.
     expect(candidateRange).toEqual(sourceRange(rendered, source.indexOf('Beta')))
     expect(movedOut?.documentInvisibleSourceTarget).toBeNull()
     expect(movedOut?.selectedSourceRange).toEqual(sourceRange(rendered, source.indexOf('Beta')))
-    expect(movedOut?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(movedOut?.documentAnchor?.kind).toBe('document-anchor-preview')
     expect(createEditorCompileWorkspace(movedOut ?? invisibleState).files[
       rendered.workspace.mainFilePath
     ]?.contents).toBe('Alpha\n#set text(red)\n\u00A0Beta\n')

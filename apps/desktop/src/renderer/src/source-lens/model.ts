@@ -27,6 +27,11 @@ export interface SourceLensTextSelection {
   end: number
 }
 
+export interface SourceLensHistoryRequest {
+  id: number
+  direction: 'undo' | 'redo'
+}
+
 export interface ClosedSourceLensCommitTarget {
   filePath: string
   offset: number
@@ -104,10 +109,10 @@ export function hasSuccessfulSourceLensPreviewDraftForValue({
   state: EditorState
   draft: SourceLensDraft | null
 }): boolean {
-  const patch = state.pendingSourcePatch
+  const patch = state.sourceLensPreview
   if (
     !draft ||
-    patch?.kind !== 'source-lens-preview' ||
+    !patch ||
     patch.filePath !== draft.range.filePath ||
     state.compileStatus !== 'success' ||
     state.preview.snapshot.sourceRevision !== state.workspace.sourceRevision + 1

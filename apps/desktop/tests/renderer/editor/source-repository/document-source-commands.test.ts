@@ -5,6 +5,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
   applySelectedSourceRange,
+  createEditorCompileWorkspace,
   createInitialEditorState
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
@@ -96,5 +97,43 @@ describe('DocumentSourceCommands', () => {
     expect(harness.flush().source).toBe('中')
     await harness.runtime.repository.undo('/untitled/main.typ')
     expect(harness.flush().source).toBe('中😀文')
+  })
+
+  test('keeps IME preedit transient and commits one standalone canonical action', async () => {
+    const harness = createHarness('中A文')
+
+    expect(harness.commands.beginComposition()).toBe(true)
+    harness.commands.updateComposition('输入')
+    const previewed = harness.flush()
+
+    expect(previewed.source).toBe('中A文')
+    expect(harness.runtime.repository.getSnapshot().revision).toBe(0)
+    expect(previewed.documentComposition?.draftSource).toBe('中A文输入')
+    expect(createEditorCompileWorkspace(previewed).files['/untitled/main.typ']?.contents)
+      .toBe('中A文输入')
+
+    expect(harness.commands.commitComposition('输入')?.status).toBe('applied')
+    expect(harness.flush().source).toBe('中A文输入')
+    expect(harness.getState().documentComposition).toBeNull()
+    expect(harness.runtime.repository.getSnapshot().revision).toBe(1)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(harness.flush().source).toBe('中A文')
+  })
+
+  test('cancels IME preedit without changing canonical source or history', async () => {
+    const harness = createHarness('Main')
+
+    harness.commands.beginComposition()
+    harness.commands.updateComposition('候选')
+    harness.flush()
+    harness.commands.cancelComposition()
+
+    expect(harness.flush().documentComposition).toBeNull()
+    expect(harness.getState().source).toBe('Main')
+    expect(harness.runtime.repository.getSnapshot().revision).toBe(0)
+    expect(await harness.runtime.repository.undo('/untitled/main.typ')).toMatchObject({
+      status: 'noop'
+    })
   })
 })

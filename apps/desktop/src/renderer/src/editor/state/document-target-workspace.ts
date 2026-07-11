@@ -2,7 +2,6 @@ import type {
   SourceRange,
   WorkspaceState
 } from '@tylina/document-intelligence'
-import { isDocumentAnchorPreviewPatch } from '../pending-source-patch'
 import { isSameSourceRange } from '../source-range'
 import type { EditorState } from '../types'
 import {
@@ -11,7 +10,7 @@ import {
 } from './compile'
 
 export function createDocumentTargetMoveWorkspace(state: EditorState): WorkspaceState {
-  return isDocumentAnchorPreviewPatch(state.pendingSourcePatch)
+  return state.documentAnchor
     ? createCanonicalDocumentTargetWorkspace(state)
     : createEditorCompileWorkspace(state)
 }
@@ -31,7 +30,7 @@ export function canApplyDocumentTargetMoveResolution(
   const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
   const hasResolvableDocumentSurface =
     currentState.compileStatus === 'success' ||
-    isDocumentAnchorPreviewPatch(currentState.pendingSourcePatch)
+    currentState.documentAnchor !== null
 
   return (
     createEditorCompileRequestKey(currentState) === requestKey &&

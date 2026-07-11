@@ -168,7 +168,9 @@ export function useSymbolPaletteController({
     })
     setEditorState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
-      pendingSourcePatch: null,
+      sourceLensPreview: null,
+      documentComposition: null,
+      documentAnchor: null,
       compileError: null,
       selectedSourceRange,
       selectionLadderStack: [],

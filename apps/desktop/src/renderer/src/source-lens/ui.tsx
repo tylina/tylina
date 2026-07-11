@@ -9,6 +9,7 @@ import {
 import {
   shouldAutoTriggerSourceLensSuggest,
   type SourceLensDraft,
+  type SourceLensHistoryRequest,
   type SourceLensTextSelection
 } from './model'
 import {
@@ -65,6 +66,7 @@ export function SourceLensEditor({
   selectionBoxes,
   pageSize,
   value,
+  historyRequest,
   initialSelection,
   triggerKind,
   canCommit,
@@ -81,6 +83,7 @@ export function SourceLensEditor({
   selectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   pageSize: { width: number; height: number }
   value: string
+  historyRequest: SourceLensHistoryRequest | null
   initialSelection?: SourceLensTextSelection
   triggerKind?: SourceLensDraft['triggerKind']
   canCommit: boolean
@@ -262,6 +265,7 @@ export function SourceLensEditor({
     >
       <SourceLensMonacoEditor
         value={value}
+        historyRequest={historyRequest}
         rowCount={sourceLensSizing.rowCount}
         initialSelection={initialSelection}
         shouldFocus={isSourceLensMeasured}

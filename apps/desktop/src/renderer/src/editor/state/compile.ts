@@ -4,96 +4,49 @@ import {
   type RenderedHit,
   type WorkspaceState
 } from '@tylina/document-intelligence'
-import {
-  isDocumentAnchorPreviewPatch,
-  isDocumentCompositionPreviewPatch,
-  isSourceLensPreviewPatch
-} from '../pending-source-patch'
 import type { EditorState } from '../types'
 
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
-  if (!state.pendingSourcePatch) {
+  if (!state.sourceLensPreview && !state.documentComposition && !state.documentAnchor) {
     return state.workspace
   }
 
-  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
-    return {
-      ...state.workspace,
-      files: {
-        ...state.workspace.files,
-        [state.pendingSourcePatch.filePath]: {
-          path: state.pendingSourcePatch.filePath,
-          contents: state.pendingSourcePatch.draftSource
-        }
-      },
-      sourceRevision: state.workspace.sourceRevision + 1
+  const files = { ...state.workspace.files }
+  if (state.sourceLensPreview) {
+    files[state.sourceLensPreview.filePath] = {
+      path: state.sourceLensPreview.filePath,
+      contents: state.sourceLensPreview.draftSource
+    }
+  }
+  if (state.documentComposition) {
+    files[state.workspace.mainFilePath] = {
+      path: state.workspace.mainFilePath,
+      contents: state.documentComposition.draftSource
+    }
+  }
+  if (state.documentAnchor) {
+    files[state.workspace.mainFilePath] = {
+      path: state.workspace.mainFilePath,
+      contents: state.documentAnchor.anchorSource
     }
   }
 
-  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
-    return {
-      ...state.workspace,
-      files: {
-        ...state.workspace.files,
-        [state.workspace.mainFilePath]: {
-          path: state.workspace.mainFilePath,
-          contents: state.pendingSourcePatch.draftSource
-        }
-      },
-      sourceRevision: state.workspace.sourceRevision + 1
-    }
+  return {
+    ...state.workspace,
+    files,
+    sourceRevision: state.workspace.sourceRevision + 1
   }
-
-  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
-    return {
-      ...state.workspace,
-      files: {
-        ...state.workspace.files,
-        [state.workspace.mainFilePath]: {
-          path: state.workspace.mainFilePath,
-          contents: state.pendingSourcePatch.anchorSource
-        }
-      },
-      sourceRevision: state.workspace.sourceRevision + 1
-    }
-  }
-
-  return state.workspace
 }
 
 export function createEditorCompileRequestKey(state: EditorState): string {
-  if (isSourceLensPreviewPatch(state.pendingSourcePatch)) {
-    return JSON.stringify([
-      'source-lens-preview',
-      state.workspace.sourceRevision,
-      state.pendingSourcePatch.filePath,
-      state.pendingSourcePatch.draftSource
-    ])
-  }
-
-  if (isDocumentCompositionPreviewPatch(state.pendingSourcePatch)) {
-    return JSON.stringify([
-      'document-composition-preview',
-      state.workspace.sourceRevision,
-      state.workspace.mainFilePath,
-      state.pendingSourcePatch.draftSource
-    ])
-  }
-
-  if (isDocumentAnchorPreviewPatch(state.pendingSourcePatch)) {
-    return JSON.stringify([
-      'document-anchor-preview',
-      state.workspace.sourceRevision,
-      state.workspace.mainFilePath,
-      state.pendingSourcePatch.anchorSource
-    ])
-  }
-
   return JSON.stringify([
-    'workspace',
+    'compile-input',
     state.workspace.sourceRevision,
     state.workspace.mainFilePath,
-    state.source
+    state.sourceLensPreview?.filePath ?? null,
+    state.sourceLensPreview?.draftSource ?? null,
+    state.documentComposition?.draftSource ?? null,
+    state.documentAnchor?.anchorSource ?? null
   ])
 }
 

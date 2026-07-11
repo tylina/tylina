@@ -155,7 +155,7 @@ describe('desktop editor document navigation state', () => {
       originKind: 'text-caret',
       originRange: selected.selectedSourceRange
     })
-    expect(visibleState?.pendingSourcePatch).toBeNull()
+    expect(visibleState?.documentAnchor).toBeNull()
     expect(invisibleIntent.kind).toBe('invisible-source')
     expect(applyDocumentTargetMoveIntent(selected, invisibleIntent)).toMatchObject({
       selectedSourceRange: pagebreakTargetRange,
@@ -164,13 +164,13 @@ describe('desktop editor document navigation state', () => {
         range: pagebreakTargetRange,
         returnRange: pagebreakCandidate
       },
-      pendingSourcePatch: null,
+      documentAnchor: null,
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     })
     expect(placeholderIntent.kind).toBe('placeholder-anchor')
     expect(placeholderState?.selectedSourceRange).toEqual(emptyCandidate)
-    expect(placeholderState?.pendingSourcePatch?.kind).toBe('document-anchor-preview')
+    expect(placeholderState?.documentAnchor?.kind).toBe('document-anchor-preview')
   })
 
   test('extends and shrinks a document text selection with Shift+Arrow by source offsets', () => {
