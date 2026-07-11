@@ -102,6 +102,8 @@ export function projectWorkspaceSourceChange(
           }
         })
       : state.selectedSourceRange
+  const invalidatesTransientEditing =
+    change.workspaceRevision !== state.workspace.sourceRevision
 
   return {
     ...state,
@@ -110,6 +112,9 @@ export function projectWorkspaceSourceChange(
       files,
       sourceRevision: change.workspaceRevision
     },
+    sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
+    documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
     selectedSourceRange,
     ...(historySelectionChange
       ? {

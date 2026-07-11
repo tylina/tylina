@@ -21,6 +21,8 @@ describe('orthogonal transient preview state', () => {
       ...state,
       documentComposition: {
         kind: 'document-composition-preview' as const,
+        sessionId: 1,
+        filePath: state.workspace.mainFilePath,
         originalSource: 'Main',
         draftSource: 'Main候选',
         sourceRange: caret,

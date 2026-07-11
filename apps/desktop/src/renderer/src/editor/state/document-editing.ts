@@ -6,9 +6,14 @@ import {
   type SourceSelection
 } from '../source-pane'
 import type { EditorState } from '../types'
-import { readWorkspaceMainSource } from '../workspace-source'
 
 const DOCUMENT_ANCHOR_PLACEHOLDER = '\u00A0'
+
+export interface EditableDocumentSourceContext {
+  filePath: string
+  source: string
+  selection: SourceSelection
+}
 
 export function createDocumentPlaceholderAnchorPreviewSource(
   source: string,
@@ -25,15 +30,28 @@ export function createDocumentPlaceholderAnchorPreviewSource(
 }
 
 export function createEditableDocumentSelection(state: EditorState): SourceSelection | null {
+  return createEditableDocumentSourceContext(state)?.selection ?? null
+}
+
+export function createEditableDocumentSourceContext(
+  state: EditorState
+): EditableDocumentSourceContext | null {
   if (!isDocumentEditingSurfaceActive(state) || state.documentInvisibleSourceTarget) {
     return null
   }
 
-  return createSourceSelectionForRange({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+  const filePath = state.selectedSourceRange?.filePath
+  const source = filePath ? state.workspace.files[filePath]?.contents : undefined
+  if (!filePath || source === undefined) {
+    return null
+  }
+
+  const selection = createSourceSelectionForRange({
+    source,
+    mainFilePath: filePath,
     selectedSourceRange: state.selectedSourceRange
   })
+  return selection ? { filePath, source, selection } : null
 }
 
 export function isDocumentEditingSurfaceActive(state: EditorState): boolean {

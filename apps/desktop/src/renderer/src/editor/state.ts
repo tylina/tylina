@@ -128,12 +128,14 @@ export {
   applyDocumentDeletionTargetResolution,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentSelectionMove,
+  applyResolvedDocumentSelectionMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedSelectionBoxes,
   createDocumentCaretMoveTargetRange,
   createDocumentDeletionTargetContext,
   createDocumentDeletionTargetProbeRange,
+  createDocumentSelectionMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent
 } from './state/document-targets'

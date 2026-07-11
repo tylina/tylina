@@ -2,7 +2,6 @@ import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
 import type { EditorState, RenderedSelectionBox } from '../editor/state'
-import { readWorkspaceMainSource } from '../editor/workspace-source'
 
 export interface SourceLensDraft {
   sessionId?: number
@@ -387,8 +386,7 @@ export function createLabelTriggerSourceLensDraft(state: EditorState): SourceLen
   if (
     !isDocumentEditingSurfaceActive(state) ||
     state.compileStatus !== 'success' ||
-    !state.selectedSourceRange ||
-    state.selectedSourceRange.filePath !== state.workspace.mainFilePath
+    !state.selectedSourceRange
   ) {
     return null
   }
@@ -611,8 +609,8 @@ function createSelectionLabelTriggerSourceLensDraft(
     state.selectedSourceRange.end.offset
   )
   const range = createSourceRangeForSelection({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+    source: state.workspace.files[state.selectedSourceRange.filePath]?.contents ?? '',
+    mainFilePath: state.selectedSourceRange.filePath,
     selection: { start: insertionOffset, end: insertionOffset }
   })
   if (!range) {

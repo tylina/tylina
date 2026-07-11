@@ -2,11 +2,14 @@
 
 import { afterEach, describe, expect, test } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import {
   applySelectedSourceRange,
+  createEditorCompileRequestKey,
   createEditorCompileWorkspace,
-  createInitialEditorState
+  createInitialEditorState,
+  createInitialEditorStateFromWorkspace
 } from '../../../../src/renderer/src/editor/state'
 import type { EditorState } from '../../../../src/renderer/src/editor/state'
 import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/source-text'
@@ -36,6 +39,11 @@ function createHarness(source = 'Main') {
       offset: source.length
     })
   )
+  return createHarnessFromState(state)
+}
+
+function createHarnessFromState(initialState: EditorState) {
+  let state = initialState
   const queuedUpdates: Array<(state: EditorState) => EditorState> = []
   const runtime = new EditorSourceRuntime({
     workspace: state.workspace,
@@ -81,12 +89,122 @@ describe('DocumentSourceCommands', () => {
     expect(harness.getState().selectedSourceRange?.start.offset).toBe(8)
   })
 
+  test('accepts every character while an older compile is still pending', () => {
+    const source = 'Main'
+    const initial = applySelectedSourceRange(
+      {
+        ...createInitialEditorState(source),
+        compileStatus: 'compiling'
+      },
+      createCollapsedSourceRange({
+        source,
+        mainFilePath: '/untitled/main.typ',
+        offset: source.length
+      })
+    )
+    const harness = createHarnessFromState(initial)
+
+    for (const character of 'test') {
+      expect(harness.commands.insertText(character)?.status).toBe('applied')
+    }
+
+    expect(harness.runtime.repository.getSnapshot().files.get('/untitled/main.typ')?.text.getText())
+      .toBe('Maintest')
+    expect(harness.flush().workspace.sourceRevision).toBe(4)
+  })
+
+  test('replaces a text selection and groups its continued typing naturally', async () => {
+    const source = 'Hello'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      {
+        filePath: '/untitled/main.typ',
+        start: { path: '/untitled/main.typ', offset: 1, line: 0, column: 1 },
+        end: { path: '/untitled/main.typ', offset: 4, line: 0, column: 4 }
+      }
+    )
+    const harness = createHarnessFromState(initial)
+
+    harness.commands.insertText('a')
+    harness.commands.insertText('b')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Habo')
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Hello')
+  })
+
   test('keeps renderer marker characters as plain source input without line-prefix guesses', () => {
     const harness = createHarness('')
 
     harness.commands.insertText('=')
 
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('=')
+  })
+
+  test('edits the provider-selected workspace file instead of hard-coding main', () => {
+    const mainFilePath = '/project/main.typ'
+    const chapterFilePath = '/project/chapter.typ'
+    const chapterSource = 'Chapter'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#include "chapter.typ"',
+        [chapterFilePath]: chapterSource
+      }
+    })
+    const initialState = applySelectedSourceRange(
+      createInitialEditorStateFromWorkspace(workspace),
+      createCollapsedSourceRange({
+        source: chapterSource,
+        mainFilePath: chapterFilePath,
+        offset: chapterSource.length
+      })
+    )
+    const harness = createHarnessFromState(initialState)
+
+    expect(harness.commands.insertText(' text')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(state.workspace.files[mainFilePath]?.contents).toBe('#include "chapter.typ"')
+    expect(state.workspace.files[chapterFilePath]?.contents).toBe('Chapter text')
+    expect(state.selectedSourceRange?.filePath).toBe(chapterFilePath)
+  })
+
+  test('keeps composition preview and commit in the selected workspace file', () => {
+    const mainFilePath = '/project/main.typ'
+    const chapterFilePath = '/project/chapter.typ'
+    const chapterSource = '中'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#include "chapter.typ"',
+        [chapterFilePath]: chapterSource
+      }
+    })
+    const initialState = applySelectedSourceRange(
+      createInitialEditorStateFromWorkspace(workspace),
+      createCollapsedSourceRange({
+        source: chapterSource,
+        mainFilePath: chapterFilePath,
+        offset: chapterSource.length
+      })
+    )
+    const harness = createHarnessFromState(initialState)
+
+    expect(harness.commands.beginComposition()).toBe(true)
+    harness.commands.updateComposition('文')
+    const previewed = harness.flush()
+
+    expect(previewed.documentComposition?.filePath).toBe(chapterFilePath)
+    expect(createEditorCompileWorkspace(previewed).files[mainFilePath]?.contents)
+      .toBe('#include "chapter.typ"')
+    expect(createEditorCompileWorkspace(previewed).files[chapterFilePath]?.contents)
+      .toBe('中文')
+
+    expect(harness.commands.commitComposition('文')?.status).toBe('applied')
+    expect(harness.flush().workspace.files[chapterFilePath]?.contents).toBe('中文')
   })
 
   test('uses Unicode source boundaries for consecutive deletion', async () => {
@@ -98,6 +216,33 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中')
     await harness.runtime.repository.undo('/untitled/main.typ')
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中😀文')
+  })
+
+  test('undo and redo each publish one canonical revision for recompilation', async () => {
+    const harness = createHarness('Main')
+
+    expect(harness.commands.insertText(' text')?.status).toBe('applied')
+    const inserted = harness.flush()
+    const insertedKey = createEditorCompileRequestKey(inserted)
+    expect(inserted.workspace.sourceRevision).toBe(1)
+
+    expect(await harness.runtime.repository.undo('/untitled/main.typ')).toMatchObject({
+      status: 'applied'
+    })
+    const undone = harness.flush()
+    expect(readWorkspaceMainSource(undone.workspace)).toBe('Main')
+    expect(undone.workspace.sourceRevision).toBe(2)
+    expect(createEditorCompileRequestKey(undone)).not.toBe(insertedKey)
+
+    expect(await harness.runtime.repository.redo('/untitled/main.typ')).toMatchObject({
+      status: 'applied'
+    })
+    const redone = harness.flush()
+    expect(readWorkspaceMainSource(redone.workspace)).toBe('Main text')
+    expect(redone.workspace.sourceRevision).toBe(3)
+    expect(createEditorCompileRequestKey(redone)).not.toBe(
+      createEditorCompileRequestKey(undone)
+    )
   })
 
   test('keeps IME preedit transient and commits one standalone canonical action', async () => {

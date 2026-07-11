@@ -140,7 +140,7 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
 - Primary+Left/Right 按 word granularity 移动，中文与标点必须用 Unicode/source-local word boundary；
 - Primary+Up/Down 与普通 Up/Down 保持相同 Document target 语义，不跳到不可见 source；
-- Shift 版本扩展 selection。
+- Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；visible structure 作为完整原子范围并入 selection，invisible source 不伪装成可见 selection。
 
 当前 source 行列只能作为明确标注的过渡实现，不能成为最终 visual navigation。
 
@@ -331,7 +331,7 @@ Lens 创建时固定:
 - trigger kind；
 - initial lens text/selection。
 
-Trigger lens 的 `$`、`#`、`@`、`<label>` 不先写 committed 或 pending source。它们只进入 lens-local draft。
+Trigger lens 的 `$`、`#`、`@`、`<label>` 不先写 committed 或 pending source。它们只进入 lens-local draft。只有实际创建 Lens/anchor session 才消费按键；selection 等未接管状态继续执行普通 source replacement。Anchor compile 明确失败时，exact caret/range 上的触发字符按普通原子 source edit 提交，不能吞输入。
 
 Replacement range 在 lens 生命周期内不可由 placeholder、selection boxes、line boundary 或重新渲染结果推断。Collapsed caret 是零长度插入；非折叠 selection 才是替换。若 lens 吞掉相邻换行，根因是 range/state 错误，禁止通过“遇到标题补换行”之类特殊字符串逻辑修复。
 
@@ -339,7 +339,7 @@ Replacement range 在 lens 生命周期内不可由 placeholder、selection boxe
 
 Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
-- 成功: 更新匹配 session identity 的 transient preview，但不推进 canonical revision/history；
+- 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
 - 失败: 保留最近成功 preview，显示轻量错误；
 - pending: 可以继续编辑和同步确认当前 draft；旧结果只用于显示，不能用于当前 mapping/navigation。
 
@@ -394,7 +394,7 @@ Split 右侧 Document 获焦时，完整使用本文件规则。模式判断必�
 
 ## IME
 
-IME 是独立 transient state:
+IME 是带 unique session identity 和 target file 的独立 transient state:
 
 1. focused input bridge 跟随 provider-backed caret；
 2. composition start 保存 original range/source；

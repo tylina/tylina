@@ -6,12 +6,11 @@ import type {
 } from 'react'
 
 import {
-  createSelectedSourceText,
+  createSelectedWorkspaceSourceText,
   type EditorState,
   type SourceSelection
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
-import { readWorkspaceMainSource } from '../editor/workspace-source'
 import {
   extractDocumentCompositionEndText,
   extractDocumentInputBridgeText,
@@ -61,9 +60,8 @@ export function useDocumentInputHandlers({
   }
 
   function handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void {
-    const text = createSelectedSourceText({
-      source: readWorkspaceMainSource(editorState.workspace),
-      mainFilePath: editorState.workspace.mainFilePath,
+    const text = createSelectedWorkspaceSourceText({
+      workspace: editorState.workspace,
       selectedSourceRange: editorState.selectedSourceRange
     })
     if (!text) {
@@ -75,9 +73,8 @@ export function useDocumentInputHandlers({
   }
 
   function handleDocumentCut(event: ReactClipboardEvent<HTMLElement>): void {
-    const text = createSelectedSourceText({
-      source: readWorkspaceMainSource(editorState.workspace),
-      mainFilePath: editorState.workspace.mainFilePath,
+    const text = createSelectedWorkspaceSourceText({
+      workspace: editorState.workspace,
       selectedSourceRange: editorState.selectedSourceRange
     })
     if (!text) {

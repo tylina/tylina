@@ -96,29 +96,6 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getPositionAt')
   })
 
-  test('routes primary arrows through document movement with word granularity only on left and right', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
-
-    expect(appSource).toContain('isDocumentPrimaryArrowShortcut')
-    expect(appSource).toContain('createDocumentPrimaryArrowGranularity')
-    expect(appSource).toContain('applyDocumentSelectionMove(currentState, direction, granularity)')
-    expect(appSource).toContain('resolveDocumentTargetMove(direction, granularity)')
-
-    const boundaryShortcut = appSource.indexOf('if (isDocumentPrimaryArrowShortcut(event)')
-    const modifierEarlyReturn = appSource.indexOf(
-      'event.altKey ||\n      event.ctrlKey ||\n      event.metaKey'
-    )
-    const boundaryBlock = appSource.slice(
-      boundaryShortcut,
-      appSource.indexOf('if (\n      event.altKey', boundaryShortcut)
-    )
-
-    expect(boundaryShortcut).toBeGreaterThan(0)
-    expect(modifierEarlyReturn).toBeGreaterThan(boundaryShortcut)
-    expect(boundaryBlock).toContain('resolveDocumentTargetMove')
-    expect(boundaryBlock).not.toContain('applyDocumentCaretMove')
-  })
-
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const mappingStart = appSource.indexOf(

@@ -58,14 +58,13 @@ export function applyDocumentDragSelection(
     return state
   }
 
-  const canContinueMainFileSelection =
-    selectedSourceRange.filePath === state.workspace.mainFilePath &&
-    anchorRange.filePath === state.workspace.mainFilePath &&
-    focusRange.filePath === state.workspace.mainFilePath
-  const documentSelectionAnchorOffset = canContinueMainFileSelection
+  const canContinueSameFileSelection =
+    selectedSourceRange.filePath === anchorRange.filePath &&
+    anchorRange.filePath === focusRange.filePath
+  const documentSelectionAnchorOffset = canContinueSameFileSelection
     ? anchorRange.start.offset
     : null
-  const documentSelectionFocusOffset = canContinueMainFileSelection
+  const documentSelectionFocusOffset = canContinueSameFileSelection
     ? focusRange.end.offset
     : null
 
@@ -111,7 +110,6 @@ export function applyDocumentShiftClickSelection(
   }
 
   const anchorOffset =
-    focusRange.filePath === state.workspace.mainFilePath &&
     state.documentSelectionAnchorOffset !== null
       ? state.documentSelectionAnchorOffset
       : currentRange.start.offset

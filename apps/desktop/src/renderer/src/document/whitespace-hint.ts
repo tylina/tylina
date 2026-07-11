@@ -1,7 +1,6 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 
 import { lineEndOffset, lineStartOffset, previousSourceOffset } from '../editor/source-text'
-import { readWorkspaceMainSource } from '../editor/workspace-source'
 
 export interface DocumentWhitespaceHint {
   kind: 'spaces' | 'blank-lines'
@@ -26,9 +25,11 @@ export function createDocumentWhitespaceHint(
     return null
   }
 
+  const filePath = state.selectedSourceRange?.filePath
+  const source = filePath ? state.workspace.files[filePath]?.contents : undefined
   const selection = createSourceSelectionForRange({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+    source: source ?? '',
+    mainFilePath: filePath ?? state.workspace.mainFilePath,
     selectedSourceRange: state.selectedSourceRange
   })
   if (!selection || selection.start !== selection.end) {
@@ -36,7 +37,7 @@ export function createDocumentWhitespaceHint(
   }
 
   const offset = selection.start
-  const spaces = countTrailingSpacesOnCurrentLine(readWorkspaceMainSource(state.workspace), offset)
+  const spaces = countTrailingSpacesOnCurrentLine(source ?? '', offset)
   if (spaces >= 2) {
     return {
       kind: 'spaces',
@@ -45,7 +46,7 @@ export function createDocumentWhitespaceHint(
     }
   }
 
-  const blankLines = countBlankLinesBeforeDocumentCaret(readWorkspaceMainSource(state.workspace), offset)
+  const blankLines = countBlankLinesBeforeDocumentCaret(source ?? '', offset)
   if (blankLines >= 1) {
     return {
       kind: 'blank-lines',

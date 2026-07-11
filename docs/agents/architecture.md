@@ -199,6 +199,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 - Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。
 - Source editor 使用 `typst` language id；lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
 - Monaco model 是 canonical Typst source 的内存 text buffer/undo implementation，不是 Document AST。Document、Source、tool 与 Lens commit 对同一文件最终修改同一个 stable model；repository 同步把 content changes 发布为 workspace revision/LSP/persistence notification，不维护另一份可写 source。
+- Document command 的 target file 来自当前 provider-backed source range，不默认写 main file；workspace 内 imported/include source 的 text、selection、clipboard、IME、Lens 与 undo 都沿该 file identity 执行。Canonical revision 变化统一使旧 anchor/composition/lens transient state 失效。
 - Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；Document mirror 是 decoration，不参与 Source 编辑状态。Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，end/cancel 后必须重新满足 model/repository 一致性。
 - 同一 root 的 workspace refresh 通过 repository baseline reconcile 更新；内容未变的 materialized model 保持对象身份与 history。外部真正变化或删除的 resource 才建立 history barrier，并级联失效与其 atomic element 耦合的 branches。只有 workspace root 切换才整体 dispose repository。
 - Inlay stale cache只能复用同一 URI、range 和 source scope 的真实结果；真实空结果会清空缓存。

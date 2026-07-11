@@ -3,11 +3,14 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDeletionTargetResolution,
+  applyDocumentSelectionMove,
+  applyResolvedDocumentSelectionMove,
   applyDocumentTargetMoveIntent,
   canApplyDocumentTargetMoveResolution,
   createDocumentCaretMoveTargetRange,
   createDocumentDeletionTargetContext,
   createDocumentDeletionTargetProbeRange,
+  createDocumentSelectionMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
@@ -39,6 +42,10 @@ export interface DocumentTargetResolutionController {
     direction: DocumentArrowDirection,
     granularity?: DocumentMoveGranularity,
     onSettled?: () => void
+  ): void
+  resolveDocumentSelectionMove(
+    direction: DocumentArrowDirection,
+    granularity?: DocumentMoveGranularity
   ): void
   resolveDocumentDeletion(
     direction: DocumentDeletionDirection,
@@ -121,6 +128,56 @@ export function useDocumentTargetResolution({
       })
       .catch(() => undefined)
       .finally(() => onSettled?.())
+  }
+
+  function resolveDocumentSelectionMove(
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity = 'character'
+  ): void {
+    const sourceState = editorStateRef.current
+    if (!documentIntelligence) {
+      setEditorState((state) => applyDocumentSelectionMove(state, direction, granularity))
+      return
+    }
+
+    const candidateRange = createDocumentSelectionMoveTargetRange(
+      sourceState,
+      direction,
+      granularity
+    )
+    if (!candidateRange) {
+      return
+    }
+    const workspace = createDocumentTargetMoveWorkspace(sourceState)
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const previousRange = sourceState.selectedSourceRange
+
+    void documentIntelligence
+      .documentTargetForSourceOffset({
+        workspace,
+        filePath: candidateRange.filePath,
+        offset: candidateRange.start.offset,
+        context: previousRange
+          ? {
+              selectedStartOffset: previousRange.start.offset,
+              selectedEndOffset: previousRange.end.offset,
+              direction
+            }
+          : undefined
+      })
+      .then((target) => {
+        setEditorState((currentState) => {
+          if (!canApplyDocumentTargetMoveResolution(currentState, {
+            requestKey,
+            workspace,
+            previousRange
+          })) {
+            return currentState
+          }
+          return applyResolvedDocumentSelectionMove(currentState, direction, target)
+        })
+      })
+      .catch(() => undefined)
   }
 
   function resolveDocumentDeletion(
@@ -243,6 +300,7 @@ export function useDocumentTargetResolution({
   return {
     resolveDocumentTargetMove,
     resolveDocumentTargetMoveFromState,
+    resolveDocumentSelectionMove,
     resolveDocumentDeletion,
     resolveLabelAttachTrigger
   }

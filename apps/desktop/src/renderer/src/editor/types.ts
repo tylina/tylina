@@ -56,6 +56,8 @@ export interface SourceLensPreviewPatch {
 
 export interface DocumentCompositionPreviewPatch {
   kind: 'document-composition-preview'
+  sessionId: number
+  filePath: string
   originalSource: string
   draftSource: string
   sourceRange: SourceRange

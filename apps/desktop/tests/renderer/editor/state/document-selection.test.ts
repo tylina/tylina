@@ -10,6 +10,7 @@ import {
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applyDocumentSelectionMove,
+  applyResolvedDocumentSelectionMove,
   applyIncrementalSvgRenderResult,
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
@@ -87,6 +88,37 @@ describe('desktop editor document selection state', () => {
     expect(expanded.selectionLadderStack).toEqual([wordRange])
     expect(shrunk.selectedSourceRange).toEqual(wordRange)
     expect(shrunk.selectionLadderStack).toEqual([])
+  })
+
+  test('extends Shift+Arrow across a provider structure as one atomic range', () => {
+    const source = 'A #box[Body] Z'
+    const state = applySelectedSourceRange(
+      createInitialEditorState(source),
+      createSourceRangeForOffsets(createInitialEditorState(source), 2)
+    )
+    const structureRange = createSourceRangeForOffsets(state, 2, 12)
+
+    const selected = applyResolvedDocumentSelectionMove(state, 'right', {
+      kind: 'visibleStructure',
+      range: structureRange
+    })
+
+    expect(selected.selectedSourceRange).toEqual(structureRange)
+    expect(selected.documentSelectionAnchorOffset).toBe(2)
+    expect(selected.documentSelectionFocusOffset).toBe(12)
+  })
+
+  test('does not expose invisible source as a Document Shift+Arrow selection', () => {
+    const source = 'A\n#pagebreak()\nB'
+    const state = applySelectedSourceRange(
+      createInitialEditorState(source),
+      createSourceRangeForOffsets(createInitialEditorState(source), 2)
+    )
+
+    expect(applyResolvedDocumentSelectionMove(state, 'right', {
+      kind: 'invisibleSource',
+      range: createSourceRangeForOffsets(state, 2, source.indexOf('\nB'))
+    })).toBe(state)
   })
 
   test('clears selection ladder history when selection changes outside ladder navigation', () => {

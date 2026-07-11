@@ -6,7 +6,6 @@ import {
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applyDocumentCaretMappingResult,
-  applyDocumentSelectionMove,
   applySelectedRenderedSelectionBoxes,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
@@ -17,7 +16,6 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createRenderedEventDetail,
-  createSelectedSourceText,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
   createSourceRangeForSelection,
@@ -201,9 +199,13 @@ export function App({
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isProviderUnavailable = !documentIntelligence
+  const selectedSourceFilePath = editorState.selectedSourceRange?.filePath
+  const selectedSourceFile = selectedSourceFilePath
+    ? editorState.workspace.files[selectedSourceFilePath]
+    : null
   const sourceSelection = createSourceSelectionForRange({
-    source: readWorkspaceMainSource(editorState.workspace),
-    mainFilePath: editorState.workspace.mainFilePath,
+    source: selectedSourceFile?.contents ?? '',
+    mainFilePath: selectedSourceFilePath ?? editorState.workspace.mainFilePath,
     selectedSourceRange: editorState.selectedSourceRange
   })
   const isDocumentEditingSurfaceActive =
@@ -218,11 +220,6 @@ export function App({
     isDocumentEditingSurfaceActive &&
     Boolean(documentIntelligence && sourceSelection) &&
     editorState.preview.kind === 'typst'
-  const selectedSourceText = createSelectedSourceText({
-    source: readWorkspaceMainSource(editorState.workspace),
-    mainFilePath: editorState.workspace.mainFilePath,
-    selectedSourceRange: editorState.selectedSourceRange
-  })
   const selectedWorkspaceSourceText = createSelectedWorkspaceSourceText({
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange
@@ -253,6 +250,9 @@ export function App({
     isDocumentEditingSurfaceActive,
     selectedWorkspaceSourceText,
     resolveDocumentTargetMoveFromStateRef,
+    insertDocumentText: (text) => {
+      documentSourceCommandsRef.current?.insertText(text)
+    },
     sourceRepository: () => editorSourceRuntimeRef.current!.repository
   })
   const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
@@ -366,8 +366,8 @@ export function App({
     },
     locale: navigator.language
   })
-  const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedSourceText)
-  const canCutDocument = canEditDocument && Boolean(selectedSourceText)
+  const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedWorkspaceSourceText)
+  const canCutDocument = canEditDocument && Boolean(selectedWorkspaceSourceText)
   const canOpenSourceLens =
     isDocumentEditingSurfaceActive &&
     Boolean(
@@ -407,6 +407,7 @@ export function App({
   const {
     resolveDocumentTargetMove,
     resolveDocumentTargetMoveFromState,
+    resolveDocumentSelectionMove,
     resolveDocumentDeletion,
     resolveLabelAttachTrigger
   } = useDocumentTargetResolution({
@@ -787,9 +788,7 @@ export function App({
       const direction = createDocumentArrowDirection(event.key)
       const granularity = createDocumentPrimaryArrowGranularity(event.key)
       if (event.shiftKey) {
-        setEditorState((currentState) =>
-          applyDocumentSelectionMove(currentState, direction, granularity)
-        )
+        resolveDocumentSelectionMove(direction, granularity)
         return
       }
 
@@ -804,9 +803,10 @@ export function App({
       !event.metaKey &&
       !sourceLensDraft
     ) {
-      event.preventDefault()
-      openPendingAnchoredSourceLensTrigger(event.key)
-      return
+      if (openPendingAnchoredSourceLensTrigger(event.key)) {
+        event.preventDefault()
+        return
+      }
     }
 
     if (isDocumentWordBackspaceShortcut(event) && sourceSelection) {
@@ -879,9 +879,7 @@ export function App({
       event.preventDefault()
       const direction = createDocumentArrowDirection(event.key)
       if (event.shiftKey) {
-        setEditorState((currentState) =>
-          applyDocumentSelectionMove(currentState, direction)
-        )
+        resolveDocumentSelectionMove(direction)
         return
       }
 

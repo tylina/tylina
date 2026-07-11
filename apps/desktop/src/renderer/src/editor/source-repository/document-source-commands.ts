@@ -38,12 +38,17 @@ interface DocumentSourceCommandContext {
   selection: SourceSelection
 }
 
+interface DocumentCompositionContext extends DocumentSourceCommandContext {
+  sessionId: number
+}
+
 export class DocumentSourceCommands {
   readonly #repository: () => MonacoWorkspaceSourceRepository
   readonly #getState: () => EditorState
   readonly #setState: (update: (state: EditorState) => EditorState) => void
   #acceptedSelection: AcceptedSelection | null = null
-  #compositionContext: DocumentSourceCommandContext | null = null
+  #compositionContext: DocumentCompositionContext | null = null
+  #compositionSequence = 0
 
   constructor({
     repository,
@@ -201,7 +206,11 @@ export class DocumentSourceCommands {
     if (!context) {
       return false
     }
-    this.#compositionContext = context
+    this.#compositionSequence += 1
+    this.#compositionContext = {
+      ...context,
+      sessionId: this.#compositionSequence
+    }
     return true
   }
 
@@ -226,24 +235,27 @@ export class DocumentSourceCommands {
     })
     this.#setState((state) => {
       const activePatch = state.documentComposition
-      const documentComposition: DocumentCompositionPreviewPatch = activePatch
-        ? { ...activePatch, draftSource, selectedSourceRange }
-        : {
-            kind: 'document-composition-preview',
-            originalSource: context.source,
-            draftSource,
-            sourceRange: createSourceRangeForSelection({
-              source: context.source,
-              mainFilePath: context.filePath,
-              selection: context.selection
-            })!,
-            selectedSourceRange,
-            originalPreview: state.preview,
-            originalRenderGeneration: state.workspace.renderGeneration,
-            originalCompileStatus: state.compileStatus,
-            originalSelectedRenderedPositions: state.selectedRenderedPositions,
-            originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes
-          }
+      const documentComposition: DocumentCompositionPreviewPatch =
+        activePatch?.sessionId === context.sessionId
+          ? { ...activePatch, draftSource, selectedSourceRange }
+          : {
+              kind: 'document-composition-preview',
+              sessionId: context.sessionId,
+              filePath: context.filePath,
+              originalSource: context.source,
+              draftSource,
+              sourceRange: createSourceRangeForSelection({
+                source: context.source,
+                mainFilePath: context.filePath,
+                selection: context.selection
+              })!,
+              selectedSourceRange,
+              originalPreview: state.preview,
+              originalRenderGeneration: state.workspace.renderGeneration,
+              originalCompileStatus: state.compileStatus,
+              originalSelectedRenderedPositions: state.selectedRenderedPositions,
+              originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes
+            }
 
       return {
         ...state,
@@ -291,6 +303,7 @@ export class DocumentSourceCommands {
     const state = this.#getState()
     if (
       state.documentInvisibleSourceTarget ||
+      state.documentProviderCoarseTarget ||
       state.sourceLensPreview ||
       !(
         state.mode === 'document' ||
@@ -302,7 +315,10 @@ export class DocumentSourceCommands {
 
     const repository = this.#repository()
     const snapshot = repository.getSnapshot()
-    const filePath = snapshot.mainFilePath
+    const filePath = state.selectedSourceRange?.filePath
+    if (!filePath) {
+      return null
+    }
     const file = snapshot.files.get(filePath)
     if (!file) {
       return null

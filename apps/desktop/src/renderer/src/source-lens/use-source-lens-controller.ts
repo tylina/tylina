@@ -80,6 +80,7 @@ export function useSourceLensController({
   isDocumentEditingSurfaceActive,
   selectedWorkspaceSourceText,
   resolveDocumentTargetMoveFromStateRef,
+  insertDocumentText,
   sourceRepository
 }: {
   editorState: EditorState
@@ -88,6 +89,7 @@ export function useSourceLensController({
   isDocumentEditingSurfaceActive: boolean
   selectedWorkspaceSourceText: string | null
   resolveDocumentTargetMoveFromStateRef: MutableRefObject<SourceLensExitTargetResolver | null>
+  insertDocumentText(text: string): void
   sourceRepository: () => MonacoWorkspaceSourceRepository
 }): SourceLensController {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
@@ -160,6 +162,21 @@ export function useSourceLensController({
       return
     }
 
+    if (!isSameSourceRange(
+      editorState.selectedSourceRange,
+      pendingAnchoredSourceLensTrigger.range
+    )) {
+      updatePendingAnchoredSourceLensTrigger(null)
+      return
+    }
+
+    if (editorState.compileStatus === 'failed') {
+      const key = pendingAnchoredSourceLensTrigger.key
+      updatePendingAnchoredSourceLensTrigger(null)
+      insertDocumentText(key)
+      return
+    }
+
     const triggerDraft = createSourceLensTriggerDraftForKey(
       editorState,
       pendingAnchoredSourceLensTrigger.key,
@@ -182,7 +199,8 @@ export function useSourceLensController({
     editorState.selectedRenderedPositions.length,
     isDocumentEditingSurfaceActive,
     pendingAnchoredSourceLensTrigger,
-    sourceLensDraft
+    sourceLensDraft,
+    insertDocumentText
   ])
 
   useEffect(() => {

@@ -19,14 +19,15 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     }
   }
   if (state.documentComposition) {
-    files[state.workspace.mainFilePath] = {
-      path: state.workspace.mainFilePath,
+    files[state.documentComposition.filePath] = {
+      path: state.documentComposition.filePath,
       contents: state.documentComposition.draftSource
     }
   }
   if (state.documentAnchor) {
-    files[state.workspace.mainFilePath] = {
-      path: state.workspace.mainFilePath,
+    const filePath = state.documentAnchor.selectedSourceRange.filePath
+    files[filePath] = {
+      path: filePath,
       contents: state.documentAnchor.anchorSource
     }
   }
@@ -46,7 +47,10 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     state.sourceLensPreview?.sessionId ?? null,
     state.sourceLensPreview?.filePath ?? null,
     state.sourceLensPreview?.draftSource ?? null,
+    state.documentComposition?.sessionId ?? null,
+    state.documentComposition?.filePath ?? null,
     state.documentComposition?.draftSource ?? null,
+    state.documentAnchor?.selectedSourceRange.filePath ?? null,
     state.documentAnchor?.anchorSource ?? null
   ])
 }

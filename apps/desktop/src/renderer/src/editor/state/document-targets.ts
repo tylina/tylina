@@ -19,6 +19,7 @@ import {
 } from '../source-pane'
 import {
   createDocumentPlaceholderAnchorPreviewSource,
+  createEditableDocumentSourceContext,
   createEditableDocumentSelection,
   isDocumentEditingSurfaceActive
 } from './document-editing'
@@ -55,10 +56,11 @@ export function createDocumentCaretMoveTargetRange(
     )
   }
 
-  const selection = createEditableDocumentSelection(state)
-  if (!selection) {
+  const context = createEditableDocumentSourceContext(state)
+  if (!context) {
     return null
   }
+  const { filePath, source, selection } = context
 
   if (
     selection.start !== selection.end &&
@@ -72,15 +74,15 @@ export function createDocumentCaretMoveTargetRange(
   }
 
   const offset = createDocumentCaretMoveOffset(
-    readWorkspaceMainSource(state.workspace),
+    source,
     selection,
     direction,
     granularity
   )
 
   return createCollapsedSourceRange({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+    source,
+    mainFilePath: filePath,
     offset
   })
 }
@@ -90,9 +92,13 @@ function createDocumentTargetBoundaryMoveRange(
   range: SourceRange,
   direction: DocumentArrowDirection
 ): SourceRange | null {
+  const source = state.workspace.files[range.filePath]?.contents
+  if (source === undefined) {
+    return null
+  }
   const selection = createSourceSelectionForRange({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+    source,
+    mainFilePath: range.filePath,
     selectedSourceRange: range
   })
   if (!selection) {
@@ -100,12 +106,12 @@ function createDocumentTargetBoundaryMoveRange(
   }
 
   return createCollapsedSourceRange({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+    source,
+    mainFilePath: range.filePath,
     offset:
       direction === 'left' || direction === 'up'
-        ? previousSourceOffset(readWorkspaceMainSource(state.workspace), selection.start)
-        : nextSourceOffset(readWorkspaceMainSource(state.workspace), selection.end)
+        ? previousSourceOffset(source, selection.start)
+        : nextSourceOffset(source, selection.end)
   })
 }
 
@@ -124,7 +130,7 @@ export function createDocumentTargetMoveContext(
   }
 
   const originRange =
-    returnTarget.originRange.filePath === state.workspace.mainFilePath
+    returnTarget.originRange.filePath === state.selectedSourceRange?.filePath
       ? returnTarget.originRange
       : null
 
@@ -190,10 +196,11 @@ export function createDocumentDeletionTargetProbeRange(
   state: EditorState,
   direction: DocumentDeletionDirection
 ): SourceRange | null {
-  const selection = createEditableDocumentSelection(state)
-  if (!selection || selection.start !== selection.end) {
+  const context = createEditableDocumentSourceContext(state)
+  if (!context || context.selection.start !== context.selection.end) {
     return null
   }
+  const { filePath, source, selection } = context
 
   if (direction === 'backspace') {
     if (selection.start === 0) {
@@ -201,20 +208,20 @@ export function createDocumentDeletionTargetProbeRange(
     }
 
     return createCollapsedSourceRange({
-      source: readWorkspaceMainSource(state.workspace),
-      mainFilePath: state.workspace.mainFilePath,
-      offset: previousSourceOffset(readWorkspaceMainSource(state.workspace), selection.start)
+      source,
+      mainFilePath: filePath,
+      offset: previousSourceOffset(source, selection.start)
     })
   }
 
-  if (selection.end === readWorkspaceMainSource(state.workspace).length) {
+  if (selection.end === source.length) {
     return null
   }
 
   return createCollapsedSourceRange({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
-    offset: nextSourceOffset(readWorkspaceMainSource(state.workspace), selection.end)
+    source,
+    mainFilePath: filePath,
+    offset: nextSourceOffset(source, selection.end)
   })
 }
 
@@ -222,7 +229,8 @@ export function createDocumentDeletionTargetContext(
   state: EditorState,
   direction: DocumentDeletionDirection
 ): DocumentTargetContext | undefined {
-  const selection = createEditableDocumentSelection(state)
+  const context = createEditableDocumentSourceContext(state)
+  const selection = context?.selection
   if (!selection || selection.start !== selection.end) {
     return undefined
   }
@@ -243,8 +251,10 @@ export function applyDocumentDeletionTargetResolution(
   target: DocumentTarget | null,
   granularity: DocumentDeletionGranularity = 'character'
 ): EditorState {
-  const selection = createEditableDocumentSelection(state)
+  const context = createEditableDocumentSourceContext(state)
+  const selection = context?.selection
   if (
+    !context ||
     !selection ||
     selection.start !== selection.end ||
     !target ||
@@ -256,8 +266,8 @@ export function applyDocumentDeletionTargetResolution(
   const selectedSourceRange =
     state.selectedSourceRange ??
     createCollapsedSourceRange({
-      source: readWorkspaceMainSource(state.workspace),
-      mainFilePath: state.workspace.mainFilePath,
+      source: context.source,
+      mainFilePath: context.filePath,
       offset: selection.start
     })
   const enteredByDirection: DocumentArrowDirection =
@@ -526,10 +536,11 @@ export function applyDocumentSelectionMove(
   direction: DocumentArrowDirection,
   granularity: DocumentMoveGranularity = 'character'
 ): EditorState {
-  const selection = createEditableDocumentSelection(state)
-  if (!selection) {
+  const context = createEditableDocumentSourceContext(state)
+  if (!context) {
     return state
   }
+  const { filePath, source, selection } = context
 
   const anchorOffset =
     state.documentSelectionAnchorOffset ??
@@ -538,14 +549,14 @@ export function applyDocumentSelectionMove(
     state.documentSelectionFocusOffset ??
     (isBackwardDocumentArrowDirection(direction) ? selection.start : selection.end)
   const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
-    readWorkspaceMainSource(state.workspace),
+    source,
     focusOffset,
     direction,
     granularity
   )
   const selectedSourceRange = createSourceRangeForSelection({
-    source: readWorkspaceMainSource(state.workspace),
-    mainFilePath: state.workspace.mainFilePath,
+    source,
+    mainFilePath: filePath,
     selection: {
       start: Math.min(anchorOffset, nextFocusOffset),
       end: Math.max(anchorOffset, nextFocusOffset)
@@ -557,6 +568,83 @@ export function applyDocumentSelectionMove(
     documentAnchor: null,
     selectedSourceRange,
     selectionLadderStack: [],
+    documentSelectionAnchorOffset: anchorOffset,
+    documentSelectionFocusOffset: nextFocusOffset,
+    selectedRenderedPositions: [],
+    selectedRenderedSelectionBoxes: []
+  }
+}
+
+export function createDocumentSelectionMoveTargetRange(
+  state: EditorState,
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity = 'character'
+): SourceRange | null {
+  const context = createEditableDocumentSourceContext(state)
+  if (!context) {
+    return null
+  }
+  const { filePath, source, selection } = context
+  const focusOffset =
+    state.documentSelectionFocusOffset ??
+    (isBackwardDocumentArrowDirection(direction) ? selection.start : selection.end)
+  const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
+    source,
+    focusOffset,
+    direction,
+    granularity
+  )
+  if (nextFocusOffset === focusOffset) {
+    return null
+  }
+
+  return createCollapsedSourceRange({
+    source,
+    mainFilePath: filePath,
+    offset: nextFocusOffset
+  })
+}
+
+export function applyResolvedDocumentSelectionMove(
+  state: EditorState,
+  direction: DocumentArrowDirection,
+  target: DocumentTarget | null
+): EditorState {
+  const context = createEditableDocumentSourceContext(state)
+  if (!context || !target || target.kind === 'invisibleSource') {
+    return state
+  }
+  const { filePath, source, selection } = context
+  if (target.range.filePath !== filePath) {
+    return state
+  }
+
+  const anchorOffset =
+    state.documentSelectionAnchorOffset ??
+    (isBackwardDocumentArrowDirection(direction) ? selection.end : selection.start)
+  const nextFocusOffset = isBackwardDocumentArrowDirection(direction)
+    ? Math.min(target.range.start.offset, target.range.end.offset)
+    : Math.max(target.range.start.offset, target.range.end.offset)
+  const selectedSourceRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: filePath,
+    selection: {
+      start: Math.min(anchorOffset, nextFocusOffset),
+      end: Math.max(anchorOffset, nextFocusOffset)
+    }
+  })
+  if (!selectedSourceRange) {
+    return state
+  }
+
+  return {
+    ...state,
+    documentAnchor: null,
+    selectedSourceRange,
+    selectionLadderStack: [],
+    documentStructureSelectionReturnTarget: null,
+    documentInvisibleSourceTarget: null,
+    documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: anchorOffset,
     documentSelectionFocusOffset: nextFocusOffset,
     selectedRenderedPositions: [],
@@ -695,7 +783,6 @@ function createWhitespaceSelectionPlaceholderAnchorRange(
   const source = state.workspace.files[state.selectedSourceRange.filePath]?.contents
   if (
     source === undefined ||
-    state.selectedSourceRange.filePath !== state.workspace.mainFilePath ||
     source.slice(selection.start, selection.end).trim().length > 0
   ) {
     return null
@@ -707,7 +794,7 @@ function createWhitespaceSelectionPlaceholderAnchorRange(
   )
   return createCollapsedSourceRange({
     source,
-    mainFilePath: state.workspace.mainFilePath,
+    mainFilePath: state.selectedSourceRange.filePath,
     offset
   })
 }
@@ -756,8 +843,9 @@ function applyDocumentPlaceholderAnchorRange(
   state: EditorState,
   selectedSourceRange: SourceRange
 ): EditorState {
+  const source = state.workspace.files[selectedSourceRange.filePath]?.contents
   const anchorSource = createDocumentPlaceholderAnchorPreviewSource(
-    readWorkspaceMainSource(state.workspace),
+    source ?? '',
     selectedSourceRange
   )
   return {
