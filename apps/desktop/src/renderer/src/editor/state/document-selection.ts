@@ -38,6 +38,30 @@ export function applySelectionLadderShrink(state: EditorState): EditorState {
   }
 }
 
+export function pickNextSelectionLadderRange(
+  currentRange: SourceRange,
+  ranges: SourceRange[]
+): SourceRange | null {
+  return ranges.find((range) => isStrictlyLargerSourceRange(range, currentRange)) ?? null
+}
+
+function isStrictlyLargerSourceRange(candidate: SourceRange, current: SourceRange): boolean {
+  if (candidate.filePath !== current.filePath) {
+    return false
+  }
+
+  const candidateStart = Math.min(candidate.start.offset, candidate.end.offset)
+  const candidateEnd = Math.max(candidate.start.offset, candidate.end.offset)
+  const currentStart = Math.min(current.start.offset, current.end.offset)
+  const currentEnd = Math.max(current.start.offset, current.end.offset)
+
+  return (
+    candidateStart <= currentStart &&
+    currentEnd <= candidateEnd &&
+    (candidateStart < currentStart || currentEnd < candidateEnd)
+  )
+}
+
 export function applyDocumentDragSelection(
   state: EditorState,
   {

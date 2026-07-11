@@ -1,0 +1,166 @@
+import type { KeyboardEvent } from 'react'
+
+import type { DocumentTargetResolutionController } from './use-document-target-resolution'
+import {
+  createDocumentArrowDirection,
+  createDocumentPrimaryArrowGranularity,
+  isDocumentArrowKey,
+  isDocumentInsertLineBelowShortcut,
+  isDocumentPrimaryArrowShortcut,
+  isDocumentWordBackspaceShortcut,
+  isExpandSelectionShortcut,
+  isNativeCompositionKeyEvent,
+  isRedoShortcut,
+  isShrinkSelectionShortcut,
+  isSourceLensKeyboardEventTarget,
+  isUndoShortcut
+} from './keyboard-shortcuts'
+import { isPendingAnchoredSourceLensTriggerKey } from '../source-lens/app-bridge'
+
+export interface DocumentKeyboardControls {
+  hasSourceSelection: boolean
+  hasSourceLens: boolean
+  canOpenSourceLens: boolean
+  shouldOpenSelectionLensOnEnter: boolean
+  history(direction: 'undo' | 'redo'): void
+  sourceCommands: {
+    insertLineBelow(): unknown
+    insertText(text: string): unknown
+  }
+  targetResolution: Pick<
+    DocumentTargetResolutionController,
+    | 'resolveDocumentTargetMove'
+    | 'resolveDocumentSelectionMove'
+    | 'resolveDocumentDeletion'
+    | 'resolveLabelAttachTrigger'
+  >
+  sourceLens: {
+    openPendingTrigger(key: '$' | '#' | '@'): boolean
+    openLabelTrigger(): boolean
+    openDocumentTarget(): boolean
+    openSelection(): void
+  }
+  expandSelection(): void
+  shrinkSelection(): void
+}
+
+export function routeDocumentKeyboardEvent(
+  event: KeyboardEvent<HTMLElement>,
+  controls: DocumentKeyboardControls
+): void {
+  if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
+    return
+  }
+  if (isSourceLensKeyboardEventTarget(event)) {
+    return
+  }
+  if (isUndoShortcut(event)) {
+    event.preventDefault()
+    controls.history('undo')
+    return
+  }
+  if (isRedoShortcut(event)) {
+    event.preventDefault()
+    controls.history('redo')
+    return
+  }
+  if (isDocumentInsertLineBelowShortcut(event) && controls.hasSourceSelection) {
+    event.preventDefault()
+    controls.sourceCommands.insertLineBelow()
+    return
+  }
+  if (isExpandSelectionShortcut(event)) {
+    event.preventDefault()
+    controls.expandSelection()
+    return
+  }
+  if (isShrinkSelectionShortcut(event)) {
+    event.preventDefault()
+    controls.shrinkSelection()
+    return
+  }
+  if (isDocumentPrimaryArrowShortcut(event) && controls.hasSourceSelection) {
+    event.preventDefault()
+    const direction = createDocumentArrowDirection(event.key)
+    const granularity = createDocumentPrimaryArrowGranularity(event.key)
+    if (event.shiftKey) {
+      controls.targetResolution.resolveDocumentSelectionMove(direction, granularity)
+      return
+    }
+    controls.targetResolution.resolveDocumentTargetMove(direction, granularity)
+    return
+  }
+  if (
+    isPendingAnchoredSourceLensTriggerKey(event.key) &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !controls.hasSourceLens &&
+    controls.sourceLens.openPendingTrigger(event.key)
+  ) {
+    event.preventDefault()
+    return
+  }
+  if (isDocumentWordBackspaceShortcut(event) && controls.hasSourceSelection) {
+    event.preventDefault()
+    controls.targetResolution.resolveDocumentDeletion('backspace', 'word')
+    return
+  }
+  if (
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    !controls.hasSourceSelection
+  ) {
+    return
+  }
+  if (event.key === '<' && !controls.hasSourceLens) {
+    event.preventDefault()
+    if (!controls.sourceLens.openLabelTrigger()) {
+      controls.targetResolution.resolveLabelAttachTrigger()
+    }
+    return
+  }
+  if (event.key === 'Backspace') {
+    event.preventDefault()
+    controls.targetResolution.resolveDocumentDeletion('backspace')
+    return
+  }
+  if (event.key === 'Delete') {
+    event.preventDefault()
+    controls.targetResolution.resolveDocumentDeletion('delete')
+    return
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    if (event.shiftKey) {
+      controls.sourceCommands.insertText('\n')
+      return
+    }
+    if (!controls.hasSourceLens && controls.sourceLens.openDocumentTarget()) {
+      return
+    }
+    if (controls.shouldOpenSelectionLensOnEnter && !controls.hasSourceLens) {
+      if (controls.canOpenSourceLens) {
+        controls.sourceLens.openSelection()
+      }
+      return
+    }
+    controls.sourceCommands.insertText('\n')
+    return
+  }
+  if (isDocumentArrowKey(event.key)) {
+    event.preventDefault()
+    const direction = createDocumentArrowDirection(event.key)
+    if (event.shiftKey) {
+      controls.targetResolution.resolveDocumentSelectionMove(direction)
+      return
+    }
+    controls.targetResolution.resolveDocumentTargetMove(direction)
+    return
+  }
+  if (event.key.length === 1) {
+    event.preventDefault()
+    controls.sourceCommands.insertText(event.key)
+  }
+}

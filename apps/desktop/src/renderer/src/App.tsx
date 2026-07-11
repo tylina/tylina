@@ -21,6 +21,7 @@ import {
   createSourceRangeForSelection,
   createSourceSelectionForRange,
   emitRenderedEvent,
+  pickNextSelectionLadderRange,
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
@@ -42,9 +43,7 @@ import {
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import {
-  isPendingAnchoredSourceLensTriggerKey,
-  isSameSourceRange,
-  pickNextSelectionLadderRange
+  isSameSourceRange
 } from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
 import { bindSourceEditorDocumentToModel } from './source-editor/model'
@@ -64,20 +63,7 @@ import {
 } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
-import {
-  createDocumentPrimaryArrowGranularity,
-  createDocumentArrowDirection,
-  isDocumentArrowKey,
-  isDocumentInsertLineBelowShortcut,
-  isDocumentPrimaryArrowShortcut,
-  isDocumentWordBackspaceShortcut,
-  isExpandSelectionShortcut,
-  isNativeCompositionKeyEvent,
-  isRedoShortcut,
-  isShrinkSelectionShortcut,
-  isSourceLensKeyboardEventTarget,
-  isUndoShortcut
-} from './document/keyboard-shortcuts'
+import { routeDocumentKeyboardEvent } from './document/keyboard-controller'
 import {
   AppTitlebar,
   createWindowDocumentTitle,
@@ -742,155 +728,28 @@ export function App({
   )
 
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
-    if (event.defaultPrevented || isNativeCompositionKeyEvent(event)) {
-      return
-    }
-
-    if (isSourceLensKeyboardEventTarget(event)) {
-      return
-    }
-
-    if (isUndoShortcut(event)) {
-      event.preventDefault()
-      editorHistoryCommandRef.current('undo')
-      return
-    }
-
-    if (isRedoShortcut(event)) {
-      event.preventDefault()
-      editorHistoryCommandRef.current('redo')
-      return
-    }
-
-    if (
-      isDocumentInsertLineBelowShortcut(event) &&
-      sourceSelection
-    ) {
-      event.preventDefault()
-      documentSourceCommandsRef.current?.insertLineBelow()
-      return
-    }
-
-    if (isExpandSelectionShortcut(event)) {
-      event.preventDefault()
-      handleExpandSelection()
-      return
-    }
-
-    if (isShrinkSelectionShortcut(event)) {
-      event.preventDefault()
-      handleShrinkSelection()
-      return
-    }
-
-    if (isDocumentPrimaryArrowShortcut(event) && sourceSelection) {
-      event.preventDefault()
-      const direction = createDocumentArrowDirection(event.key)
-      const granularity = createDocumentPrimaryArrowGranularity(event.key)
-      if (event.shiftKey) {
-        resolveDocumentSelectionMove(direction, granularity)
-        return
-      }
-
-      resolveDocumentTargetMove(direction, granularity)
-      return
-    }
-
-    if (
-      isPendingAnchoredSourceLensTriggerKey(event.key) &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !sourceLensDraft
-    ) {
-      if (openPendingAnchoredSourceLensTrigger(event.key)) {
-        event.preventDefault()
-        return
-      }
-    }
-
-    if (isDocumentWordBackspaceShortcut(event) && sourceSelection) {
-      event.preventDefault()
-      resolveDocumentDeletion('backspace', 'word')
-      return
-    }
-
-    if (
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      !sourceSelection
-    ) {
-      return
-    }
-
-    if (
-      event.key === '<' &&
-      !sourceLensDraft
-    ) {
-      if (openLabelTriggerSourceLens()) {
-        event.preventDefault()
-        return
-      }
-
-      event.preventDefault()
-      resolveLabelAttachTrigger()
-      return
-    }
-
-    if (event.key === 'Backspace') {
-      event.preventDefault()
-      resolveDocumentDeletion('backspace')
-      return
-    }
-
-    if (event.key === 'Delete') {
-      event.preventDefault()
-      resolveDocumentDeletion('delete')
-      return
-    }
-
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      if (event.shiftKey) {
-        documentSourceCommandsRef.current?.insertText('\n')
-        return
-      }
-
-      if (!sourceLensDraft && openDocumentTargetSourceLensDraft()) {
-        return
-      }
-
-      if (
-        shouldOpenDocumentSelectionLensOnEnter(editorState) &&
-        !sourceLensDraft
-      ) {
-        if (canOpenSourceLens) {
-          handleOpenSourceLens()
-        }
-        return
-      }
-
-      documentSourceCommandsRef.current?.insertText('\n')
-      return
-    }
-
-    if (isDocumentArrowKey(event.key)) {
-      event.preventDefault()
-      const direction = createDocumentArrowDirection(event.key)
-      if (event.shiftKey) {
-        resolveDocumentSelectionMove(direction)
-        return
-      }
-
-      resolveDocumentTargetMove(direction)
-      return
-    }
-
-    if (event.key.length === 1) {
-      event.preventDefault()
-      documentSourceCommandsRef.current?.insertText(event.key)
-    }
+    routeDocumentKeyboardEvent(event, {
+      hasSourceSelection: Boolean(sourceSelection),
+      hasSourceLens: Boolean(sourceLensDraft),
+      canOpenSourceLens,
+      shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
+      history: (direction) => editorHistoryCommandRef.current(direction),
+      sourceCommands: documentSourceCommandsRef.current!,
+      targetResolution: {
+        resolveDocumentTargetMove,
+        resolveDocumentSelectionMove,
+        resolveDocumentDeletion,
+        resolveLabelAttachTrigger
+      },
+      sourceLens: {
+        openPendingTrigger: openPendingAnchoredSourceLensTrigger,
+        openLabelTrigger: openLabelTriggerSourceLens,
+        openDocumentTarget: openDocumentTargetSourceLensDraft,
+        openSelection: handleOpenSourceLens
+      },
+      expandSelection: handleExpandSelection,
+      shrinkSelection: handleShrinkSelection
+    })
   }
 
   function handleActivateDocumentSurface(): void {

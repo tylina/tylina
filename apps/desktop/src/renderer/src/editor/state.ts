@@ -85,7 +85,8 @@ export {
   applyDocumentShiftClickSelection,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
-  canApplyResolvedDocumentDragSelection
+  canApplyResolvedDocumentDragSelection,
+  pickNextSelectionLadderRange
 } from './state/document-selection'
 export {
   applyIncrementalSvgRenderResult,

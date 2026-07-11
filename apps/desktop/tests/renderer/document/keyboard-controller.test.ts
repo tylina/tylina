@@ -1,0 +1,122 @@
+// @vitest-environment happy-dom
+
+import type { KeyboardEvent } from 'react'
+import { describe, expect, test, vi } from 'vitest'
+
+import {
+  routeDocumentKeyboardEvent,
+  type DocumentKeyboardControls
+} from '../../../src/renderer/src/document/keyboard-controller'
+
+describe('document keyboard controller', () => {
+  test('does not swallow a trigger character when no Lens session accepts it', () => {
+    const controls = createControls()
+    controls.sourceLens.openPendingTrigger = vi.fn(() => false)
+    const event = keyboardEvent('#')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(controls.sourceLens.openPendingTrigger).toHaveBeenCalledWith('#')
+    expect(controls.sourceCommands.insertText).toHaveBeenCalledWith('#')
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  test('keeps an accepted trigger local to its new Lens session', () => {
+    const controls = createControls()
+    controls.sourceLens.openPendingTrigger = vi.fn(() => true)
+    const event = keyboardEvent('$')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  test('routes Shift and Primary+Shift arrows through provider selection resolution', () => {
+    const controls = createControls()
+
+    routeDocumentKeyboardEvent(keyboardEvent('ArrowRight', { shiftKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('ArrowRight', {
+      metaKey: true,
+      shiftKey: true
+    }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('ArrowUp', {
+      metaKey: true,
+      shiftKey: true
+    }), controls)
+
+    expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
+      1,
+      'right'
+    )
+    expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
+      2,
+      'right',
+      'word'
+    )
+    expect(controls.targetResolution.resolveDocumentSelectionMove).toHaveBeenNthCalledWith(
+      3,
+      'up',
+      'character'
+    )
+  })
+
+  test('routes undo to canonical history and keeps Lens-local events out of Document', () => {
+    const controls = createControls()
+    routeDocumentKeyboardEvent(keyboardEvent('z', { metaKey: true }), controls)
+    expect(controls.history).toHaveBeenCalledWith('undo')
+
+    const lens = document.createElement('div')
+    lens.dataset.testid = 'source-lens'
+    const input = document.createElement('textarea')
+    lens.append(input)
+    routeDocumentKeyboardEvent(keyboardEvent('z', { metaKey: true, target: input }), controls)
+    expect(controls.history).toHaveBeenCalledOnce()
+  })
+})
+
+function createControls(): DocumentKeyboardControls {
+  return {
+    hasSourceSelection: true,
+    hasSourceLens: false,
+    canOpenSourceLens: true,
+    shouldOpenSelectionLensOnEnter: false,
+    history: vi.fn(),
+    sourceCommands: {
+      insertLineBelow: vi.fn(),
+      insertText: vi.fn()
+    },
+    targetResolution: {
+      resolveDocumentTargetMove: vi.fn(),
+      resolveDocumentSelectionMove: vi.fn(),
+      resolveDocumentDeletion: vi.fn(),
+      resolveLabelAttachTrigger: vi.fn()
+    },
+    sourceLens: {
+      openPendingTrigger: vi.fn(() => false),
+      openLabelTrigger: vi.fn(() => false),
+      openDocumentTarget: vi.fn(() => false),
+      openSelection: vi.fn()
+    },
+    expandSelection: vi.fn(),
+    shrinkSelection: vi.fn()
+  }
+}
+
+function keyboardEvent(
+  key: string,
+  overrides: Partial<KeyboardEvent<HTMLElement>> = {}
+): KeyboardEvent<HTMLElement> {
+  return {
+    key,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    defaultPrevented: false,
+    nativeEvent: { isComposing: false, keyCode: 0 },
+    preventDefault: vi.fn(),
+    target: null,
+    ...overrides
+  } as unknown as KeyboardEvent<HTMLElement>
+}
