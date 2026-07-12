@@ -6,6 +6,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { createMonacoDiagnosticMarkerData } from '../../source-editor/monaco/diagnostics'
 import {
   configureMonaco,
+  TYLINA_MONACO_SCROLLBAR_SIZE_PX,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_MONACO_THEME
 } from '../../source-editor/monaco/typst-config'
@@ -205,11 +206,11 @@ export function SourceLensMonacoEditor({
       renderLineHighlight: 'none',
       scrollbar: {
         alwaysConsumeMouseWheel: false,
-        horizontalScrollbarSize: 4,
-        horizontalSliderSize: 4,
+        horizontalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+        horizontalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
         useShadows: false,
-        verticalScrollbarSize: 4,
-        verticalSliderSize: 4
+        verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+        verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
       },
       scrollBeyondLastLine: false,
       suggestOnTriggerCharacters: true,

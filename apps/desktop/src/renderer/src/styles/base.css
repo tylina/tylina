@@ -1,6 +1,16 @@
 :root {
+  --tylina-surface: #ffffff;
+  --tylina-surface-subtle: #f8fafc;
+  --tylina-surface-raised: #ffffff;
+  --tylina-border: rgba(117, 131, 155, 0.38);
+  --tylina-border-focus: rgba(76, 91, 121, 0.62);
+  --tylina-text: #191919;
+  --tylina-text-muted: #667085;
+  --tylina-scrollbar: rgba(15, 23, 42, 0.16);
+  --tylina-scrollbar-active: rgba(15, 23, 42, 0.28);
+  --tylina-shadow-raised: 0 10px 28px rgba(20, 35, 65, 0.15);
   color: #191919;
-  background: #ffffff;
+  background: var(--tylina-surface);
   font-family:
     ui-serif,
     Georgia,
@@ -38,7 +48,7 @@ textarea {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--tylina-surface);
 }
 
 .app[data-workspace-sidebar-collapsed='false'] {

@@ -19,6 +19,7 @@ import {
 } from '../model'
 import {
   configureMonaco,
+  TYLINA_MONACO_SCROLLBAR_SIZE_PX,
   TYLINA_TYPST_MONACO_THEME
 } from './typst-config'
 import { registerSourceEditorHistoryCommands } from './history-commands'
@@ -122,11 +123,11 @@ export function MonacoSourceEditor({
       renderLineHighlight: 'line',
       scrollbar: {
         alwaysConsumeMouseWheel: false,
-        horizontalScrollbarSize: 6,
-        horizontalSliderSize: 6,
+        horizontalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+        horizontalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
         useShadows: false,
-        verticalScrollbarSize: 6,
-        verticalSliderSize: 6
+        verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+        verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
       },
       scrollBeyondLastLine: false,
       suggestOnTriggerCharacters: true,

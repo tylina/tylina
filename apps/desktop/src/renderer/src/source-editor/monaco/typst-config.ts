@@ -12,6 +12,7 @@ import tinymistOnigurumaWasmUrl from 'vscode-oniguruma/release/onig.wasm?url'
 export const TYLINA_TYPST_MONACO_THEME = 'tylina-typst'
 export const TYLINA_TYPST_LANGUAGE_ID = 'typst'
 export const TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID = 'tylina-source-lens-typst'
+export const TYLINA_MONACO_SCROLLBAR_SIZE_PX = 6
 export const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = [
   '#',
   '(',
@@ -77,9 +78,30 @@ export function configureMonaco(): void {
     base: 'vs',
     inherit: true,
     colors: {
+      'editor.background': '#FFFFFF',
+      'editor.foreground': '#191919',
       'editorLineNumber.foreground': '#9ca3af',
       'editorLineNumber.activeForeground': '#374151',
-      'editorSuggestWidget.selectedBackground': '#e8f0fe'
+      'editorSuggestWidget.background': '#FFFFFF',
+      'editorSuggestWidget.border': '#D8DEE8',
+      'editorSuggestWidget.foreground': '#20242A',
+      'editorSuggestWidget.highlightForeground': '#2563EB',
+      'editorSuggestWidget.selectedBackground': '#EAF0FA',
+      'editorHoverWidget.background': '#FFFFFF',
+      'editorHoverWidget.border': '#D8DEE8',
+      'editorHoverWidget.foreground': '#20242A',
+      'editorHoverWidget.statusBarBackground': '#F8FAFC',
+      'editorWidget.background': '#FFFFFF',
+      'editorWidget.border': '#D8DEE8',
+      'editorWidget.foreground': '#20242A',
+      'editorWidget.resizeBorder': '#9AA8BC',
+      'editorWidget.shadow': '#14234126',
+      'list.hoverBackground': '#F4F6F9',
+      'list.focusBackground': '#EAF0FA',
+      'list.focusForeground': '#20242A',
+      'scrollbarSlider.background': '#0F172A29',
+      'scrollbarSlider.hoverBackground': '#0F172A38',
+      'scrollbarSlider.activeBackground': '#0F172A47'
     },
     // Tinymist supplies the semantic token stream; these rules only make its tokens visible.
     rules: [

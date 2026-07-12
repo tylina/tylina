@@ -34,20 +34,6 @@
   animation: sourceCaretBlink 1.05s ease-in-out infinite;
 }
 
-.monacoSourceEditor .monaco-scrollable-element > .scrollbar {
-  background: transparent;
-}
-
-.monacoSourceEditor .monaco-scrollable-element > .scrollbar > .slider {
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.16);
-}
-
-.monacoSourceEditor .monaco-scrollable-element > .scrollbar:hover > .slider,
-.monacoSourceEditor .monaco-scrollable-element > .scrollbar > .slider.active {
-  background: rgba(15, 23, 42, 0.28);
-}
-
 .splitSurface {
   display: grid;
   grid-template-columns: minmax(0, calc(var(--split-source-ratio) * 100%)) 6px minmax(0, 1fr);
