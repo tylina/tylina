@@ -10,6 +10,7 @@ import {
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
   applySourceEditorSelection,
+  applySelectedSourceRange,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   createDocumentWhitespaceHint,
@@ -87,6 +88,8 @@ import {
 } from './editor/source-repository/editor-state-projection'
 import { readWorkspaceMainSource } from './editor/workspace-source'
 import { useColorTheme } from './app/color-theme'
+import { FontBrowserModal } from './fonts/ui'
+import { ProfilingModal } from './profiling/ui'
 
 export function App({
   initialEditorState,
@@ -102,6 +105,7 @@ export function App({
   const templateGallery = window.tylina?.templateGallery
   const exportApi = window.tylina?.export
   const symbolPalette = window.tylina?.symbolPalette
+  const editorTools = window.tylina?.editorTools
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
   const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
@@ -159,6 +163,8 @@ export function App({
     handleAppPointerLeave
   } = useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
+  const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
+  const [isProfilingOpen, setIsProfilingOpen] = useState(false)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
   const {
@@ -446,6 +452,16 @@ export function App({
   }, [templateGallery])
 
   useEffect(() => {
+    if (!editorTools) return
+    const stopFonts = editorTools.onShowFonts(() => setIsFontBrowserOpen(true))
+    const stopProfiling = editorTools.onShowProfiling(() => setIsProfilingOpen(true))
+    return () => {
+      stopFonts()
+      stopProfiling()
+    }
+  }, [editorTools])
+
+  useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
 
@@ -655,6 +671,13 @@ export function App({
         onShowWorkspacePathInfo={handleShowWorkspacePathInfo}
         onOpenWorkspacePath={handleOpenWorkspacePath}
         onCopyWorkspaceText={handleCopyWorkspaceText}
+        tooling={{
+          session: sourceEditorLanguageServiceSession,
+          workspace: editorState.workspace,
+          document: sourcePaneState.document,
+          onNavigate: handleSidebarToolNavigate,
+          onOpenSymbols: symbolPaletteController.open
+        }}
       />
       <AppTitlebar
         editorMode={editorState.mode}
@@ -745,6 +768,21 @@ export function App({
           onPreview={exportController.previewExport}
         />
       ) : null}
+      <FontBrowserModal
+        isOpen={isFontBrowserOpen}
+        session={sourceEditorLanguageServiceSession}
+        workspace={editorState.workspace}
+        document={sourcePaneState.document}
+        onClose={() => setIsFontBrowserOpen(false)}
+        onCopy={handleCopyWorkspaceText}
+      />
+      <ProfilingModal
+        isOpen={isProfilingOpen}
+        session={sourceEditorLanguageServiceSession}
+        workspace={editorState.workspace}
+        document={sourcePaneState.document}
+        onClose={() => setIsProfilingOpen(false)}
+      />
       {symbolPalette ? (
         <SymbolPalettePopover
           isOpen={symbolPaletteController.isOpen}
@@ -826,6 +864,25 @@ export function App({
       persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
       return nextIsCollapsed
     })
+  }
+
+  function handleSidebarToolNavigate(
+    filePath: string,
+    selection: SourceSelection
+  ): void {
+    const source = editorStateRef.current.workspace.files[filePath]?.contents
+    if (source === undefined) return
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection
+    })
+    setEditorState((currentState) => ({
+      ...applySelectedSourceRange(currentState, range),
+      ...(filePath === currentState.workspace.mainFilePath
+        ? { activeEditingSurface: 'document' as const }
+        : { mode: 'split' as const, activeEditingSurface: 'source' as const })
+    }))
   }
 
   function handleSwitchProductMode(mode: Mode): void {

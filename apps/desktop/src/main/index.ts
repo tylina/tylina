@@ -50,6 +50,7 @@ import {
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { EXPORT_CHANNELS } from '../shared/export'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
+import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -230,6 +231,8 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
+        onOpenFonts: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showFonts),
+        onOpenProfiling: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showProfiling),
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),

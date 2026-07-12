@@ -14,6 +14,7 @@ import type { TemplateGalleryApi } from './template-gallery'
 import type { SymbolPaletteApi } from './symbol-palette'
 import type { WorkspacePersistenceApi } from './workspace-persistence'
 import type { EditorCommandsApi } from './editor-commands'
+import type { EditorToolsApi } from './editor-tools'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -113,6 +114,7 @@ export interface LabelAttachTargetForSourceOffsetRequest {
 export interface TylinaApi {
   platform: string
   editorCommands: EditorCommandsApi
+  editorTools: EditorToolsApi
   documentIntelligence: {
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     compileToIncrementalSvgFrame(

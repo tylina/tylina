@@ -215,46 +215,46 @@ export function useSymbolPaletteController({
     }))
   }, [editorStateRef, languageServiceSession, setEditorState, sourceRepository])
 
-  useEffect(() => {
-    if (!api) {
-      return
+  const open = useCallback(() => {
+    const state = editorStateRef.current
+    const snapshot = sourceRepository().getSnapshot()
+    const paneState = createSourcePaneState(state)
+    const sourceSelectionState = sourceSelectionRef.current
+    insertionSessionRef.current = {
+      activeSurface: state.activeEditingSurface,
+      rootPath: snapshot.rootPath,
+      sourceRevision: snapshot.revision,
+      target:
+        state.activeEditingSurface === 'document' &&
+        state.workspace.sourceRevision !== snapshot.revision
+          ? null
+          : createSymbolInsertionTarget({
+              activeSurface: state.activeEditingSurface,
+              hasActiveSourceLens,
+              sourceFilePath: paneState.filePath,
+              sourceSelection:
+                sourceSelectionState?.filePath === paneState.filePath
+                  ? sourceSelectionState.selection
+                  : null,
+              documentRange: state.selectedSourceRange
+            })
     }
-    return api.onShow(() => {
-      const state = editorStateRef.current
-      const snapshot = sourceRepository().getSnapshot()
-      const paneState = createSourcePaneState(state)
-      const sourceSelectionState = sourceSelectionRef.current
-      insertionSessionRef.current = {
-        activeSurface: state.activeEditingSurface,
-        rootPath: snapshot.rootPath,
-        sourceRevision: snapshot.revision,
-        target:
-          state.activeEditingSurface === 'document' &&
-          state.workspace.sourceRevision !== snapshot.revision
-            ? null
-            : createSymbolInsertionTarget({
-                activeSurface: state.activeEditingSurface,
-                hasActiveSourceLens,
-                sourceFilePath: paneState.filePath,
-                sourceSelection:
-                  sourceSelectionState?.filePath === paneState.filePath
-                    ? sourceSelectionState.selection
-                    : null,
-                documentRange: state.selectedSourceRange
-              })
-      }
-      setAnchorRect(
-        state.activeEditingSurface === 'source'
-          ? sourceCaretViewportRectRef.current
-          : createSymbolPaletteAnchorRect(
-              queryDocumentScrollTargetRects(
-                document.querySelector<HTMLElement>('.documentSurface') ?? document.body
-              )
+    setAnchorRect(
+      state.activeEditingSurface === 'source'
+        ? sourceCaretViewportRectRef.current
+        : createSymbolPaletteAnchorRect(
+            queryDocumentScrollTargetRects(
+              document.querySelector<HTMLElement>('.documentSurface') ?? document.body
             )
-      )
-      setIsOpen(true)
-    })
-  }, [api, editorStateRef, hasActiveSourceLens, sourceRepository])
+          )
+    )
+    setIsOpen(true)
+  }, [editorStateRef, hasActiveSourceLens, sourceRepository])
+
+  useEffect(() => {
+    if (!api) return
+    return api.onShow(open)
+  }, [api, open])
 
   const close = useCallback(() => {
     setIsOpen(false)
@@ -312,6 +312,7 @@ export function useSymbolPaletteController({
     sourceInsertionRequest,
     loadSymbols,
     insertSymbol,
+    open,
     close,
     recordSourceSelection,
     recordSourceCaretViewportRect,

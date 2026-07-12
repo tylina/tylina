@@ -45,6 +45,10 @@ import type {
   WorkspaceDeleteEntryRequest,
   WorkspaceRenameEntryRequest
 } from '../../../shared/workspace-persistence'
+import {
+  WorkspaceSidebarTools,
+  type WorkspaceSidebarTooling
+} from './sidebar-tools'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 
@@ -63,7 +67,8 @@ export function WorkspaceSidebar({
   onRevealWorkspacePath = () => undefined,
   onShowWorkspacePathInfo = () => undefined,
   onOpenWorkspacePath = () => undefined,
-  onCopyWorkspaceText = () => undefined
+  onCopyWorkspaceText = () => undefined,
+  tooling
 }: {
   model: WorkspaceSidebarModel
   onRequestOpenItem: () => Promise<'file' | 'workspace' | null>
@@ -80,6 +85,7 @@ export function WorkspaceSidebar({
   onShowWorkspacePathInfo?: (path: string) => void
   onOpenWorkspacePath?: (path: string) => void
   onCopyWorkspaceText?: (text: string) => void
+  tooling?: WorkspaceSidebarTooling
 }): JSX.Element {
   const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
   const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
@@ -179,7 +185,8 @@ export function WorkspaceSidebar({
       onPointerLeave={() => setIsWorkspaceSidebarChromeRevealed(false)}
     >
       {model.isCollapsed ? null : (
-        <div className="workspaceSidebarBody">
+        <>
+          <div className="workspaceSidebarBody">
           <div className="workspaceSidebarHeader">
             <button
               className="workspaceSidebarViewToggle"
@@ -422,7 +429,9 @@ export function WorkspaceSidebar({
               }}
             />
           ) : null}
-        </div>
+          </div>
+          {tooling ? <WorkspaceSidebarTools tooling={tooling} /> : null}
+        </>
       )}
     </aside>
   )

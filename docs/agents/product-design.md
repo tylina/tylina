@@ -188,6 +188,8 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 
 这些工具通过 titlebar menu、command palette、临时 popover、workspace 视图或独立 modal 进入。无关时完全隐藏，不新增常驻 activity bar。
 
+Outline、Symbols 与 Labels 使用侧栏底部的低干扰入口；点击后在侧栏内展开工具面，再次点击收起。Source outline 与 workspace labels 必须来自 Tinymist LSP，点击 main document 中的结果优先回到 Document；跨文件结果才打开 Split Source。Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览和 family name 复制。Profiling 只在用户主动打开时运行 current-file trace，不能成为常驻监控或阻塞正常编译。
+
 Typesetter 的 magnifier、色觉模拟和 centered scrolling 值得作为阅读/无障碍偏好评估。Hilbert 的 matrix、plot、diagram、citation 和 visual builder 可作为后置插件化工具；它们必须生成清楚、可继续编辑的 Typst source，不能成为 Core Document 编辑能力的替代品。
 
 ## Draft、文件与工作区

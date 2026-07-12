@@ -15,6 +15,7 @@ import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
+import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -31,6 +32,18 @@ const api: TylinaApi = {
     },
     showDocumentContextMenu(request) {
       return ipcRenderer.invoke(EDITOR_COMMAND_CHANNELS.showDocumentContextMenu, request)
+    }
+  },
+  editorTools: {
+    onShowFonts(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showFonts, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showFonts, listener)
+    },
+    onShowProfiling(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showProfiling, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showProfiling, listener)
     }
   },
   documentIntelligence: {

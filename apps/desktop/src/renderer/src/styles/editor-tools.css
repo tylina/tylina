@@ -1,0 +1,296 @@
+.editorToolOverlay {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface) 80%, transparent);
+  backdrop-filter: blur(8px);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.editorToolWindow {
+  display: grid;
+  width: min(920px, calc(100vw - 56px));
+  max-height: min(720px, calc(100vh - 56px));
+  overflow: hidden;
+  border: 1px solid var(--tylina-border);
+  border-radius: 10px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+.editorToolHeader {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 30px;
+  gap: 10px;
+  align-items: center;
+  min-height: 58px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+}
+
+.editorToolHeader > span {
+  display: grid;
+  color: var(--tylina-text-muted);
+  place-items: center;
+}
+
+.editorToolHeader h2,
+.editorToolHeader p {
+  margin: 0;
+}
+
+.editorToolHeader h2 {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.editorToolHeader p {
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editorToolHeader button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: default;
+  place-items: center;
+}
+
+.editorToolHeader button:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.fontBrowserBody {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 520px;
+  overflow: hidden;
+}
+
+.fontBrowserRail {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  border-right: 1px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.editorToolSearch {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  margin: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-raised);
+}
+
+.editorToolSearch input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+}
+
+.fontBrowserList {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 7px 10px;
+}
+
+.fontBrowserList > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text);
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.fontBrowserList > button:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.fontBrowserList > button[data-active='true'] {
+  background: var(--tylina-surface-active);
+}
+
+.fontBrowserList > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fontBrowserList > button small {
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+}
+
+.fontBrowserDetail {
+  min-width: 0;
+  overflow: auto;
+  padding: 26px 30px;
+}
+
+.fontBrowserTitle {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.fontBrowserTitle h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+.fontBrowserTitle span {
+  display: block;
+  margin-top: 4px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+}
+
+.fontBrowserTitle button,
+.editorToolPrimaryButton {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 10px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  cursor: default;
+}
+
+.fontBrowserTitle button:hover,
+.editorToolPrimaryButton:hover:not(:disabled) {
+  background: var(--tylina-surface-hover);
+}
+
+.fontBrowserSample {
+  margin: 50px 0 34px;
+  font-size: clamp(24px, 4vw, 42px);
+  line-height: 1.35;
+}
+
+.fontBrowserVariants {
+  display: grid;
+  border-top: 1px solid var(--tylina-border-subtle);
+}
+
+.fontBrowserVariants > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+  font-size: 12px;
+}
+
+.fontBrowserVariants span {
+  color: var(--tylina-text-muted);
+}
+
+.editorToolState {
+  margin: 0;
+  padding: 18px;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.editorToolState.isError {
+  color: var(--tylina-danger);
+}
+
+.profilingTool {
+  width: min(620px, calc(100vw - 56px));
+}
+
+.profilingBody {
+  display: grid;
+  gap: 18px;
+  min-height: 290px;
+  align-content: center;
+  padding: 28px;
+}
+
+.profilingMetrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--tylina-border-subtle);
+  border-bottom: 1px solid var(--tylina-border-subtle);
+}
+
+.profilingMetrics > div {
+  display: grid;
+  gap: 5px;
+  padding: 18px 10px;
+  text-align: center;
+}
+
+.profilingMetrics > div + div {
+  border-left: 1px solid var(--tylina-border-subtle);
+}
+
+.profilingMetrics strong {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.profilingMetrics span,
+.profilingHelp {
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+}
+
+.profilingHelp {
+  max-width: 500px;
+  margin: 0 auto;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.editorToolPrimaryButton {
+  justify-self: center;
+}
+
+@media (max-width: 680px) {
+  .fontBrowserBody { grid-template-columns: 42% minmax(0, 1fr); }
+  .fontBrowserDetail { padding: 20px; }
+  .profilingMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

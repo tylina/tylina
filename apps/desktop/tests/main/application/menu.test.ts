@@ -12,6 +12,8 @@ describe('application menu', () => {
     const onQuickExportPdf = vi.fn()
     const onOpenExportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
+    const onOpenFonts = vi.fn()
+    const onOpenProfiling = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
     const menu = createApplicationMenuTemplate({
@@ -41,6 +43,8 @@ describe('application menu', () => {
       onOpenTemplateGallery,
       onOpenTemplate,
       onOpenSymbolPalette,
+      onOpenFonts,
+      onOpenProfiling,
       onQuickExportPdf,
       onOpenExportTool,
       onUndo,
@@ -67,7 +71,11 @@ describe('application menu', () => {
 
     const toolItems = expectSubmenuItems(menu.find((item) => item.label === 'Tools'))
     toolItems[0].click?.({} as never, undefined as never, {} as never)
+    toolItems[1].click?.({} as never, undefined as never, {} as never)
+    toolItems[3].click?.({} as never, undefined as never, {} as never)
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
+    expect(onOpenFonts).toHaveBeenCalledOnce()
+    expect(onOpenProfiling).toHaveBeenCalledOnce()
 
     const viewItems = expectSubmenuItems(menu.find((item) => item.label === 'View'))
     const appearanceSubmenu = expectSubmenuItems(viewItems[0])
