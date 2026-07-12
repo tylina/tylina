@@ -84,6 +84,7 @@ export function PreviewPane({
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
   sourceLensHistoryRequest,
+  sourceLensError,
   preserveInputBridgePlacement = false,
   documentFocusRequest = 0,
   canCommitSourceLensDraft,
@@ -115,6 +116,7 @@ export function PreviewPane({
   onActivateDocumentSurface,
   onOpenSourceLens,
   onChangeSourceLensDraft,
+  onChangeSourceLensCompositionPreview,
   onCommitSourceLens,
   onCancelSourceLens,
   onRequestSourceLensFinish
@@ -127,6 +129,7 @@ export function PreviewPane({
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
+  sourceLensError?: string | null
   preserveInputBridgePlacement?: boolean
   documentFocusRequest?: number
   canCommitSourceLensDraft: boolean
@@ -164,6 +167,7 @@ export function PreviewPane({
   onActivateDocumentSurface?: () => void
   onOpenSourceLens?: () => void
   onChangeSourceLensDraft?: (value: string) => void
+  onChangeSourceLensCompositionPreview?: (value: string | null) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
@@ -176,6 +180,7 @@ export function PreviewPane({
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
+  const [documentCompositionPreedit, setDocumentCompositionPreedit] = useState('')
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
     useState<DocumentInputBridgePlacement | null>(null)
   const hasDocumentInputBridge = Boolean(
@@ -228,6 +233,7 @@ export function PreviewPane({
     cancelInputBridgeCompositionRelease()
     setIsInputBridgeComposing(false)
     setCompositionInputBridgePlacement(null)
+    setDocumentCompositionPreedit('')
   }
 
   const scheduleInputBridgeCompositionRelease = (): void => {
@@ -676,6 +682,7 @@ export function PreviewPane({
                       cancelInputBridgeCompositionRelease()
                       event.currentTarget.value = ''
                       setCompositionInputBridgePlacement(activeInputBridgePlacement)
+                      setDocumentCompositionPreedit('')
                       setIsInputBridgeComposing(true)
                       onCompositionStart?.(event)
                     }}
@@ -684,11 +691,18 @@ export function PreviewPane({
                       scheduleInputBridgeCompositionRelease()
                       onCompositionEnd?.(event)
                     }}
+                    onCompositionUpdate={(event) => {
+                      event.stopPropagation()
+                      setDocumentCompositionPreedit(event.data)
+                    }}
                     onInput={(event) => {
                       event.stopPropagation()
                       const isComposingInput = (event.nativeEvent as InputEvent).isComposing
                       const isCompositionSessionInput =
                         isInputBridgeComposing || isComposingInput
+                      if (isCompositionSessionInput) {
+                        setDocumentCompositionPreedit(event.currentTarget.value)
+                      }
                       onInput?.(event)
                       if (!isCompositionSessionInput) {
                         releaseInputBridgeCompositionPlacement()
@@ -698,6 +712,18 @@ export function PreviewPane({
                       }
                     }}
                   />
+                ) : null}
+                {isInputBridgeComposing &&
+                documentCompositionPreedit &&
+                documentInputBridgeStyle ? (
+                  <span
+                    aria-hidden="true"
+                    className="documentCompositionPreedit"
+                    data-testid="document-composition-preedit"
+                    style={documentInputBridgeStyle}
+                  >
+                    {documentCompositionPreedit}
+                  </span>
                 ) : null}
                 {pageSelectionBoxes.map((box, index) => {
                   const overlayBox = createPageOverlaySelectionBox({
@@ -733,6 +759,7 @@ export function PreviewPane({
                 {sourceLensDraft &&
                 sourceLensAnchorBox &&
                 onChangeSourceLensDraft &&
+                onChangeSourceLensCompositionPreview &&
                 onCommitSourceLens &&
                 onCancelSourceLens &&
                 onRequestSourceLensFinish ? (
@@ -752,7 +779,9 @@ export function PreviewPane({
                     }
                     languageServiceSession={sourceEditorLanguageServiceSession}
                     diagnosticMarkers={sourceEditorDiagnosticMarkers}
+                    error={sourceLensError ?? null}
                     onChange={onChangeSourceLensDraft}
+                    onCompositionPreviewChange={onChangeSourceLensCompositionPreview}
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}
                     onRequestFinish={onRequestSourceLensFinish}

@@ -93,6 +93,49 @@ fn sidecar_serve_returns_true_incremental_svg_frames() {
 }
 
 #[test]
+fn sidecar_serve_recompiles_changing_drafts_with_one_transient_revision() {
+    let first = serve_request_with_revision(
+        1,
+        "Before after.\n",
+        0,
+        json!({
+            "kind": "compileToIncrementalSvgFrame",
+            "full": true
+        }),
+    );
+    let second = serve_request_with_revision(
+        2,
+        "Before $x$ after.\n",
+        1,
+        json!({
+            "kind": "compileToIncrementalSvgFrame",
+            "full": false
+        }),
+    );
+    let third = serve_request_with_revision(
+        3,
+        "Before $x + y$ after.\n",
+        1,
+        json!({
+            "kind": "compileToIncrementalSvgFrame",
+            "full": false
+        }),
+    );
+    let responses = run_sidecar_server(vec![first, second, third]);
+
+    let second_frame = &responses[1]["result"]["incrementalSvgFrame"];
+    let third_frame = &responses[2]["result"]["incrementalSvgFrame"];
+    assert_eq!(second_frame["sourceRevision"], 1);
+    assert_eq!(third_frame["sourceRevision"], 1);
+    assert_eq!(second_frame["frameKind"], "diff-v1");
+    assert_eq!(third_frame["frameKind"], "diff-v1");
+    assert_ne!(
+        second_frame["frameBase64"], third_frame["frameBase64"],
+        "draft contents must drive a fresh incremental frame even when the transient revision is stable",
+    );
+}
+
+#[test]
 fn sidecar_serve_removes_memory_files_missing_from_workspace_updates() {
     let first = serve_workspace_request(
         1,

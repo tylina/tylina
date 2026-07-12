@@ -7,6 +7,7 @@ import {
 import type { SourceLensDraft } from '../../../../src/renderer/src/source-lens/model'
 import {
   applySourceLensTextInput,
+  createSourceLensCompositionPreviewValue,
   createSourceLensEnterKeyIntent,
   createSourceLensDraftSessionKey,
   shouldAutoTriggerSourceLensSuggest,
@@ -19,6 +20,28 @@ import {
 import { createSourceRangeForOffsets } from './helpers'
 
 describe('source lens session boundary', () => {
+  test('builds an IME composition preview without mutating the Monaco-owned value', () => {
+    const context = {
+      value: '$$',
+      selection: { start: 1, end: 1 }
+    }
+
+    expect(
+      createSourceLensCompositionPreviewValue({
+        context,
+        compositionText: 'ce'
+      })
+    ).toBe('$ce$')
+    expect(
+      createSourceLensCompositionPreviewValue({
+        context,
+        compositionText: '测试'
+      })
+    ).toBe('$测试$')
+    expect(context.value).toBe('$$')
+
+  })
+
   test('publishes changing Monaco values during IME without duplicating the final value', () => {
     expect(
       shouldPublishSourceLensLocalValue({

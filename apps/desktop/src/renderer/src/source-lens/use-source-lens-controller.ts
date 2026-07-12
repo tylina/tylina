@@ -66,6 +66,7 @@ export interface SourceLensController {
   openDocumentTargetSourceLensDraft(): boolean
   handleOpenSourceLens(): void
   handleChangeSourceLensDraft(value: string): void
+  handleSourceLensCompositionPreviewChange(value: string | null): void
   handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void
   handleCancelSourceLens(): void
   requestSourceLensFinish(direction?: DocumentArrowDirection): void
@@ -369,6 +370,22 @@ export function useSourceLensController({
     )
   }
 
+  function handleSourceLensCompositionPreviewChange(value: string | null): void {
+    const draft = sourceLensDraftRef.current
+    if (!draft) {
+      return
+    }
+
+    const previewDraft = value === null ? draft : { ...draft, value }
+    setEditorState((currentState) =>
+      applySourceLensPreviewDraft(currentState, {
+        sessionId: requireSourceLensSessionId(previewDraft),
+        range: previewDraft.range,
+        replacement: createSourceLensDraftReplacement(previewDraft)
+      })
+    )
+  }
+
   function handleCommitSourceLens(): void {
     const draft = sourceLensDraftRef.current
     if (!draft) {
@@ -544,6 +561,7 @@ export function useSourceLensController({
     openDocumentTargetSourceLensDraft,
     handleOpenSourceLens,
     handleChangeSourceLensDraft,
+    handleSourceLensCompositionPreviewChange,
     handleCommitSourceLens,
     handleCancelSourceLens,
     requestSourceLensFinish,
