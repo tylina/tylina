@@ -111,6 +111,7 @@ export function PreviewPane({
   onCompositionStart,
   onCompositionEnd,
   onInput,
+  onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
   onChangeSourceLensDraft,
@@ -159,6 +160,7 @@ export function PreviewPane({
   onCompositionStart?: (event: ReactCompositionEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
   onInput?: (event: ReactFormEvent<HTMLTextAreaElement>) => void
+  onContextMenu?: () => void
   onActivateDocumentSurface?: () => void
   onOpenSourceLens?: () => void
   onChangeSourceLensDraft?: (value: string) => void
@@ -476,6 +478,14 @@ export function PreviewPane({
       onCopy={onCopy}
       onCut={onCut}
       onPaste={onPaste}
+      onContextMenu={(event) => {
+        if (isInteractiveDocumentControl(event.target)) {
+          return
+        }
+        event.preventDefault()
+        onActivateDocumentSurface?.()
+        onContextMenu?.()
+      }}
       onCompositionStart={onCompositionStart}
       onCompositionEnd={onCompositionEnd}
       ref={documentSurfaceRef}

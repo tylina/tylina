@@ -25,6 +25,10 @@ import {
 import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymist-command'
 import { createApplicationMenuTemplate } from './application/menu'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
+import type {
+  DocumentContextMenuRequest,
+  DocumentContextMenuResult
+} from '../shared/editor-commands'
 import { createMainWindow } from './application/window'
 import { createHostPathActions } from './application/path-actions'
 import { createExportFileService, registerExportIpc } from './export/service'
@@ -117,6 +121,51 @@ ipcMain.handle(
       void refreshApplicationMenu()
     }
   }
+)
+ipcMain.handle(
+  EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,
+  (event, request: DocumentContextMenuRequest) =>
+    new Promise<DocumentContextMenuResult>((resolve) => {
+      const selectedText = request.selectedText
+      const pasteText = clipboard.readText()
+      let settled = false
+      const settle = (result: DocumentContextMenuResult): void => {
+        if (!settled) {
+          settled = true
+          resolve(result)
+        }
+      }
+      const menu = Menu.buildFromTemplate([
+        {
+          label: 'Cut',
+          accelerator: 'CmdOrCtrl+X',
+          enabled: request.canEdit && selectedText.length > 0,
+          click: () => {
+            clipboard.writeText(selectedText)
+            settle({ command: 'cut' })
+          }
+        },
+        {
+          label: 'Copy',
+          accelerator: 'CmdOrCtrl+C',
+          enabled: selectedText.length > 0,
+          click: () => {
+            clipboard.writeText(selectedText)
+            settle({ command: 'copy' })
+          }
+        },
+        {
+          label: 'Paste',
+          accelerator: 'CmdOrCtrl+V',
+          enabled: request.canEdit && pasteText.length > 0,
+          click: () => settle({ command: 'paste', text: pasteText })
+        }
+      ])
+      menu.popup({
+        window: BrowserWindow.fromWebContents(event.sender) ?? undefined,
+        callback: () => settle(null)
+      })
+    })
 )
 
 function createWindow(): void {

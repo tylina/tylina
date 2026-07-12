@@ -27,6 +27,9 @@ const api: TylinaApi = {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.redo, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.redo, listener)
+    },
+    showDocumentContextMenu(request) {
+      return ipcRenderer.invoke(EDITOR_COMMAND_CHANNELS.showDocumentContextMenu, request)
     }
   },
   documentIntelligence: {

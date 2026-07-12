@@ -65,6 +65,7 @@ export interface DocumentPaneProps {
   onCompositionStart: (event: ReactCompositionEvent<HTMLElement>) => void
   onCompositionEnd: (event: ReactCompositionEvent<HTMLElement>) => void
   onInput: (event: ReactFormEvent<HTMLTextAreaElement>) => void
+  onContextMenu: () => void
   onActivateDocumentSurface: () => void
   onOpenSourceLens: () => void
   onChangeSourceLensDraft: (value: string) => void
@@ -107,6 +108,7 @@ export function DocumentPane({
   onCompositionStart,
   onCompositionEnd,
   onInput,
+  onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
   onChangeSourceLensDraft,
@@ -154,6 +156,7 @@ export function DocumentPane({
       onCompositionStart={canEditDocument ? onCompositionStart : undefined}
       onCompositionEnd={canEditDocument ? onCompositionEnd : undefined}
       onInput={canEditDocument ? onInput : undefined}
+      onContextMenu={onContextMenu}
       onActivateDocumentSurface={onActivateDocumentSurface}
       onOpenSourceLens={onOpenSourceLens}
       onChangeSourceLensDraft={onChangeSourceLensDraft}

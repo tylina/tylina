@@ -588,6 +588,7 @@ export function App({
       onCompositionStart={handleDocumentCompositionStart}
       onCompositionEnd={handleDocumentCompositionEnd}
       onInput={handleDocumentInputBridgeInput}
+      onContextMenu={handleDocumentContextMenu}
       onActivateDocumentSurface={handleActivateDocumentSurface}
       onOpenSourceLens={handleOpenSourceLens}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}
@@ -754,6 +755,34 @@ export function App({
 
   function handleActivateDocumentSurface(): void {
     setEditorState((currentState) => activateDocumentEditingSurface(currentState))
+  }
+
+  function handleDocumentContextMenu(): void {
+    const commands = window.tylina?.editorCommands
+    if (!commands) {
+      return
+    }
+
+    const state = editorStateRef.current
+    const selectedText = createSelectedWorkspaceSourceText({
+      workspace: state.workspace,
+      selectedSourceRange: state.selectedSourceRange
+    })
+    void commands
+      .showDocumentContextMenu({
+        selectedText: selectedText ?? '',
+        canEdit:
+          Boolean(documentIntelligence && state.selectedSourceRange) &&
+          state.preview.kind === 'typst' &&
+          sourceLensDraftRef.current === null
+      })
+      .then((result) => {
+        if (result?.command === 'cut') {
+          documentSourceCommandsRef.current?.cut()
+        } else if (result?.command === 'paste' && result.text) {
+          documentSourceCommandsRef.current?.paste(result.text)
+        }
+      })
   }
 
   function handleActivateSourceSurface(): void {
