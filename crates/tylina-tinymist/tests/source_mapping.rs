@@ -6,8 +6,8 @@ use std::{
 
 use tylina_tinymist::{
     DocumentPairedTargetKind, DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent,
-    MemoryWorkspace, PageHit, PagePoint, RenderedPositionKind, TinymistSourceMapper,
-    TinymistSourceSession,
+    DocumentTargetKind, MemoryWorkspace, PageHit, PagePoint, RenderedPositionKind,
+    TinymistSourceMapper, TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";

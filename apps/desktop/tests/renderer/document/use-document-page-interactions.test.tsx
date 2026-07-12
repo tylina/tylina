@@ -55,7 +55,11 @@ describe('Document page interactions', () => {
         <PageInteractionHarness
           stateRef={stateRef}
           documentIntelligence={{
-            resolveSourceRangeForHit
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'text',
+              range: resolvedRange
+            })
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
@@ -81,6 +85,83 @@ describe('Document page interactions', () => {
       })
     )
     expect(stateRef.current.selectedSourceRange).toEqual(resolvedRange)
+  })
+
+  test('uses the provider point target to select a complete visual structure', async () => {
+    const state = renderState(createInitialEditorState('#sym.AA '))
+    const pointRange = sourceRange(state, 4, 4)
+    const structureRange = sourceRange(state, 0, 7)
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(pointRange),
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'visibleStructure',
+              range: structureRange
+            })
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 }
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(stateRef.current.selectedSourceRange).toEqual(structureRange)
+    expect(stateRef.current.documentStructureSelectionReturnTarget).toBeNull()
+  })
+
+  test('keeps provider-confirmed raw content as a direct text caret', async () => {
+    const state = renderState(createInitialEditorState('`raw`'))
+    const textRange = sourceRange(state, 2, 2)
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(textRange),
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'text',
+              range: textRange
+            })
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 }
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(stateRef.current.selectedSourceRange).toEqual(textRange)
+    expect(stateRef.current.documentProviderCoarseTarget).toBeNull()
   })
 })
 
@@ -114,4 +195,13 @@ function renderState(state: EditorState): EditorState {
       svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
     }
   ])
+}
+
+function sourceRange(state: EditorState, start: number, end: number) {
+  const filePath = state.workspace.mainFilePath
+  return {
+    filePath,
+    start: { path: filePath, offset: start, line: 0, column: start },
+    end: { path: filePath, offset: end, line: 0, column: end }
+  }
 }

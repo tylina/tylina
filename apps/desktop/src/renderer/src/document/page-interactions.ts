@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import {
   resolveSourceRangeForHit as resolveHitWithProvider,
+  type DocumentTarget,
   type SourceRange
 } from '@tylina/document-intelligence'
 
@@ -10,13 +11,14 @@ import {
   applyDocumentDoubleClickSelection,
   applyDocumentDragSelection,
   applyDocumentProviderMissPlaceholderAnchor,
+  applyDocumentPointTargetResolution,
   applyDocumentShiftClickSelection,
-  applySelectedSourceRange,
   canApplyResolvedDocumentDragSelection,
   createRenderedHitForPagePoint,
   createSourceRangeBetweenSourceRanges,
   type EditorState
 } from '../editor/state'
+import { nextSourceOffset } from '../editor/source-text'
 import {
   createDocumentPointerEndAction,
   isDocumentDragPastClickTolerance
@@ -25,7 +27,7 @@ import type { PreviewPagePoint, PreviewPagePointerPoint } from './preview-pane'
 
 type DocumentPageHitProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'resolveSourceRangeForHit'
+  'resolveSourceRangeForHit' | 'documentTargetForSourceOffset'
 >
 
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
@@ -271,8 +273,8 @@ export function useDocumentPageInteractions({
 
     const sourceState = editorStateRef.current
 
-    void resolveSourceRangeForPagePoint(sourceState, point)
-      .then((range) => {
+    void resolveDocumentPointForPagePoint(sourceState, point)
+      .then((resolution) => {
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
@@ -281,11 +283,15 @@ export function useDocumentPageInteractions({
             return currentState
           }
 
-          if (!range) {
+          if (!resolution) {
             return applyDocumentProviderMissPlaceholderAnchor(currentState)
           }
 
-          return applySelectedSourceRange(currentState, range)
+          return applyDocumentPointTargetResolution(
+            currentState,
+            resolution.range,
+            resolution.target
+          )
         })
       })
       .catch(() => undefined)
@@ -317,6 +323,39 @@ export function useDocumentPageInteractions({
       currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
       currentSourceRevision: sourceState.preview.snapshot.sourceRevision
     }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
+  }
+
+  async function resolveDocumentPointForPagePoint(
+    sourceState: EditorState,
+    point: PreviewPagePoint
+  ): Promise<{ range: SourceRange; target: DocumentTarget | null } | null> {
+    const range = await resolveSourceRangeForPagePoint(sourceState, point)
+    if (!range || !documentIntelligence) {
+      return null
+    }
+
+    const source = sourceState.workspace.files[range.filePath]?.contents
+    if (source === undefined) {
+      return null
+    }
+    const offset = range.start.offset < range.end.offset
+      ? nextSourceOffset(source, range.start.offset)
+      : range.start.offset
+    const target = await documentIntelligence.documentTargetForSourceOffset({
+      workspace: sourceState.workspace,
+      filePath: range.filePath,
+      offset,
+      context: {
+        selectedStartOffset: range.start.offset,
+        selectedEndOffset: range.end.offset,
+        originStartOffset: null,
+        originEndOffset: null,
+        direction: 'right',
+        intent: 'point'
+      }
+    })
+
+    return { range, target }
   }
 
   return {

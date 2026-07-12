@@ -125,6 +125,7 @@ pub enum DocumentTargetIntent {
     Delete,
     Select,
     InspectPair,
+    Point,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

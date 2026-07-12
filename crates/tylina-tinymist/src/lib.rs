@@ -22,10 +22,11 @@ use document::{
     document_deletion_target_for_context,
     document_open_ended_navigation_boundary_target_for_context,
     document_paired_navigation_boundary_target, document_paired_target_for_context,
-    document_paired_text_entry_target_at_offset, document_selection_target_for_context,
-    document_structure_entry_target_for_context, document_target_for_semantic_node,
-    document_target_leaf_at, document_target_semantic_node_for_node,
-    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
+    document_paired_text_entry_target_at_offset, document_point_target_for_source_offset,
+    document_selection_target_for_context, document_structure_entry_target_for_context,
+    document_target_for_semantic_node, document_target_leaf_at,
+    document_target_semantic_node_for_node, label_attach_target_node_before_offset,
+    non_text_document_target_range_for_node,
 };
 use rendered::{
     collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
@@ -171,6 +172,16 @@ impl CompiledMappingSnapshot {
             if context.intent == Some(DocumentTargetIntent::InspectPair) {
                 return document_paired_target_for_context(
                     &source, &file_path, &doc, &root, context,
+                );
+            }
+
+            if context.intent == Some(DocumentTargetIntent::Point) {
+                return document_point_target_for_source_offset(
+                    &source,
+                    &file_path,
+                    &doc,
+                    &root,
+                    source_offset,
                 );
             }
 

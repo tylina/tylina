@@ -464,7 +464,7 @@ export function applyDocumentProviderMissPlaceholderAnchor(state: EditorState): 
 export function applyDocumentStructureSelectionRange(
   state: EditorState,
   selectedSourceRange: SourceRange,
-  returnTarget: DocumentStructureSelectionReturnTarget
+  returnTarget?: DocumentStructureSelectionReturnTarget
 ): EditorState {
   return {
     ...state,
@@ -475,11 +475,13 @@ export function applyDocumentStructureSelectionRange(
     documentAnchor: null,
     selectedSourceRange,
     selectionLadderStack: [],
-    documentStructureSelectionReturnTarget: {
-      enteredByDirection: returnTarget.enteredByDirection,
-      originKind: returnTarget.originKind,
-      originRange: cloneSourceRange(returnTarget.originRange)
-    },
+    documentStructureSelectionReturnTarget: returnTarget
+      ? {
+          enteredByDirection: returnTarget.enteredByDirection,
+          originKind: returnTarget.originKind,
+          originRange: cloneSourceRange(returnTarget.originRange)
+        }
+      : null,
     documentInvisibleSourceTarget: null,
     documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
@@ -487,6 +489,34 @@ export function applyDocumentStructureSelectionRange(
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: []
   }
+}
+
+export function applyDocumentPointTargetResolution(
+  state: EditorState,
+  pointRange: SourceRange,
+  target: DocumentTarget | null
+): EditorState {
+  if (!target || target.kind === 'text') {
+    return applyDocumentTextCaretRange(state, target?.range ?? pointRange)
+  }
+
+  if (target.kind === 'visibleStructure') {
+    return applyDocumentStructureSelectionRange(state, target.range)
+  }
+
+  if (target.kind === 'invisibleSource') {
+    return applyDocumentInvisibleSourceRange(state, target.range, {
+      enteredByDirection: 'right',
+      range: target.range,
+      returnRange: pointRange
+    })
+  }
+
+  return applyDocumentProviderCoarseRange(state, target.range, {
+    enteredByDirection: 'right',
+    range: target.range,
+    returnRange: pointRange
+  })
 }
 
 function applyDocumentInvisibleSourceRange(

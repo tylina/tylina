@@ -69,6 +69,64 @@ fn resolves_rendered_field_access_values_as_complete_document_targets() {
 }
 
 #[test]
+fn resolves_document_points_without_flattening_editable_text_or_raw_content() {
+    let source = "Text _emph_ `raw` #sym.AA $x + y$\n";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for text in ["Text", "emph", "raw"] {
+        let offset = source.find(text).expect("fixture has editable text") + 1;
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                offset,
+                Some(DocumentTargetContext {
+                    selected_start_offset: offset,
+                    selected_end_offset: offset,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Right,
+                    intent: Some(DocumentTargetIntent::Point),
+                }),
+            )
+            .expect("point target query should run")
+            .expect("editable text point should resolve");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, offset);
+        assert_eq!(target.range.end.offset, offset);
+    }
+
+    for expression in ["#sym.AA", "$x + y$"] {
+        let start = source
+            .find(expression)
+            .expect("fixture has visual expression");
+        let offset = start + 1;
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                offset,
+                Some(DocumentTargetContext {
+                    selected_start_offset: offset,
+                    selected_end_offset: offset,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Right,
+                    intent: Some(DocumentTargetIntent::Point),
+                }),
+            )
+            .expect("point target query should run")
+            .expect("visual expression point should resolve");
+
+        assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+        assert_eq!(
+            &source[target.range.start.offset..target.range.end.offset],
+            expression
+        );
+    }
+}
+
+#[test]
 fn resolves_invisible_source_as_an_atomic_document_selection_target() {
     let source = "#let x = 1\n\n中文预览样例。\n";
     let visible_start = source.find("中文").expect("fixture has visible text");

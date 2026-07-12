@@ -12,6 +12,7 @@ use super::text_slot::is_visible_text_slot_without_rendered_caret;
 use crate::{
     SourceMappingError,
     rendered::{
+        has_exact_rendered_text_caret_for_source_offset,
         rendered_containing_selection_boxes_for_source_range,
         rendered_exact_selection_boxes_for_source_range,
     },
@@ -303,6 +304,43 @@ pub(crate) fn document_selection_target_for_context(
         range: collapsed_source_range(source, file_path, boundary)?,
         paired: None,
     }))
+}
+
+pub(crate) fn document_point_target_for_source_offset(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    root: &LinkedNode,
+    source_offset: usize,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    let source_offset = nearest_char_boundary(source.text(), source_offset);
+    let Some(leaf) = document_target_leaf_at(root, source_offset) else {
+        return Ok(None);
+    };
+
+    if matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::RawTrimmed)
+        && has_exact_rendered_text_caret_for_source_offset(doc, source, source_offset)
+    {
+        return Ok(Some(DocumentTarget {
+            kind: DocumentTargetKind::Text,
+            range: collapsed_source_range(source, file_path, source_offset)?,
+            paired: None,
+        }));
+    }
+
+    let Some(target_node) = document_target_semantic_node_for_node(&leaf) else {
+        return Ok(None);
+    };
+
+    document_target_for_semantic_node(
+        source,
+        file_path,
+        doc,
+        &target_node,
+        source_offset,
+        true,
+        false,
+    )
 }
 
 fn opposite_side(side: Side) -> Side {
