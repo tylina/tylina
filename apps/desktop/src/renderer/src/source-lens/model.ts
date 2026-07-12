@@ -239,7 +239,7 @@ export function matchesClosedSourceLensCommitTarget({
   )
 }
 
-export function shouldExitClosedSourceLensInvisibleTarget({
+export function shouldExitClosedSourceLensTarget({
   commitTarget,
   sourceRevision,
   selectedSourceRange,
@@ -251,7 +251,7 @@ export function shouldExitClosedSourceLensInvisibleTarget({
   target: DocumentTarget | null
 }): boolean {
   return (
-    target?.kind === 'invisibleSource' &&
+    (target?.kind === 'invisibleSource' || target?.kind === 'providerCoarse') &&
     matchesClosedSourceLensCommitTarget({
       commitTarget,
       sourceRevision,

@@ -23,13 +23,13 @@ import {
   createProviderCoarseTargetSourceLensDraft,
   createReferenceTriggerSourceLensDraft,
   createSourceLensDraftReplacement,
-  shouldExitClosedSourceLensInvisibleTarget
+  shouldExitClosedSourceLensTarget
 } from '../../../../src/renderer/src/source-lens/model'
 
 import { createSourceRangeForOffsets } from './helpers'
 
 describe('source lens document targets', () => {
-  test('moves out after a closed lens only when the provider reports invisible source', () => {
+  test('moves out after a closed lens when the provider repeats invisible or coarse source', () => {
     const source = 'Text\n\n\n== Title\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
       {
@@ -70,7 +70,7 @@ describe('source lens document targets', () => {
     )
 
     expect(
-      shouldExitClosedSourceLensInvisibleTarget({
+      shouldExitClosedSourceLensTarget({
         commitTarget,
         sourceRevision: rendered.workspace.sourceRevision + 1,
         selectedSourceRange,
@@ -81,7 +81,18 @@ describe('source lens document targets', () => {
       })
     ).toBe(true)
     expect(
-      shouldExitClosedSourceLensInvisibleTarget({
+      shouldExitClosedSourceLensTarget({
+        commitTarget,
+        sourceRevision: rendered.workspace.sourceRevision + 1,
+        selectedSourceRange,
+        target: {
+          kind: 'providerCoarse',
+          range: invisibleRange
+        }
+      })
+    ).toBe(true)
+    expect(
+      shouldExitClosedSourceLensTarget({
         commitTarget,
         sourceRevision: rendered.workspace.sourceRevision + 1,
         selectedSourceRange,
@@ -92,7 +103,7 @@ describe('source lens document targets', () => {
       })
     ).toBe(false)
     expect(
-      shouldExitClosedSourceLensInvisibleTarget({
+      shouldExitClosedSourceLensTarget({
         commitTarget,
         sourceRevision: rendered.workspace.sourceRevision + 1,
         selectedSourceRange: createSourceRangeForOffsets(committed, insertionOffset),

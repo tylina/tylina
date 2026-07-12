@@ -28,7 +28,7 @@ import {
   hasSourceLensPreviewDraftForValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   matchesClosedSourceLensCommitTarget,
-  shouldExitClosedSourceLensInvisibleTarget,
+  shouldExitClosedSourceLensTarget,
   type ClosedSourceLensCommitTarget,
   type SourceLensHistoryRequest,
   type SourceLensDraft
@@ -562,7 +562,7 @@ export function useSourceLensController({
   ): void {
     const closedSourceLensCommitTarget = closedSourceLensCommitTargetRef.current
     if (
-      shouldExitClosedSourceLensInvisibleTarget({
+      shouldExitClosedSourceLensTarget({
         commitTarget: closedSourceLensCommitTarget,
         sourceRevision: currentState.workspace.sourceRevision,
         selectedSourceRange: currentState.selectedSourceRange,
