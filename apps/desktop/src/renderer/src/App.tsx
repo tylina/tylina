@@ -403,7 +403,7 @@ export function App({
     handlePreviewPagePoint
   } = useDocumentPageInteractions({
     documentIntelligence,
-    editorState,
+    editorStateRef,
     setEditorState,
     sourceLensDraftRef
   })

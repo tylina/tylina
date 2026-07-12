@@ -11,11 +11,12 @@ import type { SourceEditorLanguageServiceSession } from '../source-editor/langua
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
 import type { SourceLensDraft, SourceLensHistoryRequest } from '../source-lens/model'
 import type { EditorCompileQueueRequest } from '../compile/flow'
-import type {
-  DocumentArrowDirection,
-  DocumentWhitespaceHint,
-  EditorState,
-  IncrementalSvgRenderStateResult
+import {
+  shouldRetainDocumentInputBridgePlacement,
+  type DocumentArrowDirection,
+  type DocumentWhitespaceHint,
+  type EditorState,
+  type IncrementalSvgRenderStateResult
 } from '../editor/state'
 import {
   PreviewPane,
@@ -129,8 +130,7 @@ export function DocumentPane({
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       preserveInputBridgePlacement={
-        !sourceLensDraft &&
-        Boolean(state.documentComposition || state.documentAnchor)
+        !sourceLensDraft && shouldRetainDocumentInputBridgePlacement(state)
       }
       documentFocusRequest={documentFocusRequest}
       canCommitSourceLensDraft={canCommitSourceLensDraft}

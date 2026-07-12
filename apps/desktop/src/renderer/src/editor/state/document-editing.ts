@@ -60,3 +60,20 @@ export function isDocumentEditingSurfaceActive(state: EditorState): boolean {
     (state.mode === 'split' && state.activeEditingSurface === 'document')
   )
 }
+
+export function shouldRetainDocumentInputBridgePlacement(state: EditorState): boolean {
+  if (state.sourceLensPreview || !isDocumentEditingSurfaceActive(state)) {
+    return false
+  }
+
+  if (state.documentComposition || state.documentAnchor) {
+    return true
+  }
+
+  return Boolean(
+    state.preview.kind === 'typst' &&
+    state.selectedSourceRange &&
+    isCollapsedSourceRange(state.selectedSourceRange) &&
+    state.selectedRenderedPositions.length === 0
+  )
+}

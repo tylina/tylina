@@ -356,7 +356,7 @@ export function MonacoSourceEditor({
   return <div ref={containerRef} className="monacoSourceEditor" data-testid="monaco-source-editor" />
 }
 
-function applyMonacoSourceSelection({
+export function applyMonacoSourceSelection({
   editor,
   model,
   sourceSelection,
@@ -378,7 +378,7 @@ function applyMonacoSourceSelection({
     activeRangeDecorations
   })
 
-  if (!sourceSelection || !isActive) {
+  if (!sourceSelection) {
     return
   }
 
@@ -419,7 +419,7 @@ function applyMonacoActiveSourceRangeDecoration({
   )
 }
 
-function createMonacoActiveSourceRangeDecorations({
+export function createMonacoActiveSourceRangeDecorations({
   model,
   sourceSelection
 }: {
@@ -432,8 +432,7 @@ function createMonacoActiveSourceRangeDecorations({
       {
         range,
         options: {
-          className: 'tylinaInactiveSourceCaret',
-          showIfCollapsed: true,
+          beforeContentClassName: 'tylinaInactiveSourceCaret',
           zIndex: 10
         }
       }

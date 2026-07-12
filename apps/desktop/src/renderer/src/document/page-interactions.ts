@@ -43,12 +43,12 @@ export interface DocumentPageInteractions {
 
 export function useDocumentPageInteractions({
   documentIntelligence,
-  editorState,
+  editorStateRef,
   setEditorState,
   sourceLensDraftRef
 }: {
   documentIntelligence: DocumentPageHitProvider | undefined
-  editorState: EditorState
+  editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceLensDraftRef: MutableRefObject<unknown | null>
 }): DocumentPageInteractions {
@@ -73,8 +73,8 @@ export function useDocumentPageInteractions({
       pagePoint,
       clientPoint,
       shiftKey,
-      renderGeneration: editorState.workspace.renderGeneration,
-      sourceRevision: editorState.workspace.sourceRevision
+      renderGeneration: editorStateRef.current.workspace.renderGeneration,
+      sourceRevision: editorStateRef.current.workspace.sourceRevision
     }
   }
 
@@ -88,7 +88,7 @@ export function useDocumentPageInteractions({
       return
     }
 
-    const sourceState = editorState
+    const sourceState = editorStateRef.current
     if (
       sourceState.workspace.renderGeneration !== anchor.renderGeneration ||
       sourceState.workspace.sourceRevision !== anchor.sourceRevision
@@ -119,7 +119,7 @@ export function useDocumentPageInteractions({
     const anchor = documentDragAnchorRef.current
     const requestId = ++documentDragRequestIdRef.current
     documentDragAnchorRef.current = null
-    const sourceState = editorState
+    const sourceState = editorStateRef.current
     const pointerEndAction = createDocumentPointerEndAction({
       anchor,
       point,
@@ -218,7 +218,7 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageShiftClick(point: PreviewPagePoint): void {
-    const sourceState = editorState
+    const sourceState = editorStateRef.current
 
     void resolveSourceRangeForPagePoint(sourceState, point)
       .then((focusRange) => {
@@ -242,7 +242,7 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
-    const sourceState = editorState
+    const sourceState = editorStateRef.current
 
     void resolveSourceRangeForPagePoint(sourceState, point)
       .then((focusRange) => {
@@ -269,7 +269,7 @@ export function useDocumentPageInteractions({
       return
     }
 
-    const sourceState = editorState
+    const sourceState = editorStateRef.current
 
     void resolveSourceRangeForPagePoint(sourceState, point)
       .then((range) => {

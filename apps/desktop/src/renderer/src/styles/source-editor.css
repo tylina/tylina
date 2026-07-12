@@ -24,7 +24,13 @@
 }
 
 .monacoSourceEditor .tylinaInactiveSourceCaret {
+  display: inline-block;
+  width: 0;
+  height: 1.2em;
+  margin-right: -2px;
   border-left: 2px solid #111111;
+  vertical-align: -0.25em;
+  pointer-events: none;
   animation: sourceCaretBlink 1.05s ease-in-out infinite;
 }
 

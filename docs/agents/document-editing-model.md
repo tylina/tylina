@@ -19,6 +19,8 @@ Document 编辑维护以下边界:
 
 普通 Document 输入、删除、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
 
+编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。active compile 期间到达的每次输入、Backspace/Delete 与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。active request 结束后立即编译最新 pending revision，中间 revision 可以不编译，但任何 source edit 都不能被合并、替换或丢弃。等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
+
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
 
 ## Document Feedback Invariant

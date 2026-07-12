@@ -105,6 +105,7 @@ export {
   canApplyDocumentTargetMoveResolution,
   createDocumentTargetMoveWorkspace
 } from './state/document-target-workspace'
+export { shouldRetainDocumentInputBridgePlacement } from './state/document-editing'
 export {
   applySelectedSourceRange,
   applySourceEditorSelection

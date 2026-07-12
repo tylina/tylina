@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, type ReactElement } from 'react'
+import { act, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -29,19 +29,38 @@ afterEach(() => {
 describe('Document input bridge retention', () => {
   test('keeps the input bridge mounted during pending document edits without reusing it after provider miss', async () => {
     const { root, container } = mountPreviewPane()
+    const onKeyDown = vi.fn<(event: ReactKeyboardEvent<HTMLElement>) => void>()
 
     await act(async () => {
-      root.render(createPreviewPane({ hasCaret: true, preserveInputBridgePlacement: false }))
+      root.render(createPreviewPane({
+        hasCaret: true,
+        preserveInputBridgePlacement: false,
+        onKeyDown
+      }))
     })
-    expect(container.querySelector('[data-testid="document-input-bridge"]')).not.toBeNull()
+    const inputBridge = container.querySelector('[data-testid="document-input-bridge"]')
+    expect(inputBridge).not.toBeNull()
 
     await act(async () => {
-      root.render(createPreviewPane({ hasCaret: false, preserveInputBridgePlacement: true }))
+      root.render(createPreviewPane({
+        hasCaret: false,
+        preserveInputBridgePlacement: true,
+        onKeyDown
+      }))
     })
-    expect(container.querySelector('[data-testid="document-input-bridge"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="document-input-bridge"]')).toBe(inputBridge)
 
     await act(async () => {
-      root.render(createPreviewPane({ hasCaret: false, preserveInputBridgePlacement: false }))
+      inputBridge?.dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }))
+    })
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: false,
+        preserveInputBridgePlacement: false,
+        onKeyDown
+      }))
     })
     expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
   })
@@ -68,10 +87,12 @@ function mountPreviewPane(): { root: Root; container: HTMLDivElement } {
 
 function createPreviewPane({
   hasCaret,
-  preserveInputBridgePlacement
+  preserveInputBridgePlacement,
+  onKeyDown = () => undefined
 }: {
   hasCaret: boolean
   preserveInputBridgePlacement: boolean
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void
 }): ReactElement {
   const svgPages: EditorState['preview']['svgPages'] = [
     {
@@ -103,7 +124,7 @@ function createPreviewPane({
       previewKind="typst"
       compileStatus="success"
       compileError={null}
-      onKeyDown={vi.fn()}
+      onKeyDown={onKeyDown}
       onCopy={vi.fn()}
       onCut={vi.fn()}
       onPaste={vi.fn()}
