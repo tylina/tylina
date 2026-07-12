@@ -278,6 +278,7 @@ export function App({
     handleDocumentCopy,
     handleDocumentCut,
     handleDocumentCompositionStart,
+    handleDocumentCompositionUpdate,
     handleDocumentCompositionEnd,
     handleDocumentInputBridgeInput
   } = useDocumentInputHandlers({
@@ -586,6 +587,7 @@ export function App({
       onCut={handleDocumentCut}
       onPaste={handleDocumentPaste}
       onCompositionStart={handleDocumentCompositionStart}
+      onCompositionUpdate={handleDocumentCompositionUpdate}
       onCompositionEnd={handleDocumentCompositionEnd}
       onInput={handleDocumentInputBridgeInput}
       onContextMenu={handleDocumentContextMenu}

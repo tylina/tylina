@@ -17,14 +17,12 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
       path: state.sourceLensPreview.filePath,
       contents: state.sourceLensPreview.draftSource
     }
-  }
-  if (state.documentComposition) {
+  } else if (state.documentComposition) {
     files[state.documentComposition.filePath] = {
       path: state.documentComposition.filePath,
       contents: state.documentComposition.draftSource
     }
-  }
-  if (state.documentAnchor) {
+  } else if (state.documentAnchor) {
     const filePath = state.documentAnchor.selectedSourceRange.filePath
     files[filePath] = {
       path: filePath,

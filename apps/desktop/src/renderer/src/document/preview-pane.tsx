@@ -109,6 +109,7 @@ export function PreviewPane({
   onCut,
   onPaste,
   onCompositionStart,
+  onCompositionUpdate,
   onCompositionEnd,
   onInput,
   onContextMenu,
@@ -158,6 +159,7 @@ export function PreviewPane({
   onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
   onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
   onCompositionStart?: (event: ReactCompositionEvent<HTMLElement>) => void
+  onCompositionUpdate?: (event: ReactCompositionEvent<HTMLElement>) => void
   onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
   onInput?: (event: ReactFormEvent<HTMLTextAreaElement>) => void
   onContextMenu?: () => void
@@ -683,6 +685,10 @@ export function PreviewPane({
                       event.stopPropagation()
                       scheduleInputBridgeCompositionRelease()
                       onCompositionEnd?.(event)
+                    }}
+                    onCompositionUpdate={(event) => {
+                      event.stopPropagation()
+                      onCompositionUpdate?.(event)
                     }}
                     onInput={(event) => {
                       event.stopPropagation()

@@ -235,6 +235,12 @@ export class DocumentSourceCommands {
     })
     this.#setState((state) => {
       const activePatch = state.documentComposition
+      if (
+        activePatch?.sessionId === context.sessionId &&
+        activePatch.draftSource === draftSource
+      ) {
+        return state
+      }
       const documentComposition: DocumentCompositionPreviewPatch =
         activePatch?.sessionId === context.sessionId
           ? { ...activePatch, draftSource, selectedSourceRange }

@@ -63,6 +63,7 @@ export interface DocumentPaneProps {
   onCut: (event: ReactClipboardEvent<HTMLElement>) => void
   onPaste: (event: ReactClipboardEvent<HTMLElement>) => void
   onCompositionStart: (event: ReactCompositionEvent<HTMLElement>) => void
+  onCompositionUpdate: (event: ReactCompositionEvent<HTMLElement>) => void
   onCompositionEnd: (event: ReactCompositionEvent<HTMLElement>) => void
   onInput: (event: ReactFormEvent<HTMLTextAreaElement>) => void
   onContextMenu: () => void
@@ -106,6 +107,7 @@ export function DocumentPane({
   onCut,
   onPaste,
   onCompositionStart,
+  onCompositionUpdate,
   onCompositionEnd,
   onInput,
   onContextMenu,
@@ -154,6 +156,7 @@ export function DocumentPane({
       onCut={canCutDocument ? onCut : undefined}
       onPaste={canEditDocument ? onPaste : undefined}
       onCompositionStart={canEditDocument ? onCompositionStart : undefined}
+      onCompositionUpdate={canEditDocument ? onCompositionUpdate : undefined}
       onCompositionEnd={canEditDocument ? onCompositionEnd : undefined}
       onInput={canEditDocument ? onInput : undefined}
       onContextMenu={onContextMenu}

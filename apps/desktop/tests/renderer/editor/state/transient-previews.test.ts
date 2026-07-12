@@ -9,15 +9,15 @@ import {
 import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/source-text'
 import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
 
-describe('orthogonal transient preview state', () => {
-  test('derives compile input without modifying canonical workspace source', () => {
+describe('exclusive transient compile input ownership', () => {
+  test('uses the foreground lens draft instead of a stale anchor or composition', () => {
     const state = createInitialEditorState('Main')
     const caret = createCollapsedSourceRange({
       source: readWorkspaceMainSource(state.workspace),
       mainFilePath: state.workspace.mainFilePath,
       offset: readWorkspaceMainSource(state.workspace).length
     })
-    const previewState = {
+    const anchoredState = {
       ...state,
       documentComposition: {
         kind: 'document-composition-preview' as const,
@@ -40,13 +40,18 @@ describe('orthogonal transient preview state', () => {
       }
     }
 
+    const previewState = applySourceLensPreviewDraft(anchoredState, {
+      sessionId: 1,
+      range: caret,
+      replacement: '$x + y$'
+    })
     const compileWorkspace = createEditorCompileWorkspace(previewState)
 
     expect(readWorkspaceMainSource(previewState.workspace)).toBe('Main')
     expect(previewState.workspace.files[state.workspace.mainFilePath]?.contents).toBe('Main')
-    expect(compileWorkspace.files[state.workspace.mainFilePath]?.contents).toBe(
-      'Main候选\u00A0'
-    )
+    expect(previewState.documentComposition).toBeNull()
+    expect(previewState.documentAnchor).toBeNull()
+    expect(compileWorkspace.files[state.workspace.mainFilePath]?.contents).toBe('Main$x + y$')
     expect(compileWorkspace.sourceRevision).toBe(state.workspace.sourceRevision + 1)
     expect(createEditorCompileRequestKey(previewState)).not.toBe(
       createEditorCompileRequestKey(state)

@@ -258,6 +258,9 @@ describe('DocumentSourceCommands', () => {
     expect(createEditorCompileWorkspace(previewed).files['/untitled/main.typ']?.contents)
       .toBe('中A文输入')
 
+    harness.commands.updateComposition('输入')
+    expect(harness.flush()).toBe(previewed)
+
     expect(harness.commands.commitComposition('输入')?.status).toBe('applied')
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('中A文输入')
     expect(harness.getState().documentComposition).toBeNull()

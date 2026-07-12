@@ -27,6 +27,7 @@ export interface DocumentInputHandlers {
   handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void
   handleDocumentCut(event: ReactClipboardEvent<HTMLElement>): void
   handleDocumentCompositionStart(): void
+  handleDocumentCompositionUpdate(event: ReactCompositionEvent<HTMLElement>): void
   handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void
   handleDocumentInputBridgeInput(event: ReactFormEvent<HTMLTextAreaElement>): void
 }
@@ -108,6 +109,16 @@ export function useDocumentInputHandlers({
     sourceCommands.commitComposition(text)
   }
 
+  function handleDocumentCompositionUpdate(
+    event: ReactCompositionEvent<HTMLElement>
+  ): void {
+    if (!documentCompositionActiveRef.current || !event.data) {
+      return
+    }
+
+    sourceCommands.updateComposition(event.data)
+  }
+
   function handleDocumentInputBridgeInput(
     event: ReactFormEvent<HTMLTextAreaElement>
   ): void {
@@ -172,6 +183,7 @@ export function useDocumentInputHandlers({
     handleDocumentCopy,
     handleDocumentCut,
     handleDocumentCompositionStart,
+    handleDocumentCompositionUpdate,
     handleDocumentCompositionEnd,
     handleDocumentInputBridgeInput
   }

@@ -339,6 +339,8 @@ Replacement range 在 lens 生命周期内不可由 placeholder、selection boxe
 
 Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
+- 同一时刻只有一个 foreground compile-input owner。Lens 第一次 draft edit 必须原子接管并关闭用于触发定位的 anchor/composition；禁止让 stale anchor 在 workspace 派生阶段覆盖 Lens draft；
+
 - 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
 - 失败: 保留最近成功 preview，显示轻量错误；
 - pending: 可以继续编辑和同步确认当前 draft；旧结果只用于显示，不能用于当前 mapping/navigation。
@@ -408,6 +410,7 @@ IME 是带 unique session identity 和 target file 的独立 transient state:
 6. 紧接着的普通字符、数字、空格或 Enter 正常处理，不被去重逻辑吞掉。
 
 候选窗必须出现在当前 caret 附近。Input bridge 不能固定在左上角，也不能缩成平台无法定位的无尺寸控件。
+正文 IME 的每次非空 `compositionupdate` 都必须同步更新 compile draft；不能只等待浏览器按分词批次发出的 `input` 事件。界面反馈来自真实 Typst draft preview，不增加浮动 preedit、DOM 文本替身或其它假 Document projection。
 
 Anchor active、lens active、Split-right Document 和慢编译期间都要覆盖中文 IME。任何修改 input bridge、focus、compile queue、placeholder、Monaco 或 lens 的工作，都必须跑 IME regression。
 
