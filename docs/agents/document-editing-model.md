@@ -343,16 +343,16 @@ Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
 - 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
 - 失败: 保留最近成功 preview，显示轻量错误；
-- pending: 可以继续编辑和同步确认当前 draft；旧结果只用于显示，不能用于当前 mapping/navigation。
+- pending: 可以继续编辑，但不能确认当前 draft；离开请求等待这个 exact draft 的结果。旧结果只用于显示，不能用于当前确认、mapping/navigation。
 
 Source Monaco 仍显示 committed source，不显示 lens draft。
 
 ### 确认与取消
 
-- Enter 或 check: 同步 commit 当前 draft；compile 结果只提供反馈，不决定 commit；
+- Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用，并同步 commit；pending 或失败时保持 Lens，不写 canonical source/history；
 - Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变；
 - 空 lens 中 Backspace: 取消 lens；非空时正常删除；
-- owned tool/popover focus 不触发 finish；外部点击或边界方向键同步 commit 当前 draft 后离开。Escape/x 才是明确 cancel。
+- owned tool/popover focus 不触发 finish；外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。显式 Escape/x 始终 cancel。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 
@@ -360,7 +360,7 @@ Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 
 
 普通方向键先在 lens 中移动。Caret/selection 已到边界并继续向外时:
 
-1. 同步 commit 当前 draft；
+1. 按上述 finish 规则等待或结束当前 draft；失败时取消，不能把不可编译 draft 写进 canonical source；
 2. 从原 target 对应边界和方向请求相邻 Document target；
 3. invisible lens 从 invisible range 外侧开始，避免重开同一 target；
 4. 若新 source 尚无成功 mapping，保持 source-backed selection 与 last-successful preview，不使用旧 geometry 猜相邻 target。

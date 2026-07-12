@@ -52,7 +52,7 @@
 ### Lens lifecycle
 
 - [ ] 完整测试 collapsed trigger 是零长度插入、selection lens 才替换，任何 lens 都不吞相邻空行或恢复旧文本。
-- [ ] 统一 Enter/check、Escape/x、outside pointer 和 boundary arrow 的 session command；owned blur 不 finish，确认同步提交当前 draft，compile 不决定 commit。
+- [ ] 统一 Enter/check、Escape/x、outside pointer 和 boundary arrow 的 session command；owned blur 不 finish，只有 exact current draft 编译成功才确认，outside/boundary 在 pending 时等待、失败时取消。
 - [ ] Lens 原子 finish transition 保存 outside pointer/arrow continuation；commit 后只在 exact 新 artifact 上解析目标，失败时保留 source selection，不复用旧 hit geometry。
 - [ ] 空 lens Backspace 取消；非空 lens 正常删除；Monaco suggest 可见时 Enter 先接受 completion。
 - [ ] Lens close/unmount 清理 suggest、hover、color picker 与 overflow widgets，不拦截后续 Document。

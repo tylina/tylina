@@ -42,6 +42,7 @@ export interface SourceLensMonacoEditorProps {
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   onChange: (value: string) => void
+  onCommit: () => void
   onCancel: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }
@@ -60,6 +61,7 @@ export function SourceLensMonacoEditor({
   languageServiceSession,
   diagnosticMarkers,
   onChange,
+  onCommit,
   onCancel,
   onRequestFinish
 }: SourceLensMonacoEditorProps): JSX.Element {
@@ -78,6 +80,7 @@ export function SourceLensMonacoEditor({
   const lastLocalValueRef = useRef<string | null>(null)
   const lastPublishedValueRef = useRef<string | null>(value)
   const onChangeRef = useRef(onChange)
+  const onCommitRef = useRef(onCommit)
   const onCancelRef = useRef(onCancel)
   const onRequestFinishRef = useRef(onRequestFinish)
   const modelUriRef = useRef<string | null>(null)
@@ -88,6 +91,7 @@ export function SourceLensMonacoEditor({
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
   onChangeRef.current = onChange
+  onCommitRef.current = onCommit
   onCancelRef.current = onCancel
   onRequestFinishRef.current = onRequestFinish
   const isMonacoSuggestWidgetVisible = (): boolean =>
@@ -334,7 +338,7 @@ export function SourceLensMonacoEditor({
 
         if (sourceLensEnterIntent === 'commit') {
           hideSourceLensMonacoOverlayWidgets()
-          onRequestFinishRef.current()
+          onCommitRef.current()
           return
         }
       })

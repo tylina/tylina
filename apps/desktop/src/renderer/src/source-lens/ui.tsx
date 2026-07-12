@@ -275,6 +275,7 @@ export function SourceLensEditor({
         languageServiceSession={languageServiceSession}
         diagnosticMarkers={diagnosticMarkers}
         onChange={onChange}
+        onCommit={onCommit}
         onCancel={onCancel}
         onRequestFinish={onRequestFinish}
       />

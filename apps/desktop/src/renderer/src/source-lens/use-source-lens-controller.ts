@@ -19,10 +19,14 @@ import {
   type EditorState
 } from '../editor/state'
 import {
+  canCommitSourceLensDraftValue,
   createClosedSourceLensCommitTarget,
   createDocumentTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
+  createSourceLensFinishDisposition,
   createSourceLensDraftReplacement,
+  hasSourceLensPreviewDraftForValue,
+  hasSuccessfulSourceLensPreviewDraftForValue,
   matchesClosedSourceLensCommitTarget,
   shouldExitClosedSourceLensInvisibleTarget,
   type ClosedSourceLensCommitTarget,
@@ -97,6 +101,7 @@ export function useSourceLensController({
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
+  const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const [sourceLensHistoryRequest, setSourceLensHistoryRequest] =
     useState<SourceLensHistoryRequest | null>(null)
   const [pendingAnchoredSourceLensTrigger, setPendingAnchoredSourceLensTrigger] =
@@ -112,12 +117,24 @@ export function useSourceLensController({
     state: editorState,
     draft: sourceLensDraft
   })
-  const hasSourceLensPreviewDraft = editorState.sourceLensPreview !== null
-  const canCommitSourceLensDraft = Boolean(sourceLensDraft)
-  const sourceLensError =
-    sourceLensDraft && hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
-      ? editorState.compileError
-      : null
+  const hasSourceLensPreviewDraft = hasSourceLensPreviewDraftForValue({
+    state: editorState,
+    draft: sourceLensDraft
+  })
+  const hasSuccessfulSourceLensPreviewDraft =
+    hasSuccessfulSourceLensPreviewDraftForValue({
+      state: editorState,
+      draft: sourceLensDraft
+    })
+  const canCommitSourceLensDraft = canCommitSourceLensDraftValue({
+    draft: sourceLensDraft,
+    hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraft
+  })
+  const hasFailedSourceLensPreviewDraft =
+    hasSourceLensPreviewDraft && editorState.compileStatus === 'failed'
+  const sourceLensError = hasFailedSourceLensPreviewDraft
+    ? editorState.compileError
+    : null
 
   useEffect(() => {
     if (!sourceLensDraft) {
@@ -130,8 +147,10 @@ export function useSourceLensController({
       !isSameSourceRange(editorState.selectedSourceRange, sourceLensDraft.range)
     ) {
       setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
+      sourceLensExitMoveDirectionRef.current = null
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
+      setSourceLensPendingFinish(false)
     }
   }, [
     editorState.mode,
@@ -141,6 +160,35 @@ export function useSourceLensController({
     editorState.selectedSourceRange?.start.offset,
     editorState.selectedSourceRange?.end.offset,
     sourceLensDraft
+  ])
+
+  useEffect(() => {
+    if (!sourceLensDraft) {
+      if (sourceLensPendingFinish) {
+        setSourceLensPendingFinish(false)
+      }
+      return
+    }
+
+    if (!sourceLensPendingFinish) {
+      return
+    }
+
+    if (canCommitSourceLensDraft) {
+      setSourceLensPendingFinish(false)
+      handleCommitSourceLens()
+      return
+    }
+
+    if (hasFailedSourceLensPreviewDraft) {
+      setSourceLensPendingFinish(false)
+      cancelSourceLens(true)
+    }
+  }, [
+    canCommitSourceLensDraft,
+    hasFailedSourceLensPreviewDraft,
+    sourceLensDraft,
+    sourceLensPendingFinish
   ])
 
   useEffect(() => {
@@ -251,8 +299,10 @@ export function useSourceLensController({
       sourceLensSessionSequenceRef.current
     )
     updatePendingAnchoredSourceLensTrigger(null)
+    sourceLensExitMoveDirectionRef.current = null
     sourceLensDraftRef.current = nextDraft
     setSourceLensDraft(nextDraft)
+    setSourceLensPendingFinish(false)
   }
 
   function updatePendingAnchoredSourceLensTrigger(
@@ -360,6 +410,8 @@ export function useSourceLensController({
     }
     sourceLensDraftRef.current = nextDraft
     setSourceLensDraft(nextDraft)
+    setSourceLensPendingFinish(false)
+    sourceLensExitMoveDirectionRef.current = null
     setEditorState((currentState) =>
       applySourceLensPreviewDraft(currentState, {
         sessionId: requireSourceLensSessionId(nextDraft),
@@ -381,6 +433,13 @@ export function useSourceLensController({
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
       requestSourceLensFocusReturn()
+      return
+    }
+
+    if (!hasSuccessfulSourceLensPreviewDraftForValue({
+      state: editorStateRef.current,
+      draft
+    })) {
       return
     }
 
@@ -447,13 +506,22 @@ export function useSourceLensController({
     }))
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
+    setSourceLensPendingFinish(false)
     requestSourceLensFocusReturn()
   }
 
   function handleCancelSourceLens(): void {
+    cancelSourceLens(false)
+  }
+
+  function cancelSourceLens(preserveExitMove: boolean): void {
+    if (!preserveExitMove) {
+      sourceLensExitMoveDirectionRef.current = null
+    }
     setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
+    setSourceLensPendingFinish(false)
     requestSourceLensFocusReturn()
   }
 
@@ -464,7 +532,28 @@ export function useSourceLensController({
     }
 
     scheduleSourceLensExitMove(direction)
-    handleCommitSourceLens()
+
+    const currentState = editorStateRef.current
+    switch (createSourceLensFinishDisposition({ state: currentState, draft })) {
+      case 'commit':
+        handleCommitSourceLens()
+        return
+      case 'cancel':
+        cancelSourceLens(true)
+        return
+      case 'preview-and-wait':
+        setEditorState((nextState) =>
+          applySourceLensPreviewDraft(nextState, {
+            sessionId: requireSourceLensSessionId(draft),
+            range: draft.range,
+            replacement: createSourceLensDraftReplacement(draft)
+          })
+        )
+        break
+      case 'wait':
+        break
+    }
+    setSourceLensPendingFinish(true)
   }
 
   function handleDocumentFeedbackTarget(

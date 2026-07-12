@@ -1,14 +1,20 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  applySourceLensPreviewDraft,
   applyRenderedSvgPages,
-  createInitialEditorState
+  createInitialEditorState,
+  markEditorCompileFailed
 } from '../../../../src/renderer/src/editor/state'
 import type { SourceLensDraft } from '../../../../src/renderer/src/source-lens/model'
 import {
   applySourceLensTextInput,
+  canCommitSourceLensDraftValue,
+  createSourceLensFinishDisposition,
   createSourceLensEnterKeyIntent,
   createSourceLensDraftSessionKey,
+  hasSourceLensPreviewDraftForValue,
+  hasSuccessfulSourceLensPreviewDraftForValue,
   shouldAutoTriggerSourceLensSuggest,
   shouldCancelSourceLensOnBackspace,
   shouldFinishSourceLensOnBoundaryArrow,
@@ -19,6 +25,87 @@ import {
 import { createSourceRangeForOffsets } from './helpers'
 
 describe('source lens session boundary', () => {
+  test('commits only the exact current draft after its successful preview compile', () => {
+    const source = 'Alpha $x$ Beta\n'
+    const state = createInitialEditorState(source)
+    const mathStart = source.indexOf('$x$')
+    const draft: SourceLensDraft = {
+      sessionId: 7,
+      range: createSourceRangeForOffsets(state, mathStart, mathStart + '$x$'.length),
+      value: '$x + y$',
+      originalValue: '$x$',
+      anchorBoxes: [],
+      sourceRevision: state.workspace.sourceRevision,
+      triggerKind: 'inline-math'
+    }
+    const compiling = applySourceLensPreviewDraft(state, {
+      sessionId: 7,
+      range: draft.range,
+      replacement: draft.value
+    })
+
+    expect(hasSourceLensPreviewDraftForValue({ state: compiling, draft })).toBe(true)
+    expect(hasSuccessfulSourceLensPreviewDraftForValue({ state: compiling, draft })).toBe(
+      false
+    )
+    expect(createSourceLensFinishDisposition({ state: compiling, draft })).toBe('wait')
+    expect(
+      canCommitSourceLensDraftValue({
+        draft,
+        hasSuccessfulPreviewDraft: false
+      })
+    ).toBe(false)
+
+    const successful = applyRenderedSvgPages(compiling, [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    expect(hasSuccessfulSourceLensPreviewDraftForValue({ state: successful, draft })).toBe(
+      true
+    )
+    expect(createSourceLensFinishDisposition({ state: successful, draft })).toBe('commit')
+
+    const newerDraft = { ...draft, value: '$x + y + z$' }
+    expect(hasSourceLensPreviewDraftForValue({ state: successful, draft: newerDraft })).toBe(
+      false
+    )
+    expect(createSourceLensFinishDisposition({ state: successful, draft: newerDraft })).toBe(
+      'preview-and-wait'
+    )
+    expect(hasSourceLensPreviewDraftForValue({
+      state: successful,
+      draft: { ...draft, sessionId: 8 }
+    })).toBe(false)
+  })
+
+  test('cancels an attempted finish when the exact current draft compile failed', () => {
+    const source = 'Alpha $x$ Beta\n'
+    const state = createInitialEditorState(source)
+    const mathStart = source.indexOf('$x$')
+    const draft: SourceLensDraft = {
+      sessionId: 3,
+      range: createSourceRangeForOffsets(state, mathStart, mathStart + '$x$'.length),
+      value: '$x +$',
+      originalValue: '$x$',
+      anchorBoxes: [],
+      sourceRevision: state.workspace.sourceRevision,
+      triggerKind: 'inline-math'
+    }
+    const failed = markEditorCompileFailed(
+      applySourceLensPreviewDraft(state, {
+        sessionId: 3,
+        range: draft.range,
+        replacement: draft.value
+      }),
+      'failed to compile draft'
+    )
+
+    expect(hasSourceLensPreviewDraftForValue({ state: failed, draft })).toBe(true)
+    expect(hasSuccessfulSourceLensPreviewDraftForValue({ state: failed, draft })).toBe(false)
+    expect(createSourceLensFinishDisposition({ state: failed, draft })).toBe('cancel')
+  })
+
   test('publishes changing Monaco values during IME without duplicating the final value', () => {
     expect(
       shouldPublishSourceLensLocalValue({

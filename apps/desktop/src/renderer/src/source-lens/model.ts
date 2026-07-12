@@ -2,6 +2,7 @@ import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
 import type { EditorState, RenderedSelectionBox } from '../editor/state'
+import { isSameSourceRange } from '../editor/source-range'
 
 export interface SourceLensDraft {
   sessionId?: number
@@ -32,6 +33,12 @@ export interface SourceLensHistoryRequest {
   id: number
   direction: 'undo' | 'redo'
 }
+
+export type SourceLensFinishDisposition =
+  | 'commit'
+  | 'cancel'
+  | 'preview-and-wait'
+  | 'wait'
 
 export interface ClosedSourceLensCommitTarget {
   filePath: string
@@ -122,13 +129,31 @@ export function hasSuccessfulSourceLensPreviewDraftForValue({
   state: EditorState
   draft: SourceLensDraft | null
 }): boolean {
+  if (
+    !hasSourceLensPreviewDraftForValue({ state, draft }) ||
+    state.compileStatus !== 'success' ||
+    state.preview.snapshot.sourceRevision !== state.workspace.sourceRevision + 1
+  ) {
+    return false
+  }
+
+  return true
+}
+
+export function hasSourceLensPreviewDraftForValue({
+  state,
+  draft
+}: {
+  state: EditorState
+  draft: SourceLensDraft | null
+}): boolean {
   const patch = state.sourceLensPreview
   if (
     !draft ||
     !patch ||
     patch.filePath !== draft.range.filePath ||
-    state.compileStatus !== 'success' ||
-    state.preview.snapshot.sourceRevision !== state.workspace.sourceRevision + 1
+    (draft.sessionId !== undefined && patch.sessionId !== draft.sessionId) ||
+    !isSameSourceRange(patch.sourceRange, draft.range)
   ) {
     return false
   }
@@ -148,6 +173,31 @@ export function hasSuccessfulSourceLensPreviewDraftForValue({
     patch.originalSource.slice(selection.end)
 
   return patch.draftSource === expectedDraftSource
+}
+
+export function createSourceLensFinishDisposition({
+  state,
+  draft
+}: {
+  state: EditorState
+  draft: SourceLensDraft
+}): SourceLensFinishDisposition {
+  const hasPreviewDraft = hasSourceLensPreviewDraftForValue({ state, draft })
+  if (canCommitSourceLensDraftValue({
+    draft,
+    hasSuccessfulPreviewDraft: hasSuccessfulSourceLensPreviewDraftForValue({
+      state,
+      draft
+    })
+  })) {
+    return 'commit'
+  }
+
+  if (hasPreviewDraft && state.compileStatus === 'failed') {
+    return 'cancel'
+  }
+
+  return hasPreviewDraft ? 'wait' : 'preview-and-wait'
 }
 
 export function createSourceLensDraftReplacement(draft: SourceLensDraft): string {
@@ -225,16 +275,6 @@ export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string 
     draft.replacementPrefix ?? '',
     draft.replacementSuffix ?? ''
   ].join('\u001f')
-}
-
-export function shouldPreviewSourceLensDraftBeforeFinish({
-  draft,
-  hasPreviewDraft
-}: {
-  draft: SourceLensDraft | null
-  hasPreviewDraft: boolean
-}): boolean {
-  return Boolean(draft && hasSourceLensDraftChanged(draft) && !hasPreviewDraft)
 }
 
 export function applySourceLensTextInput({
