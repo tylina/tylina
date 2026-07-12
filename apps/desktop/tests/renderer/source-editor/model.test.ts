@@ -172,21 +172,21 @@ describe('source editor model', () => {
     ).toEqual({ start: 4, end: 12 })
   })
 
-  test('collapses the Monaco native selection when Source only mirrors Document selection', () => {
+  test('does not modify Monaco native selection when Source only mirrors Document selection', () => {
     expect(
       createSourceEditorNativeSelection({
         sourceSelection: { start: 4, end: 12 },
         isActive: false
       })
-    ).toEqual({ start: 12, end: 12 })
+    ).toBeNull()
   })
 
-  test('keeps a mirrored collapsed caret collapsed at the same source offset', () => {
+  test('keeps a mirrored collapsed caret in passive decorations only', () => {
     expect(
       createSourceEditorNativeSelection({
         sourceSelection: { start: 8, end: 8 },
         isActive: false
       })
-    ).toEqual({ start: 8, end: 8 })
+    ).toBeNull()
   })
 })

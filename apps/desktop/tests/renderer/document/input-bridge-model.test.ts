@@ -7,10 +7,32 @@ import {
   createDocumentInputBridgeStyle,
   extractDocumentCompositionEndText,
   extractDocumentInputBridgeText,
-  resolveDocumentInputBridgeNonComposingInput
+  resolveDocumentInputBridgeNonComposingInput,
+  shouldUpdateDocumentCompositionPreview
 } from '../../../src/renderer/src/document/input-bridge'
 
 describe('document input bridge', () => {
+  test('keeps updating the draft while the IME composition session owns input', () => {
+    expect(
+      shouldUpdateDocumentCompositionPreview({
+        compositionActive: true,
+        nativeIsComposing: false
+      })
+    ).toBe(true)
+    expect(
+      shouldUpdateDocumentCompositionPreview({
+        compositionActive: false,
+        nativeIsComposing: true
+      })
+    ).toBe(true)
+    expect(
+      shouldUpdateDocumentCompositionPreview({
+        compositionActive: false,
+        nativeIsComposing: false
+      })
+    ).toBe(false)
+  })
+
   test('dedupes the browser input echo after an IME composition commit', () => {
     expect(
       resolveDocumentInputBridgeNonComposingInput({

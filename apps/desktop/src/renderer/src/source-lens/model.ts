@@ -89,6 +89,18 @@ export function shouldApplySourceLensExternalValue({
   return true
 }
 
+export function shouldPublishSourceLensLocalValue({
+  applyingExternalChange,
+  modelValue,
+  lastPublishedValue
+}: {
+  applyingExternalChange: boolean
+  modelValue: string
+  lastPublishedValue: string | null
+}): boolean {
+  return !applyingExternalChange && modelValue !== lastPublishedValue
+}
+
 export function canCommitSourceLensDraftValue({
   draft,
   hasSuccessfulPreviewDraft

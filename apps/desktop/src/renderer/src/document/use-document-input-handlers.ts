@@ -14,7 +14,8 @@ import type { DocumentSourceCommands } from '../editor/source-repository/documen
 import {
   extractDocumentCompositionEndText,
   extractDocumentInputBridgeText,
-  resolveDocumentInputBridgeNonComposingInput
+  resolveDocumentInputBridgeNonComposingInput,
+  shouldUpdateDocumentCompositionPreview
 } from './input-bridge'
 import {
   isPendingAnchoredSourceLensTriggerKey,
@@ -111,7 +112,10 @@ export function useDocumentInputHandlers({
     event: ReactFormEvent<HTMLTextAreaElement>
   ): void {
     const nativeEvent = event.nativeEvent as InputEvent
-    if (nativeEvent.isComposing) {
+    if (shouldUpdateDocumentCompositionPreview({
+      compositionActive: documentCompositionActiveRef.current,
+      nativeIsComposing: nativeEvent.isComposing
+    })) {
       const text = extractDocumentInputBridgeText(event)
       sourceCommands.updateComposition(text)
       return

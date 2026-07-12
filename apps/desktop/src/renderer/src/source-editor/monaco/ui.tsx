@@ -72,6 +72,7 @@ export function MonacoSourceEditor({
   const handledInsertionRequestRef = useRef<number | null>(null)
   const compositionGateRef = useRef(new MonacoCompositionGate())
   const compositionEndPendingRef = useRef(0)
+  const focusedOwnerEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const sourceDocumentRef = useRef(sourceDocument)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
@@ -266,9 +267,11 @@ export function MonacoSourceEditor({
       forceMoveMarkers: true
     }])
     editor.pushUndoStop()
-    editor.focus()
+    if (isActive) {
+      editor.focus()
+    }
     onInsertionApplied(insertionRequest.id)
-  }, [insertionRequest, onInsertionApplied, sourceDocument.uri])
+  }, [insertionRequest, isActive, onInsertionApplied, sourceDocument.uri])
 
   useEffect(() => {
     const editor = editorRef.current
@@ -301,6 +304,20 @@ export function MonacoSourceEditor({
       })
     }
   }, [isActive, sourceSelection?.start, sourceSelection?.end])
+
+  useEffect(() => {
+    const editor = editorRef.current
+    if (!isActive) {
+      focusedOwnerEditorRef.current = null
+      return
+    }
+    if (!editor || focusedOwnerEditorRef.current === editor) {
+      return
+    }
+
+    focusedOwnerEditorRef.current = editor
+    editor.focus()
+  }, [isActive, model, sourceDocument.uri])
 
   useEffect(() => {
     const model = modelRef.current
@@ -361,7 +378,7 @@ function applyMonacoSourceSelection({
     activeRangeDecorations
   })
 
-  if (!sourceSelection) {
+  if (!sourceSelection || !isActive) {
     return
   }
 
@@ -375,9 +392,6 @@ function applyMonacoSourceSelection({
       editor.setSelection(createMonacoSelectionFromSourceSelection(model, nativeSourceSelection))
     }
     editor.revealRangeInCenterIfOutsideViewport(revealSelection)
-    if (isActive) {
-      editor.focus()
-    }
   })
 }
 

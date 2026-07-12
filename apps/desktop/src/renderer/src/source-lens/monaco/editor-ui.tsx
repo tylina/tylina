@@ -23,6 +23,7 @@ import {
   createSourceLensEnterKeyIntent,
   shouldApplySourceLensExternalValue,
   shouldCancelSourceLensOnBackspace,
+  shouldPublishSourceLensLocalValue,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   type SourceLensBoundaryArrowKey,
   type SourceLensTextSelection
@@ -75,6 +76,7 @@ export function SourceLensMonacoEditor({
   const languageServiceSessionRef =
     useRef<SourceEditorLanguageServiceSession | null>(languageServiceSession)
   const lastLocalValueRef = useRef<string | null>(null)
+  const lastPublishedValueRef = useRef<string | null>(value)
   const onChangeRef = useRef(onChange)
   const onCancelRef = useRef(onCancel)
   const onRequestFinishRef = useRef(onRequestFinish)
@@ -216,13 +218,14 @@ export function SourceLensMonacoEditor({
 
     const disposables = [
       editor.onDidChangeModelContent(() => {
-        if (
-          !applyingExternalChangeRef.current &&
-          !compositionGateRef.current.isActive &&
-          compositionPublishPendingRef.current === 0
-        ) {
-          const nextValue = model.getValue()
+        const nextValue = model.getValue()
+        if (shouldPublishSourceLensLocalValue({
+          applyingExternalChange: applyingExternalChangeRef.current,
+          modelValue: nextValue,
+          lastPublishedValue: lastPublishedValueRef.current
+        })) {
           lastLocalValueRef.current = nextValue
+          lastPublishedValueRef.current = nextValue
           onChangeRef.current(nextValue)
         }
       }),
@@ -246,8 +249,15 @@ export function SourceLensMonacoEditor({
           }
           compositionPublishPendingRef.current = 0
           const nextValue = model.getValue()
-          lastLocalValueRef.current = nextValue
-          onChangeRef.current(nextValue)
+          if (shouldPublishSourceLensLocalValue({
+            applyingExternalChange: applyingExternalChangeRef.current,
+            modelValue: nextValue,
+            lastPublishedValue: lastPublishedValueRef.current
+          })) {
+            lastLocalValueRef.current = nextValue
+            lastPublishedValueRef.current = nextValue
+            onChangeRef.current(nextValue)
+          }
         })
       }),
       editor.onKeyDown((event) => {
@@ -389,6 +399,7 @@ export function SourceLensMonacoEditor({
     applyingExternalChangeRef.current = true
     try {
       model.setValue(value)
+      lastPublishedValueRef.current = value
       lastLocalValueRef.current = null
     } finally {
       applyingExternalChangeRef.current = false

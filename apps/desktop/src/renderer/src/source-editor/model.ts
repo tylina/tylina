@@ -124,18 +124,11 @@ export function createSourceEditorNativeSelection({
   sourceSelection: SourceEditorSelection | null
   isActive: boolean
 }): SourceEditorSelection | null {
-  if (!sourceSelection) {
+  if (!sourceSelection || !isActive) {
     return null
   }
 
-  if (isActive || sourceSelection.start === sourceSelection.end) {
-    return sourceSelection
-  }
-
-  return {
-    start: sourceSelection.end,
-    end: sourceSelection.end
-  }
+  return sourceSelection
 }
 
 export function sourceOffsetToLspPosition(text: string, offset: number): LspPosition {

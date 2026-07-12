@@ -47,6 +47,16 @@ export type DocumentInputBridgeNonComposingInputAction =
       action: 'ignore'
     }
 
+export function shouldUpdateDocumentCompositionPreview({
+  compositionActive,
+  nativeIsComposing
+}: {
+  compositionActive: boolean
+  nativeIsComposing: boolean
+}): boolean {
+  return compositionActive || nativeIsComposing
+}
+
 export function resolveDocumentInputBridgeNonComposingInput({
   inputType,
   eventData,

@@ -12,12 +12,44 @@ import {
   shouldAutoTriggerSourceLensSuggest,
   shouldCancelSourceLensOnBackspace,
   shouldFinishSourceLensOnBoundaryArrow,
+  shouldPublishSourceLensLocalValue,
   shouldRequestSourceLensBoundaryFinishAfterArrow
 } from '../../../../src/renderer/src/source-lens/model'
 
 import { createSourceRangeForOffsets } from './helpers'
 
 describe('source lens session boundary', () => {
+  test('publishes changing Monaco values during IME without duplicating the final value', () => {
+    expect(
+      shouldPublishSourceLensLocalValue({
+        applyingExternalChange: false,
+        modelValue: '中',
+        lastPublishedValue: ''
+      })
+    ).toBe(true)
+    expect(
+      shouldPublishSourceLensLocalValue({
+        applyingExternalChange: false,
+        modelValue: '中文',
+        lastPublishedValue: '中'
+      })
+    ).toBe(true)
+    expect(
+      shouldPublishSourceLensLocalValue({
+        applyingExternalChange: false,
+        modelValue: '中文',
+        lastPublishedValue: '中文'
+      })
+    ).toBe(false)
+    expect(
+      shouldPublishSourceLensLocalValue({
+        applyingExternalChange: true,
+        modelValue: 'external',
+        lastPublishedValue: '中文'
+      })
+    ).toBe(false)
+  })
+
   test('keeps source lens editor sessions stable while editing one draft', () => {
     const source = 'Alpha $x$ Beta\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
