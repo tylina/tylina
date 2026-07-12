@@ -106,11 +106,15 @@
 
 - [ ] 完成 Source/Document 双向 scroll sync、active range sync、errors 与跨文件跳转。
 - [ ] 验证真实项目 completion、hover、signature、definition/references、rename、format、code action、colors、folding 与 semantic tokens 质量。
+- [ ] 统一 Source/Lens 的 Monaco overflow widgets：completion、hover、signature 等使用 Tylina theme tokens、紧凑圆角/阴影/selection，保留完整键盘、IME、accessibility 与 Tinymist capability 行为。
+- [ ] 收敛 Lens 为单层边框，并统一 Source、Lens 与其它可滚动区域的细滚动条、进度条和 focus/error 视觉；不能用装饰遮挡 selection 或输入。
 - [ ] 稳定 inlay hints refresh/cache，提供用户开关；新结果前不闪烁，真实空结果能清空。
 - [ ] 实现 find/replace 与 workspace full-text search 的产品入口。
-- [ ] 区分并实现 exported document outline 与 source syntax outline。
+- [ ] 区分并实现 exported document outline 与 source syntax outline；与 Symbols、Labels 一起使用侧栏底部的轻量工具入口，点击展开对应侧栏面板，再次点击收起，不增加常驻 activity bar。
 - [ ] 完善 Symbol Palette 的最近使用/收藏、键盘导航、Lens 持续插入和 packaged 离线手写验收；基础搜索、分类、Draw 候选及 Document/Source mode-aware 插入已完成。
-- [ ] 评估 Labels/References、Fonts、Packages、Document Summary 与 Profiling 的克制工具入口。
+- [ ] 实现 Tylina 风格 Fonts View，复用 Tinymist 字体信息并支持搜索、预览、复制 family name 和生成可审计的 Typst source edit。
+- [ ] 实现克制的 Profiling 入口和结果视图，复用 Tinymist profiling 数据，不阻塞编译或默认写作面。
+- [ ] 继续评估 References、Packages 与 Document Summary 的克制工具入口。
 - [ ] 参考 Tinymist on-enter、lint、formatter 与 resource paste/drop，避免前端复制 Typst 语义。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收已接入的 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
 - [ ] 评估 Tinymist Bundle 的安全目录写入；在内存导出不受支持前不提供假实现。
@@ -136,6 +140,8 @@
 ## P3: 产品化
 
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。
+- [ ] 建立全局 light/dark theme tokens，让窗口 chrome、侧栏、Document 间隔、Source、Lens、Monaco widgets、modal 与 overlays 完整支持暗色模式；真实 Typst 页面颜色保持文档自身语义。
+- [ ] 建立 renderer 文案目录和 locale 状态，在原生菜单提供中文/English 切换并持久化；避免组件内继续散落不可切换字符串。
 - [ ] 完成 Template Gallery offline/error/cancel/cache 体验和 Draft/Folder 初始化真实窗口矩阵。
 - [ ] 设计设置 UI，覆盖 whitespace hints、inlay hints、autosave、fonts/packages、formatter/lint 与 preview preferences。
 - [ ] 完成安装、更新、数据迁移、日志、崩溃恢复和 sidecar/LSP lifecycle。
