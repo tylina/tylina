@@ -116,7 +116,11 @@ export function App({
     documentSourceCommandsRef.current = new DocumentSourceCommands({
       repository: () => editorSourceRuntimeRef.current!.repository,
       getState: () => editorStateRef.current,
-      setState: (update) => setEditorState(update)
+      setState(update) {
+        const nextState = update(editorStateRef.current)
+        editorStateRef.current = nextState
+        setEditorState(nextState)
+      }
     })
   }
   const replaceEditorState = useCallback((nextState: EditorState) => {
