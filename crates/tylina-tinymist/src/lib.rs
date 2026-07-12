@@ -19,7 +19,9 @@ pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 
 use document::{
     block_equation_target_range_for_node, collapsed_source_range,
-    document_deletion_target_for_context, document_selection_target_for_context,
+    document_atomic_paired_target_at_offset, document_deletion_target_for_context,
+    document_open_ended_navigation_boundary_target_for_context, document_paired_target_for_context,
+    document_paired_text_entry_target_at_offset, document_selection_target_for_context,
     document_structure_entry_target_for_context, document_target_for_semantic_node,
     document_target_leaf_at, document_target_semantic_node_for_node,
     label_attach_target_node_before_offset, non_text_document_target_range_for_node,
@@ -165,6 +167,12 @@ impl CompiledMappingSnapshot {
         let source_offset = nearest_char_boundary(source.text(), source_offset);
         let root = LinkedNode::new(source.root());
         if let Some(context) = context {
+            if context.intent == Some(DocumentTargetIntent::InspectPair) {
+                return document_paired_target_for_context(
+                    &source, &file_path, &doc, &root, context,
+                );
+            }
+
             if context.intent == Some(DocumentTargetIntent::Delete) {
                 if let Some(target) =
                     document_deletion_target_for_context(&source, &file_path, &doc, &root, context)?
@@ -184,11 +192,40 @@ impl CompiledMappingSnapshot {
                 );
             }
 
+            if context.intent.is_none() {
+                if let Some(target) = document_open_ended_navigation_boundary_target_for_context(
+                    &source,
+                    &file_path,
+                    &doc,
+                    &root,
+                    source_offset,
+                    context,
+                )? {
+                    return Ok(Some(target));
+                }
+            }
+
             if let Some(target) =
                 document_structure_entry_target_for_context(&source, &file_path, &root, context)?
             {
                 return Ok(Some(target));
             }
+        }
+
+        if let Some(target) =
+            document_paired_text_entry_target_at_offset(&source, &file_path, &root, source_offset)?
+        {
+            return Ok(Some(target));
+        }
+
+        if let Some(target) = document_atomic_paired_target_at_offset(
+            &source,
+            &file_path,
+            &doc,
+            &root,
+            source_offset,
+        )? {
+            return Ok(Some(target));
         }
 
         let Some(leaf) = document_target_leaf_at(&root, source_offset) else {
@@ -201,6 +238,7 @@ impl CompiledMappingSnapshot {
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(&source, &file_path, source_offset)?,
+                paired: None,
             }));
         }
 

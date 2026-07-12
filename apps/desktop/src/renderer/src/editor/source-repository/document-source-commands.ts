@@ -80,6 +80,98 @@ export class DocumentSourceCommands {
     })
   }
 
+  wrapSelection(marker: '*' | '_'): WorkspaceSourceEditResult | null {
+    const context = this.#createContext()
+    if (!context) {
+      return null
+    }
+    const selectedText = context.source.slice(
+      context.selection.start,
+      context.selection.end
+    )
+    const insert = `${marker}${selectedText}${marker}`
+    const afterSelection =
+      context.selection.start === context.selection.end
+        ? {
+            start: context.selection.start + marker.length,
+            end: context.selection.start + marker.length
+          }
+        : {
+            start: context.selection.start,
+            end: context.selection.start + insert.length
+          }
+    return this.#apply(context, {
+      start: context.selection.start,
+      end: context.selection.end,
+      insert,
+      operation: { kind: 'standalone' },
+      afterSelection
+    })
+  }
+
+  unwrapPair(
+    pairRange: NonNullable<EditorState['selectedSourceRange']>,
+    contentRange: NonNullable<EditorState['selectedSourceRange']>
+  ): WorkspaceSourceEditResult | null {
+    const context = this.#createContext()
+    if (!context || pairRange.filePath !== context.filePath) {
+      return null
+    }
+    const pairSelection = createSourceSelectionForRange({
+      source: context.source,
+      mainFilePath: context.filePath,
+      selectedSourceRange: pairRange
+    })
+    const contentSelection = createSourceSelectionForRange({
+      source: context.source,
+      mainFilePath: context.filePath,
+      selectedSourceRange: contentRange
+    })
+    if (
+      !pairSelection ||
+      !contentSelection ||
+      pairSelection.start > contentSelection.start ||
+      contentSelection.end > pairSelection.end
+    ) {
+      return null
+    }
+    const content = context.source.slice(contentSelection.start, contentSelection.end)
+    return this.#apply(context, {
+      start: pairSelection.start,
+      end: pairSelection.end,
+      insert: content,
+      operation: { kind: 'standalone' },
+      afterSelection: {
+        start: pairSelection.start,
+        end: pairSelection.start + content.length
+      }
+    })
+  }
+
+  deleteRange(
+    range: NonNullable<EditorState['selectedSourceRange']>
+  ): WorkspaceSourceEditResult | null {
+    const context = this.#createContext()
+    if (!context || range.filePath !== context.filePath) {
+      return null
+    }
+    const selection = createSourceSelectionForRange({
+      source: context.source,
+      mainFilePath: context.filePath,
+      selectedSourceRange: range
+    })
+    if (!selection) {
+      return null
+    }
+    return this.#apply(context, {
+      start: selection.start,
+      end: selection.end,
+      insert: '',
+      operation: { kind: 'standalone' },
+      afterSelection: { start: selection.start, end: selection.start }
+    })
+  }
+
   insertLineBelow(): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     if (!context) {
@@ -367,13 +459,17 @@ export class DocumentSourceCommands {
         | { kind: 'delete-left'; crossesLineBoundary?: boolean }
         | { kind: 'delete-right'; crossesLineBoundary?: boolean }
         | { kind: 'standalone' }
+      afterSelection?: SourceSelection
     }
   ): WorkspaceSourceEditResult {
     const nextSource =
       context.source.slice(0, edit.start) +
       edit.insert +
       context.source.slice(edit.end)
-    const afterOffset = edit.start + edit.insert.length
+    const afterSelection = edit.afterSelection ?? {
+      start: edit.start + edit.insert.length,
+      end: edit.start + edit.insert.length
+    }
     const result = context.repository.applyDocumentTextEdit({
       workspaceId: context.workspaceId,
       workspaceRevision: context.workspaceRevision,
@@ -385,7 +481,10 @@ export class DocumentSourceCommands {
         anchor: context.selection.start,
         head: context.selection.end
       },
-      afterSelection: { anchor: afterOffset, head: afterOffset }
+      afterSelection: {
+        anchor: afterSelection.start,
+        head: afterSelection.end
+      }
     })
 
     if (result.status !== 'applied') {
@@ -397,13 +496,16 @@ export class DocumentSourceCommands {
       workspaceId: result.snapshot.id,
       workspaceRevision: result.snapshot.revision,
       filePath: context.filePath,
-      selection: { start: afterOffset, end: afterOffset }
+      selection: afterSelection
     }
-    const selectedSourceRange = createCollapsedSourceRange({
+    const selectedSourceRange = createSourceRangeForSelection({
       source: nextSource,
       mainFilePath: context.filePath,
-      offset: afterOffset
+      selection: afterSelection
     })
+    if (!selectedSourceRange) {
+      throw new Error('Expected Document command after-selection to resolve')
+    }
     this.#setState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
       documentComposition: null,

@@ -705,7 +705,18 @@ function convertDocumentTargetResponse(
   return {
     target: {
       kind: target.kind,
-      range: convertSourceRangeFromUtf8Offsets(workspace, target.range)
+      range: convertSourceRangeFromUtf8Offsets(workspace, target.range),
+      ...(target.paired
+        ? {
+            paired: {
+              kind: target.paired.kind,
+              contentRange: convertSourceRangeFromUtf8Offsets(
+                workspace,
+                target.paired.contentRange
+              )
+            }
+          }
+        : {})
     }
   }
 }

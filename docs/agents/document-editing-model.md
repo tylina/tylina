@@ -146,7 +146,7 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 
 ### 结构外部与内部
 
-结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、`#sym.AA`、shape 或 content-bearing call 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
+结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。`#sym.AA`、ref 等没有显式右定界符的 source token 必须由 provider 标注为 open-ended target：从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生 `#sym.AA|文` 这样的非法邻接 caret。该分类来自 syntax node，不由前端枚举 token 文本。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
 
 即使 attached content 为空、暂时没有 rendered box（例如通用的 content-bearing call），provider 仍按 syntax-backed attached content 把它归为 visible structure；不能因零几何把它误归为 invisible source，也不能按函数名特判。
 
@@ -199,6 +199,12 @@ Right 的下一步可以是 `[|English]`；越出全部内部 text 后才进入�
 - Up/Down 也必须能跨过多行结构到达结构前后 target；
 - selection 状态下 input bridge/focus 仍保持 Document 可导航；
 - 只选中 `#`、marker prefix 或纯空白不是合法 structure target。
+
+### 成对 structure
+
+Strong、emph 与 raw 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。Document 不扫描 `*`、`_` 或 backtick，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；恰好选中 content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。
+
+输入 `*`、`_` 时以一次 source action 插入成对 marker，collapsed caret 落在 pair 内；包裹非折叠 selection 后保持完整 pair 被选中。Strong/emph 的正文仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。Inline raw 与 fenced raw 在 Document 中保持原子 target，进入其 source 内容使用对应 raw 编辑面或 Lens，不能把 fence 暴露成普通 text caret。
 
 ### Invisible source
 
@@ -260,7 +266,7 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 
 ### Empty style/marker
 
-Strong/emph/raw 文本删空后，成对 marker 一起退化，不能留下 `**`、`__` 或未闭合 raw。空 heading/list/term marker 的 Backspace 执行结构退化，不删除 placeholder 字符。
+Strong/emph 文本删到空 pair 时，caret 位于 provider-confirmed empty content range；下一次 Backspace/Delete 以一次 standalone source action 删除完整 `**` 或 `__`。Raw 退化同样只能通过完整 provider pair range，不能留下未闭合 delimiter。空 heading/list/term marker 的 Backspace 执行结构退化，不删除 placeholder 字符。
 
 ## Enter 语义
 
@@ -436,7 +442,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - 第一行 Up、最后一行 Down 不死循环或卡住应用；
 - 多个 leading blank lines 可以逐行到达，whitespace hint 计数正确；
 - `#box[Text]`、多 content block、nested structure 的内外导航不循环；
-- `$x + y$`、`#sym.AA`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；
+- `$x + y$`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；open-ended field access/ref 从终止符向内先选择完整 token，向外恢复到终止符之后；
+- strong/emph/raw 的 marker、content selection、toggle 与删空退化都只使用 provider-confirmed pair/content ranges，不出现半边 delimiter selection；
 - Invisible 与 provider coarse 的两侧 boundary 都是完整 source target/Lens，Lens commit 后从外侧继续且不重开同一段；
 - `#figure(..., caption: [Caption]) <label>` 的外层 range 含 label，caption 仍可 text edit；
 - 邻接 structure 的 Backspace/Delete 先 selection 后删除；

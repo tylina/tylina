@@ -7,6 +7,7 @@ import {
   applyDocumentStructureSelectionReturnMove,
   applyResolvedDocumentSelectionMove,
   applyDocumentTargetMoveIntent,
+  canApplyDocumentEditTargetResolution,
   canApplyDocumentTargetMoveResolution,
   createDocumentCaretMoveTargetRange,
   createDocumentDeletionTargetContext,
@@ -22,6 +23,7 @@ import {
   type DocumentMoveGranularity,
   type EditorState
 } from '../editor/state'
+import { isSameSourceRange } from '../editor/source-range'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import {
   createLabelAttachTargetSourceLensDraft,
@@ -52,6 +54,7 @@ export interface DocumentTargetResolutionController {
     direction: DocumentDeletionDirection,
     granularity?: DocumentDeletionGranularity
   ): void
+  toggleDocumentInlineStyle(style: 'strong' | 'emph'): void
   resolveLabelAttachTrigger(): void
 }
 
@@ -228,7 +231,7 @@ export function useDocumentTargetResolution({
       })
       .then((target) => {
         const currentState = editorStateRef.current
-        if (!canApplyDocumentTargetMoveResolution(currentState, {
+        if (!canApplyDocumentEditTargetResolution(currentState, {
           requestKey,
           workspace,
           previousRange
@@ -240,8 +243,17 @@ export function useDocumentTargetResolution({
           return
         }
 
+        if (
+          target.paired &&
+          target.paired.contentRange.start.offset === target.paired.contentRange.end.offset &&
+          isSameSourceRange(previousRange, target.paired.contentRange)
+        ) {
+          sourceCommands.deleteRange(target.range)
+          return
+        }
+
         setEditorState((currentState) => {
-          if (!canApplyDocumentTargetMoveResolution(currentState, {
+          if (!canApplyDocumentEditTargetResolution(currentState, {
             requestKey,
             workspace,
             previousRange
@@ -258,6 +270,68 @@ export function useDocumentTargetResolution({
         })
       })
       .catch(() => undefined)
+  }
+
+  function toggleDocumentInlineStyle(style: 'strong' | 'emph'): void {
+    const sourceState = editorStateRef.current
+    const selectedRange = sourceState.selectedSourceRange
+    if (!selectedRange) {
+      return
+    }
+    if (!documentIntelligence) {
+      sourceCommands.wrapSelection(style === 'strong' ? '*' : '_')
+      return
+    }
+
+    const workspace = createDocumentTargetMoveWorkspace(sourceState)
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const marker = style === 'strong' ? '*' : '_'
+
+    void documentIntelligence
+      .documentTargetForSourceOffset({
+        workspace,
+        filePath: selectedRange.filePath,
+        offset: selectedRange.start.offset,
+        context: {
+          selectedStartOffset: selectedRange.start.offset,
+          selectedEndOffset: selectedRange.end.offset,
+          originStartOffset: selectedRange.start.offset,
+          originEndOffset: selectedRange.end.offset,
+          direction: 'right',
+          intent: 'inspectPair'
+        }
+      })
+      .then((target) => {
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentEditTargetResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange: selectedRange
+        })) {
+          return
+        }
+
+        if (
+          target?.paired?.kind === style &&
+          (isSameSourceRange(selectedRange, target.range) ||
+            isSameSourceRange(selectedRange, target.paired.contentRange))
+        ) {
+          sourceCommands.unwrapPair(target.range, target.paired.contentRange)
+          return
+        }
+
+        sourceCommands.wrapSelection(marker)
+      })
+      .catch(() => {
+        const currentState = editorStateRef.current
+        if (canApplyDocumentEditTargetResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange: selectedRange
+        })) {
+          sourceCommands.wrapSelection(marker)
+        }
+      })
   }
 
   function resolveLabelAttachTrigger(): void {
@@ -320,6 +394,7 @@ export function useDocumentTargetResolution({
     resolveDocumentTargetMoveFromState,
     resolveDocumentSelectionMove,
     resolveDocumentDeletion,
+    toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   }
 }

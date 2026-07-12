@@ -19,6 +19,7 @@ import {
   createEditorCompileWorkspace,
   createEditorCompileRequestKey,
   createInitialEditorState,
+  canApplyDocumentEditTargetResolution,
   canApplyDocumentTargetMoveResolution,
   markEditorCompiling,
   createSourceRangeForSelection,
@@ -546,6 +547,21 @@ After figure.
         requestKey: createEditorCompileRequestKey(compilingAnchor),
         workspace: targetWorkspace,
         previousRange: emptyLineAnchor.selectedSourceRange
+      })
+    ).toBe(true)
+  })
+
+  test('accepts a provider-confirmed edit target while the shared preview compile is pending', () => {
+    const rendered = renderSource('__')
+    const selected = applySelectedSourceRange(rendered, sourceRange(rendered, 1))
+    const compiling = markEditorCompiling(selected)
+    const workspace = createDocumentTargetMoveWorkspace(compiling)
+
+    expect(
+      canApplyDocumentEditTargetResolution(compiling, {
+        requestKey: createEditorCompileRequestKey(compiling),
+        workspace,
+        previousRange: compiling.selectedSourceRange!
       })
     ).toBe(true)
   })

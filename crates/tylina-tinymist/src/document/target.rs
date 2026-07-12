@@ -3,6 +3,11 @@ use std::ops::Range;
 use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
+use super::paired::{
+    document_empty_paired_deletion_target, document_paired_selection_target,
+    document_paired_target_for_node,
+};
+
 use crate::{
     SourceMappingError,
     rendered::{
@@ -52,6 +57,12 @@ pub(crate) fn document_deletion_target_for_context(
         },
     );
 
+    if let Some(target) =
+        document_empty_paired_deletion_target(source, file_path, doc, root, caret_offset)?
+    {
+        return Ok(Some(target));
+    }
+
     if let Some(target_node) =
         document_target_boundary_node_for_deletion(root, caret_offset, context.direction)
     {
@@ -86,6 +97,7 @@ pub(crate) fn document_deletion_target_for_context(
         return Ok(Some(DocumentTarget {
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, probe_offset)?,
+            paired: None,
         }));
     }
 
@@ -104,6 +116,43 @@ pub(crate) fn document_deletion_target_for_context(
     )
 }
 
+pub(crate) fn document_open_ended_navigation_boundary_target_for_context(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    root: &LinkedNode,
+    candidate_offset: usize,
+    context: DocumentTargetContext,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    if context.selected_start_offset != context.selected_end_offset
+        || !matches!(
+            context.direction,
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up
+        )
+    {
+        return Ok(None);
+    }
+
+    let Some(target_node) =
+        document_target_boundary_node_for_deletion(root, candidate_offset, context.direction)
+    else {
+        return Ok(None);
+    };
+    if !is_open_ended_document_target_node(&target_node) {
+        return Ok(None);
+    }
+
+    document_target_for_semantic_node(
+        source,
+        file_path,
+        doc,
+        &target_node,
+        candidate_offset,
+        true,
+        false,
+    )
+}
+
 pub(crate) fn document_selection_target_for_context(
     source: &Source,
     file_path: &str,
@@ -113,6 +162,19 @@ pub(crate) fn document_selection_target_for_context(
     context: DocumentTargetContext,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     let candidate_offset = nearest_char_boundary(source.text(), candidate_offset);
+    let selected_start = nearest_char_boundary(source.text(), context.selected_start_offset);
+    let selected_end = nearest_char_boundary(source.text(), context.selected_end_offset);
+    let proposed_range = selected_start.min(candidate_offset)..selected_end.max(candidate_offset);
+    if let Some(target) = document_paired_selection_target(
+        source,
+        file_path,
+        doc,
+        root,
+        &proposed_range,
+        candidate_offset,
+    )? {
+        return Ok(Some(target));
+    }
     let side = match context.direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => Side::Before,
         DocumentTargetDirection::Right | DocumentTargetDirection::Down => Side::After,
@@ -135,6 +197,7 @@ pub(crate) fn document_selection_target_for_context(
             return Ok(Some(DocumentTarget {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(source, file_path, offset)?,
+                paired: None,
             }));
         }
 
@@ -179,6 +242,7 @@ pub(crate) fn document_selection_target_for_context(
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, boundary)?,
+        paired: None,
     }))
 }
 
@@ -230,6 +294,7 @@ pub(crate) fn document_target_for_semantic_node(
             start: position_for_offset(source, file_path, range.start)?,
             end: position_for_offset(source, file_path, range.end)?,
         },
+        paired: document_paired_target_for_node(source, file_path, target_node)?,
     }))
 }
 
@@ -486,6 +551,7 @@ pub(crate) fn document_structure_entry_target_for_context(
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, entry_offset)?,
+        paired: None,
     }))
 }
 
@@ -748,7 +814,9 @@ fn attached_document_target_head_before<'a>(node: &LinkedNode<'a>) -> Option<Lin
 fn should_use_document_target_node(kind: SyntaxKind) -> bool {
     matches!(
         kind,
-        SyntaxKind::Heading
+        SyntaxKind::Strong
+            | SyntaxKind::Emph
+            | SyntaxKind::Heading
             | SyntaxKind::Equation
             | SyntaxKind::Raw
             | SyntaxKind::Ref
@@ -781,6 +849,10 @@ fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {
     )
 }
 
+fn is_open_ended_document_target_node(node: &LinkedNode) -> bool {
+    matches!(node.kind(), SyntaxKind::FieldAccess | SyntaxKind::Ref)
+}
+
 fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
     let range = node.range();
     let Some(left_leaf) = node.leftmost_leaf() else {
@@ -796,7 +868,7 @@ fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
     }
 }
 
-fn document_target_source_range(node: &LinkedNode) -> Range<usize> {
+pub(crate) fn document_target_source_range(node: &LinkedNode) -> Range<usize> {
     let mut range = source_range_with_preceding_hash_leaf(node);
     extend_document_target_suffix_range(node, &mut range);
     range

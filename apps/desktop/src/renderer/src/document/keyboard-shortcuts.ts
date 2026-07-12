@@ -2,6 +2,7 @@ import type { DocumentArrowDirection, DocumentMoveGranularity } from '../editor/
 
 export type DocumentArrowKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
 export type KeyboardShortcutPlatform = 'mac' | 'other'
+export type DocumentInlineStyle = 'strong' | 'emph'
 
 export interface KeyboardShortcutEvent {
   key: string
@@ -67,6 +68,17 @@ export function createDocumentPrimaryArrowGranularity(
 
 export function isDocumentWordBackspaceShortcut(event: KeyboardShortcutEvent): boolean {
   return isPrimaryModifier(event) && !event.shiftKey && event.key === 'Backspace'
+}
+
+export function createDocumentInlineStyleShortcut(
+  event: KeyboardShortcutEvent
+): DocumentInlineStyle | null {
+  if (!isPrimaryModifier(event) || event.shiftKey) {
+    return null
+  }
+
+  const key = event.key.toLowerCase()
+  return key === 'b' ? 'strong' : key === 'i' ? 'emph' : null
 }
 
 export function isDocumentInsertLineBelowShortcut(

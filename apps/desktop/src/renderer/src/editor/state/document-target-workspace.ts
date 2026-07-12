@@ -42,6 +42,29 @@ export function canApplyDocumentTargetMoveResolution(
   )
 }
 
+export function canApplyDocumentEditTargetResolution(
+  currentState: EditorState,
+  {
+    requestKey,
+    workspace,
+    previousRange
+  }: {
+    requestKey: string
+    workspace: WorkspaceState
+    previousRange: SourceRange
+  }
+): boolean {
+  const currentWorkspace = createDocumentTargetMoveWorkspace(currentState)
+
+  return (
+    createEditorCompileRequestKey(currentState) === requestKey &&
+    currentWorkspace.renderGeneration === workspace.renderGeneration &&
+    currentWorkspace.sourceRevision === workspace.sourceRevision &&
+    currentState.preview.kind === 'typst' &&
+    isSameSourceRange(currentState.selectedSourceRange, previousRange)
+  )
+}
+
 function createCanonicalDocumentTargetWorkspace(state: EditorState): WorkspaceState {
   return state.workspace
 }

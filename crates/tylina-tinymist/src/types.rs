@@ -92,6 +92,23 @@ impl DocumentTargetKind {
 pub struct DocumentTarget {
     pub kind: DocumentTargetKind,
     pub range: SourceRange,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paired: Option<DocumentPairedTarget>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentPairedTargetKind {
+    Strong,
+    Emph,
+    Raw,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentPairedTarget {
+    pub kind: DocumentPairedTargetKind,
+    pub content_range: SourceRange,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -108,6 +125,7 @@ pub enum DocumentTargetDirection {
 pub enum DocumentTargetIntent {
     Delete,
     Select,
+    InspectPair,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

@@ -73,6 +73,26 @@ describe('document keyboard controller', () => {
     routeDocumentKeyboardEvent(keyboardEvent('z', { metaKey: true, target: input }), controls)
     expect(controls.history).toHaveBeenCalledOnce()
   })
+
+  test('routes paired marker input and inline style shortcuts as atomic commands', () => {
+    const controls = createControls()
+
+    routeDocumentKeyboardEvent(keyboardEvent('*'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('_'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('b', { metaKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('I', { metaKey: true }), controls)
+
+    expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(1, '*')
+    expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(2, '_')
+    expect(controls.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
+      1,
+      'strong'
+    )
+    expect(controls.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
+      2,
+      'emph'
+    )
+  })
 })
 
 function createControls(): DocumentKeyboardControls {
@@ -84,13 +104,15 @@ function createControls(): DocumentKeyboardControls {
     history: vi.fn(),
     sourceCommands: {
       insertLineBelow: vi.fn(),
-      insertText: vi.fn()
+      insertText: vi.fn(),
+      wrapSelection: vi.fn()
     },
     targetResolution: {
       resolveDocumentTargetMove: vi.fn(),
       resolveDocumentSelectionMove: vi.fn(),
       resolveDocumentDeletion: vi.fn(),
-      resolveLabelAttachTrigger: vi.fn()
+      resolveLabelAttachTrigger: vi.fn(),
+      toggleDocumentInlineStyle: vi.fn()
     },
     sourceLens: {
       openPendingTrigger: vi.fn(() => false),

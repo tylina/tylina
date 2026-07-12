@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   applyDocumentTargetMoveIntent,
+  applyDocumentStructureSelectionReturnMove,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
@@ -17,7 +18,6 @@ import { createDocumentTargetSourceLensDraft } from '../../../src/renderer/src/s
 describe('document target boundary matrix', () => {
   test.each([
     '$x + y$',
-    '#sym.AA',
     '#rect(width: 20pt, height: 10pt)',
     '#box[]'
   ])('%s\n<caret> --Left--> visual end anchor', (expression) => {
@@ -44,7 +44,6 @@ describe('document target boundary matrix', () => {
 
   test.each([
     '$x + y$',
-    '#sym.AA',
     '#rect(width: 20pt, height: 10pt)',
     '#box[]'
   ])('moving to either outer boundary of %s produces a visual anchor', (expression) => {
@@ -138,6 +137,40 @@ describe('document target boundary matrix', () => {
     )
     expectFeedback(exterior, 'anchor')
     expect(exterior?.selectedSourceRange).toEqual(sourceRange(rendered, end))
+  })
+
+  test.each([
+    ['space', ' ', '#sym.AA <caret>'],
+    ['semicolon', ';', '#sym.AA;<caret>'],
+    ['newline', '\n', '#sym.AA\n<caret>']
+  ])('%s-terminated field access selects on Left and restores after the terminator on Right', (
+    _terminatorName,
+    terminator,
+    _notation
+  ) => {
+    const expression = '#sym.AA'
+    const source = `${expression}${terminator}`
+    const rendered = renderSource(source)
+    const originOffset = source.length
+    const originRange = sourceRange(rendered, originOffset)
+    const structureRange = sourceRange(rendered, 0, expression.length)
+    const selected = applyDocumentTargetMoveIntent(
+      selectCaret(rendered, originOffset),
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, expression.length),
+        direction: 'left',
+        target: { kind: 'visibleStructure', range: structureRange }
+      })
+    )
+
+    expectFeedback(selected, 'visible-selection')
+    expect(selected?.selectedSourceRange).toEqual(structureRange)
+    expect(selected?.documentStructureSelectionReturnTarget?.originRange).toEqual(originRange)
+
+    const restored = selected && applyDocumentStructureSelectionReturnMove(selected, 'right')
+    expect(restored?.selectedSourceRange).toEqual(originRange)
+    expect(restored?.documentAnchor).toBeNull()
+    expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
   })
 
   test('invisible boundaries select the semantic source and open an invisible Lens', () => {

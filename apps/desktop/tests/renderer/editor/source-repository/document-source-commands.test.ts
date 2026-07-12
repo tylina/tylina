@@ -76,6 +76,68 @@ function createHarnessFromState(initialState: EditorState) {
 }
 
 describe('DocumentSourceCommands', () => {
+  test('inserts paired inline-style markers as one atomic edit with the caret inside', async () => {
+    const harness = createHarness('Text')
+
+    expect(harness.commands.wrapSelection('_')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Text__')
+    expect(state.selectedSourceRange?.start.offset).toBe('Text_'.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('Text_'.length)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
+  })
+
+  test('wraps a source-backed selection and keeps the complete paired structure selected', () => {
+    const source = 'emph'
+    const initial = applySelectedSourceRange(createInitialEditorState(source), {
+      filePath: '/untitled/main.typ',
+      start: { path: '/untitled/main.typ', offset: 0, line: 0, column: 0 },
+      end: { path: '/untitled/main.typ', offset: source.length, line: 0, column: source.length }
+    })
+    const harness = createHarnessFromState(initial)
+
+    expect(harness.commands.wrapSelection('_')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('_emph_')
+    expect(state.selectedSourceRange?.start.offset).toBe(0)
+    expect(state.selectedSourceRange?.end.offset).toBe('_emph_'.length)
+  })
+
+  test('unwraps and deletes provider-confirmed pairs as standalone atomic edits', async () => {
+    const source = '_emph_'
+    const initial = applySelectedSourceRange(createInitialEditorState(source), {
+      filePath: '/untitled/main.typ',
+      start: { path: '/untitled/main.typ', offset: 0, line: 0, column: 0 },
+      end: { path: '/untitled/main.typ', offset: source.length, line: 0, column: source.length }
+    })
+    const harness = createHarnessFromState(initial)
+    const pairRange = initial.selectedSourceRange!
+    const contentRange = {
+      filePath: '/untitled/main.typ',
+      start: { path: '/untitled/main.typ', offset: 1, line: 0, column: 1 },
+      end: { path: '/untitled/main.typ', offset: 5, line: 0, column: 5 }
+    }
+
+    expect(harness.commands.unwrapPair(pairRange, contentRange)?.status).toBe('applied')
+    let state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('emph')
+    expect(state.selectedSourceRange?.start.offset).toBe(0)
+    expect(state.selectedSourceRange?.end.offset).toBe('emph'.length)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe(source)
+
+    expect(harness.commands.deleteRange(pairRange)?.status).toBe('applied')
+    state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('')
+    expect(state.selectedSourceRange?.start.offset).toBe(0)
+  })
+
   test('accepts every same-task character without waiting for React projection', () => {
     const harness = createHarness()
 

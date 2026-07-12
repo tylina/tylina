@@ -526,12 +526,7 @@ fn resolves_text_adjacent_structure_boundary_as_text_caret() {
 
 #[test]
 fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
-    for expression in [
-        "$x + y$",
-        "#sym.AA",
-        "#rect(width: 20pt, height: 10pt)",
-        "#box[]",
-    ] {
+    for expression in ["$x + y$", "#rect(width: 20pt, height: 10pt)", "#box[]"] {
         let source = format!("Before {expression} After\n");
         let structure_start = source.find(expression).expect("fixture has structure");
         let structure_end = structure_start + expression.len();
@@ -602,6 +597,41 @@ fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
             line_end_target.is_none(),
             "{expression:?}\\n<caret> --Left--> should use an anchor at the visual end: {line_end_target:?}"
         );
+    }
+}
+
+#[test]
+fn token_ended_visual_structures_select_before_crossing_their_terminator() {
+    for (source, expression) in [
+        ("#sym.AA \n", "#sym.AA"),
+        ("#sym.AA;\n", "#sym.AA"),
+        ("#sym.AA\n", "#sym.AA"),
+    ] {
+        let structure_start = source.find(expression).expect("fixture has expression");
+        let structure_end = structure_start + expression.len();
+        let selected_offset = structure_end + 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_end,
+                Some(DocumentTargetContext {
+                    selected_start_offset: selected_offset,
+                    selected_end_offset: selected_offset,
+                    origin_start_offset: Some(selected_offset),
+                    origin_end_offset: Some(selected_offset),
+                    direction: DocumentTargetDirection::Left,
+                    intent: None,
+                }),
+            )
+            .expect("token-ended navigation target query should run")
+            .expect("token-ended visual structure should select before its terminator");
+
+        assert_eq!(target.kind.as_str(), "visibleStructure");
+        assert_eq!(target.range.start.offset, structure_start);
+        assert_eq!(target.range.end.offset, structure_end);
     }
 }
 

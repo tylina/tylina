@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import type { DocumentTargetResolutionController } from './use-document-target-resolution'
 import {
   createDocumentArrowDirection,
+  createDocumentInlineStyleShortcut,
   createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
   isDocumentInsertLineBelowShortcut,
@@ -26,6 +27,7 @@ export interface DocumentKeyboardControls {
   sourceCommands: {
     insertLineBelow(): unknown
     insertText(text: string): unknown
+    wrapSelection(marker: '*' | '_'): unknown
   }
   targetResolution: Pick<
     DocumentTargetResolutionController,
@@ -33,6 +35,7 @@ export interface DocumentKeyboardControls {
     | 'resolveDocumentSelectionMove'
     | 'resolveDocumentDeletion'
     | 'resolveLabelAttachTrigger'
+    | 'toggleDocumentInlineStyle'
   >
   sourceLens: {
     openPendingTrigger(key: '$' | '#' | '@'): boolean
@@ -62,6 +65,12 @@ export function routeDocumentKeyboardEvent(
   if (isRedoShortcut(event)) {
     event.preventDefault()
     controls.history('redo')
+    return
+  }
+  const inlineStyle = createDocumentInlineStyleShortcut(event)
+  if (inlineStyle && controls.hasSourceSelection) {
+    event.preventDefault()
+    controls.targetResolution.toggleDocumentInlineStyle(inlineStyle)
     return
   }
   if (isDocumentInsertLineBelowShortcut(event) && controls.hasSourceSelection) {
@@ -157,6 +166,11 @@ export function routeDocumentKeyboardEvent(
       return
     }
     controls.targetResolution.resolveDocumentTargetMove(direction)
+    return
+  }
+  if (event.key === '*' || event.key === '_') {
+    event.preventDefault()
+    controls.sourceCommands.wrapSelection(event.key)
     return
   }
   if (event.key.length === 1) {

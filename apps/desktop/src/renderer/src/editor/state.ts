@@ -101,6 +101,7 @@ export {
   shouldRenderDocumentSourceSelectionRange
 } from './state/rendered-feedback'
 export {
+  canApplyDocumentEditTargetResolution,
   canApplyDocumentTargetMoveResolution,
   createDocumentTargetMoveWorkspace
 } from './state/document-target-workspace'

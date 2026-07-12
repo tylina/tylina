@@ -33,7 +33,14 @@ export interface SourceRange {
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
 
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
-export type DocumentTargetIntent = 'delete' | 'select'
+export type DocumentTargetIntent = 'delete' | 'select' | 'inspectPair'
+
+export type DocumentPairedTargetKind = 'strong' | 'emph' | 'raw'
+
+export interface DocumentPairedTarget {
+  kind: DocumentPairedTargetKind
+  contentRange: SourceRange
+}
 
 export interface DocumentTargetContext {
   selectedStartOffset: number
@@ -47,6 +54,7 @@ export interface DocumentTargetContext {
 export interface DocumentTarget {
   kind: DocumentTargetKind
   range: SourceRange
+  paired?: DocumentPairedTarget
 }
 
 export interface DocumentIntelligenceProvider {

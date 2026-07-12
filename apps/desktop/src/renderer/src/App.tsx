@@ -396,6 +396,7 @@ export function App({
     resolveDocumentTargetMoveFromState,
     resolveDocumentSelectionMove,
     resolveDocumentDeletion,
+    toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   } = useDocumentTargetResolution({
     documentIntelligence,
@@ -742,6 +743,7 @@ export function App({
         resolveDocumentTargetMove,
         resolveDocumentSelectionMove,
         resolveDocumentDeletion,
+        toggleDocumentInlineStyle,
         resolveLabelAttachTrigger
       },
       sourceLens: {

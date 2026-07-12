@@ -574,3 +574,160 @@ fn keeps_intrinsically_invisible_bindings_invisible_when_they_contain_content() 
     assert_eq!(target.range.start.offset, target_start);
     assert_eq!(target.range.end.offset, target_end);
 }
+
+#[test]
+fn exposes_strong_emph_and_raw_as_provider_confirmed_paired_targets() {
+    let source = "_emph_ *strong* `raw`\n```python\nprint(1)\n```\n";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (expression, content, expected_kind) in [
+        ("_emph_", "emph", DocumentPairedTargetKind::Emph),
+        ("*strong*", "strong", DocumentPairedTargetKind::Strong),
+        ("`raw`", "raw", DocumentPairedTargetKind::Raw),
+        (
+            "```python\nprint(1)\n```",
+            "python\nprint(1)\n",
+            DocumentPairedTargetKind::Raw,
+        ),
+    ] {
+        let pair_start = source.find(expression).expect("fixture has paired target");
+        let pair_end = pair_start + expression.len();
+        let content_start = source[pair_start..pair_end]
+            .find(content)
+            .map(|offset| pair_start + offset)
+            .expect("paired target has content");
+        let content_end = content_start + content.len();
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                content_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: content_start,
+                    selected_end_offset: content_end,
+                    origin_start_offset: Some(content_start),
+                    origin_end_offset: Some(content_end),
+                    direction: DocumentTargetDirection::Right,
+                    intent: Some(DocumentTargetIntent::InspectPair),
+                }),
+            )
+            .expect("paired target inspection should run")
+            .expect("paired target should resolve");
+        let paired = target.paired.expect("target should expose paired metadata");
+
+        assert_eq!(target.range.start.offset, pair_start);
+        assert_eq!(target.range.end.offset, pair_end);
+        assert_eq!(paired.kind, expected_kind);
+        assert_eq!(paired.content_range.start.offset, content_start);
+        assert_eq!(paired.content_range.end.offset, content_end);
+    }
+}
+
+#[test]
+fn moves_a_caret_after_strong_or_emph_back_inside_the_closing_marker() {
+    for expression in ["_emph_", "*strong*"] {
+        let source = format!("{expression}\n");
+        let content_end = expression.len() - 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, expression.len())
+            .expect("paired boundary query should run")
+            .expect("paired boundary should enter text");
+
+        assert_eq!(target.kind.as_str(), "text");
+        assert_eq!(target.range.start.offset, content_end);
+        assert_eq!(target.range.end.offset, content_end);
+    }
+}
+
+#[test]
+fn keeps_raw_targets_atomic_instead_of_exposing_delimiter_carets() {
+    for expression in ["`raw`", "```python\nprint(1)\n```"] {
+        let source = format!("{expression}\n");
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, expression.len() / 2)
+            .expect("raw target query should run")
+            .expect("raw target should resolve atomically");
+
+        assert_ne!(target.kind.as_str(), "text");
+        assert_eq!(target.range.start.offset, 0);
+        assert_eq!(target.range.end.offset, expression.len());
+        assert_eq!(
+            target
+                .paired
+                .expect("raw target should expose paired metadata")
+                .kind,
+            DocumentPairedTargetKind::Raw
+        );
+    }
+}
+
+#[test]
+fn resolves_empty_strong_and_emph_pairs_as_atomic_deletion_targets() {
+    for expression in ["**", "__"] {
+        let source = format!("{expression}\n");
+        let caret = 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                caret,
+                Some(DocumentTargetContext {
+                    selected_start_offset: caret,
+                    selected_end_offset: caret,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("empty pair deletion query should run")
+            .expect("empty pair should resolve atomically");
+        let paired = target
+            .paired
+            .expect("empty pair should expose paired metadata");
+
+        assert_eq!(target.range.start.offset, 0);
+        assert_eq!(target.range.end.offset, expression.len());
+        assert_eq!(paired.content_range.start.offset, caret);
+        assert_eq!(paired.content_range.end.offset, caret);
+    }
+}
+
+#[test]
+fn expands_selection_across_inline_style_markers_to_the_complete_pair() {
+    for expression in ["_emph_", "*strong*"] {
+        let source = format!("{expression}\n");
+        let content_start = 1;
+        let content_end = expression.len() - 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                expression.len(),
+                Some(DocumentTargetContext {
+                    selected_start_offset: content_start,
+                    selected_end_offset: content_end,
+                    origin_start_offset: Some(content_start),
+                    origin_end_offset: Some(content_end),
+                    direction: DocumentTargetDirection::Right,
+                    intent: Some(DocumentTargetIntent::Select),
+                }),
+            )
+            .expect("paired selection query should run")
+            .expect("crossing a marker should resolve the pair");
+
+        assert_eq!(target.range.start.offset, 0);
+        assert_eq!(target.range.end.offset, expression.len());
+        assert!(target.paired.is_some());
+    }
+}
