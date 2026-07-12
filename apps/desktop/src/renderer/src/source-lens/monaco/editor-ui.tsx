@@ -20,14 +20,12 @@ import { bindSourceLensMonacoLanguageProviders } from './language-provider-regis
 import { MonacoCompositionGate } from '../../source-editor/monaco/composition-gate'
 import {
   applySourceLensTextInput,
-  createSourceLensCompositionPreviewValue,
   createSourceLensEnterKeyIntent,
   shouldApplySourceLensExternalValue,
   shouldCancelSourceLensOnBackspace,
   shouldPublishSourceLensLocalValue,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   type SourceLensBoundaryArrowKey,
-  type SourceLensCompositionPreviewContext,
   type SourceLensTextSelection
 } from '../model'
 import type { SourceLensHistoryRequest } from '../model'
@@ -44,7 +42,6 @@ export interface SourceLensMonacoEditorProps {
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
   onChange: (value: string) => void
-  onCompositionPreviewChange: (value: string | null) => void
   onCancel: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }
@@ -63,7 +60,6 @@ export function SourceLensMonacoEditor({
   languageServiceSession,
   diagnosticMarkers,
   onChange,
-  onCompositionPreviewChange,
   onCancel,
   onRequestFinish
 }: SourceLensMonacoEditorProps): JSX.Element {
@@ -82,20 +78,16 @@ export function SourceLensMonacoEditor({
   const lastLocalValueRef = useRef<string | null>(null)
   const lastPublishedValueRef = useRef<string | null>(value)
   const onChangeRef = useRef(onChange)
-  const onCompositionPreviewChangeRef = useRef(onCompositionPreviewChange)
   const onCancelRef = useRef(onCancel)
   const onRequestFinishRef = useRef(onRequestFinish)
   const modelUriRef = useRef<string | null>(null)
   const compositionGateRef = useRef(new MonacoCompositionGate())
   const compositionPublishPendingRef = useRef(0)
-  const compositionPreviewContextRef =
-    useRef<SourceLensCompositionPreviewContext | null>(null)
 
   languageContextRef.current = languageContext
   diagnosticMarkersRef.current = diagnosticMarkers
   languageServiceSessionRef.current = languageServiceSession
   onChangeRef.current = onChange
-  onCompositionPreviewChangeRef.current = onCompositionPreviewChange
   onCancelRef.current = onCancel
   onRequestFinishRef.current = onRequestFinish
   const isMonacoSuggestWidgetVisible = (): boolean =>
@@ -228,8 +220,7 @@ export function SourceLensMonacoEditor({
       editor.onDidChangeModelContent(() => {
         const nextValue = model.getValue()
         if (shouldPublishSourceLensLocalValue({
-          applyingExternalChange:
-            applyingExternalChangeRef.current || compositionGateRef.current.isActive,
+          applyingExternalChange: applyingExternalChangeRef.current,
           modelValue: nextValue,
           lastPublishedValue: lastPublishedValueRef.current
         })) {
@@ -245,8 +236,6 @@ export function SourceLensMonacoEditor({
       editor.onDidCompositionEnd(() => {
         const completed = compositionGateRef.current.end()
         if (!completed || applyingExternalChangeRef.current) {
-          compositionPreviewContextRef.current = null
-          onCompositionPreviewChangeRef.current(null)
           return
         }
         compositionPublishPendingRef.current = completed.id
@@ -269,8 +258,6 @@ export function SourceLensMonacoEditor({
             lastPublishedValueRef.current = nextValue
             onChangeRef.current(nextValue)
           }
-          compositionPreviewContextRef.current = null
-          onCompositionPreviewChangeRef.current(null)
         })
       }),
       editor.onKeyDown((event) => {
@@ -371,7 +358,6 @@ export function SourceLensMonacoEditor({
       model.dispose()
       compositionGateRef.current.cancel()
       compositionPublishPendingRef.current = 0
-      compositionPreviewContextRef.current = null
       editorRef.current = null
       modelRef.current = null
     }
@@ -517,32 +503,6 @@ export function SourceLensMonacoEditor({
       data-source-lens-rows={rowCount}
       ref={containerRef}
       style={{ '--source-lens-rows': String(rowCount) } as CSSProperties}
-      onCompositionStartCapture={() => {
-        const editor = editorRef.current
-        const model = modelRef.current
-        if (!editor || !model) {
-          return
-        }
-        compositionPreviewContextRef.current = {
-          value: model.getValue(),
-          selection: createSourceLensSelectionFromMonacoSelection(
-            model,
-            editor.getSelection()
-          )
-        }
-      }}
-      onCompositionUpdateCapture={(event) => {
-        const context = compositionPreviewContextRef.current
-        if (!context) {
-          return
-        }
-        onCompositionPreviewChangeRef.current(
-          createSourceLensCompositionPreviewValue({
-            context,
-            compositionText: event.data
-          })
-        )
-      }}
     />
   )
 }

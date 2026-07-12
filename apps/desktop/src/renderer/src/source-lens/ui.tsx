@@ -74,9 +74,7 @@ export function SourceLensEditor({
   isLanguageServiceDocumentSynced,
   languageServiceSession,
   diagnosticMarkers,
-  error,
   onChange,
-  onCompositionPreviewChange,
   onCommit,
   onCancel,
   onRequestFinish
@@ -93,9 +91,7 @@ export function SourceLensEditor({
   isLanguageServiceDocumentSynced: boolean
   languageServiceSession: SourceEditorLanguageServiceSession | null
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
-  error: string | null
   onChange: (value: string) => void
-  onCompositionPreviewChange: (value: string | null) => void
   onCommit: () => void
   onCancel: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
@@ -279,15 +275,9 @@ export function SourceLensEditor({
         languageServiceSession={languageServiceSession}
         diagnosticMarkers={diagnosticMarkers}
         onChange={onChange}
-        onCompositionPreviewChange={onCompositionPreviewChange}
         onCancel={onCancel}
         onRequestFinish={onRequestFinish}
       />
-      {error ? (
-        <div className="sourceLensError" role="status" title={error}>
-          {error}
-        </div>
-      ) : null}
       <div className="sourceLensActions" ref={sourceLensActionsRef}>
         <button
           className="sourceLensAction sourceLensActionCommit"

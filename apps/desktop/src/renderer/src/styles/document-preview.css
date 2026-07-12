@@ -41,27 +41,6 @@
   -webkit-text-fill-color: transparent;
 }
 
-.documentCompositionPreedit {
-  position: absolute;
-  z-index: 4;
-  display: block;
-  width: max-content;
-  min-width: 1ch;
-  max-width: min(18em, 45vw);
-  padding: 1px 3px 2px;
-  overflow: hidden;
-  color: #182130;
-  background: rgba(255, 255, 255, 0.96);
-  border-bottom: 1px solid #5572a4;
-  border-radius: 3px 3px 1px 1px;
-  box-shadow: 0 2px 8px rgba(20, 35, 65, 0.12);
-  font: inherit;
-  line-height: 1;
-  text-overflow: ellipsis;
-  transform: translateY(calc(-100% - 3px));
-  white-space: pre;
-}
-
 .page {
   width: min(760px, calc(100vw - 48px));
   min-height: 100%;

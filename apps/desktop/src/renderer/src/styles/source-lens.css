@@ -142,16 +142,6 @@
   background: rgba(15, 23, 42, 0.26);
 }
 
-.sourceLensError {
-  max-width: 100%;
-  overflow: hidden;
-  color: #b42318;
-  font-size: 11px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .sourceLensActions {
   position: absolute;
   top: 0;

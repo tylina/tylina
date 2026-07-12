@@ -343,8 +343,6 @@ Lens text 变化生成完整 workspace draft，走真实 compile queue:
 - 失败: 保留最近成功 preview，显示轻量错误；
 - pending: 可以继续编辑和同步确认当前 draft；旧结果只用于显示，不能用于当前 mapping/navigation。
 
-Lens 的 Monaco model/history 与 IME composition preview 分离。`compositionupdate` 可以生成 compile-only preedit projection，但不能把未结束的候选反向 `setValue` 到 Monaco。Composition end 后立即由 Monaco 最终 value 接管；preedit projection 不进入 canonical source、history、clipboard 或 LSP document。
-
 Source Monaco 仍显示 committed source，不显示 lens draft。
 
 ### 确认与取消
@@ -410,7 +408,6 @@ IME 是带 unique session identity 和 target file 的独立 transient state:
 6. 紧接着的普通字符、数字、空格或 Enter 正常处理，不被去重逻辑吞掉。
 
 候选窗必须出现在当前 caret 附近。Input bridge 不能固定在左上角，也不能缩成平台无法定位的无尺寸控件。
-Preedit 的同步 composing 反馈不能等待 compile：compile queue 可以合并过时 revision，但当前 `compositionupdate` 文本必须立即出现在 caret 附近，并在真实 Typst draft preview 追上或 composition end 后消失。该反馈不是 rendered mapping，也不能成为 edit target。
 
 Anchor active、lens active、Split-right Document 和慢编译期间都要覆盖中文 IME。任何修改 input bridge、focus、compile queue、placeholder、Monaco 或 lens 的工作，都必须跑 IME regression。
 

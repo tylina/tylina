@@ -217,7 +217,6 @@ export function App({
     sourceLensHistoryRequest,
     pendingAnchoredSourceLensTriggerRef,
     sourceLensLanguageContext,
-    sourceLensError,
     canCommitSourceLensDraft,
     openSourceLensDraft,
     openPendingAnchoredSourceLensTrigger,
@@ -225,7 +224,6 @@ export function App({
     openDocumentTargetSourceLensDraft,
     handleOpenSourceLens,
     handleChangeSourceLensDraft,
-    handleSourceLensCompositionPreviewChange,
     handleCommitSourceLens,
     handleCancelSourceLens,
     requestSourceLensFinish,
@@ -560,7 +558,6 @@ export function App({
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
-      sourceLensError={sourceLensError}
       documentFocusRequest={
         sourceLensFocusReturnRequest + symbolPaletteController.documentFocusRequest
       }
@@ -595,7 +592,6 @@ export function App({
       onActivateDocumentSurface={handleActivateDocumentSurface}
       onOpenSourceLens={handleOpenSourceLens}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}
-      onChangeSourceLensCompositionPreview={handleSourceLensCompositionPreviewChange}
       onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}

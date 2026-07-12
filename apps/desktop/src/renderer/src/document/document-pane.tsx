@@ -31,7 +31,6 @@ export interface DocumentPaneProps {
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
-  sourceLensError: string | null
   documentFocusRequest: number
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
@@ -70,7 +69,6 @@ export interface DocumentPaneProps {
   onActivateDocumentSurface: () => void
   onOpenSourceLens: () => void
   onChangeSourceLensDraft: (value: string) => void
-  onChangeSourceLensCompositionPreview: (value: string | null) => void
   onCommitSourceLens: () => void
   onCancelSourceLens: () => void
   onRequestSourceLensFinish: (direction?: DocumentArrowDirection) => void
@@ -82,7 +80,6 @@ export function DocumentPane({
   whitespaceHintDisplay,
   sourceLensDraft,
   sourceLensHistoryRequest,
-  sourceLensError,
   documentFocusRequest,
   canCommitSourceLensDraft,
   canOpenSourceLens,
@@ -115,7 +112,6 @@ export function DocumentPane({
   onActivateDocumentSurface,
   onOpenSourceLens,
   onChangeSourceLensDraft,
-  onChangeSourceLensCompositionPreview,
   onCommitSourceLens,
   onCancelSourceLens,
   onRequestSourceLensFinish
@@ -130,7 +126,6 @@ export function DocumentPane({
       selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
-      sourceLensError={sourceLensError}
       preserveInputBridgePlacement={
         !sourceLensDraft &&
         Boolean(state.documentComposition || state.documentAnchor)
@@ -165,7 +160,6 @@ export function DocumentPane({
       onActivateDocumentSurface={onActivateDocumentSurface}
       onOpenSourceLens={onOpenSourceLens}
       onChangeSourceLensDraft={onChangeSourceLensDraft}
-      onChangeSourceLensCompositionPreview={onChangeSourceLensCompositionPreview}
       onCommitSourceLens={onCommitSourceLens}
       onCancelSourceLens={onCancelSourceLens}
       onRequestSourceLensFinish={onRequestSourceLensFinish}

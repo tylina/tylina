@@ -28,11 +28,6 @@ export interface SourceLensTextSelection {
   end: number
 }
 
-export interface SourceLensCompositionPreviewContext {
-  value: string
-  selection: SourceLensTextSelection
-}
-
 export interface SourceLensHistoryRequest {
   id: number
   direction: 'undo' | 'redo'
@@ -104,20 +99,6 @@ export function shouldPublishSourceLensLocalValue({
   lastPublishedValue: string | null
 }): boolean {
   return !applyingExternalChange && modelValue !== lastPublishedValue
-}
-
-export function createSourceLensCompositionPreviewValue({
-  context,
-  compositionText
-}: {
-  context: SourceLensCompositionPreviewContext
-  compositionText: string
-}): string {
-  return applySourceLensTextInput({
-    value: context.value,
-    selection: context.selection,
-    text: compositionText
-  }).value
 }
 
 export function canCommitSourceLensDraftValue({

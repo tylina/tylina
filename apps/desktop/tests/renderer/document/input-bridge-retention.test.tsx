@@ -55,47 +55,7 @@ describe('Document input bridge retention', () => {
 
     expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
   })
-
-  test('shows every IME composition update synchronously without waiting for compilation', async () => {
-    const { root, container } = mountPreviewPane()
-
-    await act(async () => {
-      root.render(createPreviewPane({ hasCaret: true, preserveInputBridgePlacement: false }))
-    })
-    const inputBridge = container.querySelector<HTMLTextAreaElement>(
-      '[data-testid="document-input-bridge"]'
-    )
-    expect(inputBridge).not.toBeNull()
-
-    await act(async () => {
-      inputBridge?.dispatchEvent(
-        createCompositionEvent('compositionstart', '')
-      )
-      inputBridge?.dispatchEvent(
-        createCompositionEvent('compositionupdate', 'ce')
-      )
-    })
-
-    expect(
-      container.querySelector('[data-testid="document-composition-preedit"]')?.textContent
-    ).toBe('ce')
-
-    await act(async () => {
-      inputBridge?.dispatchEvent(
-        createCompositionEvent('compositionupdate', 'ces')
-      )
-    })
-    expect(
-      container.querySelector('[data-testid="document-composition-preedit"]')?.textContent
-    ).toBe('ces')
-  })
 })
-
-function createCompositionEvent(type: string, data: string): Event {
-  const event = new Event(type, { bubbles: true, cancelable: true, composed: true })
-  Object.defineProperty(event, 'data', { value: data })
-  return event
-}
 
 function mountPreviewPane(): { root: Root; container: HTMLDivElement } {
   const container = document.createElement('div')
