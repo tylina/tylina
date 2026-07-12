@@ -6,6 +6,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
 import { filterFontFamilies, normalizeFontResource, type FontFamily } from './model'
+import { useI18n } from '../app/locale'
 
 export function FontBrowserModal({
   isOpen,
@@ -22,6 +23,7 @@ export function FontBrowserModal({
   onClose: () => void
   onCopy: (text: string) => void
 }): JSX.Element | null {
+  const { t } = useI18n()
   const [families, setFamilies] = useState<FontFamily[]>([])
   const [selectedName, setSelectedName] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -34,7 +36,7 @@ export function FontBrowserModal({
     }
     if (!session) {
       setStatus('failed')
-      setError('Tinymist is not ready')
+      setError(t('common.notReady'))
       return
     }
     let cancelled = false
@@ -79,13 +81,13 @@ export function FontBrowserModal({
         className="editorToolWindow fontBrowser"
         role="dialog"
         aria-modal="true"
-        aria-label="Fonts"
+        aria-label={t('font.title')}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="editorToolHeader">
           <span><IconTypography size={18} stroke={1.7} aria-hidden="true" /></span>
-          <div><h2>Fonts</h2><p>{families.length} Typst font families</p></div>
-          <button type="button" aria-label="Close Fonts" onClick={onClose}>
+          <div><h2>{t('font.title')}</h2><p>{t('font.count', { count: families.length })}</p></div>
+          <button type="button" aria-label={`${t('common.close')} ${t('font.title')}`} onClick={onClose}>
             <IconX size={17} stroke={1.8} />
           </button>
         </header>
@@ -95,12 +97,12 @@ export function FontBrowserModal({
               <IconSearch size={14} stroke={1.8} aria-hidden="true" />
               <input
                 value={query}
-                placeholder="Search fonts"
+                placeholder={t('font.search')}
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
             </label>
             <div className="fontBrowserList">
-              {status === 'loading' ? <p className="editorToolState">Loading fonts…</p> : null}
+              {status === 'loading' ? <p className="editorToolState">{t('font.loading')}</p> : null}
               {status === 'failed' ? <p className="editorToolState isError">{error}</p> : null}
               {filteredFamilies.map((family) => (
                 <button
@@ -119,9 +121,9 @@ export function FontBrowserModal({
             {selectedFamily ? (
               <>
                 <div className="fontBrowserTitle">
-                  <div><h3>{selectedFamily.name}</h3><span>Typst family name</span></div>
+                  <div><h3>{selectedFamily.name}</h3><span>{t('font.familyName')}</span></div>
                   <button type="button" onClick={() => onCopy(selectedFamily.name)}>
-                    <IconCopy size={14} stroke={1.8} /> Copy name
+                    <IconCopy size={14} stroke={1.8} /> {t('font.copy')}
                   </button>
                 </div>
                 <p className="fontBrowserSample" style={{ fontFamily: JSON.stringify(selectedFamily.name) }}>
@@ -136,7 +138,7 @@ export function FontBrowserModal({
                   ))}
                 </div>
               </>
-            ) : <p className="editorToolState">Select a font family.</p>}
+            ) : <p className="editorToolState">{t('font.select')}</p>}
           </main>
         </div>
       </section>

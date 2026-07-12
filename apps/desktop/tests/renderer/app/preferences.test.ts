@@ -5,10 +5,13 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import {
   createInitialWhitespaceHintDisplayState,
   createInitialColorThemePreference,
+  createInitialLocalePreference,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
   persistColorThemePreference,
+  persistLocalePreference,
   COLOR_THEME_STORAGE_KEY,
+  LOCALE_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
@@ -56,5 +59,13 @@ describe('app preferences', () => {
 
     persistColorThemePreference('dark')
     expect(createInitialColorThemePreference()).toBe('dark')
+  })
+
+  test('defaults and persists the locale preference', () => {
+    expect(createInitialLocalePreference()).toBe('system')
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'invalid')
+    expect(createInitialLocalePreference()).toBe('system')
+    persistLocalePreference('zh-CN')
+    expect(createInitialLocalePreference()).toBe('zh-CN')
   })
 })

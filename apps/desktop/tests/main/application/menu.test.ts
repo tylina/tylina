@@ -7,6 +7,7 @@ describe('application menu', () => {
   test('wires template and whitespace actions into the top-level menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
     const onSetColorTheme = vi.fn()
+    const onSetLocale = vi.fn()
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
     const onQuickExportPdf = vi.fn()
@@ -38,8 +39,11 @@ describe('application menu', () => {
       },
       whitespaceHintDisplay: 'symbol',
       colorTheme: 'system',
+      locale: 'en',
+      localePreference: 'system',
       onSetWhitespaceHintDisplay,
       onSetColorTheme,
+      onSetLocale,
       onOpenTemplateGallery,
       onOpenTemplate,
       onOpenSymbolPalette,
@@ -82,7 +86,11 @@ describe('application menu', () => {
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const whitespaceItem = viewItems[2]
+    const languageSubmenu = expectSubmenuItems(viewItems[1])
+    languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
+    expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
+
+    const whitespaceItem = viewItems[3]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

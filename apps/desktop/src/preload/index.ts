@@ -16,6 +16,7 @@ import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
+import { normalizeLocalePreference } from '../shared/locale'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -145,6 +146,17 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setColorTheme, listener)
       return () =>
         ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.setColorTheme, listener)
+    },
+    updateLocale(locale) {
+      return ipcRenderer.invoke(EDITOR_SETTINGS_CHANNELS.updateLocale, locale)
+    },
+    onLocaleChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const locale = normalizeLocalePreference(value)
+        if (locale) handler(locale)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setLocale, listener)
+      return () => ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.setLocale, listener)
     }
   },
   export: {

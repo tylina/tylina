@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 
 import {
   createColorThemeSubmenu,
+  createLocaleSubmenu,
   createWhitespaceHintDisplaySubmenu
 } from '../editor/settings-menu'
 import { createTemplateGallerySubmenu } from '../template-gallery/menu'
@@ -10,6 +11,7 @@ import type {
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
+import { translate, type AppLocale, type LocalePreference } from '../../shared/locale'
 
 export function createApplicationMenuTemplate({
   appName,
@@ -17,8 +19,11 @@ export function createApplicationMenuTemplate({
   templateState,
   whitespaceHintDisplay,
   colorTheme,
+  locale,
+  localePreference,
   onSetWhitespaceHintDisplay,
   onSetColorTheme,
+  onSetLocale,
   onOpenTemplateGallery,
   onOpenTemplate,
   onOpenSymbolPalette,
@@ -34,8 +39,11 @@ export function createApplicationMenuTemplate({
   templateState: TemplateGalleryState | null
   whitespaceHintDisplay: WhitespaceHintDisplay
   colorTheme: ColorThemePreference
+  locale: AppLocale
+  localePreference: LocalePreference
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
+  onSetLocale: (locale: LocalePreference) => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenSymbolPalette: () => void
@@ -49,6 +57,7 @@ export function createApplicationMenuTemplate({
   const templatesSubmenu = createTemplateGallerySubmenu({
     favoriteTemplates: templateState?.favoriteTemplates ?? [],
     recentTemplates: templateState?.recentTemplates ?? [],
+    locale,
     onOpenGallery: onOpenTemplateGallery,
     onOpenTemplate
   })
@@ -63,19 +72,19 @@ export function createApplicationMenuTemplate({
         ]
       : []),
     {
-      label: 'File',
+      label: translate(locale, 'menu.file'),
       submenu: [{ role: platform === 'darwin' ? 'close' : 'quit' }]
     },
     {
-      label: 'Edit',
+      label: translate(locale, 'menu.edit'),
       submenu: [
         {
-          label: 'Undo',
+          label: translate(locale, 'menu.undo'),
           accelerator: 'CmdOrCtrl+Z',
           click: onUndo
         },
         {
-          label: 'Redo',
+          label: translate(locale, 'menu.redo'),
           accelerator: platform === 'darwin' ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y',
           click: onRedo
         },
@@ -87,58 +96,64 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: 'Templates',
+      label: translate(locale, 'menu.templates'),
       submenu: templatesSubmenu
     },
     {
-      label: 'Tools',
+      label: translate(locale, 'menu.tools'),
       submenu: [
         {
-          label: 'Symbols…',
+          label: translate(locale, 'menu.symbols'),
           click: onOpenSymbolPalette
         },
         {
-          label: 'Fonts…',
+          label: translate(locale, 'menu.fonts'),
           click: onOpenFonts
         },
         { type: 'separator' },
         {
-          label: 'Profiling…',
+          label: translate(locale, 'menu.profiling'),
           click: onOpenProfiling
         }
       ]
     },
     {
-      label: 'Export',
+      label: translate(locale, 'menu.export'),
       submenu: [
         {
-          label: 'Export as PDF',
+          label: translate(locale, 'menu.exportPdf'),
           accelerator: 'CmdOrCtrl+Shift+E',
           click: onQuickExportPdf
         },
         { type: 'separator' },
         {
-          label: 'Export Tool…',
+          label: translate(locale, 'menu.exportTool'),
           click: onOpenExportTool
         }
       ]
     },
     {
-      label: 'View',
+      label: translate(locale, 'menu.view'),
       submenu: [
         {
-          label: 'Appearance',
+          label: translate(locale, 'menu.appearance'),
           submenu: createColorThemeSubmenu({
             selectedTheme: colorTheme,
-            onSetTheme: onSetColorTheme
+            onSetTheme: onSetColorTheme,
+            locale
           })
+        },
+        {
+          label: translate(locale, 'menu.language'),
+          submenu: createLocaleSubmenu({ selectedLocale: localePreference, onSetLocale, locale })
         },
         { type: 'separator' },
         {
-          label: 'Whitespace Hints',
+          label: translate(locale, 'menu.whitespace'),
           submenu: createWhitespaceHintDisplaySubmenu({
             selectedDisplay: whitespaceHintDisplay,
-            onSetDisplay: onSetWhitespaceHintDisplay
+            onSetDisplay: onSetWhitespaceHintDisplay,
+            locale
           })
         },
         { type: 'separator' },
@@ -149,7 +164,7 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: 'Window',
+      label: translate(locale, 'menu.window'),
       submenu: [{ role: 'minimize' }, { role: 'zoom' }]
     }
   ]

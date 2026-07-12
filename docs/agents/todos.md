@@ -137,7 +137,7 @@
 ## P3: 产品化
 
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。
-- [ ] 建立 renderer 文案目录和 locale 状态，在原生菜单提供中文/English 切换并持久化；避免组件内继续散落不可切换字符串。
+- [ ] 在已有共享文案目录、持久化 locale 状态和原生菜单中文/English 切换基础上，继续迁移 Templates、Export、workspace dialogs 等次级界面的遗留固定英文。
 - [ ] 完成 Template Gallery offline/error/cancel/cache 体验和 Draft/Folder 初始化真实窗口矩阵。
 - [ ] 设计设置 UI，覆盖 whitespace hints、inlay hints、autosave、fonts/packages、formatter/lint 与 preview preferences。
 - [ ] 完成安装、更新、数据迁移、日志、崩溃恢复和 sidecar/LSP lifecycle。

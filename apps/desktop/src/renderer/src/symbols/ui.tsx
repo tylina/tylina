@@ -20,6 +20,7 @@ import {
   type SymbolPaletteAnchorRect,
   type SymbolPalettePlacement
 } from './placement'
+import { useI18n } from '../app/locale'
 
 type SymbolPaletteTab = 'browse' | 'draw'
 
@@ -36,6 +37,7 @@ export function SymbolPalettePopover({
   onClose: () => void
   onInsert: (symbol: TypstSymbol) => Promise<void>
 }): JSX.Element | null {
+  const { t } = useI18n()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const paletteRef = useRef<HTMLElement>(null)
   const symbolLoadRequestRef = useRef<Promise<TypstSymbol[]> | null>(null)
@@ -199,20 +201,20 @@ export function SymbolPalettePopover({
       data-testid="symbol-palette"
       data-placement={placement?.placement ?? 'below'}
       role="dialog"
-      aria-label="Symbols"
+      aria-label={t('tool.symbols')}
       style={paletteStyle}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
       <div className="symbolPaletteToolbar">
-        <div className="symbolPaletteTabs" aria-label="Symbol input method">
+        <div className="symbolPaletteTabs" aria-label={t('tool.symbols')}>
           <button
             type="button"
             data-active={tab === 'browse'}
             onClick={() => setTab('browse')}
           >
             <IconSearch size={15} stroke={1.7} />
-            Browse
+            {t('symbol.browse')}
           </button>
           <button
             type="button"
@@ -220,7 +222,7 @@ export function SymbolPalettePopover({
             onClick={() => setTab('draw')}
           >
             <IconPencil size={15} stroke={1.7} />
-            Draw
+            {t('symbol.draw')}
           </button>
         </div>
         <label className="symbolSearchField">
@@ -229,15 +231,15 @@ export function SymbolPalettePopover({
             ref={searchInputRef}
             value={query}
             type="search"
-            placeholder="Search"
+            placeholder={t('symbol.search')}
             onChange={(event) => setQuery(event.currentTarget.value)}
           />
         </label>
         <button
           type="button"
           className="symbolIconButton"
-          title="Close"
-          aria-label="Close symbol palette"
+          title={t('common.close')}
+          aria-label={`${t('common.close')} ${t('tool.symbols')}`}
           onClick={onClose}
         >
           <IconX size={17} stroke={1.7} />
@@ -256,7 +258,7 @@ export function SymbolPalettePopover({
                 data-active={category === null}
                 onClick={() => setCategory(null)}
               >
-                <span>All symbols</span>
+                <span>{t('symbol.all')}</span>
                 <small>{symbols.length}</small>
               </button>
               {categories.map((item) => (
@@ -280,18 +282,18 @@ export function SymbolPalettePopover({
             <div className="symbolResultsHeader">
               <span>
                 {tab === 'draw'
-                  ? createDrawingStatus(status, strokes, candidateNames)
+                  ? createDrawingStatus(status, strokes, candidateNames, t)
                   : `${filteredSymbols.length} symbols`}
               </span>
               {tab === 'browse' && category ? <strong>{categoryLabel(category)}</strong> : null}
             </div>
             {error ? (
               <div className="symbolPaletteMessage" role="status">
-                <strong>Symbols unavailable</strong>
+                <strong>{t('symbol.unavailable')}</strong>
                 <span>{error}</span>
               </div>
             ) : status === 'loading' ? (
-              <div className="symbolPaletteMessage" role="status">Loading symbols…</div>
+              <div className="symbolPaletteMessage" role="status">{t('symbol.loading')}</div>
             ) : filteredSymbols.length > 0 ? (
               <div className="symbolGrid" role="list">
                 {filteredSymbols.map((symbol) => (
@@ -313,7 +315,7 @@ export function SymbolPalettePopover({
               <div className="symbolPaletteMessage" role="status">
                 {tab === 'draw' && strokes.length === 0
                   ? 'Draw a symbol to see matches.'
-                  : 'No matching symbols.'}
+                  : t('symbol.noMatches')}
               </div>
             )}
           </div>
@@ -355,7 +357,8 @@ function createSymbolCategories(symbols: TypstSymbol[]): Array<{
 function createDrawingStatus(
   status: string,
   strokes: SymbolStroke[],
-  candidateNames: string[] | null
+  candidateNames: string[] | null,
+  t: ReturnType<typeof useI18n>['t']
 ): string {
   if (status === 'recognizing') {
     return 'Recognizing…'

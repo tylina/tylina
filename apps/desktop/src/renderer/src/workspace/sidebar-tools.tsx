@@ -11,6 +11,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument, SourceEditorSelection } from '../source-editor/model'
+import { useI18n } from '../app/locale'
 import {
   lspPositionToSourceOffset,
   normalizeDocumentOutline,
@@ -31,6 +32,7 @@ export interface WorkspaceSidebarTooling {
 export function WorkspaceSidebarTools({ tooling }: {
   tooling: WorkspaceSidebarTooling
 }): JSX.Element {
+  const { t } = useI18n()
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
   const [items, setItems] = useState<SidebarSourceItem[]>([])
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
@@ -79,10 +81,10 @@ export function WorkspaceSidebarTools({ tooling }: {
   return (
     <>
       {activeTool ? (
-        <section className="workspaceSidebarToolPanel" aria-label={toolTitle(activeTool)}>
+        <section className="workspaceSidebarToolPanel" aria-label={toolTitle(activeTool, t)}>
           <header>
-            <span>{toolTitle(activeTool)}</span>
-            <button type="button" aria-label={`Close ${toolTitle(activeTool)}`} onClick={() => setActiveTool(null)}>
+            <span>{toolTitle(activeTool, t)}</span>
+            <button type="button" aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`} onClick={() => setActiveTool(null)}>
               <IconX size={14} stroke={1.9} />
             </button>
           </header>
@@ -90,14 +92,14 @@ export function WorkspaceSidebarTools({ tooling }: {
             {activeTool === 'symbols' ? (
               <div className="workspaceSidebarSymbolsCallout">
                 <IconMathSymbols size={26} stroke={1.4} />
-                <p>Browse, draw, and insert symbols at the current Document or Source selection.</p>
-                <button type="button" onClick={tooling.onOpenSymbols}>Open symbol picker</button>
+                <p>{t('tool.symbolDescription')}</p>
+                <button type="button" onClick={tooling.onOpenSymbols}>{t('tool.openSymbols')}</button>
               </div>
             ) : null}
-            {status === 'loading' ? <p className="workspaceSidebarToolState">Loading…</p> : null}
+            {status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
             {status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
             {status === 'ready' && activeTool !== 'symbols' && items.length === 0 ? (
-              <p className="workspaceSidebarToolState">No {toolTitle(activeTool).toLocaleLowerCase()} found.</p>
+              <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
             {activeTool !== 'symbols' ? (
               <div className="workspaceSidebarToolList">
@@ -135,7 +137,8 @@ function ToolButton({ tool, activeTool, icon: ToolIcon, onToggle }: {
   icon: typeof IconListTree
   onToggle: (tool: SidebarTool | null) => void
 }): JSX.Element {
-  const title = toolTitle(tool)
+  const { t } = useI18n()
+  const title = toolTitle(tool, t)
   return (
     <button
       type="button"
@@ -159,6 +162,9 @@ function navigateToItem(tooling: WorkspaceSidebarTooling, item: SidebarSourceIte
   })
 }
 
-function toolTitle(tool: SidebarTool): string {
-  return tool === 'outline' ? 'Outline' : tool === 'symbols' ? 'Symbols' : 'Labels'
+function toolTitle(
+  tool: SidebarTool,
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  return t(tool === 'outline' ? 'tool.outline' : tool === 'symbols' ? 'tool.symbols' : 'tool.labels')
 }

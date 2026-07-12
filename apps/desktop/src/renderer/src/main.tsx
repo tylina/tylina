@@ -10,6 +10,7 @@ import './styles.css'
 import './templates/gallery/styles.css'
 import './export/styles.css'
 import './symbols/styles.css'
+import { LocaleProvider } from './app/locale'
 
 const initialEditorState = window.tylina?.documentIntelligence
   ? createInitialLoadingEditorState()
@@ -20,10 +21,12 @@ const editorSourceRuntime = new EditorSourceRuntime({
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>
-    <App
-      initialEditorState={initialEditorState}
-      editorSourceRuntime={editorSourceRuntime}
-    />
+    <LocaleProvider>
+      <App
+        initialEditorState={initialEditorState}
+        editorSourceRuntime={editorSourceRuntime}
+      />
+    </LocaleProvider>
   </React.StrictMode>
 )
 

@@ -1,17 +1,20 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
 import type { TemplateRecentEntry } from '../../shared/template-gallery'
+import { translate, type AppLocale } from '../../shared/locale'
 
 const TEMPLATE_MENU_GROUP_LIMIT = 12
 
 export function createTemplateGallerySubmenu({
   favoriteTemplates,
   recentTemplates,
+  locale = 'en',
   onOpenGallery,
   onOpenTemplate
 }: {
   favoriteTemplates: TemplateRecentEntry[]
   recentTemplates: TemplateRecentEntry[]
+  locale?: AppLocale
   onOpenGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
 }): MenuItemConstructorOptions[] {
@@ -27,13 +30,13 @@ export function createTemplateGallerySubmenu({
 
   return [
     {
-      label: 'Open Template Gallery...',
+      label: translate(locale, 'menu.openTemplates'),
       click: onOpenGallery
     },
     { type: 'separator' },
     ...(templateItems.length > 0
       ? templateItems
-      : [{ label: 'No Favorite or Recent Templates', enabled: false }])
+      : [{ label: translate(locale, 'menu.noTemplates'), enabled: false }])
   ]
 }
 

@@ -90,6 +90,7 @@ import { readWorkspaceMainSource } from './editor/workspace-source'
 import { useColorTheme } from './app/color-theme'
 import { FontBrowserModal } from './fonts/ui'
 import { ProfilingModal } from './profiling/ui'
+import { useI18n } from './app/locale'
 
 export function App({
   initialEditorState,
@@ -108,6 +109,7 @@ export function App({
   const editorTools = window.tylina?.editorTools
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
+  const { preference: localePreference, locale } = useI18n()
   const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
@@ -368,7 +370,7 @@ export function App({
       : undefined,
     recentEntries: workspaceRecentEntries,
     isCollapsed: isWorkspaceSidebarCollapsed,
-    locale: navigator.language
+    locale
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   const activeWorkspaceTitle = hasLoadedWorkspaceSession
@@ -379,7 +381,7 @@ export function App({
           mainFilePath:
             browsingWorkspaceRecord?.mainFilePath ?? editorState.workspace.mainFilePath
         },
-        locale: navigator.language
+        locale
       })
     : 'Tylina'
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedWorkspaceSourceText)
@@ -652,6 +654,8 @@ export function App({
       data-titlebar-revealed={isTitlebarChromeRevealed ? 'true' : 'false'}
       data-color-theme={resolvedTheme}
       data-color-theme-preference={colorThemePreference}
+      data-locale={locale}
+      data-locale-preference={localePreference}
       onPointerMove={handleAppPointerMove}
       onPointerLeave={handleAppPointerLeave}
     >

@@ -4,29 +4,36 @@ import type {
   ColorThemePreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
+import {
+  translate,
+  type AppLocale,
+  type LocalePreference
+} from '../../shared/locale'
 
 export function createColorThemeSubmenu({
   selectedTheme,
-  onSetTheme
+  onSetTheme,
+  locale = 'en'
 }: {
   selectedTheme: ColorThemePreference
   onSetTheme: (theme: ColorThemePreference) => void
+  locale?: AppLocale
 }): MenuItemConstructorOptions[] {
   return [
     {
-      label: 'System',
+      label: translate(locale, 'menu.system'),
       type: 'radio',
       checked: selectedTheme === 'system',
       click: () => onSetTheme('system')
     },
     {
-      label: 'Light',
+      label: translate(locale, 'menu.light'),
       type: 'radio',
       checked: selectedTheme === 'light',
       click: () => onSetTheme('light')
     },
     {
-      label: 'Dark',
+      label: translate(locale, 'menu.dark'),
       type: 'radio',
       checked: selectedTheme === 'dark',
       click: () => onSetTheme('dark')
@@ -34,28 +41,61 @@ export function createColorThemeSubmenu({
   ]
 }
 
-export function createWhitespaceHintDisplaySubmenu({
-  selectedDisplay,
-  onSetDisplay
+export function createLocaleSubmenu({
+  selectedLocale,
+  onSetLocale,
+  locale = 'en'
 }: {
-  selectedDisplay: WhitespaceHintDisplay
-  onSetDisplay: (display: WhitespaceHintDisplay) => void
+  selectedLocale: LocalePreference
+  onSetLocale: (locale: LocalePreference) => void
+  locale?: AppLocale
 }): MenuItemConstructorOptions[] {
   return [
     {
-      label: 'Off',
+      label: translate(locale, 'menu.system'),
+      type: 'radio',
+      checked: selectedLocale === 'system',
+      click: () => onSetLocale('system')
+    },
+    {
+      label: translate(locale, 'menu.english'),
+      type: 'radio',
+      checked: selectedLocale === 'en',
+      click: () => onSetLocale('en')
+    },
+    {
+      label: translate(locale, 'menu.chinese'),
+      type: 'radio',
+      checked: selectedLocale === 'zh-CN',
+      click: () => onSetLocale('zh-CN')
+    }
+  ]
+}
+
+export function createWhitespaceHintDisplaySubmenu({
+  selectedDisplay,
+  onSetDisplay,
+  locale = 'en'
+}: {
+  selectedDisplay: WhitespaceHintDisplay
+  onSetDisplay: (display: WhitespaceHintDisplay) => void
+  locale?: AppLocale
+}): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: translate(locale, 'menu.off'),
       type: 'radio',
       checked: selectedDisplay === 'off',
       click: () => onSetDisplay('off')
     },
     {
-      label: 'Bubble: Symbols',
+      label: translate(locale, 'menu.bubbleSymbols'),
       type: 'radio',
       checked: selectedDisplay === 'symbol',
       click: () => onSetDisplay('symbol')
     },
     {
-      label: 'Bubble: Colors',
+      label: translate(locale, 'menu.bubbleColors'),
       type: 'radio',
       checked: selectedDisplay === 'color',
       click: () => onSetDisplay('color')

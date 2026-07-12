@@ -51,6 +51,11 @@ import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { EXPORT_CHANNELS } from '../shared/export'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
+import {
+  normalizeLocalePreference,
+  resolveAppLocale,
+  type LocalePreference
+} from '../shared/locale'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -71,6 +76,7 @@ const hostPathActions = createHostPathActions({
 })
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
+let localePreference: LocalePreference = 'system'
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -137,6 +143,13 @@ ipcMain.handle(
     }
   }
 )
+ipcMain.handle(EDITOR_SETTINGS_CHANNELS.updateLocale, (_event, value: unknown) => {
+  const locale = normalizeLocalePreference(value)
+  if (locale && locale !== localePreference) {
+    localePreference = locale
+    void refreshApplicationMenu()
+  }
+})
 ipcMain.handle(
   EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,
   (event, request: DocumentContextMenuRequest) =>
@@ -218,6 +231,7 @@ app.on('before-quit', () => {
 
 async function refreshApplicationMenu(): Promise<void> {
   const state = await templateGalleryService.loadMenuState().catch(() => null)
+  const locale = resolveAppLocale(localePreference, app.getLocale())
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       createApplicationMenuTemplate({
@@ -226,8 +240,11 @@ async function refreshApplicationMenu(): Promise<void> {
         templateState: state ?? null,
         whitespaceHintDisplay,
         colorTheme,
+        locale,
+        localePreference,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetColorTheme: setColorTheme,
+        onSetLocale: setLocalePreference,
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
@@ -240,6 +257,13 @@ async function refreshApplicationMenu(): Promise<void> {
       })
     )
   )
+}
+
+function setLocalePreference(locale: LocalePreference): void {
+  localePreference = locale
+  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  targetWindow?.webContents.send(EDITOR_SETTINGS_CHANNELS.setLocale, locale)
+  void refreshApplicationMenu()
 }
 
 function setColorTheme(theme: ColorThemePreference): void {

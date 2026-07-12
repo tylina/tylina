@@ -49,6 +49,7 @@ import {
   WorkspaceSidebarTools,
   type WorkspaceSidebarTooling
 } from './sidebar-tools'
+import { useI18n } from '../app/locale'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 
@@ -87,6 +88,7 @@ export function WorkspaceSidebar({
   onCopyWorkspaceText?: (text: string) => void
   tooling?: WorkspaceSidebarTooling
 }): JSX.Element {
+  const { t } = useI18n()
   const activeWorkspaces = model.workspaces.filter((workspace) => workspace.isActive)
   const activeRecentEntry = model.recentEntries.find((entry) => entry.isActive)
   const canShowFiles = activeRecentEntry?.kind === 'workspace'
@@ -176,7 +178,7 @@ export function WorkspaceSidebar({
       data-testid="workspace-sidebar"
       data-collapsed={model.isCollapsed ? 'true' : 'false'}
       data-chrome-revealed={isWorkspaceSidebarChromeRevealed ? 'true' : 'false'}
-      aria-label="Workspaces"
+      aria-label={t('workspace.workspaces')}
       onPointerMove={(event) => {
         setIsWorkspaceSidebarChromeRevealed(
           isPointerNearWorkspaceSidebarChrome(event.currentTarget, event.clientX, event.clientY)
@@ -192,8 +194,8 @@ export function WorkspaceSidebar({
               className="workspaceSidebarViewToggle"
               data-sidebar-view-toggle
               type="button"
-              title={`Switch from ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
-              aria-label={`Switch from ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+              title={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
+              aria-label={createWorkspaceSidebarTitle(workspaceSidebarView, t)}
               onClick={() =>
                 setWorkspaceSidebarView((currentView) =>
                   createNextWorkspaceSidebarView(currentView, { canShowFiles })
@@ -203,15 +205,15 @@ export function WorkspaceSidebar({
               <ViewIcon size={16} stroke={1.8} aria-hidden="true" />
             </button>
             <span className="workspaceSidebarTitle">
-              {createWorkspaceSidebarTitle(workspaceSidebarView)}
+              {createWorkspaceSidebarTitle(workspaceSidebarView, t)}
             </span>
             <button
               className="workspaceSidebarChromeIcon"
               data-sidebar-icon="search"
               data-search-open={isSearchOpen ? 'true' : 'false'}
               type="button"
-              title={`Search ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
-              aria-label={`Search ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+              title={t('workspace.search', { name: createWorkspaceSidebarTitle(workspaceSidebarView, t) })}
+              aria-label={t('workspace.search', { name: createWorkspaceSidebarTitle(workspaceSidebarView, t) })}
               onClick={() => setIsSearchOpen((isOpen) => !isOpen)}
             >
               <IconSearch size={16} stroke={1.8} />
@@ -229,7 +231,7 @@ export function WorkspaceSidebar({
                 }
                 value={currentSearchQuery}
                 autoFocus
-                placeholder={`Search ${createWorkspaceSidebarTitle(workspaceSidebarView)}`}
+                placeholder={t('workspace.search', { name: createWorkspaceSidebarTitle(workspaceSidebarView, t) })}
                 onChange={(event) => {
                   if (workspaceSidebarView === 'workspaces') {
                     setWorkspaceSearchQuery(event.currentTarget.value)
@@ -247,7 +249,7 @@ export function WorkspaceSidebar({
                 <button
                   className="workspaceSidebarSearchClear"
                   type="button"
-                  aria-label="Clear search"
+                  aria-label={t('workspace.clearSearch')}
                   onClick={() => {
                     if (workspaceSidebarView === 'workspaces') {
                       setWorkspaceSearchQuery('')
@@ -262,7 +264,7 @@ export function WorkspaceSidebar({
             </div>
           ) : null}
           {workspaceSidebarView === 'workspaces' ? (
-            <section className="workspaceSidebarRecent" aria-label="Recent workspaces">
+            <section className="workspaceSidebarRecent" aria-label={t('workspace.recent')}>
               <div className="workspaceRecentList">
                 {filteredRecentEntries.map((entry) => (
                   <WorkspaceRecentItem
@@ -296,8 +298,8 @@ export function WorkspaceSidebar({
                     className="workspaceRecentCreateIconButton"
                     data-workspace-action="new-draft"
                     type="button"
-                    title="New untitled"
-                    aria-label="New untitled"
+                    title={t('workspace.newDraft')}
+                    aria-label={t('workspace.newDraft')}
                     onClick={() => {
                       setPendingDeleteRecentEntryId(null)
                       onCreateDraft()
@@ -309,8 +311,8 @@ export function WorkspaceSidebar({
                     className="workspaceRecentCreateIconButton"
                     data-workspace-action="open-item"
                     type="button"
-                    title="Open Typst file or folder"
-                    aria-label="Open Typst file or folder"
+                    title={t('workspace.openItem')}
+                    aria-label={t('workspace.openItem')}
                     onClick={() => {
                       void onRequestOpenItem().then((kind) => {
                         if (kind === 'workspace') {
@@ -454,6 +456,7 @@ function WorkspaceFileTree({
   onSwitchMainFile: (filePath: string) => void
   onContextMenu: (event: MouseEvent<HTMLElement>, item: WorkspaceSidebarTreeItem) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const visibleTreeItems = createVisibleWorkspaceTreeItems({
     treeItems: workspace.treeItems,
     expandedFolderPaths,
@@ -475,7 +478,7 @@ function WorkspaceFileTree({
         <span className="workspaceGroupTitle">
           <span className="workspaceCurrentTitle">{workspace.label}</span>
           {workspace.hasUnsavedChanges ? (
-            <span className="workspaceUnsavedDot" aria-label="Unsaved changes" />
+            <span className="workspaceUnsavedDot" aria-label={t('workspace.unsaved')} />
           ) : null}
         </span>
         <span className="workspaceGroupKind">{workspace.kind}</span>
@@ -574,6 +577,7 @@ function WorkspaceRecentItem({
   onRequestDelete: () => void
   onContextMenu: (event: MouseEvent<HTMLElement>) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const deleteCopy = createRecentDeleteCopy(entry)
 
   return (
@@ -594,7 +598,7 @@ function WorkspaceRecentItem({
         <span className="workspaceRecentText">
           <span className="workspaceRecentHeading">
             <span className="workspaceRecentTitle">{entry.title}</span>
-            <span className="workspaceRecentKind">{createRecentKindLabel(entry.kind)}</span>
+            <span className="workspaceRecentKind">{createRecentKindLabel(entry.kind, t)}</span>
           </span>
           <span className="workspaceRecentPath">{entry.pathSummary}</span>
           {entry.contentSummary ? (
@@ -818,12 +822,15 @@ function isPointerNearWorkspaceSidebarChrome(
   return clientY - rect.top <= 84 || rect.bottom - clientY <= 84
 }
 
-function createWorkspaceSidebarTitle(view: WorkspaceSidebarView): string {
+function createWorkspaceSidebarTitle(
+  view: WorkspaceSidebarView,
+  t: ReturnType<typeof useI18n>['t']
+): string {
   if (view === 'files') {
-    return 'Files'
+    return t('workspace.files')
   }
 
-  return 'Workspaces'
+  return t('workspace.workspaces')
 }
 
 function createNextWorkspaceSidebarView(
@@ -849,14 +856,17 @@ function createWorkspaceGroupMetaLabel(entryCount: number): string {
   return `${entryCount} workspace item${entryCount === 1 ? '' : 's'}`
 }
 
-function createRecentKindLabel(kind: WorkspaceSidebarRecentEntry['kind']): string {
+function createRecentKindLabel(
+  kind: WorkspaceSidebarRecentEntry['kind'],
+  t?: ReturnType<typeof useI18n>['t']
+): string {
   if (kind === 'workspace') {
-    return 'Folder'
+    return t ? t('workspace.kindFolder') : 'Folder'
   }
 
   if (kind === 'file') {
-    return 'File'
+    return t ? t('workspace.kindFile') : 'File'
   }
 
-  return 'Draft'
+  return t ? t('workspace.kindDraft') : 'Draft'
 }

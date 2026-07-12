@@ -51,7 +51,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appSource).toContain("data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}")
     expect(appChromeSource).toContain('workspaceSidebarTopToggle')
     expect(appChromeSource).not.toContain('workspaceSidebarTopToggleIcon')
-    expect(appChromeSource).toContain("aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}")
+    expect(appChromeSource).toContain("'workspace.open' : 'workspace.close'")
     expect(appSource).toContain('<WorkspaceSidebar')
     expect(appSource).toContain('<AppTitlebar')
     expect(appSource).toContain('onRequestOpenItem')

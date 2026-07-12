@@ -6,6 +6,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
 import { summarizeProfilingReport, type ProfilingSummary } from './model'
+import { useI18n } from '../app/locale'
 
 export function ProfilingModal({
   isOpen,
@@ -20,6 +21,7 @@ export function ProfilingModal({
   document: SourceEditorDocument
   onClose: () => void
 }): JSX.Element | null {
+  const { t } = useI18n()
   const [runId, setRunId] = useState(0)
   const [summary, setSummary] = useState<ProfilingSummary | null>(null)
   const [elapsedMs, setElapsedMs] = useState(0)
@@ -29,7 +31,7 @@ export function ProfilingModal({
   useEffect(() => {
     if (!isOpen) return
     if (!session) {
-      setError('Tinymist is not ready')
+      setError(t('common.notReady'))
       setIsRunning(false)
       return
     }
@@ -67,30 +69,29 @@ export function ProfilingModal({
         className="editorToolWindow profilingTool"
         role="dialog"
         aria-modal="true"
-        aria-label="Profiling"
+        aria-label={t('profiling.title')}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="editorToolHeader">
           <span><IconActivity size={18} stroke={1.7} aria-hidden="true" /></span>
-          <div><h2>Profiling</h2><p>{workspace.mainFilePath}</p></div>
-          <button type="button" aria-label="Close Profiling" onClick={onClose}>
+          <div><h2>{t('profiling.title')}</h2><p>{workspace.mainFilePath}</p></div>
+          <button type="button" aria-label={`${t('common.close')} ${t('profiling.title')}`} onClick={onClose}>
             <IconX size={17} stroke={1.8} />
           </button>
         </header>
         <div className="profilingBody">
-          {isRunning ? <p className="editorToolState">Collecting a real Tinymist trace…</p> : null}
+          {isRunning ? <p className="editorToolState">{t('profiling.collecting')}</p> : null}
           {error ? <p className="editorToolState isError">{error}</p> : null}
           {summary ? (
             <div className="profilingMetrics">
-              <div><strong>{elapsedMs.toFixed(0)} ms</strong><span>Collection time</span></div>
-              <div><strong>{formatBytes(summary.traceBytes)}</strong><span>Trace data</span></div>
-              <div><strong>{summary.diagnosticCount}</strong><span>Diagnostics</span></div>
-              <div><strong>{formatBytes(summary.stderrBytes)}</strong><span>Compiler log</span></div>
+              <div><strong>{elapsedMs.toFixed(0)} ms</strong><span>{t('profiling.collectionTime')}</span></div>
+              <div><strong>{formatBytes(summary.traceBytes)}</strong><span>{t('profiling.traceData')}</span></div>
+              <div><strong>{summary.diagnosticCount}</strong><span>{t('profiling.diagnostics')}</span></div>
+              <div><strong>{formatBytes(summary.stderrBytes)}</strong><span>{t('profiling.compilerLog')}</span></div>
             </div>
           ) : null}
           <p className="profilingHelp">
-            This runs Tinymist's current-file profiler for the current main document. Full flame
-            graph inspection remains an advanced tool.
+            {t('profiling.help')}
           </p>
           <button
             className="editorToolPrimaryButton"
@@ -98,7 +99,7 @@ export function ProfilingModal({
             disabled={isRunning || !session}
             onClick={() => setRunId((current) => current + 1)}
           >
-            <IconRefresh size={14} stroke={1.8} /> Run again
+            <IconRefresh size={14} stroke={1.8} /> {t('profiling.runAgain')}
           </button>
         </div>
       </section>

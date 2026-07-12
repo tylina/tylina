@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   createColorThemeSubmenu,
+  createLocaleSubmenu,
   createWhitespaceHintDisplaySubmenu
 } from '../../../src/main/editor/settings-menu'
 
@@ -36,5 +37,13 @@ describe('editor settings menu', () => {
     expect(submenu.map((item) => item.checked)).toEqual([true, false, false])
     submenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetTheme).toHaveBeenCalledWith('dark')
+  })
+
+  test('offers system, English, and Chinese locale modes', () => {
+    const onSetLocale = vi.fn()
+    const submenu = createLocaleSubmenu({ selectedLocale: 'system', onSetLocale })
+    expect(submenu.map((item) => item.label)).toEqual(['System', 'English', '简体中文'])
+    submenu[2].click?.({} as never, undefined as never, {} as never)
+    expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
   })
 })

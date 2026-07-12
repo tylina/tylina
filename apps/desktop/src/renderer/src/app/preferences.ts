@@ -4,11 +4,32 @@ import {
   type ColorThemePreference,
   type WhitespaceHintDisplay
 } from '../../../shared/editor-settings'
+import {
+  normalizeLocalePreference,
+  type LocalePreference
+} from '../../../shared/locale'
 
 export const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY =
   'tylina.workspaceSidebarCollapsed'
 export const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay'
 export const COLOR_THEME_STORAGE_KEY = 'tylina.colorTheme'
+export const LOCALE_STORAGE_KEY = 'tylina.locale'
+
+export function createInitialLocalePreference(): LocalePreference {
+  try {
+    return normalizeLocalePreference(window.localStorage.getItem(LOCALE_STORAGE_KEY)) ?? 'system'
+  } catch {
+    return 'system'
+  }
+}
+
+export function persistLocalePreference(locale: LocalePreference): void {
+  try {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale)
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
 
 export function createInitialColorThemePreference(): ColorThemePreference {
   try {

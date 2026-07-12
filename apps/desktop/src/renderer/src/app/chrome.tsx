@@ -7,6 +7,7 @@ import {
 } from '@tabler/icons-react'
 
 import type { Mode } from '../editor/state'
+import { useI18n } from './locale'
 
 const nextProductMode: Record<Mode, Mode> = {
   document: 'split',
@@ -100,14 +101,15 @@ export function AppTitlebar({
   onToggleWorkspaceSidebar,
   onSwitchMode
 }: AppTitlebarProps): JSX.Element {
+  const { t } = useI18n()
   return (
-    <div className="appTitlebar" aria-label="Window controls">
+    <div className="appTitlebar" aria-label={t('chrome.controls')}>
       <div className="appTitlebarControls">
         <button
           className="workspaceSidebarTopToggle"
           type="button"
-          title={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
-          aria-label={isWorkspaceSidebarCollapsed ? 'Open workspaces' : 'Close workspaces'}
+          title={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
+          aria-label={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
           onClick={onToggleWorkspaceSidebar}
         >
           {isWorkspaceSidebarCollapsed ? (
@@ -119,8 +121,8 @@ export function AppTitlebar({
         <button
           className="modeButton"
           type="button"
-          title={`Current mode: ${editorMode}. Click to switch.`}
-          aria-label={`Switch editor mode. Current mode: ${editorMode}.`}
+          title={t('chrome.modeTitle', { mode: editorMode })}
+          aria-label={t('chrome.modeLabel', { mode: editorMode })}
           onClick={() => onSwitchMode(nextProductMode[editorMode])}
         >
           <IconColumns2 size={17} stroke={1.8} aria-hidden="true" />
