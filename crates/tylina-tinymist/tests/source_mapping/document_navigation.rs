@@ -525,6 +525,57 @@ fn resolves_text_adjacent_structure_boundary_as_text_caret() {
 }
 
 #[test]
+fn selects_complete_structures_when_navigation_reaches_their_outer_boundary() {
+    for expression in ["#sym.AA", "#rect(width: 20pt, height: 10pt)"] {
+        let source = format!("Before {expression} After\n");
+        let structure_start = source.find(expression).expect("fixture has structure");
+        let structure_end = structure_start + expression.len();
+        let workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.clone());
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let from_right = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_end,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_end + 1,
+                    selected_end_offset: structure_end + 1,
+                    origin_start_offset: Some(structure_end + 1),
+                    origin_end_offset: Some(structure_end + 1),
+                    direction: DocumentTargetDirection::Left,
+                    intent: None,
+                }),
+            )
+            .expect("left navigation target query should run")
+            .expect("left navigation should select the structure");
+        let from_left = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start - 1,
+                    selected_end_offset: structure_start - 1,
+                    origin_start_offset: Some(structure_start - 1),
+                    origin_end_offset: Some(structure_start - 1),
+                    direction: DocumentTargetDirection::Right,
+                    intent: None,
+                }),
+            )
+            .expect("right navigation target query should run")
+            .expect("right navigation should select the structure");
+
+        for target in [from_right, from_left] {
+            assert_eq!(target.kind.as_str(), "visibleStructure");
+            assert_eq!(
+                &source[target.range.start.offset..target.range.end.offset],
+                expression
+            );
+        }
+    }
+}
+
+#[test]
 fn does_not_upgrade_visible_text_slot_trailing_space_to_structure_selection() {
     let source = "#rect(fill: blue)[test ]\nAfter.\n";
     let text_slot_boundary = source.find("]\nAfter.").expect("fixture has rect body end");

@@ -104,6 +104,35 @@ pub(crate) fn document_deletion_target_for_context(
     )
 }
 
+pub(crate) fn document_navigation_boundary_target_for_context(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    root: &LinkedNode,
+    candidate_offset: usize,
+    context: DocumentTargetContext,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    if context.selected_start_offset != context.selected_end_offset {
+        return Ok(None);
+    }
+
+    let Some(target_node) =
+        document_target_boundary_node_for_deletion(root, candidate_offset, context.direction)
+    else {
+        return Ok(None);
+    };
+
+    document_target_for_semantic_node(
+        source,
+        file_path,
+        doc,
+        &target_node,
+        candidate_offset,
+        true,
+        false,
+    )
+}
+
 pub(crate) fn document_selection_target_for_context(
     source: &Source,
     file_path: &str,

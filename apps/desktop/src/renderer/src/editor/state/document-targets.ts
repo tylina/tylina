@@ -121,7 +121,21 @@ export function createDocumentTargetMoveContext(
 ): DocumentTargetContext | undefined {
   const selection = createEditableDocumentSelection(state)
   const returnTarget = state.documentStructureSelectionReturnTarget
-  if (!selection || selection.start === selection.end || !returnTarget) {
+  if (!selection) {
+    return undefined
+  }
+
+  if (selection.start === selection.end) {
+    return {
+      selectedStartOffset: selection.start,
+      selectedEndOffset: selection.end,
+      originStartOffset: selection.start,
+      originEndOffset: selection.end,
+      direction
+    }
+  }
+
+  if (!returnTarget) {
     return undefined
   }
 

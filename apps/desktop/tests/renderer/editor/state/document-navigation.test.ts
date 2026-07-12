@@ -66,6 +66,26 @@ import {
 } from './helpers'
 
 describe('desktop editor document navigation state', () => {
+  test('passes collapsed caret direction context when Left reaches a structure boundary', () => {
+    const source = '#sym.AA '
+    const structureEnd = source.indexOf(' ')
+    const state = applySelectedSourceRange(
+      createInitialEditorState(source),
+      createSourceRangeForOffsets(createInitialEditorState(source), source.length)
+    )
+
+    expect(createDocumentCaretMoveTargetRange(state, 'left')).toEqual(
+      createSourceRangeForOffsets(state, structureEnd)
+    )
+    expect(createDocumentTargetMoveContext(state, 'left')).toEqual({
+      selectedStartOffset: source.length,
+      selectedEndOffset: source.length,
+      originStartOffset: source.length,
+      originEndOffset: source.length,
+      direction: 'left'
+    })
+  })
+
   test('moves the document caret left and right through English and Chinese source offsets', () => {
     const source = 'Hello 中文 English.\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
