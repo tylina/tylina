@@ -47,6 +47,29 @@ fn resolves_document_targets_from_typst_semantics_without_frontend_scanning() {
 }
 
 #[test]
+fn resolves_rendered_field_access_values_as_complete_document_targets() {
+    let source = "Symbols: #sym.AA #sym.acute\n";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for expression in ["#sym.AA", "#sym.acute"] {
+        let expression_start = source.find(expression).expect("fixture has field access");
+        let member_offset = expression_start + expression.find('.').unwrap() + 1;
+        let target = snapshot
+            .document_target_for_source_offset(MAIN_FILE, member_offset)
+            .expect("document target query should run")
+            .expect("rendered field access target should resolve");
+
+        assert_eq!(target.kind.as_str(), "visibleStructure");
+        assert_eq!(
+            &source[target.range.start.offset..target.range.end.offset],
+            expression
+        );
+
+    }
+}
+
+#[test]
 fn groups_adjacent_invisible_document_targets_until_a_blank_line() {
     let source = "#set text(red)\n#set heading(numbering: \"1.1\")\nVisible text.\n";
     let first_set_offset = source.find("#set text").expect("fixture has first set");

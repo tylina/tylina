@@ -640,6 +640,7 @@ fn should_use_document_target_node(kind: SyntaxKind) -> bool {
             | SyntaxKind::Raw
             | SyntaxKind::Ref
             | SyntaxKind::Label
+            | SyntaxKind::FieldAccess
             | SyntaxKind::FuncCall
             | SyntaxKind::MathCall
             | SyntaxKind::CodeBlock
