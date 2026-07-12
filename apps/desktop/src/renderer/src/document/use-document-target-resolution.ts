@@ -151,6 +151,11 @@ export function useDocumentTargetResolution({
     const workspace = createDocumentTargetMoveWorkspace(sourceState)
     const requestKey = createEditorCompileRequestKey(sourceState)
     const previousRange = sourceState.selectedSourceRange
+    const focusOffset =
+      sourceState.documentSelectionFocusOffset ??
+      (direction === 'left' || direction === 'up'
+        ? previousRange?.start.offset
+        : previousRange?.end.offset)
 
     void documentIntelligence
       .documentTargetForSourceOffset({
@@ -161,7 +166,10 @@ export function useDocumentTargetResolution({
           ? {
               selectedStartOffset: previousRange.start.offset,
               selectedEndOffset: previousRange.end.offset,
-              direction
+              originStartOffset: focusOffset,
+              originEndOffset: focusOffset,
+              direction,
+              intent: 'select'
             }
           : undefined
       })

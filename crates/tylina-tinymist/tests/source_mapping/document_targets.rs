@@ -65,8 +65,66 @@ fn resolves_rendered_field_access_values_as_complete_document_targets() {
             &source[target.range.start.offset..target.range.end.offset],
             expression
         );
-
     }
+}
+
+#[test]
+fn clamps_document_selection_at_invisible_source_boundaries() {
+    let source = "#let x = 1\n\n中文预览样例。\n";
+    let visible_start = source.find("中文").expect("fixture has visible text");
+    let visible_end = source.find('。').expect("fixture has punctuation") + '。'.len_utf8();
+    let blank_line_offset = source.find("\n\n").expect("fixture has blank line") + 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: visible_end,
+                selected_end_offset: visible_end,
+                origin_start_offset: Some(visible_end),
+                origin_end_offset: Some(visible_end),
+                direction: DocumentTargetDirection::Up,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("selection target query should run")
+        .expect("selection should clamp to the visible text boundary");
+
+    assert_eq!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, visible_start);
+    assert_eq!(target.range.end.offset, visible_start);
+}
+
+#[test]
+fn resolves_document_selection_across_plain_source_line_breaks() {
+    let source = "First line\nSecond line\n";
+    let previous_line_offset = source.find("line").expect("fixture has first line") + 2;
+    let current_offset = source.find("Second").expect("fixture has second line") + 2;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            previous_line_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: current_offset,
+                selected_end_offset: current_offset,
+                origin_start_offset: Some(current_offset),
+                origin_end_offset: Some(current_offset),
+                direction: DocumentTargetDirection::Up,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("selection target query should run")
+        .expect("previous visible line target should resolve");
+
+    assert_eq!(target.kind.as_str(), "text");
+    assert_eq!(target.range.start.offset, previous_line_offset);
+    assert_eq!(target.range.end.offset, previous_line_offset);
 }
 
 #[test]

@@ -107,6 +107,7 @@ pub enum DocumentTargetDirection {
 #[serde(rename_all = "camelCase")]
 pub enum DocumentTargetIntent {
     Delete,
+    Select,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

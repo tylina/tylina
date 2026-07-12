@@ -19,10 +19,10 @@ pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 
 use document::{
     block_equation_target_range_for_node, collapsed_source_range,
-    document_deletion_target_for_context, document_structure_entry_target_for_context,
-    document_target_for_semantic_node, document_target_leaf_at,
-    document_target_semantic_node_for_node, label_attach_target_node_before_offset,
-    non_text_document_target_range_for_node,
+    document_deletion_target_for_context, document_selection_target_for_context,
+    document_structure_entry_target_for_context, document_target_for_semantic_node,
+    document_target_leaf_at, document_target_semantic_node_for_node,
+    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
 use rendered::{
     collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
@@ -171,6 +171,17 @@ impl CompiledMappingSnapshot {
                 {
                     return Ok(Some(target));
                 }
+            }
+
+            if context.intent == Some(DocumentTargetIntent::Select) {
+                return document_selection_target_for_context(
+                    &source,
+                    &file_path,
+                    &doc,
+                    &root,
+                    source_offset,
+                    context,
+                );
             }
 
             if let Some(target) =
