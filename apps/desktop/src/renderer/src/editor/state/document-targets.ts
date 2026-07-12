@@ -87,6 +87,24 @@ export function createDocumentCaretMoveTargetRange(
   })
 }
 
+export function applyDocumentStructureSelectionReturnMove(
+  state: EditorState,
+  direction: DocumentArrowDirection
+): EditorState | null {
+  const returnTarget = state.documentStructureSelectionReturnTarget
+  const selection = createEditableDocumentSelection(state)
+  if (
+    !returnTarget ||
+    !selection ||
+    selection.start === selection.end ||
+    !isOppositeDocumentArrowDirection(direction, returnTarget.enteredByDirection)
+  ) {
+    return null
+  }
+
+  return applyDocumentSelectionOriginRange(state, returnTarget)
+}
+
 function createDocumentTargetBoundaryMoveRange(
   state: EditorState,
   range: SourceRange,

@@ -4,6 +4,7 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDeletionTargetResolution,
   applyDocumentSelectionMove,
+  applyDocumentStructureSelectionReturnMove,
   applyResolvedDocumentSelectionMove,
   applyDocumentTargetMoveIntent,
   canApplyDocumentTargetMoveResolution,
@@ -80,6 +81,15 @@ export function useDocumentTargetResolution({
     granularity: DocumentMoveGranularity = 'character',
     onSettled?: () => void
   ): void {
+    const returnState = applyDocumentStructureSelectionReturnMove(sourceState, direction)
+    if (returnState) {
+      setEditorState((currentState) =>
+        applyDocumentStructureSelectionReturnMove(currentState, direction) ?? currentState
+      )
+      onSettled?.()
+      return
+    }
+
     if (!documentIntelligence) {
       onSettled?.()
       return

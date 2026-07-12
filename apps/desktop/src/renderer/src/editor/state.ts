@@ -130,6 +130,7 @@ export {
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentSelectionMove,
   applyResolvedDocumentSelectionMove,
+  applyDocumentStructureSelectionReturnMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedSelectionBoxes,

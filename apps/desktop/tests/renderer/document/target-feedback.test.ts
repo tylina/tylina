@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   applyDocumentCaretMappingResult,
   applyDocumentDeletionTargetResolution,
+  applyDocumentStructureSelectionReturnMove,
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
@@ -317,6 +318,29 @@ describe('document target feedback', () => {
     expect(restored?.selectedSourceRange).toEqual(originRange)
     expect(restored?.documentAnchor).toBeNull()
     expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
+  })
+
+  test('restores the caret after trailing whitespace before querying the structure again', () => {
+    const source = '#sym.AA After\n'
+    const rendered = renderSource(source)
+    const structureEnd = source.indexOf(' ')
+    const originRange = sourceRange(rendered, structureEnd + 1)
+    const selected = applyDocumentStructureSelectionRange(
+      applySelectedSourceRange(rendered, originRange),
+      sourceRange(rendered, 0, structureEnd),
+      {
+        enteredByDirection: 'left',
+        originKind: 'text-caret',
+        originRange
+      }
+    )
+
+    const restored = applyDocumentStructureSelectionReturnMove(selected, 'right')
+
+    expect(restored?.selectedSourceRange).toEqual(originRange)
+    expect(restored?.selectedSourceRange?.start.offset).toBe('#sym.AA '.length)
+    expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
+    expect(applyDocumentStructureSelectionReturnMove(selected, 'left')).toBeNull()
   })
 
   test('passes selected structure context only when movement should enter inner editable text', () => {
