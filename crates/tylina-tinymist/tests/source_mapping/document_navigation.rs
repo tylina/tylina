@@ -779,6 +779,60 @@ fn does_not_upgrade_visible_text_slot_inner_space_to_structure_selection() {
 }
 
 #[test]
+fn does_not_upgrade_a_content_block_blank_line_to_outer_structure_selection() {
+    let source = "#rect[test\n\ntest]\nAfter.\n";
+    let blank_line_offset = source.find("\n\n").expect("fixture has body blank line") + 1;
+    let first_text_end = source.find("\n\n").expect("fixture has first body line");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let direct_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, blank_line_offset)
+        .expect("blank line target query should run");
+    let navigation_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: first_text_end,
+                selected_end_offset: first_text_end,
+                origin_start_offset: Some(first_text_end),
+                origin_end_offset: Some(first_text_end),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("blank line navigation target query should run");
+    let selection_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: first_text_end,
+                selected_end_offset: first_text_end,
+                origin_start_offset: Some(first_text_end),
+                origin_end_offset: Some(first_text_end),
+                direction: DocumentTargetDirection::Down,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("blank line selection target query should run")
+        .expect("blank line selection should remain in the text range");
+
+    assert!(
+        direct_target.is_none(),
+        "a content-mode blank line should fall through to an anchor: {direct_target:?}"
+    );
+    assert!(
+        navigation_target.is_none(),
+        "navigation into a content-mode blank line should fall through to an anchor: {navigation_target:?}"
+    );
+    assert_eq!(selection_target.kind.as_str(), "text");
+    assert_eq!(selection_target.range.start.offset, blank_line_offset);
+    assert_eq!(selection_target.range.end.offset, blank_line_offset);
+}
+
+#[test]
 fn does_not_upgrade_figure_caption_trailing_space_to_structure_selection() {
     let source = "#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption ],\n) <fig:rect>\nAfter.\n";
     let caption_boundary = source

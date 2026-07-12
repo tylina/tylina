@@ -34,21 +34,58 @@ pub(crate) fn document_paired_target_for_node(
     }))
 }
 
-pub(crate) fn document_empty_paired_deletion_target(
+pub(crate) fn document_paired_deletion_boundary_target(
     source: &Source,
     file_path: &str,
     doc: &TypstDocument,
     root: &LinkedNode,
     caret_offset: usize,
+    direction: crate::types::DocumentTargetDirection,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let collapsed_caret = caret_offset..caret_offset;
-    let Some(target_node) = document_paired_target_node_for_selection(root, &collapsed_caret)
+    let Some(target_node) =
+        document_paired_target_node_at_content_boundary(root, caret_offset, direction)
     else {
         return Ok(None);
     };
-    if !document_paired_kind_and_content_range(&target_node)
-        .is_some_and(|(_, content_range)| content_range.is_empty())
-    {
+
+    document_target_for_semantic_node(
+        source,
+        file_path,
+        doc,
+        &target_node,
+        caret_offset,
+        true,
+        false,
+    )
+}
+
+pub(crate) fn document_paired_navigation_boundary_target(
+    source: &Source,
+    file_path: &str,
+    doc: &TypstDocument,
+    root: &LinkedNode,
+    candidate_offset: usize,
+    context: DocumentTargetContext,
+) -> Result<Option<DocumentTarget>, SourceMappingError> {
+    if context.selected_start_offset != context.selected_end_offset {
+        return Ok(None);
+    }
+    let caret_offset = nearest_char_boundary(source.text(), context.selected_start_offset);
+    let candidate_offset = nearest_char_boundary(source.text(), candidate_offset);
+    let Some(target_node) =
+        document_paired_target_node_at_content_boundary(root, caret_offset, context.direction)
+    else {
+        return Ok(None);
+    };
+    let pair_range = document_target_source_range(&target_node);
+    let crosses_delimiter = match context.direction {
+        crate::types::DocumentTargetDirection::Left | crate::types::DocumentTargetDirection::Up => {
+            candidate_offset == pair_range.start
+        }
+        crate::types::DocumentTargetDirection::Right
+        | crate::types::DocumentTargetDirection::Down => candidate_offset == pair_range.end,
+    };
+    if !crosses_delimiter {
         return Ok(None);
     }
 
@@ -57,7 +94,7 @@ pub(crate) fn document_empty_paired_deletion_target(
         file_path,
         doc,
         &target_node,
-        caret_offset,
+        candidate_offset,
         true,
         false,
     )
@@ -171,6 +208,30 @@ fn document_paired_target_node_for_selection<'a>(
     }
 
     None
+}
+
+fn document_paired_target_node_at_content_boundary<'a>(
+    node: &LinkedNode<'a>,
+    caret_offset: usize,
+    direction: crate::types::DocumentTargetDirection,
+) -> Option<LinkedNode<'a>> {
+    for child in node.children() {
+        if let Some(target) =
+            document_paired_target_node_at_content_boundary(&child, caret_offset, direction)
+        {
+            return Some(target);
+        }
+    }
+
+    let (_, content_range) = document_paired_kind_and_content_range(node)?;
+    let is_boundary = match direction {
+        crate::types::DocumentTargetDirection::Left | crate::types::DocumentTargetDirection::Up => {
+            caret_offset == content_range.start
+        }
+        crate::types::DocumentTargetDirection::Right
+        | crate::types::DocumentTargetDirection::Down => caret_offset == content_range.end,
+    };
+    is_boundary.then(|| node.clone())
 }
 
 fn document_paired_target_node_crossed_by_selection<'a>(

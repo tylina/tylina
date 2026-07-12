@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   applyDocumentTargetMoveIntent,
+  applyResolvedDocumentSelectionMove,
   applyDocumentStructureSelectionReturnMove,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
@@ -137,6 +138,74 @@ describe('document target boundary matrix', () => {
     )
     expectFeedback(exterior, 'anchor')
     expect(exterior?.selectedSourceRange).toEqual(sourceRange(rendered, end))
+  })
+
+  test.each(['*text*', '_text_'])(
+    '%s content-end Right selects the pair, then Right exits instead of looping',
+    (expression) => {
+      const rendered = renderSource(`${expression}\n`)
+      const contentEnd = expression.length - 1
+      const pairRange = sourceRange(rendered, 0, expression.length)
+      const candidateRange = createDocumentCaretMoveTargetRange(
+        selectCaret(rendered, contentEnd),
+        'right'
+      )!
+      const selected = applyDocumentTargetMoveIntent(
+        selectCaret(rendered, contentEnd),
+        createDocumentTargetMoveIntent({
+          candidateRange,
+          direction: 'right',
+          target: { kind: 'visibleStructure', range: pairRange }
+        })
+      )!
+
+      expectFeedback(selected, 'visible-selection')
+      expect(selected.documentStructureSelectionReturnTarget?.originRange).toEqual(
+        sourceRange(rendered, contentEnd)
+      )
+      expect(applyDocumentStructureSelectionReturnMove(selected, 'right')).toBeNull()
+      expect(applyDocumentStructureSelectionReturnMove(selected, 'left')?.selectedSourceRange)
+        .toEqual(sourceRange(rendered, contentEnd))
+
+      const exitCandidate = createDocumentCaretMoveTargetRange(selected, 'right')!
+      const exited = applyDocumentTargetMoveIntent(
+        selected,
+        createDocumentTargetMoveIntent({
+          candidateRange: exitCandidate,
+          direction: 'right',
+          target: null
+        })
+      )
+      expectFeedback(exited, 'anchor')
+      expect(exited?.selectedSourceRange).toEqual(sourceRange(rendered, expression.length))
+    }
+  )
+
+  test('Shift expansion from inside a structure absorbs its complete range, then continues outside', () => {
+    const source = '#rect[text sel] tail\n'
+    const rendered = renderSource(source)
+    const structureEnd = source.indexOf(' tail')
+    const internalCaret = source.indexOf('sel')
+    const structureRange = sourceRange(rendered, 0, structureEnd)
+    const absorbed = applyResolvedDocumentSelectionMove(
+      selectCaret(rendered, internalCaret),
+      'right',
+      { kind: 'visibleStructure', range: structureRange }
+    )
+
+    expect(absorbed.selectedSourceRange).toEqual(structureRange)
+    expect(absorbed.documentSelectionAnchorOffset).toBe(0)
+    expect(absorbed.documentSelectionFocusOffset).toBe(structureEnd)
+
+    const continued = applyResolvedDocumentSelectionMove(absorbed, 'right', {
+      kind: 'text',
+      range: sourceRange(rendered, structureEnd + 1)
+    })
+    expect(continued.selectedSourceRange).toEqual(
+      sourceRange(rendered, 0, structureEnd + 1)
+    )
+    expect(continued.documentSelectionAnchorOffset).toBe(0)
+    expect(continued.documentSelectionFocusOffset).toBe(structureEnd + 1)
   })
 
   test.each([

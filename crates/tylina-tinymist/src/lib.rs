@@ -20,7 +20,8 @@ pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 use document::{
     block_equation_target_range_for_node, collapsed_source_range,
     document_deletion_target_for_context,
-    document_open_ended_navigation_boundary_target_for_context, document_paired_target_for_context,
+    document_open_ended_navigation_boundary_target_for_context,
+    document_paired_navigation_boundary_target, document_paired_target_for_context,
     document_paired_text_entry_target_at_offset, document_selection_target_for_context,
     document_structure_entry_target_for_context, document_target_for_semantic_node,
     document_target_leaf_at, document_target_semantic_node_for_node,
@@ -193,6 +194,17 @@ impl CompiledMappingSnapshot {
             }
 
             if context.intent.is_none() {
+                if let Some(target) = document_paired_navigation_boundary_target(
+                    &source,
+                    &file_path,
+                    &doc,
+                    &root,
+                    source_offset,
+                    context,
+                )? {
+                    return Ok(Some(target));
+                }
+
                 if let Some(target) = document_open_ended_navigation_boundary_target_for_context(
                     &source,
                     &file_path,
@@ -212,10 +224,15 @@ impl CompiledMappingSnapshot {
             }
         }
 
-        if let Some(target) =
-            document_paired_text_entry_target_at_offset(&source, &file_path, &root, source_offset)?
-        {
-            return Ok(Some(target));
+        if context.is_none() {
+            if let Some(target) = document_paired_text_entry_target_at_offset(
+                &source,
+                &file_path,
+                &root,
+                source_offset,
+            )? {
+                return Ok(Some(target));
+            }
         }
 
         let Some(leaf) = document_target_leaf_at(&root, source_offset) else {

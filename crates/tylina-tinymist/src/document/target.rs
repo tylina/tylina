@@ -4,9 +4,10 @@ use tinymist_std::typst::TypstDocument;
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use super::paired::{
-    document_empty_paired_deletion_target, document_paired_selection_target,
+    document_paired_deletion_boundary_target, document_paired_selection_target,
     document_paired_target_for_node,
 };
+use super::text_slot::is_visible_text_slot_without_rendered_caret;
 
 use crate::{
     SourceMappingError,
@@ -57,9 +58,14 @@ pub(crate) fn document_deletion_target_for_context(
         },
     );
 
-    if let Some(target) =
-        document_empty_paired_deletion_target(source, file_path, doc, root, caret_offset)?
-    {
+    if let Some(target) = document_paired_deletion_boundary_target(
+        source,
+        file_path,
+        doc,
+        root,
+        caret_offset,
+        context.direction,
+    )? {
         return Ok(Some(target));
     }
 
@@ -174,6 +180,59 @@ pub(crate) fn document_selection_target_for_context(
         candidate_offset,
     )? {
         return Ok(Some(target));
+    }
+    let boundary_side = match context.direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => Side::After,
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => Side::Before,
+    };
+    if let Some(boundary_leaf) = root.leaf_at(candidate_offset, boundary_side)
+        && let Some(target_node) = document_target_semantic_node_for_node(&boundary_leaf)
+    {
+        let target_range = document_target_source_range(&target_node);
+        let reaches_target_boundary = match context.direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+                candidate_offset == target_range.start
+            }
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+                candidate_offset == target_range.end
+            }
+        };
+        let overlaps_target =
+            proposed_range.start < target_range.end && target_range.start < proposed_range.end;
+        if reaches_target_boundary && overlaps_target {
+            return document_target_for_semantic_node(
+                source,
+                file_path,
+                doc,
+                &target_node,
+                candidate_offset,
+                true,
+                false,
+            );
+        }
+    }
+    for probe_side in [Side::Before, Side::After] {
+        let Some(probe_leaf) = root.leaf_at(candidate_offset, probe_side) else {
+            continue;
+        };
+        let Some(target_node) = document_target_semantic_node_for_node(&probe_leaf) else {
+            continue;
+        };
+        let range = document_target_source_range(&target_node);
+        if document_target_kind_for_node_range(doc, source, &target_node, &range)
+            == DocumentTargetKind::VisibleStructure
+            && is_visible_text_slot_without_rendered_caret(
+                source.text(),
+                &target_node,
+                candidate_offset,
+            )
+        {
+            return Ok(Some(DocumentTarget {
+                kind: DocumentTargetKind::Text,
+                range: collapsed_source_range(source, file_path, candidate_offset)?,
+                paired: None,
+            }));
+        }
     }
     let side = match context.direction {
         DocumentTargetDirection::Left | DocumentTargetDirection::Up => Side::Before,
@@ -374,70 +433,6 @@ fn is_line_start_document_target_boundary(
     source_text[line_start..source_offset]
         .chars()
         .all(char::is_whitespace)
-}
-
-fn is_visible_text_slot_without_rendered_caret(
-    source_text: &str,
-    target_node: &LinkedNode,
-    source_offset: usize,
-) -> bool {
-    let target_range = document_target_source_range(target_node);
-    if !source_range_contains_cursor_or_end(&target_range, source_offset) {
-        return false;
-    }
-
-    let Some(before_leaf) = target_node.leaf_at(source_offset, Side::Before) else {
-        return false;
-    };
-
-    if is_plain_text_leaf_inside_range(&before_leaf, &target_range)
-        && source_range_contains_cursor_or_end(&before_leaf.range(), source_offset)
-    {
-        return true;
-    }
-
-    if is_same_line_text_slot_space(source_text, &before_leaf, &target_range, source_offset) {
-        return true;
-    }
-
-    target_node
-        .leaf_at(source_offset, Side::After)
-        .is_some_and(|after_leaf| {
-            is_same_line_text_slot_space(source_text, &after_leaf, &target_range, source_offset)
-        })
-}
-
-fn is_same_line_text_slot_space(
-    source_text: &str,
-    leaf: &LinkedNode,
-    target_range: &Range<usize>,
-    source_offset: usize,
-) -> bool {
-    if leaf.kind() != SyntaxKind::Space
-        || !source_range_contains_cursor_or_end(&leaf.range(), source_offset)
-    {
-        return false;
-    }
-
-    let space_range = leaf.range();
-    if source_text
-        .get(space_range.start..space_range.end)
-        .is_none_or(|text| text.contains('\n'))
-    {
-        return false;
-    }
-
-    leaf.prev_leaf()
-        .is_some_and(|previous_leaf| is_plain_text_leaf_inside_range(&previous_leaf, target_range))
-        || leaf
-            .next_leaf()
-            .is_some_and(|next_leaf| is_plain_text_leaf_inside_range(&next_leaf, target_range))
-}
-
-fn is_plain_text_leaf_inside_range(leaf: &LinkedNode, range: &Range<usize>) -> bool {
-    leaf.kind() == SyntaxKind::Text
-        && range.start <= leaf.range().start
-        && leaf.range().end <= range.end
 }
 
 fn expand_contiguous_invisible_document_target_range(

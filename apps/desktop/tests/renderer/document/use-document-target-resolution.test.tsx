@@ -43,7 +43,7 @@ describe('document target resolution commands', () => {
       paired: { kind: 'emph', contentRange }
     })
     const sourceCommands = commandSpies()
-    const controller = await renderController({
+    const { controller } = await renderController({
       state,
       documentTargetForSourceOffset,
       sourceCommands
@@ -61,7 +61,7 @@ describe('document target resolution commands', () => {
   test('wraps when the provider does not confirm the requested style', async () => {
     const state = selectedState('text', 0, 4)
     const sourceCommands = commandSpies()
-    const controller = await renderController({
+    const { controller } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn().mockResolvedValue(null),
       sourceCommands
@@ -81,7 +81,7 @@ describe('document target resolution commands', () => {
     const pairRange = sourceRange(state, 0, 2)
     const contentRange = sourceRange(state, 1, 1)
     const sourceCommands = commandSpies()
-    const controller = await renderController({
+    const { controller } = await renderController({
       state,
       documentTargetForSourceOffset: vi.fn().mockResolvedValue({
         kind: 'visibleStructure',
@@ -99,6 +99,70 @@ describe('document target resolution commands', () => {
     expect(sourceCommands.deleteRange).toHaveBeenCalledWith(pairRange)
     expect(sourceCommands.delete).not.toHaveBeenCalled()
   })
+
+  test.each([
+    ['backspace', 1, 0],
+    ['delete', 5, 6]
+  ] as const)('moves %s across a protected nonempty pair delimiter without deleting it', async (
+    direction,
+    caret,
+    expectedBoundary
+  ) => {
+    const state = selectedState('*text*', caret, caret)
+    const pairRange = sourceRange(state, 0, 6)
+    const contentRange = sourceRange(state, 1, 5)
+    const sourceCommands = commandSpies()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'visibleStructure',
+        range: pairRange,
+        paired: { kind: 'strong', contentRange }
+      }),
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion(direction)
+      await Promise.resolve()
+    })
+
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+    expect(sourceCommands.deleteRange).not.toHaveBeenCalled()
+    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(
+      expectedBoundary
+    )
+  })
+
+  test('serializes rapid paired navigation so the second Right exits the selected pair', async () => {
+    const state = selectedState('*text*', 5, 5)
+    const pairRange = sourceRange(state, 0, 6)
+    const contentRange = sourceRange(state, 1, 5)
+    const documentTargetForSourceOffset = vi.fn().mockImplementation((request) =>
+      request.context?.selectedStartOffset === 5 &&
+      request.context?.selectedEndOffset === 5
+        ? Promise.resolve({
+            kind: 'visibleStructure',
+            range: pairRange,
+            paired: { kind: 'strong', contentRange }
+          })
+        : Promise.resolve(null)
+    )
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      sourceCommands: commandSpies()
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMove('right')
+      controller.resolveDocumentTargetMove('right')
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
+    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(6)
+  })
 })
 
 async function renderController({
@@ -109,8 +173,12 @@ async function renderController({
   state: EditorState
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
   sourceCommands: ReturnType<typeof commandSpies>
-}): Promise<DocumentTargetResolutionController> {
+}): Promise<{
+  controller: DocumentTargetResolutionController
+  getState(): EditorState
+}> {
   let controller: DocumentTargetResolutionController | null = null
+  let latestState = state
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -127,6 +195,9 @@ async function renderController({
         onController={(next) => {
           controller = next
         }}
+        onState={(next) => {
+          latestState = next
+        }}
       />
     )
   })
@@ -134,23 +205,29 @@ async function renderController({
   if (!controller) {
     throw new Error('controller did not render')
   }
-  return controller
+  return {
+    controller,
+    getState: () => latestState
+  }
 }
 
 function ControllerHarness({
   initialState,
   documentIntelligence,
   sourceCommands,
-  onController
+  onController,
+  onState
 }: {
   initialState: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
   sourceCommands: DocumentSourceCommands
   onController(controller: DocumentTargetResolutionController): void
+  onState(state: EditorState): void
 }): null {
   const [state, setState] = useState(initialState)
   const stateRef = useRef(state)
   stateRef.current = state
+  onState(state)
   onController(useDocumentTargetResolution({
     documentIntelligence,
     editorStateRef: stateRef,

@@ -651,12 +651,23 @@ export function applyResolvedDocumentSelectionMove(
     return state
   }
 
-  const anchorOffset =
+  const currentAnchorOffset =
     state.documentSelectionAnchorOffset ??
     (isBackwardDocumentArrowDirection(direction) ? selection.end : selection.start)
+  const targetStartOffset = Math.min(target.range.start.offset, target.range.end.offset)
+  const targetEndOffset = Math.max(target.range.start.offset, target.range.end.offset)
+  const anchorIsInsideAtomicTarget =
+    target.kind !== 'text' &&
+    targetStartOffset <= currentAnchorOffset &&
+    currentAnchorOffset <= targetEndOffset
+  const anchorOffset = anchorIsInsideAtomicTarget
+    ? isBackwardDocumentArrowDirection(direction)
+      ? targetEndOffset
+      : targetStartOffset
+    : currentAnchorOffset
   const nextFocusOffset = isBackwardDocumentArrowDirection(direction)
-    ? Math.min(target.range.start.offset, target.range.end.offset)
-    : Math.max(target.range.start.offset, target.range.end.offset)
+    ? targetStartOffset
+    : targetEndOffset
   const selectedSourceRange = createSourceRangeForSelection({
     source,
     mainFilePath: filePath,

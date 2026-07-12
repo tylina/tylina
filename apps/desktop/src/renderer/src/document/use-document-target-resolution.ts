@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -71,11 +72,52 @@ export function useDocumentTargetResolution({
   sourceCommands: DocumentSourceCommands
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
 }): DocumentTargetResolutionController {
+  const commandQueueRef = useRef<Array<(onSettled: () => void) => void>>([])
+  const isCommandRunningRef = useRef(false)
+
+  function updateEditorStateSynchronously(update: (state: EditorState) => EditorState): void {
+    const currentState = editorStateRef.current
+    const nextState = update(currentState)
+    if (nextState === currentState) {
+      return
+    }
+    editorStateRef.current = nextState
+    setEditorState(nextState)
+  }
+
+  function enqueueDocumentCommand(command: (onSettled: () => void) => void): void {
+    commandQueueRef.current.push(command)
+    runNextDocumentCommand()
+  }
+
+  function runNextDocumentCommand(): void {
+    if (isCommandRunningRef.current) {
+      return
+    }
+    const command = commandQueueRef.current.shift()
+    if (!command) {
+      return
+    }
+
+    isCommandRunningRef.current = true
+    command(() => {
+      isCommandRunningRef.current = false
+      window.setTimeout(runNextDocumentCommand, 0)
+    })
+  }
+
   function resolveDocumentTargetMove(
     direction: DocumentArrowDirection,
     granularity: DocumentMoveGranularity = 'character'
   ): void {
-    resolveDocumentTargetMoveFromState(editorStateRef.current, direction, granularity)
+    enqueueDocumentCommand((onSettled) => {
+      resolveDocumentTargetMoveFromState(
+        editorStateRef.current,
+        direction,
+        granularity,
+        onSettled
+      )
+    })
   }
 
   function resolveDocumentTargetMoveFromState(
@@ -86,7 +128,7 @@ export function useDocumentTargetResolution({
   ): void {
     const returnState = applyDocumentStructureSelectionReturnMove(sourceState, direction)
     if (returnState) {
-      setEditorState((currentState) =>
+      updateEditorStateSynchronously((currentState) =>
         applyDocumentStructureSelectionReturnMove(currentState, direction) ?? currentState
       )
       onSettled?.()
@@ -121,7 +163,7 @@ export function useDocumentTargetResolution({
         context
       })
       .then((target) => {
-        setEditorState((currentState) => {
+        updateEditorStateSynchronously((currentState) => {
           if (!canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,
             workspace,
@@ -147,9 +189,22 @@ export function useDocumentTargetResolution({
     direction: DocumentArrowDirection,
     granularity: DocumentMoveGranularity = 'character'
   ): void {
+    enqueueDocumentCommand((onSettled) => {
+      resolveDocumentSelectionMoveNow(direction, granularity, onSettled)
+    })
+  }
+
+  function resolveDocumentSelectionMoveNow(
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity,
+    onSettled: () => void
+  ): void {
     const sourceState = editorStateRef.current
     if (!documentIntelligence) {
-      setEditorState((state) => applyDocumentSelectionMove(state, direction, granularity))
+      updateEditorStateSynchronously((state) =>
+        applyDocumentSelectionMove(state, direction, granularity)
+      )
+      onSettled()
       return
     }
 
@@ -159,6 +214,7 @@ export function useDocumentTargetResolution({
       granularity
     )
     if (!candidateRange) {
+      onSettled()
       return
     }
     const workspace = createDocumentTargetMoveWorkspace(sourceState)
@@ -187,7 +243,7 @@ export function useDocumentTargetResolution({
           : undefined
       })
       .then((target) => {
-        setEditorState((currentState) => {
+        updateEditorStateSynchronously((currentState) => {
           if (!canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,
             workspace,
@@ -199,14 +255,26 @@ export function useDocumentTargetResolution({
         })
       })
       .catch(() => undefined)
+      .finally(onSettled)
   }
 
   function resolveDocumentDeletion(
     direction: DocumentDeletionDirection,
     granularity: DocumentDeletionGranularity = 'character'
   ): void {
+    enqueueDocumentCommand((onSettled) => {
+      resolveDocumentDeletionNow(direction, granularity, onSettled)
+    })
+  }
+
+  function resolveDocumentDeletionNow(
+    direction: DocumentDeletionDirection,
+    granularity: DocumentDeletionGranularity,
+    onSettled: () => void
+  ): void {
     if (!documentIntelligence) {
       sourceCommands.delete(direction, granularity)
+      onSettled()
       return
     }
 
@@ -215,6 +283,7 @@ export function useDocumentTargetResolution({
     const context = createDocumentDeletionTargetContext(sourceState, direction)
     if (!probeRange || !context || !sourceState.selectedSourceRange) {
       sourceCommands.delete(direction, granularity)
+      onSettled()
       return
     }
 
@@ -252,7 +321,43 @@ export function useDocumentTargetResolution({
           return
         }
 
-        setEditorState((currentState) => {
+        if (target.paired) {
+          const contentBoundary = direction === 'backspace'
+            ? target.paired.contentRange.start
+            : target.paired.contentRange.end
+          const pairBoundary = direction === 'backspace'
+            ? target.range.start
+            : target.range.end
+          const isAtProtectedContentBoundary =
+            previousRange.start.offset === previousRange.end.offset &&
+            previousRange.filePath === target.range.filePath &&
+            previousRange.start.offset === contentBoundary.offset
+
+          if (isAtProtectedContentBoundary) {
+            const boundaryRange = {
+              filePath: target.range.filePath,
+              start: { ...pairBoundary },
+              end: { ...pairBoundary }
+            }
+            updateEditorStateSynchronously((currentState) => {
+              if (!canApplyDocumentEditTargetResolution(currentState, {
+                requestKey,
+                workspace,
+                previousRange
+              })) {
+                return currentState
+              }
+
+              return applyDocumentTargetMoveIntent(currentState, {
+                kind: 'placeholder-anchor',
+                range: boundaryRange
+              }) ?? currentState
+            })
+            return
+          }
+        }
+
+        updateEditorStateSynchronously((currentState) => {
           if (!canApplyDocumentEditTargetResolution(currentState, {
             requestKey,
             workspace,
@@ -270,6 +375,7 @@ export function useDocumentTargetResolution({
         })
       })
       .catch(() => undefined)
+      .finally(onSettled)
   }
 
   function toggleDocumentInlineStyle(style: 'strong' | 'emph'): void {

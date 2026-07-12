@@ -206,6 +206,8 @@ Strong 与 emph 的 opening/closing marker 由 provider 返回完整 pair range 
 
 输入 `*`、`_` 时以一次 source action 插入成对 marker，collapsed caret 落在 pair 内；包裹非折叠 selection 后保持完整 pair 被选中。Strong/emph 的正文仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
 
+正文 caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；只有 provider 确认 content range 为空时才一次删除整对。
+
 ### Invisible source
 
 方向键从 visible target 边界遇到 invisible segment 时打开对应 lens/code area。Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。
@@ -225,6 +227,10 @@ Document selection 有两套互补机制:
 - Primary+Shift+Up/Down 与 Shift+Up/Down 保持相同 target 语义；
 - 从 structure 内部向外扩展时，结构作为原子范围并入 selection；
 - 从结构外部扩展时，不进入内部挑一小段不可删除文本。
+
+当 anchor 位于 structure 内部而 focus 越过其边界时，provider 返回完整 structure range，selection anchor 归一化到相反的 structure 边界；之后继续 Shift+方向键从当前 structure 外边缘扩展，而不是重新进入内部或停在 delimiter。若原 anchor 本来就在 structure 外部，则保留原 anchor，只把完整 structure 并入连续 selection。
+
+Content block 内的普通空格、换行与空行仍属于 content/text editing slot。它们没有 glyph caret 时使用 placeholder anchor；Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空就升级成外层 call selection。该判断来自 `ContentBlock` syntax ancestry，不从换行或括号文本猜测。
 
 ### Selection ladder
 
