@@ -576,20 +576,14 @@ fn keeps_intrinsically_invisible_bindings_invisible_when_they_contain_content() 
 }
 
 #[test]
-fn exposes_strong_emph_and_raw_as_provider_confirmed_paired_targets() {
-    let source = "_emph_ *strong* `raw`\n```python\nprint(1)\n```\n";
+fn exposes_strong_and_emph_as_provider_confirmed_paired_targets() {
+    let source = "_emph_ *strong*\n";
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
     for (expression, content, expected_kind) in [
         ("_emph_", "emph", DocumentPairedTargetKind::Emph),
         ("*strong*", "strong", DocumentPairedTargetKind::Strong),
-        ("`raw`", "raw", DocumentPairedTargetKind::Raw),
-        (
-            "```python\nprint(1)\n```",
-            "python\nprint(1)\n",
-            DocumentPairedTargetKind::Raw,
-        ),
     ] {
         let pair_start = source.find(expression).expect("fixture has paired target");
         let pair_end = pair_start + expression.len();
@@ -639,31 +633,6 @@ fn moves_a_caret_after_strong_or_emph_back_inside_the_closing_marker() {
         assert_eq!(target.kind.as_str(), "text");
         assert_eq!(target.range.start.offset, content_end);
         assert_eq!(target.range.end.offset, content_end);
-    }
-}
-
-#[test]
-fn keeps_raw_targets_atomic_instead_of_exposing_delimiter_carets() {
-    for expression in ["`raw`", "```python\nprint(1)\n```"] {
-        let source = format!("{expression}\n");
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        let target = snapshot
-            .document_target_for_source_offset(MAIN_FILE, expression.len() / 2)
-            .expect("raw target query should run")
-            .expect("raw target should resolve atomically");
-
-        assert_ne!(target.kind.as_str(), "text");
-        assert_eq!(target.range.start.offset, 0);
-        assert_eq!(target.range.end.offset, expression.len());
-        assert_eq!(
-            target
-                .paired
-                .expect("raw target should expose paired metadata")
-                .kind,
-            DocumentPairedTargetKind::Raw
-        );
     }
 }
 

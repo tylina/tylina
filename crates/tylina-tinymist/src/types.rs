@@ -101,7 +101,6 @@ pub struct DocumentTarget {
 pub enum DocumentPairedTargetKind {
     Strong,
     Emph,
-    Raw,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

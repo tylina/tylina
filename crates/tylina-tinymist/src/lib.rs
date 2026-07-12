@@ -19,7 +19,7 @@ pub use world::{TylinaCompilerFeat, TylinaPathAccess};
 
 use document::{
     block_equation_target_range_for_node, collapsed_source_range,
-    document_atomic_paired_target_at_offset, document_deletion_target_for_context,
+    document_deletion_target_for_context,
     document_open_ended_navigation_boundary_target_for_context, document_paired_target_for_context,
     document_paired_text_entry_target_at_offset, document_selection_target_for_context,
     document_structure_entry_target_for_context, document_target_for_semantic_node,
@@ -215,16 +215,6 @@ impl CompiledMappingSnapshot {
         if let Some(target) =
             document_paired_text_entry_target_at_offset(&source, &file_path, &root, source_offset)?
         {
-            return Ok(Some(target));
-        }
-
-        if let Some(target) = document_atomic_paired_target_at_offset(
-            &source,
-            &file_path,
-            &doc,
-            &root,
-            source_offset,
-        )? {
             return Ok(Some(target));
         }
 

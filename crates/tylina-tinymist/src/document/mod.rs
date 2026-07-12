@@ -2,8 +2,7 @@ mod paired;
 mod target;
 
 pub(crate) use paired::{
-    document_atomic_paired_target_at_offset, document_paired_target_for_context,
-    document_paired_text_entry_target_at_offset,
+    document_paired_target_for_context, document_paired_text_entry_target_at_offset,
 };
 pub(crate) use target::{
     block_equation_target_range_for_node, collapsed_source_range,

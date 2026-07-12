@@ -120,10 +120,10 @@ pub(crate) fn document_paired_text_entry_target_at_offset(
     let Some(target_node) = document_paired_text_entry_node_at_offset(root, source_offset) else {
         return Ok(None);
     };
-    let Some((kind, content_range)) = document_paired_kind_and_content_range(&target_node) else {
+    let Some((_, content_range)) = document_paired_kind_and_content_range(&target_node) else {
         return Ok(None);
     };
-    if kind == DocumentPairedTargetKind::Raw || content_range.is_empty() {
+    if content_range.is_empty() {
         return Ok(None);
     }
 
@@ -134,35 +134,12 @@ pub(crate) fn document_paired_text_entry_target_at_offset(
     }))
 }
 
-pub(crate) fn document_atomic_paired_target_at_offset(
-    source: &Source,
-    file_path: &str,
-    doc: &TypstDocument,
-    root: &LinkedNode,
-    source_offset: usize,
-) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let Some(target_node) = document_raw_target_node_at_offset(root, source_offset) else {
-        return Ok(None);
-    };
-
-    document_target_for_semantic_node(
-        source,
-        file_path,
-        doc,
-        &target_node,
-        source_offset,
-        true,
-        false,
-    )
-}
-
 fn document_paired_kind_and_content_range(
     node: &LinkedNode,
 ) -> Option<(DocumentPairedTargetKind, Range<usize>)> {
     let (kind, delimiter_kind) = match node.kind() {
         SyntaxKind::Strong => (DocumentPairedTargetKind::Strong, SyntaxKind::Star),
         SyntaxKind::Emph => (DocumentPairedTargetKind::Emph, SyntaxKind::Underscore),
-        SyntaxKind::Raw => (DocumentPairedTargetKind::Raw, SyntaxKind::RawDelim),
         _ => return None,
     };
     let opening = node.leftmost_leaf()?;
@@ -231,32 +208,8 @@ fn document_paired_text_entry_node_at_offset<'a>(
         }
     }
 
-    let (kind, _) = document_paired_kind_and_content_range(node)?;
-    if kind != DocumentPairedTargetKind::Raw
-        && document_target_source_range(node).end == source_offset
-    {
-        return Some(node.clone());
-    }
-
-    None
-}
-
-fn document_raw_target_node_at_offset<'a>(
-    node: &LinkedNode<'a>,
-    source_offset: usize,
-) -> Option<LinkedNode<'a>> {
-    for child in node.children() {
-        if let Some(target) = document_raw_target_node_at_offset(&child, source_offset) {
-            return Some(target);
-        }
-    }
-
-    let (kind, _) = document_paired_kind_and_content_range(node)?;
-    let range = document_target_source_range(node);
-    if kind == DocumentPairedTargetKind::Raw
-        && range.start <= source_offset
-        && source_offset <= range.end
-    {
+    document_paired_kind_and_content_range(node)?;
+    if document_target_source_range(node).end == source_offset {
         return Some(node.clone());
     }
 

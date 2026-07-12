@@ -35,7 +35,7 @@ export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource'
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'
 export type DocumentTargetIntent = 'delete' | 'select' | 'inspectPair'
 
-export type DocumentPairedTargetKind = 'strong' | 'emph' | 'raw'
+export type DocumentPairedTargetKind = 'strong' | 'emph'
 
 export interface DocumentPairedTarget {
   kind: DocumentPairedTargetKind
