@@ -23,12 +23,14 @@ export function useSourceEditorLanguageServiceSession({
   editorState,
   sourceLensLanguageContext,
   sourcePaneState,
+  isWorkspaceSessionReady,
   isBrowsingWorkspaceWithoutMain
 }: {
   api: SourceEditorLanguageServiceApi | undefined
   editorState: EditorState
   sourceLensLanguageContext: SourceLensLanguageContext | null
   sourcePaneState: SourcePaneState
+  isWorkspaceSessionReady: boolean
   isBrowsingWorkspaceWithoutMain: boolean
 }): SourceEditorLanguageServiceSyncState {
   const [diagnosticMarkers, setDiagnosticMarkers] = useState<
@@ -44,7 +46,7 @@ export function useSourceEditorLanguageServiceSession({
   const syncedDocumentRef = useRef<{ uri: string; version: number } | null>(null)
 
   useEffect(() => {
-    if (!api) {
+    if (!api || !isWorkspaceSessionReady) {
       return
     }
 
@@ -65,11 +67,11 @@ export function useSourceEditorLanguageServiceSession({
       setDiagnosticMarkers([])
       nextSession.dispose()
     }
-  }, [api])
+  }, [api, isWorkspaceSessionReady])
 
   useEffect(() => {
     const currentSession = sessionRef.current
-    if (!currentSession) {
+    if (!isWorkspaceSessionReady || !currentSession) {
       return
     }
 
@@ -118,6 +120,7 @@ export function useSourceEditorLanguageServiceSession({
   }, [
     editorState.mode,
     editorState.workspace,
+    isWorkspaceSessionReady,
     isBrowsingWorkspaceWithoutMain,
     api,
     sourceLensLanguageContext?.document.uri,

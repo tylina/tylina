@@ -27,6 +27,17 @@ ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   </React.StrictMode>
 )
 
+window.requestAnimationFrame(() => {
+  void import('./source-editor/monaco/typst-config')
+    .then(({ configureMonaco, TYLINA_TYPST_LANGUAGE_ID }) => {
+      configureMonaco()
+      editorSourceRuntime.setLanguageId(TYLINA_TYPST_LANGUAGE_ID)
+    })
+    .catch((error: unknown) => {
+      console.error('Failed to initialize Typst source highlighting', error)
+    })
+})
+
 if (import.meta.hot) {
   import.meta.hot.dispose(() => editorSourceRuntime.dispose())
 }

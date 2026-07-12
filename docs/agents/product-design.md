@@ -200,7 +200,7 @@ Typesetter 的 magnifier、色觉模拟和 centered scrolling 值得作为阅读
 
 ## Loading、Pending 与错误
 
-首屏和项目切换期间使用白底 loading 层覆盖旧主视图，文案保持简短，例如 `Loading`。没有成功渲染前，不展示假页面或假 caret。
+恢复持久化 workspace session 时只显示静态白色文档区；内部临时 workspace 不进入 Preview、输入或编译生命周期，也不显示 loading。恢复出真实 workspace 后，首次真实编译和项目切换期间使用白底 loading 层覆盖旧主视图，文案保持简短，例如 `Loading`；同一次打开流程不能叠加多个 loading 阶段。没有成功渲染前，不展示假页面或假 caret。
 
 已经有成功预览时:
 

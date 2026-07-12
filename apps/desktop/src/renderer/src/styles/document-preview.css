@@ -124,6 +124,11 @@
   background: #ffffff;
 }
 
+.workspaceSessionRestoringDocument {
+  min-height: 100%;
+  background: #ffffff;
+}
+
 .workspaceEmptyState {
   display: grid;
   gap: 7px;

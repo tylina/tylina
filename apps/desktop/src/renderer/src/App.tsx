@@ -58,6 +58,10 @@ import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useWorkspaceSession } from './workspace/use-workspace-session'
 import {
+  resolveWorkspaceSessionSurfaceKind,
+  WorkspaceSessionRestoringSurface
+} from './workspace/session-surface'
+import {
   WorkspaceNoMainDocumentSurface,
   type ActiveWhitespaceHintDisplay
 } from './document/preview-pane'
@@ -184,6 +188,10 @@ export function App({
     hasDocumentIntelligence: Boolean(documentIntelligence)
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
+  const workspaceSessionSurfaceKind = resolveWorkspaceSessionSurfaceKind({
+    hasLoadedWorkspaceSession,
+    isBrowsingWorkspaceWithoutMain
+  })
   const isProviderUnavailable = !documentIntelligence
   const selectedSourceFilePath = editorState.selectedSourceRange?.filePath
   const selectedSourceFile = selectedSourceFilePath
@@ -312,6 +320,7 @@ export function App({
     editorState,
     sourceLensLanguageContext,
     sourcePaneState,
+    isWorkspaceSessionReady: hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
   })
   const isSourceLensLanguageServiceDocumentSynced = Boolean(
@@ -334,25 +343,32 @@ export function App({
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
   const workspaceSidebarModel = createWorkspaceSidebarModel({
-    workspaces: [editorState.workspace],
-    browsingWorkspace: browsingWorkspaceRecord,
-    activeWorkspaceRootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
-    activeFilePath: browsingWorkspaceRecord
-      ? browsingWorkspaceRecord.activeSourceFilePath ?? undefined
-      : sourcePaneState.filePath,
+    workspaces: hasLoadedWorkspaceSession ? [editorState.workspace] : [],
+    browsingWorkspace: hasLoadedWorkspaceSession ? browsingWorkspaceRecord : null,
+    activeWorkspaceRootPath: hasLoadedWorkspaceSession
+      ? browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath
+      : undefined,
+    activeFilePath: hasLoadedWorkspaceSession
+      ? browsingWorkspaceRecord
+        ? browsingWorkspaceRecord.activeSourceFilePath ?? undefined
+        : sourcePaneState.filePath
+      : undefined,
     recentEntries: workspaceRecentEntries,
     isCollapsed: isWorkspaceSidebarCollapsed,
     locale: navigator.language
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
-  const activeWorkspaceTitle = createActiveWorkspaceTitle({
-    recentEntries: workspaceRecentEntries,
-    identity: {
-      rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
-      mainFilePath: browsingWorkspaceRecord?.mainFilePath ?? editorState.workspace.mainFilePath
-    },
-    locale: navigator.language
-  })
+  const activeWorkspaceTitle = hasLoadedWorkspaceSession
+    ? createActiveWorkspaceTitle({
+        recentEntries: workspaceRecentEntries,
+        identity: {
+          rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+          mainFilePath:
+            browsingWorkspaceRecord?.mainFilePath ?? editorState.workspace.mainFilePath
+        },
+        locale: navigator.language
+      })
+    : 'Tylina'
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedWorkspaceSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedWorkspaceSourceText)
   const canOpenSourceLens =
@@ -657,7 +673,9 @@ export function App({
           </div>
         ) : null}
 
-        {isBrowsingWorkspaceWithoutMain ? (
+        {workspaceSessionSurfaceKind === 'restoring' ? (
+          <WorkspaceSessionRestoringSurface />
+        ) : workspaceSessionSurfaceKind === 'workspace-empty' ? (
           <WorkspaceNoMainDocumentSurface workspace={browsingWorkspaceRecord} />
         ) : shouldShowSplitSurface ? (
           <SplitSurface

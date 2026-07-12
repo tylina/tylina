@@ -26,6 +26,23 @@ function createWorkspace(rootPath: string, source: string) {
 }
 
 describe('EditorSourceRuntime', () => {
+  test('upgrades canonical models to Typst without replacing them', () => {
+    const runtime = new EditorSourceRuntime({
+      workspace: createWorkspace('/workspace', '#let answer = 42')
+    })
+    runtimes.push(runtime)
+    const model = runtime.repository.getModel('/workspace/main.typ')
+
+    expect(model.getLanguageId()).toBe('plaintext')
+    if (!monaco.languages.getLanguages().some(({ id }) => id === 'typst')) {
+      monaco.languages.register({ id: 'typst' })
+    }
+    runtime.setLanguageId('typst')
+
+    expect(runtime.repository.getModel('/workspace/main.typ')).toBe(model)
+    expect(model.getLanguageId()).toBe('typst')
+  })
+
   test('owns one repository until an explicit workspace open replaces it', () => {
     const onChange = vi.fn()
     const runtime = new EditorSourceRuntime({

@@ -15,6 +15,7 @@ export class EditorSourceRuntime {
   #repository: MonacoWorkspaceSourceRepository
   #subscription: Disposable
   #workspace: WorkspaceState
+  #languageId = 'plaintext'
   #onChange: ((change: WorkspaceSourceChange) => void) | null
   readonly #workspaceEditHandler: MonacoWorkspaceEditHandler
 
@@ -28,7 +29,7 @@ export class EditorSourceRuntime {
     const bridge = initializeTylinaMonacoServices()
     this.#onChange = onChange ?? null
     this.#workspace = workspace
-    this.#repository = createRepository(workspace)
+    this.#repository = createRepository(workspace, this.#languageId)
     this.#subscription = this.#repository.subscribe((change) => this.#onChange?.(change))
     this.#workspaceEditHandler = (edits) => this.#applyMonacoWorkspaceEdit(edits)
     bridge.bind(this.#workspaceEditHandler)
@@ -42,10 +43,15 @@ export class EditorSourceRuntime {
     this.#onChange = handler
   }
 
+  setLanguageId(languageId: string): void {
+    this.#languageId = languageId
+    this.#repository.setLanguageId(languageId)
+  }
+
   openWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
     const previousRepository = this.#repository
     const previousSubscription = this.#subscription
-    const nextRepository = createRepository(workspace)
+    const nextRepository = createRepository(workspace, this.#languageId)
     const nextSubscription = nextRepository.subscribe((change) => this.#onChange?.(change))
 
     this.#repository = nextRepository
@@ -145,7 +151,10 @@ export class EditorSourceRuntime {
   }
 }
 
-function createRepository(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
+function createRepository(
+  workspace: WorkspaceState,
+  languageId: string
+): MonacoWorkspaceSourceRepository {
   workspaceGeneration += 1
   return new MonacoWorkspaceSourceRepository({
     id: `workspace-${workspaceGeneration}`,
@@ -155,7 +164,7 @@ function createRepository(workspace: WorkspaceState): MonacoWorkspaceSourceRepos
       Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
     ),
     resources: workspace.resources,
-    languageId: 'typst',
+    languageId,
     createModelUri: (filePath) => createSourceEditorUri({ workspace, filePath })
   })
 }

@@ -71,6 +71,9 @@ function createHarnessFromState(initialState: EditorState) {
     },
     getState() {
       return state
+    },
+    setState(nextState: EditorState) {
+      state = nextState
     }
   }
 }
@@ -149,6 +152,42 @@ describe('DocumentSourceCommands', () => {
     expect(harness.runtime.repository.getSnapshot().revision).toBe(4)
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Maintest')
     expect(harness.getState().selectedSourceRange?.start.offset).toBe(8)
+  })
+
+  test('stops using the accepted typing caret after Document selection moves', () => {
+    const harness = createHarness('alpha')
+
+    expect(harness.commands.insertText('X')?.status).toBe('applied')
+    let state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('alphaX')
+
+    state = applySelectedSourceRange(
+      state,
+      createCollapsedSourceRange({
+        source: 'alphaX',
+        mainFilePath: state.workspace.mainFilePath,
+        offset: 0
+      })
+    )
+    harness.setState(state)
+
+    expect(harness.commands.insertText('Y')?.status).toBe('applied')
+    state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('YalphaX')
+    expect(state.selectedSourceRange?.start.offset).toBe(1)
+  })
+
+  test('does not reuse the accepted typing caret after Document selection clears', () => {
+    const harness = createHarness('alpha')
+
+    expect(harness.commands.insertText('X')?.status).toBe('applied')
+    let state = harness.flush()
+    state = applySelectedSourceRange(state, null)
+    harness.setState(state)
+
+    expect(harness.commands.insertText('Y')).toBeNull()
+    expect(harness.runtime.repository.getSnapshot().files.get('/untitled/main.typ')?.text.getText())
+      .toBe('alphaX')
   })
 
   test('accepts every character while an older compile is still pending', () => {

@@ -255,7 +255,7 @@ describe('Typst preview layout CSS: workspace split', () => {
       'createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord'
     )
     expect(appSource).toContain('WorkspaceNoMainDocumentSurface')
-    expect(appSource).toContain('isBrowsingWorkspaceWithoutMain ? (')
+    expect(appSource).toContain("workspaceSessionSurfaceKind === 'workspace-empty' ? (")
     expect(previewPaneSource).toContain('WorkspaceNoMainDocumentSurface')
     expect(previewOverlaysSource).toContain('data-preview-kind="workspace-empty"')
     expect(previewOverlaysSource).toContain('data-testid="workspace-empty-document"')

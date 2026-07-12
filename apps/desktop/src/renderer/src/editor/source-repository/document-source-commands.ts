@@ -422,16 +422,29 @@ export class DocumentSourceCommands {
       return null
     }
     const source = file.text.getText()
-    const selection =
+    const stateSelection = createSourceSelectionForRange({
+      source,
+      mainFilePath: filePath,
+      selectedSourceRange: state.selectedSourceRange
+    })
+    const hasCurrentAcceptedSelection =
       this.#acceptedSelection?.workspaceId === snapshot.id &&
       this.#acceptedSelection.workspaceRevision === snapshot.revision &&
       this.#acceptedSelection.filePath === filePath
+    const stateHasProjectedAcceptedRevision =
+      state.workspace.sourceRevision === snapshot.revision
+    if (
+      hasCurrentAcceptedSelection &&
+      stateHasProjectedAcceptedRevision &&
+      (!stateSelection ||
+        !isSameSourceSelection(stateSelection, this.#acceptedSelection!.selection))
+    ) {
+      this.#acceptedSelection = null
+    }
+    const selection =
+      hasCurrentAcceptedSelection && this.#acceptedSelection
         ? this.#acceptedSelection.selection
-        : createSourceSelectionForRange({
-            source,
-            mainFilePath: filePath,
-            selectedSourceRange: state.selectedSourceRange
-          })
+        : stateSelection
     if (!selection) {
       return null
     }
@@ -523,4 +536,8 @@ export class DocumentSourceCommands {
     }))
     return result
   }
+}
+
+function isSameSourceSelection(left: SourceSelection, right: SourceSelection): boolean {
+  return left.start === right.start && left.end === right.end
 }

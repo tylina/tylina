@@ -1,4 +1,4 @@
-import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
   MonacoUndoAdapter,
@@ -91,6 +91,12 @@ export class MonacoWorkspaceSourceRepository {
 
   getModel(filePath: string): monaco.editor.ITextModel {
     return requireMonacoTextModel(this.#repository.getModel(filePath))
+  }
+
+  setLanguageId(languageId: string): void {
+    for (const filePath of this.#repository.getSnapshot().files.keys()) {
+      monaco.editor.setModelLanguage(this.getModel(filePath), languageId)
+    }
   }
 
   setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
