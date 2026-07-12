@@ -537,3 +537,40 @@ fn resolves_text_leaf_without_exact_rendered_caret_as_provider_coarse_target() {
     assert_eq!(target.range.start.offset, raw_start);
     assert_eq!(target.range.end.offset, raw_end);
 }
+
+#[test]
+fn classifies_empty_attached_content_as_a_visual_structure_without_rendered_boxes() {
+    let source = "Before #box[] After\n";
+    let structure_start = source.find("#box[]").expect("fixture has box");
+    let structure_end = structure_start + "#box[]".len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, structure_start + "#".len())
+        .expect("empty attached content target query should run")
+        .expect("empty attached content should resolve");
+
+    assert_eq!(target.kind.as_str(), "visibleStructure");
+    assert_eq!(target.range.start.offset, structure_start);
+    assert_eq!(target.range.end.offset, structure_end);
+}
+
+#[test]
+fn keeps_intrinsically_invisible_bindings_invisible_when_they_contain_content() {
+    let source = "#let hidden = []\nAfter\n";
+    let target_start = source.find("#let").expect("fixture has let binding");
+    let target_end = source.find("\nAfter").expect("fixture has following text");
+    let probe = source.find("hidden").expect("fixture has binding name");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, probe)
+        .expect("invisible binding target query should run")
+        .expect("invisible binding should resolve");
+
+    assert_eq!(target.kind.as_str(), "invisibleSource");
+    assert_eq!(target.range.start.offset, target_start);
+    assert_eq!(target.range.end.offset, target_end);
+}

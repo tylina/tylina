@@ -146,7 +146,9 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 
 ### 结构外部与内部
 
-结构边界遵守 target priority。若边界已有 exact text span，就显示 text caret；只有没有 text、structure 或 invisible target 时才显示 placeholder。
+结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、`#sym.AA`、shape 或 content-bearing call 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
+
+即使 attached content 为空、暂时没有 rendered box（例如通用的 content-bearing call），provider 仍按 syntax-backed attached content 把它归为 visible structure；不能因零几何把它误归为 invisible source，也不能按函数名特判。
 
 以通用 content-bearing structure 为例:
 
@@ -434,6 +436,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - 第一行 Up、最后一行 Down 不死循环或卡住应用；
 - 多个 leading blank lines 可以逐行到达，whitespace hint 计数正确；
 - `#box[Text]`、多 content block、nested structure 的内外导航不循环；
+- `$x + y$`、`#sym.AA`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；
+- Invisible 与 provider coarse 的两侧 boundary 都是完整 source target/Lens，Lens commit 后从外侧继续且不重开同一段；
 - `#figure(..., caption: [Caption]) <label>` 的外层 range 含 label，caption 仍可 text edit；
 - 邻接 structure 的 Backspace/Delete 先 selection 后删除；
 - `$`、`#`、`@` trigger lens 不修改 Source，cancel 后无残留；

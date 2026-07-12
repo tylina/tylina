@@ -17,6 +17,7 @@
 
 - [ ] 让 Up/Down 使用 rendered visual target，而不是 source line/column 近似；覆盖跨视觉行、分页和不同字号。
 - [ ] 完整测试 nested/multi-content structure 的内外导航、return target 与方向边界，避免 structure/text 循环。
+- [ ] 持续维护 caret-position target matrix：visual 外边界 anchor、visual 内部/空行进入 selection、invisible/coarse 双边界 Lens、provider miss 最终 anchor；任何 provider 重构不得删去等价覆盖。
 - [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、theorem title/body 的 Left/Right/Up/Down sequence。
 - [ ] 第一行 Up、最后一行 Down、结构前后空行与连续 leading blank lines 始终保持合法反馈且不循环。
 - [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；结构作为原子范围进入扩选。

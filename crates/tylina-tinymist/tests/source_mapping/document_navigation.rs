@@ -525,8 +525,13 @@ fn resolves_text_adjacent_structure_boundary_as_text_caret() {
 }
 
 #[test]
-fn selects_complete_structures_when_navigation_reaches_their_outer_boundary() {
-    for expression in ["#sym.AA", "#rect(width: 20pt, height: 10pt)"] {
+fn visible_structure_outer_boundaries_fall_through_to_document_anchors() {
+    for expression in [
+        "$x + y$",
+        "#sym.AA",
+        "#rect(width: 20pt, height: 10pt)",
+        "#box[]",
+    ] {
         let source = format!("Before {expression} After\n");
         let structure_start = source.find(expression).expect("fixture has structure");
         let structure_end = structure_start + expression.len();
@@ -547,8 +552,7 @@ fn selects_complete_structures_when_navigation_reaches_their_outer_boundary() {
                     intent: None,
                 }),
             )
-            .expect("left navigation target query should run")
-            .expect("left navigation should select the structure");
+            .expect("left navigation target query should run");
         let from_left = snapshot
             .document_target_for_source_offset_with_context(
                 MAIN_FILE,
@@ -562,16 +566,149 @@ fn selects_complete_structures_when_navigation_reaches_their_outer_boundary() {
                     intent: None,
                 }),
             )
-            .expect("right navigation target query should run")
-            .expect("right navigation should select the structure");
+            .expect("right navigation target query should run");
 
         for target in [from_right, from_left] {
-            assert_eq!(target.kind.as_str(), "visibleStructure");
-            assert_eq!(
-                &source[target.range.start.offset..target.range.end.offset],
-                expression
+            assert!(
+                target.is_none()
+                    || target
+                        .as_ref()
+                        .is_some_and(|target| target.kind.as_str() == "text"),
+                "visual boundary for {expression:?} should remain a caret/anchor instead of selecting the structure: {target:?}"
             );
         }
+
+        let line_source = format!("{expression}\n");
+        let line_end = expression.len();
+        let line_workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, line_source);
+        let line_snapshot =
+            TinymistSourceMapper::compile(line_workspace).expect("line fixture should compile");
+        let line_end_target = line_snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                line_end,
+                Some(DocumentTargetContext {
+                    selected_start_offset: line_end + 1,
+                    selected_end_offset: line_end + 1,
+                    origin_start_offset: Some(line_end + 1),
+                    origin_end_offset: Some(line_end + 1),
+                    direction: DocumentTargetDirection::Left,
+                    intent: None,
+                }),
+            )
+            .expect("line-end navigation target query should run");
+        assert!(
+            line_end_target.is_none(),
+            "{expression:?}\\n<caret> --Left--> should use an anchor at the visual end: {line_end_target:?}"
+        );
+    }
+}
+
+#[test]
+fn line_start_visual_structure_boundaries_select_the_complete_structure() {
+    for expression in ["== Title", "#rect(width: 20pt, height: 10pt)", "#box[]"] {
+        let source = format!("Before\n\n{expression}\nAfter\n");
+        let structure_start = source.find(expression).expect("fixture has structure");
+        let workspace =
+            MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source.clone());
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                structure_start,
+                Some(DocumentTargetContext {
+                    selected_start_offset: structure_start - 1,
+                    selected_end_offset: structure_start - 1,
+                    origin_start_offset: Some(structure_start - 1),
+                    origin_end_offset: Some(structure_start - 1),
+                    direction: DocumentTargetDirection::Down,
+                    intent: None,
+                }),
+            )
+            .expect("line-start navigation target query should run")
+            .expect("line-start visual structure should resolve");
+
+        assert_eq!(target.kind.as_str(), "visibleStructure");
+        assert_eq!(target.range.start.offset, structure_start);
+        assert!(target.range.end.offset >= structure_start + expression.len());
+    }
+}
+
+#[test]
+fn invisible_source_boundaries_resolve_semantically_from_both_sides() {
+    let source = "Alpha\n#set text(red)\nBeta\n";
+    let target_start = source.find("#set").expect("fixture has set rule");
+    let target_end = source.find("\nBeta").expect("fixture has following text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (candidate_offset, selected_offset, direction) in [
+        (
+            target_start,
+            target_start - 1,
+            DocumentTargetDirection::Right,
+        ),
+        (target_end, target_end + 1, DocumentTargetDirection::Left),
+    ] {
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                candidate_offset,
+                Some(DocumentTargetContext {
+                    selected_start_offset: selected_offset,
+                    selected_end_offset: selected_offset,
+                    origin_start_offset: Some(selected_offset),
+                    origin_end_offset: Some(selected_offset),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("invisible boundary target query should run")
+            .expect("invisible boundary should resolve");
+
+        assert_eq!(target.kind.as_str(), "invisibleSource");
+        assert_eq!(target.range.start.offset, target_start);
+        assert_eq!(target.range.end.offset, target_end);
+    }
+}
+
+#[test]
+fn provider_coarse_boundaries_resolve_semantically_from_both_sides() {
+    let source = "#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb(\"#ddeeff\"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n";
+    let target_start = source.find("```mermaid").expect("fixture has raw block");
+    let target_end = source.find("\nAfter.").expect("fixture has following text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    for (candidate_offset, selected_offset, direction) in [
+        (
+            target_start,
+            target_start - 1,
+            DocumentTargetDirection::Right,
+        ),
+        (target_end, target_end + 1, DocumentTargetDirection::Left),
+    ] {
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                candidate_offset,
+                Some(DocumentTargetContext {
+                    selected_start_offset: selected_offset,
+                    selected_end_offset: selected_offset,
+                    origin_start_offset: Some(selected_offset),
+                    origin_end_offset: Some(selected_offset),
+                    direction,
+                    intent: None,
+                }),
+            )
+            .expect("coarse boundary target query should run")
+            .expect("coarse boundary should resolve");
+
+        assert_eq!(target.kind.as_str(), "providerCoarse");
+        assert_eq!(target.range.start.offset, target_start);
+        assert_eq!(target.range.end.offset, target_end);
     }
 }
 

@@ -104,35 +104,6 @@ pub(crate) fn document_deletion_target_for_context(
     )
 }
 
-pub(crate) fn document_navigation_boundary_target_for_context(
-    source: &Source,
-    file_path: &str,
-    doc: &TypstDocument,
-    root: &LinkedNode,
-    candidate_offset: usize,
-    context: DocumentTargetContext,
-) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    if context.selected_start_offset != context.selected_end_offset {
-        return Ok(None);
-    }
-
-    let Some(target_node) =
-        document_target_boundary_node_for_deletion(root, candidate_offset, context.direction)
-    else {
-        return Ok(None);
-    };
-
-    document_target_for_semantic_node(
-        source,
-        file_path,
-        doc,
-        &target_node,
-        candidate_offset,
-        true,
-        false,
-    )
-}
-
 pub(crate) fn document_selection_target_for_context(
     source: &Source,
     file_path: &str,
@@ -232,11 +203,10 @@ pub(crate) fn document_target_for_semantic_node(
         return Ok(None);
     }
 
-    let is_intrinsically_invisible = is_intrinsically_invisible_document_target_node(target_node);
     let kind = document_target_kind_for_node_range(doc, source, target_node, &range);
     if !allow_visible_boundary
+        && kind == DocumentTargetKind::VisibleStructure
         && (source_offset == range.start || source_offset == range.end)
-        && !is_intrinsically_invisible
         && !is_line_start_document_target_boundary(source.text(), source_offset, &range, kind)
     {
         return Ok(None);
@@ -279,6 +249,10 @@ fn document_target_kind_for_node_range(
         return DocumentTargetKind::VisibleStructure;
     }
 
+    if has_attached_document_content_block(target_node) {
+        return DocumentTargetKind::VisibleStructure;
+    }
+
     if target_node.kind() == SyntaxKind::Raw {
         return DocumentTargetKind::ProviderCoarse;
     }
@@ -290,6 +264,31 @@ fn document_target_kind_for_node_range(
     } else {
         DocumentTargetKind::ProviderCoarse
     }
+}
+
+fn has_attached_document_content_block(target_node: &LinkedNode) -> bool {
+    if contains_document_content_block(target_node) {
+        return true;
+    }
+
+    let mut current = target_node.clone();
+    while let Some(next) = current.next_sibling() {
+        if next.kind().is_trivia() {
+            current = next;
+            continue;
+        }
+
+        return next.kind() == SyntaxKind::ContentBlock;
+    }
+
+    false
+}
+
+fn contains_document_content_block(node: &LinkedNode) -> bool {
+    node.kind() == SyntaxKind::ContentBlock
+        || node
+            .children()
+            .any(|child| contains_document_content_block(&child))
 }
 
 fn is_line_start_document_target_boundary(
