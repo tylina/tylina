@@ -4,8 +4,11 @@ import { beforeEach, describe, expect, test } from 'vitest'
 
 import {
   createInitialWhitespaceHintDisplayState,
+  createInitialColorThemePreference,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
+  persistColorThemePreference,
+  COLOR_THEME_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
@@ -44,5 +47,14 @@ describe('app preferences', () => {
       'color'
     )
     expect(createInitialWhitespaceHintDisplayState()).toBe('color')
+  })
+
+  test('defaults and persists the color theme preference', () => {
+    expect(createInitialColorThemePreference()).toBe('system')
+    window.localStorage.setItem(COLOR_THEME_STORAGE_KEY, 'invalid')
+    expect(createInitialColorThemePreference()).toBe('system')
+
+    persistColorThemePreference('dark')
+    expect(createInitialColorThemePreference()).toBe('dark')
   })
 })

@@ -28,7 +28,7 @@
   padding: 0;
   border: 1px solid transparent;
   border-radius: 5px;
-  color: #666666;
+  color: var(--tylina-text-muted);
   background: transparent;
   cursor: default;
   opacity: 0;
@@ -45,10 +45,24 @@
 .app[data-titlebar-revealed='true'] .modeButton,
 .modeButton:hover,
 .modeButton:focus-visible {
-  border-color: #d8d8d8;
-  background: #ffffff;
+  border-color: var(--tylina-border);
+  background: var(--tylina-surface-raised);
   opacity: 1;
   pointer-events: auto;
+}
+
+html[data-theme='dark'] .compileNotice {
+  border-color: rgba(255, 129, 121, 0.38);
+  color: #ffc4bf;
+  background: rgba(63, 28, 30, 0.94);
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+html[data-theme='dark'] .providerNotice {
+  border-color: var(--tylina-border);
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
+  box-shadow: var(--tylina-shadow-raised);
 }
 
 .workspaceSidebarTopToggle svg,

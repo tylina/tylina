@@ -1,8 +1,11 @@
 export type WhitespaceHintDisplay = 'off' | 'symbol' | 'color'
+export type ColorThemePreference = 'system' | 'light' | 'dark'
 
 export const EDITOR_SETTINGS_CHANNELS = {
   setWhitespaceHintDisplay: 'tylina:editor-settings:set-whitespace-hint-display',
-  updateWhitespaceHintDisplay: 'tylina:editor-settings:update-whitespace-hint-display'
+  updateWhitespaceHintDisplay: 'tylina:editor-settings:update-whitespace-hint-display',
+  setColorTheme: 'tylina:editor-settings:set-color-theme',
+  updateColorTheme: 'tylina:editor-settings:update-color-theme'
 } as const
 
 export interface EditorSettingsApi {
@@ -10,6 +13,14 @@ export interface EditorSettingsApi {
   onWhitespaceHintDisplayChange(
     handler: (display: WhitespaceHintDisplay) => void
   ): () => void
+  updateColorTheme(theme: ColorThemePreference): Promise<void>
+  onColorThemeChange(handler: (theme: ColorThemePreference) => void): () => void
+}
+
+export function normalizeColorThemePreference(
+  value: unknown
+): ColorThemePreference | null {
+  return value === 'system' || value === 'light' || value === 'dark' ? value : null
 }
 
 export function normalizeWhitespaceHintDisplay(

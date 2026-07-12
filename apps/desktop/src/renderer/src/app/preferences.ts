@@ -1,11 +1,33 @@
 import {
+  normalizeColorThemePreference,
   normalizeWhitespaceHintDisplay,
+  type ColorThemePreference,
   type WhitespaceHintDisplay
 } from '../../../shared/editor-settings'
 
 export const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY =
   'tylina.workspaceSidebarCollapsed'
 export const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay'
+export const COLOR_THEME_STORAGE_KEY = 'tylina.colorTheme'
+
+export function createInitialColorThemePreference(): ColorThemePreference {
+  try {
+    return (
+      normalizeColorThemePreference(window.localStorage.getItem(COLOR_THEME_STORAGE_KEY)) ??
+      'system'
+    )
+  } catch {
+    return 'system'
+  }
+}
+
+export function persistColorThemePreference(theme: ColorThemePreference): void {
+  try {
+    window.localStorage.setItem(COLOR_THEME_STORAGE_KEY, theme)
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
 
 export function createInitialWorkspaceSidebarCollapsedState(): boolean {
   try {

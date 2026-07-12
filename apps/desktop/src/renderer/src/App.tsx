@@ -86,6 +86,7 @@ import {
   projectWorkspaceSourceSnapshot
 } from './editor/source-repository/editor-state-projection'
 import { readWorkspaceMainSource } from './editor/workspace-source'
+import { useColorTheme } from './app/color-theme'
 
 export function App({
   initialEditorState,
@@ -101,6 +102,8 @@ export function App({
   const templateGallery = window.tylina?.templateGallery
   const exportApi = window.tylina?.export
   const symbolPalette = window.tylina?.symbolPalette
+  const { preference: colorThemePreference, resolvedTheme } =
+    useColorTheme(editorSettings)
   const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
@@ -631,6 +634,8 @@ export function App({
       data-rendered-event={TYLINA_RENDERED_EVENT}
       data-workspace-sidebar-collapsed={isWorkspaceSidebarCollapsed ? 'true' : 'false'}
       data-titlebar-revealed={isTitlebarChromeRevealed ? 'true' : 'false'}
+      data-color-theme={resolvedTheme}
+      data-color-theme-preference={colorThemePreference}
       onPointerMove={handleAppPointerMove}
       onPointerLeave={handleAppPointerLeave}
     >

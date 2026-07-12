@@ -1,0 +1,208 @@
+html[data-theme='dark'] .workspaceSidebar {
+  border-color: var(--tylina-border-subtle);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-subtle);
+}
+
+html[data-theme='dark'] .workspaceSidebarHeader,
+html[data-theme='dark'] .workspaceRecentItem,
+html[data-theme='dark'] .workspaceGroup + .workspaceGroup {
+  border-color: var(--tylina-border-subtle);
+}
+
+html[data-theme='dark'] .workspaceSidebarTitle,
+html[data-theme='dark'] .workspaceRecentButton,
+html[data-theme='dark'] .workspaceRecentDeleteConfirm,
+html[data-theme='dark'] .workspaceRecentTitle,
+html[data-theme='dark'] .workspaceCurrentTitle,
+html[data-theme='dark'] .workspaceFileButton,
+html[data-theme='dark'] .workspaceFileButton[data-main='true'],
+html[data-theme='dark'] .workspaceFolderItem[data-active='true'],
+html[data-theme='dark'] .workspaceContextMenuButton,
+html[data-theme='dark'] .workspaceNameDialogLabel,
+html[data-theme='dark'] .workspaceNameDialogButton,
+html[data-theme='dark'] .workspaceNameDialogInput {
+  color: var(--tylina-text);
+}
+
+html[data-theme='dark'] .workspaceSidebarViewToggle,
+html[data-theme='dark'] .workspaceSidebarChromeIcon,
+html[data-theme='dark'] .workspaceRecentDeleteButton,
+html[data-theme='dark'] .workspaceRecentDeleteConfirmText span,
+html[data-theme='dark'] .workspaceRecentDeleteConfirmButton,
+html[data-theme='dark'] .workspaceRecentCreateIconButton,
+html[data-theme='dark'] .workspaceRecentPath,
+html[data-theme='dark'] .workspaceRecentSummary,
+html[data-theme='dark'] .workspaceGroupLabel,
+html[data-theme='dark'] .workspaceGroupKind,
+html[data-theme='dark'] .workspaceGroupMeta,
+html[data-theme='dark'] .workspaceFolderItem,
+html[data-theme='dark'] .workspaceTreeIcon,
+html[data-theme='dark'] .workspaceFileMain {
+  color: var(--tylina-text-muted);
+}
+
+html[data-theme='dark'] .workspaceSidebarSearch,
+html[data-theme='dark'] .workspaceContextMenu,
+html[data-theme='dark'] .workspaceNameDialog,
+html[data-theme='dark'] .workspaceNameDialogInput,
+html[data-theme='dark'] .workspaceNameDialogButton {
+  border-color: var(--tylina-border);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+}
+
+html[data-theme='dark'] .workspaceSidebarSearchInput {
+  color: var(--tylina-text);
+}
+
+html[data-theme='dark'] .workspaceRecentButton:hover,
+html[data-theme='dark'] .workspaceSidebarChromeIcon:hover,
+html[data-theme='dark'] .workspaceContextMenuButton:hover,
+html[data-theme='dark'] .workspaceNameDialogButton:hover:not(:disabled),
+html[data-theme='dark'] .workspaceFileButton:hover,
+html[data-theme='dark'] .workspaceFolderItem:hover {
+  border-color: var(--tylina-border);
+  background: var(--tylina-surface-hover);
+}
+
+html[data-theme='dark'] .workspaceRecentItem[data-active='true'] .workspaceRecentButton,
+html[data-theme='dark'] .workspaceFileButton[data-active='true'],
+html[data-theme='dark'] .workspaceFolderItem[data-active='true'] {
+  background: var(--tylina-surface-active);
+}
+
+html[data-theme='dark'] .workspaceRecentDeleteConfirm {
+  background: color-mix(in srgb, var(--tylina-surface-subtle) 95%, transparent);
+}
+
+html[data-theme='dark'] .workspaceContextMenu,
+html[data-theme='dark'] .workspaceNameDialog {
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+html[data-theme='dark'] .symbolPalette,
+html[data-theme='dark'] .symbolResults,
+html[data-theme='dark'] .symbolSearchField,
+html[data-theme='dark'] .symbolPaletteTabs button[data-active='true'],
+html[data-theme='dark'] .symbolCell {
+  border-color: var(--tylina-border);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+}
+
+html[data-theme='dark'] .symbolPaletteToolbar,
+html[data-theme='dark'] .symbolCategoryList,
+html[data-theme='dark'] .symbolDrawingPanel {
+  border-color: var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+html[data-theme='dark'] .symbolPaletteTabs {
+  background: var(--tylina-surface-active);
+}
+
+html[data-theme='dark'] .symbolIconButton,
+html[data-theme='dark'] .symbolPaletteTabs button,
+html[data-theme='dark'] .symbolCategoryList button,
+html[data-theme='dark'] .symbolCategoryList small,
+html[data-theme='dark'] .symbolResultsHeader,
+html[data-theme='dark'] .symbolCellName,
+html[data-theme='dark'] .symbolPaletteMessage {
+  color: var(--tylina-text-muted);
+}
+
+html[data-theme='dark'] .symbolIconButton:hover:not(:disabled),
+html[data-theme='dark'] .symbolCategoryList button:hover,
+html[data-theme='dark'] .symbolCell:focus-visible {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+html[data-theme='dark'] .symbolCategoryList button[data-active='true'] {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+html[data-theme='dark'] .symbolDrawingCanvas {
+  border-color: var(--tylina-border);
+  background-color: #ffffff;
+}
+
+html[data-theme='dark'] .templateGalleryOverlay,
+html[data-theme='dark'] .exportToolBackdrop {
+  color: var(--tylina-text);
+  background: rgba(12, 14, 18, 0.9);
+}
+
+html[data-theme='dark'] .templateGalleryWindow,
+html[data-theme='dark'] .templateGalleryHeader,
+html[data-theme='dark'] .templateGalleryBody,
+html[data-theme='dark'] .templateGalleryDetail,
+html[data-theme='dark'] .exportTool,
+html[data-theme='dark'] .exportToolFooter {
+  border-color: var(--tylina-border);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+}
+
+html[data-theme='dark'] .templateGalleryLibrary,
+html[data-theme='dark'] .templateGalleryCatalog,
+html[data-theme='dark'] .exportFormatRail,
+html[data-theme='dark'] .exportPreviewPane {
+  border-color: var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+html[data-theme='dark'] .templateGallerySearch,
+html[data-theme='dark'] .templateGalleryFilterTools select,
+html[data-theme='dark'] .templateGalleryFavoriteFilter,
+html[data-theme='dark'] .templateGalleryCard,
+html[data-theme='dark'] .templateGalleryActions button,
+html[data-theme='dark'] .exportField select,
+html[data-theme='dark'] .exportDestination button {
+  border-color: var(--tylina-border);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+}
+
+html[data-theme='dark'] .templateGalleryHeader p,
+html[data-theme='dark'] .templateGalleryLibraryTitle,
+html[data-theme='dark'] .templateGalleryCategoryList button,
+html[data-theme='dark'] .templateGalleryCategoryList button span:last-child,
+html[data-theme='dark'] .templateGalleryCardDescription,
+html[data-theme='dark'] .templateGalleryCardMeta,
+html[data-theme='dark'] .templateGalleryDetailTitleRow span,
+html[data-theme='dark'] .templateGalleryDescription,
+html[data-theme='dark'] .templateGalleryMeta dt,
+html[data-theme='dark'] .exportOptionsHeading span,
+html[data-theme='dark'] .exportPreviewHeading span,
+html[data-theme='dark'] .exportToggle > span,
+html[data-theme='dark'] .exportDestinationPath,
+html[data-theme='dark'] .exportRevealToggle {
+  color: var(--tylina-text-muted);
+}
+
+html[data-theme='dark'] .templateGalleryCategoryList button:hover,
+html[data-theme='dark'] .templateGalleryCard:hover,
+html[data-theme='dark'] .templateGalleryActions button:hover,
+html[data-theme='dark'] .exportToolIconButton:hover:not(:disabled),
+html[data-theme='dark'] .exportFormatRail button:hover,
+html[data-theme='dark'] .exportDestination button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+html[data-theme='dark'] .templateGalleryCategoryList button[data-active='true'],
+html[data-theme='dark'] .templateGalleryCard[data-selected='true'],
+html[data-theme='dark'] .exportFormatRail button.isActive {
+  border-color: var(--tylina-border-focus);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+html[data-theme='dark'] .exportPreviewPages img,
+html[data-theme='dark'] .templateGalleryThumbnail img,
+html[data-theme='dark'] .templateGalleryThumbnailFallback {
+  background: var(--tylina-document-paper);
+}

@@ -4,7 +4,7 @@
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--tylina-surface);
 }
 
 .monacoSourceEditor {
@@ -28,7 +28,7 @@
   width: 0;
   height: 1.2em;
   margin-right: -2px;
-  border-left: 2px solid #111111;
+  border-left: 2px solid var(--tylina-text);
   vertical-align: -0.25em;
   pointer-events: none;
   animation: sourceCaretBlink 1.05s ease-in-out infinite;
@@ -53,9 +53,9 @@
   height: 100%;
   padding: 0;
   border: 0;
-  border-left: 1px solid #eceff3;
-  border-right: 1px solid #eceff3;
-  background: #fafafa;
+  border-left: 1px solid var(--tylina-border-subtle);
+  border-right: 1px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
   cursor: col-resize;
   outline: none;
   touch-action: none;
@@ -68,7 +68,7 @@
   width: 2px;
   height: 36px;
   border-radius: 1px;
-  background: #c9d0da;
+  background: var(--tylina-text-faint);
   content: '';
   opacity: 0;
   transform: translate(-50%, -50%);
@@ -81,7 +81,7 @@
 }
 
 .splitSurface[data-resizing='true'] .splitResizeHandle {
-  background: #f2f5f9;
+  background: var(--tylina-surface-hover);
 }
 
 .splitSurface .page {
@@ -102,7 +102,7 @@
 
   .splitSurface .sourcePaneShell {
     border-right: 0;
-    border-bottom: 1px solid #ededed;
+    border-bottom: 1px solid var(--tylina-border-subtle);
   }
 
   .page {

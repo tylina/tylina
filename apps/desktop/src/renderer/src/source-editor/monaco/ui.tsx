@@ -19,8 +19,8 @@ import {
 } from '../model'
 import {
   configureMonaco,
+  getTylinaMonacoTheme,
   TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-  TYLINA_TYPST_MONACO_THEME
 } from './typst-config'
 import { registerSourceEditorHistoryCommands } from './history-commands'
 import { MonacoCompositionGate } from './composition-gate'
@@ -132,7 +132,7 @@ export function MonacoSourceEditor({
       scrollBeyondLastLine: false,
       suggestOnTriggerCharacters: true,
       tabSize: 2,
-      theme: TYLINA_TYPST_MONACO_THEME,
+      theme: getTylinaMonacoTheme(),
       wordBasedSuggestions: 'off',
       wordWrap: 'on'
     })

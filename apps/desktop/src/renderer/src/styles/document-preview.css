@@ -4,7 +4,7 @@
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  background: #ffffff;
+  background: var(--tylina-surface);
 }
 
 .documentSurface:focus {
@@ -14,7 +14,7 @@
 .documentSurface[data-preview-kind='typst'] {
   position: relative;
   padding: 0;
-  background: #fafafa;
+  background: var(--tylina-document-canvas);
 }
 
 .documentInputBridge {
@@ -78,8 +78,8 @@
   place-content: center;
   gap: 14px;
   padding: 40px;
-  background: #ffffff;
-  color: #20242a;
+  background: var(--tylina-surface);
+  color: var(--tylina-text);
 }
 
 .previewLoading strong,
@@ -104,7 +104,7 @@
   width: min(320px, calc(100vw - 80px));
   height: 3px;
   overflow: hidden;
-  background: #e6e8eb;
+  background: var(--tylina-surface-active);
 }
 
 .previewProgress span {
@@ -113,7 +113,7 @@
   bottom: 0;
   left: -35%;
   width: 35%;
-  background: #111111;
+  background: var(--tylina-text);
   animation: previewProgress 1.1s ease-in-out infinite;
 }
 
@@ -121,26 +121,26 @@
   display: grid;
   min-height: 100%;
   place-items: center;
-  background: #ffffff;
+  background: var(--tylina-surface);
 }
 
 .workspaceSessionRestoringDocument {
   min-height: 100%;
-  background: #ffffff;
+  background: var(--tylina-surface);
 }
 
 .workspaceEmptyState {
   display: grid;
   gap: 7px;
   max-width: min(420px, calc(100vw - 80px));
-  color: #8d929a;
+  color: var(--tylina-text-faint);
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
 }
 
 .workspaceEmptyState strong {
-  color: #4f5359;
+  color: var(--tylina-text-muted);
   font-size: 14px;
   font-weight: 600;
 }

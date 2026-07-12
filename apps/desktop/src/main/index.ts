@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'node:path'
 
 import {
@@ -42,7 +42,9 @@ import {
 } from './application/dialogs'
 import {
   EDITOR_SETTINGS_CHANNELS,
+  normalizeColorThemePreference,
   normalizeWhitespaceHintDisplay,
+  type ColorThemePreference,
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
@@ -67,6 +69,7 @@ const hostPathActions = createHostPathActions({
   }
 })
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
+let colorTheme: ColorThemePreference = 'system'
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -118,6 +121,17 @@ ipcMain.handle(
     const display = normalizeWhitespaceHintDisplay(value)
     if (display && display !== whitespaceHintDisplay) {
       whitespaceHintDisplay = display
+      void refreshApplicationMenu()
+    }
+  }
+)
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateColorTheme,
+  (_event, value: unknown) => {
+    const theme = normalizeColorThemePreference(value)
+    if (theme && theme !== colorTheme) {
+      colorTheme = theme
+      nativeTheme.themeSource = theme
       void refreshApplicationMenu()
     }
   }
@@ -210,7 +224,9 @@ async function refreshApplicationMenu(): Promise<void> {
         platform: process.platform,
         templateState: state ?? null,
         whitespaceHintDisplay,
+        colorTheme,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
+        onSetColorTheme: setColorTheme,
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
@@ -221,6 +237,14 @@ async function refreshApplicationMenu(): Promise<void> {
       })
     )
   )
+}
+
+function setColorTheme(theme: ColorThemePreference): void {
+  colorTheme = theme
+  nativeTheme.themeSource = theme
+  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  targetWindow?.webContents.send(EDITOR_SETTINGS_CHANNELS.setColorTheme, theme)
+  void refreshApplicationMenu()
 }
 
 function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {

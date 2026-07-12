@@ -1,8 +1,14 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
-import { createWhitespaceHintDisplaySubmenu } from '../editor/settings-menu'
+import {
+  createColorThemeSubmenu,
+  createWhitespaceHintDisplaySubmenu
+} from '../editor/settings-menu'
 import { createTemplateGallerySubmenu } from '../template-gallery/menu'
-import type { WhitespaceHintDisplay } from '../../shared/editor-settings'
+import type {
+  ColorThemePreference,
+  WhitespaceHintDisplay
+} from '../../shared/editor-settings'
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
 
 export function createApplicationMenuTemplate({
@@ -10,7 +16,9 @@ export function createApplicationMenuTemplate({
   platform,
   templateState,
   whitespaceHintDisplay,
+  colorTheme,
   onSetWhitespaceHintDisplay,
+  onSetColorTheme,
   onOpenTemplateGallery,
   onOpenTemplate,
   onOpenSymbolPalette,
@@ -23,7 +31,9 @@ export function createApplicationMenuTemplate({
   platform: NodeJS.Platform
   templateState: TemplateGalleryState | null
   whitespaceHintDisplay: WhitespaceHintDisplay
+  colorTheme: ColorThemePreference
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
+  onSetColorTheme: (theme: ColorThemePreference) => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenSymbolPalette: () => void
@@ -103,6 +113,14 @@ export function createApplicationMenuTemplate({
     {
       label: 'View',
       submenu: [
+        {
+          label: 'Appearance',
+          submenu: createColorThemeSubmenu({
+            selectedTheme: colorTheme,
+            onSetTheme: onSetColorTheme
+          })
+        },
+        { type: 'separator' },
         {
           label: 'Whitespace Hints',
           submenu: createWhitespaceHintDisplaySubmenu({

@@ -1,6 +1,38 @@
 import type { MenuItemConstructorOptions } from 'electron'
 
-import type { WhitespaceHintDisplay } from '../../shared/editor-settings'
+import type {
+  ColorThemePreference,
+  WhitespaceHintDisplay
+} from '../../shared/editor-settings'
+
+export function createColorThemeSubmenu({
+  selectedTheme,
+  onSetTheme
+}: {
+  selectedTheme: ColorThemePreference
+  onSetTheme: (theme: ColorThemePreference) => void
+}): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: 'System',
+      type: 'radio',
+      checked: selectedTheme === 'system',
+      click: () => onSetTheme('system')
+    },
+    {
+      label: 'Light',
+      type: 'radio',
+      checked: selectedTheme === 'light',
+      click: () => onSetTheme('light')
+    },
+    {
+      label: 'Dark',
+      type: 'radio',
+      checked: selectedTheme === 'dark',
+      click: () => onSetTheme('dark')
+    }
+  ]
+}
 
 export function createWhitespaceHintDisplaySubmenu({
   selectedDisplay,

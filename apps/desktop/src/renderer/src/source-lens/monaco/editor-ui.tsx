@@ -6,9 +6,9 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { createMonacoDiagnosticMarkerData } from '../../source-editor/monaco/diagnostics'
 import {
   configureMonaco,
+  getTylinaMonacoTheme,
   TYLINA_MONACO_SCROLLBAR_SIZE_PX,
   TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
-  TYLINA_TYPST_MONACO_THEME
 } from '../../source-editor/monaco/typst-config'
 import type { DocumentArrowDirection } from '../../editor/state'
 import type { SourceEditorDiagnosticMarker } from '../../source-editor/language-service/bridge'
@@ -215,7 +215,7 @@ export function SourceLensMonacoEditor({
       scrollBeyondLastLine: false,
       suggestOnTriggerCharacters: true,
       tabSize: 2,
-      theme: TYLINA_TYPST_MONACO_THEME,
+      theme: getTylinaMonacoTheme(),
       wordBasedSuggestions: 'off',
       wordWrap: 'on'
     })

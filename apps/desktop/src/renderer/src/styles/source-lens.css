@@ -54,11 +54,11 @@
   width: 28px;
   height: 24px;
   padding: 0;
-  border: 1px solid #cfd7e6;
+  border: 1px solid var(--tylina-border);
   border-radius: 5px;
-  color: #1f3763;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 2px 8px rgba(20, 40, 80, 0.12);
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
+  box-shadow: var(--tylina-shadow-raised);
   font-family:
     ui-monospace,
     SFMono-Regular,
@@ -74,8 +74,8 @@
 }
 
 .sourceLensButton:hover {
-  border-color: #9fb1d1;
-  background: #ffffff;
+  border-color: var(--tylina-border-focus);
+  background: var(--tylina-surface-raised);
 }
 
 .sourceLensButton[data-source-lens-horizontal='left'] {
@@ -145,11 +145,11 @@
   height: 24px;
   place-items: center;
   padding: 0;
-  border: 1px solid rgba(117, 131, 155, 0.42);
+  border: 1px solid var(--tylina-border);
   border-radius: 999px;
-  color: #182130;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 3px 10px rgba(20, 35, 65, 0.12);
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  box-shadow: var(--tylina-shadow-raised);
   font-family:
     ui-monospace,
     SFMono-Regular,
@@ -169,14 +169,14 @@
 }
 
 .sourceLensAction:hover {
-  border-color: rgba(76, 91, 121, 0.56);
-  background: #ffffff;
+  border-color: var(--tylina-border-focus);
+  background: var(--tylina-surface-hover);
 }
 
 .sourceLensAction:disabled {
-  color: #9aa4b2;
-  background: rgba(245, 247, 250, 0.92);
-  border-color: rgba(170, 181, 197, 0.36);
+  color: var(--tylina-text-faint);
+  background: var(--tylina-surface-subtle);
+  border-color: var(--tylina-border-subtle);
   box-shadow: none;
 }
 

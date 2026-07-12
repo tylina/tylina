@@ -6,6 +6,7 @@ import {
 } from '../shared/document-intelligence'
 import {
   EDITOR_SETTINGS_CHANNELS,
+  normalizeColorThemePreference,
   normalizeWhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
@@ -117,6 +118,20 @@ const api: TylinaApi = {
           listener
         )
       }
+    },
+    updateColorTheme(theme) {
+      return ipcRenderer.invoke(EDITOR_SETTINGS_CHANNELS.updateColorTheme, theme)
+    },
+    onColorThemeChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const theme = normalizeColorThemePreference(value)
+        if (theme) {
+          handler(theme)
+        }
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setColorTheme, listener)
+      return () =>
+        ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.setColorTheme, listener)
     }
   },
   export: {
