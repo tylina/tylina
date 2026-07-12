@@ -140,7 +140,7 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
 - Primary+Left/Right 按 word granularity 移动，中文与标点必须用 Unicode/source-local word boundary；
 - Primary+Up/Down 与普通 Up/Down 保持相同 Document target 语义，不跳到不可见 source；
-- Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；visible structure 作为完整原子范围并入 selection，invisible source 不伪装成可见 selection。
+- Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；visible structure 与 invisible source 都以完整原子 source range 并入连续 selection。Invisible source 没有伪造的 rendered boxes，但可以随跨行、跨结构扩选一起被 Copy、Cut、Delete 或 Lens 处理，直至选中整篇 canonical source。
 
 当前 source 行列只能作为明确标注的过渡实现，不能成为最终 visual navigation。
 

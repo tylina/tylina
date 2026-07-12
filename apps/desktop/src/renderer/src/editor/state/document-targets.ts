@@ -611,7 +611,7 @@ export function applyResolvedDocumentSelectionMove(
   target: DocumentTarget | null
 ): EditorState {
   const context = createEditableDocumentSourceContext(state)
-  if (!context || !target || target.kind === 'invisibleSource') {
+  if (!context || !target) {
     return state
   }
   const { filePath, source, selection } = context

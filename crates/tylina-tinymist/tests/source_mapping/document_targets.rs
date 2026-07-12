@@ -69,7 +69,7 @@ fn resolves_rendered_field_access_values_as_complete_document_targets() {
 }
 
 #[test]
-fn clamps_document_selection_at_invisible_source_boundaries() {
+fn resolves_invisible_source_as_an_atomic_document_selection_target() {
     let source = "#let x = 1\n\n中文预览样例。\n";
     let visible_start = source.find("中文").expect("fixture has visible text");
     let visible_end = source.find('。').expect("fixture has punctuation") + '。'.len_utf8();
@@ -91,11 +91,11 @@ fn clamps_document_selection_at_invisible_source_boundaries() {
             }),
         )
         .expect("selection target query should run")
-        .expect("selection should clamp to the visible text boundary");
+        .expect("invisible selection target should resolve");
 
-    assert_eq!(target.kind.as_str(), "text");
-    assert_eq!(target.range.start.offset, visible_start);
-    assert_eq!(target.range.end.offset, visible_start);
+    assert_eq!(target.kind.as_str(), "invisibleSource");
+    assert_eq!(target.range.start.offset, 0);
+    assert!(target.range.end.offset <= visible_start);
 }
 
 #[test]

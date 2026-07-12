@@ -143,8 +143,14 @@ pub(crate) fn document_selection_target_for_context(
                 let range = document_target_source_range(&target_node);
                 let kind = document_target_kind_for_node_range(doc, source, &target_node, &range);
                 if kind == DocumentTargetKind::InvisibleSource {
-                    return document_selection_origin_boundary_target(
-                        source, file_path, root, context,
+                    return document_target_for_semantic_node(
+                        source,
+                        file_path,
+                        doc,
+                        &target_node,
+                        candidate_offset,
+                        true,
+                        false,
                     );
                 }
 
@@ -166,39 +172,9 @@ pub(crate) fn document_selection_target_for_context(
         };
     }
 
-    document_selection_origin_boundary_target(source, file_path, root, context)
-}
-
-fn document_selection_origin_boundary_target(
-    source: &Source,
-    file_path: &str,
-    root: &LinkedNode,
-    context: DocumentTargetContext,
-) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let origin_offset = nearest_char_boundary(
-        source.text(),
-        context
-            .origin_start_offset
-            .unwrap_or(match context.direction {
-                DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
-                    context.selected_start_offset
-                }
-                DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
-                    context.selected_end_offset
-                }
-            }),
-    );
-    let Some(origin_leaf) = document_target_leaf_at(root, origin_offset) else {
-        return Ok(None);
-    };
-    if !is_document_text_leaf(&origin_leaf) {
-        return Ok(None);
-    }
-
-    let range = origin_leaf.range();
     let boundary = match context.direction {
-        DocumentTargetDirection::Left | DocumentTargetDirection::Up => range.start,
-        DocumentTargetDirection::Right | DocumentTargetDirection::Down => range.end,
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => 0,
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => source.text().len(),
     };
     Ok(Some(DocumentTarget {
         kind: DocumentTargetKind::Text,

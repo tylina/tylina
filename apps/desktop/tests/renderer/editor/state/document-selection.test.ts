@@ -108,17 +108,22 @@ describe('desktop editor document selection state', () => {
     expect(selected.documentSelectionFocusOffset).toBe(12)
   })
 
-  test('does not expose invisible source as a Document Shift+Arrow selection', () => {
+  test('includes an invisible source structure in a continuous Document Shift+Arrow selection', () => {
     const source = 'A\n#pagebreak()\nB'
     const state = applySelectedSourceRange(
       createInitialEditorState(source),
       createSourceRangeForOffsets(createInitialEditorState(source), 2)
     )
 
-    expect(applyResolvedDocumentSelectionMove(state, 'right', {
+    const invisibleRange = createSourceRangeForOffsets(state, 2, source.indexOf('\nB'))
+    const selected = applyResolvedDocumentSelectionMove(state, 'right', {
       kind: 'invisibleSource',
-      range: createSourceRangeForOffsets(state, 2, source.indexOf('\nB'))
-    })).toBe(state)
+      range: invisibleRange
+    })
+
+    expect(selected.selectedSourceRange).toEqual(invisibleRange)
+    expect(selected.documentSelectionAnchorOffset).toBe(2)
+    expect(selected.documentSelectionFocusOffset).toBe(source.indexOf('\nB'))
   })
 
   test('clears selection ladder history when selection changes outside ladder navigation', () => {
