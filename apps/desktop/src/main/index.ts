@@ -52,6 +52,10 @@ import { EXPORT_CHANNELS } from '../shared/export'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
 import {
+  createProfilingTraceService,
+  registerProfilingTraceIpc
+} from './profiling/trace-service'
+import {
   normalizeLocalePreference,
   resolveAppLocale,
   type LocalePreference
@@ -122,6 +126,7 @@ registerExportIpc(
     revealPath: (path) => shell.showItemInFolder(path)
   })
 )
+registerProfilingTraceIpc(ipcMain, createProfilingTraceService())
 ipcMain.handle(
   EDITOR_SETTINGS_CHANNELS.updateWhitespaceHintDisplay,
   (_event, value: unknown) => {

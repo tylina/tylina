@@ -5,6 +5,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
+import type { LoadProfilingTraceRequest } from '../../../shared/editor-tools'
 import {
   createPerfettoOpenTraceMessage,
   loadTinymistDocumentTraceBuffer,
@@ -23,12 +24,14 @@ export function ProfilingModal({
   session,
   workspace,
   document,
+  loadTraceUrl,
   onClose
 }: {
   isOpen: boolean
   session: SourceEditorLanguageServiceSession | null
   workspace: WorkspaceState
   document: SourceEditorDocument
+  loadTraceUrl: (request: LoadProfilingTraceRequest) => Promise<ArrayBuffer>
   onClose: () => void
 }): JSX.Element | null {
   const { t } = useI18n()
@@ -56,7 +59,7 @@ export function ProfilingModal({
       command: 'tinymist.getDocumentTrace',
       args: [workspace.mainFilePath]
     }).then(readTinymistDocumentTrace).then(async (documentTrace) => ({
-      buffer: await loadTinymistDocumentTraceBuffer(documentTrace),
+      buffer: await loadTinymistDocumentTraceBuffer(documentTrace, loadTraceUrl),
       sourceUrl: documentTrace.tracingUrl
     })).then((loadedTrace) => {
       if (cancelled) return
@@ -69,7 +72,7 @@ export function ProfilingModal({
     return () => {
       cancelled = true
     }
-  }, [isOpen, runId, session, workspace.rootPath, document.uri])
+  }, [isOpen, runId, session, workspace.rootPath, document.uri, loadTraceUrl])
 
   useEffect(() => {
     const iframe = iframeRef.current

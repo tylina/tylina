@@ -836,6 +836,7 @@ export function App({
         session={sourceEditorLanguageServiceSession}
         workspace={editorState.workspace}
         document={sourcePaneState.document}
+        loadTraceUrl={editorTools?.loadProfilingTrace ?? rejectUnavailableTraceTransport}
         onClose={() => setIsProfilingOpen(false)}
       />
       {symbolPalette ? (
@@ -996,4 +997,8 @@ export function App({
     )
   }
 
+}
+
+function rejectUnavailableTraceTransport(): Promise<ArrayBuffer> {
+  return Promise.reject(new Error('Desktop profiling trace transport is unavailable'))
 }

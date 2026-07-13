@@ -54,16 +54,16 @@ export function readTinymistDocumentTrace(value: unknown): TinymistDocumentTrace
 }
 
 export async function loadTinymistDocumentTraceBuffer(
-  trace: TinymistDocumentTrace
+  trace: TinymistDocumentTrace,
+  loadTraceUrl?: (request: { url: string }) => Promise<ArrayBuffer>
 ): Promise<ArrayBuffer> {
   if (trace.tracingData) {
     return new TextEncoder().encode(trace.tracingData).buffer
   }
-  const response = await fetch(trace.tracingUrl!)
-  if (!response.ok) {
-    throw new Error(`Tinymist trace server returned ${response.status}`)
+  if (!loadTraceUrl) {
+    throw new Error('Desktop profiling trace transport is unavailable')
   }
-  return response.arrayBuffer()
+  return loadTraceUrl({ url: trace.tracingUrl! })
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
