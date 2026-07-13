@@ -78,6 +78,9 @@ describe('desktop document intelligence service', () => {
         byteLength: 8,
         frameBase64: Buffer.from('new,test').toString('base64')
       })),
+      prepareSourceEdit: vi.fn(async (request) => ({
+        replacement: request.replacement
+      })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
         kind: 'visibleStructure' as const,
@@ -123,6 +126,23 @@ describe('desktop document intelligence service', () => {
     expect(service.compileToIncrementalSvgFrame).toHaveBeenCalledWith({
       workspace,
       full: true
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit)?.({}, {
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 0,
+        endOffset: 0,
+        replacement: '#val'
+      })
+    ).resolves.toEqual({ replacement: '#val' })
+    expect(service.prepareSourceEdit).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 0,
+      replacement: '#val'
     })
 
     await expect(

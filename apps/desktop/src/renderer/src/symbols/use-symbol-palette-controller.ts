@@ -15,6 +15,7 @@ import type {
   SourceEditorCaretViewportRect,
   SourceEditorInsertionRequest
 } from '../source-editor/model'
+import type { TylinaApi } from '../../../shared/document-intelligence'
 import { createSymbolInsertionTarget } from './insertion-target'
 import {
   advanceSymbolInsertionSession,
@@ -50,7 +51,8 @@ export function useSymbolPaletteController({
   languageServiceSession,
   editorStateRef,
   setEditorState,
-  sourceRepository
+  sourceRepository,
+  documentIntelligence
 }: {
   api: SymbolPaletteShowApi | undefined
   hasActiveSourceLens: boolean
@@ -58,6 +60,7 @@ export function useSymbolPaletteController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository: () => MonacoWorkspaceSourceRepository
+  documentIntelligence: Pick<TylinaApi['documentIntelligence'], 'prepareSourceEdit'> | undefined
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [anchorRect, setAnchorRect] = useState<SymbolPaletteAnchorRect | null>(null)
@@ -88,7 +91,7 @@ export function useSymbolPaletteController({
     const insertionSession = insertionSessionRef.current
     const repository = sourceRepository()
     const snapshot = repository.getSnapshot()
-    if (!languageServiceSession) {
+    if (!languageServiceSession || !documentIntelligence) {
       throw new Error('Tinymist is not ready')
     }
     if (!isCurrentSymbolInsertionSession(insertionSession, snapshot)) {
@@ -114,7 +117,8 @@ export function useSymbolPaletteController({
       filePath: target.filePath,
       startOffset: target.startOffset,
       endOffset: target.endOffset,
-      symbol
+      symbol,
+      prepareSourceEdit: (request) => documentIntelligence.prepareSourceEdit(request)
     })
     const currentState = editorStateRef.current
     const currentSnapshot = repository.getSnapshot()
@@ -213,7 +217,13 @@ export function useSymbolPaletteController({
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     }))
-  }, [editorStateRef, languageServiceSession, setEditorState, sourceRepository])
+  }, [
+    documentIntelligence,
+    editorStateRef,
+    languageServiceSession,
+    setEditorState,
+    sourceRepository
+  ])
 
   const open = useCallback(() => {
     const state = editorStateRef.current

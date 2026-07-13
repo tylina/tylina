@@ -3,6 +3,7 @@ import type {
   DocumentTargetContext,
   IncrementalSvgFrame,
   RenderedHit,
+  SourceEditPlan,
   SourceRange,
   WorkspaceState
 } from '@tylina/document-intelligence'
@@ -20,6 +21,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   compileToIncrementalSvgFrame:
     'tylina:document-intelligence:compile-to-incremental-svg-frame',
+  prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -71,6 +73,14 @@ export interface CompileToIncrementalSvgFrameRequest {
   full: boolean
 }
 
+export interface PrepareSourceEditRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+  replacement: string
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -120,6 +130,7 @@ export interface TylinaApi {
     compileToIncrementalSvgFrame(
       request: CompileToIncrementalSvgFrameRequest
     ): Promise<IncrementalSvgFrame>
+    prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

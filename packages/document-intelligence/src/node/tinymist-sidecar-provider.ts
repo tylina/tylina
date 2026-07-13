@@ -9,6 +9,7 @@ import type {
   PagePoint,
   PageSize,
   RenderedHit,
+  SourceEditPlan,
   SourceRange,
   WorkspaceState
 } from '../index'
@@ -39,6 +40,13 @@ export interface SourceRangeRequest {
   endOffset: number
 }
 
+export interface PrepareSourceEditRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  replacement: string
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -61,6 +69,7 @@ export interface TinymistSidecarClientOptions {
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
+  prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
@@ -72,6 +81,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
 
 export interface TinymistSidecarClient {
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
+  prepareSourceEdit(request: {
+    workspace: WorkspaceState
+  } & PrepareSourceEditRequest): Promise<SourceEditPlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -119,6 +131,7 @@ type SidecarQuery =
       kind: 'compileToIncrementalSvgFrame'
       full: boolean
     }
+  | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -201,6 +214,10 @@ interface IncrementalSvgFrameResponse {
   incrementalSvgFrame: IncrementalSvgFrame
 }
 
+interface SourceEditPlanResponse {
+  sourceEditPlan: SourceEditPlan
+}
+
 interface SidecarServeResponse {
   id: number
   result?: unknown
@@ -228,6 +245,15 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedSvgPagesResponse(response).pages
+    },
+
+    async prepareSourceEdit(request) {
+      const response = await runQuery({
+        kind: 'prepareSourceEdit',
+        ...request
+      })
+
+      return expectSourceEditPlanResponse(response).sourceEditPlan
     },
 
     async resolveSourceRangeForHit(hit) {
@@ -390,6 +416,15 @@ export function createTinymistSidecarClient(
       return expectRenderedSvgPagesResponse(response).pages
     },
 
+    async prepareSourceEdit({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareSourceEdit',
+        ...request
+      })
+
+      return expectSourceEditPlanResponse(response).sourceEditPlan
+    },
+
     async compileToIncrementalSvgFrame({ workspace, full }) {
       const response = await runQuery(workspace, {
         kind: 'compileToIncrementalSvgFrame',
@@ -507,6 +542,14 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
 
 function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
   switch (query.kind) {
+    case 'prepareSourceEdit': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
     case 'sourceOffsetToRenderedPositions': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
@@ -571,6 +614,21 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     default:
       return query
   }
+}
+
+function expectSourceEditPlanResponse(value: unknown): SourceEditPlanResponse {
+  if (!isRecord(value) || !isRecord(value.sourceEditPlan)) {
+    throw new Error('Tinymist sidecar returned an invalid source edit plan')
+  }
+  const plan = value.sourceEditPlan
+  if (
+    typeof plan.replacement !== 'string' ||
+    (plan.trailingSeparator !== undefined && typeof plan.trailingSeparator !== 'string')
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid source edit plan')
+  }
+
+  return { sourceEditPlan: plan as unknown as SourceEditPlan }
 }
 
 function runSidecarProcess({

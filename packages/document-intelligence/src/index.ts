@@ -30,6 +30,11 @@ export interface SourceRange {
   end: SourcePosition
 }
 
+export interface SourceEditPlan {
+  replacement: string
+  trailingSeparator?: string
+}
+
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
 
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'

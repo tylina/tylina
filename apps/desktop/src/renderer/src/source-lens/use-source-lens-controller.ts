@@ -26,11 +26,13 @@ import {
   createLabelTriggerSourceLensDraft,
   createSourceLensFinishDisposition,
   createSourceLensDraftReplacement,
+  createUnplannedSourceLensDraftReplacement,
   hasSourceLensPreviewDraftForValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   matchesClosedSourceLensCommitTarget,
   shouldExitClosedSourceLensTarget,
   shouldUseDocumentTargetSourceLensExitMove,
+  sourceLensDraftRequiresEditPlan,
   type ClosedSourceLensCommitTarget,
   type SourceLensHistoryRequest,
   type SourceLensDraft
@@ -48,6 +50,7 @@ import type { MonacoWorkspaceSourceRepository } from '../editor/source-repositor
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import { createSourceSelectionForRange } from '../editor/source-pane'
 import { createCollapsedSourceRange } from '../editor/source-text'
+import type { TylinaApi } from '../../../shared/document-intelligence'
 
 export type SourceLensExitTargetResolver = (
   sourceState: EditorState,
@@ -88,7 +91,8 @@ export function useSourceLensController({
   resolveDocumentTargetMoveFromStateRef,
   insertDocumentText,
   insertDocumentLineBelow,
-  sourceRepository
+  sourceRepository,
+  documentIntelligence
 }: {
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
@@ -99,6 +103,7 @@ export function useSourceLensController({
   insertDocumentText(text: string): void
   insertDocumentLineBelow(): void
   sourceRepository: () => MonacoWorkspaceSourceRepository
+  documentIntelligence: Pick<TylinaApi['documentIntelligence'], 'prepareSourceEdit'> | undefined
 }): SourceLensController {
   const [sourceLensDraft, setSourceLensDraft] = useState<SourceLensDraft | null>(null)
   const sourceLensSessionSequenceRef = useRef(0)
@@ -118,6 +123,8 @@ export function useSourceLensController({
   const sourceLensExitMoveDirectionRef = useRef<DocumentArrowDirection | null>(null)
   const sourceLensExitMoveRequestRef = useRef(0)
   const sourceLensExitLineInsertionRevisionRef = useRef<number | null>(null)
+  const sourceEditPlannerActiveRef = useRef(false)
+  const pendingSourceEditPlanDraftRef = useRef<SourceLensDraft | null>(null)
   const [sourceLensExitMoveSequence, setSourceLensExitMoveSequence] = useState(0)
   const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
     state: editorState,
@@ -443,19 +450,14 @@ export function useSourceLensController({
     const nextDraft = {
       ...draft,
       value,
-      languageVersion: (draft.languageVersion ?? 1) + 1
+      languageVersion: (draft.languageVersion ?? 1) + 1,
+      sourceEditPlan: undefined
     }
     sourceLensDraftRef.current = nextDraft
     setSourceLensDraft(nextDraft)
     setSourceLensPendingFinish(false)
     sourceLensExitMoveDirectionRef.current = null
-    setEditorState((currentState) =>
-      applySourceLensPreviewDraft(currentState, {
-        sessionId: requireSourceLensSessionId(nextDraft),
-        range: nextDraft.range,
-        replacement: createSourceLensDraftReplacement(nextDraft)
-      })
-    )
+    requestSourceLensEditPlan(nextDraft)
   }
 
   function handleCommitSourceLens(requestedExitDirection?: DocumentArrowDirection): void {
@@ -590,6 +592,12 @@ export function useSourceLensController({
       return
     }
 
+    if (sourceLensDraftRequiresEditPlan(draft)) {
+      requestSourceLensEditPlan(draft)
+      setSourceLensPendingFinish(true)
+      return
+    }
+
     const exitDirection = direction ??
       (shouldUseDocumentTargetSourceLensExitMove(draft.triggerKind) ? 'right' : undefined)
     if (shouldUseDocumentTargetSourceLensExitMove(draft.triggerKind)) {
@@ -660,6 +668,66 @@ export function useSourceLensController({
 
     sourceLensExitMoveDirectionRef.current = direction
     setSourceLensExitMoveSequence((sequence) => sequence + 1)
+  }
+
+  function requestSourceLensEditPlan(draft: SourceLensDraft): void {
+    pendingSourceEditPlanDraftRef.current = draft
+    if (sourceEditPlannerActiveRef.current) {
+      return
+    }
+
+    sourceEditPlannerActiveRef.current = true
+    void runNextSourceLensEditPlan()
+  }
+
+  async function runNextSourceLensEditPlan(): Promise<void> {
+    const planningDraft = pendingSourceEditPlanDraftRef.current
+    pendingSourceEditPlanDraftRef.current = null
+    if (!planningDraft) {
+      sourceEditPlannerActiveRef.current = false
+      return
+    }
+
+    const replacement = createUnplannedSourceLensDraftReplacement(planningDraft)
+    let sourceEditPlan = { replacement }
+    try {
+      if (!documentIntelligence) {
+        throw new Error('Document intelligence is not ready')
+      }
+      sourceEditPlan = await documentIntelligence.prepareSourceEdit({
+        workspace: editorStateRef.current.workspace,
+        filePath: planningDraft.range.filePath,
+        startOffset: planningDraft.range.start.offset,
+        endOffset: planningDraft.range.end.offset,
+        replacement
+      })
+    } catch (error) {
+      console.error('Failed to prepare source lens edit', error)
+    }
+
+    const activeDraft = sourceLensDraftRef.current
+    if (
+      activeDraft &&
+      activeDraft.sessionId === planningDraft.sessionId &&
+      activeDraft.languageVersion === planningDraft.languageVersion
+    ) {
+      const plannedDraft = { ...activeDraft, sourceEditPlan }
+      sourceLensDraftRef.current = plannedDraft
+      setSourceLensDraft(plannedDraft)
+      setEditorState((currentState) =>
+        applySourceLensPreviewDraft(currentState, {
+          sessionId: requireSourceLensSessionId(plannedDraft),
+          range: plannedDraft.range,
+          replacement: createSourceLensDraftReplacement(plannedDraft)
+        })
+      )
+    }
+
+    if (pendingSourceEditPlanDraftRef.current) {
+      void runNextSourceLensEditPlan()
+      return
+    }
+    sourceEditPlannerActiveRef.current = false
   }
 
   function requestSourceLensFocusReturn(): void {

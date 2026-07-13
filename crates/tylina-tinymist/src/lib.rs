@@ -5,6 +5,7 @@ mod error;
 mod rendered;
 mod session;
 mod source;
+mod source_edit;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -13,6 +14,7 @@ mod world;
 
 pub use error::SourceMappingError;
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
+pub use source_edit::prepare_source_edit;
 pub use types::*;
 pub use workspace::MemoryWorkspace;
 pub use world::{TylinaCompilerFeat, TylinaPathAccess};

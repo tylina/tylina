@@ -18,6 +18,7 @@ import {
 import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 import { MonacoWorkspaceSourceRepository } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
 import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
+import { createCodeTriggerSourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 import {
   useSourceLensController,
   type SourceLensController,
@@ -41,6 +42,9 @@ let repository: MonacoWorkspaceSourceRepository | null = null
 let harness: SourceLensHarnessApi | null = null
 let exitResolver: SourceLensExitTargetResolver | null = null
 let insertDocumentLineBelow = vi.fn()
+let prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
+  replacement: request.replacement
+}))
 
 beforeAll(() => {
   initializeTylinaMonacoServices()
@@ -61,9 +65,49 @@ afterEach(() => {
   harness = null
   exitResolver = null
   insertDocumentLineBelow = vi.fn()
+  prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
+    replacement: request.replacement
+  }))
 })
 
 describe('source lens controller finish lifecycle', () => {
+  test('uses one provider edit plan for an adjacent-markup preview and commit', async () => {
+    const source = 'A中文\n'
+    const initialState = createCodeCaretState(source, 1)
+    const draft = createCodeTriggerSourceLensDraft(initialState)
+    expect(draft).not.toBeNull()
+    prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
+      replacement: `${request.replacement} `,
+      trailingSeparator: ' '
+    }))
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft as SourceLensDraft)
+      harness?.controller.handleChangeSourceLensDraft('#val')
+      await Promise.resolve()
+    })
+
+    expect(prepareSourceEdit).toHaveBeenCalledWith(expect.objectContaining({
+      filePath: initialState.workspace.mainFilePath,
+      startOffset: 1,
+      endOffset: 1,
+      replacement: '#val'
+    }))
+    expect(harness?.controller.sourceLensDraft?.sourceEditPlan).toEqual({
+      replacement: '#val ',
+      trailingSeparator: ' '
+    })
+    expect(harness?.editorState.sourceLensPreview?.draftSource).toBe('A#val 中文\n')
+
+    await act(async () => {
+      harness?.controller.requestSourceLensFinish()
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+
+    expect(readRepositorySource()).toBe('A#val 中文\n')
+  })
+
   test('waits for the exact pending draft and commits it after a successful compile', async () => {
     const source = 'Alpha $x$ Beta\n'
     const initialState = createLensState(source)
@@ -183,7 +227,10 @@ function SourceLensHarness({ initialState }: { initialState: EditorState }): nul
     resolveDocumentTargetMoveFromStateRef: exitResolverRef,
     insertDocumentText: () => undefined,
     insertDocumentLineBelow,
-    sourceRepository: () => requireRepository()
+    sourceRepository: () => requireRepository(),
+    documentIntelligence: {
+      prepareSourceEdit: (request) => prepareSourceEdit(request)
+    }
   })
   harness = { controller, editorState, setEditorState }
   return null
@@ -216,6 +263,14 @@ function createLensState(source: string): EditorState {
   return applySelectedSourceRange(
     rendered,
     createSourceRangeForOffsets(rendered, mathStart, mathStart + '$x$'.length)
+  )
+}
+
+function createCodeCaretState(source: string, offset: number): EditorState {
+  const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+  return applySelectedRenderedPositions(
+    applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
+    [{ pageIndex: 0, x: 72, y: 100, height: 16, kind: 'text' }]
   )
 }
 

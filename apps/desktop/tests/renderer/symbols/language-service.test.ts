@@ -43,7 +43,8 @@ describe('symbol palette Tinymist bridge', () => {
       filePath: workspace.mainFilePath,
       startOffset: source.indexOf('x'),
       endOffset: source.indexOf('x') + 1,
-      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
+      prepareSourceEdit: keepCandidateReplacement
     })).resolves.toBe('alpha')
 
     expect(session.executeSyncedCommand).toHaveBeenCalledWith(expect.objectContaining({
@@ -68,11 +69,15 @@ describe('symbol palette Tinymist bridge', () => {
       filePath: workspace.mainFilePath,
       startOffset: 1,
       endOffset: 1,
-      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
+      prepareSourceEdit: async (request) => ({
+        replacement: `${request.replacement} `,
+        trailingSeparator: ' '
+      })
     })).resolves.toBe('#sym.alpha ')
   })
 
-  test('adds source whitespace before a following newline', async () => {
+  test('preserves a following newline accepted by the source edit planner', async () => {
     const source = '中\n'
     const workspace = createWorkspaceState({
       rootPath: '/project',
@@ -86,8 +91,9 @@ describe('symbol palette Tinymist bridge', () => {
       filePath: workspace.mainFilePath,
       startOffset: 1,
       endOffset: 1,
-      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
-    })).resolves.toBe('#sym.alpha ')
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
+      prepareSourceEdit: keepCandidateReplacement
+    })).resolves.toBe('#sym.alpha')
   })
 
   test('separates a math symbol from identifiers on both sides', async () => {
@@ -104,10 +110,15 @@ describe('symbol palette Tinymist bridge', () => {
       filePath: workspace.mainFilePath,
       startOffset: 2,
       endOffset: 2,
-      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
+      prepareSourceEdit: keepCandidateReplacement
     })).resolves.toBe(' alpha ')
   })
 })
+
+async function keepCandidateReplacement(request: { replacement: string }) {
+  return { replacement: request.replacement }
+}
 
 function createSession(response: unknown): SourceEditorLanguageServiceSession {
   const executeSyncedCommand = vi.fn(async () => response) as unknown as

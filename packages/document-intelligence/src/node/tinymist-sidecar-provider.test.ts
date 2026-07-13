@@ -21,6 +21,35 @@ const caretHitPoint = (position: { x: number; y: number; height: number }): { x:
 })
 
 describe('Tinymist sidecar provider', () => {
+  test('prepares open-ended source edits without compiling and preserves UTF-16 offsets', async () => {
+    const source = 'A😀中文'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      await expect(client.prepareSourceEdit({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: 'A😀'.length,
+        endOffset: 'A😀'.length,
+        replacement: '#val'
+      })).resolves.toEqual({
+        replacement: '#val ',
+        trailingSeparator: ' '
+      })
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('maps a rendered hit back to the first repeated source word through the real sidecar', async () => {
     const source = '#set page(margin: 20pt)\nAlpha repeat repeat omega.\n'
     const firstRepeatOffset = source.indexOf('repeat')

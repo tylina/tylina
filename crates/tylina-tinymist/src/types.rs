@@ -67,6 +67,14 @@ pub struct SourceRange {
     pub end: SourcePosition,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceEditPlan {
+    pub replacement: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trailing_separator: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DocumentTargetKind {

@@ -57,6 +57,9 @@ const api: TylinaApi = {
         request
       )
     },
+    prepareSourceEdit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, request)
+    },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
     },

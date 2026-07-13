@@ -1,7 +1,11 @@
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
+import type {
+  DocumentTarget,
+  SourceEditPlan,
+  SourceRange
+} from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
@@ -10,6 +14,7 @@ import {
   type CompileToSvgPagesRequest,
   type DocumentTargetForSourceOffsetRequest,
   type LabelAttachTargetForSourceOffsetRequest,
+  type PrepareSourceEditRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
   type IncrementalSvgFrame,
@@ -33,6 +38,7 @@ export interface DocumentIntelligenceService {
   compileToIncrementalSvgFrame(
     request: CompileToIncrementalSvgFrameRequest
   ): Promise<IncrementalSvgFrame>
+  prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -75,6 +81,16 @@ export function createDocumentIntelligenceService(
       return client.compileToIncrementalSvgFrame({
         workspace: request.workspace,
         full: request.full
+      })
+    },
+
+    async prepareSourceEdit(request) {
+      return client.prepareSourceEdit({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset,
+        replacement: request.replacement
       })
     },
 
@@ -145,6 +161,9 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,
     (_event, request) =>
       service.compileToIncrementalSvgFrame(request as CompileToIncrementalSvgFrameRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, (_event, request) =>
+    service.prepareSourceEdit(request as PrepareSourceEditRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

@@ -160,8 +160,7 @@ export function createSymbolInsertionText({
     return separateFromIdentifiers(stripSymbolPrefix(symbol.id), before, after)
   }
   if (mode === 'markup' || mode === 'comment') {
-    const expression = `#${symbol.id}`
-    return startsWithInlineWhitespace(after) ? expression : `${expression} `
+    return `#${symbol.id}`
   }
   if (mode === 'code') {
     return separateFromIdentifiers(symbol.id, before, after)
@@ -171,10 +170,6 @@ export function createSymbolInsertionText({
 
 function separateFromIdentifiers(value: string, before: string, after: string): string {
   return `${endsWithIdentifier(before) ? ' ' : ''}${value}${startsWithIdentifier(after) ? ' ' : ''}`
-}
-
-function startsWithInlineWhitespace(value: string): boolean {
-  return /^[\p{Zs}\t]/u.test(value)
 }
 
 function startsWithIdentifier(value: string): boolean {

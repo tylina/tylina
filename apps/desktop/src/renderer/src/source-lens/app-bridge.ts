@@ -38,7 +38,7 @@ export function createSourceLensLanguageContextForDraft({
     },
     value: draft.value,
     replacementPrefix: draft.replacementPrefix,
-    replacementSuffix: draft.replacementSuffix,
+    replacementSuffix: `${draft.replacementSuffix ?? ''}${draft.sourceEditPlan?.trailingSeparator ?? ''}` || undefined,
     selection: draft.initialSelection ?? { start: 0, end: 0 },
     version: state.workspace.sourceRevision + 2 + (draft.languageVersion ?? 0)
   })

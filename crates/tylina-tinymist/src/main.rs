@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentTarget, DocumentTargetContext, MemoryWorkspace, PageHit,
-    PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceRange, TinymistSourceMapper,
-    TinymistSourceSession,
+    PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceEditPlan, SourceRange,
+    TinymistSourceMapper, TinymistSourceSession, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -64,6 +64,16 @@ enum QueryInput {
     CompileToSvgPages,
     #[serde(rename = "compileToIncrementalSvgFrame")]
     CompileToIncrementalSvgFrame { full: bool },
+    #[serde(rename = "prepareSourceEdit")]
+    PrepareSourceEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        replacement: String,
+    },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
         #[serde(rename = "filePath")]
@@ -128,6 +138,10 @@ enum SidecarResponse {
     IncrementalSvgFrame {
         #[serde(rename = "incrementalSvgFrame")]
         incremental_svg_frame: IncrementalSvgFrame,
+    },
+    SourceEditPlan {
+        #[serde(rename = "sourceEditPlan")]
+        source_edit_plan: SourceEditPlan,
     },
     RenderedPositions {
         positions: Vec<PagePoint>,
@@ -211,6 +225,20 @@ fn run_server() -> Result<(), Box<dyn Error>> {
 
 fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
     let source_revision = request.workspace.source_revision;
+    if let QueryInput::PrepareSourceEdit {
+        file_path,
+        start_offset,
+        end_offset,
+        replacement,
+    } = &request.query
+    {
+        return prepare_source_edit_response(
+            workspace_source(&request.workspace, file_path)?,
+            *start_offset,
+            *end_offset,
+            replacement,
+        );
+    }
     let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query, source_revision)
@@ -244,6 +272,9 @@ fn run_query(
             Ok(SidecarResponse::IncrementalSvgFrame {
                 incremental_svg_frame: create_incremental_svg_frame(source_revision, frame),
             })
+        }
+        QueryInput::PrepareSourceEdit { .. } => {
+            Err("prepareSourceEdit must be resolved before compiling the workspace".into())
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
@@ -370,6 +401,19 @@ impl ServeSession {
                     incremental_svg_frame,
                 })
             }
+            QueryInput::PrepareSourceEdit {
+                file_path,
+                start_offset,
+                end_offset,
+                replacement,
+            } => prepare_source_edit_response(
+                self.files
+                    .get(&file_path)
+                    .ok_or_else(|| format!("source file is not in workspace: {file_path}"))?,
+                start_offset,
+                end_offset,
+                &replacement,
+            ),
             other_query => {
                 let source_revision = self.source_revision;
                 let snapshot = self.current_snapshot()?;
@@ -506,6 +550,29 @@ impl ServeSession {
 
         Ok(create_incremental_svg_frame(source_revision, frame))
     }
+}
+
+fn workspace_source<'a>(
+    workspace: &'a WorkspaceInput,
+    file_path: &str,
+) -> Result<&'a str, Box<dyn Error>> {
+    workspace
+        .files
+        .iter()
+        .find(|file| file.path == file_path)
+        .map(|file| file.contents.as_str())
+        .ok_or_else(|| format!("source file is not in workspace: {file_path}").into())
+}
+
+fn prepare_source_edit_response(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    replacement: &str,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceEditPlan {
+        source_edit_plan: prepare_source_edit(source, start_offset, end_offset, replacement)?,
+    })
 }
 
 #[derive(Debug, Serialize)]

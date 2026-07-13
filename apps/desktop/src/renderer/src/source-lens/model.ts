@@ -1,4 +1,8 @@
-import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
+import type {
+  DocumentTarget,
+  SourceEditPlan,
+  SourceRange
+} from '@tylina/document-intelligence'
 
 import { createSourceRangeForSelection, createSourceSelectionForRange } from '../editor/state'
 import type { EditorState, RenderedSelectionBox } from '../editor/state'
@@ -11,6 +15,7 @@ export interface SourceLensDraft {
   originalValue: string
   replacementPrefix?: string
   replacementSuffix?: string
+  sourceEditPlan?: SourceEditPlan
   anchorBoxes: RenderedSelectionBox[]
   sourceRevision: number
   languageVersion?: number
@@ -201,7 +206,15 @@ export function createSourceLensFinishDisposition({
 }
 
 export function createSourceLensDraftReplacement(draft: SourceLensDraft): string {
+  return draft.sourceEditPlan?.replacement ?? createUnplannedSourceLensDraftReplacement(draft)
+}
+
+export function createUnplannedSourceLensDraftReplacement(draft: SourceLensDraft): string {
   return `${draft.replacementPrefix ?? ''}${draft.value}${draft.replacementSuffix ?? ''}`
+}
+
+export function sourceLensDraftRequiresEditPlan(draft: SourceLensDraft): boolean {
+  return hasSourceLensDraftChanged(draft) && !draft.sourceEditPlan
 }
 
 export function createClosedSourceLensCommitTarget({

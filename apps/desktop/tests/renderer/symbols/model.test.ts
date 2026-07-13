@@ -46,14 +46,14 @@ describe('symbol palette model', () => {
     expect(insertion('code')).toBe('sym.alpha')
   })
 
-  test('terminates markup symbol expressions with source whitespace', () => {
+  test('leaves markup expression boundaries to the Typst-aware edit planner', () => {
     expect(createSymbolInsertionText({
       symbol: symbols[0],
       mode: 'markup',
       source: '中文',
       startOffset: 1,
       endOffset: 1
-    })).toBe('#sym.alpha ')
+    })).toBe('#sym.alpha')
 
     expect(createSymbolInsertionText({
       symbol: symbols[0],
@@ -69,6 +69,6 @@ describe('symbol palette model', () => {
       source: '中\n',
       startOffset: 1,
       endOffset: 1
-    })).toBe('#sym.alpha ')
+    })).toBe('#sym.alpha')
   })
 })

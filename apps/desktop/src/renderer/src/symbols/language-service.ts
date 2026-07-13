@@ -1,4 +1,4 @@
-import type { WorkspaceState } from '@tylina/document-intelligence'
+import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import {
@@ -38,7 +38,8 @@ export async function resolveTinymistSymbolInsertion({
   filePath,
   startOffset,
   endOffset,
-  symbol
+  symbol,
+  prepareSourceEdit
 }: {
   session: SourceEditorLanguageServiceSession
   workspace: WorkspaceState
@@ -46,6 +47,13 @@ export async function resolveTinymistSymbolInsertion({
   startOffset: number
   endOffset: number
   symbol: TypstSymbol
+  prepareSourceEdit(request: {
+    workspace: WorkspaceState
+    filePath: string
+    startOffset: number
+    endOffset: number
+    replacement: string
+  }): Promise<SourceEditPlan>
 }): Promise<string> {
   const document = createSourceEditorDocument({ workspace, filePath })
   const response = await session.executeSyncedCommand<unknown>({
@@ -61,13 +69,21 @@ export async function resolveTinymistSymbolInsertion({
     }]
   })
   const mode = readModeAtResponse(response)
-  return createSymbolInsertionText({
+  const replacement = createSymbolInsertionText({
     symbol,
     mode,
     source: document.text,
     startOffset,
     endOffset
   })
+  const plan = await prepareSourceEdit({
+    workspace,
+    filePath,
+    startOffset,
+    endOffset,
+    replacement
+  })
+  return plan.replacement
 }
 
 function readModeAtResponse(value: unknown): TypstSyntaxMode {

@@ -267,7 +267,8 @@ export function App({
     insertDocumentLineBelow: () => {
       documentSourceCommandsRef.current?.insertLineBelow()
     },
-    sourceRepository: () => editorSourceRuntimeRef.current!.repository
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    documentIntelligence
   })
   const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
   editorHistoryCommandRef.current = (direction) => {
@@ -354,7 +355,8 @@ export function App({
     languageServiceSession: sourceEditorLanguageServiceSession,
     editorStateRef,
     setEditorState,
-    sourceRepository: () => editorSourceRuntimeRef.current!.repository
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    documentIntelligence
   })
   const exportController = useExportController({
     api: exportApi,
