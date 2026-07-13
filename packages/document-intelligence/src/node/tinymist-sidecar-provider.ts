@@ -13,6 +13,13 @@ import type {
   SourceRange,
   WorkspaceState
 } from '../index'
+import { convertSourceEditPlanResponse } from './source-edit-plan-response'
+import {
+  countLineBreaks,
+  sourceContentsForPath,
+  utf16OffsetToUtf8Offset,
+  utf8OffsetToUtf16Offset
+} from './source-offset'
 
 export interface RenderedPosition extends PagePoint {
   pageIndex: number
@@ -223,10 +230,6 @@ interface IncrementalSvgFrameResponse {
   incrementalSvgFrame: IncrementalSvgFrame
 }
 
-interface SourceEditPlanResponse {
-  sourceEditPlan: SourceEditPlan
-}
-
 interface SidecarServeResponse {
   id: number
   result?: unknown
@@ -262,7 +265,11 @@ export function createTinymistSidecarProvider(
         ...request
       })
 
-      return expectSourceEditPlanResponse(response).sourceEditPlan
+      return convertSourceEditPlanResponse(
+        options.workspace,
+        request.filePath,
+        response
+      )
     },
 
     async resolveSourceRangeForHit(hit) {
@@ -440,7 +447,11 @@ export function createTinymistSidecarClient(
         ...request
       })
 
-      return expectSourceEditPlanResponse(response).sourceEditPlan
+      return convertSourceEditPlanResponse(
+        workspace,
+        request.filePath,
+        response
+      )
     },
 
     async compileToIncrementalSvgFrame({ workspace, full }) {
@@ -643,26 +654,6 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
   }
 }
 
-function expectSourceEditPlanResponse(value: unknown): SourceEditPlanResponse {
-  if (!isRecord(value) || !isRecord(value.sourceEditPlan)) {
-    throw new Error('Tinymist sidecar returned an invalid source edit plan')
-  }
-  const plan = value.sourceEditPlan
-  if (
-    typeof plan.replacement !== 'string' ||
-    (plan.trailingSeparator !== undefined && typeof plan.trailingSeparator !== 'string') ||
-    (plan.selectionOffset !== undefined &&
-      (typeof plan.selectionOffset !== 'number' ||
-        !Number.isInteger(plan.selectionOffset) ||
-        plan.selectionOffset < 0 ||
-        plan.selectionOffset > plan.replacement.length))
-  ) {
-    throw new Error('Tinymist sidecar returned an invalid source edit plan')
-  }
-
-  return { sourceEditPlan: plan as unknown as SourceEditPlan }
-}
-
 function runSidecarProcess({
   command,
   args,
@@ -857,67 +848,6 @@ function convertSourcePositionFromUtf8Offset(
     line: countLineBreaks(prefix),
     column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1
   }
-}
-
-function sourceContentsForPath(workspace: WorkspaceState, filePath: string): string {
-  const file = workspace.files[filePath]
-  if (!file) {
-    throw new Error(`Workspace file is missing: ${filePath}`)
-  }
-
-  return file.contents
-}
-
-function utf16OffsetToUtf8Offset(source: string, utf16Offset: number): number {
-  assertSourceOffset(source, utf16Offset)
-  return Buffer.byteLength(source.slice(0, utf16Offset), 'utf8')
-}
-
-function utf8OffsetToUtf16Offset(source: string, utf8Offset: number): number {
-  if (!Number.isInteger(utf8Offset) || utf8Offset < 0) {
-    throw new Error(`Invalid UTF-8 source offset: ${utf8Offset}`)
-  }
-
-  let currentUtf8Offset = 0
-  let currentUtf16Offset = 0
-  while (currentUtf16Offset < source.length) {
-    if (currentUtf8Offset >= utf8Offset) {
-      return currentUtf16Offset
-    }
-
-    const codePoint = source.codePointAt(currentUtf16Offset)
-    if (codePoint === undefined) {
-      break
-    }
-
-    const charLength = codePoint > 0xffff ? 2 : 1
-    const nextUtf16Offset = currentUtf16Offset + charLength
-    const nextUtf8Offset =
-      currentUtf8Offset + Buffer.byteLength(source.slice(currentUtf16Offset, nextUtf16Offset), 'utf8')
-
-    if (nextUtf8Offset > utf8Offset) {
-      return currentUtf16Offset
-    }
-
-    currentUtf8Offset = nextUtf8Offset
-    currentUtf16Offset = nextUtf16Offset
-  }
-
-  if (currentUtf8Offset === utf8Offset) {
-    return currentUtf16Offset
-  }
-
-  throw new Error(`UTF-8 source offset is outside the file: ${utf8Offset}`)
-}
-
-function assertSourceOffset(source: string, offset: number): void {
-  if (!Number.isInteger(offset) || offset < 0 || offset > source.length) {
-    throw new Error(`Invalid source offset: ${offset}`)
-  }
-}
-
-function countLineBreaks(value: string): number {
-  return value.split('\n').length - 1
 }
 
 function expectRenderedSvgPagesResponse(response: unknown): RenderedSvgPagesResponse {

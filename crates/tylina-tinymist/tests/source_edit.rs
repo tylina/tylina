@@ -1,6 +1,51 @@
 use tylina_tinymist::prepare_source_edit;
 
 #[test]
+fn empty_heading_marker_gets_an_editable_text_slot() {
+    let plan = prepare_source_edit("=\n", 0, 1, "=").expect("source edit plan");
+
+    assert_eq!(plan.replacement, "= ");
+    assert_eq!(plan.selection_offset, Some(2));
+    assert_eq!(plan.replace_start_offset, Some(0));
+    assert_eq!(plan.replace_end_offset, Some(1));
+}
+
+#[test]
+fn contiguous_heading_markers_are_planned_as_one_heading_level() {
+    let plan = prepare_source_edit("==\n", 1, 2, "=").expect("source edit plan");
+
+    assert_eq!(plan.replacement, "== ");
+    assert_eq!(plan.selection_offset, Some(3));
+    assert_eq!(plan.replace_start_offset, Some(0));
+    assert_eq!(plan.replace_end_offset, Some(2));
+}
+
+#[test]
+fn an_empty_heading_slot_can_be_upgraded_to_the_next_level() {
+    let plan = prepare_source_edit("= =\n", 2, 3, "=").expect("source edit plan");
+
+    assert_eq!(plan.replacement, "== ");
+    assert_eq!(plan.selection_offset, Some(3));
+    assert_eq!(plan.replace_start_offset, Some(0));
+    assert_eq!(plan.replace_end_offset, Some(3));
+
+    let third_level = prepare_source_edit("== =\n", 3, 4, "=").expect("source edit plan");
+    assert_eq!(third_level.replacement, "=== ");
+    assert_eq!(third_level.selection_offset, Some(4));
+    assert_eq!(third_level.replace_start_offset, Some(0));
+    assert_eq!(third_level.replace_end_offset, Some(4));
+}
+
+#[test]
+fn equals_inside_ordinary_text_or_heading_content_remains_literal_input() {
+    for (source, start) in [("text=", 4), ("= Title=\n", 7)] {
+        let plan = prepare_source_edit(source, start, start + 1, "=").expect("source edit plan");
+        assert_eq!(plan.replacement, "=", "source: {source:?}");
+        assert_eq!(plan.selection_offset, None, "source: {source:?}");
+    }
+}
+
+#[test]
 fn incomplete_term_marker_gets_an_editable_term_slot() {
     let plan = prepare_source_edit("/\n", 0, 1, "/").expect("source edit plan");
 

@@ -16,6 +16,7 @@ interface PlannedInputSession {
   startOffset: number
   initialSource: string
   expectedSource: string
+  requestedWorkspaceSource: string
   plan: SourceEditPlan | null
 }
 
@@ -52,7 +53,10 @@ export function useDocumentPlannedInput({
     }
 
     const activeSession = sessionRef.current
-    if (activeSession && text.includes('\n')) {
+    if (
+      activeSession &&
+      (text.includes('\n') || activeSession.initialSource === text)
+    ) {
       sessionRef.current = null
     }
 
@@ -89,6 +93,8 @@ export function useDocumentPlannedInput({
       startOffset: start.startOffset,
       initialSource: text,
       expectedSource: text,
+      requestedWorkspaceSource:
+        editorStateRef.current.workspace.files[start.filePath]?.contents ?? '',
       plan: null
     }
     sessionRef.current = session
@@ -152,14 +158,29 @@ export function useDocumentPlannedInput({
     }
 
     const tail = session.expectedSource.slice(session.initialSource.length)
+    const replaceStartOffset = plan.replaceStartOffset ?? session.startOffset
+    const requestedEndOffset = session.startOffset + session.initialSource.length
+    const replaceEndOffset = plan.replaceEndOffset ?? requestedEndOffset
+    if (
+      replaceStartOffset > session.startOffset ||
+      replaceEndOffset < requestedEndOffset ||
+      replaceEndOffset > session.requestedWorkspaceSource.length
+    ) {
+      sessionRef.current = null
+      return
+    }
+    const expectedSource =
+      session.requestedWorkspaceSource.slice(replaceStartOffset, session.startOffset) +
+      session.expectedSource +
+      session.requestedWorkspaceSource.slice(requestedEndOffset, replaceEndOffset)
     const replacement =
       plan.replacement.slice(0, plan.selectionOffset) +
       tail +
       plan.replacement.slice(plan.selectionOffset)
     sourceCommands.applyPlannedInput({
       filePath: session.filePath,
-      startOffset: session.startOffset,
-      expectedSource: session.expectedSource,
+      startOffset: replaceStartOffset,
+      expectedSource,
       replacement,
       selectionOffset: plan.selectionOffset + tail.length
     })

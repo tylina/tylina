@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
 
 use crate::{SourceEditPlan, SourceMappingError};
@@ -25,6 +27,9 @@ pub fn prepare_source_edit(
     candidate.push_str(&source[end_offset..]);
 
     let replacement_end = start_offset + replacement.len();
+    if let Some(plan) = heading_marker_plan(&candidate, start_offset, replacement_end) {
+        return Ok(plan);
+    }
     if let Some(plan) =
         incomplete_term_marker_plan(&candidate, start_offset, replacement_end, replacement)
     {
@@ -42,7 +47,126 @@ pub fn prepare_source_edit(
         },
         trailing_separator,
         selection_offset: None,
+        replace_start_offset: None,
+        replace_end_offset: None,
     })
+}
+
+fn heading_marker_plan(
+    candidate: &str,
+    replacement_start: usize,
+    replacement_end: usize,
+) -> Option<SourceEditPlan> {
+    let source = Source::detached(candidate);
+    let root = LinkedNode::new(source.root());
+    let leaf = root.leaf_at(replacement_end, Side::Before)?;
+
+    if leaf.kind() == SyntaxKind::HeadingMarker {
+        let marker_range = leaf.range();
+        if marker_range.start > replacement_start || marker_range.end != replacement_end {
+            return None;
+        }
+        ancestor_of_kind(&leaf, SyntaxKind::Heading)?;
+        return create_heading_marker_plan(candidate, &root, marker_range.clone(), marker_range);
+    }
+
+    if leaf.range() != (replacement_start..replacement_end) {
+        return None;
+    }
+    let heading = ancestor_of_kind(&leaf, SyntaxKind::Heading)?;
+    let marker = heading
+        .children()
+        .find(|child| child.kind() == SyntaxKind::HeadingMarker)?;
+    let marker_range = marker.range();
+    let gap = marker_range.end..replacement_start;
+    if marker_range.end > replacement_start || !source_range_is_trivia(&heading, &gap) {
+        return None;
+    }
+
+    let merged_marker = format!(
+        "{}{}",
+        &candidate[marker_range.clone()],
+        &candidate[replacement_start..replacement_end]
+    );
+    let mut normalized = String::with_capacity(candidate.len() - gap.len());
+    normalized.push_str(&candidate[..marker_range.start]);
+    normalized.push_str(&merged_marker);
+    normalized.push_str(&candidate[replacement_end..]);
+    let normalized_source = Source::detached(&normalized);
+    let normalized_root = LinkedNode::new(normalized_source.root());
+    let normalized_end = marker_range.start + merged_marker.len();
+    let normalized_marker = normalized_root.leaf_at(normalized_end, Side::Before)?;
+    if normalized_marker.kind() != SyntaxKind::HeadingMarker
+        || normalized_marker.range() != (marker_range.start..normalized_end)
+        || ancestor_of_kind(&normalized_marker, SyntaxKind::Heading).is_none()
+    {
+        return None;
+    }
+
+    let separator = if gap.is_empty() { " " } else { &candidate[gap] };
+    Some(SourceEditPlan {
+        replacement: format!("{merged_marker}{separator}"),
+        trailing_separator: None,
+        selection_offset: Some(
+            merged_marker.encode_utf16().count() + separator.encode_utf16().count(),
+        ),
+        replace_start_offset: Some(marker_range.start),
+        replace_end_offset: Some(replacement_end),
+    })
+}
+
+fn create_heading_marker_plan(
+    candidate: &str,
+    root: &LinkedNode,
+    marker_range: Range<usize>,
+    requested_range: Range<usize>,
+) -> Option<SourceEditPlan> {
+    let following = root.leaf_at(marker_range.end, Side::After);
+    if following.is_some_and(|node| {
+        node.kind() == SyntaxKind::Space
+            && node.range().start == marker_range.end
+            && source_slice_is_inline_space(candidate, node.range())
+    }) {
+        return None;
+    }
+    let marker = &candidate[marker_range.clone()];
+    let replacement = format!("{marker} ");
+
+    Some(SourceEditPlan {
+        selection_offset: Some(replacement.encode_utf16().count()),
+        replacement,
+        trailing_separator: None,
+        replace_start_offset: Some(marker_range.start),
+        replace_end_offset: Some(requested_range.end),
+    })
+}
+
+fn ancestor_of_kind<'a>(node: &LinkedNode<'a>, kind: SyntaxKind) -> Option<LinkedNode<'a>> {
+    let mut current = Some(node.clone());
+    while let Some(candidate) = current {
+        if candidate.kind() == kind {
+            return Some(candidate);
+        }
+        current = candidate.parent().cloned();
+    }
+    None
+}
+
+fn source_range_is_trivia(node: &LinkedNode, range: &Range<usize>) -> bool {
+    if range.is_empty() || node.range().end <= range.start || node.range().start >= range.end {
+        return true;
+    }
+    if node.children().next().is_none() {
+        return node.kind().is_trivia();
+    }
+    node.children()
+        .all(|child| source_range_is_trivia(&child, range))
+}
+
+fn source_slice_is_inline_space(candidate: &str, range: Range<usize>) -> bool {
+    candidate[range]
+        .chars()
+        .all(|character| character == ' ' || character == '\t')
 }
 
 fn incomplete_term_marker_plan(
@@ -80,6 +204,8 @@ fn incomplete_term_marker_plan(
         selection_offset: Some(replacement.encode_utf16().count() - 1),
         replacement,
         trailing_separator: None,
+        replace_start_offset: None,
+        replace_end_offset: None,
     })
 }
 

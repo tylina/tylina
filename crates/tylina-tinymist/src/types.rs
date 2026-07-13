@@ -76,6 +76,11 @@ pub struct SourceEditPlan {
     /// UTF-16 offset inside `replacement` for a provider-created editable slot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selection_offset: Option<usize>,
+    /// UTF-8 offsets for an AST-confirmed range that supersedes the requested edit range.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replace_start_offset: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replace_end_offset: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

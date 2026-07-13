@@ -35,6 +35,9 @@ export interface SourceEditPlan {
   trailingSeparator?: string
   /** UTF-16 offset inside replacement for a provider-created editable slot. */
   selectionOffset?: number
+  /** UTF-16 offsets for an AST-confirmed range that supersedes the requested edit range. */
+  replaceStartOffset?: number
+  replaceEndOffset?: number
 }
 
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'

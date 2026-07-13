@@ -307,7 +307,7 @@ Strong/emph/raw 文本删空后，成对 marker 一起退化，不能留下 `**`
 
 Escape 抑制 marker，例如 `\#`、`\$`、`\*`、`\_`、`\@`、`\<`。Identifier 内合法的 `_`、`-` 不能误触发 emph/list。
 
-Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。文档不预先规定成对 marker 的字符串算法。以空行 `/` 为例，按键先同步进入 canonical source；provider 只有在 Typst AST 确认它是未完成 `TermMarker` 时才返回 `/ :` 及中间 editable slot。若查询期间已有连续输入，编辑器按同一输入 transaction 把新文本 rebase 到 provider slot，再以一次 Monaco typing edit 收口；查询不得阻塞、覆盖或丢弃输入，renderer 也不得自行检查行首或空白形状。
+Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。文档不预先规定成对 marker 的字符串算法。空行 `=` 只有在 Typst AST 确认 `HeadingMarker` 时才返回 `= |`；在空 heading slot 再输入 `=` 时，provider 用 AST-confirmed expanded edit range 把 `= =` 收口成 `== |`，后续层级同理。以空行 `/` 为例，provider 只有在 Typst AST 确认它是未完成 `TermMarker` 时才返回 `/ :` 及中间 editable slot。按键始终先同步进入 canonical source；重复的 planned marker 可以开始一个更新的 provider transaction，普通连续文本则 rebase 到 provider slot，再以一次 Monaco typing edit 收口。查询不得阻塞、覆盖或丢弃输入，renderer 也不得自行检查行首、空白形状或 marker 语法。
 
 ## Placeholder Anchor
 

@@ -32,6 +32,114 @@ afterEach(() => {
 })
 
 describe('Document provider-planned input', () => {
+  test('creates and upgrades an empty heading through provider-owned edit ranges', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState('\n'), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceEdit = vi.fn(async ({ workspace, startOffset }: {
+      workspace: EditorState['workspace']
+      startOffset: number
+    }): Promise<SourceEditPlan> => {
+      const source = workspace.files['/untitled/main.typ'].contents
+      return source === '=\n'
+        ? {
+            replacement: '= ',
+            selectionOffset: 2,
+            replaceStartOffset: 0,
+            replaceEndOffset: 1
+          }
+        : {
+            replacement: '== ',
+            selectionOffset: 3,
+            replaceStartOffset: 0,
+            replaceEndOffset: startOffset + 1
+          }
+    })
+    const input = await renderPlannedInput({
+      stateRef,
+      sourceCommands,
+      prepareSourceEdit
+    })
+
+    input.insertText('=')
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('= \n')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(2)
+
+    input.insertText('=')
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('== \n')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(3)
+  })
+
+  test('replans a rapid marker while retaining all following heading text', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState('\n'), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const planResolvers: Array<(plan: SourceEditPlan) => void> = []
+    const prepareSourceEdit = vi.fn(
+      () => new Promise<SourceEditPlan>((resolve) => planResolvers.push(resolve))
+    )
+    const input = await renderPlannedInput({
+      stateRef,
+      sourceCommands,
+      prepareSourceEdit
+    })
+
+    input.insertText('=')
+    input.insertText('=')
+    input.insertText('T')
+    input.insertText('e')
+    input.insertText('s')
+    input.insertText('t')
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('==Test\n')
+    expect(prepareSourceEdit).toHaveBeenCalledTimes(2)
+    expect(prepareSourceEdit).toHaveBeenLastCalledWith(expect.objectContaining({
+      startOffset: 1,
+      endOffset: 2,
+      replacement: '=',
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          '/untitled/main.typ': expect.objectContaining({ contents: '==\n' })
+        })
+      })
+    }))
+
+    await act(async () => {
+      planResolvers[1]?.({
+        replacement: '== ',
+        selectionOffset: 3,
+        replaceStartOffset: 0,
+        replaceEndOffset: 2
+      })
+      await Promise.resolve()
+    })
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('== Test\n')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe('== Test'.length)
+
+    await act(async () => {
+      planResolvers[0]?.({
+        replacement: '= ',
+        selectionOffset: 2,
+        replaceStartOffset: 0,
+        replaceEndOffset: 1
+      })
+      await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('== Test\n')
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\n')
+  })
+
   test('rebases rapid text into the provider slot without delaying or dropping input', async () => {
     const initial = applySelectedSourceRange(createInitialEditorState('\n'), sourceRange(0))
     const stateRef = { current: initial }
@@ -107,6 +215,45 @@ describe('Document provider-planned input', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\n')
   })
 })
+
+function createSourceCommands(stateRef: { current: EditorState }): DocumentSourceCommands {
+  return new DocumentSourceCommands({
+    repository: () => runtime!.repository,
+    getState: () => stateRef.current,
+    setState(update) {
+      stateRef.current = update(stateRef.current)
+    }
+  })
+}
+
+async function renderPlannedInput({
+  stateRef,
+  sourceCommands,
+  prepareSourceEdit
+}: {
+  stateRef: { current: EditorState }
+  sourceCommands: DocumentSourceCommands
+  prepareSourceEdit: ReturnType<typeof vi.fn>
+}): Promise<DocumentPlannedInputController> {
+  let controller: DocumentPlannedInputController | null = null
+  root = createRoot(document.createElement('div'))
+  await act(async () => {
+    root?.render(
+      <Harness
+        stateRef={stateRef}
+        sourceCommands={sourceCommands}
+        documentIntelligence={
+          { prepareSourceEdit } as unknown as TylinaApi['documentIntelligence']
+        }
+        onController={(value) => {
+          controller = value
+        }}
+      />
+    )
+  })
+  if (!controller) throw new Error('planned input controller did not render')
+  return controller
+}
 
 function Harness({
   stateRef,
