@@ -798,6 +798,78 @@ fn does_not_upgrade_a_content_block_blank_line_to_outer_structure_selection() {
 }
 
 #[test]
+fn does_not_upgrade_a_nested_content_block_blank_line_to_structure_selection() {
+    let source = "#rect[outer #box[inner\n\ntext] tail]\nAfter.\n";
+    let blank_line_offset = source.find("\n\n").expect("fixture has nested blank line") + 1;
+    let inner_text_end = source.find("\n\n").expect("fixture has inner text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let direct_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, blank_line_offset)
+        .expect("nested blank line target query should run");
+    let navigation_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: inner_text_end,
+                selected_end_offset: inner_text_end,
+                origin_start_offset: Some(inner_text_end),
+                origin_end_offset: Some(inner_text_end),
+                direction: DocumentTargetDirection::Down,
+                intent: None,
+            }),
+        )
+        .expect("nested blank line navigation target query should run");
+
+    assert!(
+        direct_target.is_none(),
+        "a nested content blank line should fall through to an anchor: {direct_target:?}"
+    );
+    assert!(
+        navigation_target.is_none(),
+        "navigation into a nested content blank line should fall through to an anchor: {navigation_target:?}"
+    );
+}
+
+#[test]
+fn does_not_upgrade_a_raw_block_blank_line_to_outer_structure_selection() {
+    let source = "```py\n\ndef hello():\n  print('hello world')\n```\nAfter.\n";
+    let blank_line_offset = source.find("\n\n").expect("fixture has raw blank line") + 1;
+    let raw_text_start = source.find("def hello").expect("fixture has raw text");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let direct_target = snapshot
+        .document_target_for_source_offset(MAIN_FILE, blank_line_offset)
+        .expect("raw blank line target query should run");
+    let navigation_target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            blank_line_offset,
+            Some(DocumentTargetContext {
+                selected_start_offset: raw_text_start,
+                selected_end_offset: raw_text_start,
+                origin_start_offset: Some(raw_text_start),
+                origin_end_offset: Some(raw_text_start),
+                direction: DocumentTargetDirection::Up,
+                intent: None,
+            }),
+        )
+        .expect("raw blank line navigation target query should run");
+
+    assert!(
+        direct_target.is_none(),
+        "a raw content blank line should fall through to an anchor: {direct_target:?}"
+    );
+    assert!(
+        navigation_target.is_none(),
+        "navigation into a raw content blank line should fall through to an anchor: {navigation_target:?}"
+    );
+}
+
+#[test]
 fn does_not_upgrade_figure_caption_trailing_space_to_structure_selection() {
     let source = "#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption ],\n) <fig:rect>\nAfter.\n";
     let caption_boundary = source

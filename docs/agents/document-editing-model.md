@@ -232,7 +232,7 @@ Document selection 有两套互补机制:
 
 当 anchor 位于 structure 内部而 focus 越过其边界时，provider 返回完整 structure range，selection anchor 归一化到相反的 structure 边界；之后继续 Shift+方向键从当前 structure 外边缘扩展，而不是重新进入内部或停在 delimiter。若原 anchor 本来就在 structure 外部，则保留原 anchor，只把完整 structure 并入连续 selection。
 
-Content block 内的普通空格、换行与空行仍属于 content/text editing slot。它们没有 glyph caret 时使用 placeholder anchor；Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空就升级成外层 call selection。该判断来自 `ContentBlock` syntax ancestry，不从换行或括号文本猜测。
+Provider 确认的可见 text-editing slot 内，普通空格、缩进、换行与空行仍属于正文。它们没有 glyph caret 时使用 placeholder anchor；Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空就升级成外层 structure selection。这条规则同时覆盖嵌套 content block 与直接渲染的 raw/code 文本区；若 raw 已被 provider 归为 coarse 输出，则仍按 coarse target 处理。判定来自 syntax leaf/ancestry 与 compiled mapping，不从换行、括号、fence 或语言名猜测。
 
 ### Selection ladder
 

@@ -19,7 +19,7 @@ pub(crate) fn is_visible_text_slot_without_rendered_caret(
         return false;
     };
 
-    if is_plain_text_leaf_inside_range(&before_leaf, &target_range)
+    if is_text_slot_leaf_inside_range(&before_leaf, &target_range)
         && source_range_contains_cursor_or_end(&before_leaf.range(), source_offset)
     {
         return true;
@@ -88,14 +88,14 @@ fn is_same_line_text_slot_space(
     }
 
     leaf.prev_leaf()
-        .is_some_and(|previous_leaf| is_plain_text_leaf_inside_range(&previous_leaf, target_range))
+        .is_some_and(|previous_leaf| is_text_slot_leaf_inside_range(&previous_leaf, target_range))
         || leaf
             .next_leaf()
-            .is_some_and(|next_leaf| is_plain_text_leaf_inside_range(&next_leaf, target_range))
+            .is_some_and(|next_leaf| is_text_slot_leaf_inside_range(&next_leaf, target_range))
 }
 
-fn is_plain_text_leaf_inside_range(leaf: &LinkedNode, range: &Range<usize>) -> bool {
-    leaf.kind() == SyntaxKind::Text
+fn is_text_slot_leaf_inside_range(leaf: &LinkedNode, range: &Range<usize>) -> bool {
+    matches!(leaf.kind(), SyntaxKind::Text | SyntaxKind::RawTrimmed)
         && range.start <= leaf.range().start
         && leaf.range().end <= range.end
 }
