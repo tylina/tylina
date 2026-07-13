@@ -13,6 +13,7 @@ import {
   createSourceLensFinishDisposition,
   createSourceLensEnterKeyIntent,
   createSourceLensDraftSessionKey,
+  createSourceLensFirstLineNumber,
   hasSourceLensPreviewDraftForValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   shouldAutoTriggerSourceLensSuggest,
@@ -172,6 +173,25 @@ describe('source lens session boundary', () => {
     expect(createSourceLensDraftSessionKey({ ...draft, sessionId: 1 })).not.toBe(
       createSourceLensDraftSessionKey({ ...draft, sessionId: 2 })
     )
+  })
+
+  test('numbers source lens lines from the exact editable source position', () => {
+    const source = 'first\nsecond\nthird\n'
+    const state = createInitialEditorState(source)
+    const start = source.indexOf('second')
+    const draft: SourceLensDraft = {
+      range: createSourceRangeForOffsets(state, start, source.indexOf('third') - 1),
+      value: 'second',
+      originalValue: 'second',
+      anchorBoxes: [],
+      sourceRevision: state.workspace.sourceRevision
+    }
+
+    expect(createSourceLensFirstLineNumber(draft)).toBe(2)
+    expect(createSourceLensFirstLineNumber({
+      ...draft,
+      replacementPrefix: 'kept\r\nprefix\n'
+    })).toBe(4)
   })
 
   test('auto-triggers Monaco suggestions only for semantic trigger lenses', () => {

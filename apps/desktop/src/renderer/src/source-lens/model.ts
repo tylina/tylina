@@ -290,6 +290,10 @@ export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string 
   ].join('\u001f')
 }
 
+export function createSourceLensFirstLineNumber(draft: SourceLensDraft): number {
+  return draft.range.start.line + countSourceLines(draft.replacementPrefix ?? '')
+}
+
 export function applySourceLensTextInput({
   value,
   selection,
@@ -593,6 +597,23 @@ function createBlockSourceLensEditableValue(sourceText: string): {
     replacementPrefix: '',
     replacementSuffix
   }
+}
+
+function countSourceLines(source: string): number {
+  let lineCount = 1
+  for (let index = 0; index < source.length; index += 1) {
+    if (source[index] === '\n') {
+      lineCount += 1
+      continue
+    }
+    if (source[index] === '\r') {
+      lineCount += 1
+      if (source[index + 1] === '\n') {
+        index += 1
+      }
+    }
+  }
+  return lineCount
 }
 
 function createTextCaretTriggerSourceLensDraft(

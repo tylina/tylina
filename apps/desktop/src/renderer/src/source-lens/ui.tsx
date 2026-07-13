@@ -67,6 +67,7 @@ export function SourceLensEditor({
   selectionBoxes,
   pageSize,
   value,
+  firstLineNumber,
   historyRequest,
   initialSelection,
   triggerKind,
@@ -84,6 +85,7 @@ export function SourceLensEditor({
   selectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   pageSize: { width: number; height: number }
   value: string
+  firstLineNumber: number
   historyRequest: SourceLensHistoryRequest | null
   initialSelection?: SourceLensTextSelection
   triggerKind?: SourceLensDraft['triggerKind']
@@ -267,6 +269,7 @@ export function SourceLensEditor({
     >
       <SourceLensMonacoEditor
         value={value}
+        firstLineNumber={firstLineNumber}
         historyRequest={historyRequest}
         rowCount={sourceLensSizing.rowCount}
         initialSelection={initialSelection}

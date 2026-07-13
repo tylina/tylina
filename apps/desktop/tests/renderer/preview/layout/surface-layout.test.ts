@@ -122,7 +122,7 @@ describe('Typst preview layout CSS: surface layout', () => {
     const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
 
     expect(styles).toMatch(/\.sourceLens \{[\s\S]*border: 0\.5px solid var\(--tylina-border\);/)
-    expect(styles).toMatch(/\.sourceLens \{[\s\S]*padding: 4px;/)
+    expect(styles).toMatch(/\.sourceLens \{[\s\S]*padding: 4px 6px;/)
     expect(styles).not.toContain('.sourceLens:focus-within')
     expect(styles).not.toContain('.sourceLensMonacoEditor:focus-within')
     expect(previewPaneSource).toContain(

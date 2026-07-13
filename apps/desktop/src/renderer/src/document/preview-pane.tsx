@@ -13,6 +13,7 @@ import type { SourceEditorDiagnosticMarker } from '../source-editor/language-ser
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
 import {
+  createSourceLensFirstLineNumber,
   createSourceLensDraftSessionKey,
   type SourceLensDraft,
   type SourceLensHistoryRequest
@@ -763,6 +764,7 @@ export function PreviewPane({
                     selectionBoxes={sourceLensAvoidanceBoxes}
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
+                    firstLineNumber={createSourceLensFirstLineNumber(sourceLensDraft)}
                     historyRequest={sourceLensHistoryRequest ?? null}
                     initialSelection={sourceLensDraft.initialSelection}
                     triggerKind={sourceLensDraft.triggerKind}

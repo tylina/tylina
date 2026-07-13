@@ -42,6 +42,7 @@ import {
 
 export interface SourceLensMonacoEditorProps {
   value: string
+  firstLineNumber: number
   historyRequest: SourceLensHistoryRequest | null
   rowCount: number
   initialSelection?: SourceLensTextSelection
@@ -61,6 +62,7 @@ let sourceLensMonacoModelId = 0
 
 export function SourceLensMonacoEditor({
   value,
+  firstLineNumber,
   historyRequest,
   rowCount,
   initialSelection,
@@ -209,8 +211,11 @@ export function SourceLensMonacoEditor({
         glyphMargin: false,
         lineDecorationsWidth: 0,
         lineHeight: SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
-        lineNumbers: 'off',
-        lineNumbersMinChars: 0,
+        lineNumbers: (lineNumber) => String(firstLineNumber + lineNumber - 1),
+        lineNumbersMinChars: Math.max(
+          1,
+          String(firstLineNumber + Math.max(1, rowCount) - 1).length
+        ),
         minimap: { enabled: false },
         model,
         overviewRulerLanes: 0,
