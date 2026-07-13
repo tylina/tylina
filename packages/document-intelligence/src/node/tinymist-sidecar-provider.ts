@@ -555,23 +555,33 @@ export function createTinymistSidecarClient(
 }
 
 function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): SidecarRequest {
+  const textResources = Object.values(workspace.files)
+    .filter((file) => !file.path.endsWith('.typ'))
+    .map((file) => ({
+      path: file.path,
+      contentsBase64: Buffer.from(file.contents, 'utf8').toString('base64')
+    }))
   return {
     workspace: {
       rootPath: workspace.rootPath,
       mainFilePath: workspace.mainFilePath,
       sourceRevision: workspace.sourceRevision,
       files: Object.values(workspace.files)
+        .filter((file) => file.path.endsWith('.typ'))
         .map((file) => ({
           path: file.path,
           contents: file.contents
         }))
         .sort((left, right) => left.path.localeCompare(right.path)),
-      resources: Object.values(workspace.resources)
-        .filter((resource) => typeof resource.contentsBase64 === 'string')
-        .map((resource) => ({
-          path: resource.path,
-          contentsBase64: resource.contentsBase64 as string
-        }))
+      resources: [
+        ...Object.values(workspace.resources)
+          .filter((resource) => typeof resource.contentsBase64 === 'string')
+          .map((resource) => ({
+            path: resource.path,
+            contentsBase64: resource.contentsBase64 as string
+          })),
+        ...textResources
+      ]
         .sort((left, right) => left.path.localeCompare(right.path))
     },
     query: createRustSidecarQuery(workspace, query)

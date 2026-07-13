@@ -50,6 +50,28 @@ describe('source editor model', () => {
     })
   })
 
+  test('opens managed non-Typst text as a plain Source document', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: {
+        '/workspace/main.typ': '= Main\n',
+        '/workspace/README.md': '# Notes\n中文 😀\n'
+      }
+    })
+
+    expect(createSourceEditorDocument({
+      workspace,
+      filePath: '/workspace/README.md'
+    })).toEqual({
+      filePath: '/workspace/README.md',
+      uri: 'file:///workspace/README.md',
+      languageId: 'plaintext',
+      version: 1,
+      text: '# Notes\n中文 😀\n'
+    })
+  })
+
   test('uses the attached Monaco model text and monotonic document version for LSP sync', () => {
     const document = {
       filePath: '/untitled/main.typ',

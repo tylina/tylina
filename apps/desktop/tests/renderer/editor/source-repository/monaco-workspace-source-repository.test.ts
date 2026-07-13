@@ -64,6 +64,34 @@ function createTwoFileCommand(repository: MonacoWorkspaceSourceRepository) {
 }
 
 describe('MonacoWorkspaceSourceRepository', () => {
+  test('keeps non-Typst text plain when the Typst language is configured', () => {
+    monaco.languages.register({ id: 'test-typst-initial' })
+    monaco.languages.register({ id: 'test-typst-updated' })
+    workspaceId += 1
+    const rootPath = `/workspace-${workspaceId}`
+    const mainFilePath = `${rootPath}/main.typ`
+    const readmePath = `${rootPath}/README.md`
+    const repository = new MonacoWorkspaceSourceRepository({
+      id: `workspace-${workspaceId}`,
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: '= Main',
+        [readmePath]: '# Notes'
+      },
+      languageId: 'test-typst-initial'
+    })
+    repositories.push(repository)
+
+    expect(repository.getModel(mainFilePath).getLanguageId()).toBe('test-typst-initial')
+    expect(repository.getModel(readmePath).getLanguageId()).toBe('plaintext')
+
+    repository.setLanguageId('test-typst-updated')
+
+    expect(repository.getModel(mainFilePath).getLanguageId()).toBe('test-typst-updated')
+    expect(repository.getModel(readmePath).getLanguageId()).toBe('plaintext')
+  })
+
   test('publishes multi-file apply, undo, and redo as one workspace transaction each', async () => {
     const repository = createRepository()
     const events: Array<{

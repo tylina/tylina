@@ -19,7 +19,7 @@ export interface SourceEditorSelection {
 export interface SourceEditorDocument {
   filePath: string
   uri: string
-  languageId: 'typst'
+  languageId: 'typst' | 'plaintext'
   version: number
   text: string
 }
@@ -80,7 +80,7 @@ export function createSourceEditorDocument({
   return {
     filePath,
     uri: createSourceEditorUri({ workspace, filePath }),
-    languageId: 'typst',
+    languageId: filePath.endsWith('.typ') ? 'typst' : 'plaintext',
     version: workspace.sourceRevision + 1,
     text: file.contents
   }

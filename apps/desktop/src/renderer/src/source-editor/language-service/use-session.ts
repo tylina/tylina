@@ -86,7 +86,11 @@ export function useSourceEditorLanguageServiceSession({
 
     if (
       !sourceLensLanguageContext &&
-      (editorState.activeEditingSurface === 'document' || isBrowsingWorkspaceWithoutMain)
+      (
+        editorState.activeEditingSurface === 'document' ||
+        isBrowsingWorkspaceWithoutMain ||
+        sourcePaneState.document.languageId !== 'typst'
+      )
     ) {
       const currentSyncedDocument = syncedDocumentRef.current
       if (currentSyncedDocument) {

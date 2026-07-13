@@ -118,6 +118,11 @@ describe('workspace persistence service', () => {
               path: `${draftRootPath}/data/table.csv`,
               kind: 'data',
               contentsBase64: Buffer.from('x,y\n').toString('base64')
+            },
+            [`${draftRootPath}/assets/blob.bin`]: {
+              path: `${draftRootPath}/assets/blob.bin`,
+              kind: 'other',
+              contentsBase64: Buffer.from([0, 1, 2, 3]).toString('base64')
             }
           }
         }
@@ -147,21 +152,24 @@ describe('workspace persistence service', () => {
             activeSourceFilePath: `${draftRootPath}/sections/intro.typ`,
             files: {
               [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' },
+              [`${draftRootPath}/data/table.csv`]: {
+                path: `${draftRootPath}/data/table.csv`,
+                contents: 'x,y\n'
+              },
+              [`${draftRootPath}/images/logo.svg`]: {
+                path: `${draftRootPath}/images/logo.svg`,
+                contents: '<svg />'
+              },
               [`${draftRootPath}/sections/intro.typ`]: {
                 path: `${draftRootPath}/sections/intro.typ`,
                 contents: 'Intro\n'
               }
             },
             resources: {
-              [`${draftRootPath}/images/logo.svg`]: {
-                path: `${draftRootPath}/images/logo.svg`,
-                kind: 'image',
-                contentsBase64: Buffer.from('<svg />').toString('base64')
-              },
-              [`${draftRootPath}/data/table.csv`]: {
-                path: `${draftRootPath}/data/table.csv`,
-                kind: 'data',
-                contentsBase64: Buffer.from('x,y\n').toString('base64')
+              [`${draftRootPath}/assets/blob.bin`]: {
+                path: `${draftRootPath}/assets/blob.bin`,
+                kind: 'other',
+                contentsBase64: Buffer.from([0, 1, 2, 3]).toString('base64')
               }
             }
           }
@@ -405,15 +413,10 @@ describe('workspace persistence service', () => {
           activeSourceFilePath: null,
           files: {
             [chapterFilePath]: { path: chapterFilePath, contents: '= Chapter\n' },
+            [imagePath]: { path: imagePath, contents: '<svg />' },
             [mainFilePath]: { path: mainFilePath, contents: '= Main\n' }
           },
-          resources: {
-            [imagePath]: {
-              path: imagePath,
-              kind: 'image',
-              contentsBase64: Buffer.from('<svg />').toString('base64')
-            }
-          }
+          resources: {}
         },
         recentEntry: {
           kind: 'workspace',
@@ -428,9 +431,10 @@ describe('workspace persistence service', () => {
     }
   })
 
-  test('keeps unknown ordinary files in workspace records as other resources', async () => {
+  test('loads UTF-8 text as editable files and keeps binary data as resources', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-folder-other-file-'))
     const notesPath = join(dir, 'notes.md')
+    const binaryPath = join(dir, 'blob.bin')
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
@@ -442,19 +446,52 @@ describe('workspace persistence service', () => {
     try {
       await writeFile(join(dir, 'main.typ'), '= Main\n', 'utf8')
       await writeFile(notesPath, '# Notes\n', 'utf8')
+      await writeFile(binaryPath, Buffer.from([0, 1, 2, 3]))
 
       await expect(service.openWorkspaceFolder()).resolves.toMatchObject({
         workspace: {
           rootPath: dir,
-          resources: {
+          files: {
             [notesPath]: {
               path: notesPath,
+              contents: '# Notes\n'
+            }
+          },
+          resources: {
+            [binaryPath]: {
+              path: binaryPath,
               kind: 'other',
-              contentsBase64: Buffer.from('# Notes\n').toString('base64')
+              contentsBase64: Buffer.from([0, 1, 2, 3]).toString('base64')
             }
           }
         }
       })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('hides .git internals without hiding ordinary dotfiles', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-folder-git-'))
+    const gitConfigPath = join(dir, '.git', 'config')
+    const gitignorePath = join(dir, '.gitignore')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      selectWorkspaceFolder: async () => dir
+    })
+
+    try {
+      await mkdir(join(dir, '.git'), { recursive: true })
+      await writeFile(join(dir, 'main.typ'), '= Main\n', 'utf8')
+      await writeFile(gitConfigPath, '[core]\n', 'utf8')
+      await writeFile(gitignorePath, 'out/\n', 'utf8')
+
+      const result = await service.openWorkspaceFolder()
+      expect(result?.workspace.files[gitignorePath]?.contents).toBe('out/\n')
+      expect(result?.workspace.files[gitConfigPath]).toBeUndefined()
+      expect(result?.workspace.resources[gitConfigPath]).toBeUndefined()
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

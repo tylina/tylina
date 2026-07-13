@@ -2,6 +2,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 
 import type { PersistedWorkspaceRecord } from '../../shared/workspace-persistence'
+import { decodeEditableUtf8Text } from '../workspace-persistence/text-content'
 
 interface StorageFolderEntry {
   storagePath: string
@@ -22,22 +23,21 @@ export async function createWorkspaceRecordFromStorageFolder({
   const resources: PersistedWorkspaceRecord['resources'] = {}
   for (const entry of entries) {
     const virtualPath = createVirtualPath(virtualRootPath, entry.relativePath)
-    if (entry.relativePath.endsWith('.typ')) {
+    const bytes = await readFile(entry.storagePath)
+    const text = decodeEditableUtf8Text(bytes, entry.relativePath)
+    if (text !== null) {
       files[virtualPath] = {
         path: virtualPath,
-        contents: await readFile(entry.storagePath, 'utf8')
+        contents: text
       }
       continue
     }
 
     const resourceKind = createWorkspaceResourceKind(entry.relativePath)
-    if (!resourceKind) {
-      continue
-    }
     resources[virtualPath] = {
       path: virtualPath,
-      kind: resourceKind,
-      contentsBase64: (await readFile(entry.storagePath)).toString('base64')
+      kind: resourceKind ?? 'other',
+      contentsBase64: bytes.toString('base64')
     }
   }
 

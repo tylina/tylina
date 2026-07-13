@@ -38,7 +38,7 @@ export function switchEditorWorkspaceMainFile(
 
 export function openEditorSourceFile(state: EditorState, filePath: string): EditorState {
   const file = state.workspace.files[filePath]
-  if (!file || !filePath.endsWith('.typ') || hasTransientPreview(state)) {
+  if (!file || hasTransientPreview(state)) {
     return state
   }
 

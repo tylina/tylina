@@ -771,7 +771,11 @@ function doesWorkspaceTreeItemMatchSearch(
 ): boolean {
   return (
     normalizeWorkspaceSearchQuery(item.name).includes(normalizedQuery) ||
-    normalizeWorkspaceSearchQuery(item.relativePath).includes(normalizedQuery)
+    normalizeWorkspaceSearchQuery(item.relativePath).includes(normalizedQuery) ||
+    (
+      item.kind === 'file' &&
+      normalizeWorkspaceSearchQuery(item.searchContent ?? '').includes(normalizedQuery)
+    )
   )
 }
 
@@ -806,7 +810,7 @@ function toggleWorkspaceFolderPath(
 }
 
 function normalizeWorkspaceSearchQuery(value: string): string {
-  return value.trim().toLocaleLowerCase()
+  return value.trim().toLowerCase()
 }
 
 function isPointerNearWorkspaceSidebarChrome(

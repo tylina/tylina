@@ -97,7 +97,10 @@ export class MonacoWorkspaceSourceRepository {
     } = options
     this.#repository = new WorkspaceSourceRepository({
       ...repositoryOptions,
-      modelFactory: new MonacoWorkspaceTextModelFactory(languageId, createModelUri)
+      modelFactory: new MonacoWorkspaceTextModelFactory(
+        (filePath) => filePath.endsWith('.typ') ? languageId : 'plaintext',
+        createModelUri
+      )
     })
     this.#undoAdapter = undoAdapter ?? new MonacoUndoAdapter()
     this.#documentHistory = documentHistory ?? new MonacoDocumentHistoryController()
@@ -113,7 +116,9 @@ export class MonacoWorkspaceSourceRepository {
 
   setLanguageId(languageId: string): void {
     for (const filePath of this.#repository.getSnapshot().files.keys()) {
-      monaco.editor.setModelLanguage(this.getModel(filePath), languageId)
+      if (filePath.endsWith('.typ')) {
+        monaco.editor.setModelLanguage(this.getModel(filePath), languageId)
+      }
     }
   }
 

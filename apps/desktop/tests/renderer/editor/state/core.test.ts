@@ -161,15 +161,17 @@ describe('desktop editor core state', () => {
     expect(applyDocumentCaretMove(selected, 'right').selectedRenderedSelectionBoxes).toEqual([])
   })
 
-  test('does not open missing or non-Typst source files', () => {
+  test('opens any managed text file in Source but still rejects missing files', () => {
     const state = withWorkspaceFile(
       createInitialEditorState('= Main\n'),
       '/untitled/readme.md',
       '# Notes\n'
     )
     expect(openEditorSourceFile(state, '/untitled/missing.typ')).toBe(state)
-    expect(openEditorSourceFile(state, '/untitled/readme.md')).toBe(state)
+    expect(openEditorSourceFile(state, '/untitled/readme.md')).toMatchObject({
+      mode: 'split',
+      activeEditingSurface: 'source',
+      activeSourceFilePath: '/untitled/readme.md'
+    })
   })
-
-
 })

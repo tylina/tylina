@@ -105,13 +105,15 @@ describe('template gallery service', () => {
     expect(result.workspace.rootPath).toBe('/drafts/20260707-112233')
     expect(result.workspace.mainFilePath).toBe('/drafts/20260707-112233/main.typ')
     expect(Object.keys(result.workspace.files).sort()).toEqual([
+      '/drafts/20260707-112233/data.csv',
+      '/drafts/20260707-112233/images/logo.svg',
       '/drafts/20260707-112233/lib.typ',
       '/drafts/20260707-112233/main.typ'
     ])
-    expect(Object.keys(result.workspace.resources).sort()).toEqual([
-      '/drafts/20260707-112233/data.csv',
-      '/drafts/20260707-112233/images/logo.svg'
-    ])
+    expect(result.workspace.files['/drafts/20260707-112233/data.csv']?.contents).toBe('x,y\n')
+    expect(result.workspace.files['/drafts/20260707-112233/images/logo.svg']?.contents)
+      .toBe('<svg />')
+    expect(result.workspace.resources).toEqual({})
     await expect(readFile(join(dir, 'v1', 'templates.json'), 'utf8')).resolves.toContain(
       '@preview/example-paper:1.2.0'
     )

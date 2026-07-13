@@ -32,7 +32,7 @@ Tylina 同时需要三类状态，不能混写:
 ### Canonical workspace
 
 - workspace root、main file、active Source file；
-- `.typ` 文件和图片、数据、bib、字体等资源；
+- 可编辑 UTF-8 workspace text，以及图片、二进制数据、字体等 byte resources；
 - committed source revision；
 - 已接受、尚在等待 compile 的 source edit；
 - stable Monaco text models 与同一 undo service 中可撤销的 source/resource actions；
@@ -200,7 +200,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 - Workspace 切换、active file 切换和 main pin 是不同状态；单击文件只改变 active Source，双击才改变 main。
 - LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。Transient Lens 只绑定/解绑当前 unique session 的 model/context，不能每次开关 Lens 重复注册整套 Monaco provider；跨 session cache scope 必须包含 session/version/range。
 - Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。
-- Source editor 使用 `typst` language id；lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
+- `.typ` Source editor 使用 `typst` language id；workspace 内其它可安全解码的 UTF-8 文件使用稳定 Monaco model 和 `plaintext`，但不注册 Typst LSP provider。Lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
 - Monaco model 是 canonical Typst source 的内存 text buffer/undo implementation，不是 Document AST。Document、Source、tool 与 Lens commit 对同一文件最终修改同一个 stable model；repository 同步把 content changes 发布为 workspace revision/LSP/persistence notification，不维护另一份可写 source。
 - Document command 的 target file 来自当前 provider-backed source range，不默认写 main file；workspace 内 imported/include source 的 text、selection、clipboard、IME、Lens 与 undo 都沿该 file identity 执行。Canonical revision 变化统一使旧 anchor/composition/lens transient state 失效。
 - Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；Document mirror 是 decoration，不参与 Source 编辑状态。Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，end/cancel 后必须重新满足 model/repository 一致性。
@@ -209,7 +209,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 
 Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
 
-Document Prefix Area 使用独立 provider query，在 exact workspace revision 上返回主文件从 offset 0 到首个 visible/coarse target 的连续 syntax-backed range。`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 prefix；只有完整 target range 已由 Prefix provider range 持有时，原 Lens source-edit entry 才能切换为 Prefix。Prefix Area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图并共享 history/LSP；不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。非空文件的 provider range 为 `[0, 0)` 时，显式命令和第一行 Up 都通过 editor core 插入 leading line；core 用 opaque session 绑定插入后的精确 file version 与独立 Monaco history element，退出时只允许无后续 source edit、且该 element 仍位于当前 history boundary 的同一 session 抵消并移出 undo 边界，renderer 不能从首行文本形状推断所有权。文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
+Document Prefix Area 使用独立 provider query，在 exact workspace revision 上返回主文件从 offset 0 到首个 visible/coarse target 的连续 syntax-backed range。`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 prefix；只有完整 target range 已由 Prefix provider range 持有时，原 Lens source-edit entry 才能切换为 Prefix。Prefix Area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图并共享 history/LSP；不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。真实 leading blank 已属于非空 provider prefix，Up 直接打开并保持 canonical source 不变；只有非空文件的 provider range 为 `[0, 0)` 时，显式命令和第一行 Up 才通过 editor core 插入 leading line。core 用 opaque session 绑定插入后的精确 file version 与独立 Monaco history element，退出时只允许无后续 source edit、且该 element 仍位于当前 history boundary 的同一 session 抵消并移出 undo 边界，renderer 不能从首行文本形状推断所有权。Prefix 显隐、active surface 和同步导航 ref 必须在同一转换中更新，不能让 React commit 前的旧可见状态吞掉边界方向键。文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
 
 Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。工具捕获当前 source snapshot/file/selection；Lens target 修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed canonical source edit。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。已经拥有 exact source range 与 replacement 的工具操作不得伪装成 keyboard input 或进入 anchor/composition。手写识别只产生 symbol candidate names；不能绕过 active editing owner、session adapter 或 workspace edit kernel 直接写 source。
 
@@ -232,6 +232,8 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。删除 Draft 删除 app data 中对应目录；移除 recent file/workspace 不删除用户文件。
 
 打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
+
+主进程扫描真实 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。可安全解码且不含二进制控制字节的 UTF-8 文件进入 canonical text files，已知二进制格式或无法安全解码的内容进入 byte resources。Renderer/Monaco 可以打开全部 canonical text；发给 Typst/Tinymist 时只有 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，不能在 workspace 内保留第二份可写副本。
 
 ## Template 初始化
 

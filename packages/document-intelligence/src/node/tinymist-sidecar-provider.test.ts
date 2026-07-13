@@ -14,7 +14,6 @@ const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url)
 const mainFilePath = '/workspace/main.typ'
 const greenSvgBase64 =
   'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+'
-const encodeResource = (contents: string): string => Buffer.from(contents, 'utf8').toString('base64')
 const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
   x: position.x,
   y: position.y - position.height / 2
@@ -885,7 +884,7 @@ After.
     }
   }, 60_000)
 
-  test('passes text and CSV data resources through the real sidecar client and updates them', async () => {
+  test('encodes editable non-Typst text as sidecar resources and updates them', async () => {
     const textPath = '/workspace/data.txt'
     const csvPath = '/workspace/items.csv'
     const source =
@@ -894,40 +893,18 @@ After.
       rootPath: '/workspace',
       mainFilePath,
       files: {
-        [mainFilePath]: source
-      },
-      resources: {
-        [textPath]: {
-          path: textPath,
-          kind: 'data',
-          contentsBase64: encodeResource('数据文件 English first.')
-        },
-        [csvPath]: {
-          path: csvPath,
-          kind: 'data',
-          contentsBase64: encodeResource('Name,Value\n中文键,English value\n')
-        }
+        [mainFilePath]: source,
+        [textPath]: '数据文件 English first.',
+        [csvPath]: 'Name,Value\n中文键,English value\n'
       }
     })
     const updatedWorkspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath,
       files: {
-        [mainFilePath]: source
-      },
-      resources: {
-        [textPath]: {
-          path: textPath,
-          kind: 'data',
-          contentsBase64: encodeResource('数据文件 English updated.')
-        },
-        [csvPath]: {
-          path: csvPath,
-          kind: 'data',
-          contentsBase64: encodeResource(
-            'Name,Value\n中文键,English value\n第二键,English updated value\n'
-          )
-        }
+        [mainFilePath]: source,
+        [textPath]: '数据文件 English updated.',
+        [csvPath]: 'Name,Value\n中文键,English value\n第二键,English updated value\n'
       }
     })
     const client = createTinymistSidecarClient({

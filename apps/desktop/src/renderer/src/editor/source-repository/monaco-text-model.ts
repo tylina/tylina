@@ -135,11 +135,11 @@ function createMonacoSelections(
 }
 
 export class MonacoWorkspaceTextModelFactory implements WorkspaceTextModelFactory {
-  readonly #languageId: string
+  readonly #languageId: string | ((filePath: string) => string)
   readonly #createUri: (filePath: string) => string
 
   constructor(
-    languageId: string,
+    languageId: string | ((filePath: string) => string),
     createUri: (filePath: string) => string = (filePath) =>
       monaco.Uri.file(filePath).toString()
   ) {
@@ -168,7 +168,11 @@ export class MonacoWorkspaceTextModelFactory implements WorkspaceTextModelFactor
     }
 
     return new MonacoWorkspaceTextModel(
-      monaco.editor.createModel(contents, this.#languageId, resource)
+      monaco.editor.createModel(
+        contents,
+        typeof this.#languageId === 'function' ? this.#languageId(filePath) : this.#languageId,
+        resource
+      )
     )
   }
 }

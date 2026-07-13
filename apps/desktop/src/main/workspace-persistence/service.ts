@@ -40,6 +40,7 @@ import {
   createWorkspaceFolderWatcher,
   type WorkspaceFolderWatcher
 } from './watcher'
+import { decodeEditableUtf8Text } from './text-content'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -665,7 +666,7 @@ async function createWorkspaceRecordFromFolder(
 ): Promise<PersistedWorkspaceRecord | null> {
   const entries = await scanWorkspaceFolder(rootPath)
   const typFiles = entries
-    .filter((entry) => entry.kind === 'typ')
+    .filter((entry) => entry.kind === 'text' && entry.path.endsWith('.typ'))
     .map((entry) => entry.path)
     .sort(comparePath)
   const mainFilePath =
@@ -674,19 +675,20 @@ async function createWorkspaceRecordFromFolder(
       : null
 
   const files: PersistedWorkspaceRecord['files'] = {}
-  for (const path of typFiles) {
-    files[path] = { path, contents: await readFile(path, 'utf8') }
+  for (const entry of entries) {
+    if (entry.kind !== 'text') continue
+    files[entry.path] = { path: entry.path, contents: entry.contents }
   }
 
   const resources: PersistedWorkspaceRecord['resources'] = {}
   for (const entry of entries) {
-    if (entry.kind === 'typ') {
+    if (entry.kind === 'text') {
       continue
     }
     resources[entry.path] = {
       path: entry.path,
       kind: createWorkspaceResourceKind(entry.path) ?? 'other',
-      contentsBase64: (await readFile(entry.path)).toString('base64')
+      contentsBase64: entry.contentsBase64
     }
   }
 
@@ -699,10 +701,9 @@ async function createWorkspaceRecordFromFolder(
   }
 }
 
-interface ScannedWorkspaceEntry {
-  path: string
-  kind: 'typ' | 'resource'
-}
+type ScannedWorkspaceEntry =
+  | { path: string; kind: 'text'; contents: string }
+  | { path: string; kind: 'resource'; contentsBase64: string }
 
 async function scanWorkspaceFolder(rootPath: string): Promise<ScannedWorkspaceEntry[]> {
   const scannedEntries: ScannedWorkspaceEntry[] = []
@@ -718,7 +719,7 @@ async function scanWorkspaceFolderInto(
   for (const entry of directoryEntries.sort((left, right) =>
     left.name.localeCompare(right.name, 'en')
   )) {
-    if (entry.name.startsWith('.') || shouldSkipWorkspaceDirectory(entry.name)) {
+    if (entry.name === '.git' || shouldSkipWorkspaceDirectory(entry.name)) {
       continue
     }
 
@@ -732,12 +733,13 @@ async function scanWorkspaceFolderInto(
       continue
     }
 
-    if (path.endsWith('.typ')) {
-      scannedEntries.push({ path, kind: 'typ' })
-      continue
-    }
-
-    scannedEntries.push({ path, kind: 'resource' })
+    const bytes = await readFile(path)
+    const text = decodeEditableUtf8Text(bytes, path)
+    scannedEntries.push(
+      text === null
+        ? { path, kind: 'resource', contentsBase64: bytes.toString('base64') }
+        : { path, kind: 'text', contents: text }
+    )
   }
 }
 

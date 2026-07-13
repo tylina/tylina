@@ -505,6 +505,11 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('logo.svg')
     expect(screenText(container)).toContain('images')
     expect(screenText(container)).not.toContain('intro.typ')
+
+    changeInput(container, '[data-testid="file-tree-search-input"]', 'manuscript phrase')
+    expect(screenText(container)).toContain('intro.typ')
+    expect(screenText(container)).toContain('chapters')
+    expect(screenText(container)).not.toContain('logo.svg')
   })
 
   test('keeps folders collapsed by default and expands them on click', () => {
@@ -750,7 +755,8 @@ function createFileTreeSidebarModel(): WorkspaceSidebarModel {
             isActive: false,
             canOpenAsSource: true,
             canOpenAsMain: true,
-            fileKind: 'typst'
+            fileKind: 'typst',
+            searchContent: 'A unique manuscript phrase inside this file.'
           },
           {
             kind: 'folder',

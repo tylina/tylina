@@ -59,7 +59,8 @@ describe('source editor language service bridge', () => {
       mainFilePath: '/untitled/main.typ',
       files: {
         '/untitled/main.typ': '= 标题\n#import "dep.typ": value\n#value\n',
-        '/untitled/dep.typ': '#let value = [中文 dependency]\n'
+        '/untitled/dep.typ': '#let value = [中文 dependency]\n',
+        '/untitled/notes.md': '# Notes 中文\n'
       },
       resources: {
         '/untitled/images/logo.svg': {
@@ -100,6 +101,12 @@ describe('source editor language service bridge', () => {
           uri: 'untitled:///images/logo.svg',
           kind: 'image',
           contentsBase64: 'PHN2ZyAvPg=='
+        },
+        {
+          path: '/untitled/notes.md',
+          uri: 'untitled:///notes.md',
+          kind: 'other',
+          contentsBase64: 'IyBOb3RlcyDkuK3mlocK'
         }
       ]
     })

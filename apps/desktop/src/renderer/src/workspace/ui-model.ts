@@ -58,6 +58,7 @@ export interface WorkspaceSidebarFile {
   canOpenAsSource: boolean
   canOpenAsMain: boolean
   fileKind: WorkspaceSidebarFileKind
+  searchContent?: string
 }
 
 export type WorkspaceSidebarFileKind = 'typst' | WorkspaceResource['kind']
@@ -272,7 +273,8 @@ function createWorkspaceSidebarFile({
     isActive: path === activePath,
     canOpenAsSource: Boolean(workspace.files[path]),
     canOpenAsMain: Boolean(workspace.files[path]) && path.endsWith('.typ'),
-    fileKind: createWorkspaceSidebarFileKind({ workspace, path })
+    fileKind: createWorkspaceSidebarFileKind({ workspace, path }),
+    searchContent: workspace.files[path]?.contents
   }
 }
 
@@ -338,6 +340,13 @@ function createWorkspaceSidebarFileKind({
 }): WorkspaceSidebarFileKind {
   if (workspace.files[path]?.path === path && path.endsWith('.typ')) {
     return 'typst'
+  }
+
+  if (workspace.files[path]?.path === path) {
+    const extension = path.slice(path.lastIndexOf('.')).toLowerCase()
+    if (extension === '.svg') return 'image'
+    if (extension === '.bib') return 'bibliography'
+    if (['.csv', '.json', '.toml', '.yaml', '.yml'].includes(extension)) return 'data'
   }
 
   return workspace.resources[path]?.kind ?? 'other'

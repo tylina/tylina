@@ -47,6 +47,7 @@ import type {
   SourceEditorLanguageServiceDiagnostic,
   SourceEditorDiagnosticMarker
 } from './types'
+import { encodeUtf8Base64 } from './utf8-base64'
 
 export type {
   SourceEditorLanguageServiceWorkspace,
@@ -106,20 +107,30 @@ export function createSourceEditorLanguageServiceWorkspace(
       }
     ],
     memoryFiles: Object.values(workspace.files)
+      .filter((file) => file.path.endsWith('.typ'))
       .sort((left, right) => comparePaths(left.path, right.path))
       .map((file) => ({
         path: file.path,
         uri: createSourceEditorUri({ workspace, filePath: file.path }),
         text: file.contents
       })),
-    resources: Object.values(workspace.resources)
-      .sort((left, right) => comparePaths(left.path, right.path))
-      .map((resource) => ({
+    resources: [
+      ...Object.values(workspace.resources).map((resource) => ({
         path: resource.path,
         uri: createSourceEditorUri({ workspace, filePath: resource.path }),
         kind: resource.kind,
         contentsBase64: resource.contentsBase64
-      }))
+      })),
+      ...Object.values(workspace.files)
+        .filter((file) => !file.path.endsWith('.typ'))
+        .map((file) => ({
+          path: file.path,
+          uri: createSourceEditorUri({ workspace, filePath: file.path }),
+          kind: 'other' as const,
+          contentsBase64: encodeUtf8Base64(file.contents)
+        }))
+    ]
+      .sort((left, right) => comparePaths(left.path, right.path))
   }
 }
 

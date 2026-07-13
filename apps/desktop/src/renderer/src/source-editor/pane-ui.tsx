@@ -59,7 +59,9 @@ export function SourcePane({
         model={model}
         sourceSelection={sourceSelection}
         diagnosticMarkers={diagnosticMarkers}
-        languageServiceSession={languageServiceSession}
+        languageServiceSession={
+          sourceDocument.languageId === 'typst' ? languageServiceSession : null
+        }
         isLanguageServiceDocumentSynced={isLanguageServiceDocumentSynced}
         isActive={isActive}
         insertionRequest={insertionRequest}

@@ -14,6 +14,7 @@ import {
   type PersistedWorkspaceRecentFile,
   type PersistedWorkspaceSettingsFile
 } from './normalization'
+import { decodeEditableUtf8Text } from './text-content'
 
 export interface PersistedDraftFile {
   dirPath: string
@@ -106,22 +107,20 @@ export async function readPersistedDraftWorkspace(
     const files: PersistedWorkspaceRecord['files'] = {}
     const resources: PersistedWorkspaceRecord['resources'] = {}
     for (const entry of entries) {
-      if (entry.virtualPath.endsWith('.typ')) {
+      const bytes = await readFile(entry.storagePath)
+      const text = decodeEditableUtf8Text(bytes, entry.virtualPath)
+      if (text !== null) {
         files[entry.virtualPath] = {
           path: entry.virtualPath,
-          contents: await readFile(entry.storagePath, 'utf8')
+          contents: text
         }
         continue
       }
 
-      const resourceKind = createWorkspaceResourceKind(entry.virtualPath)
-      if (!resourceKind) {
-        continue
-      }
       resources[entry.virtualPath] = {
         path: entry.virtualPath,
-        kind: resourceKind,
-        contentsBase64: (await readFile(entry.storagePath)).toString('base64')
+        kind: createWorkspaceResourceKind(entry.virtualPath) ?? 'other',
+        contentsBase64: bytes.toString('base64')
       }
     }
 
