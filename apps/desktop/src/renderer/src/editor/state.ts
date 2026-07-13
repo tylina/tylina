@@ -131,7 +131,7 @@ export {
   applyDocumentCaretMove,
   applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
-  applyDocumentProviderMissPlaceholderAnchor,
+  applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentPointTargetResolution,
   applyDocumentSelectionMove,
   applyResolvedDocumentSelectionMove,

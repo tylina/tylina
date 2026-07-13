@@ -493,17 +493,22 @@ export function applyDocumentCaretMove(
   return applyDocumentTargetCaretRange(state, selectedSourceRange)
 }
 
-export function applyDocumentProviderMissPlaceholderAnchor(state: EditorState): EditorState {
-  if (!isDocumentEditingSurfaceActive(state) || readWorkspaceMainSource(state.workspace).length > 0) {
+export function applyDocumentBlankPointPlaceholderAnchor(state: EditorState): EditorState {
+  if (
+    !isDocumentEditingSurfaceActive(state) ||
+    state.selectedSourceRange ||
+    hasActiveDocumentFeedback(state)
+  ) {
     return state
   }
 
+  const source = readWorkspaceMainSource(state.workspace)
   return applyDocumentPlaceholderAnchorRange(
     state,
     createCollapsedSourceRange({
-      source: readWorkspaceMainSource(state.workspace),
+      source,
       mainFilePath: state.workspace.mainFilePath,
-      offset: 0
+      offset: source.length
     })
   )
 }

@@ -4,7 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentProviderMissPlaceholderAnchor,
+  applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,

@@ -119,9 +119,9 @@ Provider 能证明一个粗 source range 与当前输出相关，但不能给出
 - exact text hit: text caret；
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
-- Document 空白: 请求最近合法 target，不直接把坐标换算成任意 source offset。
+- Document 空白: 请求语义 target，不直接把坐标换算成任意 source offset；若 provider miss 或近邻 range 没有语义 target，且 Document 当前完全没有 source selection/feedback，则使用 canonical source 末端的 placeholder anchor 作为明确兜底。
 
-空 source 只有一个合法 insertion point，可以进入 placeholder。非空文档中的 provider miss 应保持现有反馈或请求 nearest-target provider，不得清空状态。
+空 source 的末端就是 offset 0，因此任意空白点击都会进入第一行 placeholder。非空文档已有 caret、selection、structure、Lens target 或 anchor 时，provider miss 必须保持现有反馈；文末兜底只负责尚未建立任何 Document selection 的初始空白点击。
 
 Placeholder active 时，点击其它位置必须先结束旧 anchor preview，再正常命中新 target；render generation 在 pointer down/up 之间变化不能吞掉仍在 click tolerance 内的点击。
 

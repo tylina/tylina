@@ -26,6 +26,44 @@ afterEach(() => {
 })
 
 describe('Document page interactions', () => {
+  test('anchors an unselected semantic blank point at the final source line', async () => {
+    const source = 'Alpha\nOmega'
+    const state = renderState(createInitialEditorState(source))
+    const nearestRange = sourceRange(state, 0, 0)
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(nearestRange),
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue(null)
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 80, y: 80 }
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(stateRef.current.documentAnchor?.selectedSourceRange.start.offset).toBe(
+      source.length
+    )
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(source.length)
+  })
+
   test('resolves a click against the current render generation instead of a stale render closure', async () => {
     const firstRender = renderState(createInitialEditorState('alpha'))
     const currentRender = renderState(firstRender)

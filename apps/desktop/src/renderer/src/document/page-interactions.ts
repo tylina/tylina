@@ -10,7 +10,7 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDoubleClickSelection,
   applyDocumentDragSelection,
-  applyDocumentProviderMissPlaceholderAnchor,
+  applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentPointTargetResolution,
   applyDocumentShiftClickSelection,
   canApplyResolvedDocumentDragSelection,
@@ -283,8 +283,11 @@ export function useDocumentPageInteractions({
             return currentState
           }
 
-          if (!resolution) {
-            return applyDocumentProviderMissPlaceholderAnchor(currentState)
+          if (!resolution || !resolution.target) {
+            const blankPointState = applyDocumentBlankPointPlaceholderAnchor(currentState)
+            if (blankPointState !== currentState || !resolution) {
+              return blankPointState
+            }
           }
 
           return applyDocumentPointTargetResolution(

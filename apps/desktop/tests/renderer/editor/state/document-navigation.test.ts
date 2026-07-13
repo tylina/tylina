@@ -4,7 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
-  applyDocumentProviderMissPlaceholderAnchor,
+  applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
   applyDocumentStructureSelectionRange,
@@ -66,6 +66,40 @@ import {
 } from './helpers'
 
 describe('desktop editor document navigation state', () => {
+  test('anchors an otherwise unselected blank-page click at the canonical source end', () => {
+    const source = 'First line.\nLast line.'
+    const state = createInitialEditorState(source)
+
+    const anchored = applyDocumentBlankPointPlaceholderAnchor(state)
+
+    expect(anchored.documentAnchor?.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(anchored, source.length)
+    )
+    expect(anchored.selectedSourceRange).toEqual(
+      createSourceRangeForOffsets(anchored, source.length)
+    )
+  })
+
+  test('keeps an existing Document selection when a blank-page hit misses the provider', () => {
+    const source = 'First line.\nLast line.'
+    const state = createInitialEditorState(source)
+    const selected = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, 0, 'First'.length)
+    )
+
+    expect(applyDocumentBlankPointPlaceholderAnchor(selected)).toBe(selected)
+  })
+
+  test('anchors an otherwise unselected empty document at its first line', () => {
+    const state = createInitialEditorState('')
+
+    const anchored = applyDocumentBlankPointPlaceholderAnchor(state)
+
+    expect(anchored.documentAnchor?.selectedSourceRange.start.offset).toBe(0)
+    expect(anchored.selectedSourceRange?.start.offset).toBe(0)
+  })
+
   test('passes collapsed caret direction context when Left reaches a structure boundary', () => {
     const source = '#sym.AA '
     const structureEnd = source.indexOf(' ')
