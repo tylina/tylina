@@ -435,13 +435,9 @@ function createRecentEntryFromWorkspaceRecord(
     rootPath: record.rootPath,
     mainFilePath: record.mainFilePath,
     label: isUntitled ? 'Untitled' : basename(record.rootPath),
-    ...(isUntitled && record.mainFilePath
-      ? {
-          contentSummary: createTypstSourceSummary(
-            record.files[record.mainFilePath]?.contents
-          )
-        }
-      : {}),
+    contentSummary: createTypstSourceSummary(
+      record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
+    ),
     updatedAt
   }
 }
@@ -462,13 +458,9 @@ function createCurrentRecentEntry({
   return existingEntry
     ? {
         ...existingEntry,
-        ...(existingEntry.kind === 'file' || existingEntry.kind === 'untitled'
-          ? {
-              contentSummary: createTypstSourceSummary(
-                record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
-              )
-            }
-          : {}),
+        contentSummary: createTypstSourceSummary(
+          record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
+        ),
         updatedAt
       }
     : createRecentEntryFromWorkspaceRecord(record, updatedAt)

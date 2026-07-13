@@ -423,6 +423,7 @@ describe('workspace persistence service', () => {
           rootPath: dir,
           mainFilePath: null,
           label: dir.split('/').at(-1),
+          contentSummary: null,
           updatedAt: 0
         }
       })
@@ -612,6 +613,7 @@ describe('workspace persistence service', () => {
           rootPath: dir,
           mainFilePath: slidesFilePath,
           label: 'deck',
+          contentSummary: 'Slides',
           updatedAt: 100
         }
       })
@@ -659,6 +661,7 @@ describe('workspace persistence service', () => {
           rootPath: dir,
           mainFilePath: null,
           label: 'deck',
+          contentSummary: null,
           updatedAt: 100
         }
       })

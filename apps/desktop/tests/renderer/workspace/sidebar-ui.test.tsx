@@ -512,6 +512,41 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).not.toContain('logo.svg')
   })
 
+  test('searches a recent workspace by its persisted main-document summary', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const workspaceEntry = createRecentEntry({
+      kind: 'workspace',
+      label: 'paper',
+      updatedAt: 20
+    })
+    workspaceEntry.contentSummary = 'Semantic document editing research'
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createSidebarModel([workspaceEntry])}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    click(container, '[data-sidebar-icon="search"]')
+    changeInput(container, '[data-testid="workspace-search-input"]', 'document editing')
+
+    expect(screenText(container)).toContain('paper')
+  })
+
   test('keeps folders collapsed by default and expands them on click', () => {
     const container = document.createElement('div')
     document.body.append(container)

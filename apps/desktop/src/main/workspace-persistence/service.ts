@@ -574,13 +574,9 @@ function createOpenResultFromRecentEntry(
     workspace,
     recentEntry: {
       ...entry,
-      ...(entry.kind === 'file' || entry.kind === 'untitled'
-        ? {
-            contentSummary: createTypstSourceSummary(
-              workspace.mainFilePath ? workspace.files[workspace.mainFilePath]?.contents : undefined
-            )
-          }
-        : {}),
+      contentSummary: createTypstSourceSummary(
+        workspace.mainFilePath ? workspace.files[workspace.mainFilePath]?.contents : undefined
+      ),
       updatedAt
     }
   }
@@ -628,6 +624,7 @@ async function openWorkspaceFolderPath(
       rootPath: folderPath,
       mainFilePath: null,
       label: basename(folderPath),
+      contentSummary: null,
       updatedAt: now()
     }
   }

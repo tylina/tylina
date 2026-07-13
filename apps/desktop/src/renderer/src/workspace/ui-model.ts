@@ -450,7 +450,6 @@ function createWorkspaceSidebarRecentEntry({
   isActive: boolean
   locale: string
 }): WorkspaceSidebarRecentEntry {
-  const isDocumentEntry = entry.kind === 'file' || entry.kind === 'untitled'
   const title = createRecentEntryTitle(entry, locale)
   return {
     id: createWorkspaceSidebarRecentEntryId(entry),
@@ -458,9 +457,7 @@ function createWorkspaceSidebarRecentEntry({
     label: entry.label,
     title,
     pathSummary: entry.rootPath,
-    contentSummary: isDocumentEntry
-      ? entry.contentSummary ?? createTypstSourceSummary(workspaceFileContents)
-      : null,
+    contentSummary: entry.contentSummary ?? createTypstSourceSummary(workspaceFileContents),
     rootPath: entry.rootPath,
     mainFilePath: entry.mainFilePath,
     subtitle: workspace

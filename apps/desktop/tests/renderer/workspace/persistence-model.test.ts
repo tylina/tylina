@@ -145,6 +145,28 @@ describe('workspace persistence model', () => {
     })
   })
 
+  test('persists the active workspace main-document summary for recent search', () => {
+    const mainFilePath = '/Users/example/workspace/paper/main.typ'
+    const state = createInitialEditorStateFromWorkspace(createWorkspaceState({
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath,
+      files: { [mainFilePath]: '= Semantic Editing\n' }
+    }))
+
+    expect(createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: false,
+      now: 456
+    }).recentEntries).toEqual([{
+      kind: 'workspace',
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath,
+      label: 'paper',
+      contentSummary: 'Semantic Editing',
+      updatedAt: 456
+    }])
+  })
+
   test('keeps existing recent entries while refreshing the current entry timestamp', () => {
     const workspace = createWorkspaceState({
       rootPath: '/Users/example/Desktop',
@@ -466,6 +488,7 @@ describe('workspace persistence model', () => {
           rootPath: workspaceRecord.rootPath,
           mainFilePath: null,
           label: 'book',
+          contentSummary: null,
           updatedAt: 80
         }
       ]

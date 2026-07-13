@@ -148,7 +148,7 @@ describe('workspace UI model', () => {
         label: 'paper',
         title: 'paper',
         pathSummary: '/Users/example/workspace/paper',
-        contentSummary: null,
+        contentSummary: 'Paper',
         rootPath: '/Users/example/workspace/paper',
         mainFilePath: '/Users/example/workspace/paper/main.typ',
         subtitle: 'main.typ',
