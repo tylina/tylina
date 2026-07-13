@@ -6,6 +6,7 @@ import {
   bindSourceEditorDocumentToModel,
   createSourceEditorDocument,
   createSourceEditorDraftDocument,
+  createSourceEditorInsertionRequestKey,
   createSourceEditorNativeSelection,
   lspPositionToSourceOffset,
   lspRangeToSourceSelection,
@@ -14,6 +15,11 @@ import {
 } from '../../../src/renderer/src/source-editor/model'
 
 describe('source editor model', () => {
+  test('keeps insertion request identities separate across editor tools', () => {
+    expect(createSourceEditorInsertionRequestKey({ owner: 'symbol-palette', id: 1 }))
+      .not.toBe(createSourceEditorInsertionRequestKey({ owner: 'quiver', id: 1 }))
+  })
+
   test('creates a stable draft Typst document model from a timestamped draft workspace', () => {
     const workspace = createWorkspaceState({
       rootPath: '/drafts/20260706-154530',

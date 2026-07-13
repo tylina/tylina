@@ -1,0 +1,87 @@
+import { useEffect, useState, type JSX } from 'react'
+import type { WorkspaceState } from '@tylina/document-intelligence'
+
+import type { EditorToolsApi } from '../../../shared/editor-tools'
+import { AboutModal } from '../about/ui'
+import { FontBrowserModal } from '../fonts/ui'
+import { ProfilingModal } from '../profiling/ui'
+import type { TinymistCompileStatus } from '../source-editor/language-service/compile-status'
+import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import type { SourceEditorDocument } from '../source-editor/model'
+import { useDocumentStatisticsSessionStartedAt } from '../statistics/session'
+import { DocumentStatisticsModal } from '../statistics/ui'
+
+export function ConnectedEditorToolsRuntime({
+  api,
+  session,
+  workspace,
+  document,
+  compileStatus,
+  onCopy
+}: {
+  api: EditorToolsApi | undefined
+  session: SourceEditorLanguageServiceSession | null
+  workspace: WorkspaceState
+  document: SourceEditorDocument
+  compileStatus: TinymistCompileStatus | null
+  onCopy(text: string): void
+}): JSX.Element {
+  const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
+  const [isProfilingOpen, setIsProfilingOpen] = useState(false)
+  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
+  const [aboutVersion, setAboutVersion] = useState<string | null>(null)
+  const statisticsSessionStartedAt = useDocumentStatisticsSessionStartedAt(
+    workspace.rootPath,
+    workspace.mainFilePath
+  )
+
+  useEffect(() => {
+    if (!api) return
+    const stopFonts = api.onShowFonts(() => setIsFontBrowserOpen(true))
+    const stopProfiling = api.onShowProfiling(() => setIsProfilingOpen(true))
+    const stopStatistics = api.onShowStatistics(() => setIsStatisticsOpen(true))
+    const stopAbout = api.onShowAbout((payload) => setAboutVersion(payload.version))
+    return () => {
+      stopFonts()
+      stopProfiling()
+      stopStatistics()
+      stopAbout()
+    }
+  }, [api])
+
+  return (
+    <>
+      <FontBrowserModal
+        isOpen={isFontBrowserOpen}
+        session={session}
+        workspace={workspace}
+        document={document}
+        onClose={() => setIsFontBrowserOpen(false)}
+        onCopy={onCopy}
+      />
+      <ProfilingModal
+        isOpen={isProfilingOpen}
+        session={session}
+        workspace={workspace}
+        document={document}
+        loadTraceUrl={api?.loadProfilingTrace ?? rejectUnavailableTraceTransport}
+        onClose={() => setIsProfilingOpen(false)}
+      />
+      <DocumentStatisticsModal
+        isOpen={isStatisticsOpen}
+        session={session}
+        workspace={workspace}
+        document={document}
+        source={document.text}
+        compileStatus={compileStatus}
+        sessionStartedAt={statisticsSessionStartedAt}
+        onClose={() => setIsStatisticsOpen(false)}
+      />
+      <AboutModal version={aboutVersion} onClose={() => setAboutVersion(null)} />
+    </>
+  )
+}
+
+function rejectUnavailableTraceTransport(): Promise<ArrayBuffer> {
+  return Promise.reject(new Error('Desktop profiling trace transport is unavailable'))
+}

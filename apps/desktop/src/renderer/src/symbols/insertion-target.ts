@@ -1,42 +1,8 @@
-import type { SourceRange } from '@tylina/document-intelligence'
+import {
+  createSourceInsertionTarget,
+  type SourceInsertionTarget
+} from '../editor/source-insertion-target'
 
-import type { SourceEditorSelection } from '../source-editor/model'
+export type SymbolInsertionTarget = SourceInsertionTarget
 
-export interface SymbolInsertionTarget {
-  filePath: string
-  startOffset: number
-  endOffset: number
-}
-
-export function createSymbolInsertionTarget({
-  activeSurface,
-  hasActiveSourceLens = false,
-  sourceFilePath,
-  sourceSelection,
-  documentRange
-}: {
-  activeSurface: 'document' | 'source' | 'prefix'
-  hasActiveSourceLens?: boolean
-  sourceFilePath: string
-  sourceSelection: SourceEditorSelection | null
-  documentRange: SourceRange | null
-}): SymbolInsertionTarget | null {
-  if (hasActiveSourceLens) {
-    return null
-  }
-  if (activeSurface === 'source') {
-    return {
-      filePath: sourceFilePath,
-      startOffset: sourceSelection?.start ?? 0,
-      endOffset: sourceSelection?.end ?? 0
-    }
-  }
-  if (!documentRange) {
-    return null
-  }
-  return {
-    filePath: documentRange.filePath,
-    startOffset: documentRange.start.offset,
-    endOffset: documentRange.end.offset
-  }
-}
+export const createSymbolInsertionTarget = createSourceInsertionTarget

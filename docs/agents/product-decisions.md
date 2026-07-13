@@ -36,7 +36,7 @@
 | D7 | Package 与本地资源管理 | 分阶段采纳 | 待决定 |
 | D8 | 拼写、语法与查找替换 | 分阶段采纳 | 待决定 |
 | D9 | 阅读与无障碍工具 | 后置 | 待决定 |
-| D10 | Quiver 交换图编辑器 | 实验 | 待决定 |
+| D10 | Quiver 交换图编辑器 | 实验 | 已进入离线实验 |
 | D11 | Matrix、Plot、CeTZ/Fletcher builders | 后置 | 待决定 |
 | D12 | Slides 编辑视图 | 实验后采纳 | 待决定 |
 | D13 | Presenter Mode | 后置于 Slides 基础 | 待决定 |
@@ -225,7 +225,7 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 2. 用户绘制对象和箭头；
 3. 导出 Fletcher source；
 4. 在当前 selection/caret 处显示 source diff 与真实 Typst preview；
-5. 确认后作为一个 canonical transaction 写入 source，并补充必要 import。
+5. 确认后作为一个 canonical transaction 写入 source；第一版把 Fletcher import 放在生成块的局部 source scope 内，避免扫描或改写已有 import。
 
 边界:
 
@@ -233,14 +233,13 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 - 不把生成图存成不可编辑截图；
 - 不让 iframe 或 Quiver state 成为 canonical document；
 - import 与 source patch 必须清楚可见、可撤销；
-- 采用前必须复核 Quiver、KaTeX、Hilbert bridge 与 Fletcher 的许可证。
+- Quiver、KaTeX 与参考 bridge 的 MIT 许可证和 attribution 随离线资源分发；Fletcher 仍作为普通 Typst package source dependency 使用。
 
 初步建议: 做一个 insert-only、fully offline 的实验；只有生成代码质量和使用频率通过验收后才决定产品化。
 
-待决定:
+当前实验仅由 Insert 菜单进入，内置 Quiver runtime 不联网；bridge 只导出 versioned Fletcher payload。真实 Tinymist source plan 同时用于 diff、Typst preview 与最终提交，编译失败或 snapshot 变化时禁止确认。
 
-- 实验、后置或不做；
-- 是否要求第二阶段 round-trip reopen。
+待决定: 是否产品化，以及是否要求第二阶段 round-trip reopen。
 
 已确定不依赖 Tylina-only metadata comment 识别生成块。插件可以只做 insertion；若支持 reopen/edit existing source，必须由 package-aware provider/codec 识别普通、可维护的 Fletcher source。
 

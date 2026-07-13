@@ -31,6 +31,7 @@ describe('active Monaco format command', () => {
 
 function createEditor(run: () => void) {
   return {
+    focus: () => undefined,
     getAction: (id: string) => id === 'editor.action.formatDocument' ? { run } : null
   }
 }

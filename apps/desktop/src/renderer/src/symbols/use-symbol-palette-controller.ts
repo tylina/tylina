@@ -154,6 +154,7 @@ export function useSymbolPaletteController({
           reject
         }
         setSourceInsertionRequest({
+          owner: 'symbol-palette',
           id: requestId,
           documentUri: createSourcePaneState(insertionState).document.uri,
           text: insertionText,
@@ -245,7 +246,7 @@ export function useSymbolPaletteController({
               sourceSelection:
                 sourceSelectionState?.filePath === paneState.filePath
                   ? sourceSelectionState.selection
-                  : null,
+                  : paneState.sourceSelection,
               documentRange: state.selectedSourceRange
             })
     }

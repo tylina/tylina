@@ -30,10 +30,17 @@ export interface SourceEditorDraftDocument {
 }
 
 export interface SourceEditorInsertionRequest {
+  owner: 'symbol-palette' | 'quiver'
   id: number
   documentUri: string
   text: string
   selection: SourceEditorSelection
+}
+
+export function createSourceEditorInsertionRequestKey(
+  request: Pick<SourceEditorInsertionRequest, 'owner' | 'id'>
+): string {
+  return `${request.owner}:${request.id}`
 }
 
 export interface SourceEditorCaretViewportRect {

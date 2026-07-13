@@ -1,0 +1,386 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+
+import type { RenderedSvgPage, TylinaApi } from '../../../shared/document-intelligence'
+import type { EditorToolsApi } from '../../../shared/editor-tools'
+import {
+  createSourcePaneState,
+  type EditorState,
+  type SourceSelection
+} from '../editor/state'
+import { createSourceInsertionTarget } from '../editor/source-insertion-target'
+import { createCollapsedSourceRange } from '../editor/source-text'
+import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import {
+  createSourceEditorDocument,
+  type SourceEditorInsertionRequest
+} from '../source-editor/model'
+import { focusActiveMonacoEditor } from '../source-editor/monaco/format-command'
+import {
+  createQuiverInsertionSource,
+  createQuiverPlannedEdit,
+  createQuiverPreviewWorkspace,
+  isCurrentQuiverInsertionSession,
+  type QuiverExportResult,
+  type QuiverInsertionSession,
+  type QuiverPlannedEdit
+} from './model'
+
+export type QuiverToolIssue =
+  | { code: 'no-target' | 'finish-lens' | 'stale' }
+  | { code: 'compile' | 'bridge'; detail: string }
+
+export interface QuiverPreviewDraft {
+  edit: QuiverPlannedEdit
+  incompatibilities: string[]
+}
+
+export interface QuiverToolState {
+  stage: 'idle' | 'planning' | 'compiling' | 'ready' | 'inserting' | 'error'
+  issue: QuiverToolIssue | null
+  draft: QuiverPreviewDraft | null
+  pages: RenderedSvgPage[]
+}
+
+interface PendingQuiverSourceInsertion {
+  id: number
+  session: QuiverInsertionSession
+  expectedSource: string
+}
+
+export function useQuiverController({
+  showApi,
+  documentIntelligence,
+  hasActiveSourceLens,
+  editorStateRef,
+  setEditorState,
+  sourceRepository,
+  restorePrefixFocus
+}: {
+  showApi: Pick<EditorToolsApi, 'onShowQuiver'> | undefined
+  documentIntelligence: Pick<
+    TylinaApi['documentIntelligence'],
+    'prepareSourceEdit' | 'compileToSvgPages' | 'renderedSelectionBoxesForSourceRange'
+  > | undefined
+  hasActiveSourceLens: boolean
+  editorStateRef: RefObject<EditorState>
+  setEditorState: Dispatch<SetStateAction<EditorState>>
+  sourceRepository(): MonacoWorkspaceSourceRepository
+  restorePrefixFocus(): void
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
+  const [sourceInsertionRequest, setSourceInsertionRequest] =
+    useState<SourceEditorInsertionRequest | null>(null)
+  const [toolState, setToolState] = useState<QuiverToolState>({
+    stage: 'idle', issue: null, draft: null, pages: []
+  })
+  const sourceSelectionRef = useRef<{
+    filePath: string
+    selection: SourceSelection
+  } | null>(null)
+  const sessionRef = useRef<QuiverInsertionSession | null>(null)
+  const pendingSourceInsertionRef = useRef<PendingQuiverSourceInsertion | null>(null)
+  const sourceInsertionRequestIdRef = useRef(0)
+  const previewRequestRef = useRef(0)
+
+  const restoreFocus = useCallback((surface: QuiverInsertionSession['activeSurface']): void => {
+    if (surface === 'document') {
+      setDocumentFocusRequest((request) => request + 1)
+    } else if (surface === 'prefix') {
+      restorePrefixFocus()
+    } else {
+      window.setTimeout(focusActiveMonacoEditor, 0)
+    }
+  }, [restorePrefixFocus])
+
+  const open = useCallback((): void => {
+    const state = editorStateRef.current
+    const snapshot = sourceRepository().getSnapshot()
+    const projectedState =
+      state.workspace.rootPath === snapshot.rootPath &&
+      state.workspace.sourceRevision === snapshot.revision
+        ? state
+        : projectWorkspaceSourceSnapshot(state, snapshot)
+    const pane = createSourcePaneState(projectedState)
+    const recordedSelection = sourceSelectionRef.current
+    const target = createSourceInsertionTarget({
+      activeSurface: state.activeEditingSurface,
+      hasActiveSourceLens,
+      sourceFilePath: pane.filePath,
+      sourceSelection:
+        recordedSelection?.filePath === pane.filePath
+          ? recordedSelection.selection
+          : pane.sourceSelection,
+      documentRange: state.selectedSourceRange
+    })
+    const file = target ? snapshot.files.get(target.filePath) : null
+    const hasTarget = Boolean(target && file && target.filePath.endsWith('.typ'))
+    sessionRef.current = target && file && target.filePath.endsWith('.typ')
+      ? {
+          activeSurface: state.activeEditingSurface,
+          rootPath: snapshot.rootPath,
+          sourceRevision: snapshot.revision,
+          fileVersion: file.version,
+          target
+        }
+      : null
+    previewRequestRef.current += 1
+    setToolState({
+      stage: hasTarget ? 'idle' : 'error',
+      issue: hasActiveSourceLens
+        ? { code: 'finish-lens' }
+        : hasTarget ? null : { code: 'no-target' },
+      draft: null,
+      pages: []
+    })
+    setIsOpen(true)
+  }, [editorStateRef, hasActiveSourceLens, sourceRepository])
+
+  useEffect(() => showApi?.onShowQuiver(open), [open, showApi])
+
+  const close = useCallback((): void => {
+    if (toolState.stage === 'inserting') return
+    previewRequestRef.current += 1
+    const surface = sessionRef.current?.activeSurface
+    sessionRef.current = null
+    setIsOpen(false)
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    if (surface) restoreFocus(surface)
+  }, [restoreFocus, toolState.stage])
+
+  const preview = useCallback(async (result: QuiverExportResult): Promise<void> => {
+    const requestId = ++previewRequestRef.current
+    const session = sessionRef.current
+    if (!session) {
+      setToolState({
+        stage: 'error', issue: { code: 'no-target' }, draft: null, pages: []
+      })
+      return
+    }
+    if (!documentIntelligence) {
+      setToolState({
+        stage: 'error',
+        issue: { code: 'compile', detail: 'Tinymist is not ready' },
+        draft: null,
+        pages: []
+      })
+      return
+    }
+    setToolState({ stage: 'planning', issue: null, draft: null, pages: [] })
+
+    try {
+      const repository = sourceRepository()
+      const initialSnapshot = repository.getSnapshot()
+      assertCurrentSession(repository, session)
+      const workspace = projectWorkspaceSourceSnapshot(
+        editorStateRef.current,
+        initialSnapshot
+      ).workspace
+      const insertionSource = createQuiverInsertionSource(result.source)
+      const plan = await documentIntelligence.prepareSourceEdit({
+        workspace,
+        filePath: session.target.filePath,
+        startOffset: session.target.startOffset,
+        endOffset: session.target.endOffset,
+        replacement: insertionSource
+      })
+      assertCurrentSession(repository, session)
+      const edit = createQuiverPlannedEdit({ workspace, session, plan })
+      const draft = { edit, incompatibilities: result.incompatibilities }
+      const previewWorkspace = createQuiverPreviewWorkspace(workspace, edit)
+      if (previewRequestRef.current !== requestId) return
+      setToolState({ stage: 'compiling', issue: null, draft, pages: [] })
+      const pages = await documentIntelligence.compileToSvgPages({ workspace: previewWorkspace })
+      const boxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
+        workspace: previewWorkspace,
+        filePath: edit.filePath,
+        startOffset: edit.startOffset,
+        endOffset: edit.startOffset + edit.replacement.length
+      }).catch(() => [])
+      assertCurrentSession(repository, session)
+      if (previewRequestRef.current !== requestId) return
+      const affectedPages = new Set(boxes.map((box) => box.pageIndex))
+      setToolState({
+        stage: 'ready',
+        issue: null,
+        draft,
+        pages: affectedPages.size > 0
+          ? pages.filter((page) => affectedPages.has(page.pageIndex))
+          : pages
+      })
+    } catch (error) {
+      if (previewRequestRef.current !== requestId) return
+      const detail = error instanceof Error ? error.message : String(error)
+      setToolState((current) => ({
+        stage: 'error',
+        issue: detail === 'stale'
+          ? { code: 'stale' }
+          : { code: 'compile', detail },
+        draft: current.draft,
+        pages: []
+      }))
+    }
+  }, [documentIntelligence, editorStateRef, sourceRepository])
+
+  const reportBridgeError = useCallback((detail: string): void => {
+    setToolState({
+      stage: 'error', issue: { code: 'bridge', detail }, draft: null, pages: []
+    })
+  }, [])
+
+  const insert = useCallback((): void => {
+    const session = sessionRef.current
+    const draft = toolState.draft
+    if (!session || !draft || toolState.stage !== 'ready') return
+    const repository = sourceRepository()
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(session.target.filePath)
+    if (!file || !isCurrentQuiverInsertionSession({
+      session,
+      rootPath: snapshot.rootPath,
+      sourceRevision: snapshot.revision,
+      fileVersion: file.version
+    })) {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+
+    setToolState((current) => ({ ...current, stage: 'inserting', issue: null }))
+    if (session.activeSurface === 'source') {
+      sourceInsertionRequestIdRef.current += 1
+      const id = sourceInsertionRequestIdRef.current
+      pendingSourceInsertionRef.current = {
+        id,
+        session,
+        expectedSource:
+          file.text.getText().slice(0, draft.edit.startOffset) +
+          draft.edit.replacement +
+          file.text.getText().slice(draft.edit.endOffset)
+      }
+      const workspace = projectWorkspaceSourceSnapshot(
+        editorStateRef.current,
+        snapshot
+      ).workspace
+      setSourceInsertionRequest({
+        owner: 'quiver',
+        id,
+        documentUri: createSourceEditorDocument({
+          workspace,
+          filePath: draft.edit.filePath
+        }).uri,
+        text: draft.edit.replacement,
+        selection: { start: draft.edit.startOffset, end: draft.edit.endOffset }
+      })
+      return
+    }
+
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Insert commutative diagram',
+      code: 'tylina.quiver.insert',
+      files: [{
+        filePath: draft.edit.filePath,
+        fileVersion: file.version,
+        edits: [{
+          start: draft.edit.startOffset,
+          end: draft.edit.endOffset,
+          insert: draft.edit.replacement
+        }]
+      }]
+    })
+    if (result.status !== 'applied') {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+    const nextSource = result.snapshot.files.get(draft.edit.filePath)?.text.getText()
+    if (nextSource === undefined) {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+    const selectedSourceRange = createCollapsedSourceRange({
+      source: nextSource,
+      mainFilePath: draft.edit.filePath,
+      offset: draft.edit.startOffset + draft.edit.replacement.length
+    })
+    setEditorState((current) => ({
+      ...projectWorkspaceSourceSnapshot(current, result.snapshot),
+      sourceLensPreview: null,
+      documentComposition: null,
+      documentAnchor: null,
+      compileError: null,
+      selectedSourceRange,
+      selectionLadderStack: [],
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    }))
+    sessionRef.current = null
+    setIsOpen(false)
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    restoreFocus(session.activeSurface)
+  }, [editorStateRef, restoreFocus, setEditorState, sourceRepository, toolState])
+
+  const acknowledgeSourceInsertion = useCallback((requestId: number): void => {
+    const pending = pendingSourceInsertionRef.current
+    if (!pending || pending.id !== requestId) return
+    pendingSourceInsertionRef.current = null
+    setSourceInsertionRequest((request) => request?.id === requestId ? null : request)
+    const snapshot = sourceRepository().getSnapshot()
+    const actual = snapshot.files.get(pending.session.target.filePath)?.text.getText()
+    if (
+      snapshot.rootPath !== pending.session.rootPath ||
+      snapshot.revision !== pending.session.sourceRevision + 1 ||
+      actual !== pending.expectedSource
+    ) {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+    sessionRef.current = null
+    setIsOpen(false)
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+  }, [sourceRepository])
+
+  const recordSourceSelection = useCallback((filePath: string, selection: SourceSelection) => {
+    sourceSelectionRef.current = { filePath, selection }
+  }, [])
+
+  return {
+    isOpen,
+    documentFocusRequest,
+    sourceInsertionRequest,
+    toolState,
+    open,
+    close,
+    preview,
+    insert,
+    reportBridgeError,
+    recordSourceSelection,
+    acknowledgeSourceInsertion
+  }
+}
+
+function assertCurrentSession(
+  repository: MonacoWorkspaceSourceRepository,
+  session: QuiverInsertionSession
+): void {
+  const snapshot = repository.getSnapshot()
+  const file = snapshot.files.get(session.target.filePath)
+  if (!isCurrentQuiverInsertionSession({
+    session,
+    rootPath: snapshot.rootPath,
+    sourceRevision: snapshot.revision,
+    fileVersion: file?.version ?? null
+  })) {
+    throw new Error('stale')
+  }
+}

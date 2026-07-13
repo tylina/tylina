@@ -44,7 +44,7 @@ export function SourcePane({
   onRedo: () => unknown
   onSelectSourceRange: (selection: SourceSelection) => void
   onCaretViewportRectChange: (rect: SourceEditorCaretViewportRect | null) => void
-  onInsertionApplied: (requestId: number) => void
+  onInsertionApplied: (request: SourceEditorInsertionRequest) => void
 }): JSX.Element {
   return (
     <div

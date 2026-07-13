@@ -262,6 +262,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onSetLocale: setLocalePreference,
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
+        onOpenQuiver: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuiver),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
         onOpenFonts: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showFonts),
         onOpenStatistics: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showStatistics),

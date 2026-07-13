@@ -12,6 +12,15 @@ describe('symbol insertion target', () => {
     })).toEqual({ filePath: '/project/chapter.typ', startOffset: 14, endOffset: 18 })
   })
 
+  test('does not guess the beginning of a Source file without a known selection', () => {
+    expect(createSymbolInsertionTarget({
+      activeSurface: 'source',
+      sourceFilePath: '/project/chapter.typ',
+      sourceSelection: null,
+      documentRange: null
+    })).toBeNull()
+  })
+
   test('uses the provider-backed range for Document insertion', () => {
     expect(createSymbolInsertionTarget({
       activeSurface: 'document',

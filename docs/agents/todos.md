@@ -115,6 +115,7 @@
 - [ ] 完善 Symbol Palette 的最近使用/收藏、键盘导航、Lens 持续插入和 packaged 离线手写验收；基础搜索、分类、Draw 候选及 Document/Source mode-aware 插入已完成。
 - [ ] 为已有 Tinymist Fonts View 增加直接生成可审计 Typst source edit 的入口；搜索、字体预览、复制 family name 与 `#set text` 样式设置已由真实 `/fonts` 资源提供。
 - [ ] 继续评估 References、Packages 与 Document Summary 的克制工具入口。
+- [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、Source/Document/Prefix 目标、一次 Undo、暗色模式与键盘焦点；通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
 - [ ] 参考 Tinymist on-enter、lint、formatter 与 resource paste/drop，避免前端复制 Typst 语义。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收已接入的 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
 - [ ] 评估 Tinymist Bundle 的安全目录写入；在内存导出不受支持前不提供假实现。

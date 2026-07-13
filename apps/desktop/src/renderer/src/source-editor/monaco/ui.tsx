@@ -15,6 +15,7 @@ import {
 import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../language-service/session'
 import {
+  createSourceEditorInsertionRequestKey,
   createSourceEditorNativeSelection,
   type SourceEditorCaretViewportRect,
   type SourceEditorDocument,
@@ -50,7 +51,7 @@ export interface MonacoSourceEditorProps {
   onRedo: () => unknown
   onSelectSourceRange: (selection: SourceSelection) => void
   onCaretViewportRectChange: (rect: SourceEditorCaretViewportRect | null) => void
-  onInsertionApplied: (requestId: number) => void
+  onInsertionApplied: (request: SourceEditorInsertionRequest) => void
 }
 
 export function MonacoSourceEditor({
@@ -76,7 +77,7 @@ export function MonacoSourceEditor({
   const activeRangeDecorationsRef =
     useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const applyingExternalChangeRef = useRef(false)
-  const handledInsertionRequestRef = useRef<number | null>(null)
+  const handledInsertionRequestRef = useRef<string | null>(null)
   const compositionGateRef = useRef(new MonacoCompositionGate())
   const compositionEndPendingRef = useRef(0)
   const focusedOwnerEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
@@ -279,12 +280,15 @@ export function MonacoSourceEditor({
   useEffect(() => {
     const editor = editorRef.current
     const model = modelRef.current
+    const insertionRequestKey = insertionRequest
+      ? createSourceEditorInsertionRequestKey(insertionRequest)
+      : null
     if (
       !editor ||
       !model ||
       !insertionRequest ||
       insertionRequest.documentUri !== sourceDocument.uri ||
-      handledInsertionRequestRef.current === insertionRequest.id
+      handledInsertionRequestRef.current === insertionRequestKey
     ) {
       return
     }
@@ -297,9 +301,9 @@ export function MonacoSourceEditor({
       end.lineNumber,
       end.column
     )
-    handledInsertionRequestRef.current = insertionRequest.id
+    handledInsertionRequestRef.current = insertionRequestKey
     editor.pushUndoStop()
-    editor.executeEdits('symbol-palette', [{
+    editor.executeEdits(insertionRequest.owner, [{
       range: selection,
       text: insertionRequest.text,
       forceMoveMarkers: true
@@ -308,7 +312,7 @@ export function MonacoSourceEditor({
     if (isActive) {
       editor.focus()
     }
-    onInsertionApplied(insertionRequest.id)
+    onInsertionApplied(insertionRequest)
   }, [insertionRequest, isActive, onInsertionApplied, sourceDocument.uri])
 
   useEffect(() => {

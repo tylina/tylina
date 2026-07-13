@@ -1,5 +1,6 @@
 interface MonacoFormattingEditor {
   getAction(id: string): { run(): unknown } | null
+  focus(): void
 }
 
 interface MonacoFormattingTarget {
@@ -37,6 +38,12 @@ export function formatActiveMonacoEditor(): boolean {
   const action = activeTarget?.editor.getAction('editor.action.formatDocument')
   if (!action) return false
   void action.run()
+  return true
+}
+
+export function focusActiveMonacoEditor(): boolean {
+  if (!activeTarget) return false
+  activeTarget.editor.focus()
   return true
 }
 

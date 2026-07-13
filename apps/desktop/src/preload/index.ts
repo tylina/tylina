@@ -68,6 +68,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showStatistics, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showStatistics, listener)
     },
+    onShowQuiver(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showQuiver, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showQuiver, listener)
+    },
     onShowAbout(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
         const payload = normalizeShowAboutPayload(value)

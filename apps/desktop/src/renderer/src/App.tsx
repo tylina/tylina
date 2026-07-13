@@ -44,8 +44,7 @@ import {
 } from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
 import {
-  bindSourceEditorDocumentToModel,
-  createSourceEditorDocument
+  bindSourceEditorDocumentToModel
 } from './source-editor/model'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
@@ -87,20 +86,18 @@ import {
 } from './editor/source-repository/editor-state-projection'
 import { readWorkspaceMainSource } from './editor/workspace-source'
 import { useColorTheme } from './app/color-theme'
-import { FontBrowserModal } from './fonts/ui'
-import { ProfilingModal } from './profiling/ui'
 import { useI18n } from './app/locale'
 import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navigation'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { formatActiveMonacoEditor } from './source-editor/monaco/format-command'
-import { DocumentStatisticsModal } from './statistics/ui'
-import { AboutModal } from './about/ui'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { openDocumentContextMenu } from './document/context-menu'
 import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
-import { useDocumentStatisticsSessionStartedAt } from './statistics/session'
 import { selectSourceEditorRange } from './source-editor/selection'
+import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
+import { useQuiverController } from './quiver/use-quiver-controller'
+import { QuiverToolModal } from './quiver/ui'
 
 export function App({
   initialEditorState,
@@ -178,10 +175,6 @@ export function App({
     handleAppPointerLeave
   } = useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
-  const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
-  const [isProfilingOpen, setIsProfilingOpen] = useState(false)
-  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
-  const [aboutVersion, setAboutVersion] = useState<string | null>(null)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
   const {
@@ -358,14 +351,6 @@ export function App({
       sourcePaneModel
     )
   }
-  const statisticsDocument = createSourceEditorDocument({
-    workspace: editorState.workspace,
-    filePath: editorState.workspace.mainFilePath
-  })
-  const statisticsSessionStartedAt = useDocumentStatisticsSessionStartedAt(
-    editorState.workspace.rootPath,
-    editorState.workspace.mainFilePath
-  )
   const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,
     compileStatus: tinymistCompileStatus,
@@ -407,6 +392,15 @@ export function App({
     setEditorState,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
+  })
+  const quiverController = useQuiverController({
+    showApi: editorTools,
+    documentIntelligence,
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    editorStateRef,
+    setEditorState,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    restorePrefixFocus: documentPrefixArea.requestFocus
   })
   const exportController = useExportController({
     api: exportApi,
@@ -516,20 +510,6 @@ export function App({
       setIsTemplateGalleryOpen(true)
     })
   }, [templateGallery])
-
-  useEffect(() => {
-    if (!editorTools) return
-    const stopFonts = editorTools.onShowFonts(() => setIsFontBrowserOpen(true))
-    const stopProfiling = editorTools.onShowProfiling(() => setIsProfilingOpen(true))
-    const stopStatistics = editorTools.onShowStatistics(() => setIsStatisticsOpen(true))
-    const stopAbout = editorTools.onShowAbout((payload) => setAboutVersion(payload.version))
-    return () => {
-      stopFonts()
-      stopProfiling()
-      stopStatistics()
-      stopAbout()
-    }
-  }, [editorTools])
 
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
@@ -688,6 +668,7 @@ export function App({
       documentFocusRequest={
         sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest +
+        quiverController.documentFocusRequest +
         documentPrefixArea.documentFocusRequest
       }
       canCommitSourceLensDraft={canCommitSourceLensDraft}
@@ -812,7 +793,10 @@ export function App({
                   syncedSourceEditorDocument.version === sourcePaneState.document.version
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
-                insertionRequest={symbolPaletteController.sourceInsertionRequest}
+                insertionRequest={
+                  quiverController.sourceInsertionRequest ??
+                  symbolPaletteController.sourceInsertionRequest
+                }
                 onActivate={handleActivateSourceSurface}
                 onCompositionStart={() => {
                   sourceRepository.beginComposition(sourcePaneState.filePath)
@@ -828,8 +812,12 @@ export function App({
                 onCaretViewportRectChange={(rect) => {
                   symbolPaletteController.recordSourceCaretViewportRect(rect)
                 }}
-                onInsertionApplied={(requestId) => {
-                  symbolPaletteController.acknowledgeSourceInsertion(requestId)
+                onInsertionApplied={(request) => {
+                  if (request.owner === 'symbol-palette') {
+                    symbolPaletteController.acknowledgeSourceInsertion(request.id)
+                  } else {
+                    quiverController.acknowledgeSourceInsertion(request.id)
+                  }
                 }}
               />
             }
@@ -857,33 +845,22 @@ export function App({
           onPreview={exportController.previewExport}
         />
       ) : null}
-      <FontBrowserModal
-        isOpen={isFontBrowserOpen}
+      <ConnectedEditorToolsRuntime
+        api={editorTools}
         session={sourceEditorLanguageServiceSession}
         workspace={editorState.workspace}
         document={sourcePaneState.document}
-        onClose={() => setIsFontBrowserOpen(false)}
+        compileStatus={tinymistCompileStatus}
         onCopy={handleCopyWorkspaceText}
       />
-      <ProfilingModal
-        isOpen={isProfilingOpen}
-        session={sourceEditorLanguageServiceSession}
-        workspace={editorState.workspace}
-        document={sourcePaneState.document}
-        loadTraceUrl={editorTools?.loadProfilingTrace ?? rejectUnavailableTraceTransport}
-        onClose={() => setIsProfilingOpen(false)}
+      <QuiverToolModal
+        isOpen={quiverController.isOpen}
+        state={quiverController.toolState}
+        onClose={quiverController.close}
+        onPreview={quiverController.preview}
+        onInsert={quiverController.insert}
+        onBridgeError={quiverController.reportBridgeError}
       />
-      <DocumentStatisticsModal
-        isOpen={isStatisticsOpen}
-        session={sourceEditorLanguageServiceSession}
-        workspace={editorState.workspace}
-        document={statisticsDocument}
-        source={statisticsDocument.text}
-        compileStatus={tinymistCompileStatus}
-        sessionStartedAt={statisticsSessionStartedAt}
-        onClose={() => setIsStatisticsOpen(false)}
-      />
-      <AboutModal version={aboutVersion} onClose={() => setAboutVersion(null)} />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
         state={editorState}
@@ -985,13 +962,10 @@ export function App({
     selection: SourceSelection
   ): void {
     symbolPaletteController.recordSourceSelection(filePath, selection)
+    quiverController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       selectSourceEditorRange(currentState, filePath, source, selection)
     )
   }
 
-}
-
-function rejectUnavailableTraceTransport(): Promise<ArrayBuffer> {
-  return Promise.reject(new Error('Desktop profiling trace transport is unavailable'))
 }

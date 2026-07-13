@@ -46,6 +46,7 @@ export interface DocumentPrefixAreaController {
   openForSourceEdit(request: SourceEditSurfaceRequest): boolean
   activate(source: string, selection: SourceSelection): void
   updateTrackedEnd(source: string, endOffset: number): void
+  requestFocus(): void
   exitToDocument(
     direction: 'right' | 'down',
     sourceOverride?: string,
@@ -375,6 +376,9 @@ export function useDocumentPrefixArea({
         rangeRef.current = nextRange
         setRange(nextRange)
       }
+    },
+    requestFocus() {
+      if (visibleRef.current) setFocusRequest((request) => request + 1)
     },
     exitToDocument,
     activateDocument() {

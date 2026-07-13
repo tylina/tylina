@@ -10,6 +10,7 @@ describe('application menu', () => {
     const onSetLocale = vi.fn()
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
+    const onOpenQuiver = vi.fn()
     const onQuickExportPdf = vi.fn()
     const onOpenExportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
@@ -51,6 +52,7 @@ describe('application menu', () => {
       onSetLocale,
       onOpenTemplateGallery,
       onOpenTemplate,
+      onOpenQuiver,
       onOpenSymbolPalette,
       onOpenFonts,
       onOpenProfiling,
@@ -68,6 +70,7 @@ describe('application menu', () => {
     expect(menu.map((item) => item.label)).toEqual([
       'File',
       'Edit',
+      'Insert',
       'Templates',
       'Tools',
       'Export',
@@ -87,6 +90,10 @@ describe('application menu', () => {
     expect(onOpenTemplate).toHaveBeenCalledWith(
       expect.objectContaining({ spec: '@preview/resume:1.0.0' })
     )
+
+    const insertItems = expectSubmenuItems(menu.find((item) => item.label === 'Insert'))
+    insertItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(onOpenQuiver).toHaveBeenCalledOnce()
 
     const toolItems = expectSubmenuItems(menu.find((item) => item.label === 'Tools'))
     toolItems[0].click?.({} as never, undefined as never, {} as never)

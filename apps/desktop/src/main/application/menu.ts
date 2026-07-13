@@ -26,6 +26,7 @@ export function createApplicationMenuTemplate({
   onSetLocale,
   onOpenTemplateGallery,
   onOpenTemplate,
+  onOpenQuiver,
   onOpenSymbolPalette,
   onOpenFonts,
   onOpenStatistics,
@@ -51,6 +52,7 @@ export function createApplicationMenuTemplate({
   onSetLocale: (locale: LocalePreference) => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
+  onOpenQuiver: () => void
   onOpenSymbolPalette: () => void
   onOpenFonts: () => void
   onOpenStatistics: () => void
@@ -117,6 +119,13 @@ export function createApplicationMenuTemplate({
           click: onFormatDocument
         }
       ]
+    },
+    {
+      label: translate(locale, 'menu.insert'),
+      submenu: [{
+        label: translate(locale, 'menu.commutativeDiagram'),
+        click: onOpenQuiver
+      }]
     },
     {
       label: translate(locale, 'menu.templates'),
