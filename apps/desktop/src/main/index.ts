@@ -261,7 +261,10 @@ async function refreshApplicationMenu(): Promise<void> {
           EDITOR_COMMAND_CHANNELS.togglePrefixArea
         ),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
-        onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo)
+        onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
+        onFormatDocument: () => showRendererAction(
+          EDITOR_COMMAND_CHANNELS.formatDocument
+        )
       })
     )
   )

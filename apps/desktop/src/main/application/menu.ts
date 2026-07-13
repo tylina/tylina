@@ -33,7 +33,8 @@ export function createApplicationMenuTemplate({
   onOpenExportTool,
   onTogglePrefixArea,
   onUndo,
-  onRedo
+  onRedo,
+  onFormatDocument
 }: {
   appName: string
   platform: NodeJS.Platform
@@ -55,6 +56,7 @@ export function createApplicationMenuTemplate({
   onTogglePrefixArea: () => void
   onUndo: () => void
   onRedo: () => void
+  onFormatDocument: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
     favoriteTemplates: templateState?.favoriteTemplates ?? [],
@@ -94,7 +96,13 @@ export function createApplicationMenuTemplate({
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        { role: 'selectAll' }
+        { role: 'selectAll' },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.formatDocument'),
+          accelerator: 'Shift+Alt+F',
+          click: onFormatDocument
+        }
       ]
     },
     {

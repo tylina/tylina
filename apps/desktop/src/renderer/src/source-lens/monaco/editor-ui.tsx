@@ -39,6 +39,7 @@ import {
   SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
   SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX
 } from '../layout'
+import { registerMonacoFormattingTarget } from '../../source-editor/monaco/format-command'
 
 export interface SourceLensMonacoEditorProps {
   value: string
@@ -251,6 +252,8 @@ export function SourceLensMonacoEditor({
       editor,
       domNode: overflowWidgetsHost.domNode
     })
+    const formattingTarget = registerMonacoFormattingTarget(editor)
+    formattingTarget.activate()
 
     const disposables = [
       editor.onDidChangeModelContent(() => {
@@ -391,6 +394,7 @@ export function SourceLensMonacoEditor({
       }
       hideSourceLensMonacoOverlayWidgets()
       overflowWidgetCommands.dispose()
+      formattingTarget.dispose()
       editor.dispose()
       overflowWidgetsHost.dispose()
       model.dispose()

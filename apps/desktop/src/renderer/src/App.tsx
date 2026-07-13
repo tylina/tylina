@@ -95,6 +95,7 @@ import { useI18n } from './app/locale'
 import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navigation'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
+import { formatActiveMonacoEditor } from './source-editor/monaco/format-command'
 
 export function App({
   initialEditorState,
@@ -303,7 +304,14 @@ export function App({
     const disposeUndo = commands.onUndo(() => editorHistoryCommandRef.current('undo'))
     const disposeRedo = commands.onRedo(() => editorHistoryCommandRef.current('redo'))
     const disposePrefix = commands.onTogglePrefixArea(() => toggleDocumentPrefixAreaRef.current())
-    return () => [disposeUndo, disposeRedo, disposePrefix].forEach((dispose) => dispose())
+    const disposeFormat = commands.onFormatDocument(() => {
+      const state = editorStateRef.current
+      if (sourceLensDraftRef.current || state.activeEditingSurface === 'source') {
+        formatActiveMonacoEditor()
+      }
+    })
+    return () => [disposeUndo, disposeRedo, disposePrefix, disposeFormat]
+      .forEach((dispose) => dispose())
   }, [])
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,

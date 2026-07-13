@@ -18,6 +18,7 @@ describe('application menu', () => {
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
+    const onFormatDocument = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
       platform: 'linux',
@@ -54,7 +55,8 @@ describe('application menu', () => {
       onQuickExportPdf,
       onOpenExportTool,
       onUndo,
-      onRedo
+      onRedo,
+      onFormatDocument
     })
 
     expect(menu.map((item) => item.label)).toEqual([
@@ -114,6 +116,10 @@ describe('application menu', () => {
     expect(editItems[1]).not.toHaveProperty('role')
     expect(onUndo).toHaveBeenCalledOnce()
     expect(onRedo).toHaveBeenCalledOnce()
+    const formatItem = editItems.find((item) => item.label === 'Format Document')
+    expect(formatItem?.accelerator).toBe('Shift+Alt+F')
+    formatItem?.click?.({} as never, undefined as never, {} as never)
+    expect(onFormatDocument).toHaveBeenCalledOnce()
   })
 })
 

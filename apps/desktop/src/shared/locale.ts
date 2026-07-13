@@ -6,6 +6,7 @@ const en = {
   'menu.edit': 'Edit',
   'menu.undo': 'Undo',
   'menu.redo': 'Redo',
+  'menu.formatDocument': 'Format Document',
   'menu.templates': 'Templates',
   'menu.tools': 'Tools',
   'menu.symbols': 'Symbol Picker…',
@@ -84,6 +85,7 @@ export type TranslationKey = keyof typeof en
 
 const zh: Record<TranslationKey, string> = {
   'menu.file': '文件', 'menu.edit': '编辑', 'menu.undo': '撤销', 'menu.redo': '重做',
+  'menu.formatDocument': '格式化文档',
   'menu.templates': '模板', 'menu.tools': '工具', 'menu.symbols': '符号选择器…', 'menu.fonts': '字体…',
   'menu.profiling': '性能分析…', 'menu.export': '导出', 'menu.exportPdf': '导出为 PDF',
   'menu.exportTool': '导出工具…', 'menu.view': '视图', 'menu.prefixArea': '显示/隐藏前置源码区',
