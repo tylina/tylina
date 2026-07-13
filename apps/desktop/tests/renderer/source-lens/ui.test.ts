@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createSourceLensEditorLayout,
-  createSourceLensEditorSizing
+  createSourceLensEditorSizing,
+  createSourceLensEditorViewportHeight
 } from '../../../src/renderer/src/source-lens/layout'
 
 describe('source lens editor layout', () => {
@@ -234,6 +235,9 @@ describe('source lens editor layout', () => {
       rowCount: 18,
       size: 'block'
     })
+
+    expect(createSourceLensEditorViewportHeight(1)).toBe(26)
+    expect(createSourceLensEditorViewportHeight(2)).toBe(44)
   })
 
   test('estimates soft-wrapped long source lens lines as multiple visible rows', () => {

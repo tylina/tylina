@@ -6,6 +6,10 @@ export const SOURCE_LENS_ACTION_GAP_PX = 6
 const SOURCE_LENS_MIN_VISIBLE_HEIGHT_PX = 36
 export const SOURCE_LENS_MAX_VISIBLE_ROWS = 28
 export const SOURCE_LENS_MAX_HEIGHT_PX = 560
+export const SOURCE_LENS_EDITOR_LINE_HEIGHT_PX = 18
+export const SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX = 3
+const SOURCE_LENS_EDITOR_HEIGHT_SLACK_PX = 2
+const SOURCE_LENS_EDITOR_MIN_HEIGHT_PX = 26
 
 export interface SourceLensEditorLayoutInput {
   pageRect: { width: number; height: number }
@@ -138,6 +142,15 @@ export function createSourceLensEditorSizing({
     widthCh,
     size: rowCount === 1 ? 'inline' : 'block'
   }
+}
+
+export function createSourceLensEditorViewportHeight(rowCount: number): number {
+  return Math.max(
+    SOURCE_LENS_EDITOR_MIN_HEIGHT_PX,
+    Math.max(1, rowCount) * SOURCE_LENS_EDITOR_LINE_HEIGHT_PX +
+      SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX * 2 +
+      SOURCE_LENS_EDITOR_HEIGHT_SLACK_PX
+  )
 }
 
 function chooseSourceLensVerticalCandidate({

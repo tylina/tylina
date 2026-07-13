@@ -34,6 +34,11 @@ import {
   type SourceLensTextSelection
 } from '../model'
 import type { SourceLensHistoryRequest } from '../model'
+import {
+  createSourceLensEditorViewportHeight,
+  SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
+  SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX
+} from '../layout'
 
 export interface SourceLensMonacoEditorProps {
   value: string
@@ -203,13 +208,17 @@ export function SourceLensMonacoEditor({
         fontSize: 13,
         glyphMargin: false,
         lineDecorationsWidth: 0,
+        lineHeight: SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
         lineNumbers: 'off',
         lineNumbersMinChars: 0,
         minimap: { enabled: false },
         model,
         overviewRulerLanes: 0,
         overflowWidgetsDomNode: overflowWidgetsHost.domNode,
-        padding: { top: 3, bottom: 3 },
+        padding: {
+          top: SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX,
+          bottom: SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX
+        },
         quickSuggestions: {
           comments: false,
           other: true,
@@ -531,7 +540,10 @@ export function SourceLensMonacoEditor({
       data-testid="source-lens-monaco-editor"
       data-source-lens-rows={rowCount}
       ref={containerRef}
-      style={{ '--source-lens-rows': String(rowCount) } as CSSProperties}
+      style={{
+        '--source-lens-rows': String(rowCount),
+        height: `min(var(--source-lens-max-height, 360px), ${createSourceLensEditorViewportHeight(rowCount)}px)`
+      } as CSSProperties}
     />
   )
 }
