@@ -19,6 +19,10 @@ import {
   TINYMIST_SEMANTIC_TOKEN_MODIFIERS,
   TINYMIST_SEMANTIC_TOKEN_TYPES
 } from '../semantic-tokens'
+import {
+  parseTinymistCompileStatusNotification,
+  type TinymistCompileStatus
+} from './compile-status'
 
 export interface SourceEditorLanguageServiceInitializeParams {
   processId: null
@@ -281,13 +285,20 @@ export function createSourceEditorLanguageServiceInitializeParams(
 export function connectSourceEditorLanguageServiceDiagnostics({
   api,
   client,
-  onDiagnosticMarkers
+  onDiagnosticMarkers,
+  onCompileStatus
 }: {
   api: SourceEditorLanguageServiceApi
   client: SourceEditorLanguageServiceClient
   onDiagnosticMarkers?: (markers: SourceEditorDiagnosticMarker[]) => void
+  onCompileStatus?: (status: TinymistCompileStatus) => void
 }): () => void {
   return api.onNotification((notification) => {
+    const compileStatus = parseTinymistCompileStatusNotification(notification)
+    if (compileStatus) {
+      onCompileStatus?.(compileStatus)
+      return
+    }
     const params = parsePublishDiagnosticsNotification(notification)
     if (!params) {
       return

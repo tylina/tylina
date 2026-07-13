@@ -48,7 +48,10 @@ import {
   isSameSourceRange
 } from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
-import { bindSourceEditorDocumentToModel } from './source-editor/model'
+import {
+  bindSourceEditorDocumentToModel,
+  createSourceEditorDocument
+} from './source-editor/model'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
 import { useExportController } from './export/use-export-controller'
@@ -96,6 +99,7 @@ import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navig
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { formatActiveMonacoEditor } from './source-editor/monaco/format-command'
+import { DocumentStatisticsModal } from './statistics/ui'
 
 export function App({
   initialEditorState,
@@ -174,6 +178,7 @@ export function App({
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
   const [isProfilingOpen, setIsProfilingOpen] = useState(false)
+  const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
   const {
@@ -350,8 +355,21 @@ export function App({
       sourcePaneModel
     )
   }
+  const statisticsDocument = createSourceEditorDocument({
+    workspace: editorState.workspace,
+    filePath: editorState.workspace.mainFilePath
+  })
+  const statisticsSessionKey = `${editorState.workspace.rootPath}\u0000${editorState.workspace.mainFilePath}`
+  const statisticsSessionRef = useRef({
+    key: statisticsSessionKey,
+    startedAt: Date.now()
+  })
+  if (statisticsSessionRef.current.key !== statisticsSessionKey) {
+    statisticsSessionRef.current = { key: statisticsSessionKey, startedAt: Date.now() }
+  }
   const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,
+    compileStatus: tinymistCompileStatus,
     session: sourceEditorLanguageServiceSession,
     syncedDocument: syncedSourceEditorDocument
   } = useSourceEditorLanguageServiceSession({
@@ -499,9 +517,11 @@ export function App({
     if (!editorTools) return
     const stopFonts = editorTools.onShowFonts(() => setIsFontBrowserOpen(true))
     const stopProfiling = editorTools.onShowProfiling(() => setIsProfilingOpen(true))
+    const stopStatistics = editorTools.onShowStatistics(() => setIsStatisticsOpen(true))
     return () => {
       stopFonts()
       stopProfiling()
+      stopStatistics()
     }
   }, [editorTools])
 
@@ -846,6 +866,16 @@ export function App({
         document={sourcePaneState.document}
         loadTraceUrl={editorTools?.loadProfilingTrace ?? rejectUnavailableTraceTransport}
         onClose={() => setIsProfilingOpen(false)}
+      />
+      <DocumentStatisticsModal
+        isOpen={isStatisticsOpen}
+        session={sourceEditorLanguageServiceSession}
+        workspace={editorState.workspace}
+        document={statisticsDocument}
+        source={statisticsDocument.text}
+        compileStatus={tinymistCompileStatus}
+        sessionStartedAt={statisticsSessionRef.current.startedAt}
+        onClose={() => setIsStatisticsOpen(false)}
       />
       {symbolPalette ? (
         <SymbolPalettePopover

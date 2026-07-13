@@ -455,6 +455,7 @@ describe('source editor language service IPC transport', () => {
           }
         },
         initializationOptions: {
+          compileStatus: 'enable',
           formatterMode: 'typstyle',
           triggerSuggest: true,
           triggerParameterHints: true,

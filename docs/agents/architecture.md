@@ -116,6 +116,7 @@ Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。
 - colors、inlay hints、formatting、lint 与 on-enter；
 - formatting 明确使用 Tinymist 内置 typstyle 模式；快捷键与 selection/caret 跟踪由 Monaco editor action 承担，Tylina 不再实现第二套 formatter 或字符串映射；
 - memory files/resources、project resolution 与 `tinymist.pinMain`。
+- 按需启用的 `tinymist/compileStatus` 与真实 compiled-document `wordsCount`；renderer 可以另行展示 canonical source 行数或 UI session 时长，但不能把 source token 扫描伪装成 Tinymist 文档词数。
 
 Tylina 不为这些能力写正则替代物。服务未声明某个 capability 时，前端不伪造支持，例如当前不能用 full semantic tokens 冒充 range semantic tokens。
 

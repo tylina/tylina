@@ -59,6 +59,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showProfiling, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showProfiling, listener)
     },
+    onShowStatistics(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showStatistics, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showStatistics, listener)
+    },
     loadProfilingTrace(request) {
       return ipcRenderer.invoke(EDITOR_TOOLS_CHANNELS.loadProfilingTrace, request)
     }

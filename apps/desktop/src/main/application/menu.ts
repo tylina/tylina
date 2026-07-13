@@ -28,6 +28,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplate,
   onOpenSymbolPalette,
   onOpenFonts,
+  onOpenStatistics,
   onOpenProfiling,
   onQuickExportPdf,
   onOpenExportTool,
@@ -50,6 +51,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenSymbolPalette: () => void
   onOpenFonts: () => void
+  onOpenStatistics: () => void
   onOpenProfiling: () => void
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
@@ -121,6 +123,10 @@ export function createApplicationMenuTemplate({
           click: onOpenFonts
         },
         { type: 'separator' },
+        {
+          label: translate(locale, 'menu.statistics'),
+          click: onOpenStatistics
+        },
         {
           label: translate(locale, 'menu.profiling'),
           click: onOpenProfiling

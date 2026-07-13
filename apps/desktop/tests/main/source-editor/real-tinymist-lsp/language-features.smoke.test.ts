@@ -82,6 +82,8 @@ smoke('real Tinymist LSP language features smoke', () => {
           }
         })
 
+        const wordMetricsPromise = waitForTinymistWordMetrics(transport)
+
         await transport.notify('textDocument/didOpen', {
           textDocument: {
             uri: mainUri,
@@ -97,6 +99,13 @@ smoke('real Tinymist LSP language features smoke', () => {
             version: 1,
             text: depSource
           }
+        })
+
+        await expect(wordMetricsPromise).resolves.toMatchObject({
+          words: expect.any(Number),
+          chars: expect.any(Number),
+          spaces: expect.any(Number),
+          cjkChars: expect.any(Number)
         })
 
         const completion = await requestWithTimeout(
@@ -344,3 +353,28 @@ smoke('real Tinymist LSP language features smoke', () => {
     60_000
   )
 })
+
+function waitForTinymistWordMetrics(
+  transport: ReturnType<typeof createTinymistLspTransport>
+): Promise<Record<string, number>> {
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      stop()
+      reject(new Error('Timed out waiting for real Tinymist word metrics'))
+    }, 30_000)
+    const stop = transport.onNotification((notification) => {
+      if (
+        notification.method !== 'tinymist/compileStatus' ||
+        typeof notification.params !== 'object' ||
+        notification.params === null
+      ) {
+        return
+      }
+      const wordsCount = (notification.params as { wordsCount?: unknown }).wordsCount
+      if (typeof wordsCount !== 'object' || wordsCount === null) return
+      clearTimeout(timeout)
+      stop()
+      resolve(wordsCount as Record<string, number>)
+    })
+  })
+}

@@ -8,9 +8,11 @@ import {
   type SourceEditorLanguageServiceSession
 } from './session'
 import type { SourceEditorDiagnosticMarker } from './bridge'
+import type { TinymistCompileStatus } from './compile-status'
 
 export interface SourceEditorLanguageServiceSyncState {
   diagnosticMarkers: SourceEditorDiagnosticMarker[]
+  compileStatus: TinymistCompileStatus | null
   session: SourceEditorLanguageServiceSession | null
   syncedDocument: {
     uri: string
@@ -36,6 +38,7 @@ export function useSourceEditorLanguageServiceSession({
   const [diagnosticMarkers, setDiagnosticMarkers] = useState<
     SourceEditorDiagnosticMarker[]
   >([])
+  const [compileStatus, setCompileStatus] = useState<TinymistCompileStatus | null>(null)
   const [session, setSession] =
     useState<SourceEditorLanguageServiceSession | null>(null)
   const [syncedDocument, setSyncedDocument] = useState<{
@@ -52,7 +55,8 @@ export function useSourceEditorLanguageServiceSession({
 
     const nextSession = createSourceEditorLanguageServiceSession({
       api,
-      onDiagnosticMarkers: setDiagnosticMarkers
+      onDiagnosticMarkers: setDiagnosticMarkers,
+      onCompileStatus: setCompileStatus
     })
     sessionRef.current = nextSession
     setSession(nextSession)
@@ -65,9 +69,14 @@ export function useSourceEditorLanguageServiceSession({
         setSession(null)
       }
       setDiagnosticMarkers([])
+      setCompileStatus(null)
       nextSession.dispose()
     }
   }, [api, isWorkspaceSessionReady])
+
+  useEffect(() => {
+    setCompileStatus(null)
+  }, [editorState.workspace.rootPath, editorState.workspace.mainFilePath])
 
   useEffect(() => {
     const currentSession = sessionRef.current
@@ -134,6 +143,7 @@ export function useSourceEditorLanguageServiceSession({
 
   return {
     diagnosticMarkers,
+    compileStatus,
     session,
     syncedDocument
   }

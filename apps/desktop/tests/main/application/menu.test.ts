@@ -15,6 +15,7 @@ describe('application menu', () => {
     const onOpenSymbolPalette = vi.fn()
     const onOpenFonts = vi.fn()
     const onOpenProfiling = vi.fn()
+    const onOpenStatistics = vi.fn()
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
@@ -51,6 +52,7 @@ describe('application menu', () => {
       onOpenSymbolPalette,
       onOpenFonts,
       onOpenProfiling,
+      onOpenStatistics,
       onTogglePrefixArea,
       onQuickExportPdf,
       onOpenExportTool,
@@ -81,9 +83,11 @@ describe('application menu', () => {
     toolItems[0].click?.({} as never, undefined as never, {} as never)
     toolItems[1].click?.({} as never, undefined as never, {} as never)
     toolItems[3].click?.({} as never, undefined as never, {} as never)
+    toolItems[4].click?.({} as never, undefined as never, {} as never)
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenFonts).toHaveBeenCalledOnce()
     expect(onOpenProfiling).toHaveBeenCalledOnce()
+    expect(onOpenStatistics).toHaveBeenCalledOnce()
 
     const viewItems = expectSubmenuItems(menu.find((item) => item.label === 'View'))
     expect(viewItems[0].accelerator).toBe('CmdOrCtrl+P')

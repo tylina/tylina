@@ -18,6 +18,7 @@ import {
   initializeSourceEditorLanguageService
 } from './ipc-transport'
 import { createSourceEditorDocument, type SourceEditorDocument } from '../model'
+import type { TinymistCompileStatus } from './compile-status'
 
 export interface SourceEditorLanguageServiceSession {
   client: SourceEditorLanguageServiceClient
@@ -74,17 +75,20 @@ export interface SourceEditorLanguageServiceSession {
 
 export function createSourceEditorLanguageServiceSession({
   api,
-  onDiagnosticMarkers
+  onDiagnosticMarkers,
+  onCompileStatus
 }: {
   api: SourceEditorLanguageServiceApi
   onDiagnosticMarkers?: (markers: SourceEditorDiagnosticMarker[]) => void
+  onCompileStatus?: (status: TinymistCompileStatus) => void
 }): SourceEditorLanguageServiceSession {
   const transport = createSourceEditorLanguageServiceIpcTransport(api)
   const client = createSourceEditorLanguageServiceClient({ transport })
   const disconnectDiagnostics = connectSourceEditorLanguageServiceDiagnostics({
     api,
     client,
-    onDiagnosticMarkers
+    onDiagnosticMarkers,
+    onCompileStatus
   })
   let initializePromise: Promise<unknown> | null = null
   let initializedWorkspaceRootUri: string | null = null
