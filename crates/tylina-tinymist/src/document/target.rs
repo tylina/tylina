@@ -522,17 +522,30 @@ fn adjacent_invisible_document_target_node<'a>(
     side: Side,
 ) -> Option<LinkedNode<'a>> {
     let anchor_range = document_target_source_range(anchor_node);
-    let mut current = match side {
-        Side::Before => anchor_node.leftmost_leaf()?.prev_leaf()?,
-        Side::After => anchor_node.rightmost_leaf()?.next_leaf()?,
+    let mut root = anchor_node.clone();
+    while let Some(parent) = root.parent().cloned() {
+        root = parent;
+    }
+    let mut cursor = match side {
+        Side::Before => anchor_range.start,
+        Side::After => anchor_range.end,
     };
 
     loop {
-        if current.kind().is_trivia() || current.kind() == SyntaxKind::Hash {
-            current = match side {
-                Side::Before => current.prev_leaf()?,
-                Side::After => current.next_leaf()?,
-            };
+        let current = root.leaf_at(cursor, side.clone())?;
+        let current_range = current.range();
+        let next_cursor = match side {
+            Side::Before => current_range.start,
+            Side::After => current_range.end,
+        };
+        if next_cursor == cursor {
+            return None;
+        }
+
+        if (current.kind().is_trivia() && !should_use_document_target_node(current.kind()))
+            || current.kind() == SyntaxKind::Hash
+        {
+            cursor = next_cursor;
             continue;
         }
 
@@ -544,10 +557,7 @@ fn adjacent_invisible_document_target_node<'a>(
 
         let range = document_target_source_range(&semantic_node);
         if range == anchor_range {
-            current = match side {
-                Side::Before => current.prev_leaf()?,
-                Side::After => current.next_leaf()?,
-            };
+            cursor = next_cursor;
             continue;
         }
 
@@ -732,7 +742,10 @@ pub(crate) fn document_target_leaf_at<'a>(
             root.leaf_at(cursor, Side::Before)
                 .filter(|node| source_range_contains_cursor_or_end(&node.range(), cursor))
         })?;
-    let leaf = if leaf.kind().is_trivia() && leaf.range().start == cursor {
+    let leaf = if leaf.kind().is_trivia()
+        && !should_use_document_target_node(leaf.kind())
+        && leaf.range().start == cursor
+    {
         leaf.prev_leaf().unwrap_or(leaf)
     } else {
         leaf

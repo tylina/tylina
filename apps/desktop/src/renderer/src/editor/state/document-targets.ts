@@ -390,6 +390,12 @@ export function applyDocumentTargetMoveIntent(
         )
       )
     case 'invisible-source':
+      if (
+        state.documentInvisibleSourceTarget &&
+        isSameSourceRange(state.documentInvisibleSourceTarget.range, intent.range)
+      ) {
+        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
+      }
       return applyDocumentInvisibleSourceRange(state, intent.range, {
         enteredByDirection: intent.fromDirection,
         range: intent.range,
@@ -397,6 +403,12 @@ export function applyDocumentTargetMoveIntent(
         ...(intent.openEnded ? { openEnded: true } : {})
       })
     case 'provider-coarse':
+      if (
+        state.documentProviderCoarseTarget &&
+        isSameSourceRange(state.documentProviderCoarseTarget.range, intent.range)
+      ) {
+        return applyDocumentPlaceholderAnchorRange(state, intent.returnRange)
+      }
       return applyDocumentProviderCoarseRange(state, intent.range, {
         enteredByDirection: intent.fromDirection,
         range: intent.range,

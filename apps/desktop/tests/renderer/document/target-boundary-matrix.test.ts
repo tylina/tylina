@@ -293,6 +293,33 @@ describe('document target boundary matrix', () => {
     }
   })
 
+  test('leaving an invisible target at EOF does not re-enter the same target', () => {
+    const source = '\n// test\n'
+    const rendered = renderSource(source)
+    const targetRange = sourceRange(rendered, 1, '// test'.length + 1)
+    const selected = applyDocumentTargetMoveIntent(
+      selectCaret(rendered, 0),
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, 1),
+        direction: 'down',
+        target: { kind: 'invisibleSource', range: targetRange }
+      })
+    )
+    const exitCandidate = createDocumentCaretMoveTargetRange(selected ?? rendered, 'down')!
+    const exited = applyDocumentTargetMoveIntent(
+      selected ?? rendered,
+      createDocumentTargetMoveIntent({
+        candidateRange: exitCandidate,
+        direction: 'down',
+        target: { kind: 'invisibleSource', range: targetRange }
+      })
+    )
+
+    expect(exitCandidate).toEqual(sourceRange(rendered, source.length))
+    expectFeedback(exited, 'anchor')
+    expect(exited?.selectedSourceRange).toEqual(sourceRange(rendered, source.length))
+  })
+
   test('coarse boundaries select the semantic source and open a coarse Lens', () => {
     const source =
       '#show raw.where(block: true): it => rect(width: 100pt, height: 20pt, fill: rgb("#ddeeff"))\n```mermaid\ngraph TD\nA-->B\n```\nAfter.\n'
