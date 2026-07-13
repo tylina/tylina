@@ -10,6 +10,7 @@ import {
   sourceSelectionToLspRange,
   type LspRange
 } from '../source-editor/model'
+import { isSameMonacoSourceEditorUri } from '../source-editor/uri'
 
 export function localizeSourceLensDefinitionResponse({
   context,
@@ -114,8 +115,11 @@ export function createSourceLensRenameCommitWorkspaceEdit({
     return null
   }
 
-  const currentDocumentEdits = editsByUri.get(context.document.uri)
-  if (!currentDocumentEdits || currentDocumentEdits.length === 0) {
+  const currentDocumentEntries = [...editsByUri.entries()].filter(([uri]) =>
+    isSameMonacoSourceEditorUri(uri, context.document.uri)
+  )
+  const currentDocumentEdits = currentDocumentEntries.flatMap(([, edits]) => edits)
+  if (currentDocumentEdits.length === 0) {
     return null
   }
   const renamedDraftText = applySourceLensRenameTextEdits(
@@ -126,6 +130,9 @@ export function createSourceLensRenameCommitWorkspaceEdit({
     return null
   }
 
+  for (const [uri] of currentDocumentEntries) {
+    editsByUri.delete(uri)
+  }
   editsByUri.set(context.document.uri, [{
     range: sourceSelectionToLspRange(context.originalDocument.text, {
       start: 0,

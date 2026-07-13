@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { EditorSourceRuntime } from '../../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+import { getTylinaMonacoWorkspaceEditBridge } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 
 const runtimes: EditorSourceRuntime[] = []
 
@@ -88,6 +89,34 @@ describe('EditorSourceRuntime', () => {
       workspaceRevision: 1,
       files: [{ filePath: '/workspace/main.typ', fileVersion: 1 }]
     })
+  })
+
+  test('applies Tinymist Draft edits whose untitled URI omits the path slash', async () => {
+    const rootPath = '/drafts/20260713-rename'
+    const filePath = `${rootPath}/main.typ`
+    const runtime = new EditorSourceRuntime({
+      workspace: createWorkspace(rootPath, '#let x = 1')
+    })
+    runtimes.push(runtime)
+
+    await getTylinaMonacoWorkspaceEditBridge().apply({
+      edits: [{
+        resource: {
+          toString: () => 'untitled:drafts/20260713-rename/main.typ'
+        },
+        textEdit: {
+          range: {
+            startLineNumber: 1,
+            startColumn: 6,
+            endLineNumber: 1,
+            endColumn: 7
+          },
+          text: 'answer'
+        }
+      }]
+    })
+
+    expect(runtime.repository.getModel(filePath).getValue()).toBe('#let answer = 1')
   })
 
   test('keeps the repository and stable models for a same-root baseline refresh', () => {

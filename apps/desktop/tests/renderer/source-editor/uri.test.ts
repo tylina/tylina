@@ -10,6 +10,12 @@ describe('source editor URI helpers', () => {
     expect(createMonacoSourceEditorUriKey('untitled:/main.typ')).toBe(
       'untitled:/main.typ'
     )
+    expect(createMonacoSourceEditorUriKey('untitled:main.typ')).toBe(
+      'untitled:/main.typ'
+    )
+    expect(createMonacoSourceEditorUriKey('untitled:drafts/20260713/main.typ')).toBe(
+      'untitled:/drafts/20260713/main.typ'
+    )
   })
 
   test('keeps file URIs stable for Monaco source editor model identity checks', () => {

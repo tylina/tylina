@@ -25,6 +25,7 @@ import { SourceLensMonacoEditor } from './monaco/editor-ui'
 import type { SourceLensLanguageContext } from './language-context'
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import { isMonacoOverflowWidgetOwnedBy } from '../source-editor/monaco/overflow-widgets'
 
 export function SourceLensButton({
   anchorBox,
@@ -240,7 +241,8 @@ export function SourceLensEditor({
         const nextTarget = event.relatedTarget
         if (
           pointerDownInsideRef.current ||
-          (nextTarget instanceof Node && event.currentTarget.contains(nextTarget))
+          (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) ||
+          isMonacoOverflowWidgetOwnedBy(nextTarget, 'source-lens')
         ) {
           return
         }

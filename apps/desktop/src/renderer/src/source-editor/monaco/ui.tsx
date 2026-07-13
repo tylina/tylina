@@ -25,6 +25,10 @@ import {
 import { registerSourceEditorHistoryCommands } from './history-commands'
 import { MonacoCompositionGate } from './composition-gate'
 import { isSameMonacoSourceEditorUri } from '../uri'
+import {
+  bindMonacoOverflowWidgetCommands,
+  createMonacoOverflowWidgetsHost
+} from './overflow-widgets'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -105,17 +109,10 @@ export function MonacoSourceEditor({
       diagnosticMarkers
     })
 
-    const overflowWidgetsDomNode = document.createElement('div')
-    overflowWidgetsDomNode.className = 'monaco-editor tylinaMonacoOverflowWidgets'
-    overflowWidgetsDomNode.dataset.sourceEditorOverflowWidgets = 'true'
-    const syncOverflowWidgetsTheme = (): void => {
-      const isDark = document.documentElement.dataset.theme === 'dark'
-      overflowWidgetsDomNode.classList.toggle('vs', !isDark)
-      overflowWidgetsDomNode.classList.toggle('vs-dark', isDark)
-    }
-    syncOverflowWidgetsTheme()
-    window.addEventListener('tylina:color-theme-changed', syncOverflowWidgetsTheme)
-    document.body.append(overflowWidgetsDomNode)
+    const overflowWidgetsHost = createMonacoOverflowWidgetsHost({
+      parent: document.body,
+      owner: 'source-editor'
+    })
 
     let editor: monaco.editor.IStandaloneCodeEditor
     try {
@@ -130,7 +127,7 @@ export function MonacoSourceEditor({
         minimap: { enabled: false },
         model,
         overviewRulerLanes: 0,
-        overflowWidgetsDomNode,
+        overflowWidgetsDomNode: overflowWidgetsHost.domNode,
         quickSuggestions: {
           comments: false,
           other: true,
@@ -153,11 +150,14 @@ export function MonacoSourceEditor({
         wordWrap: 'on'
       })
     } catch (error) {
-      window.removeEventListener('tylina:color-theme-changed', syncOverflowWidgetsTheme)
-      overflowWidgetsDomNode.remove()
+      overflowWidgetsHost.dispose()
       throw error
     }
     editorRef.current = editor
+    const overflowWidgetCommands = bindMonacoOverflowWidgetCommands({
+      editor,
+      domNode: overflowWidgetsHost.domNode
+    })
     const activeRangeDecorations = editor.createDecorationsCollection()
     activeRangeDecorationsRef.current = activeRangeDecorations
 
@@ -246,9 +246,9 @@ export function MonacoSourceEditor({
       }
       monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
       activeRangeDecorations.clear()
+      overflowWidgetCommands.dispose()
       editor.dispose()
-      window.removeEventListener('tylina:color-theme-changed', syncOverflowWidgetsTheme)
-      overflowWidgetsDomNode.remove()
+      overflowWidgetsHost.dispose()
       compositionGateRef.current.cancel()
       compositionEndPendingRef.current = 0
       onCaretViewportRectChangeRef.current(null)

@@ -8,6 +8,13 @@ import {
 } from './code-actions'
 import { createSourceEditorFormattingOptions } from './formatting'
 import {
+  createMonacoRenameEditRejection,
+  createMonacoRenameRejection,
+  RENAME_NOT_AVAILABLE_REASON,
+  RENAME_NOT_READY_REASON,
+  RENAME_PREPARE_FAILED_REASON
+} from './rename'
+import {
   createMonacoCompletionRange,
   createMonacoLanguageFeatureDocumentRequest,
   createMonacoLanguageFeatureRangeRequest,
@@ -542,7 +549,10 @@ export function registerMonacoSourceEditorLanguageProviders({
           languageServiceSession: languageServiceSessionRef.current
         })
         if (!request) {
-          return null
+          return createMonacoRenameRejection({
+            position,
+            reason: RENAME_NOT_READY_REASON
+          })
         }
 
         try {
@@ -552,7 +562,10 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           const renameLocation = createMonacoPrepareRename({ response })
           if (!renameLocation) {
-            return null
+            return createMonacoRenameRejection({
+              position,
+              reason: RENAME_NOT_AVAILABLE_REASON
+            })
           }
 
           return {
@@ -561,7 +574,10 @@ export function registerMonacoSourceEditorLanguageProviders({
           }
         } catch (error) {
           console.error('Source editor prepare rename failed', error)
-          return null
+          return createMonacoRenameRejection({
+            position,
+            reason: RENAME_PREPARE_FAILED_REASON
+          })
         }
       },
       async provideRenameEdits(model, position, newName) {
@@ -572,7 +588,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           languageServiceSession: languageServiceSessionRef.current
         })
         if (!request) {
-          return null
+          return createMonacoRenameEditRejection(RENAME_NOT_READY_REASON)
         }
 
         try {
@@ -584,10 +600,10 @@ export function registerMonacoSourceEditorLanguageProviders({
           return createMonacoWorkspaceEdit({
             edit: response,
             createResource: (uri) => monaco.Uri.parse(uri)
-          })
+          }) ?? createMonacoRenameEditRejection()
         } catch (error) {
           console.error('Source editor rename failed', error)
-          return null
+          return createMonacoRenameEditRejection()
         }
       }
     }),

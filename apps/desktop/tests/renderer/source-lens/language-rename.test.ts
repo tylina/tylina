@@ -151,6 +151,58 @@ describe('source lens language rename context', () => {
     })
   })
 
+  test('matches Tinymist and Monaco spellings of an untitled resource', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: {
+        '/untitled/main.typ': '#let alpha = 1\n#alpha\n'
+      }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const originalValue = '#alpha'
+    const replaceStart = document.text.indexOf(originalValue, document.text.indexOf('\n'))
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: replaceStart, end: replaceStart + originalValue.length },
+      value: originalValue,
+      selection: { start: 1, end: 6 },
+      version: 1
+    })
+    const tinymistUri = context.document.uri.replace(/^untitled:\/+/, 'untitled:')
+
+    expect(createSourceLensRenameCommitWorkspaceEdit({
+      context,
+      edit: {
+        changes: {
+          [tinymistUri]: [{
+            range: {
+              start: { line: 0, character: 5 },
+              end: { line: 0, character: 10 }
+            },
+            newText: 'beta'
+          }, {
+            range: {
+              start: { line: 1, character: 1 },
+              end: { line: 1, character: 6 }
+            },
+            newText: 'beta'
+          }]
+        }
+      }
+    })).toEqual({
+      changes: {
+        [context.document.uri]: [{
+          range: {
+            start: { line: 0, character: 0 },
+            end: { line: 2, character: 0 }
+          },
+          newText: '#let beta = 1\n#beta\n'
+        }]
+      }
+    })
+  })
+
   test('rejects overlapping or resource-changing rename edits', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',

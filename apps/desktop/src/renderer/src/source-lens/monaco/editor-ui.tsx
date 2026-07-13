@@ -20,6 +20,10 @@ import {
 import { bindSourceLensMonacoLanguageProviders } from './language-provider-registry'
 import { MonacoCompositionGate } from '../../source-editor/monaco/composition-gate'
 import {
+  bindMonacoOverflowWidgetCommands,
+  createMonacoOverflowWidgetsHost
+} from '../../source-editor/monaco/overflow-widgets'
+import {
   applySourceLensTextInput,
   createSourceLensEnterKeyIntent,
   shouldApplySourceLensExternalValue,
@@ -182,45 +186,62 @@ export function SourceLensMonacoEditor({
       monaco.Uri.parse(modelUriRef.current)
     )
     modelRef.current = model
-    const editor = monaco.editor.create(container, {
-      'semanticHighlighting.enabled': true,
-      automaticLayout: true,
-      contextmenu: false,
-      editContext: false,
-      fixedOverflowWidgets: true,
-      folding: false,
-      fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
-      fontSize: 13,
-      glyphMargin: false,
-      lineDecorationsWidth: 0,
-      lineNumbers: 'off',
-      lineNumbersMinChars: 0,
-      minimap: { enabled: false },
-      model,
-      overviewRulerLanes: 0,
-      padding: { top: 3, bottom: 3 },
-      quickSuggestions: {
-        comments: false,
-        other: true,
-        strings: true
-      },
-      renderLineHighlight: 'none',
-      scrollbar: {
-        alwaysConsumeMouseWheel: false,
-        horizontalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-        horizontalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-        useShadows: false,
-        verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-        verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
-      },
-      scrollBeyondLastLine: false,
-      suggestOnTriggerCharacters: true,
-      tabSize: 2,
-      theme: getTylinaMonacoTheme(),
-      wordBasedSuggestions: 'off',
-      wordWrap: 'on'
+    const overflowWidgetsHost = createMonacoOverflowWidgetsHost({
+      parent: document.body,
+      owner: 'source-lens'
     })
+    let editor: monaco.editor.IStandaloneCodeEditor
+    try {
+      editor = monaco.editor.create(container, {
+        'semanticHighlighting.enabled': true,
+        automaticLayout: true,
+        contextmenu: false,
+        editContext: false,
+        fixedOverflowWidgets: true,
+        folding: false,
+        fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+        fontSize: 13,
+        glyphMargin: false,
+        lineDecorationsWidth: 0,
+        lineNumbers: 'off',
+        lineNumbersMinChars: 0,
+        minimap: { enabled: false },
+        model,
+        overviewRulerLanes: 0,
+        overflowWidgetsDomNode: overflowWidgetsHost.domNode,
+        padding: { top: 3, bottom: 3 },
+        quickSuggestions: {
+          comments: false,
+          other: true,
+          strings: true
+        },
+        renderLineHighlight: 'none',
+        scrollbar: {
+          alwaysConsumeMouseWheel: false,
+          horizontalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          horizontalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          useShadows: false,
+          verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
+        },
+        scrollBeyondLastLine: false,
+        suggestOnTriggerCharacters: true,
+        tabSize: 2,
+        theme: getTylinaMonacoTheme(),
+        wordBasedSuggestions: 'off',
+        wordWrap: 'on'
+      })
+    } catch (error) {
+      overflowWidgetsHost.dispose()
+      model.dispose()
+      modelRef.current = null
+      throw error
+    }
     editorRef.current = editor
+    const overflowWidgetCommands = bindMonacoOverflowWidgetCommands({
+      editor,
+      domNode: overflowWidgetsHost.domNode
+    })
 
     const disposables = [
       editor.onDidChangeModelContent(() => {
@@ -360,7 +381,9 @@ export function SourceLensMonacoEditor({
         boundaryArrowFrameRef.current = null
       }
       hideSourceLensMonacoOverlayWidgets()
+      overflowWidgetCommands.dispose()
       editor.dispose()
+      overflowWidgetsHost.dispose()
       model.dispose()
       compositionGateRef.current.cancel()
       compositionPublishPendingRef.current = 0

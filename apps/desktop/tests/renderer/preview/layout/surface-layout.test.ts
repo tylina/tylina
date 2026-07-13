@@ -110,9 +110,10 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(
       /\.tylinaMonacoOverflowWidgets \{[\s\S]*background-color: transparent !important;/
     )
-    expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode')
+    expect(monacoSourceEditorUiSource).toContain('createMonacoOverflowWidgetsHost')
+    expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode: overflowWidgetsHost.domNode')
     expect(monacoSourceEditorUiSource).toContain('fixedOverflowWidgets: true')
-    expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode.remove()')
+    expect(monacoSourceEditorUiSource).toContain('overflowWidgetsHost.dispose()')
   })
 
   test('renders Source Lens as one lightweight frame without a nested focus frame', () => {

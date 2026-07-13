@@ -1,8 +1,9 @@
-const UNTITLED_TRIPLE_SLASH_PREFIX = 'untitled:///'
+const UNTITLED_PREFIX = 'untitled:'
 
 export function createMonacoSourceEditorUriKey(uri: string): string {
-  if (uri.startsWith(UNTITLED_TRIPLE_SLASH_PREFIX)) {
-    return `untitled:/${uri.slice(UNTITLED_TRIPLE_SLASH_PREFIX.length)}`
+  if (uri.startsWith(UNTITLED_PREFIX)) {
+    const path = uri.slice(UNTITLED_PREFIX.length).replace(/^\/+/, '')
+    return `${UNTITLED_PREFIX}/${path}`
   }
 
   return uri

@@ -48,6 +48,19 @@
 
 .tylinaMonacoOverflowWidgets .suggest-widget,
 .tylinaMonacoOverflowWidgets .monaco-hover,
-.tylinaMonacoOverflowWidgets .parameter-hints-widget {
+.tylinaMonacoOverflowWidgets .parameter-hints-widget,
+.tylinaMonacoOverflowWidgets .rename-box {
   pointer-events: auto;
+}
+
+.tylinaMonacoOverflowWidgets .rename-box[widgetid='__renameInputWidget'] {
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border) !important;
+  border-radius: 7px;
+  box-shadow: var(--tylina-shadow-raised) !important;
+}
+
+.tylinaMonacoOverflowWidgets .rename-box .rename-input-with-button {
+  padding: 4px 6px;
+  outline: 0 !important;
 }

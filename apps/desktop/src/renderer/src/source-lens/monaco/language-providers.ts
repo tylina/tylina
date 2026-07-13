@@ -35,6 +35,13 @@ import {
 } from '../../source-editor/monaco/language-features'
 import { createSourceEditorFormattingOptions } from '../../source-editor/monaco/formatting'
 import {
+  createMonacoRenameEditRejection,
+  createMonacoRenameRejection,
+  RENAME_NOT_AVAILABLE_REASON,
+  RENAME_NOT_READY_REASON,
+  RENAME_PREPARE_FAILED_REASON
+} from '../../source-editor/monaco/rename'
+import {
   createMonacoCompletionRange,
   createSourceEditorCompletionContextFromMonaco,
   emptyMonacoCodeActionList,
@@ -624,7 +631,10 @@ export function registerSourceLensMonacoLanguageProviders({
           languageServiceSessionRef
         })
         if (!request) {
-          return null
+          return createMonacoRenameRejection({
+            position,
+            reason: RENAME_NOT_READY_REASON
+          })
         }
 
         try {
@@ -639,7 +649,10 @@ export function registerSourceLensMonacoLanguageProviders({
             })
           })
           if (!renameLocation) {
-            return null
+            return createMonacoRenameRejection({
+              position,
+              reason: RENAME_NOT_AVAILABLE_REASON
+            })
           }
 
           return {
@@ -648,7 +661,10 @@ export function registerSourceLensMonacoLanguageProviders({
           }
         } catch (error) {
           console.error('Source lens prepare rename failed', error)
-          return null
+          return createMonacoRenameRejection({
+            position,
+            reason: RENAME_PREPARE_FAILED_REASON
+          })
         }
       },
       async provideRenameEdits(model, position, newName) {
@@ -660,7 +676,7 @@ export function registerSourceLensMonacoLanguageProviders({
           languageServiceSessionRef
         })
         if (!request) {
-          return null
+          return createMonacoRenameEditRejection(RENAME_NOT_READY_REASON)
         }
 
         try {
@@ -675,10 +691,10 @@ export function registerSourceLensMonacoLanguageProviders({
               edit: response
             }),
             createResource: (uri) => monaco.Uri.parse(uri)
-          })
+          }) ?? createMonacoRenameEditRejection()
         } catch (error) {
           console.error('Source lens rename failed', error)
-          return null
+          return createMonacoRenameEditRejection()
         }
       }
     }),
