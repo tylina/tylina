@@ -157,6 +157,34 @@ fn resolves_invisible_source_as_an_atomic_document_selection_target() {
 }
 
 #[test]
+fn resolves_a_selected_let_definition_as_one_invisible_document_target() {
+    let source = "#let x = 3\n\nVisible text.\n";
+    let definition_end = source.find('\n').expect("fixture has a definition line");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            0,
+            Some(DocumentTargetContext {
+                selected_start_offset: 0,
+                selected_end_offset: definition_end,
+                origin_start_offset: Some(0),
+                origin_end_offset: Some(definition_end),
+                direction: DocumentTargetDirection::Right,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("definition target query should run")
+        .expect("let definition should resolve");
+
+    assert_eq!(target.kind.as_str(), "invisibleSource");
+    assert_eq!(target.range.start.offset, 0);
+    assert!(target.range.end.offset >= definition_end);
+}
+
+#[test]
 fn resolves_document_selection_across_plain_source_line_breaks() {
     let source = "First line\nSecond line\n";
     let previous_line_offset = source.find("line").expect("fixture has first line") + 2;

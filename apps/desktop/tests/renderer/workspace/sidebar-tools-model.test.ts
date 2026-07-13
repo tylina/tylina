@@ -67,21 +67,50 @@ describe('workspace sidebar tools model', () => {
     const response = [{
       name: 'kbd',
       kind: 13,
+      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 12 } },
       selectionRange: { start: { line: 0, character: 5 }, end: { line: 0, character: 8 } }
     }, {
       name: 'fig-one',
       kind: 14,
+      range: { start: { line: 1, character: 0 }, end: { line: 1, character: 22 } },
       selectionRange: { start: { line: 1, character: 12 }, end: { line: 1, character: 21 } }
     }]
 
-    expect(normalizeDocumentSymbols(response, '/doc/main.typ').map((item) => item.name))
-      .toEqual(['kbd'])
-    expect(normalizeDocumentLabels(response, '/doc/main.typ').map((item) => item.name))
-      .toEqual(['fig-one'])
-    expect(mergeSidebarSourceItems(
-      normalizeDocumentSymbols(response, '/doc/main.typ'),
-      normalizeDocumentSymbols(response, '/doc/main.typ')
-    )).toHaveLength(1)
+    const [symbol] = normalizeDocumentSymbols(response, '/doc/main.typ')
+    const [label] = normalizeDocumentLabels(response, '/doc/main.typ')
+
+    expect(symbol.name).toBe('kbd')
+    expect(symbol.range).toEqual(response[0].range)
+    expect(symbol.selectionRange).toEqual(response[0].selectionRange)
+    expect(label.name).toBe('fig-one')
+    expect(label.range).toEqual(response[1].range)
+    expect(label.selectionRange).toEqual(response[1].selectionRange)
+  })
+
+  test('prefers a complete document definition over the workspace name location', () => {
+    const documentItem = normalizeDocumentSymbols([{
+      name: 'x',
+      kind: 13,
+      range: { start: { line: 8, character: 0 }, end: { line: 8, character: 10 } },
+      selectionRange: { start: { line: 8, character: 5 }, end: { line: 8, character: 6 } }
+    }], '/doc/main.typ')[0]
+    const workspace = createWorkspaceState({
+      rootPath: '/doc',
+      mainFilePath: '/doc/main.typ',
+      files: { '/doc/main.typ': '= Tylina\n\n\n\n\n\n\n\n#let x = 3\n' }
+    })
+    const workspaceItem = normalizeWorkspaceSymbols([{
+      name: 'x',
+      kind: 13,
+      location: {
+        uri: createSourceEditorDocument({ workspace, filePath: '/doc/main.typ' }).uri,
+        range: { start: { line: 8, character: 5 }, end: { line: 8, character: 6 } }
+      }
+    }], workspace)[0]
+
+    expect(mergeSidebarSourceItems([documentItem], [workspaceItem])).toEqual([
+      documentItem
+    ])
   })
 
   test('groups duplicate Tinymist label locations into a collapsible label node', () => {

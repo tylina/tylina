@@ -6,6 +6,7 @@ import {
   activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applyDocumentCaretMappingResult,
+  applyDocumentTargetMoveIntent,
   applySelectedRenderedSelectionBoxes,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
@@ -14,6 +15,7 @@ import {
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   createDocumentWhitespaceHint,
+  createDocumentTargetMoveIntent,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createRenderedEventDetail,
@@ -876,18 +878,63 @@ export function App({
     filePath: string,
     selection: SourceSelection
   ): void {
-    const source = editorStateRef.current.workspace.files[filePath]?.contents
+    const sourceState = editorStateRef.current
+    const source = sourceState.workspace.files[filePath]?.contents
     if (source === undefined) return
     const range = createSourceRangeForSelection({
       source,
       mainFilePath: filePath,
       selection
     })
+    if (!range) return
+    if (
+      documentIntelligence &&
+      filePath === sourceState.workspace.mainFilePath
+    ) {
+      const requestKey = createEditorCompileRequestKey(sourceState)
+      const workspace = createEditorCompileWorkspace(sourceState)
+      void documentIntelligence.documentTargetForSourceOffset({
+        workspace,
+        filePath,
+        offset: range.start.offset,
+        context: {
+          selectedStartOffset: range.start.offset,
+          selectedEndOffset: range.end.offset,
+          originStartOffset: range.start.offset,
+          originEndOffset: range.end.offset,
+          direction: 'right',
+          intent: 'select'
+        }
+      }).catch(() => null).then((target) => {
+        setEditorState((currentState) => {
+          if (
+            createEditorCompileRequestKey(currentState) !== requestKey ||
+            currentState.workspace.mainFilePath !== filePath
+          ) {
+            return currentState
+          }
+          const targetedState = target
+            ? applyDocumentTargetMoveIntent(
+                currentState,
+                createDocumentTargetMoveIntent({
+                  candidateRange: range,
+                  direction: 'right',
+                  target
+                })
+              ) ?? currentState
+            : applySelectedSourceRange(currentState, range)
+          return {
+            ...targetedState,
+            activeEditingSurface: 'document' as const
+          }
+        })
+      })
+      return
+    }
     setEditorState((currentState) => ({
       ...applySelectedSourceRange(currentState, range),
-      ...(filePath === currentState.workspace.mainFilePath
-        ? { activeEditingSurface: 'document' as const }
-        : { mode: 'split' as const, activeEditingSurface: 'source' as const })
+      mode: 'split' as const,
+      activeEditingSurface: 'source' as const
     }))
   }
 

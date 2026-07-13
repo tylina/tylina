@@ -9,7 +9,10 @@ export interface SidebarSourceItem {
   name: string
   detail: string
   filePath: string
+  /** Complete semantic definition/target range used for navigation and Document editing. */
   range: LspRange
+  /** Identifier/token range used only to identify the symbol and support rename surfaces. */
+  selectionRange: LspRange
   children: SidebarSourceItem[]
 }
 
@@ -76,7 +79,12 @@ export function mergeSidebarSourceItems(
   ...groups: SidebarSourceItem[][]
 ): SidebarSourceItem[] {
   const merged = new Map<string, SidebarSourceItem>()
-  for (const item of groups.flat()) merged.set(item.id, item)
+  for (const item of groups.flat()) {
+    const current = merged.get(item.id)
+    if (!current || isBroaderRange(item.range, current.range)) {
+      merged.set(item.id, item)
+    }
+  }
   return [...merged.values()]
 }
 
@@ -138,6 +146,7 @@ function flattenHeadingSymbol(
         detail: typeof candidate.detail === 'string' ? candidate.detail : '',
         filePath,
         range,
+        selectionRange: range,
         children: Array.isArray(candidate.children)
           ? candidate.children.flatMap((child) => flattenHeadingSymbol(child, filePath))
           : []
@@ -162,15 +171,18 @@ function normalizeDocumentSemanticItems(
     const kind = typeof candidate.kind === 'number'
       ? normalizeKind(candidate.kind)
       : null
-    const range = normalizeLspRange(candidate.selectionRange) ?? normalizeLspRange(candidate.range)
-    const current = kind && typeof candidate.name === 'string' && range
+    const selectionRange = normalizeLspRange(candidate.selectionRange) ??
+      normalizeLspRange(candidate.range)
+    const range = normalizeLspRange(candidate.range) ?? selectionRange
+    const current = kind && typeof candidate.name === 'string' && range && selectionRange
       ? [{
-          id: `${kind}:${filePath}:${range.start.line}:${range.start.character}:${candidate.name}`,
+          id: createSemanticItemId(kind, filePath, selectionRange, candidate.name),
           kind,
           name: candidate.name,
           detail: typeof candidate.detail === 'string' ? candidate.detail : '',
           filePath,
           range,
+          selectionRange,
           children: []
         } satisfies SidebarSourceItem]
       : []
@@ -208,6 +220,7 @@ function normalizeWorkspaceSymbolInformation(
           detail: '',
           filePath,
           range,
+          selectionRange: range,
           children: []
         }]
       : []
@@ -216,6 +229,33 @@ function normalizeWorkspaceSymbolInformation(
 
 function fileName(filePath: string): string {
   return filePath.slice(filePath.lastIndexOf('/') + 1) || filePath
+}
+
+function createSemanticItemId(
+  kind: SidebarSourceItem['kind'],
+  filePath: string,
+  selectionRange: LspRange,
+  name: string
+): string {
+  return `${kind}:${filePath}:${selectionRange.start.line}:${selectionRange.start.character}:${name}`
+}
+
+function isBroaderRange(candidate: LspRange, current: LspRange): boolean {
+  return (
+    compareLspPositions(candidate.start, current.start) <= 0 &&
+    compareLspPositions(candidate.end, current.end) >= 0 &&
+    (
+      compareLspPositions(candidate.start, current.start) < 0 ||
+      compareLspPositions(candidate.end, current.end) > 0
+    )
+  )
+}
+
+function compareLspPositions(
+  left: { line: number; character: number },
+  right: { line: number; character: number }
+): number {
+  return left.line - right.line || left.character - right.character
 }
 
 function findWorkspaceFilePathForUri(workspace: WorkspaceState, uri: string): string | null {

@@ -118,6 +118,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   test('renders Source Lens as one lightweight frame without a nested focus frame', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const sourceLensEditorSource = readFileSync(paths.sourceLensMonacoEditorUiPath, 'utf8')
 
     expect(styles).toMatch(/\.sourceLens \{[\s\S]*border: 0\.5px solid var\(--tylina-border\);/)
     expect(styles).toMatch(/\.sourceLens \{[\s\S]*padding: 4px;/)
@@ -127,6 +128,7 @@ describe('Typst preview layout CSS: surface layout', () => {
       'sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset'
     )
     expect(previewPaneSource).toContain('? []\n                : overlaySelectionBoxes')
+    expect(sourceLensEditorSource).toContain('editContext: false')
   })
 
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {

@@ -186,6 +186,7 @@ export function SourceLensMonacoEditor({
       'semanticHighlighting.enabled': true,
       automaticLayout: true,
       contextmenu: false,
+      editContext: false,
       fixedOverflowWidgets: true,
       folding: false,
       fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
