@@ -393,7 +393,7 @@ Lens UI 规格见 `product-design.md`。
 
 Document 只为一个连续的 leading prefix 提供内嵌源码面。Prefix 的 provider 定义是当前主文件 `[0, firstVisualOrCoarseTarget.start)`；若整篇没有 visible/coarse target，则范围到文件末尾。Leading comments、空白与 invisible semantic nodes 都属于该连续范围，不能因空行分段，也不能在第一个 visible/coarse target 之后继续收集 invisible source。
 
-Prefix 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实 compiled mapping 得出。前端不能扫描 `set/show/let/import` 名称、行首、括号、注释或空白来猜 prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；Prefix 使用独立 provider query 返回完整 source range。
+Prefix 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实 compiled mapping 得出。前端不能扫描 `set/show/let/import` 名称、行首、括号、注释或空白来猜 prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；Prefix 使用独立 provider query 返回完整 source range。该 query 始终读取 canonical workspace；anchor、IME 或其它 transient preview 的 snapshot revision 不得阻止真实 Prefix ownership 更新。
 
 Prefix Area 直接 attach 主文件的 canonical Monaco model，以 tracked range 约束可见和可编辑范围；它不是 local draft、源码副本或独立 history。输入、IME、undo/redo、diagnostics、completion、rename 和 formatting 与 Split Source 共享同一 model、workspace history 和 Tinymist language session。Compile 可以 coalesce，但不能阻塞或吞掉 Prefix 输入。
 

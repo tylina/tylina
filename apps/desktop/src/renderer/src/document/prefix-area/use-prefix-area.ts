@@ -227,8 +227,7 @@ export function useDocumentPrefixArea({
     if (
       !api ||
       state.compileStatus !== 'success' ||
-      state.preview.kind !== 'typst' ||
-      state.preview.snapshot.sourceRevision !== state.workspace.sourceRevision
+      state.preview.kind !== 'typst'
     ) {
       return
     }

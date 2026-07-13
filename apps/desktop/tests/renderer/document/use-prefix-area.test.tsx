@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
   applySelectedSourceRange,
   createInitialEditorState,
@@ -37,6 +38,51 @@ afterEach(() => {
 })
 
 describe('Document Prefix Area controller', () => {
+  test('queries the canonical Prefix while a leading blank uses an anchor preview', async () => {
+    const source = '\n= Introduction\n'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const blankLineCaret = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const anchored = applyDocumentTargetMoveIntent(rendered, {
+      kind: 'placeholder-anchor',
+      range: blankLineCaret
+    })!
+    const state = applyRenderedSvgPages(anchored, rendered.preview.svgPages)
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: state.workspace.mainFilePath,
+      selection: { start: 0, end: 1 }
+    })!
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+
+    expect(state.preview.snapshot.sourceRevision).toBe(
+      state.workspace.sourceRevision + 1
+    )
+
+    const controller = await renderController({ state, prefix })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(controller.getController().range).toEqual(prefix)
+    expect(controller.getController().openForDocumentBoundaryMove(blankLineCaret, 'up'))
+      .toBe(true)
+
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(controller.getState().activeEditingSurface).toBe('prefix')
+    expect(controller.getController().visible).toBe(true)
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
   test('reopens a real first-line blank after leaving it for Document', async () => {
     const source = '\n= Introduction\n'
     const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
