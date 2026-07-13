@@ -33,6 +33,8 @@ export interface SourceRange {
 export interface SourceEditPlan {
   replacement: string
   trailingSeparator?: string
+  /** UTF-16 offset inside replacement for a provider-created editable slot. */
+  selectionOffset?: number
 }
 
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'

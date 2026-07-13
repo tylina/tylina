@@ -153,6 +153,27 @@ describe('DocumentSourceCommands', () => {
     expect(state.selectedSourceRange?.end.offset).toBe('_emph_'.length)
   })
 
+  test('applies a provider-planned input slot only to the exact active typing range', async () => {
+    const harness = createHarness('/term')
+
+    expect(harness.commands.applyPlannedInput({
+      filePath: '/untitled/main.typ',
+      startOffset: 0,
+      expectedSource: '/term',
+      replacement: '/ term:',
+      selectionOffset: '/ term'.length
+    })?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('/ term:')
+    expect(state.selectedSourceRange?.start.offset).toBe('/ term'.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('/ term'.length)
+    expect(state.documentAnchor?.selectedSourceRange).toEqual(state.selectedSourceRange)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('/term')
+  })
+
   test('unwraps and deletes provider-confirmed pairs as standalone atomic edits', async () => {
     const source = '_emph_'
     const initial = applySelectedSourceRange(createInitialEditorState(source), {

@@ -36,11 +36,15 @@ export function useDocumentInputHandlers({
   editorState,
   sourceSelection,
   sourceCommands,
+  insertText = (text) => sourceCommands.insertText(text),
+  commitComposition = (text) => sourceCommands.commitComposition(text),
   pendingAnchoredSourceLensTriggerRef
 }: {
   editorState: EditorState
   sourceSelection: SourceSelection | null
   sourceCommands: DocumentSourceCommands
+  insertText?(text: string): unknown
+  commitComposition?(text: string): unknown
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
 }): DocumentInputHandlers {
   const documentCompositionActiveRef = useRef(false)
@@ -106,7 +110,7 @@ export function useDocumentInputHandlers({
     }
 
     documentCompositionCommitTextRef.current = text
-    sourceCommands.commitComposition(text)
+    commitComposition(text)
   }
 
   function handleDocumentCompositionUpdate(
@@ -172,10 +176,10 @@ export function useDocumentInputHandlers({
     }
 
     if (resolution.action === 'commit-composition') {
-      sourceCommands.commitComposition(resolution.text)
+      commitComposition(resolution.text)
       return
     }
-    sourceCommands.insertText(resolution.text)
+    insertText(resolution.text)
   }
 
   return {

@@ -623,7 +623,12 @@ function expectSourceEditPlanResponse(value: unknown): SourceEditPlanResponse {
   const plan = value.sourceEditPlan
   if (
     typeof plan.replacement !== 'string' ||
-    (plan.trailingSeparator !== undefined && typeof plan.trailingSeparator !== 'string')
+    (plan.trailingSeparator !== undefined && typeof plan.trailingSeparator !== 'string') ||
+    (plan.selectionOffset !== undefined &&
+      (typeof plan.selectionOffset !== 'number' ||
+        !Number.isInteger(plan.selectionOffset) ||
+        plan.selectionOffset < 0 ||
+        plan.selectionOffset > plan.replacement.length))
   ) {
     throw new Error('Tinymist sidecar returned an invalid source edit plan')
   }

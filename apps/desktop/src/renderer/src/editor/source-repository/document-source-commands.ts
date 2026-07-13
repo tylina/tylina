@@ -94,6 +94,46 @@ export class DocumentSourceCommands {
     })
   }
 
+  applyPlannedInput({
+    filePath,
+    startOffset,
+    expectedSource,
+    replacement,
+    selectionOffset
+  }: {
+    filePath: string
+    startOffset: number
+    expectedSource: string
+    replacement: string
+    selectionOffset: number
+  }): WorkspaceSourceEditResult | null {
+    const context = this.#createContext()
+    const endOffset = startOffset + expectedSource.length
+    if (
+      !context ||
+      context.filePath !== filePath ||
+      context.selection.start !== endOffset ||
+      context.selection.end !== endOffset ||
+      context.source.slice(startOffset, endOffset) !== expectedSource ||
+      selectionOffset < 0 ||
+      selectionOffset > replacement.length
+    ) {
+      return null
+    }
+
+    return this.#apply(context, {
+      start: startOffset,
+      end: endOffset,
+      insert: replacement,
+      operation: { kind: 'typing', text: replacement },
+      afterSelection: {
+        start: startOffset + selectionOffset,
+        end: startOffset + selectionOffset
+      },
+      usePlaceholderAnchor: true
+    })
+  }
+
   wrapSelection(marker: '*' | '_' | '`'): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     if (!context) {

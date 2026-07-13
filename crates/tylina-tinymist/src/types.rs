@@ -73,6 +73,9 @@ pub struct SourceEditPlan {
     pub replacement: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_separator: Option<String>,
+    /// UTF-16 offset inside `replacement` for a provider-created editable slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selection_offset: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

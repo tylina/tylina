@@ -36,6 +36,7 @@ import {
 } from './editor/state'
 import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
 import { useDocumentInputHandlers } from './document/use-document-input-handlers'
+import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
 import { createSourceLensDraftSessionKey } from './source-lens/model'
@@ -302,6 +303,11 @@ export function App({
       disposeRedo()
     }
   }, [])
+  const documentPlannedInput = useDocumentPlannedInput({
+    documentIntelligence,
+    editorStateRef,
+    sourceCommands: documentSourceCommandsRef.current
+  })
   const {
     handleDocumentPaste,
     handleDocumentCopy,
@@ -314,6 +320,8 @@ export function App({
     editorState,
     sourceSelection,
     sourceCommands: documentSourceCommandsRef.current,
+    insertText: documentPlannedInput.insertText,
+    commitComposition: documentPlannedInput.commitComposition,
     pendingAnchoredSourceLensTriggerRef
   })
   const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
@@ -813,7 +821,11 @@ export function App({
       canOpenSourceLens,
       shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
       history: (direction) => editorHistoryCommandRef.current(direction),
-      sourceCommands: documentSourceCommandsRef.current!,
+      sourceCommands: {
+        insertLineBelow: () => documentSourceCommandsRef.current!.insertLineBelow(),
+        insertText: documentPlannedInput.insertText,
+        wrapSelection: (marker) => documentSourceCommandsRef.current!.wrapSelection(marker)
+      },
       targetResolution: {
         resolveDocumentTargetMove,
         resolveDocumentSelectionMove,

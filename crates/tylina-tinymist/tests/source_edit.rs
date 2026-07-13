@@ -1,6 +1,22 @@
 use tylina_tinymist::prepare_source_edit;
 
 #[test]
+fn incomplete_term_marker_gets_an_editable_term_slot() {
+    let plan = prepare_source_edit("/\n", 0, 1, "/").expect("source edit plan");
+
+    assert_eq!(plan.replacement, "/ :");
+    assert_eq!(plan.selection_offset, Some(2));
+}
+
+#[test]
+fn slash_outside_a_term_marker_remains_literal_input() {
+    let plan = prepare_source_edit("text", 4, 4, "/").expect("source edit plan");
+
+    assert_eq!(plan.replacement, "/");
+    assert_eq!(plan.selection_offset, None);
+}
+
+#[test]
 fn open_ended_code_replacement_is_separated_from_adjacent_markup() {
     let source = "A中文";
     let plan = prepare_source_edit(source, 1, 1, "#val").expect("source edit plan");

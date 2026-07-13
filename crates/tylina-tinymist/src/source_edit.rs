@@ -25,6 +25,12 @@ pub fn prepare_source_edit(
     candidate.push_str(&source[end_offset..]);
 
     let replacement_end = start_offset + replacement.len();
+    if let Some(plan) =
+        incomplete_term_marker_plan(&candidate, start_offset, replacement_end, replacement)
+    {
+        return Ok(plan);
+    }
+
     let needs_separator =
         source_edit_ends_with_open_expression(&candidate, start_offset, replacement_end);
     let trailing_separator = needs_separator.then(|| TRAILING_SOURCE_SEPARATOR.to_owned());
@@ -35,6 +41,45 @@ pub fn prepare_source_edit(
             None => replacement.to_owned(),
         },
         trailing_separator,
+        selection_offset: None,
+    })
+}
+
+fn incomplete_term_marker_plan(
+    candidate: &str,
+    replacement_start: usize,
+    replacement_end: usize,
+    replacement: &str,
+) -> Option<SourceEditPlan> {
+    let source = Source::detached(candidate);
+    let root = LinkedNode::new(source.root());
+    let marker = root.leaf_at(replacement_end, Side::Before)?;
+    if marker.kind() != SyntaxKind::TermMarker
+        || marker.range() != (replacement_start..replacement_end)
+    {
+        return None;
+    }
+
+    let mut current = marker.parent().cloned();
+    let term_item = loop {
+        let node = current?;
+        if node.kind() == SyntaxKind::TermItem {
+            break node;
+        }
+        current = node.parent().cloned();
+    };
+    if term_item
+        .children()
+        .any(|child| child.kind() == SyntaxKind::Colon)
+    {
+        return None;
+    }
+
+    let replacement = format!("{replacement} :");
+    Some(SourceEditPlan {
+        selection_offset: Some(replacement.encode_utf16().count() - 1),
+        replacement,
+        trailing_separator: None,
     })
 }
 

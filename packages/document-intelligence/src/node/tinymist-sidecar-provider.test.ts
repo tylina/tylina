@@ -45,6 +45,22 @@ describe('Tinymist sidecar provider', () => {
         replacement: '#val ',
         trailingSeparator: ' '
       })
+
+      const termWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: '/\n' }
+      })
+      await expect(client.prepareSourceEdit({
+        workspace: termWorkspace,
+        filePath: mainFilePath,
+        startOffset: 0,
+        endOffset: 1,
+        replacement: '/'
+      })).resolves.toEqual({
+        replacement: '/ :',
+        selectionOffset: 2
+      })
     } finally {
       client.dispose()
     }
