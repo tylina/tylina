@@ -1,0 +1,52 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { describe, expect, test } from 'vitest'
+
+const quiverRoot = resolve(process.cwd(), 'src/renderer/public/quiver')
+
+describe('bundled Quiver runtime', () => {
+  test('contains every static asset referenced by the offline entry point', () => {
+    const indexPath = resolve(quiverRoot, 'index.html')
+    const index = readFileSync(indexPath, 'utf8')
+    const references = [...index.matchAll(/(?:href|src)="([^"#]+)"/gu)]
+      .map((match) => match[1])
+      .filter((path): path is string => Boolean(path))
+
+    expect(references.length).toBeGreaterThan(10)
+    for (const reference of references) {
+      expect(existsSync(resolve(dirname(indexPath), reference)), reference).toBe(true)
+    }
+    expect(index).toContain("connect-src 'none'")
+    expect(index).not.toContain('serviceWorker')
+    expect(index).not.toContain('Workbox')
+  })
+
+  test('bundles every KaTeX font and does not load the optional renderer from a CDN', () => {
+    const katexCssPath = resolve(quiverRoot, 'KaTeX/katex.css')
+    const katexCss = readFileSync(katexCssPath, 'utf8')
+    const fontReferences = [...katexCss.matchAll(/url\(([^)]+)\)/gu)]
+      .map((match) => match[1]?.replaceAll(/["']/gu, ''))
+      .filter((path): path is string => Boolean(path))
+
+    expect(fontReferences.length).toBeGreaterThan(0)
+    for (const reference of fontReferences) {
+      expect(existsSync(resolve(dirname(katexCssPath), reference)), reference).toBe(true)
+    }
+
+    const ui = readFileSync(resolve(quiverRoot, 'ui.mjs'), 'utf8')
+    expect(ui).not.toContain('cdn.jsdelivr.net')
+    expect(ui).toContain('this.data["quiver.renderer"] = "katex"')
+  })
+
+  test('uses the versioned parent-only Tylina export bridge', () => {
+    const ui = readFileSync(resolve(quiverRoot, 'ui.mjs'), 'utf8')
+
+    expect(ui).toContain('e.source !== window.parent')
+    expect(ui).toContain('request.type !== "tylina:quiver-export"')
+    expect(ui).toContain('type: "tylina:quiver-export-result"')
+    expect(ui).toContain('type: "tylina:quiver-export-error"')
+    expect(ui).toContain('type: "tylina:quiver-ready"')
+    expect(readFileSync(resolve(quiverRoot, 'THIRD_PARTY_NOTICES.txt'), 'utf8'))
+      .toContain('MIT License')
+  })
+})
