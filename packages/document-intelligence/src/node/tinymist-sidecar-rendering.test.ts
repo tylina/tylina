@@ -1,0 +1,950 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  createRenderedHit,
+  createWorkspaceState
+} from '../index'
+import {
+  createTinymistSidecarClient,
+  createTinymistSidecarProvider
+} from './tinymist-sidecar-provider'
+
+const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url).pathname)
+const mainFilePath = '/workspace/main.typ'
+const greenSvgBase64 =
+  'PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxMCI+PHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjMDBmZjAwIi8+PC9zdmc+'
+const caretHitPoint = (position: { x: number; y: number; height: number }): { x: number; y: number } => ({
+  x: position.x,
+  y: position.y - position.height / 2
+})
+
+describe('Tinymist sidecar rendered mapping and packages', () => {
+  test('maps SVG resource image ranges after mixed Chinese and English text through the real sidecar client', async () => {
+    const assetPath = '/workspace/asset.svg'
+    const source =
+      '#set page(width: 180pt, height: 140pt, margin: 10pt)\n#set text(size: 12pt)\n中文说明 English before.\n#image("asset.svg", width: 20pt)\n后续中文 English after.\n'
+    const imageStart = source.indexOf('#image')
+    const imageEnd = source.indexOf('\n后续中文')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      },
+      resources: {
+        [assetPath]: {
+          path: assetPath,
+          kind: 'image',
+          contentsBase64: greenSvgBase64
+        }
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: imageStart,
+        endOffset: imageEnd
+      })
+      expect(boxes).toHaveLength(1)
+      expect(boxes[0].width).toBeGreaterThanOrEqual(19)
+      expect(boxes[0].height).toBeGreaterThanOrEqual(19)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: boxes[0].pageIndex,
+          pagePoint: {
+            x: boxes[0].x + boxes[0].width / 2,
+            y: boxes[0].y - boxes[0].height / 2
+          },
+          pageSize: { width: 180, height: 140 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeLessThanOrEqual(imageStart)
+      expect(range.end.offset).toBeGreaterThanOrEqual(imageEnd)
+      expect(source.slice(range.start.offset, range.end.offset).trim()).toBe(
+        '#image("asset.svg", width: 20pt)'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached preview package output back to source positions and selection boxes', async () => {
+    const source =
+      '#import "@preview/showybox:2.0.4": showybox\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#showybox(title: [INFO])[\n  中文 package body with English text.\n]\n'
+    const bodyStart = source.indexOf('中文')
+    const bodyOffset = source.indexOf('English')
+    const bodyEnd = source.indexOf('\n]\n')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: bodyOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: bodyStart,
+        endOffset: bodyEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached CeTZ package output back to mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/cetz:0.4.2": canvas, draw\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#canvas(length: 1cm, {\n  import draw: *\n  rect((-1, -0.6), (5, 0.9), stroke: blue + 1pt)\n  content((0, 0), [中文 CeTZ English label])\n})\n'
+    const labelStart = source.indexOf('中文')
+    const labelOffset = source.indexOf('English')
+    const labelEnd = labelStart + '中文 CeTZ English label'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached Fletcher package output back to mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge\n#set page(width: 260pt, height: 160pt, margin: 16pt)\n#diagram(\n  node-stroke: 1pt,\n  spacing: (2cm, 1.2cm),\n  node((0, 0), [中文 Fletcher English node], shape: rect, fill: rgb("#E3F2FD")),\n  node((1, 0), [Target], shape: rect, fill: rgb("#C8E6C9")),\n  edge((0, 0), (1, 0), "->", label: [flow]),\n)\n'
+    const labelStart = source.indexOf('中文')
+    const labelOffset = source.indexOf('English')
+    const labelEnd = labelStart + '中文 Fletcher English node'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached Theorion theorem body back to mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/theorion:0.4.0": *\n#show: show-theorion\n#set page(width: 280pt, height: 180pt, margin: 16pt)\n#theorem(title: "中文 English theorem title")[\n  中文 theorem body with English text.\n]\nAfter theorem.\n'
+    const bodyStart = source.indexOf('中文 theorem body')
+    const bodyOffset = source.indexOf('English text')
+    const bodyEnd = bodyStart + '中文 theorem body with English text.'.length
+    const theoremStart = source.indexOf('theorem(')
+    const theoremEnd = source.indexOf('\nAfter theorem.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages).toHaveLength(1)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: bodyOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+      expect(positions[0].pageIndex).toBe(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: bodyStart,
+        endOffset: bodyEnd
+      })
+      expect(boxes.some((box) => box.pageIndex === 0 && box.width > 0 && box.height > 0)).toBe(
+        true
+      )
+
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: bodyOffset,
+        endOffset: bodyOffset + 'English'.length
+      })
+      const theoremRange = ranges.find(
+        (range) =>
+          range.filePath === mainFilePath &&
+          range.start.offset <= theoremStart &&
+          theoremEnd <= range.end.offset
+      )
+      expect(theoremRange).toBeDefined()
+      expect(source.slice(theoremRange?.start.offset, theoremRange?.end.offset)).toContain(
+        '中文 theorem body with English text.'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached Touying slide content to distinct pages and selection boxes', async () => {
+    const source =
+      '#import "@preview/touying:0.7.3": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: "16-9",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= 中文 Touying English Deck\n== 中文 First English Slide\n中文 Touying English first slide body.\n== Second Slide\nSecond Touying English slide body.\n'
+    const firstBodyStart = source.indexOf('中文 Touying English first')
+    const firstBodyOffset = source.indexOf('English first')
+    const firstBodyEnd = firstBodyStart + '中文 Touying English first slide body.'.length
+    const secondBodyOffset = source.indexOf('English slide body')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThanOrEqual(2)
+
+      const firstPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: firstBodyOffset
+      })
+      const secondPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: secondBodyOffset
+      })
+      expect(firstPositions.length).toBeGreaterThan(0)
+      expect(secondPositions.length).toBeGreaterThan(0)
+      expect(firstPositions[0].pageIndex).toBeLessThan(secondPositions[0].pageIndex)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: firstBodyStart,
+        endOffset: firstBodyEnd
+      })
+      expect(
+        boxes.some(
+          (box) =>
+            box.pageIndex === firstPositions[0].pageIndex && box.width > 0 && box.height > 0
+        )
+      ).toBe(true)
+      expect(boxes.every((box) => box.pageIndex === firstPositions[0].pageIndex)).toBe(true)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached cetz-plot legend labels with mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/cetz:0.4.2": canvas\n#import "@preview/cetz-plot:0.1.3": plot\n#set page(width: 280pt, height: 200pt, margin: 14pt)\n#canvas({\n  plot.plot(\n    size: (4.5, 2.6),\n    x-min: 0,\n    x-max: 3,\n    y-min: 0,\n    y-max: 9,\n    x-tick-step: 1,\n    y-tick-step: 3,\n    x-label: [中文 X English axis],\n    y-label: [English Y 中文 axis],\n    legend: "north-west",\n    {\n      plot.add(\n        ((0, 0), (1, 1), (2, 4), (3, 9)),\n        style: (stroke: blue + 1pt),\n        mark: "o",\n        label: [中文 Plot English curve],\n      )\n    },\n  )\n})\n'
+    const labelStart = source.indexOf('中文 Plot English curve')
+    const labelOffset = source.indexOf('English curve')
+    const labelEnd = labelStart + '中文 Plot English curve'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThan(0)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(
+        boxes.some(
+          (box) => box.pageIndex === positions[0].pageIndex && box.width > 0 && box.height > 0
+        )
+      ).toBe(true)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: caretHitPoint(positions[0]),
+          pageSize: { width: 280, height: 200 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.start.offset).toBeLessThanOrEqual(labelEnd)
+      expect(range.end.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.end.offset).toBeLessThanOrEqual(labelEnd)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps cached Lilaq legend labels with mixed Chinese and English text', async () => {
+    const source =
+      '#import "@preview/lilaq:0.6.0" as lq\n#set page(width: 300pt, height: 220pt, margin: 14pt)\n#lq.diagram(\n  width: 7cm,\n  height: 4.2cm,\n  title: [中文 Lilaq English Chart],\n  xlabel: [English X 中文 axis],\n  ylabel: [中文 Y English axis],\n  legend: (position: top),\n  xlim: (0, 3),\n  ylim: (0, 9),\n  lq.plot(\n    (0, 1, 2, 3),\n    (0, 1, 4, 9),\n    mark: "o",\n    color: blue,\n    label: [中文 Lilaq English series],\n  ),\n)\n'
+    const labelStart = source.indexOf('中文 Lilaq English series')
+    const labelOffset = source.indexOf('English series')
+    const labelEnd = labelStart + '中文 Lilaq English series'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const pages = await client.compileToSvgPages({ workspace })
+      expect(pages.length).toBeGreaterThan(0)
+
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: labelOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: labelStart,
+        endOffset: labelEnd
+      })
+      expect(
+        boxes.some(
+          (box) => box.pageIndex === positions[0].pageIndex && box.width > 0 && box.height > 0
+        )
+      ).toBe(true)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: caretHitPoint(positions[0]),
+          pageSize: { width: 300, height: 220 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.start.offset).toBeLessThanOrEqual(labelEnd)
+      expect(range.end.offset).toBeGreaterThanOrEqual(labelStart)
+      expect(range.end.offset).toBeLessThanOrEqual(labelEnd)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps rendered shape hits to source ranges and shape edge positions through the real sidecar', async () => {
+    const source =
+      '#set page(width: 200pt, height: 120pt, margin: 20pt)\n#rect(width: 40pt, height: 20pt)\nAfter.\n'
+    const rectOffset = source.indexOf('#rect')
+    const rectEndOffset = source.indexOf('\nAfter.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: 0,
+          pagePoint: { x: 40, y: 30 },
+          pageSize: { width: 200, height: 120 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+      expect(range).toMatchObject({
+        filePath: mainFilePath,
+        start: { offset: rectOffset },
+        end: { offset: rectEndOffset }
+      })
+      expect(source.slice(range.start.offset, range.end.offset)).toBe(
+        '#rect(width: 40pt, height: 20pt)'
+      )
+
+      const startPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectOffset
+      })
+      const endPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectEndOffset
+      })
+      expect(startPositions).toHaveLength(1)
+      expect(endPositions).toHaveLength(1)
+      expect(startPositions[0].x).toBeLessThan(endPositions[0].x)
+      expect(startPositions[0].height).toBeCloseTo(20)
+      expect(endPositions[0].height).toBeCloseTo(20)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps rendered block math hits to complete equation source ranges through the real sidecar', async () => {
+    const source =
+      '#set page(margin: 20pt)\nBefore math.\n$ x^2 + y^2 = z^2 $\nAfter math.\n'
+    const equationStart = source.indexOf('$ x^2')
+    const equationEnd = source.indexOf('\nAfter')
+    const clickOffset = source.indexOf('y^2')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const positions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: clickOffset
+      })
+      expect(positions.length).toBeGreaterThan(0)
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: positions[0].pageIndex,
+          pagePoint: caretHitPoint(positions[0]),
+          pageSize: { width: 595, height: 842 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBeLessThanOrEqual(equationStart)
+      expect(range.end.offset).toBeGreaterThanOrEqual(equationEnd)
+      expect(source.slice(range.start.offset, range.end.offset)).toBe(
+        source.slice(equationStart, equationEnd)
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps rendered figure body hits to mixed Chinese and English figure source ranges through the real sidecar', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)\nAfter figure 后续 English.\n'
+    const figureStart = source.indexOf('#figure(')
+    const figureEnd = source.indexOf('\nAfter figure')
+    const rectStart = source.indexOf('rect')
+    const rectEnd = source.indexOf(',\n  caption')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const rectStartPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectStart
+      })
+      const rectEndPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: rectEnd
+      })
+      expect(rectStartPositions).toHaveLength(1)
+      expect(rectEndPositions).toHaveLength(1)
+      expect(rectStartPositions[0].kind).toBe('element')
+      expect(rectEndPositions[0].kind).toBe('element')
+
+      const range = await client.resolveSourceRangeForHit({
+        workspace,
+        hit: createRenderedHit({
+          pageIndex: rectStartPositions[0].pageIndex,
+          pagePoint: {
+            x: (rectStartPositions[0].x + rectEndPositions[0].x) / 2,
+            y: rectStartPositions[0].y - rectStartPositions[0].height / 2
+          },
+          pageSize: { width: 260, height: 180 },
+          pageOffset: { x: 0, y: 0 },
+          renderGeneration: workspace.renderGeneration,
+          sourceRevision: workspace.sourceRevision
+        })
+      })
+      expect(range).not.toBeNull()
+      if (!range) {
+        return
+      }
+      expect(range.filePath).toBe(mainFilePath)
+      expect(range.start.offset).toBe(figureStart)
+      expect(range.end.offset).toBe(figureEnd)
+      expect(source.slice(range.start.offset, range.end.offset)).toBe(
+        '#figure(\n  rect(width: 60pt, height: 24pt),\n  caption: [Figure caption 图注 mixed 中文 English],\n)'
+      )
+
+      const figureStartPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureStart
+      })
+      const figureEndPositions = await client.renderedPositionsForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: figureEnd
+      })
+      expect(figureStartPositions).toHaveLength(1)
+      expect(figureEndPositions).toHaveLength(1)
+      expect(figureStartPositions[0].x).toBeLessThan(figureEndPositions[0].x)
+      expect(figureStartPositions[0].height).toBeGreaterThanOrEqual(24)
+      expect(figureEndPositions[0].height).toBeGreaterThanOrEqual(24)
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('maps mixed Chinese and English cross-line source ranges to rendered selection boxes through the real sidecar', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\nFirst English line.\n第二行中文 mixed English.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = source.indexOf(' English.') + ' English'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const boxes = await client.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+
+      expect(boxes.length).toBeGreaterThanOrEqual(2)
+      expect(boxes.every((box) => box.pageIndex === 0)).toBe(true)
+      expect(boxes.every((box) => box.width > 0 && box.height > 0)).toBe(true)
+      expect(boxes.some((box, index) => index > 0 && Math.abs(box.y - boxes[index - 1].y) > 1)).toBe(
+        true
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('returns mixed Chinese and English selection ladder ranges through the real sidecar', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = selectionStart + 'English'.length
+    const paragraphStart = source.indexOf('中文段落')
+    const paragraphEnd = source.indexOf(' words.') + ' words.'.length
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+      const paragraphRange = ranges.find(
+        (range) => range.start.offset === paragraphStart && range.end.offset === paragraphEnd
+      )
+
+      expect(paragraphRange).toBeDefined()
+      expect(source.slice(paragraphRange?.start.offset, paragraphRange?.end.offset)).toBe(
+        '中文段落 English mixed words.'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('returns selection ladder ranges from mixed caption text to a bounded figure call', async () => {
+    const source =
+      '#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 40pt, height: 20pt),\n  caption: [图注 English mixed],\n)\nAfter figure.\n'
+    const selectionStart = source.indexOf('English')
+    const selectionEnd = selectionStart + 'English'.length
+    const figureStart = source.indexOf('#figure(')
+    const figureEnd = source.indexOf('\nAfter figure.')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const ranges = await client.selectionLadderForSourceRange({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: selectionStart,
+        endOffset: selectionEnd
+      })
+      const figureRange = ranges.find((range) => {
+        const candidate = source.slice(range.start.offset, range.end.offset)
+        return (
+          range.start.offset === figureStart &&
+          figureEnd <= range.end.offset &&
+          candidate.includes('rect(width: 40pt, height: 20pt)') &&
+          candidate.includes('caption: [图注 English mixed]') &&
+          !candidate.includes('After figure')
+        )
+      })
+
+      expect(figureRange).toBeDefined()
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('converts sidecar byte offsets back to JavaScript source offsets', async () => {
+    const source = 'English text.\n中文光标。\n'
+    const javascriptOffset = source.indexOf('光标')
+    const byteOffset = Buffer.byteLength(source.slice(0, javascriptOffset), 'utf8')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: source
+      }
+    })
+    const fakeServeScript = `
+      const readline = require('node:readline')
+      const rl = readline.createInterface({ input: process.stdin })
+      rl.on('line', (line) => {
+        const request = JSON.parse(line)
+        process.stdout.write(JSON.stringify({
+          id: request.id,
+          result: {
+            range: {
+              filePath: '${mainFilePath}',
+              start: { path: '${mainFilePath}', line: 1, column: 6, offset: ${byteOffset} },
+              end: { path: '${mainFilePath}', line: 1, column: 12, offset: ${byteOffset + 6} }
+            }
+          }
+        }) + '\\n')
+      })
+    `
+    const client = createTinymistSidecarClient({
+      command: process.execPath,
+      args: ['-e', fakeServeScript]
+    })
+
+    try {
+      await expect(
+        client.resolveSourceRangeForHit({
+          workspace,
+          hit: createRenderedHit({
+            pageIndex: 0,
+            pagePoint: { x: 10, y: 10 },
+            pageSize: { width: 100, height: 100 },
+            pageOffset: { x: 0, y: 0 },
+            renderGeneration: workspace.renderGeneration,
+            sourceRevision: workspace.sourceRevision
+          })
+        })
+      ).resolves.toMatchObject({
+        start: { offset: javascriptOffset, column: 2 },
+        end: { offset: javascriptOffset + '光标'.length, column: 4 }
+      })
+    } finally {
+      client.dispose()
+    }
+  })
+
+  test('reuses one long-lived sidecar process for follow-up workspace updates', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'One page.'
+      }
+    })
+    const updatedWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'First page.\n#pagebreak()\nSecond page.'
+      }
+    })
+    const fakeServeScript = `
+      const readline = require('node:readline')
+      let requestCount = 0
+      const rl = readline.createInterface({ input: process.stdin })
+      rl.on('line', (line) => {
+        const request = JSON.parse(line)
+        requestCount += 1
+        const pages = Array.from({ length: requestCount }, (_, pageIndex) => ({
+          pageIndex,
+          pageSize: { width: 10, height: 20 },
+          svg: '<svg></svg>'
+        }))
+        process.stdout.write(JSON.stringify({ id: request.id, result: { pages } }) + '\\n')
+      })
+    `
+    const client = createTinymistSidecarClient({
+      command: process.execPath,
+      args: ['-e', fakeServeScript]
+    })
+
+    try {
+      await expect(client.compileToSvgPages({ workspace })).resolves.toHaveLength(1)
+      await expect(client.compileToSvgPages({ workspace: updatedWorkspace })).resolves.toHaveLength(2)
+    } finally {
+      client.dispose()
+    }
+  })
+
+  test('rejects when the sidecar returns invalid JSON', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'Hello.'
+      }
+    })
+    const provider = createTinymistSidecarProvider({
+      command: process.execPath,
+      args: [
+        '-e',
+        'process.stdin.resume(); process.stdin.on("end", () => process.stdout.write("not-json"))'
+      ],
+      workspace
+    })
+
+    await expect(
+      rejectWithin(
+        Promise.resolve(
+          provider.resolveSourceRangeForHit(
+            createRenderedHit({
+              pageIndex: 0,
+              pagePoint: { x: 1, y: 1 },
+              pageSize: { width: 10, height: 10 },
+              pageOffset: { x: 0, y: 0 },
+              renderGeneration: workspace.renderGeneration,
+              sourceRevision: workspace.sourceRevision
+            })
+          )
+        ),
+        500
+      )
+    ).rejects.toThrow(/invalid JSON/)
+  })
+})
+
+function rejectWithin<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('timed out waiting for sidecar rejection'))
+    }, timeoutMs)
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
