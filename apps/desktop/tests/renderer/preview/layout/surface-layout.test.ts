@@ -130,6 +130,8 @@ describe('Typst preview layout CSS: surface layout', () => {
     )
     expect(previewPaneSource).toContain('? []\n                : overlaySelectionBoxes')
     expect(sourceLensEditorSource).toContain('editContext: false')
+    expect(sourceLensEditorSource).toContain("lineNumbers: 'off'")
+    expect(sourceLensEditorSource).toContain('lineNumbersMinChars: 0')
   })
 
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
