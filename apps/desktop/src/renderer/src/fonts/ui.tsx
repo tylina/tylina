@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
-import { IconCopy, IconSearch, IconTypography, IconX } from '@tabler/icons-react'
+import { IconCode, IconCopy, IconSearch, IconTypography, IconX } from '@tabler/icons-react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
-import { filterFontFamilies, normalizeFontResource, type FontFamily } from './model'
+import {
+  createTypstFontStyleSetting,
+  filterFontFamilies,
+  normalizeFontResource,
+  type FontFamily
+} from './model'
 import { useI18n } from '../app/locale'
 
 export function FontBrowserModal({
@@ -29,6 +34,20 @@ export function FontBrowserModal({
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [error, setError] = useState('')
+  const [copyNotice, setCopyNotice] = useState<string | null>(null)
+  const copyNoticeTimeoutRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (copyNoticeTimeoutRef.current !== null) {
+      window.clearTimeout(copyNoticeTimeoutRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isOpen) {
+      setCopyNotice(null)
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) {
@@ -72,6 +91,18 @@ export function FontBrowserModal({
     [families, query]
   )
   const selectedFamily = families.find((family) => family.name === selectedName) ?? null
+
+  const copyFontValue = (value: string, notice: string): void => {
+    onCopy(value)
+    if (copyNoticeTimeoutRef.current !== null) {
+      window.clearTimeout(copyNoticeTimeoutRef.current)
+    }
+    setCopyNotice(notice)
+    copyNoticeTimeoutRef.current = window.setTimeout(() => {
+      copyNoticeTimeoutRef.current = null
+      setCopyNotice(null)
+    }, 1800)
+  }
 
   if (!isOpen) return null
 
@@ -122,9 +153,23 @@ export function FontBrowserModal({
               <>
                 <div className="fontBrowserTitle">
                   <div><h3>{selectedFamily.name}</h3><span>{t('font.familyName')}</span></div>
-                  <button type="button" onClick={() => onCopy(selectedFamily.name)}>
-                    <IconCopy size={14} stroke={1.8} /> {t('font.copy')}
-                  </button>
+                  <div className="fontBrowserActions">
+                    <button
+                      type="button"
+                      onClick={() => copyFontValue(selectedFamily.name, t('font.copiedName'))}
+                    >
+                      <IconCopy size={13} stroke={1.8} /> {t('font.copyName')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copyFontValue(
+                        createTypstFontStyleSetting(selectedFamily.name),
+                        t('font.copiedStyle')
+                      )}
+                    >
+                      <IconCode size={13} stroke={1.8} /> {t('font.copyStyle')}
+                    </button>
+                  </div>
                 </div>
                 <p className="fontBrowserSample" style={{ fontFamily: JSON.stringify(selectedFamily.name) }}>
                   Typography 字体排版 0123456789
@@ -137,6 +182,11 @@ export function FontBrowserModal({
                     </div>
                   ))}
                 </div>
+                {copyNotice ? (
+                  <div className="fontBrowserCopyNotice" role="status" aria-live="polite">
+                    {copyNotice}
+                  </div>
+                ) : null}
               </>
             ) : <p className="editorToolState">{t('font.select')}</p>}
           </main>

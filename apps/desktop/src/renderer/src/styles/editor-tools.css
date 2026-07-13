@@ -13,6 +13,7 @@
 
 .editorToolWindow {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   width: min(920px, calc(100vw - 56px));
   max-height: min(720px, calc(100vh - 56px));
   overflow: hidden;
@@ -79,14 +80,19 @@
 .fontBrowserBody {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  min-height: 520px;
+  min-height: 0;
   overflow: hidden;
+}
+
+.fontBrowser {
+  height: min(640px, calc(100vh - 56px));
 }
 
 .fontBrowserRail {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
+  min-height: 0;
   border-right: 1px solid var(--tylina-border-subtle);
   background: var(--tylina-surface-subtle);
 }
@@ -117,7 +123,8 @@
 
 .fontBrowserList {
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0 7px 10px;
 }
 
@@ -157,6 +164,7 @@
 }
 
 .fontBrowserDetail {
+  position: relative;
   min-width: 0;
   overflow: auto;
   padding: 26px 30px;
@@ -167,6 +175,13 @@
   gap: 16px;
   align-items: flex-start;
   justify-content: space-between;
+}
+
+.fontBrowserActions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .fontBrowserTitle h3 {
@@ -194,6 +209,15 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   cursor: default;
+}
+
+.fontBrowserActions button {
+  gap: 4px;
+  min-height: 26px;
+  padding: 4px 8px;
+  border-width: 0.5px;
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .fontBrowserTitle button:hover,
@@ -225,6 +249,21 @@
   color: var(--tylina-text-muted);
 }
 
+.fontBrowserCopyNotice {
+  position: absolute;
+  z-index: 2;
+  right: 18px;
+  bottom: 16px;
+  padding: 6px 9px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
+  box-shadow: var(--tylina-shadow-raised);
+  font-size: 11px;
+  pointer-events: none;
+}
+
 .editorToolState {
   margin: 0;
   padding: 18px;
@@ -238,51 +277,53 @@
 }
 
 .profilingTool {
-  width: min(620px, calc(100vw - 56px));
+  width: min(1180px, calc(100vw - 40px));
+  height: min(820px, calc(100vh - 40px));
 }
 
 .profilingBody {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tylina-surface-subtle);
+}
+
+.profilingHeader {
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+}
+
+.profilingHeaderActions {
+  display: flex;
+  gap: 2px;
+}
+
+.profilingHeaderActions button:disabled {
+  opacity: 0.35;
+}
+
+.profilingStatus {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
   display: grid;
-  gap: 18px;
-  min-height: 290px;
+  gap: 12px;
   align-content: center;
-  padding: 28px;
-}
-
-.profilingMetrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--tylina-border-subtle);
-  border-bottom: 1px solid var(--tylina-border-subtle);
-}
-
-.profilingMetrics > div {
-  display: grid;
-  gap: 5px;
-  padding: 18px 10px;
+  justify-items: center;
+  background: var(--tylina-surface-subtle);
   text-align: center;
 }
 
-.profilingMetrics > div + div {
-  border-left: 1px solid var(--tylina-border-subtle);
+.profilingPerfetto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
 }
 
-.profilingMetrics strong {
-  font-size: 18px;
-  font-weight: 650;
-}
-
-.profilingMetrics span,
-.profilingHelp {
-  color: var(--tylina-text-muted);
-  font-size: 10px;
-}
-
-.profilingHelp {
-  max-width: 500px;
-  margin: 0 auto;
-  line-height: 1.5;
-  text-align: center;
+.profilingPerfetto[data-ready='true'] {
+  opacity: 1;
 }
 
 .editorToolPrimaryButton {
@@ -292,5 +333,4 @@
 @media (max-width: 680px) {
   .fontBrowserBody { grid-template-columns: 42% minmax(0, 1fr); }
   .fontBrowserDetail { padding: 20px; }
-  .profilingMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

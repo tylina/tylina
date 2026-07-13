@@ -108,9 +108,9 @@
 - [ ] 验证真实项目 completion、hover、signature、definition/references、rename、format、code action、colors、folding 与 semantic tokens 质量。
 - [ ] 稳定 inlay hints refresh/cache，提供用户开关；新结果前不闪烁，真实空结果能清空。
 - [ ] 实现 find/replace 与 workspace full-text search 的产品入口。
-- [ ] 在已有 Tinymist source syntax Outline、Symbols、Labels 侧栏工具面板之外，实现并明确区分 exported document outline。
+- [ ] 在已有 Tinymist heading Outline、`#let` Symbols、`<label>` Labels 侧栏工具面板之外，实现并明确区分 exported document outline。
 - [ ] 完善 Symbol Palette 的最近使用/收藏、键盘导航、Lens 持续插入和 packaged 离线手写验收；基础搜索、分类、Draw 候选及 Document/Source mode-aware 插入已完成。
-- [ ] 为已有 Tinymist Fonts View 增加生成可审计 Typst source edit 的入口；搜索、字体预览和复制 family name 已由真实 `/fonts` 资源提供。
+- [ ] 为已有 Tinymist Fonts View 增加直接生成可审计 Typst source edit 的入口；搜索、字体预览、复制 family name 与 `#set text` 样式设置已由真实 `/fonts` 资源提供。
 - [ ] 继续评估 References、Packages 与 Document Summary 的克制工具入口。
 - [ ] 参考 Tinymist on-enter、lint、formatter 与 resource paste/drop，避免前端复制 Typst 语义。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收已接入的 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。

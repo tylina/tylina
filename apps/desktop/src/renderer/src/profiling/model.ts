@@ -1,10 +1,29 @@
-export interface ProfilingSummary {
-  traceBytes: number
-  diagnosticCount: number
-  stderrBytes: number
+export interface TinymistDocumentTrace {
+  tracingData: string | null
+  tracingUrl: string | null
 }
 
-export function summarizeProfilingReport(value: unknown): ProfilingSummary {
+export const TINYMIST_PERFETTO_ORIGIN = 'https://ui.perfetto.dev'
+
+export function createPerfettoOpenTraceMessage({
+  buffer,
+  title,
+  url
+}: {
+  buffer: ArrayBuffer
+  title: string
+  url: string
+}) {
+  return {
+    perfetto: {
+      buffer,
+      title,
+      url
+    }
+  }
+}
+
+export function readTinymistDocumentTrace(value: unknown): TinymistDocumentTrace {
   if (!isRecord(value) || !Array.isArray(value.messages)) {
     throw new Error('Tinymist returned an invalid profiling report')
   }
@@ -21,21 +40,30 @@ export function summarizeProfilingReport(value: unknown): ProfilingSummary {
         : 'Tinymist profiling failed'
     )
   }
-  const result = isRecord(response.result) ? response.result : {}
-  const tracingData = typeof result.tracingData === 'string' ? result.tracingData : ''
-  const diagnostics = value.messages.find(
-    (message) => isRecord(message) && message.method === 'tinymistExt/diagnostics'
-  )
-  return {
-    traceBytes: new TextEncoder().encode(tracingData).byteLength,
-    diagnosticCount: isRecord(diagnostics) && isRecord(diagnostics.params)
-      ? Object.values(diagnostics.params).reduce<number>(
-          (count, entries) => count + (Array.isArray(entries) ? entries.length : 0),
-          0
-        )
-      : 0,
-    stderrBytes: typeof value.stderr === 'string' ? value.stderr.length : 0
+  const result = isRecord(response.result) ? response.result : null
+  const tracingData = result && typeof result.tracingData === 'string'
+    ? result.tracingData
+    : null
+  const tracingUrl = result && typeof result.tracingUrl === 'string'
+    ? result.tracingUrl
+    : null
+  if (!tracingData && !tracingUrl) {
+    throw new Error('Tinymist returned no trace data or URL')
   }
+  return { tracingData, tracingUrl }
+}
+
+export async function loadTinymistDocumentTraceBuffer(
+  trace: TinymistDocumentTrace
+): Promise<ArrayBuffer> {
+  if (trace.tracingData) {
+    return new TextEncoder().encode(trace.tracingData).buffer
+  }
+  const response = await fetch(trace.tracingUrl!)
+  if (!response.ok) {
+    throw new Error(`Tinymist trace server returned ${response.status}`)
+  }
+  return response.arrayBuffer()
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,20 +1,47 @@
 import { describe, expect, test } from 'vitest'
 
-import { summarizeProfilingReport } from '../../../src/renderer/src/profiling/model'
+import {
+  createPerfettoOpenTraceMessage,
+  loadTinymistDocumentTraceBuffer,
+  readTinymistDocumentTrace
+} from '../../../src/renderer/src/profiling/model'
 
-describe('profiling model', () => {
-  test('summarizes the real Tinymist trace envelope', () => {
-    expect(summarizeProfilingReport({
-      messages: [
-        { id: 0, result: { tracingData: 'trace' } },
-        { method: 'tinymistExt/diagnostics', params: { main: [{}, {}] } }
-      ],
-      stderr: 'log'
-    })).toEqual({ traceBytes: 5, diagnosticCount: 2, stderrBytes: 3 })
+describe('Tinymist document profiling trace', () => {
+  test('passes Tinymist tracing data through without inventing summary metrics', async () => {
+    const trace = readTinymistDocumentTrace({
+      messages: [{ id: 0, result: { tracingData: 'trace-event-json' } }]
+    })
+
+    expect(trace).toEqual({ tracingData: 'trace-event-json', tracingUrl: null })
+    expect(new TextDecoder().decode(await loadTinymistDocumentTraceBuffer(trace))).toBe(
+      'trace-event-json'
+    )
+  })
+
+  test('accepts the local trace server URL returned by Tinymist', () => {
+    expect(readTinymistDocumentTrace({
+      messages: [{ id: 0, result: { tracingUrl: 'http://127.0.0.1:3000' } }]
+    })).toEqual({ tracingData: null, tracingUrl: 'http://127.0.0.1:3000' })
+  })
+
+  test('opens the unmodified trace buffer through the Perfetto postMessage protocol', () => {
+    const buffer = new Uint8Array([1, 2, 3]).buffer
+
+    expect(createPerfettoOpenTraceMessage({
+      buffer,
+      title: 'Typst Tracing',
+      url: 'http://127.0.0.1:3000'
+    })).toEqual({
+      perfetto: {
+        buffer,
+        title: 'Typst Tracing',
+        url: 'http://127.0.0.1:3000'
+      }
+    })
   })
 
   test('surfaces Tinymist trace errors', () => {
-    expect(() => summarizeProfilingReport({
+    expect(() => readTinymistDocumentTrace({
       messages: [{ id: 0, error: { message: 'trace unavailable' } }]
     })).toThrow('trace unavailable')
   })

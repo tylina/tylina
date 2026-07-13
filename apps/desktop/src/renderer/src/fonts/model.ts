@@ -40,6 +40,10 @@ export function filterFontFamilies(families: FontFamily[], query: string): FontF
   )
 }
 
+export function createTypstFontStyleSetting(fontName: string): string {
+  return `#set text(font: ${JSON.stringify(fontName)})`
+}
+
 function normalizeFontVariant(value: unknown): FontVariant[] {
   if (!isRecord(value) || typeof value.name !== 'string') {
     return []

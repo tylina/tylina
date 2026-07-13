@@ -58,6 +58,15 @@ export interface SourceEditorLanguageServiceSession {
     workspace: WorkspaceState
     document: SourceEditorDocument
   }): Promise<TResponse>
+  requestSyncedWorkspaceSymbols<TResponse = unknown>({
+    workspace,
+    document,
+    query
+  }: {
+    workspace: WorkspaceState
+    document: SourceEditorDocument
+    query?: string
+  }): Promise<TResponse>
   closeDocument({ document }: { document: Pick<SourceEditorDocument, 'uri'> }): Promise<void>
   closeWorkspaceDocuments(): Promise<void>
   dispose(): void
@@ -250,6 +259,22 @@ export function createSourceEditorLanguageServiceSession({
         throw new Error('Tinymist workspace changed while preparing the outline')
       }
       return client.requestDocumentSymbols<TResponse>({ document })
+    },
+
+    async requestSyncedWorkspaceSymbols<TResponse>({
+      workspace,
+      document,
+      query = ''
+    }: {
+      workspace: WorkspaceState
+      document: SourceEditorDocument
+      query?: string
+    }) {
+      const isReady = await syncCurrentDocument({ workspace, document })
+      if (!isReady) {
+        throw new Error('Tinymist workspace changed while preparing workspace symbols')
+      }
+      return client.requestWorkspaceSymbols<TResponse>({ query })
     },
 
     async closeDocument({ document }) {

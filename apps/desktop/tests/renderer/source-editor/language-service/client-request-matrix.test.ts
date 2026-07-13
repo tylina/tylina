@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
@@ -460,6 +460,18 @@ describe('source editor language service request matrix', () => {
         }
       }
     ])
+  })
+
+  test('routes workspace symbols through the LSP workspace/symbol request', async () => {
+    const request = vi.fn(async () => [{ name: 'kbd', kind: 13 }])
+    const client = createSourceEditorLanguageServiceClient({
+      transport: { notify() {}, request }
+    })
+
+    await expect(client.requestWorkspaceSymbols({ query: '' })).resolves.toEqual([
+      { name: 'kbd', kind: 13 }
+    ])
+    expect(request).toHaveBeenCalledWith('workspace/symbol', { query: '' })
   })
 
   test('routes completion item resolve requests to transport without changing the LSP item', async () => {

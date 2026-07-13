@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import {
-  IconAt,
   IconBraces,
-  IconListTree,
-  IconMathSymbols,
+  IconChevronDown,
+  IconChevronRight,
+  IconFunction,
+  IconHierarchy3,
+  IconMapPin,
+  IconTag,
+  IconTags,
+  IconVariable,
   IconX
 } from '@tabler/icons-react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
@@ -14,8 +19,13 @@ import type { SourceEditorDocument, SourceEditorSelection } from '../source-edit
 import { useI18n } from '../app/locale'
 import {
   lspPositionToSourceOffset,
+  groupSidebarLabels,
+  mergeSidebarSourceItems,
+  normalizeDocumentLabels,
   normalizeDocumentOutline,
-  normalizeWorkspaceLabels,
+  normalizeDocumentSymbols,
+  normalizeWorkspaceSymbols,
+  normalizeWorkspaceLabelLocations,
   type SidebarSourceItem
 } from './sidebar-tools-model'
 
@@ -26,7 +36,6 @@ export interface WorkspaceSidebarTooling {
   workspace: WorkspaceState
   document: SourceEditorDocument
   onNavigate: (filePath: string, selection: SourceEditorSelection) => void
-  onOpenSymbols: () => void
 }
 
 export function WorkspaceSidebarTools({ tooling }: {
@@ -35,13 +44,14 @@ export function WorkspaceSidebarTools({ tooling }: {
   const { t } = useI18n()
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
   const [items, setItems] = useState<SidebarSourceItem[]>([])
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!activeTool || activeTool === 'symbols' || !tooling.session) {
+    if (!activeTool || !tooling.session) {
       setItems([])
-      setStatus(activeTool === 'symbols' ? 'ready' : 'idle')
+      setStatus('idle')
       return
     }
     let cancelled = false
@@ -52,15 +62,45 @@ export function WorkspaceSidebarTools({ tooling }: {
           workspace: tooling.workspace,
           document: tooling.document
         }).then((result) => normalizeDocumentOutline(result, tooling.document.filePath))
-      : tooling.session.executeSyncedCommand({
-          workspace: tooling.workspace,
-          document: tooling.document,
-          command: 'tinymist.getWorkspaceLabels',
-          args: []
-        }).then((result) => normalizeWorkspaceLabels(result, tooling.workspace))
+      : activeTool === 'symbols'
+        ? Promise.all([
+          tooling.session.requestSyncedDocumentSymbols({
+            workspace: tooling.workspace,
+            document: tooling.document
+          }),
+          tooling.session.requestSyncedWorkspaceSymbols({
+            workspace: tooling.workspace,
+            document: tooling.document
+          })
+        ]).then(([documentResult, workspaceResult]) => mergeSidebarSourceItems(
+          normalizeDocumentSymbols(documentResult, tooling.document.filePath),
+          normalizeWorkspaceSymbols(workspaceResult, tooling.workspace)
+        ))
+        : Promise.all([
+          tooling.session.requestSyncedDocumentSymbols({
+            workspace: tooling.workspace,
+            document: tooling.document
+          }),
+          tooling.session.executeSyncedCommand({
+            workspace: tooling.workspace,
+            document: tooling.document,
+            command: 'tinymist.getWorkspaceLabels',
+            args: []
+          })
+        ]).then(([documentResult, workspaceResult]) => groupSidebarLabels(
+          mergeSidebarSourceItems(
+            normalizeDocumentLabels(documentResult, tooling.document.filePath),
+            normalizeWorkspaceLabelLocations(workspaceResult, tooling.workspace)
+          )
+        ))
     void request.then((nextItems) => {
       if (cancelled) return
       setItems(nextItems)
+      setExpandedItems(
+        activeTool === 'outline'
+          ? new Set(collectExpandableItemIds(nextItems))
+          : new Set()
+      )
       setStatus('ready')
     }).catch((loadError: unknown) => {
       if (cancelled) return
@@ -89,43 +129,27 @@ export function WorkspaceSidebarTools({ tooling }: {
             </button>
           </header>
           <div className="workspaceSidebarToolContent">
-            {activeTool === 'symbols' ? (
-              <div className="workspaceSidebarSymbolsCallout">
-                <IconMathSymbols size={26} stroke={1.4} />
-                <p>{t('tool.symbolDescription')}</p>
-                <button type="button" onClick={tooling.onOpenSymbols}>{t('tool.openSymbols')}</button>
-              </div>
-            ) : null}
             {status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
             {status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
-            {status === 'ready' && activeTool !== 'symbols' && items.length === 0 ? (
+            {status === 'ready' && items.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
-            {activeTool !== 'symbols' ? (
-              <div className="workspaceSidebarToolList">
-                {items.map((item, index) => (
-                  <button
-                    type="button"
-                    key={`${item.filePath}:${item.range.start.line}:${item.range.start.character}:${index}`}
-                    style={{ paddingLeft: `${12 + item.depth * 14}px` }}
-                    title={item.detail || item.name}
-                    onClick={() => navigateToItem(tooling, item)}
-                  >
-                    {activeTool === 'labels'
-                      ? <IconAt size={13} stroke={1.8} />
-                      : <IconBraces size={13} stroke={1.8} />}
-                    <span>{item.name}</span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <div className="workspaceSidebarToolList" role="tree">
+              <SidebarToolTree
+                items={items}
+                depth={0}
+                expandedItems={expandedItems}
+                onToggle={(itemId) => setExpandedItems((current) => toggleSetItem(current, itemId))}
+                onNavigate={(item) => navigateToItem(tooling, item)}
+              />
+            </div>
           </div>
         </section>
       ) : null}
-      <footer className="workspaceSidebarToolDock" data-active={activeTool ? 'true' : 'false'}>
-        <ToolButton tool="outline" activeTool={activeTool} icon={IconListTree} onToggle={setActiveTool} />
-        <ToolButton tool="symbols" activeTool={activeTool} icon={IconMathSymbols} onToggle={setActiveTool} />
-        <ToolButton tool="labels" activeTool={activeTool} icon={IconAt} onToggle={setActiveTool} />
+      <footer className="workspaceSidebarToolDock">
+        <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={setActiveTool} />
+        <ToolButton tool="symbols" activeTool={activeTool} icon={IconBraces} onToggle={setActiveTool} />
+        <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={setActiveTool} />
       </footer>
     </>
   )
@@ -134,7 +158,7 @@ export function WorkspaceSidebarTools({ tooling }: {
 function ToolButton({ tool, activeTool, icon: ToolIcon, onToggle }: {
   tool: SidebarTool
   activeTool: SidebarTool | null
-  icon: typeof IconListTree
+  icon: typeof IconHierarchy3
   onToggle: (tool: SidebarTool | null) => void
 }): JSX.Element {
   const { t } = useI18n()
@@ -151,6 +175,101 @@ function ToolButton({ tool, activeTool, icon: ToolIcon, onToggle }: {
       <span>{title}</span>
     </button>
   )
+}
+
+function SidebarToolTree({
+  items,
+  depth,
+  expandedItems,
+  onToggle,
+  onNavigate
+}: {
+  items: SidebarSourceItem[]
+  depth: number
+  expandedItems: Set<string>
+  onToggle: (itemId: string) => void
+  onNavigate: (item: SidebarSourceItem) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <>
+      {items.map((item) => {
+        const hasChildren = item.children.length > 0
+        const isExpanded = hasChildren && expandedItems.has(item.id)
+        const ItemIcon = item.kind === 'function'
+          ? IconFunction
+          : item.kind === 'variable'
+            ? IconVariable
+            : item.kind === 'location'
+              ? IconMapPin
+              : IconTag
+        return (
+          <div key={item.id} role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined}>
+            <div className="workspaceSidebarToolRow" style={{ paddingLeft: `${6 + depth * 14}px` }}>
+              {hasChildren ? (
+                <button
+                  className="workspaceSidebarToolDisclosure"
+                  type="button"
+                  aria-label={t(
+                    isExpanded ? 'tool.collapse' : 'tool.expand',
+                    { name: item.name }
+                  )}
+                  onClick={() => onToggle(item.id)}
+                >
+                  {isExpanded
+                    ? <IconChevronDown size={13} stroke={1.8} />
+                    : <IconChevronRight size={13} stroke={1.8} />}
+                </button>
+              ) : <span className="workspaceSidebarToolDisclosureSpacer" />}
+              <button
+                className="workspaceSidebarToolItem"
+                data-kind={item.kind}
+                type="button"
+                title={item.detail || item.name}
+                onClick={() => hasChildren && item.kind === 'label-group'
+                  ? onToggle(item.id)
+                  : onNavigate(item)}
+              >
+                {item.kind === 'heading' ? null : <ItemIcon size={13} stroke={1.8} />}
+                <span>{item.name}</span>
+                {item.detail ? (
+                  <small>
+                    {item.kind === 'label-group'
+                      ? t('tool.locations', { count: item.detail })
+                      : item.detail}
+                  </small>
+                ) : null}
+              </button>
+            </div>
+            {isExpanded ? (
+              <div role="group">
+                <SidebarToolTree
+                  items={item.children}
+                  depth={depth + 1}
+                  expandedItems={expandedItems}
+                  onToggle={onToggle}
+                  onNavigate={onNavigate}
+                />
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+function collectExpandableItemIds(items: SidebarSourceItem[]): string[] {
+  return items.flatMap((item) => item.children.length > 0
+    ? [item.id, ...collectExpandableItemIds(item.children)]
+    : [])
+}
+
+function toggleSetItem(current: Set<string>, item: string): Set<string> {
+  const next = new Set(current)
+  if (next.has(item)) next.delete(item)
+  else next.add(item)
+  return next
 }
 
 function navigateToItem(tooling: WorkspaceSidebarTooling, item: SidebarSourceItem): void {

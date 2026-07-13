@@ -682,8 +682,7 @@ export function App({
           session: sourceEditorLanguageServiceSession,
           workspace: editorState.workspace,
           document: sourcePaneState.document,
-          onNavigate: handleSidebarToolNavigate,
-          onOpenSymbols: symbolPaletteController.open
+          onNavigate: handleSidebarToolNavigate
         }}
       />
       <AppTitlebar

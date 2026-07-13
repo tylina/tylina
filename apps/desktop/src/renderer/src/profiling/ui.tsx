@@ -1,12 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { IconActivity, IconRefresh, IconX } from '@tabler/icons-react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument } from '../source-editor/model'
-import { summarizeProfilingReport, type ProfilingSummary } from './model'
+import {
+  createPerfettoOpenTraceMessage,
+  loadTinymistDocumentTraceBuffer,
+  readTinymistDocumentTrace,
+  TINYMIST_PERFETTO_ORIGIN
+} from './model'
 import { useI18n } from '../app/locale'
+
+interface LoadedTrace {
+  buffer: ArrayBuffer
+  sourceUrl: string | null
+}
 
 export function ProfilingModal({
   isOpen,
@@ -22,93 +32,127 @@ export function ProfilingModal({
   onClose: () => void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const iframeRef = useRef<HTMLIFrameElement>(null)
   const [runId, setRunId] = useState(0)
-  const [summary, setSummary] = useState<ProfilingSummary | null>(null)
-  const [elapsedMs, setElapsedMs] = useState(0)
+  const [trace, setTrace] = useState<LoadedTrace | null>(null)
   const [error, setError] = useState('')
-  const [isRunning, setIsRunning] = useState(false)
+  const [stage, setStage] = useState<'collecting' | 'opening' | 'ready'>('collecting')
 
   useEffect(() => {
     if (!isOpen) return
     if (!session) {
+      setStage('collecting')
+      setTrace(null)
       setError(t('common.notReady'))
-      setIsRunning(false)
       return
     }
     let cancelled = false
-    const startedAt = performance.now()
-    setIsRunning(true)
+    setStage('collecting')
     setError('')
-    setSummary(null)
+    setTrace(null)
     void session.executeSyncedCommand({
       workspace,
       document,
       command: 'tinymist.getDocumentTrace',
       args: [workspace.mainFilePath]
-    }).then((report) => {
+    }).then(readTinymistDocumentTrace).then(async (documentTrace) => ({
+      buffer: await loadTinymistDocumentTraceBuffer(documentTrace),
+      sourceUrl: documentTrace.tracingUrl
+    })).then((loadedTrace) => {
       if (cancelled) return
-      setSummary(summarizeProfilingReport(report))
-      setElapsedMs(performance.now() - startedAt)
-      setIsRunning(false)
+      setTrace(loadedTrace)
+      setStage('opening')
     }).catch((runError: unknown) => {
       if (cancelled) return
       setError(runError instanceof Error ? runError.message : 'Profiling failed')
-      setElapsedMs(performance.now() - startedAt)
-      setIsRunning(false)
     })
     return () => {
       cancelled = true
     }
   }, [isOpen, runId, session, workspace.rootPath, document.uri])
 
+  useEffect(() => {
+    const iframe = iframeRef.current
+    const target = iframe?.contentWindow
+    if (!isOpen || !trace || !target) return
+
+    let posted = false
+    const onMessage = (event: MessageEvent): void => {
+      if (
+        posted ||
+        event.origin !== TINYMIST_PERFETTO_ORIGIN ||
+        event.source !== iframe.contentWindow ||
+        event.data !== 'PONG'
+      ) return
+      posted = true
+      window.clearInterval(pingTimer)
+      target.postMessage(createPerfettoOpenTraceMessage({
+        buffer: trace.buffer,
+        title: `Typst Tracing — ${workspace.mainFilePath}`,
+        url: trace.sourceUrl ?? window.location.href
+      }), TINYMIST_PERFETTO_ORIGIN)
+      setStage('ready')
+    }
+    window.addEventListener('message', onMessage)
+    const pingTimer = window.setInterval(
+      () => target.postMessage('PING', TINYMIST_PERFETTO_ORIGIN),
+      50
+    )
+    return () => {
+      window.clearInterval(pingTimer)
+      window.removeEventListener('message', onMessage)
+    }
+  }, [isOpen, trace, workspace.mainFilePath])
+
   if (!isOpen) return null
 
   return (
-    <div className="editorToolOverlay" role="presentation" onMouseDown={onClose}>
+    <div className="editorToolOverlay profilingOverlay" role="presentation">
       <section
         className="editorToolWindow profilingTool"
         role="dialog"
         aria-modal="true"
         aria-label={t('profiling.title')}
-        onMouseDown={(event) => event.stopPropagation()}
       >
-        <header className="editorToolHeader">
+        <header className="editorToolHeader profilingHeader">
           <span><IconActivity size={18} stroke={1.7} aria-hidden="true" /></span>
           <div><h2>{t('profiling.title')}</h2><p>{workspace.mainFilePath}</p></div>
-          <button type="button" aria-label={`${t('common.close')} ${t('profiling.title')}`} onClick={onClose}>
-            <IconX size={17} stroke={1.8} />
-          </button>
+          <div className="profilingHeaderActions">
+            <button
+              type="button"
+              aria-label={t('profiling.runAgain')}
+              disabled={stage !== 'ready' || !session}
+              onClick={() => setRunId((current) => current + 1)}
+            >
+              <IconRefresh size={15} stroke={1.8} />
+            </button>
+            <button type="button" aria-label={`${t('common.close')} ${t('profiling.title')}`} onClick={onClose}>
+              <IconX size={17} stroke={1.8} />
+            </button>
+          </div>
         </header>
         <div className="profilingBody">
-          {isRunning ? <p className="editorToolState">{t('profiling.collecting')}</p> : null}
-          {error ? <p className="editorToolState isError">{error}</p> : null}
-          {summary ? (
-            <div className="profilingMetrics">
-              <div><strong>{elapsedMs.toFixed(0)} ms</strong><span>{t('profiling.collectionTime')}</span></div>
-              <div><strong>{formatBytes(summary.traceBytes)}</strong><span>{t('profiling.traceData')}</span></div>
-              <div><strong>{summary.diagnosticCount}</strong><span>{t('profiling.diagnostics')}</span></div>
-              <div><strong>{formatBytes(summary.stderrBytes)}</strong><span>{t('profiling.compilerLog')}</span></div>
+          {error ? (
+            <div className="profilingStatus">
+              <p className="editorToolState isError">{error}</p>
+              <button className="editorToolPrimaryButton" type="button" onClick={() => setRunId((current) => current + 1)}>
+                <IconRefresh size={14} stroke={1.8} /> {t('profiling.runAgain')}
+              </button>
             </div>
+          ) : stage !== 'ready' ? (
+            <p className="profilingStatus editorToolState">
+              {stage === 'collecting' ? t('profiling.collecting') : t('profiling.opening')}
+            </p>
           ) : null}
-          <p className="profilingHelp">
-            {t('profiling.help')}
-          </p>
-          <button
-            className="editorToolPrimaryButton"
-            type="button"
-            disabled={isRunning || !session}
-            onClick={() => setRunId((current) => current + 1)}
-          >
-            <IconRefresh size={14} stroke={1.8} /> {t('profiling.runAgain')}
-          </button>
+          <iframe
+            ref={iframeRef}
+            className="profilingPerfetto"
+            data-ready={stage === 'ready' ? 'true' : 'false'}
+            src={trace ? TINYMIST_PERFETTO_ORIGIN : undefined}
+            title="Perfetto Typst tracing"
+          />
         </div>
       </section>
     </div>
   )
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }

@@ -201,7 +201,7 @@ export function SymbolPalettePopover({
       data-testid="symbol-palette"
       data-placement={placement?.placement ?? 'below'}
       role="dialog"
-      aria-label={t('tool.symbols')}
+      aria-label={t('symbol.pickerTitle')}
       style={paletteStyle}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
@@ -239,7 +239,7 @@ export function SymbolPalettePopover({
           type="button"
           className="symbolIconButton"
           title={t('common.close')}
-          aria-label={`${t('common.close')} ${t('tool.symbols')}`}
+          aria-label={`${t('common.close')} ${t('symbol.pickerTitle')}`}
           onClick={onClose}
         >
           <IconX size={17} stroke={1.7} />

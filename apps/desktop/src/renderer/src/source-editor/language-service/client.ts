@@ -43,6 +43,7 @@ import {
   requestSourceEditorLanguageServiceDocumentColors,
   requestSourceEditorLanguageServiceDocumentLinks,
   requestSourceEditorLanguageServiceDocumentSymbols,
+  requestSourceEditorLanguageServiceWorkspaceSymbols,
   requestSourceEditorLanguageServiceExecuteCommand,
   requestSourceEditorLanguageServiceFileSystemChange,
   requestSourceEditorLanguageServiceFoldingRanges,
@@ -66,6 +67,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'inlayHint/resolve'
   | 'tinymist/fsChange'
   | 'workspace/executeCommand'
+  | 'workspace/symbol'
   | 'textDocument/codeAction'
   | 'textDocument/colorPresentation'
   | 'textDocument/completion'
@@ -187,6 +189,11 @@ export interface SourceEditorLanguageServiceClient {
     document
   }: {
     document: Pick<SourceEditorDocument, 'uri'>
+  }): Promise<TResponse>
+  requestWorkspaceSymbols<TResponse = unknown>({
+    query
+  }: {
+    query: string
   }): Promise<TResponse>
   requestDocumentLinks<TResponse = unknown>({
     document
@@ -435,6 +442,14 @@ export function createSourceEditorLanguageServiceClient({
         transport,
         method: 'textDocument/documentSymbol',
         document
+      })
+    },
+
+    requestWorkspaceSymbols({ query }) {
+      return requestSourceEditorLanguageServiceWorkspaceSymbols({
+        transport,
+        method: 'workspace/symbol',
+        query
       })
     },
 

@@ -206,6 +206,23 @@ export async function requestSourceEditorLanguageServiceDocumentSymbols<TRespons
   return response as TResponse
 }
 
+export async function requestSourceEditorLanguageServiceWorkspaceSymbols<TResponse>({
+  transport,
+  method,
+  query
+}: {
+  transport: SourceEditorLanguageServiceTransport
+  method: 'workspace/symbol'
+  query: string
+}): Promise<TResponse> {
+  if (!transport.request) {
+    throw new Error(
+      `Source editor language service transport does not support request/response: ${method}`
+    )
+  }
+  return await transport.request(method, { query }) as TResponse
+}
+
 export async function requestSourceEditorLanguageServiceDocumentLinks<TResponse>({
   transport,
   method,

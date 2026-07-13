@@ -190,7 +190,9 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 
 这些工具通过 titlebar menu、command palette、临时 popover、workspace 视图或独立 modal 进入。无关时完全隐藏，不新增常驻 activity bar。
 
-Outline、Symbols 与 Labels 使用侧栏底部的低干扰入口；点击后在侧栏内展开工具面，再次点击收起。Source outline 与 workspace labels 必须来自 Tinymist LSP，点击 main document 中的结果优先回到 Document；跨文件结果才打开 Split Source。Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览和 family name 复制。Profiling 只在用户主动打开时运行 current-file trace，不能成为常驻监控或阻塞正常编译。
+Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
+
+Outline、Symbols 与 Labels 使用侧栏底部的低干扰入口；入口只在鼠标进入底部热区或键盘聚焦时出现，点击后在侧栏内展开工具面，再次点击收起。Outline 只显示 Tinymist `textDocument/documentSymbol` 中的 heading，并保留 provider hierarchy 形成可折叠章节树；Symbols 合并当前文档 `documentSymbol` 与 `workspace/symbol` 中的 `#let` 变量和函数定义；Labels 合并当前文档 label 与 `tinymist.getWorkspaceLabels`，同名多位置形成可折叠节点。字符 Symbol Picker 是独立插入工具，不属于这里的 Symbols。点击 main document 中的结果优先回到 Document；跨文件结果才打开 Split Source。Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览、family name 与可粘贴 `#set text` 复制。Profiling 只在用户主动打开时运行 `tinymist.getDocumentTrace`，并与 Tinymist 一样把原始 trace 交给 Perfetto；不能自造汇总指标、常驻监控或阻塞正常编译。
 
 Typesetter 的 magnifier、色觉模拟和 centered scrolling 值得作为阅读/无障碍偏好评估。Hilbert 的 matrix、plot、diagram、citation 和 visual builder 可作为后置插件化工具；它们必须生成清楚、可继续编辑的 Typst source，不能成为 Core Document 编辑能力的替代品。
 

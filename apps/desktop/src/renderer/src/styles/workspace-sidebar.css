@@ -42,13 +42,13 @@
   padding: 4px 7px;
   border-top: 1px solid var(--tylina-border-subtle);
   background: color-mix(in srgb, var(--tylina-surface-subtle) 96%, transparent);
-  opacity: 0.35;
+  opacity: 0;
+  pointer-events: auto;
   transition: opacity 140ms ease;
 }
 
-.workspaceSidebar:hover .workspaceSidebarToolDock,
-.workspaceSidebar:focus-within .workspaceSidebarToolDock,
-.workspaceSidebarToolDock[data-active='true'] {
+.workspaceSidebarToolDock:hover,
+.workspaceSidebarToolDock:focus-within {
   opacity: 1;
 }
 
@@ -90,9 +90,9 @@
 
 .workspaceSidebarToolPanel > header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
-  padding: 0 10px 0 16px;
+  padding: 0 3px 0 16px;
   border-bottom: 1px solid var(--tylina-border-subtle);
   font-size: 13px;
   font-weight: 650;
@@ -108,7 +108,16 @@
   color: var(--tylina-text-muted);
   background: transparent;
   cursor: default;
+  opacity: 0;
+  pointer-events: none;
   place-items: center;
+  transition: opacity 120ms ease;
+}
+
+.workspaceSidebarToolPanel > header:hover button,
+.workspaceSidebarToolPanel > header:focus-within button {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .workspaceSidebarToolPanel > header button:hover {
@@ -127,34 +136,74 @@
   gap: 1px;
 }
 
-.workspaceSidebarToolList button {
+.workspaceSidebarToolRow {
   display: grid;
-  grid-template-columns: 17px minmax(0, 1fr);
-  gap: 4px;
+  grid-template-columns: 18px minmax(0, 1fr);
   align-items: center;
   width: 100%;
   min-height: 27px;
-  padding: 4px 8px;
+}
+
+.workspaceSidebarToolDisclosure,
+.workspaceSidebarToolItem {
   border: 0;
-  border-radius: 5px;
   color: var(--tylina-text);
   background: transparent;
-  font-size: 11px;
-  text-align: left;
   cursor: default;
 }
 
-.workspaceSidebarToolList button:hover {
-  background: var(--tylina-surface-hover);
+.workspaceSidebarToolItem[data-kind='heading'] {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.workspaceSidebarToolList button span {
+.workspaceSidebarToolDisclosure {
+  display: grid;
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  color: var(--tylina-text-faint);
+  place-items: center;
+}
+
+.workspaceSidebarToolDisclosureSpacer {
+  width: 18px;
+}
+
+.workspaceSidebarToolItem {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  min-height: 27px;
+  padding: 4px 8px 4px 2px;
+  border: 0;
+  border-radius: 5px;
+  font-size: 11px;
+  text-align: left;
+}
+
+.workspaceSidebarToolRow:hover {
+  background: var(--tylina-surface-hover);
+  border-radius: 5px;
+}
+
+.workspaceSidebarToolItem span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.workspaceSidebarToolList button svg {
+.workspaceSidebarToolItem small {
+  overflow: hidden;
+  max-width: 72px;
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceSidebarToolItem svg {
   color: var(--tylina-text-faint);
 }
 
@@ -170,34 +219,6 @@
   color: var(--tylina-danger);
 }
 
-.workspaceSidebarSymbolsCallout {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-  padding: 44px 16px;
-  color: var(--tylina-text-muted);
-  text-align: center;
-}
-
-.workspaceSidebarSymbolsCallout p {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.workspaceSidebarSymbolsCallout button {
-  min-height: 30px;
-  padding: 5px 10px;
-  border: 1px solid var(--tylina-border);
-  border-radius: 6px;
-  color: var(--tylina-text);
-  background: var(--tylina-surface-raised);
-  cursor: default;
-}
-
-.workspaceSidebarSymbolsCallout button:hover {
-  background: var(--tylina-surface-hover);
-}
 
 .workspaceSidebarHeader {
   display: grid;

@@ -1,11 +1,17 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createTypstFontStyleSetting,
   filterFontFamilies,
   normalizeFontResource
 } from '../../../src/renderer/src/fonts/model'
 
 describe('font browser model', () => {
+  test('creates a directly pasteable Typst text style setting', () => {
+    expect(createTypstFontStyleSetting('Noto Sans "CJK"')).toBe(
+      '#set text(font: "Noto Sans \\"CJK\\"")'
+    )
+  })
   test('normalizes and searches Tinymist font resources', () => {
     const families = normalizeFontResource({
       sources: [],

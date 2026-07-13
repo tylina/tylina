@@ -4,11 +4,13 @@ import { createSourceEditorDocument, type LspRange } from '../source-editor/mode
 import { isSameMonacoSourceEditorUri } from '../source-editor/uri'
 
 export interface SidebarSourceItem {
+  id: string
+  kind: 'heading' | 'variable' | 'function' | 'label' | 'label-group' | 'location'
   name: string
   detail: string
   filePath: string
   range: LspRange
-  depth: number
+  children: SidebarSourceItem[]
 }
 
 export function normalizeDocumentOutline(
@@ -16,24 +18,91 @@ export function normalizeDocumentOutline(
   filePath: string
 ): SidebarSourceItem[] {
   if (!Array.isArray(value)) return []
-  return value.flatMap((candidate) => flattenDocumentSymbol(candidate, filePath, 0))
+  return value.flatMap((candidate) => flattenHeadingSymbol(candidate, filePath))
+}
+
+export function normalizeWorkspaceSymbols(
+  value: unknown,
+  workspace: WorkspaceState
+): SidebarSourceItem[] {
+  return normalizeWorkspaceSymbolInformation(value, workspace, (kind) => {
+    if (kind === 12) return 'function'
+    if (kind === 13) return 'variable'
+    return null
+  })
+}
+
+export function normalizeDocumentSymbols(
+  value: unknown,
+  filePath: string
+): SidebarSourceItem[] {
+  return normalizeDocumentSemanticItems(value, filePath, (kind) => {
+    if (kind === 12) return 'function'
+    if (kind === 13) return 'variable'
+    return null
+  })
+}
+
+export function normalizeDocumentLabels(
+  value: unknown,
+  filePath: string
+): SidebarSourceItem[] {
+  return normalizeDocumentSemanticItems(
+    value,
+    filePath,
+    (kind) => kind === 14 ? 'label' : null
+  )
 }
 
 export function normalizeWorkspaceLabels(
   value: unknown,
   workspace: WorkspaceState
 ): SidebarSourceItem[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((candidate) => {
-    if (!isRecord(candidate) || typeof candidate.name !== 'string') return []
-    const location = isRecord(candidate.location) ? candidate.location : null
-    const range = location ? normalizeLspRange(location.range) : null
-    const filePath = location && typeof location.uri === 'string'
-      ? findWorkspaceFilePathForUri(workspace, location.uri)
-      : null
-    return range && filePath
-      ? [{ name: candidate.name, detail: '', filePath, range, depth: 0 }]
-      : []
+  return groupSidebarLabels(normalizeWorkspaceLabelLocations(value, workspace))
+}
+
+export function normalizeWorkspaceLabelLocations(
+  value: unknown,
+  workspace: WorkspaceState
+): SidebarSourceItem[] {
+  return normalizeWorkspaceSymbolInformation(
+    value,
+    workspace,
+    () => 'label'
+  )
+}
+
+export function mergeSidebarSourceItems(
+  ...groups: SidebarSourceItem[][]
+): SidebarSourceItem[] {
+  const merged = new Map<string, SidebarSourceItem>()
+  for (const item of groups.flat()) merged.set(item.id, item)
+  return [...merged.values()]
+}
+
+export function groupSidebarLabels(labels: SidebarSourceItem[]): SidebarSourceItem[] {
+  const labelsByName = new Map<string, SidebarSourceItem[]>()
+  for (const label of labels) {
+    const occurrences = labelsByName.get(label.name) ?? []
+    occurrences.push(label)
+    labelsByName.set(label.name, occurrences)
+  }
+
+  return [...labelsByName.entries()].map(([name, occurrences]) => {
+    if (occurrences.length === 1) return occurrences[0]
+    const first = occurrences[0]
+    return {
+      ...first,
+      id: `label-group:${name}`,
+      kind: 'label-group',
+      detail: String(occurrences.length),
+      children: occurrences.map((occurrence) => ({
+        ...occurrence,
+        id: `${occurrence.id}:location`,
+        kind: 'location',
+        name: `${fileName(occurrence.filePath)}:${occurrence.range.start.line + 1}`
+      }))
+    }
   })
 }
 
@@ -54,25 +123,99 @@ export function lspPositionToSourceOffset(
   return Math.min(lineEnd === -1 ? source.length : lineEnd, lineStart + position.character)
 }
 
-function flattenDocumentSymbol(
+function flattenHeadingSymbol(
   candidate: unknown,
-  filePath: string,
-  depth: number
+  filePath: string
 ): SidebarSourceItem[] {
-  if (!isRecord(candidate) || typeof candidate.name !== 'string') return []
+  if (!isRecord(candidate)) return []
+  const isHeading = candidate.kind === 3 && typeof candidate.name === 'string'
   const range = normalizeLspRange(candidate.selectionRange) ?? normalizeLspRange(candidate.range)
-  if (!range) return []
-  const current = {
-    name: candidate.name,
-    detail: typeof candidate.detail === 'string' ? candidate.detail : '',
-    filePath,
-    range,
-    depth
-  }
-  const children = Array.isArray(candidate.children)
-    ? candidate.children.flatMap((child) => flattenDocumentSymbol(child, filePath, depth + 1))
+  const current: SidebarSourceItem[] = isHeading && range
+    ? [{
+        id: `heading:${filePath}:${range.start.line}:${range.start.character}:${candidate.name as string}`,
+        kind: 'heading',
+        name: candidate.name as string,
+        detail: typeof candidate.detail === 'string' ? candidate.detail : '',
+        filePath,
+        range,
+        children: Array.isArray(candidate.children)
+          ? candidate.children.flatMap((child) => flattenHeadingSymbol(child, filePath))
+          : []
+      }]
     : []
-  return [current, ...children]
+  const liftedChildren = !isHeading && Array.isArray(candidate.children)
+    ? candidate.children.flatMap((child) =>
+        flattenHeadingSymbol(child, filePath)
+      )
+    : []
+  return [...current, ...liftedChildren]
+}
+
+function normalizeDocumentSemanticItems(
+  value: unknown,
+  filePath: string,
+  normalizeKind: (kind: number) => SidebarSourceItem['kind'] | null
+): SidebarSourceItem[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((candidate) => {
+    if (!isRecord(candidate)) return []
+    const kind = typeof candidate.kind === 'number'
+      ? normalizeKind(candidate.kind)
+      : null
+    const range = normalizeLspRange(candidate.selectionRange) ?? normalizeLspRange(candidate.range)
+    const current = kind && typeof candidate.name === 'string' && range
+      ? [{
+          id: `${kind}:${filePath}:${range.start.line}:${range.start.character}:${candidate.name}`,
+          kind,
+          name: candidate.name,
+          detail: typeof candidate.detail === 'string' ? candidate.detail : '',
+          filePath,
+          range,
+          children: []
+        } satisfies SidebarSourceItem]
+      : []
+    const children = Array.isArray(candidate.children)
+      ? normalizeDocumentSemanticItems(candidate.children, filePath, normalizeKind)
+      : []
+    return [...current, ...children]
+  })
+}
+
+function normalizeWorkspaceSymbolInformation(
+  value: unknown,
+  workspace: WorkspaceState,
+  normalizeKind: (kind: number) => SidebarSourceItem['kind'] | null
+): SidebarSourceItem[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((candidate) => {
+    if (
+      !isRecord(candidate) ||
+      typeof candidate.name !== 'string' ||
+      typeof candidate.kind !== 'number'
+    ) return []
+    const kind = normalizeKind(candidate.kind)
+    if (!kind) return []
+    const location = isRecord(candidate.location) ? candidate.location : null
+    const range = location ? normalizeLspRange(location.range) : null
+    const filePath = location && typeof location.uri === 'string'
+      ? findWorkspaceFilePathForUri(workspace, location.uri)
+      : null
+    return range && filePath
+      ? [{
+          id: `${kind}:${filePath}:${range.start.line}:${range.start.character}:${candidate.name}`,
+          kind,
+          name: candidate.name,
+          detail: '',
+          filePath,
+          range,
+          children: []
+        }]
+      : []
+  })
+}
+
+function fileName(filePath: string): string {
+  return filePath.slice(filePath.lastIndexOf('/') + 1) || filePath
 }
 
 function findWorkspaceFilePathForUri(workspace: WorkspaceState, uri: string): string | null {
