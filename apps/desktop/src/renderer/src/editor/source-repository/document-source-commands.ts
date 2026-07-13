@@ -19,6 +19,7 @@ import type {
 import { projectWorkspaceSourceSnapshot } from './editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-repository'
 import type { WorkspaceSourceEditResult } from './types'
+import { applyDocumentPlaceholderAnchorRange } from '../state/document-targets'
 
 interface AcceptedSelection {
   workspaceId: string
@@ -93,7 +94,7 @@ export class DocumentSourceCommands {
     })
   }
 
-  wrapSelection(marker: '*' | '_'): WorkspaceSourceEditResult | null {
+  wrapSelection(marker: '*' | '_' | '`'): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     if (!context) {
       return null
@@ -118,7 +119,8 @@ export class DocumentSourceCommands {
       end: context.selection.end,
       insert,
       operation: { kind: 'standalone' },
-      afterSelection
+      afterSelection,
+      usePlaceholderAnchor: context.selection.start === context.selection.end
     })
   }
 
@@ -488,6 +490,7 @@ export class DocumentSourceCommands {
         | { kind: 'delete-right'; crossesLineBoundary?: boolean }
         | { kind: 'standalone' }
       afterSelection?: SourceSelection
+      usePlaceholderAnchor?: boolean
     }
   ): WorkspaceSourceEditResult {
     const nextSource =
@@ -534,21 +537,26 @@ export class DocumentSourceCommands {
     if (!selectedSourceRange) {
       throw new Error('Expected Document command after-selection to resolve')
     }
-    this.#setState((state) => ({
-      ...projectWorkspaceSourceSnapshot(state, result.snapshot),
-      documentComposition: null,
-      documentAnchor: null,
-      compileError: null,
-      selectedSourceRange,
-      selectionLadderStack: [],
-      documentStructureSelectionReturnTarget: null,
-      documentInvisibleSourceTarget: null,
-      documentProviderCoarseTarget: null,
-      documentSelectionAnchorOffset: null,
-      documentSelectionFocusOffset: null,
-      selectedRenderedPositions: [],
-      selectedRenderedSelectionBoxes: []
-    }))
+    this.#setState((state) => {
+      const nextState = {
+        ...projectWorkspaceSourceSnapshot(state, result.snapshot),
+        documentComposition: null,
+        documentAnchor: null,
+        compileError: null,
+        selectedSourceRange,
+        selectionLadderStack: [],
+        documentStructureSelectionReturnTarget: null,
+        documentInvisibleSourceTarget: null,
+        documentProviderCoarseTarget: null,
+        documentSelectionAnchorOffset: null,
+        documentSelectionFocusOffset: null,
+        selectedRenderedPositions: [],
+        selectedRenderedSelectionBoxes: []
+      }
+      return edit.usePlaceholderAnchor
+        ? applyDocumentPlaceholderAnchorRange(nextState, selectedSourceRange)
+        : nextState
+    })
     return result
   }
 }

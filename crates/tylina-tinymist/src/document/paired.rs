@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use tinymist_std::typst::TypstDocument;
-use typst::syntax::{LinkedNode, Source, SyntaxKind};
+use typst::syntax::{LinkedNode, Source, SyntaxKind, ast};
 
 use super::target::{
     collapsed_source_range, document_target_for_semantic_node, document_target_source_range,
@@ -178,6 +178,9 @@ fn document_paired_kind_and_content_range(
     let (kind, delimiter_kind) = match node.kind() {
         SyntaxKind::Strong => (DocumentPairedTargetKind::Strong, SyntaxKind::Star),
         SyntaxKind::Emph => (DocumentPairedTargetKind::Emph, SyntaxKind::Underscore),
+        SyntaxKind::Raw if node.cast::<ast::Raw>().is_some_and(|raw| !raw.block()) => {
+            (DocumentPairedTargetKind::Raw, SyntaxKind::RawDelim)
+        }
         _ => return None,
     };
     let opening = node.leftmost_leaf()?;

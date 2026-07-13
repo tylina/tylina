@@ -79,11 +79,13 @@ describe('document keyboard controller', () => {
 
     routeDocumentKeyboardEvent(keyboardEvent('*'), controls)
     routeDocumentKeyboardEvent(keyboardEvent('_'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('`'), controls)
     routeDocumentKeyboardEvent(keyboardEvent('b', { metaKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent('I', { metaKey: true }), controls)
 
     expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(1, '*')
     expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(2, '_')
+    expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(3, '`')
     expect(controls.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
       1,
       'strong'

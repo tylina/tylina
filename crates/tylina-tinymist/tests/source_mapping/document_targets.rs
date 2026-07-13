@@ -662,14 +662,15 @@ fn keeps_intrinsically_invisible_bindings_invisible_when_they_contain_content() 
 }
 
 #[test]
-fn exposes_strong_and_emph_as_provider_confirmed_paired_targets() {
-    let source = "_emph_ *strong*\n";
+fn exposes_inline_pairs_as_provider_confirmed_targets() {
+    let source = "_emph_ *strong* `raw`\n";
     let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
     let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
     for (expression, content, expected_kind) in [
         ("_emph_", "emph", DocumentPairedTargetKind::Emph),
         ("*strong*", "strong", DocumentPairedTargetKind::Strong),
+        ("`raw`", "raw", DocumentPairedTargetKind::Raw),
     ] {
         let pair_start = source.find(expression).expect("fixture has paired target");
         let pair_end = pair_start + expression.len();
@@ -704,8 +705,8 @@ fn exposes_strong_and_emph_as_provider_confirmed_paired_targets() {
 }
 
 #[test]
-fn moves_a_caret_after_strong_or_emph_back_inside_the_closing_marker() {
-    for expression in ["_emph_", "*strong*"] {
+fn moves_a_caret_after_an_inline_pair_back_inside_the_closing_marker() {
+    for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_end = expression.len() - 1;
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
@@ -724,7 +725,7 @@ fn moves_a_caret_after_strong_or_emph_back_inside_the_closing_marker() {
 
 #[test]
 fn resolves_inline_style_content_edges_as_complete_navigation_targets() {
-    for expression in ["_emph_", "*strong*"] {
+    for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_start = 1;
         let content_end = expression.len() - 1;
@@ -764,7 +765,7 @@ fn resolves_inline_style_content_edges_as_complete_navigation_targets() {
 
 #[test]
 fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
-    for expression in ["_emph_", "*strong*"] {
+    for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_end = expression.len() - 1;
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
@@ -790,8 +791,8 @@ fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
 }
 
 #[test]
-fn resolves_empty_strong_and_emph_pairs_as_atomic_deletion_targets() {
-    for expression in ["**", "__"] {
+fn resolves_empty_inline_pairs_as_atomic_deletion_targets() {
+    for expression in ["**", "__", "``"] {
         let source = format!("{expression}\n");
         let caret = 1;
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
@@ -825,7 +826,7 @@ fn resolves_empty_strong_and_emph_pairs_as_atomic_deletion_targets() {
 
 #[test]
 fn protects_nonempty_inline_style_delimiters_at_content_edges() {
-    for expression in ["_emph_", "*strong*"] {
+    for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_start = 1;
         let content_end = expression.len() - 1;
@@ -861,7 +862,7 @@ fn protects_nonempty_inline_style_delimiters_at_content_edges() {
 
 #[test]
 fn expands_selection_across_inline_style_markers_to_the_complete_pair() {
-    for expression in ["_emph_", "*strong*"] {
+    for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");
         let content_start = 1;
         let content_end = expression.len() - 1;

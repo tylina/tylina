@@ -964,7 +964,7 @@ function applyDocumentTextCaretRange(
   }
 }
 
-function applyDocumentPlaceholderAnchorRange(
+export function applyDocumentPlaceholderAnchorRange(
   state: EditorState,
   selectedSourceRange: SourceRange
 ): EditorState {

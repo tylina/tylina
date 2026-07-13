@@ -27,7 +27,7 @@ export interface DocumentKeyboardControls {
   sourceCommands: {
     insertLineBelow(): unknown
     insertText(text: string): unknown
-    wrapSelection(marker: '*' | '_'): unknown
+    wrapSelection(marker: '*' | '_' | '`'): unknown
   }
   targetResolution: Pick<
     DocumentTargetResolutionController,
@@ -168,7 +168,7 @@ export function routeDocumentKeyboardEvent(
     controls.targetResolution.resolveDocumentTargetMove(direction)
     return
   }
-  if (event.key === '*' || event.key === '_') {
+  if (event.key === '*' || event.key === '_' || event.key === '`') {
     event.preventDefault()
     controls.sourceCommands.wrapSelection(event.key)
     return

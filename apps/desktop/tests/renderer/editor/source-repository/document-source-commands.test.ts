@@ -113,19 +113,28 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
   })
 
-  test('inserts paired inline-style markers as one atomic edit with the caret inside', async () => {
+  test.each(['*', '_', '`'] as const)(
+    'inserts the %s pair as one atomic edit with a placeholder caret inside',
+    async (marker) => {
     const harness = createHarness('Text')
 
-    expect(harness.commands.wrapSelection('_')?.status).toBe('applied')
+      expect(harness.commands.wrapSelection(marker)?.status).toBe('applied')
 
-    const state = harness.flush()
-    expect(readWorkspaceMainSource(state.workspace)).toBe('Text__')
-    expect(state.selectedSourceRange?.start.offset).toBe('Text_'.length)
-    expect(state.selectedSourceRange?.end.offset).toBe('Text_'.length)
+      const state = harness.flush()
+      const pairedSource = `Text${marker}${marker}`
+      const caret = `Text${marker}`.length
+      expect(readWorkspaceMainSource(state.workspace)).toBe(pairedSource)
+      expect(state.selectedSourceRange?.start.offset).toBe(caret)
+      expect(state.selectedSourceRange?.end.offset).toBe(caret)
+      expect(state.documentAnchor?.selectedSourceRange).toEqual(state.selectedSourceRange)
+      expect(createEditorCompileWorkspace(state).files[
+        state.workspace.mainFilePath
+      ]?.contents).toBe(`Text${marker}\u00A0${marker}`)
 
-    await harness.runtime.repository.undo('/untitled/main.typ')
-    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
-  })
+      await harness.runtime.repository.undo('/untitled/main.typ')
+      expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
+    }
+  )
 
   test('wraps a source-backed selection and keeps the complete paired structure selected', () => {
     const source = 'emph'

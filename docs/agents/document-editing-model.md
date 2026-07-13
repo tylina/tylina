@@ -204,11 +204,11 @@ Right 的下一步可以是 `[|English]`；越出全部内部 text 后才进入�
 
 ### 成对 structure
 
-Strong 与 emph 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。Document 不扫描 `*` 或 `_`，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；恰好选中 content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。
+Strong、emph 与 inline raw 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。Document 不扫描 `*`、`_` 或 backtick，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；恰好选中 strong/emph content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。Inline raw content 仍是可直接点击、移动和输入的 text editing slot。
 
-输入 `*`、`_` 时以一次 source action 插入成对 marker，collapsed caret 落在 pair 内；包裹非折叠 selection 后保持完整 pair 被选中。Strong/emph 的正文仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
+输入 `*`、`_` 或 inline backtick 时以一次 source action 插入成对 marker，collapsed caret 通过 preview-only placeholder anchor 落在 pair 内，placeholder 不进入 canonical source/history；包裹非折叠 selection 后保持完整 pair 被选中。Pair content 仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
 
-正文 caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；只有 provider 确认 content range 为空时才一次删除整对。
+Pair content caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；只有 provider 确认 content range 为空时才一次删除整对。
 
 ### Invisible source
 
@@ -457,7 +457,7 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - 多个 leading blank lines 可以逐行到达，whitespace hint 计数正确；
 - `#box[Text]`、多 content block、nested structure 的内外导航不循环；
 - `$x + y$`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；open-ended field access/ref 从终止符向内先选择完整 token，向外恢复到终止符之后；
-- strong/emph 的 marker、content selection、toggle 与删空退化都只使用 provider-confirmed pair/content ranges，不出现半边 delimiter selection；
+- strong/emph/inline raw 的 marker、content selection、边界删除与删空退化都只使用 provider-confirmed pair/content ranges，不出现半边 delimiter selection；strong/emph toggle 同样只消费该 provider contract；
 - Invisible 与 provider coarse 的两侧 boundary 都是完整 source target/Lens，Lens commit 后从外侧继续且不重开同一段；
 - `#figure(..., caption: [Caption]) <label>` 的外层 range 含 label，caption 仍可 text edit；
 - 邻接 structure 的 Backspace/Delete 先 selection 后删除；
