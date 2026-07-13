@@ -519,7 +519,12 @@ export function PreviewPane({
             ? svgPages.map((page) => {
             const overlaySelectionBoxes =
               sourceLensDraft?.anchorBoxes ?? selectedRenderedSelectionBoxes
-            const pageSelectionBoxes = overlaySelectionBoxes.filter(
+            const visibleSelectionBoxes =
+              sourceLensDraft &&
+              sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset
+                ? []
+                : overlaySelectionBoxes
+            const pageSelectionBoxes = visibleSelectionBoxes.filter(
               (box) => box.pageIndex === page.pageIndex
             )
             const sourceLensAnchorBox =

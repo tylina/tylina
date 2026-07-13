@@ -262,6 +262,9 @@ export function App({
     insertDocumentText: (text) => {
       documentSourceCommandsRef.current?.insertText(text)
     },
+    insertDocumentLineBelow: () => {
+      documentSourceCommandsRef.current?.insertLineBelow()
+    },
     sourceRepository: () => editorSourceRuntimeRef.current!.repository
   })
   const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})

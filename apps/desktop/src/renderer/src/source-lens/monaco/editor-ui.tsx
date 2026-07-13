@@ -197,7 +197,7 @@ export function SourceLensMonacoEditor({
       minimap: { enabled: false },
       model,
       overviewRulerLanes: 0,
-      padding: { top: 5, bottom: 5 },
+      padding: { top: 3, bottom: 3 },
       quickSuggestions: {
         comments: false,
         other: true,

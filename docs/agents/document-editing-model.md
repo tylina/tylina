@@ -379,7 +379,8 @@ Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 
 1. 按上述 finish 规则等待或结束当前 draft；失败时取消，不能把不可编译 draft 写进 canonical source；
 2. 从原 target 对应边界和方向请求相邻 Document target；
 3. invisible lens 从 invisible range 外侧开始，避免重开同一 target；
-4. 若新 source 尚无成功 mapping，保持 source-backed selection 与 last-successful preview，不使用旧 geometry 猜相邻 target。
+4. Enter、Escape 或未显式指定方向的退出同样从 invisible/coarse range 右侧继续；若该边界已经是文件末尾，则通过 canonical source command 在下方插入新行，保证退出后始终存在可达编辑位；
+5. 若新 source 尚无成功 mapping，保持 source-backed selection 与 last-successful preview，不使用旧 geometry 猜相邻 target。
 
 Lens UI 规格见 `product-design.md`。
 

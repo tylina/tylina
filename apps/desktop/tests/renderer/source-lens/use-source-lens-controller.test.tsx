@@ -2,12 +2,15 @@
 
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
   applyRenderedSvgPages,
+  applyDocumentTargetMoveIntent,
+  applySelectedRenderedPositions,
   applySelectedSourceRange,
+  createDocumentTargetMoveIntent,
   createInitialEditorState,
   markEditorCompileFailed,
   type EditorState
@@ -36,6 +39,8 @@ let container: HTMLDivElement | null = null
 let root: ReturnType<typeof createRoot> | null = null
 let repository: MonacoWorkspaceSourceRepository | null = null
 let harness: SourceLensHarnessApi | null = null
+let exitResolver: SourceLensExitTargetResolver | null = null
+let insertDocumentLineBelow = vi.fn()
 
 beforeAll(() => {
   initializeTylinaMonacoServices()
@@ -54,6 +59,8 @@ afterEach(() => {
   container = null
   repository = null
   harness = null
+  exitResolver = null
+  insertDocumentLineBelow = vi.fn()
 })
 
 describe('source lens controller finish lifecycle', () => {
@@ -105,6 +112,55 @@ describe('source lens controller finish lifecycle', () => {
     expect(readRepositorySource()).toBe(source)
     expect(harness?.editorState.sourceLensPreview).toBeNull()
   })
+
+  test.each([
+    ['Escape', (controller: SourceLensController) => controller.handleCancelSourceLens()],
+    ['Enter', (controller: SourceLensController) => controller.requestSourceLensFinish()]
+  ])('%s leaves an unchanged invisible-source lens toward the right', async (_, finish) => {
+    const source = 'Alpha\n#set text(size: 12pt)\nBeta\n'
+    const initialState = createInvisibleTargetState(
+      source,
+      source.indexOf('#set'),
+      source.indexOf('\nBeta')
+    )
+    const resolveExit = vi.fn<SourceLensExitTargetResolver>()
+    exitResolver = resolveExit
+    await renderHarness(initialState)
+
+    expect(harness?.controller.sourceLensDraft?.triggerKind).toBe('invisible-source')
+
+    await act(async () => {
+      if (harness) {
+        finish(harness.controller)
+      }
+    })
+
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(resolveExit).toHaveBeenCalledWith(
+      expect.any(Object),
+      'right',
+      'character',
+      expect.any(Function)
+    )
+    expect(insertDocumentLineBelow).not.toHaveBeenCalled()
+  })
+
+  test('creates a line below when Escape leaves an invisible-source lens at source end', async () => {
+    const source = 'Alpha\n#set text(size: 12pt)'
+    const start = source.indexOf('#set')
+    const initialState = createInvisibleTargetState(source, start, source.length)
+    const resolveExit = vi.fn<SourceLensExitTargetResolver>()
+    exitResolver = resolveExit
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.handleCancelSourceLens()
+    })
+
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(insertDocumentLineBelow).toHaveBeenCalledTimes(1)
+    expect(resolveExit).not.toHaveBeenCalled()
+  })
 })
 
 interface SourceLensHarnessApi {
@@ -116,7 +172,7 @@ interface SourceLensHarnessApi {
 function SourceLensHarness({ initialState }: { initialState: EditorState }): null {
   const [editorState, setEditorState] = useState(initialState)
   const editorStateRef = useRef(editorState)
-  const exitResolverRef = useRef<SourceLensExitTargetResolver | null>(null)
+  const exitResolverRef = useRef<SourceLensExitTargetResolver | null>(exitResolver)
   editorStateRef.current = editorState
   const controller = useSourceLensController({
     editorState,
@@ -126,6 +182,7 @@ function SourceLensHarness({ initialState }: { initialState: EditorState }): nul
     selectedWorkspaceSourceText: null,
     resolveDocumentTargetMoveFromStateRef: exitResolverRef,
     insertDocumentText: () => undefined,
+    insertDocumentLineBelow,
     sourceRepository: () => requireRepository()
   })
   harness = { controller, editorState, setEditorState }
@@ -160,6 +217,34 @@ function createLensState(source: string): EditorState {
     rendered,
     createSourceRangeForOffsets(rendered, mathStart, mathStart + '$x$'.length)
   )
+}
+
+function createInvisibleTargetState(
+  source: string,
+  start: number,
+  end: number
+): EditorState {
+  const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+  const candidateRange = createSourceRangeForOffsets(rendered, start)
+  const selected = applySelectedRenderedPositions(
+    applySelectedSourceRange(rendered, candidateRange),
+    [{ pageIndex: 0, x: 72, y: 100, height: 16, kind: 'text' }]
+  )
+  const targeted = applyDocumentTargetMoveIntent(
+    selected,
+    createDocumentTargetMoveIntent({
+      candidateRange,
+      direction: 'right',
+      target: {
+        kind: 'invisibleSource',
+        range: createSourceRangeForOffsets(rendered, start, end)
+      }
+    })
+  )
+  if (!targeted) {
+    throw new Error('Expected invisible source target state')
+  }
+  return targeted
 }
 
 function createMathDraft(state: EditorState, source: string): SourceLensDraft {
