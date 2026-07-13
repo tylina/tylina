@@ -176,6 +176,7 @@ export function PreviewPane({
   const incrementalSvgRenderJobKeyRef = useRef<string | null>(null)
   const incrementalSvgRehydrateRequestKeyRef = useRef<string | null>(null)
   const inputBridgeRef = useRef<HTMLTextAreaElement>(null)
+  const handledDocumentFocusRequestRef = useRef(0)
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
@@ -214,6 +215,7 @@ export function PreviewPane({
     : (inputBridgePlacement ?? retainedInputBridgePlacement)
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
+  const hasSourceLensDraft = sourceLensDraft !== null
   const whitespaceHintPosition =
     sourceLensDraft || !documentWhitespaceHint ? null : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
@@ -419,6 +421,13 @@ export function PreviewPane({
       return
     }
 
+    const hasNewDocumentFocusRequest =
+      handledDocumentFocusRequestRef.current !== documentFocusRequest
+    handledDocumentFocusRequestRef.current = documentFocusRequest
+    if (hasSourceLensDraft) {
+      return
+    }
+
     if (!activeInputBridgePlacement) {
       if (!hasDocumentSelectionFeedback) {
         return
@@ -431,7 +440,7 @@ export function PreviewPane({
 
       const activeElement = document.activeElement
       if (
-        documentFocusRequest > 0 ||
+        hasNewDocumentFocusRequest ||
         activeElement === document.body ||
         !activeElement ||
         !isInteractiveDocumentControl(activeElement)
@@ -447,7 +456,7 @@ export function PreviewPane({
     }
 
     const activeElement = document.activeElement
-    if (documentFocusRequest > 0) {
+    if (hasNewDocumentFocusRequest) {
       inputBridge.focus({ preventScroll: true })
       return
     }
@@ -465,6 +474,7 @@ export function PreviewPane({
     inputBridgePageIndex,
     hasDocumentSelectionFeedback,
     documentFocusRequest,
+    hasSourceLensDraft,
     activeInputBridgePlacement?.style.left,
     activeInputBridgePlacement?.style.top,
     activeInputBridgePlacement?.style.height

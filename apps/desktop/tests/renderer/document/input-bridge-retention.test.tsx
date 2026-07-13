@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
 import type { EditorState } from '../../../src/renderer/src/editor/state'
+import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -74,6 +75,55 @@ describe('Document input bridge retention', () => {
 
     expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
   })
+
+  test('consumes each explicit document focus request only once', async () => {
+    const { root, container } = mountPreviewPane()
+    const externalInput = document.createElement('textarea')
+    document.body.append(externalInput)
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        caretX: 24,
+        preserveInputBridgePlacement: false,
+        documentFocusRequest: 1
+      }))
+    })
+    const inputBridge = container.querySelector('[data-testid="document-input-bridge"]')
+    expect(document.activeElement).toBe(inputBridge)
+
+    externalInput.focus()
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        caretX: 36,
+        preserveInputBridgePlacement: false,
+        documentFocusRequest: 1
+      }))
+    })
+
+    expect(document.activeElement).toBe(externalInput)
+    externalInput.remove()
+  })
+
+  test('does not let a document focus request steal focus while a source lens is active', async () => {
+    const { root } = mountPreviewPane()
+    const externalInput = document.createElement('textarea')
+    document.body.append(externalInput)
+    externalInput.focus()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        preserveInputBridgePlacement: false,
+        documentFocusRequest: 1,
+        sourceLensDraft: createTestSourceLensDraft()
+      }))
+    })
+
+    expect(document.activeElement).toBe(externalInput)
+    externalInput.remove()
+  })
 })
 
 function mountPreviewPane(): { root: Root; container: HTMLDivElement } {
@@ -87,11 +137,17 @@ function mountPreviewPane(): { root: Root; container: HTMLDivElement } {
 
 function createPreviewPane({
   hasCaret,
+  caretX = 24,
   preserveInputBridgePlacement,
+  documentFocusRequest = 0,
+  sourceLensDraft = null,
   onKeyDown = () => undefined
 }: {
   hasCaret: boolean
+  caretX?: number
   preserveInputBridgePlacement: boolean
+  documentFocusRequest?: number
+  sourceLensDraft?: SourceLensDraft | null
   onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void
 }): ReactElement {
   const svgPages: EditorState['preview']['svgPages'] = [
@@ -102,7 +158,7 @@ function createPreviewPane({
     }
   ]
   const selectedRenderedPositions: EditorState['selectedRenderedPositions'] = hasCaret
-    ? [{ pageIndex: 0, x: 24, y: 32, height: 14, kind: 'text' }]
+    ? [{ pageIndex: 0, x: caretX, y: 32, height: 14, kind: 'text' }]
     : []
 
   return (
@@ -113,8 +169,9 @@ function createPreviewPane({
       whitespaceHintDisplay={null}
       selectedRenderedPositions={selectedRenderedPositions}
       selectedRenderedSelectionBoxes={[]}
-      sourceLensDraft={null}
+      sourceLensDraft={sourceLensDraft}
       preserveInputBridgePlacement={preserveInputBridgePlacement}
+      documentFocusRequest={documentFocusRequest}
       canCommitSourceLensDraft={false}
       canOpenSourceLens={false}
       sourceLensLanguageContext={null}
@@ -134,4 +191,20 @@ function createPreviewPane({
       onActivateDocumentSurface={vi.fn()}
     />
   )
+}
+
+function createTestSourceLensDraft(): SourceLensDraft {
+  return {
+    sessionId: 1,
+    range: {
+      filePath: '/main.typ',
+      start: { path: '/main.typ', offset: 0, line: 0, column: 0 },
+      end: { path: '/main.typ', offset: 4, line: 0, column: 4 }
+    },
+    value: '#set',
+    originalValue: '#set',
+    anchorBoxes: [{ pageIndex: 0, x: 24, y: 32, width: 32, height: 14 }],
+    sourceRevision: 0,
+    triggerKind: 'provider-coarse'
+  }
 }
