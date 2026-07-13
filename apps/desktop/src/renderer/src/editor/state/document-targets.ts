@@ -14,7 +14,6 @@ import {
 import type { RenderedSelectionBox } from '../rendered-overlay'
 import {
   createSourceRangeForSelection,
-  createSourceSelectionForRange,
   type SourceSelection
 } from '../source-pane'
 import {
@@ -42,16 +41,34 @@ import type {
   EditorState
 } from '../types'
 import { readWorkspaceMainSource } from '../workspace-source'
+import { createDocumentTargetBoundaryMoveRange } from './document-target-boundaries'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
   direction: DocumentArrowDirection,
   granularity: DocumentMoveGranularity = 'character'
 ): SourceRange | null {
-  if (state.documentInvisibleSourceTarget && isDocumentEditingSurfaceActive(state)) {
+  const sourceTarget =
+    state.documentInvisibleSourceTarget ?? state.documentProviderCoarseTarget
+  if (sourceTarget && isDocumentEditingSurfaceActive(state)) {
     return createDocumentTargetBoundaryMoveRange(
       state,
-      state.documentInvisibleSourceTarget.range,
+      sourceTarget.range,
+      direction
+    )
+  }
+
+  const structureTarget = state.documentStructureSelectionReturnTarget
+  if (
+    structureTarget?.openEnded &&
+    structureTarget.enteredByDirection === direction &&
+    state.selectedSourceRange &&
+    !isCollapsedSourceRange(state.selectedSourceRange) &&
+    isDocumentEditingSurfaceActive(state)
+  ) {
+    return createDocumentTargetBoundaryMoveRange(
+      state,
+      state.selectedSourceRange,
       direction
     )
   }
@@ -103,34 +120,6 @@ export function applyDocumentStructureSelectionReturnMove(
   }
 
   return applyDocumentSelectionOriginRange(state, returnTarget)
-}
-
-function createDocumentTargetBoundaryMoveRange(
-  state: EditorState,
-  range: SourceRange,
-  direction: DocumentArrowDirection
-): SourceRange | null {
-  const source = state.workspace.files[range.filePath]?.contents
-  if (source === undefined) {
-    return null
-  }
-  const selection = createSourceSelectionForRange({
-    source,
-    mainFilePath: range.filePath,
-    selectedSourceRange: range
-  })
-  if (!selection) {
-    return null
-  }
-
-  return createCollapsedSourceRange({
-    source,
-    mainFilePath: range.filePath,
-    offset:
-      direction === 'left' || direction === 'up'
-        ? previousSourceOffset(source, selection.start)
-        : nextSourceOffset(source, selection.end)
-  })
 }
 
 export function createDocumentTargetMoveContext(
@@ -203,7 +192,8 @@ export function createDocumentTargetMoveIntent({
       kind: 'invisible-source',
       range: target.range,
       returnRange: candidateRange,
-      fromDirection: direction
+      fromDirection: direction,
+      ...(target.openEnded ? { openEnded: true } : {})
     }
   }
 
@@ -212,7 +202,8 @@ export function createDocumentTargetMoveIntent({
       kind: 'provider-coarse',
       range: target.range,
       returnRange: candidateRange,
-      fromDirection: direction
+      fromDirection: direction,
+      ...(target.openEnded ? { openEnded: true } : {})
     }
   }
 
@@ -220,7 +211,8 @@ export function createDocumentTargetMoveIntent({
     kind: 'visible-structure',
     range: target.range,
     returnRange: candidateRange,
-    fromDirection: direction
+    fromDirection: direction,
+    ...(target.openEnded ? { openEnded: true } : {})
   }
 }
 
@@ -337,14 +329,20 @@ export function applyDocumentDeletionTargetResolution(
     return applyDocumentInvisibleSourceRange(state, target.range, {
       enteredByDirection,
       range: target.range,
-      returnRange: selectedSourceRange
+      returnRange: selectedSourceRange,
+      ...(target.openEnded ? { openEnded: true } : {})
     })
   }
 
   return applyDocumentStructureSelectionRange(
     state,
     target.range,
-    createDocumentStructureSelectionOrigin(state, enteredByDirection, selectedSourceRange)
+    createDocumentStructureSelectionOrigin(
+      state,
+      enteredByDirection,
+      selectedSourceRange,
+      target.openEnded
+    )
   )
 }
 
@@ -384,19 +382,26 @@ export function applyDocumentTargetMoveIntent(
       return applyDocumentStructureSelectionRange(
         state,
         intent.range,
-        createDocumentStructureSelectionOrigin(state, intent.fromDirection, intent.returnRange)
+        createDocumentStructureSelectionOrigin(
+          state,
+          intent.fromDirection,
+          intent.returnRange,
+          intent.openEnded
+        )
       )
     case 'invisible-source':
       return applyDocumentInvisibleSourceRange(state, intent.range, {
         enteredByDirection: intent.fromDirection,
         range: intent.range,
-        returnRange: intent.returnRange
+        returnRange: intent.returnRange,
+        ...(intent.openEnded ? { openEnded: true } : {})
       })
     case 'provider-coarse':
       return applyDocumentProviderCoarseRange(state, intent.range, {
         enteredByDirection: intent.fromDirection,
         range: intent.range,
-        returnRange: intent.returnRange
+        returnRange: intent.returnRange,
+        ...(intent.openEnded ? { openEnded: true } : {})
       })
   }
 }
@@ -414,7 +419,8 @@ function hasActiveDocumentFeedback(state: EditorState): boolean {
 function createDocumentStructureSelectionOrigin(
   state: EditorState,
   enteredByDirection: DocumentArrowDirection,
-  fallbackOriginRange: SourceRange
+  fallbackOriginRange: SourceRange,
+  openEnded = false
 ): DocumentStructureSelectionReturnTarget {
   const originRange = cloneSourceRange(state.selectedSourceRange ?? fallbackOriginRange)
   const originKind =
@@ -428,7 +434,8 @@ function createDocumentStructureSelectionOrigin(
   return {
     enteredByDirection,
     originKind,
-    originRange
+    originRange,
+    ...(openEnded ? { openEnded: true } : {})
   }
 }
 
@@ -507,7 +514,8 @@ export function applyDocumentStructureSelectionRange(
       ? {
           enteredByDirection: returnTarget.enteredByDirection,
           originKind: returnTarget.originKind,
-          originRange: cloneSourceRange(returnTarget.originRange)
+          originRange: cloneSourceRange(returnTarget.originRange),
+          ...(returnTarget.openEnded ? { openEnded: true } : {})
         }
       : null,
     documentInvisibleSourceTarget: null,
@@ -536,14 +544,16 @@ export function applyDocumentPointTargetResolution(
     return applyDocumentInvisibleSourceRange(state, target.range, {
       enteredByDirection: 'right',
       range: target.range,
-      returnRange: pointRange
+      returnRange: pointRange,
+      ...(target.openEnded ? { openEnded: true } : {})
     })
   }
 
   return applyDocumentProviderCoarseRange(state, target.range, {
     enteredByDirection: 'right',
     range: target.range,
-    returnRange: pointRange
+    returnRange: pointRange,
+    ...(target.openEnded ? { openEnded: true } : {})
   })
 }
 
@@ -567,7 +577,8 @@ function applyDocumentInvisibleSourceRange(
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
       returnRange: cloneSourceRange(target.returnRange),
-      anchorBoxes: createDocumentTargetAnchorBoxes(state)
+      anchorBoxes: createDocumentTargetAnchorBoxes(state),
+      ...(target.openEnded ? { openEnded: true } : {})
     },
     documentProviderCoarseTarget: null,
     documentSelectionAnchorOffset: null,
@@ -598,7 +609,8 @@ function applyDocumentProviderCoarseRange(
       enteredByDirection: target.enteredByDirection,
       range: cloneSourceRange(target.range),
       returnRange: cloneSourceRange(target.returnRange),
-      anchorBoxes: createDocumentTargetAnchorBoxes(state)
+      anchorBoxes: createDocumentTargetAnchorBoxes(state),
+      ...(target.openEnded ? { openEnded: true } : {})
     },
     documentSelectionAnchorOffset: null,
     documentSelectionFocusOffset: null,

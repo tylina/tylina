@@ -14,6 +14,8 @@ import {
   createDocumentCaretMoveTargetRange,
   createDocumentDeletionTargetContext,
   createDocumentDeletionTargetProbeRange,
+  createDocumentOpenEndedExitSourceRange,
+  createDocumentSourceTargetBoundaryAnchorRange,
   createDocumentSelectionMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
@@ -34,7 +36,9 @@ import {
 
 type DocumentTargetResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'documentTargetForSourceOffset' | 'labelAttachTargetForSourceOffset'
+  | 'documentTargetForSourceOffset'
+  | 'labelAttachTargetForSourceOffset'
+  | 'prepareSourceEdit'
 >
 
 export interface DocumentTargetResolutionController {
@@ -127,6 +131,89 @@ export function useDocumentTargetResolution({
     granularity: DocumentMoveGranularity = 'character',
     onSettled?: () => void
   ): void {
+    const openEndedRange = createDocumentOpenEndedExitSourceRange(sourceState, direction)
+    if (documentIntelligence && openEndedRange) {
+      const source = sourceState.workspace.files[openEndedRange.filePath]?.contents
+      if (source !== undefined) {
+        const workspace = createDocumentTargetMoveWorkspace(sourceState)
+        const requestKey = createEditorCompileRequestKey(sourceState)
+        const replacement = source.slice(
+          openEndedRange.start.offset,
+          openEndedRange.end.offset
+        )
+
+        void documentIntelligence
+          .prepareSourceEdit({
+            workspace,
+            filePath: openEndedRange.filePath,
+            startOffset: openEndedRange.start.offset,
+            endOffset: openEndedRange.end.offset,
+            replacement
+          })
+          .then((plan) => {
+            if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
+              requestKey,
+              workspace,
+              previousRange: openEndedRange
+            })) {
+              onSettled?.()
+              return
+            }
+
+            if (plan.replacement !== replacement) {
+              sourceCommands.replaceSelection(plan.replacement)
+              onSettled?.()
+              return
+            }
+
+            resolveDocumentTargetMoveAfterPlanning(
+              editorStateRef.current,
+              direction,
+              granularity,
+              onSettled
+            )
+          })
+          .catch(() => {
+            resolveDocumentTargetMoveAfterPlanning(
+              editorStateRef.current,
+              direction,
+              granularity,
+              onSettled
+            )
+          })
+        return
+      }
+    }
+
+    resolveDocumentTargetMoveAfterPlanning(
+      sourceState,
+      direction,
+      granularity,
+      onSettled
+    )
+  }
+
+  function resolveDocumentTargetMoveAfterPlanning(
+    sourceState: EditorState,
+    direction: DocumentArrowDirection,
+    granularity: DocumentMoveGranularity,
+    onSettled?: () => void
+  ): void {
+    const boundaryAnchorRange = createDocumentSourceTargetBoundaryAnchorRange(
+      sourceState,
+      direction
+    )
+    if (boundaryAnchorRange) {
+      updateEditorStateSynchronously((currentState) =>
+        applyDocumentTargetMoveIntent(currentState, {
+          kind: 'placeholder-anchor',
+          range: boundaryAnchorRange
+        }) ?? currentState
+      )
+      onSettled?.()
+      return
+    }
+
     const returnState = applyDocumentStructureSelectionReturnMove(sourceState, direction)
     if (returnState) {
       updateEditorStateSynchronously((currentState) =>

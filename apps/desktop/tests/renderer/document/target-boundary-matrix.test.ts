@@ -242,6 +242,29 @@ describe('document target boundary matrix', () => {
     expect(restored?.documentStructureSelectionReturnTarget).toBeNull()
   })
 
+  test('coarse Lens exit probes outside the complete source target instead of reopening it', () => {
+    const source = 'A <coarse> B'
+    const expressionStart = source.indexOf('<coarse>')
+    const expressionEnd = expressionStart + '<coarse>'.length
+    const rendered = renderSource(source)
+    const targetRange = sourceRange(rendered, expressionStart, expressionEnd)
+    const selected = applyDocumentTargetMoveIntent(
+      selectCaret(rendered, expressionStart - 1),
+      createDocumentTargetMoveIntent({
+        candidateRange: sourceRange(rendered, expressionStart),
+        direction: 'right',
+        target: { kind: 'providerCoarse', range: targetRange, openEnded: true }
+      })
+    )
+
+    expect(createDocumentCaretMoveTargetRange(selected ?? rendered, 'right')).toEqual(
+      sourceRange(rendered, expressionEnd + 1)
+    )
+    expect(createDocumentCaretMoveTargetRange(selected ?? rendered, 'left')).toEqual(
+      sourceRange(rendered, expressionStart - 1)
+    )
+  })
+
   test('invisible boundaries select the semantic source and open an invisible Lens', () => {
     const source = 'Alpha\n#set text(red)\nBeta\n'
     const rendered = renderSource(source)

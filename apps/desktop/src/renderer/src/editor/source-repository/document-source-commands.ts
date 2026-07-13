@@ -80,6 +80,19 @@ export class DocumentSourceCommands {
     })
   }
 
+  replaceSelection(text: string): WorkspaceSourceEditResult | null {
+    const context = this.#createContext({ allowSemanticTarget: true })
+    if (!context) {
+      return null
+    }
+    return this.#apply(context, {
+      start: context.selection.start,
+      end: context.selection.end,
+      insert: text,
+      operation: { kind: 'standalone' }
+    })
+  }
+
   wrapSelection(marker: '*' | '_'): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     if (!context) {
@@ -397,11 +410,13 @@ export class DocumentSourceCommands {
     this.#compositionContext = null
   }
 
-  #createContext(): DocumentSourceCommandContext | null {
+  #createContext({
+    allowSemanticTarget = false
+  }: { allowSemanticTarget?: boolean } = {}): DocumentSourceCommandContext | null {
     const state = this.#getState()
     if (
-      state.documentInvisibleSourceTarget ||
-      state.documentProviderCoarseTarget ||
+      (!allowSemanticTarget &&
+        (state.documentInvisibleSourceTarget || state.documentProviderCoarseTarget)) ||
       state.sourceLensPreview ||
       !(
         state.mode === 'document' ||

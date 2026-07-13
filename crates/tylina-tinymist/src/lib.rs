@@ -259,6 +259,7 @@ impl CompiledMappingSnapshot {
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(&source, &file_path, source_offset)?,
                 paired: None,
+                open_ended: false,
             }));
         }
 

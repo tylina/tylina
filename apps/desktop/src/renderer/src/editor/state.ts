@@ -145,3 +145,7 @@ export {
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent
 } from './state/document-targets'
+export {
+  createDocumentOpenEndedExitSourceRange,
+  createDocumentSourceTargetBoundaryAnchorRange
+} from './state/document-target-boundaries'

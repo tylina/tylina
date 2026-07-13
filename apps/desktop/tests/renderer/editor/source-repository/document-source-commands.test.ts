@@ -5,6 +5,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import {
+  applyDocumentTargetMoveIntent,
   applySelectedSourceRange,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
@@ -79,6 +80,39 @@ function createHarnessFromState(initialState: EditorState) {
 }
 
 describe('DocumentSourceCommands', () => {
+  test('replaces a selected semantic target as one standalone source edit', async () => {
+    const source = '<target>'
+    const initial = createInitialEditorState(source)
+    const targetRange = {
+      filePath: initial.workspace.mainFilePath,
+      start: { path: initial.workspace.mainFilePath, offset: 0, line: 0, column: 0 },
+      end: {
+        path: initial.workspace.mainFilePath,
+        offset: source.length,
+        line: 0,
+        column: source.length
+      }
+    }
+    const selected = applyDocumentTargetMoveIntent(initial, {
+      kind: 'provider-coarse',
+      range: targetRange,
+      returnRange: targetRange,
+      fromDirection: 'right',
+      openEnded: true
+    })!
+    const harness = createHarnessFromState(selected)
+
+    expect(harness.commands.replaceSelection('<target> ')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('<target> ')
+    expect(state.selectedSourceRange?.start.offset).toBe('<target> '.length)
+    expect(state.documentProviderCoarseTarget).toBeNull()
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
   test('inserts paired inline-style markers as one atomic edit with the caret inside', async () => {
     const harness = createHarness('Text')
 

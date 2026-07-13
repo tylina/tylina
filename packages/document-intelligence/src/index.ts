@@ -60,6 +60,7 @@ export interface DocumentTarget {
   kind: DocumentTargetKind
   range: SourceRange
   paired?: DocumentPairedTarget
+  openEnded?: boolean
 }
 
 export interface DocumentIntelligenceProvider {

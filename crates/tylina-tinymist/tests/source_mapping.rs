@@ -28,6 +28,8 @@ fn caret_hit_y(position: &PagePoint) -> f64 {
 mod caret;
 #[path = "source_mapping/document_navigation.rs"]
 mod document_navigation;
+#[path = "source_mapping/document_open_ended.rs"]
+mod document_open_ended;
 #[path = "source_mapping/document_targets.rs"]
 mod document_targets;
 #[path = "source_mapping/package_fixtures.rs"]

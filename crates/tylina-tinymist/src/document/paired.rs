@@ -168,6 +168,7 @@ pub(crate) fn document_paired_text_entry_target_at_offset(
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, content_range.end)?,
         paired: None,
+        open_ended: false,
     }))
 }
 

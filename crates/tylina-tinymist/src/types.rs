@@ -102,6 +102,12 @@ pub struct DocumentTarget {
     pub range: SourceRange,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub paired: Option<DocumentPairedTarget>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub open_ended: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

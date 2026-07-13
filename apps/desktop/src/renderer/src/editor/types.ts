@@ -84,6 +84,7 @@ export interface DocumentStructureSelectionReturnTarget {
   enteredByDirection: DocumentArrowDirection
   originRange: SourceRange
   originKind: DocumentStructureSelectionOriginKind
+  openEnded?: boolean
 }
 
 export interface DocumentInvisibleSourceTarget {
@@ -91,6 +92,7 @@ export interface DocumentInvisibleSourceTarget {
   range: SourceRange
   returnRange: SourceRange
   anchorBoxes: RenderedSelectionBox[]
+  openEnded?: boolean
 }
 
 export interface DocumentProviderCoarseTarget {
@@ -98,6 +100,7 @@ export interface DocumentProviderCoarseTarget {
   range: SourceRange
   returnRange: SourceRange
   anchorBoxes: RenderedSelectionBox[]
+  openEnded?: boolean
 }
 
 export type DocumentArrowDirection = 'left' | 'right' | 'up' | 'down'
@@ -115,18 +118,21 @@ export type DocumentTargetMoveIntent =
       range: SourceRange
       returnRange: SourceRange
       fromDirection: DocumentArrowDirection
+      openEnded?: boolean
     }
   | {
       kind: 'provider-coarse'
       range: SourceRange
       returnRange: SourceRange
       fromDirection: DocumentArrowDirection
+      openEnded?: boolean
     }
   | {
       kind: 'invisible-source'
       range: SourceRange
       returnRange: SourceRange
       fromDirection: DocumentArrowDirection
+      openEnded?: boolean
     }
   | {
       kind: 'placeholder-anchor'

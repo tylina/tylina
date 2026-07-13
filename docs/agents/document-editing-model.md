@@ -148,7 +148,7 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 
 ### 结构外部与内部
 
-结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。`#sym.AA`、ref 等没有显式右定界符的 source token 必须由 provider 标注为 open-ended target：从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生 `#sym.AA|文` 这样的非法邻接 caret。该分类来自 syntax node，不由前端枚举 token 文本。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
+结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。没有显式右定界符的 identifier、field access 与 ref 都由 provider 标注为 open-ended target：从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生非法邻接 caret。Target 的 exact-visible、provider-coarse 或 invisible 分类仍完全来自同一套 compiled mapping 质量与可见性规则，不能按 identifier、函数名或示例文本改写分类；`openEnded` 只描述边界能力，不改变分类。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
 
 即使 attached content 为空、暂时没有 rendered box（例如通用的 content-bearing call），provider 仍按 syntax-backed attached content 把它归为 visible structure；不能因零几何把它误归为 invisible source，也不能按函数名特判。
 
@@ -356,6 +356,7 @@ Replacement range 在 lens 生命周期内不可由 placeholder、selection boxe
 Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
 - 同一时刻只有一个 foreground compile-input owner。Lens 第一次 draft edit 必须原子接管并关闭用于触发定位的 anchor/composition；禁止让 stale anchor 在 workspace 派生阶段覆盖 Lens draft；
+- 每个有变化的 Lens draft 在 preview 前先请求 Typst-aware `SourceEditPlan`。Plan 以 exact canonical file/range 和完整 candidate replacement 为输入；若 provider 证明 open-ended identifier、field access、reference 或 math identifier 会吞并/附着右侧源码，或停在文件末尾缺少安全退出位，则返回 trailing separator。前端不能按 `#val`、`sym`、函数名或 regex 自行补空格。Planner 使用 single-flight + latest-pending：Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；同一个 exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。Symbol Picker 等 source tool 复用同一 plan 边界；闭合表达式与 provider 已确认的合法分隔符保持原样；
 
 - 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
 - 失败: 保留最近成功 preview，显示轻量错误；
@@ -462,6 +463,7 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - 邻接 structure 的 Backspace/Delete 先 selection 后删除；
 - `$`、`#`、`@` trigger lens 不修改 Source，cancel 后无残留；
 - Lens insertion 是零长度插入，selection 才替换，不吞前后空行；
+- open-ended Lens/tool replacement 与相邻中文、identifier、attached call 或 EOF 使用 provider plan 得到安全边界，preview 与 commit replacement 完全一致，闭合结构不增加可见空格；
 - Invisible lens 边界方向键能离开且不重开同一段；
 - Anchor 输入再 Backspace 会回到合法 anchor，不失焦；
 - Anchor active 时点击其它 Document target 生效；

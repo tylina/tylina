@@ -273,24 +273,6 @@ export function shouldExitClosedSourceLensTarget({
   )
 }
 
-export function closedSourceLensTargetFallsWithinRange({
-  commitTarget,
-  sourceRevision,
-  range
-}: {
-  commitTarget: ClosedSourceLensCommitTarget | null
-  sourceRevision: number
-  range: SourceRange
-}): boolean {
-  return Boolean(
-    commitTarget &&
-      commitTarget.sourceRevision === sourceRevision &&
-      commitTarget.filePath === range.filePath &&
-      commitTarget.offset >= range.start.offset &&
-      commitTarget.offset <= range.end.offset
-  )
-}
-
 export function createSourceLensDraftSessionKey(draft: SourceLensDraft): string {
   if (draft.sessionId !== undefined) {
     return `source-lens-session-${draft.sessionId}`

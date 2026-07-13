@@ -205,6 +205,37 @@ describe('source lens controller finish lifecycle', () => {
     expect(insertDocumentLineBelow).toHaveBeenCalledTimes(1)
     expect(resolveExit).not.toHaveBeenCalled()
   })
+
+  test('opens a provider-coarse Lens again after the previous exit settles', async () => {
+    const source = 'A <coarse> B\n'
+    const start = source.indexOf('<coarse>')
+    const initialState = createProviderCoarseTargetState(
+      source,
+      start,
+      start + '<coarse>'.length
+    )
+    const resolveExit = vi.fn<SourceLensExitTargetResolver>(
+      (_state, _direction, _granularity, onSettled) => onSettled?.()
+    )
+    exitResolver = resolveExit
+    await renderHarness(initialState)
+
+    expect(harness?.controller.sourceLensDraft?.triggerKind).toBe('provider-coarse')
+
+    await act(async () => {
+      harness?.controller.handleCancelSourceLens()
+      await Promise.resolve()
+    })
+    expect(resolveExit).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      harness?.setEditorState(initialState)
+      await Promise.resolve()
+    })
+
+    expect(harness?.controller.sourceLensDraft?.triggerKind).toBe('provider-coarse')
+    expect(resolveExit).toHaveBeenCalledTimes(1)
+  })
 })
 
 interface SourceLensHarnessApi {
@@ -298,6 +329,35 @@ function createInvisibleTargetState(
   )
   if (!targeted) {
     throw new Error('Expected invisible source target state')
+  }
+  return targeted
+}
+
+function createProviderCoarseTargetState(
+  source: string,
+  start: number,
+  end: number
+): EditorState {
+  const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+  const candidateRange = createSourceRangeForOffsets(rendered, start)
+  const selected = applySelectedRenderedPositions(
+    applySelectedSourceRange(rendered, candidateRange),
+    [{ pageIndex: 0, x: 72, y: 100, height: 16, kind: 'text' }]
+  )
+  const targeted = applyDocumentTargetMoveIntent(
+    selected,
+    createDocumentTargetMoveIntent({
+      candidateRange,
+      direction: 'right',
+      target: {
+        kind: 'providerCoarse',
+        range: createSourceRangeForOffsets(rendered, start, end),
+        openEnded: true
+      }
+    })
+  )
+  if (!targeted) {
+    throw new Error('Expected provider-coarse target state')
   }
   return targeted
 }

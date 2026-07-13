@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
   applySelectedSourceRange,
   createInitialEditorState,
@@ -184,15 +185,117 @@ describe('document target resolution commands', () => {
     expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
     expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(6)
   })
+
+  test('atomically creates a provider-planned safe exit after an open-ended target at EOF', async () => {
+    const source = '#sym.AA'
+    const rendered = selectedState(source, 0, 0)
+    const state = applyDocumentTargetMoveIntent(rendered, {
+      kind: 'visible-structure',
+      range: sourceRange(rendered, 0, source.length),
+      returnRange: sourceRange(rendered, 0, 0),
+      fromDirection: 'right',
+      openEnded: true
+    })!
+    const prepareSourceEdit = vi.fn().mockResolvedValue({
+      replacement: '#sym.AA ',
+      trailingSeparator: ' '
+    })
+    const documentTargetForSourceOffset = vi.fn()
+    const sourceCommands = commandSpies()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      prepareSourceEdit,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMove('right')
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(prepareSourceEdit).toHaveBeenCalledWith({
+      workspace: state.workspace,
+      filePath: state.workspace.mainFilePath,
+      startOffset: 0,
+      endOffset: source.length,
+      replacement: source
+    })
+    expect(sourceCommands.replaceSelection).toHaveBeenCalledWith('#sym.AA ')
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+  })
+
+  test('uses the normal boundary move when an open-ended target already has a separator', async () => {
+    const source = '#sym.AA '
+    const rendered = selectedState(source, 0, 0)
+    const state = applyDocumentTargetMoveIntent(rendered, {
+      kind: 'visible-structure',
+      range: sourceRange(rendered, 0, '#sym.AA'.length),
+      returnRange: sourceRange(rendered, 0, 0),
+      fromDirection: 'right',
+      openEnded: true
+    })!
+    const prepareSourceEdit = vi.fn().mockResolvedValue({ replacement: '#sym.AA' })
+    const documentTargetForSourceOffset = vi.fn().mockResolvedValue(null)
+    const sourceCommands = commandSpies()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      prepareSourceEdit,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMove('right')
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(sourceCommands.replaceSelection).not.toHaveBeenCalled()
+    expect(documentTargetForSourceOffset).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: source.length })
+    )
+    expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(source.length)
+  })
+
+  test('exits a coarse target to its boundary anchor when Up cannot move before it', async () => {
+    const source = '<coarse>\n'
+    const rendered = selectedState(source, 0, 0)
+    const state = applyDocumentTargetMoveIntent(rendered, {
+      kind: 'provider-coarse',
+      range: sourceRange(rendered, 0, '<coarse>'.length),
+      returnRange: sourceRange(rendered, source.length, source.length),
+      fromDirection: 'up',
+      openEnded: true
+    })!
+    const documentTargetForSourceOffset = vi.fn()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      sourceCommands: commandSpies()
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMoveFromState(state, 'up')
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(getState().documentProviderCoarseTarget).toBeNull()
+    expect(getState().documentAnchor?.selectedSourceRange).toEqual(
+      sourceRange(rendered, 0, 0)
+    )
+  })
 })
 
 async function renderController({
   state,
   documentTargetForSourceOffset,
+  prepareSourceEdit = vi.fn().mockImplementation(({ replacement }) => ({ replacement })),
   sourceCommands
 }: {
   state: EditorState
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
+  prepareSourceEdit?: ReturnType<typeof vi.fn>
   sourceCommands: ReturnType<typeof commandSpies>
 }): Promise<{
   controller: DocumentTargetResolutionController
@@ -210,7 +313,8 @@ async function renderController({
         initialState={state}
         documentIntelligence={{
           documentTargetForSourceOffset,
-          labelAttachTargetForSourceOffset: vi.fn()
+          labelAttachTargetForSourceOffset: vi.fn(),
+          prepareSourceEdit
         } as unknown as TylinaApi['documentIntelligence']}
         sourceCommands={sourceCommands as unknown as DocumentSourceCommands}
         onController={(next) => {
@@ -264,6 +368,7 @@ function commandSpies() {
     delete: vi.fn(),
     deleteRange: vi.fn(),
     insertText: vi.fn(),
+    replaceSelection: vi.fn(),
     unwrapPair: vi.fn(),
     wrapSelection: vi.fn()
   }

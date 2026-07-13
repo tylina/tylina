@@ -20,7 +20,6 @@ import {
 } from '../editor/state'
 import {
   canCommitSourceLensDraftValue,
-  closedSourceLensTargetFallsWithinRange,
   createClosedSourceLensCommitTarget,
   createDocumentTargetSourceLensDraft,
   createLabelTriggerSourceLensDraft,
@@ -287,6 +286,7 @@ export function useSourceLensController({
     resolveDocumentTargetMoveFromState(editorStateRef.current, direction, 'character', () => {
       if (sourceLensExitMoveRequestRef.current === requestId) {
         sourceLensExitMoveRequestRef.current = 0
+        closedSourceLensCommitTargetRef.current = null
       }
     })
   }, [
@@ -385,7 +385,11 @@ export function useSourceLensController({
   }
 
   function openDocumentTargetSourceLensDraft(): boolean {
-    if (sourceLensDraft || sourceLensExitMoveRequestRef.current !== 0) {
+    if (
+      sourceLensDraft ||
+      sourceLensExitMoveDirectionRef.current !== null ||
+      sourceLensExitMoveRequestRef.current !== 0
+    ) {
       return false
     }
 
@@ -399,16 +403,6 @@ export function useSourceLensController({
 
     const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
     if (!documentTargetDraft) {
-      return false
-    }
-
-    if (closedSourceLensTargetFallsWithinRange({
-      commitTarget: closedSourceLensCommitTargetRef.current,
-      sourceRevision: editorState.workspace.sourceRevision,
-      range: documentTargetDraft.range
-    })) {
-      closedSourceLensCommitTargetRef.current = null
-      scheduleSourceLensExitMove('right')
       return false
     }
 

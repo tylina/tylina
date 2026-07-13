@@ -774,7 +774,8 @@ function convertDocumentTargetResponse(
               )
             }
           }
-        : {})
+        : {}),
+      ...(target.openEnded ? { openEnded: true } : {})
     }
   }
 }

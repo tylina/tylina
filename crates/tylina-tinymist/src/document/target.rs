@@ -105,6 +105,7 @@ pub(crate) fn document_deletion_target_for_context(
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, probe_offset)?,
             paired: None,
+            open_ended: false,
         }));
     }
 
@@ -232,6 +233,7 @@ pub(crate) fn document_selection_target_for_context(
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(source, file_path, candidate_offset)?,
                 paired: None,
+                open_ended: false,
             }));
         }
     }
@@ -258,6 +260,7 @@ pub(crate) fn document_selection_target_for_context(
                 kind: DocumentTargetKind::Text,
                 range: collapsed_source_range(source, file_path, offset)?,
                 paired: None,
+                open_ended: false,
             }));
         }
 
@@ -303,6 +306,7 @@ pub(crate) fn document_selection_target_for_context(
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, boundary)?,
         paired: None,
+        open_ended: false,
     }))
 }
 
@@ -325,6 +329,7 @@ pub(crate) fn document_point_target_for_source_offset(
             kind: DocumentTargetKind::Text,
             range: collapsed_source_range(source, file_path, source_offset)?,
             paired: None,
+            open_ended: false,
         }));
     }
 
@@ -392,6 +397,7 @@ pub(crate) fn document_target_for_semantic_node(
             end: position_for_offset(source, file_path, range.end)?,
         },
         paired: document_paired_target_for_node(source, file_path, target_node)?,
+        open_ended: is_open_ended_document_target_node(target_node),
     }))
 }
 
@@ -585,6 +591,7 @@ pub(crate) fn document_structure_entry_target_for_context(
         kind: DocumentTargetKind::Text,
         range: collapsed_source_range(source, file_path, entry_offset)?,
         paired: None,
+        open_ended: false,
     }))
 }
 
@@ -854,6 +861,7 @@ fn should_use_document_target_node(kind: SyntaxKind) -> bool {
             | SyntaxKind::Raw
             | SyntaxKind::Ref
             | SyntaxKind::Label
+            | SyntaxKind::Ident
             | SyntaxKind::FieldAccess
             | SyntaxKind::FuncCall
             | SyntaxKind::MathCall
@@ -883,7 +891,17 @@ fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {
 }
 
 fn is_open_ended_document_target_node(node: &LinkedNode) -> bool {
-    matches!(node.kind(), SyntaxKind::FieldAccess | SyntaxKind::Ref)
+    if matches!(
+        node.kind(),
+        SyntaxKind::Ident | SyntaxKind::FieldAccess | SyntaxKind::Ref
+    ) {
+        return true;
+    }
+
+    let range = document_target_source_range(node);
+    node.children().any(|child| {
+        document_target_source_range(&child) == range && is_open_ended_document_target_node(&child)
+    })
 }
 
 fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
