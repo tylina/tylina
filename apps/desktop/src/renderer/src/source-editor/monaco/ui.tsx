@@ -105,37 +105,58 @@ export function MonacoSourceEditor({
       diagnosticMarkers
     })
 
-    const editor = monaco.editor.create(container, {
-      'semanticHighlighting.enabled': true,
-      automaticLayout: true,
-      fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
-      fontSize: 13,
-      inlayHints: { enabled: 'off' },
-      lineNumbers: 'on',
-      minimap: { enabled: false },
-      model,
-      overviewRulerLanes: 0,
-      quickSuggestions: {
-        comments: false,
-        other: true,
-        strings: true
-      },
-      renderLineHighlight: 'line',
-      scrollbar: {
-        alwaysConsumeMouseWheel: false,
-        horizontalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-        horizontalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-        useShadows: false,
-        verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
-        verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
-      },
-      scrollBeyondLastLine: false,
-      suggestOnTriggerCharacters: true,
-      tabSize: 2,
-      theme: getTylinaMonacoTheme(),
-      wordBasedSuggestions: 'off',
-      wordWrap: 'on'
-    })
+    const overflowWidgetsDomNode = document.createElement('div')
+    overflowWidgetsDomNode.className = 'monaco-editor tylinaMonacoOverflowWidgets'
+    overflowWidgetsDomNode.dataset.sourceEditorOverflowWidgets = 'true'
+    const syncOverflowWidgetsTheme = (): void => {
+      const isDark = document.documentElement.dataset.theme === 'dark'
+      overflowWidgetsDomNode.classList.toggle('vs', !isDark)
+      overflowWidgetsDomNode.classList.toggle('vs-dark', isDark)
+    }
+    syncOverflowWidgetsTheme()
+    window.addEventListener('tylina:color-theme-changed', syncOverflowWidgetsTheme)
+    document.body.append(overflowWidgetsDomNode)
+
+    let editor: monaco.editor.IStandaloneCodeEditor
+    try {
+      editor = monaco.editor.create(container, {
+        'semanticHighlighting.enabled': true,
+        automaticLayout: true,
+        fixedOverflowWidgets: true,
+        fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+        fontSize: 13,
+        inlayHints: { enabled: 'off' },
+        lineNumbers: 'on',
+        minimap: { enabled: false },
+        model,
+        overviewRulerLanes: 0,
+        overflowWidgetsDomNode,
+        quickSuggestions: {
+          comments: false,
+          other: true,
+          strings: true
+        },
+        renderLineHighlight: 'line',
+        scrollbar: {
+          alwaysConsumeMouseWheel: false,
+          horizontalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          horizontalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          useShadows: false,
+          verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
+        },
+        scrollBeyondLastLine: false,
+        suggestOnTriggerCharacters: true,
+        tabSize: 2,
+        theme: getTylinaMonacoTheme(),
+        wordBasedSuggestions: 'off',
+        wordWrap: 'on'
+      })
+    } catch (error) {
+      window.removeEventListener('tylina:color-theme-changed', syncOverflowWidgetsTheme)
+      overflowWidgetsDomNode.remove()
+      throw error
+    }
     editorRef.current = editor
     const activeRangeDecorations = editor.createDecorationsCollection()
     activeRangeDecorationsRef.current = activeRangeDecorations
@@ -226,6 +247,8 @@ export function MonacoSourceEditor({
       monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
       activeRangeDecorations.clear()
       editor.dispose()
+      window.removeEventListener('tylina:color-theme-changed', syncOverflowWidgetsTheme)
+      overflowWidgetsDomNode.remove()
       compositionGateRef.current.cancel()
       compositionEndPendingRef.current = 0
       onCaretViewportRectChangeRef.current(null)

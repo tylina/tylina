@@ -117,6 +117,9 @@ export function configureMonaco(): void {
     base: 'vs',
     inherit: true,
     colors: {
+      focusBorder: '#00000000',
+      contrastActiveBorder: '#00000000',
+      contrastBorder: '#00000000',
       'editor.background': '#FFFFFF',
       'editor.foreground': '#191919',
       'editorLineNumber.foreground': '#9ca3af',
@@ -138,6 +141,7 @@ export function configureMonaco(): void {
       'list.hoverBackground': '#F4F6F9',
       'list.focusBackground': '#EAF0FA',
       'list.focusForeground': '#20242A',
+      'list.focusOutline': '#00000000',
       'scrollbarSlider.background': '#0F172A29',
       'scrollbarSlider.hoverBackground': '#0F172A38',
       'scrollbarSlider.activeBackground': '#0F172A47'
@@ -149,6 +153,9 @@ export function configureMonaco(): void {
     base: 'vs-dark',
     inherit: true,
     colors: {
+      focusBorder: '#00000000',
+      contrastActiveBorder: '#00000000',
+      contrastBorder: '#00000000',
       'editor.background': '#17191D',
       'editor.foreground': '#E5E7EB',
       'editorLineNumber.foreground': '#707783',
@@ -170,6 +177,7 @@ export function configureMonaco(): void {
       'list.hoverBackground': '#2C3037',
       'list.focusBackground': '#35435B',
       'list.focusForeground': '#F3F4F6',
+      'list.focusOutline': '#00000000',
       'scrollbarSlider.background': '#FFFFFF24',
       'scrollbarSlider.hoverBackground': '#FFFFFF33',
       'scrollbarSlider.activeBackground': '#FFFFFF42'

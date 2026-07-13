@@ -97,6 +97,29 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(monacoSourceEditorUiSource).toContain('model.getPositionAt')
   })
 
+  test('uses one global scrollbar treatment and lets Source widgets overflow Split', () => {
+    const styles = readRendererStyles(paths)
+    const monacoSourceEditorUiSource = readFileSync(paths.monacoSourceEditorUiPath, 'utf8')
+
+    expect(styles).toMatch(
+      /\* \{[\s\S]*scrollbar-color: var\(--tylina-scrollbar\) transparent;[\s\S]*scrollbar-width: thin;/
+    )
+    expect(styles).toContain('*::-webkit-scrollbar')
+    expect(styles).toContain('*::-webkit-scrollbar-thumb')
+    expect(styles).toContain('.tylinaMonacoOverflowWidgets')
+    expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode')
+    expect(monacoSourceEditorUiSource).toContain('fixedOverflowWidgets: true')
+    expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode.remove()')
+  })
+
+  test('renders Source Lens as one lightweight frame without a nested focus frame', () => {
+    const styles = readRendererStyles(paths)
+
+    expect(styles).toMatch(/\.sourceLens \{[\s\S]*border: 0\.5px solid var\(--tylina-border\);/)
+    expect(styles).not.toContain('.sourceLens:focus-within')
+    expect(styles).not.toContain('.sourceLensMonacoEditor:focus-within')
+  })
+
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
     const appSource = readFileSync(paths.appPath, 'utf8')
     const mappingStart = appSource.indexOf(

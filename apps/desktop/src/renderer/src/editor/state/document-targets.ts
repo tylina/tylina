@@ -277,6 +277,34 @@ export function createDocumentDeletionTargetContext(
   }
 }
 
+export function applyDocumentDeletionBoundaryAnchor(
+  state: EditorState,
+  direction: DocumentDeletionDirection
+): EditorState | null {
+  const context = createEditableDocumentSourceContext(state)
+  const selection = context?.selection
+  if (!context || !selection || selection.start !== selection.end) {
+    return null
+  }
+
+  const isAtSourceBoundary =
+    direction === 'backspace'
+      ? selection.start === 0
+      : selection.end === context.source.length
+  if (!isAtSourceBoundary) {
+    return null
+  }
+
+  return applyDocumentPlaceholderAnchorRange(
+    state,
+    createCollapsedSourceRange({
+      source: context.source,
+      mainFilePath: context.filePath,
+      offset: selection.start
+    })
+  )
+}
+
 export function applyDocumentDeletionTargetResolution(
   state: EditorState,
   direction: DocumentDeletionDirection,

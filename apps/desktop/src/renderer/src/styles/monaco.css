@@ -37,3 +37,16 @@
 .monaco-editor .monaco-hover .hover-row:not(:first-child) {
   border-top-color: var(--tylina-border);
 }
+
+.tylinaMonacoOverflowWidgets {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  pointer-events: none;
+}
+
+.tylinaMonacoOverflowWidgets .suggest-widget,
+.tylinaMonacoOverflowWidgets .monaco-hover,
+.tylinaMonacoOverflowWidgets .parameter-hints-widget {
+  pointer-events: auto;
+}

@@ -4,6 +4,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
   applyDocumentDeletionTargetResolution,
+  applyDocumentDeletionBoundaryAnchor,
   applyDocumentSelectionMove,
   applyDocumentStructureSelectionReturnMove,
   applyResolvedDocumentSelectionMove,
@@ -282,6 +283,14 @@ export function useDocumentTargetResolution({
     const probeRange = createDocumentDeletionTargetProbeRange(sourceState, direction)
     const context = createDocumentDeletionTargetContext(sourceState, direction)
     if (!probeRange || !context || !sourceState.selectedSourceRange) {
+      const boundaryState = applyDocumentDeletionBoundaryAnchor(sourceState, direction)
+      if (boundaryState) {
+        updateEditorStateSynchronously((currentState) =>
+          applyDocumentDeletionBoundaryAnchor(currentState, direction) ?? currentState
+        )
+        onSettled()
+        return
+      }
       sourceCommands.delete(direction, granularity)
       onSettled()
       return

@@ -54,7 +54,7 @@
   width: 28px;
   height: 24px;
   padding: 0;
-  border: 1px solid var(--tylina-border);
+  border: 0.5px solid var(--tylina-border);
   border-radius: 5px;
   color: var(--tylina-text);
   background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
@@ -92,15 +92,11 @@
   max-width: var(--source-lens-max-width, calc(100% - 16px));
   gap: 5px;
   padding: 5px;
-  border: 1px solid var(--tylina-border);
+  border: 0.5px solid var(--tylina-border);
   border-radius: 7px;
   background: var(--tylina-surface-raised);
   box-shadow: var(--tylina-shadow-raised);
   line-height: normal;
-}
-
-.sourceLens:focus-within {
-  border-color: var(--tylina-border-focus);
 }
 
 .sourceLensMonacoEditor {
@@ -118,10 +114,6 @@
   border-radius: 5px;
   outline: 0;
   color: var(--tylina-text);
-  background: transparent;
-}
-
-.sourceLensMonacoEditor:focus-within {
   background: transparent;
 }
 
@@ -145,7 +137,7 @@
   height: 24px;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--tylina-border);
+  border: 0.5px solid var(--tylina-border);
   border-radius: 999px;
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);

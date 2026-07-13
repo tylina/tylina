@@ -101,7 +101,9 @@ describe('Document deletion command queue', () => {
 
     await act(async () => {
       resolveFirstTarget?.()
-      await new Promise((resolve) => window.setTimeout(resolve, 30))
+      await vi.waitFor(() => {
+        expect(requestOffsets).toHaveLength(4)
+      }, { timeout: 1_000, interval: 5 })
     })
 
     expect(requestOffsets).toEqual([3, 2, 1, 0])

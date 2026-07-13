@@ -134,7 +134,6 @@
   overflow-y: auto;
   background: #fafbfc;
   border-right: 1px solid #e9ecf1;
-  scrollbar-width: thin;
 }
 
 .symbolCategoryList button {
@@ -247,7 +246,6 @@
   padding: 1px;
   overflow: auto;
   background: #e9ecf1;
-  scrollbar-width: thin;
 }
 
 .symbolCell {

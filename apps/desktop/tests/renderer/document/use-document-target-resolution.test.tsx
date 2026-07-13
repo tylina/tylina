@@ -134,6 +134,27 @@ describe('document target resolution commands', () => {
     )
   })
 
+  test('moves Backspace at a plain text source boundary into the same anchor state as a pair boundary', async () => {
+    const state = selectedState('test', 0, 0)
+    const sourceCommands = commandSpies()
+    const documentTargetForSourceOffset = vi.fn()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+    expect(sourceCommands.deleteRange).not.toHaveBeenCalled()
+    expect(getState().documentAnchor?.selectedSourceRange).toEqual(sourceRange(state, 0, 0))
+  })
+
   test('serializes rapid paired navigation so the second Right exits the selected pair', async () => {
     const state = selectedState('*text*', 5, 5)
     const pairRange = sourceRange(state, 0, 6)

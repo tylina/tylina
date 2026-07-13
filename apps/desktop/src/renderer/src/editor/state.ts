@@ -128,6 +128,7 @@ export { markEditorCompileFailed, markEditorCompiling } from './state/status'
 export {
   applyDocumentCaretMappingResult,
   applyDocumentCaretMove,
+  applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
   applyDocumentProviderMissPlaceholderAnchor,
   applyDocumentPointTargetResolution,
