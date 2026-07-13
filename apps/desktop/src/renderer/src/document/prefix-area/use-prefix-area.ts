@@ -80,6 +80,11 @@ export function useDocumentPrefixArea({
   rangeRef.current = activeRange
   visibleRef.current = visible && activeRange !== null
 
+  const updateVisible = useCallback((next: boolean): void => {
+    visibleRef.current = next
+    setVisible(next)
+  }, [])
+
   const updateState = useCallback((update: (current: EditorState) => EditorState): void => {
     setState((current) => {
       const next = update(current)
@@ -92,11 +97,17 @@ export function useDocumentPrefixArea({
     temporaryLineSessionRef.current = null
     rangeRef.current = null
     setRange(null)
-    setVisible(false)
+    updateVisible(false)
     if (stateRef.current.activeEditingSurface === 'prefix') {
       updateState(activateDocumentEditingSurface)
     }
-  }, [state.workspace.rootPath, state.workspace.mainFilePath, stateRef, updateState])
+  }, [
+    state.workspace.rootPath,
+    state.workspace.mainFilePath,
+    stateRef,
+    updateState,
+    updateVisible
+  ])
 
   const open = useCallback((prefix: SourceRange, selection?: SourceSelection): void => {
     const source = stateRef.current.workspace.files[prefix.filePath]?.contents
@@ -114,12 +125,12 @@ export function useDocumentPrefixArea({
       }
     })
     if (!selectedRange) return
-    setVisible(true)
+    updateVisible(true)
     setFocusRequest((request) => request + 1)
     updateState((current) =>
       activatePrefixEditingSurface(applySelectedSourceRange(current, selectedRange))
     )
-  }, [stateRef, updateState])
+  }, [stateRef, updateState, updateVisible])
 
   const removeTemporaryLine = useCallback(() => {
     const session = temporaryLineSessionRef.current
@@ -156,7 +167,7 @@ export function useDocumentPrefixArea({
       mainFilePath: nextPrefix.filePath,
       selection: { start: prefixEndOffset, end: prefixEndOffset }
     })
-    setVisible(false)
+    updateVisible(false)
     setDocumentFocusRequest((request) => request + 1)
     updateState((current) => {
       const base = removed?.state ?? current
@@ -164,7 +175,7 @@ export function useDocumentPrefixArea({
         boundary ? applySelectedSourceRange(base, boundary) : base
       )
     })
-  }, [removeTemporaryLine, stateRef, updateState])
+  }, [removeTemporaryLine, stateRef, updateState, updateVisible])
 
   const openExplicitly = useCallback((): boolean => {
     if (!available) return false
@@ -184,7 +195,7 @@ export function useDocumentPrefixArea({
       temporaryLineSessionRef.current = inserted.temporaryLineSession
       rangeRef.current = inserted.range
       setRange(inserted.range)
-      setVisible(true)
+      updateVisible(true)
       setFocusRequest((request) => request + 1)
       updateState(() => inserted.state)
       return true
@@ -192,7 +203,7 @@ export function useDocumentPrefixArea({
 
     open(prefix)
     return true
-  }, [available, open, repository, stateRef, updateState])
+  }, [available, open, repository, stateRef, updateState, updateVisible])
 
   const toggle = useCallback((): void => {
     if (visibleRef.current) {
@@ -207,7 +218,7 @@ export function useDocumentPrefixArea({
       temporaryLineSessionRef.current = null
       rangeRef.current = null
       setRange(null)
-      setVisible(false)
+      updateVisible(false)
       if (stateRef.current.activeEditingSurface === 'prefix') {
         updateState(activateDocumentEditingSurface)
       }
@@ -245,7 +256,7 @@ export function useDocumentPrefixArea({
         !isSourceRangeWithinDocumentPrefixEditingRange(selectedRange, prefix)
       ) {
         temporaryLineSessionRef.current = null
-        setVisible(false)
+        updateVisible(false)
         setDocumentFocusRequest((request) => request + 1)
         updateState((latest) => {
           const source = latest.workspace.files[prefix.filePath]?.contents
@@ -275,7 +286,8 @@ export function useDocumentPrefixArea({
     state.workspace.mainFilePath,
     state.workspace.sourceRevision,
     stateRef,
-    updateState
+    updateState,
+    updateVisible
   ])
 
   return {
@@ -325,7 +337,7 @@ export function useDocumentPrefixArea({
         if (!edited) return false
         rangeRef.current = edited.range
         setRange(edited.range)
-        setVisible(true)
+        updateVisible(true)
         setFocusRequest((focus) => focus + 1)
         updateState(() => edited.state)
         return true
@@ -372,7 +384,7 @@ export function useDocumentPrefixArea({
         rangeRef.current = removed.range
         setRange(removed.range)
       }
-      setVisible(false)
+      updateVisible(false)
       updateState((current) =>
         activateDocumentEditingSurface(removed?.state ?? current)
       )

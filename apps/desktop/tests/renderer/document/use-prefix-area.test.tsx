@@ -1,0 +1,150 @@
+// @vitest-environment happy-dom
+
+import { act, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+
+import type { TylinaApi } from '../../../src/shared/document-intelligence'
+import {
+  applyRenderedSvgPages,
+  applySelectedSourceRange,
+  createInitialEditorState,
+  createSourceRangeForSelection,
+  type EditorState
+} from '../../../src/renderer/src/editor/state'
+import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+import {
+  useDocumentPrefixArea,
+  type DocumentPrefixAreaController
+} from '../../../src/renderer/src/document/prefix-area/use-prefix-area'
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true
+
+let container: HTMLDivElement | null = null
+let root: ReturnType<typeof createRoot> | null = null
+let runtime: EditorSourceRuntime | null = null
+
+afterEach(() => {
+  act(() => {
+    root?.unmount()
+    container?.remove()
+  })
+  root = null
+  container = null
+  runtime?.dispose()
+  runtime = null
+})
+
+describe('Document Prefix Area controller', () => {
+  test('reopens a real first-line blank after leaving it for Document', async () => {
+    const source = '\n= Introduction\n'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const boundary = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 1, end: 1 }
+    })!
+    const state = applySelectedSourceRange(initial, boundary)
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: state.workspace.mainFilePath,
+      selection: { start: 0, end: 1 }
+    })!
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+
+    const rendered = await renderController({ state, prefix })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(rendered.controller.openForDocumentBoundaryMove(boundary, 'up')).toBe(true)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(rendered.getState().activeEditingSurface).toBe('prefix')
+    expect(rendered.getController().visible).toBe(true)
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+
+    act(() => {
+      rendered.getController().exitToDocument('down')
+      expect(rendered.getController().openForDocumentBoundaryMove(boundary, 'up')).toBe(true)
+    })
+
+    expect(rendered.getState().activeEditingSurface).toBe('prefix')
+    expect(rendered.getController().visible).toBe(true)
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+})
+
+async function renderController({
+  state,
+  prefix
+}: {
+  state: EditorState
+  prefix: NonNullable<EditorState['selectedSourceRange']>
+}): Promise<{
+  controller: DocumentPrefixAreaController
+  getController(): DocumentPrefixAreaController
+  getState(): EditorState
+}> {
+  let controller: DocumentPrefixAreaController | null = null
+  let latestState = state
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+
+  await act(async () => {
+    root?.render(
+      <ControllerHarness
+        initialState={state}
+        api={{
+          documentPrefixRange: vi.fn().mockResolvedValue(prefix)
+        } as unknown as TylinaApi['documentIntelligence']}
+        onController={(next) => {
+          controller = next
+        }}
+        onState={(next) => {
+          latestState = next
+        }}
+      />
+    )
+  })
+
+  if (!controller) throw new Error('controller did not render')
+  return {
+    controller,
+    getController: () => controller!,
+    getState: () => latestState
+  }
+}
+
+function ControllerHarness({
+  initialState,
+  api,
+  onController,
+  onState
+}: {
+  initialState: EditorState
+  api: TylinaApi['documentIntelligence']
+  onController(controller: DocumentPrefixAreaController): void
+  onState(state: EditorState): void
+}): null {
+  const [state, setState] = useState(initialState)
+  const stateRef = useRef(state)
+  stateRef.current = state
+  onState(state)
+  onController(useDocumentPrefixArea({
+    api,
+    repository: runtime!.repository,
+    state,
+    stateRef,
+    setState,
+    available: true
+  }))
+  return null
+}
