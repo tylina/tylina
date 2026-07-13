@@ -9,7 +9,8 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import {
   createIncrementalSvgDomRenderer,
-  createIncrementalSvgRenderWindowForViewport
+  createIncrementalSvgRenderWindowForViewport,
+  restorePatchedTypstSvgPageOrder
 } from '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
 
 const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.url).pathname)
@@ -106,6 +107,25 @@ describe('incremental SVG DOM renderer', () => {
     expect(rootElement.innerHTML).not.toBe(htmlBeforePatch)
     expect(rootElement.innerHTML.length).toBeGreaterThan(1000)
   }, 60_000)
+
+  test('restores patched page DOM order from the renderer target identities', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    const firstPage = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    const secondPage = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+    firstPage.classList.add('typst-page')
+    firstPage.setAttribute('data-tid', 'page-one')
+    firstPage.textContent = 'first'
+    secondPage.classList.add('typst-page')
+    secondPage.setAttribute('data-tid', 'page-two')
+    secondPage.textContent = 'second'
+    svg.append(secondPage, firstPage)
+
+    expect(restorePatchedTypstSvgPageOrder(svg, ['page-one', 'page-two'])).toBe(true)
+    expect([...svg.querySelectorAll('.typst-page')].map((page) => page.textContent)).toEqual([
+      'first',
+      'second'
+    ])
+  })
 
   test('passes the requested viewport window to typst.ts SVG diff rendering', async () => {
     const renderSvgDiffCalls: Array<[number, number, number, number]> = []

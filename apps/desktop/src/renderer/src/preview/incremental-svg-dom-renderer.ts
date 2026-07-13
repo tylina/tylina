@@ -393,13 +393,66 @@ function applySvgPatch(
 
   const previousSvg = rootElement.firstElementChild
   if (previousSvg instanceof SVGElement && !replaceExisting) {
+    const targetPageOrder = readTypstSvgPageIdentityOrder(nextSvg)
+    removePreviousTypstSvgPageDecoration(previousSvg)
     patchRoot(previousSvg, nextSvg)
+    if (!restorePatchedTypstSvgPageOrder(previousSvg, targetPageOrder)) {
+      throw new Error('Typst incremental SVG patch lost a rendered page')
+    }
     decorateTypstSvgPages(previousSvg)
     return
   }
 
   decorateTypstSvgPages(nextSvg)
   rootElement.replaceChildren(nextSvg)
+}
+
+function readTypstSvgPageIdentityOrder(svg: SVGElement): string[] {
+  return [...svg.children]
+    .filter((element) => element.classList.contains('typst-page'))
+    .map((element) => element.getAttribute('data-tid'))
+    .filter((identity): identity is string => Boolean(identity))
+}
+
+export function restorePatchedTypstSvgPageOrder(
+  svg: SVGElement,
+  targetPageOrder: string[]
+): boolean {
+  if (targetPageOrder.length === 0) {
+    return true
+  }
+
+  const pagesByIdentity = new Map<string, SVGElement[]>()
+  for (const element of [...svg.children]) {
+    if (!(element instanceof SVGElement) || !element.classList.contains('typst-page')) {
+      continue
+    }
+    const identity = element.getAttribute('data-tid')
+    if (!identity) {
+      continue
+    }
+    const pages = pagesByIdentity.get(identity) ?? []
+    pages.push(element)
+    pagesByIdentity.set(identity, pages)
+  }
+
+  const orderedPages: SVGElement[] = []
+  for (const identity of targetPageOrder) {
+    const page = pagesByIdentity.get(identity)?.shift()
+    if (!page) {
+      return false
+    }
+    orderedPages.push(page)
+  }
+
+  if (orderedPages.length !== [...svg.children].filter(
+    (element) => element.classList.contains('typst-page')
+  ).length) {
+    return false
+  }
+
+  svg.append(...orderedPages)
+  return true
 }
 
 function decorateTypstSvgPages(svg: SVGElement): void {
