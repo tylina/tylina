@@ -65,11 +65,11 @@ import {
   type SourceLensLanguageContext
 } from '../language-context'
 import {
+  createSourceLensRenameCommitWorkspaceEdit,
   localizeSourceLensDefinitionResponse,
   localizeSourceLensDocumentSymbolsResponse,
   localizeSourceLensPrepareRenameResponse,
-  localizeSourceLensReferenceLocationsResponse,
-  localizeSourceLensRenameWorkspaceEdit
+  localizeSourceLensReferenceLocationsResponse
 } from '../language-navigation'
 import {
   createSourceLensHover,
@@ -670,9 +670,8 @@ export function registerSourceLensMonacoLanguageProviders({
             newName
           })
           return createMonacoWorkspaceEdit({
-            edit: localizeSourceLensRenameWorkspaceEdit({
+            edit: createSourceLensRenameCommitWorkspaceEdit({
               context: request.context,
-              lensUri: model.uri.toString(),
               edit: response
             }),
             createResource: (uri) => monaco.Uri.parse(uri)

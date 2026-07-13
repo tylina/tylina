@@ -6,6 +6,7 @@ import {
 
 export interface SourceLensLanguageContext {
   sessionId: number
+  originalDocument: SourceEditorDocument
   document: SourceEditorDocument
   localText: string
   replaceRange: SourceEditorSelection
@@ -54,6 +55,7 @@ export function createSourceLensLanguageContext({
 
   return {
     sessionId,
+    originalDocument: document,
     document: draft.document,
     localText: value,
     replaceRange: normalizedReplaceRange,

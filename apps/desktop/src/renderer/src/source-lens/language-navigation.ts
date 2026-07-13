@@ -5,6 +5,11 @@ import {
   localizeSourceLensWorkspaceEdit,
   type SourceLensLanguageContext
 } from './language-context'
+import {
+  lspRangeToSourceSelection,
+  sourceSelectionToLspRange,
+  type LspRange
+} from '../source-editor/model'
 
 export function localizeSourceLensDefinitionResponse({
   context,
@@ -97,16 +102,129 @@ export function localizeSourceLensPrepareRenameResponse({
   return null
 }
 
-export function localizeSourceLensRenameWorkspaceEdit({
+export function createSourceLensRenameCommitWorkspaceEdit({
   context,
-  lensUri,
   edit
 }: {
   context: SourceLensLanguageContext
-  lensUri: string
   edit: unknown
 }): Record<string, unknown> | null {
-  return localizeSourceLensWorkspaceEdit({ context, lensUri, edit })
+  const editsByUri = collectSourceLensRenameTextEdits(edit)
+  if (!editsByUri) {
+    return null
+  }
+
+  const currentDocumentEdits = editsByUri.get(context.document.uri)
+  if (!currentDocumentEdits || currentDocumentEdits.length === 0) {
+    return null
+  }
+  const renamedDraftText = applySourceLensRenameTextEdits(
+    context.document.text,
+    currentDocumentEdits
+  )
+  if (renamedDraftText === null) {
+    return null
+  }
+
+  editsByUri.set(context.document.uri, [{
+    range: sourceSelectionToLspRange(context.originalDocument.text, {
+      start: 0,
+      end: context.originalDocument.text.length
+    }),
+    newText: renamedDraftText
+  }])
+
+  return {
+    changes: Object.fromEntries(editsByUri)
+  }
+}
+
+interface SourceLensRenameTextEdit {
+  range: LspRange
+  newText: string
+}
+
+function collectSourceLensRenameTextEdits(
+  edit: unknown
+): Map<string, SourceLensRenameTextEdit[]> | null {
+  if (!isRecord(edit)) {
+    return null
+  }
+  const editsByUri = new Map<string, SourceLensRenameTextEdit[]>()
+
+  if (edit.changes !== undefined) {
+    if (!isRecord(edit.changes)) {
+      return null
+    }
+    for (const [uri, edits] of Object.entries(edit.changes)) {
+      if (!appendSourceLensRenameTextEdits(editsByUri, uri, edits)) {
+        return null
+      }
+    }
+  }
+
+  if (edit.documentChanges !== undefined) {
+    if (!Array.isArray(edit.documentChanges)) {
+      return null
+    }
+    for (const documentChange of edit.documentChanges) {
+      if (
+        !isRecord(documentChange) ||
+        !isRecord(documentChange.textDocument) ||
+        typeof documentChange.textDocument.uri !== 'string' ||
+        !appendSourceLensRenameTextEdits(
+          editsByUri,
+          documentChange.textDocument.uri,
+          documentChange.edits
+        )
+      ) {
+        return null
+      }
+    }
+  }
+
+  return editsByUri.size > 0 ? editsByUri : null
+}
+
+function appendSourceLensRenameTextEdits(
+  editsByUri: Map<string, SourceLensRenameTextEdit[]>,
+  uri: string,
+  edits: unknown
+): boolean {
+  if (!Array.isArray(edits)) {
+    return false
+  }
+  const normalized = edits.flatMap((candidate) =>
+    isRecord(candidate) && isLspRange(candidate.range) && typeof candidate.newText === 'string'
+      ? [{ range: candidate.range, newText: candidate.newText }]
+      : []
+  )
+  if (normalized.length !== edits.length) {
+    return false
+  }
+  editsByUri.set(uri, [...(editsByUri.get(uri) ?? []), ...normalized])
+  return true
+}
+
+function applySourceLensRenameTextEdits(
+  source: string,
+  edits: SourceLensRenameTextEdit[]
+): string | null {
+  const normalized = edits.map((edit) => ({
+    ...lspRangeToSourceSelection(source, edit.range),
+    newText: edit.newText
+  })).sort((left, right) => left.start - right.start || left.end - right.end)
+
+  for (let index = 1; index < normalized.length; index += 1) {
+    if (normalized[index].start < normalized[index - 1].end) {
+      return null
+    }
+  }
+
+  return normalized.reduceRight(
+    (text, edit) => text.slice(0, edit.start) + edit.newText + text.slice(edit.end),
+    source
+  )
 }
 
 function localizeSourceLensDefinitionTarget({

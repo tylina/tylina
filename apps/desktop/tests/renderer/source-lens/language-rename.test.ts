@@ -5,8 +5,8 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
 import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
 import {
-  localizeSourceLensPrepareRenameResponse,
-  localizeSourceLensRenameWorkspaceEdit
+  createSourceLensRenameCommitWorkspaceEdit,
+  localizeSourceLensPrepareRenameResponse
 } from '../../../src/renderer/src/source-lens/language-navigation'
 
 describe('source lens language rename context', () => {
@@ -19,11 +19,12 @@ describe('source lens language rename context', () => {
       }
     })
     const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
-    const value = '#alpha + #alpha'
-    const replaceStart = document.text.indexOf(value)
+    const originalValue = '#alpha + #alpha'
+    const value = '#alpha + #alpha + 1'
+    const replaceStart = document.text.indexOf(originalValue)
     const context = createSourceLensLanguageContext({
       document,
-      replaceRange: { start: replaceStart, end: replaceStart + value.length },
+      replaceRange: { start: replaceStart, end: replaceStart + originalValue.length },
       value,
       selection: { start: 1, end: 6 },
       version: 7
@@ -59,7 +60,7 @@ describe('source lens language rename context', () => {
     ).toBeNull()
   })
 
-  test('localizes rename workspace edits into the lens model only', () => {
+  test('commits the renamed draft and external references as one canonical workspace edit', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',
       mainFilePath: '/untitled/main.typ',
@@ -68,21 +69,19 @@ describe('source lens language rename context', () => {
       }
     })
     const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
-    const value = '#alpha + #alpha'
-    const replaceStart = document.text.indexOf(value)
+    const originalValue = '#alpha + #alpha'
+    const value = '#alpha + #alpha + 1'
+    const replaceStart = document.text.indexOf(originalValue)
     const context = createSourceLensLanguageContext({
       document,
-      replaceRange: { start: replaceStart, end: replaceStart + value.length },
+      replaceRange: { start: replaceStart, end: replaceStart + originalValue.length },
       value,
       selection: { start: 1, end: 6 },
       version: 7
     })
-    const lensUri = 'inmemory://tylina/source-lens/7.typ'
-
     expect(
-      localizeSourceLensRenameWorkspaceEdit({
+      createSourceLensRenameCommitWorkspaceEdit({
         context,
-        lensUri,
         edit: {
           changes: {
             [context.document.uri]: [
@@ -132,33 +131,60 @@ describe('source lens language rename context', () => {
       })
     ).toEqual({
       changes: {
-        [lensUri]: [
+        [context.document.uri]: [
           {
             range: {
-              start: { line: 0, character: 1 },
-              end: { line: 0, character: 6 }
+              start: { line: 0, character: 0 },
+              end: { line: 2, character: 0 }
             },
-            newText: 'beta'
+            newText: '#let beta = 1\n#beta + #beta + 1\n'
           }
-        ]
-      },
-      documentChanges: [
-        {
-          textDocument: {
-            uri: lensUri,
-            version: null
+        ],
+        'untitled:///other.typ': [{
+          range: {
+            start: { line: 0, character: 0 },
+            end: { line: 0, character: 4 }
           },
-          edits: [
-            {
-              range: {
-                start: { line: 0, character: 10 },
-                end: { line: 0, character: 15 }
-              },
-              newText: 'beta'
-            }
-          ]
-        }
-      ]
+          newText: 'beta'
+        }]
+      }
     })
+  })
+
+  test('rejects overlapping or resource-changing rename edits', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: { '/untitled/main.typ': '#let alpha = 1\n' }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const context = createSourceLensLanguageContext({
+      document,
+      replaceRange: { start: 0, end: document.text.length },
+      value: document.text,
+      selection: { start: 5, end: 10 },
+      version: 1
+    })
+
+    expect(createSourceLensRenameCommitWorkspaceEdit({
+      context,
+      edit: {
+        changes: {
+          [document.uri]: [{
+            range: { start: { line: 0, character: 5 }, end: { line: 0, character: 10 } },
+            newText: 'beta'
+          }, {
+            range: { start: { line: 0, character: 7 }, end: { line: 0, character: 10 } },
+            newText: 'eta'
+          }]
+        }
+      }
+    })).toBeNull()
+    expect(createSourceLensRenameCommitWorkspaceEdit({
+      context,
+      edit: {
+        documentChanges: [{ kind: 'rename', oldUri: document.uri, newUri: 'untitled:///x.typ' }]
+      }
+    })).toBeNull()
   })
 })

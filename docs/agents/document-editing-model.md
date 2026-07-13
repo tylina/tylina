@@ -372,6 +372,8 @@ Source Monaco 仍显示 committed source，不显示 lens draft。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 
+Symbol rename 只从 Source 或 Lens 的源码 caret 发起，Document/Sidebar 不提供猜测式 rename。Source 直接应用 Tinymist WorkspaceEdit；Lens rename 把 exact current draft 与 Tinymist 返回的当前文件/跨文件 text edits 合成为一次 canonical workspace transaction，成功后关闭 Lens，单次 Undo 撤销全部定义与引用。重叠 edit、resource operation、stale session 或未包含当前 symbol edit 时拒绝执行，不能只改 Lens 内名称而静默丢掉外部引用。
+
 ### 离开
 
 普通方向键先在 lens 中移动。Caret/selection 已到边界并继续向外时:
