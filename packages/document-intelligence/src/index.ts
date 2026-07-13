@@ -40,6 +40,12 @@ export interface SourceEditPlan {
   replaceEndOffset?: number
 }
 
+export interface BibliographyEntry {
+  key: string
+  title?: string
+  citationSource: string
+}
+
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
 
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'

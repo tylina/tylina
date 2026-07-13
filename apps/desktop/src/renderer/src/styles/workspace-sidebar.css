@@ -37,7 +37,7 @@
   left: 0;
   z-index: 8;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 38px;
   padding: 4px 7px;
   border-top: 1px solid var(--tylina-border-subtle);
@@ -217,6 +217,132 @@
 
 .workspaceSidebarToolState.isError {
   color: var(--tylina-danger);
+}
+
+.workspaceSidebarBibliographySearch {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 7px;
+  padding: 5px 7px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text-faint);
+  background: var(--tylina-surface-raised);
+}
+
+.workspaceSidebarBibliographySearch input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+}
+
+.workspaceSidebarBibliographyList {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceSidebarBibliographyNotice {
+  margin: 0 0 5px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-hover);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.workspaceSidebarBibliographyNotice.isError {
+  color: var(--tylina-danger);
+}
+
+.workspaceSidebarBibliographyRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px;
+  gap: 2px;
+  align-items: stretch;
+  min-width: 0;
+  border-radius: 5px;
+}
+
+.workspaceSidebarBibliographyRow:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceSidebarBibliographyEntry,
+.workspaceSidebarBibliographyAction {
+  border: 0;
+  color: var(--tylina-text);
+  background: transparent;
+  cursor: default;
+}
+
+.workspaceSidebarBibliographyEntry {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  padding: 6px 3px 6px 5px;
+  text-align: left;
+}
+
+.workspaceSidebarBibliographyEntry > svg {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceSidebarBibliographyEntry > span {
+  display: grid;
+  min-width: 0;
+}
+
+.workspaceSidebarBibliographyEntry strong,
+.workspaceSidebarBibliographyEntry small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceSidebarBibliographyEntry strong {
+  font-size: 10px;
+  font-weight: 580;
+}
+
+.workspaceSidebarBibliographyEntry small {
+  margin-top: 1px;
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+}
+
+.workspaceSidebarBibliographyEntry:disabled {
+  opacity: 0.5;
+}
+
+.workspaceSidebarBibliographyAction {
+  display: grid;
+  width: 24px;
+  margin: 2px 1px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--tylina-text-muted);
+  opacity: 0;
+  place-items: center;
+}
+
+.workspaceSidebarBibliographyRow:hover .workspaceSidebarBibliographyAction,
+.workspaceSidebarBibliographyRow:focus-within .workspaceSidebarBibliographyAction {
+  opacity: 1;
+}
+
+.workspaceSidebarBibliographyAction:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
 }
 
 

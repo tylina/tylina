@@ -41,8 +41,11 @@ use tinymist_std::typst::TypstDocument;
 use tinymist_world::debug_loc::SourceSpanOffset;
 use typst::{
     World,
+    comemo::Track,
+    foundations::Repr,
     layout::{Abs, Point},
-    syntax::{LinkedNode, SyntaxKind},
+    model::BibliographyElem,
+    syntax::{LinkedNode, SyntaxKind, is_valid_label_literal_id},
 };
 use typst_svg::SvgOptions;
 
@@ -80,6 +83,26 @@ impl CompiledMappingSnapshot {
                     height: page.frame.height().to_pt(),
                 },
                 svg: typst_svg::svg(page, &options),
+            })
+            .collect())
+    }
+
+    pub fn bibliography_entries(&self) -> Result<Vec<BibliographyEntry>, SourceMappingError> {
+        let document = self.success_document()?;
+        Ok(BibliographyElem::keys(document.introspector().track())
+            .into_iter()
+            .map(|(label, title)| {
+                let key = label.resolve().as_str().to_owned();
+                let citation_source = if is_valid_label_literal_id(&key) {
+                    format!("@{key}")
+                } else {
+                    format!("#cite(label({}))", key.as_str().repr())
+                };
+                BibliographyEntry {
+                    key,
+                    title: title.map(|value| value.to_string()),
+                    citation_source,
+                }
             })
             .collect())
     }

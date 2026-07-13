@@ -98,6 +98,7 @@ import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useQuiverController } from './quiver/use-quiver-controller'
 import { QuiverToolModal } from './quiver/ui'
+import { useBibliographyController } from './bibliography/use-controller'
 
 export function App({
   initialEditorState,
@@ -402,6 +403,14 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     restorePrefixFocus: documentPrefixArea.requestFocus
   })
+  const bibliographyController = useBibliographyController({
+    api: documentIntelligence,
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    editorStateRef,
+    setEditorState,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    restorePrefixFocus: documentPrefixArea.requestFocus
+  })
   const exportController = useExportController({
     api: exportApi,
     session: sourceEditorLanguageServiceSession,
@@ -669,6 +678,7 @@ export function App({
         sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest +
         quiverController.documentFocusRequest +
+        bibliographyController.documentFocusRequest +
         documentPrefixArea.documentFocusRequest
       }
       canCommitSourceLensDraft={canCommitSourceLensDraft}
@@ -746,7 +756,11 @@ export function App({
           session: sourceEditorLanguageServiceSession,
           workspace: editorState.workspace,
           document: sourcePaneState.document,
-          onNavigate: handleSidebarToolNavigate
+          bibliographyApi: documentIntelligence,
+          bibliographyInsertionState: bibliographyController.insertionState,
+          onNavigate: handleSidebarToolNavigate,
+          onInsertCitation: bibliographyController.insertCitation,
+          onCopy: handleCopyWorkspaceText
         }}
       />
       <AppTitlebar
@@ -963,6 +977,7 @@ export function App({
   ): void {
     symbolPaletteController.recordSourceSelection(filePath, selection)
     quiverController.recordSourceSelection(filePath, selection)
+    bibliographyController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       selectSourceEditorRange(currentState, filePath, source, selection)
     )

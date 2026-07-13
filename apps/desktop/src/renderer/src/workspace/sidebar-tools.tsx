@@ -1,19 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import {
   IconBraces,
+  IconBooks,
   IconChevronDown,
   IconChevronRight,
   IconFunction,
   IconHierarchy3,
   IconMapPin,
+  IconCopy,
+  IconQuote,
+  IconSearch,
   IconTag,
   IconTags,
   IconVariable,
   IconX
 } from '@tabler/icons-react'
-import type { WorkspaceState } from '@tylina/document-intelligence'
+import type { BibliographyEntry, WorkspaceState } from '@tylina/document-intelligence'
 
+import type { TylinaApi } from '../../../shared/document-intelligence'
+import type { BibliographyInsertionState } from '../bibliography/use-controller'
+import { filterBibliographyEntries } from '../bibliography/model'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument, SourceEditorSelection } from '../source-editor/model'
 import { useI18n } from '../app/locale'
@@ -29,13 +36,17 @@ import {
   type SidebarSourceItem
 } from './sidebar-tools-model'
 
-type SidebarTool = 'outline' | 'symbols' | 'labels'
+type SidebarTool = 'outline' | 'symbols' | 'labels' | 'bibliography'
 
 export interface WorkspaceSidebarTooling {
   session: SourceEditorLanguageServiceSession | null
   workspace: WorkspaceState
   document: SourceEditorDocument
+  bibliographyApi: Pick<TylinaApi['documentIntelligence'], 'bibliographyEntries'> | undefined
+  bibliographyInsertionState: BibliographyInsertionState
   onNavigate: (filePath: string, selection: SourceEditorSelection) => void
+  onInsertCitation: (entry: BibliographyEntry) => Promise<void>
+  onCopy: (text: string) => void
 }
 
 export function WorkspaceSidebarTools({ tooling }: {
@@ -44,19 +55,52 @@ export function WorkspaceSidebarTools({ tooling }: {
   const { t } = useI18n()
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
   const [items, setItems] = useState<SidebarSourceItem[]>([])
+  const [bibliographyEntries, setBibliographyEntries] = useState<BibliographyEntry[]>([])
+  const [bibliographyQuery, setBibliographyQuery] = useState('')
+  const [copyNotice, setCopyNotice] = useState('')
+  const copyNoticeTimerRef = useRef<number | null>(null)
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [error, setError] = useState('')
 
   useEffect(() => {
-    if (!activeTool || !tooling.session) {
+    if (!activeTool) {
       setItems([])
+      setBibliographyEntries([])
       setStatus('idle')
       return
     }
     let cancelled = false
     setStatus('loading')
     setError('')
+    if (activeTool === 'bibliography') {
+      setItems([])
+      if (!tooling.bibliographyApi) {
+        setStatus('failed')
+        setError(t('common.notReady'))
+        return
+      }
+      void tooling.bibliographyApi.bibliographyEntries({
+        workspace: tooling.workspace
+      }).then((entries) => {
+        if (cancelled) return
+        setBibliographyEntries(entries)
+        setStatus('ready')
+      }).catch((loadError: unknown) => {
+        if (cancelled) return
+        setError(loadError instanceof Error ? loadError.message : t('bib.unavailable'))
+        setStatus('failed')
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    setBibliographyEntries([])
+    if (!tooling.session) {
+      setStatus('failed')
+      setError(t('common.notReady'))
+      return
+    }
     const request = activeTool === 'outline'
       ? tooling.session.requestSyncedDocumentSymbols({
           workspace: tooling.workspace,
@@ -115,8 +159,29 @@ export function WorkspaceSidebarTools({ tooling }: {
     tooling.session,
     tooling.workspace.rootPath,
     tooling.workspace.sourceRevision,
-    tooling.document.uri
+    tooling.document.uri,
+    tooling.bibliographyApi,
+    t
   ])
+
+  useEffect(() => () => {
+    if (copyNoticeTimerRef.current !== null) window.clearTimeout(copyNoticeTimerRef.current)
+  }, [])
+
+  const filteredBibliographyEntries = useMemo(
+    () => filterBibliographyEntries(bibliographyEntries, bibliographyQuery),
+    [bibliographyEntries, bibliographyQuery]
+  )
+
+  const copyBibliographyKey = (key: string): void => {
+    tooling.onCopy(key)
+    if (copyNoticeTimerRef.current !== null) window.clearTimeout(copyNoticeTimerRef.current)
+    setCopyNotice(key)
+    copyNoticeTimerRef.current = window.setTimeout(() => {
+      copyNoticeTimerRef.current = null
+      setCopyNotice('')
+    }, 1800)
+  }
 
   return (
     <>
@@ -131,18 +196,43 @@ export function WorkspaceSidebarTools({ tooling }: {
           <div className="workspaceSidebarToolContent">
             {status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
             {status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
-            {status === 'ready' && items.length === 0 ? (
+            {activeTool === 'bibliography' && status === 'ready' ? (
+              <>
+                <label className="workspaceSidebarBibliographySearch">
+                  <IconSearch size={13} stroke={1.8} aria-hidden="true" />
+                  <input
+                    value={bibliographyQuery}
+                    placeholder={t('bib.search')}
+                    onChange={(event) => setBibliographyQuery(event.currentTarget.value)}
+                  />
+                </label>
+                {filteredBibliographyEntries.length === 0 ? (
+                  <p className="workspaceSidebarToolState">{t('bib.none')}</p>
+                ) : (
+                  <BibliographyList
+                    entries={filteredBibliographyEntries}
+                    insertionState={tooling.bibliographyInsertionState}
+                    copyNotice={copyNotice}
+                    onInsert={tooling.onInsertCitation}
+                    onCopy={copyBibliographyKey}
+                  />
+                )}
+              </>
+            ) : null}
+            {activeTool !== 'bibliography' && status === 'ready' && items.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
-            <div className="workspaceSidebarToolList" role="tree">
-              <SidebarToolTree
-                items={items}
-                depth={0}
-                expandedItems={expandedItems}
-                onToggle={(itemId) => setExpandedItems((current) => toggleSetItem(current, itemId))}
-                onNavigate={(item) => navigateToItem(tooling, item)}
-              />
-            </div>
+            {activeTool !== 'bibliography' ? (
+              <div className="workspaceSidebarToolList" role="tree">
+                <SidebarToolTree
+                  items={items}
+                  depth={0}
+                  expandedItems={expandedItems}
+                  onToggle={(itemId) => setExpandedItems((current) => toggleSetItem(current, itemId))}
+                  onNavigate={(item) => navigateToItem(tooling, item)}
+                />
+              </div>
+            ) : null}
           </div>
         </section>
       ) : null}
@@ -150,9 +240,83 @@ export function WorkspaceSidebarTools({ tooling }: {
         <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={setActiveTool} />
         <ToolButton tool="symbols" activeTool={activeTool} icon={IconBraces} onToggle={setActiveTool} />
         <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={setActiveTool} />
+        <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={setActiveTool} />
       </footer>
     </>
   )
+}
+
+function BibliographyList({
+  entries,
+  insertionState,
+  copyNotice,
+  onInsert,
+  onCopy
+}: {
+  entries: BibliographyEntry[]
+  insertionState: BibliographyInsertionState
+  copyNotice: string
+  onInsert: (entry: BibliographyEntry) => Promise<void>
+  onCopy: (key: string) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const isBusy = insertionState.stage === 'planning' || insertionState.stage === 'inserting'
+  return (
+    <div className="workspaceSidebarBibliographyList">
+      {insertionState.stage === 'error' ? (
+        <p className="workspaceSidebarBibliographyNotice isError">
+          {bibliographyInsertionIssueLabel(insertionState.issue, t)}
+        </p>
+      ) : insertionState.stage === 'success' ? (
+        <p className="workspaceSidebarBibliographyNotice" role="status">
+          {t('bib.inserted', { key: insertionState.key })}
+        </p>
+      ) : isBusy ? (
+        <p className="workspaceSidebarBibliographyNotice">{t('bib.preparing')}</p>
+      ) : copyNotice ? (
+        <p className="workspaceSidebarBibliographyNotice" role="status">
+          {t('bib.copied')}
+        </p>
+      ) : null}
+      {entries.map((entry) => (
+        <div className="workspaceSidebarBibliographyRow" key={entry.key}>
+          <button
+            className="workspaceSidebarBibliographyEntry"
+            type="button"
+            title={t('bib.insertTitle', { key: entry.key })}
+            disabled={isBusy}
+            onClick={() => void onInsert(entry)}
+          >
+            <IconQuote size={13} stroke={1.8} aria-hidden="true" />
+            <span>
+              <strong>{entry.title || entry.key}</strong>
+              <small>{entry.key}</small>
+            </span>
+          </button>
+          <button
+            className="workspaceSidebarBibliographyAction"
+            type="button"
+            title={copyNotice === entry.key ? t('bib.copied') : t('bib.copyKey')}
+            aria-label={copyNotice === entry.key ? t('bib.copied') : t('bib.copyKey')}
+            onClick={() => onCopy(entry.key)}
+          >
+            <IconCopy size={13} stroke={1.8} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function bibliographyInsertionIssueLabel(
+  issue: Extract<BibliographyInsertionState, { stage: 'error' }>['issue'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  if (issue.code === 'not-ready') return t('common.notReady')
+  if (issue.code === 'finish-lens') return t('bib.finishLens')
+  if (issue.code === 'no-target') return t('bib.noTarget')
+  if (issue.code === 'stale') return t('bib.stale')
+  return issue.detail || t('bib.unavailable')
 }
 
 function ToolButton({ tool, activeTool, icon: ToolIcon, onToggle }: {
@@ -285,5 +449,13 @@ function toolTitle(
   tool: SidebarTool,
   t: ReturnType<typeof useI18n>['t']
 ): string {
-  return t(tool === 'outline' ? 'tool.outline' : tool === 'symbols' ? 'tool.symbols' : 'tool.labels')
+  return t(
+    tool === 'outline'
+      ? 'tool.outline'
+      : tool === 'symbols'
+        ? 'tool.symbols'
+        : tool === 'labels'
+          ? 'tool.labels'
+          : 'tool.bibliography'
+  )
 }

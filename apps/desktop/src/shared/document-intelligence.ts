@@ -1,4 +1,5 @@
 import type {
+  BibliographyEntry,
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
@@ -20,6 +21,7 @@ import type { WorkspaceHistoryApi } from './workspace-history'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
+  bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   compileToIncrementalSvgFrame:
     'tylina:document-intelligence:compile-to-incremental-svg-frame',
   prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
@@ -67,6 +69,10 @@ export interface RenderedSelectionBox {
 }
 
 export interface CompileToSvgPagesRequest {
+  workspace: WorkspaceState
+}
+
+export interface BibliographyEntriesRequest {
   workspace: WorkspaceState
 }
 
@@ -134,6 +140,7 @@ export interface TylinaApi {
   editorTools: EditorToolsApi
   documentIntelligence: {
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+    bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
     compileToIncrementalSvgFrame(
       request: CompileToIncrementalSvgFrameRequest
     ): Promise<IncrementalSvgFrame>

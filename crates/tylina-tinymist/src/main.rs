@@ -9,9 +9,9 @@ use reflexo_vec2svg::IncrSvgDocServer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    CompiledMappingSnapshot, DocumentTarget, DocumentTargetContext, MemoryWorkspace, PageHit,
-    PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceEditPlan, SourceRange,
-    TinymistSourceMapper, TinymistSourceSession, prepare_source_edit,
+    BibliographyEntry, CompiledMappingSnapshot, DocumentTarget, DocumentTargetContext,
+    MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceEditPlan,
+    SourceRange, TinymistSourceMapper, TinymistSourceSession, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -62,6 +62,8 @@ struct WorkspaceResourceInput {
 enum QueryInput {
     #[serde(rename = "compileToSvgPages")]
     CompileToSvgPages,
+    #[serde(rename = "bibliographyEntries")]
+    BibliographyEntries,
     #[serde(rename = "compileToIncrementalSvgFrame")]
     CompileToIncrementalSvgFrame { full: bool },
     #[serde(rename = "prepareSourceEdit")]
@@ -139,6 +141,10 @@ struct PagePointInput {
 enum SidecarResponse {
     RenderedPages {
         pages: Vec<RenderedSvgPage>,
+    },
+    BibliographyEntries {
+        #[serde(rename = "bibliographyEntries")]
+        bibliography_entries: Vec<BibliographyEntry>,
     },
     IncrementalSvgFrame {
         #[serde(rename = "incrementalSvgFrame")]
@@ -269,6 +275,12 @@ fn run_query(
         QueryInput::CompileToSvgPages => {
             let pages = snapshot.render_svg_pages()?;
             Ok(SidecarResponse::RenderedPages { pages })
+        }
+        QueryInput::BibliographyEntries => {
+            let bibliography_entries = snapshot.bibliography_entries()?;
+            Ok(SidecarResponse::BibliographyEntries {
+                bibliography_entries,
+            })
         }
         QueryInput::CompileToIncrementalSvgFrame { .. } => {
             let mut renderer = IncrSvgDocServer::default();

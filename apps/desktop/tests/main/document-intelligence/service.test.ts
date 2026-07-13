@@ -72,6 +72,11 @@ describe('desktop document intelligence service', () => {
     })
     const service = {
       compileToSvgPages: vi.fn(),
+      bibliographyEntries: vi.fn(async () => [{
+        key: 'knuth1984',
+        title: 'Literate Programming',
+        citationSource: '@knuth1984'
+      }]),
       compileToIncrementalSvgFrame: vi.fn(async () => ({
         sourceRevision: workspace.sourceRevision,
         frameKind: 'new' as const,
@@ -104,6 +109,15 @@ describe('desktop document intelligence service', () => {
       },
       service
     )
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries)?.({}, { workspace })
+    ).resolves.toEqual([{
+      key: 'knuth1984',
+      title: 'Literate Programming',
+      citationSource: '@knuth1984'
+    }])
+    expect(service.bibliographyEntries).toHaveBeenCalledWith({ workspace })
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit)?.({}, {

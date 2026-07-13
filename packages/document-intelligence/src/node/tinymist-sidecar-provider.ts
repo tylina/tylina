@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
 import type {
+  BibliographyEntry,
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
@@ -76,6 +77,7 @@ export interface TinymistSidecarClientOptions {
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
+  bibliographyEntries(): Promise<BibliographyEntry[]>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
@@ -89,6 +91,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
 
 export interface TinymistSidecarClient {
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
+  bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
   prepareSourceEdit(request: {
     workspace: WorkspaceState
   } & PrepareSourceEditRequest): Promise<SourceEditPlan>
@@ -138,6 +141,9 @@ export interface TinymistSidecarClient {
 type SidecarQuery =
   | {
       kind: 'compileToSvgPages'
+    }
+  | {
+      kind: 'bibliographyEntries'
     }
   | {
       kind: 'compileToIncrementalSvgFrame'
@@ -226,6 +232,10 @@ interface RenderedSvgPagesResponse {
   pages: RenderedSvgPage[]
 }
 
+interface BibliographyEntriesResponse {
+  bibliographyEntries: BibliographyEntry[]
+}
+
 interface IncrementalSvgFrameResponse {
   incrementalSvgFrame: IncrementalSvgFrame
 }
@@ -257,6 +267,11 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedSvgPagesResponse(response).pages
+    },
+
+    async bibliographyEntries() {
+      const response = await runQuery({ kind: 'bibliographyEntries' })
+      return expectBibliographyEntriesResponse(response).bibliographyEntries
     },
 
     async prepareSourceEdit(request) {
@@ -439,6 +454,11 @@ export function createTinymistSidecarClient(
       })
 
       return expectRenderedSvgPagesResponse(response).pages
+    },
+
+    async bibliographyEntries({ workspace }) {
+      const response = await runQuery(workspace, { kind: 'bibliographyEntries' })
+      return expectBibliographyEntriesResponse(response).bibliographyEntries
     },
 
     async prepareSourceEdit({ workspace, ...request }) {
@@ -734,6 +754,25 @@ function expectRenderedPositionsResponse(response: unknown): RenderedPositionsRe
   }
 
   return response as unknown as RenderedPositionsResponse
+}
+
+function expectBibliographyEntriesResponse(
+  response: unknown
+): BibliographyEntriesResponse {
+  if (!isRecord(response) || !Array.isArray(response.bibliographyEntries)) {
+    throw new Error('Tinymist sidecar response did not include bibliography entries')
+  }
+  for (const entry of response.bibliographyEntries) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.key !== 'string' ||
+      typeof entry.citationSource !== 'string' ||
+      (entry.title !== undefined && typeof entry.title !== 'string')
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid bibliography entry')
+    }
+  }
+  return response as unknown as BibliographyEntriesResponse
 }
 
 function expectRenderedSelectionBoxesResponse(

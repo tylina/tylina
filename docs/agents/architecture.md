@@ -95,6 +95,7 @@ Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描�
 - long-lived sidecar client；
 - workspace files/resources 请求；
 - rendered hit、source range、target、caret 和 selection box 映射。
+- 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达。
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
 

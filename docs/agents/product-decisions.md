@@ -31,7 +31,7 @@
 | D2 | 手写符号识别 | 实验后决定 | 已进入离线实验 |
 | D3 | 字体中心 | 采纳 | 待决定 |
 | D4 | 文档导航与缩略图 | 分阶段采纳 | 待决定 |
-| D5 | Labels、References 与 Citation | 分阶段采纳 | 待决定 |
+| D5 | Labels、References 与 Citation | 分阶段采纳 | 已采纳浏览与插入基础版 |
 | D6 | Document Summary 与资源检查 | 采纳 | 待决定 |
 | D7 | Package 与本地资源管理 | 分阶段采纳 | 待决定 |
 | D8 | 拼写、语法与查找替换 | 分阶段采纳 | 待决定 |
@@ -139,11 +139,13 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 前两层可以直接依赖 Tinymist/Typst 语义。第三层涉及网络、bibliography 文件选择、重复条目合并、citation key 策略和第三方 API，应作为独立工具。
 
-初步建议: 采纳前两层；Citation Manager 后置或实验。
+已采纳的基础版由侧栏 Labels 与 Bib 工具承担：Bib 只读取当前成功编译文档中的 bibliography entries，支持按 compiled title/key 搜索、复制 key，并在当前 caret/selection 处通过 provider source plan 原子插入引用。BibLaTeX/YAML 内容不由 renderer 解析，合法 label literal 与显式 `cite(label(...))` 的选择也由 Typst provider 决定。
+
+完整 Citation Manager 仍后置或实验；DOI/arXiv 网络查询、创建或写入 `.bib`、重复条目合并和 citation key 策略不属于基础版。
 
 待决定:
 
-- 是否把 Labels/References 放进统一 Navigator；
+- 是否把 Labels/References/Bib 放进统一 Navigator；
 - Citation Manager 是否进入 MVP 后第一个科学写作工具批次；
 - 默认写入已有 bibliography，还是允许创建 `refs.bib`。
 

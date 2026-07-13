@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type {
+  BibliographyEntry,
   DocumentTarget,
   SourceEditPlan,
   SourceRange
@@ -10,6 +11,7 @@ import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
+  type BibliographyEntriesRequest,
   type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
   type DocumentTargetForSourceOffsetRequest,
@@ -36,6 +38,7 @@ type SidecarEnvironment = Record<string, string | undefined>
 
 export interface DocumentIntelligenceService {
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+  bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
   compileToIncrementalSvgFrame(
     request: CompileToIncrementalSvgFrameRequest
   ): Promise<IncrementalSvgFrame>
@@ -77,6 +80,10 @@ export function createDocumentIntelligenceService(
   return {
     async compileToSvgPages(request) {
       return client.compileToSvgPages({ workspace: request.workspace })
+    },
+
+    async bibliographyEntries(request) {
+      return client.bibliographyEntries({ workspace: request.workspace })
     },
 
     async compileToIncrementalSvgFrame(request) {
@@ -165,6 +172,9 @@ export function registerDocumentIntelligenceIpc(
 ): void {
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
     service.compileToSvgPages(request as CompileToSvgPagesRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
+    service.bibliographyEntries(request as BibliographyEntriesRequest)
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,

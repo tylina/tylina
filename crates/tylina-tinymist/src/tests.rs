@@ -9,6 +9,45 @@ use typst::{
 const MAIN_FILE: &str = "/workspace/main.typ";
 
 #[test]
+fn derives_bibliography_entries_and_citation_source_from_the_compiled_document() {
+    let bibliography = br#"
+@article{knuth1984,
+  title = {Literate Programming},
+  author = {Donald E. Knuth},
+  year = {1984}
+}
+
+@book{DBLP:books/lib/Knuth86a,
+  title = {The TeXbook},
+  author = {Donald E. Knuth},
+  year = {1986}
+}
+"#;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE)
+        .with_file(MAIN_FILE, "#bibliography(\"refs.bib\")")
+        .with_resource_bytes("/workspace/refs.bib", bibliography.to_vec());
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    assert_eq!(
+        snapshot
+            .bibliography_entries()
+            .expect("bibliography query should run"),
+        vec![
+            BibliographyEntry {
+                key: "knuth1984".into(),
+                title: Some("Literate Programming".into()),
+                citation_source: "@knuth1984".into(),
+            },
+            BibliographyEntry {
+                key: "DBLP:books/lib/Knuth86a".into(),
+                title: Some("The TeXbook".into()),
+                citation_source: "#cite(label(\"DBLP:books/lib/Knuth86a\"))".into(),
+            },
+        ]
+    );
+}
+
+#[test]
 fn centers_cjk_caret_vertically_on_the_rendered_text_bounds() {
     let source = "#set page(width: 360pt, height: 220pt, margin: 20pt)\n#set text(size: 24pt)\n中文 English.\n";
     let caret_offset = source.find("文").expect("fixture has CJK text");

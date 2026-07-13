@@ -89,6 +89,9 @@ const api: TylinaApi = {
     compileToSvgPages(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)
     },
+    bibliographyEntries(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, request)
+    },
     compileToIncrementalSvgFrame(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,
