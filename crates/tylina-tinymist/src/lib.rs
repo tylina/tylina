@@ -25,10 +25,10 @@ use document::{
     document_open_ended_navigation_boundary_target_for_context,
     document_paired_navigation_boundary_target, document_paired_target_for_context,
     document_paired_text_entry_target_at_offset, document_point_target_for_source_offset,
-    document_selection_target_for_context, document_structure_entry_target_for_context,
-    document_target_for_semantic_node, document_target_leaf_at,
-    document_target_semantic_node_for_node, label_attach_target_node_before_offset,
-    non_text_document_target_range_for_node,
+    document_prefix_range, document_selection_target_for_context,
+    document_structure_entry_target_for_context, document_target_for_semantic_node,
+    document_target_leaf_at, document_target_semantic_node_for_node,
+    label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
 use rendered::{
     collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
@@ -152,6 +152,22 @@ impl CompiledMappingSnapshot {
         source_offset: usize,
     ) -> Result<Option<DocumentTarget>, SourceMappingError> {
         self.document_target_for_source_offset_with_context(file_path, source_offset, None)
+    }
+
+    pub fn document_prefix_range(
+        &self,
+        file_path: impl AsRef<Path>,
+    ) -> Result<SourceRange, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let Some(doc) = self.artifact.success_doc() else {
+            return Err(SourceMappingError::new("compiled artifact has no document"));
+        };
+        let file_path = path_for_id(world, source.id())?;
+
+        document_prefix_range(&source, &file_path, &doc)
     }
 
     pub fn document_target_for_source_offset_with_context(

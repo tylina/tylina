@@ -120,6 +120,7 @@ export {
 } from './state/source-file'
 export {
   activateDocumentEditingSurface,
+  activatePrefixEditingSurface,
   activateSourceEditingSurface,
   setEditorMode
 } from './state/mode'

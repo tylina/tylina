@@ -50,6 +50,10 @@ import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/edit
 import { createSourceSelectionForRange } from '../editor/source-pane'
 import { createCollapsedSourceRange } from '../editor/source-text'
 import type { TylinaApi } from '../../../shared/document-intelligence'
+import type {
+  SourceEditSurfaceRequest,
+  SourceEditSurfaceResolver
+} from '../editor/source-edit-surface'
 
 export type SourceLensExitTargetResolver = (
   sourceState: EditorState,
@@ -88,6 +92,7 @@ export function useSourceLensController({
   isDocumentEditingSurfaceActive,
   selectedWorkspaceSourceText,
   resolveDocumentTargetMoveFromStateRef,
+  documentTargetSourceSurfaceResolverRef,
   insertDocumentText,
   insertDocumentLineBelow,
   sourceRepository,
@@ -99,6 +104,9 @@ export function useSourceLensController({
   isDocumentEditingSurfaceActive: boolean
   selectedWorkspaceSourceText: string | null
   resolveDocumentTargetMoveFromStateRef: MutableRefObject<SourceLensExitTargetResolver | null>
+  documentTargetSourceSurfaceResolverRef: MutableRefObject<
+    SourceEditSurfaceResolver | null
+  >
   insertDocumentText(text: string): void
   insertDocumentLineBelow(): void
   sourceRepository: () => MonacoWorkspaceSourceRepository
@@ -318,6 +326,16 @@ export function useSourceLensController({
   ])
 
   function openSourceLensDraft(triggerDraft: SourceLensDraft): void {
+    const sourceSurfaceRequest = createTriggeredSourceSurfaceRequest(triggerDraft)
+    if (
+      sourceSurfaceRequest &&
+      documentTargetSourceSurfaceResolverRef.current?.(sourceSurfaceRequest)
+    ) {
+      updatePendingAnchoredSourceLensTrigger(null)
+      closedSourceLensCommitTargetRef.current = null
+      sourceLensExitMoveDirectionRef.current = null
+      return
+    }
     sourceLensSessionSequenceRef.current += 1
     const nextDraft = createLanguageVersionedSourceLensDraft(
       triggerDraft,
@@ -406,6 +424,12 @@ export function useSourceLensController({
       return false
     }
 
+    if (documentTargetSourceSurfaceResolverRef.current?.({
+      range: documentTargetDraft.range
+    })) {
+      return true
+    }
+
     openSourceLensDraft(documentTargetDraft)
     return true
   }
@@ -413,6 +437,11 @@ export function useSourceLensController({
   function handleOpenSourceLens(): void {
     const documentTargetDraft = createDocumentTargetSourceLensDraft(editorState)
     if (documentTargetDraft) {
+      if (documentTargetSourceSurfaceResolverRef.current?.({
+        range: documentTargetDraft.range
+      })) {
+        return
+      }
       openSourceLensDraft(documentTargetDraft)
       return
     }
@@ -422,6 +451,12 @@ export function useSourceLensController({
       !selectedWorkspaceSourceText ||
       editorState.selectedRenderedSelectionBoxes.length === 0
     ) {
+      return
+    }
+
+    if (documentTargetSourceSurfaceResolverRef.current?.({
+      range: editorState.selectedSourceRange
+    })) {
       return
     }
 
@@ -769,6 +804,29 @@ export function useSourceLensController({
     requestSourceLensFinish,
     requestSourceLensHistory,
     handleDocumentFeedbackTarget
+  }
+}
+
+function createTriggeredSourceSurfaceRequest(
+  draft: SourceLensDraft
+): SourceEditSurfaceRequest | null {
+  if (
+    draft.range.start.offset !== draft.range.end.offset ||
+    (draft.triggerKind !== 'code' &&
+      draft.triggerKind !== 'inline-math' &&
+      draft.triggerKind !== 'reference')
+  ) {
+    return null
+  }
+
+  const replacement = createUnplannedSourceLensDraftReplacement(draft)
+  const selection = draft.initialSelection ?? {
+    start: replacement.length,
+    end: replacement.length
+  }
+  return {
+    range: draft.range,
+    initialEdit: { replacement, selection }
   }
 }
 

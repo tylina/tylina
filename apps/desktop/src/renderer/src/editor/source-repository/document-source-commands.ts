@@ -461,8 +461,8 @@ export class DocumentSourceCommands {
         (state.documentInvisibleSourceTarget || state.documentProviderCoarseTarget)) ||
       state.sourceLensPreview ||
       !(
-        state.mode === 'document' ||
-        (state.mode === 'split' && state.activeEditingSurface === 'document')
+        (state.mode === 'document' || state.mode === 'split') &&
+        state.activeEditingSurface === 'document'
       )
     ) {
       return null

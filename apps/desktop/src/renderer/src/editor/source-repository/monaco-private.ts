@@ -64,6 +64,14 @@ export interface MonacoPrivateUndoRedoService {
   removeElements(resource: monaco.Uri): void
 }
 
+interface MonacoPrivateCodeEditorWithHiddenAreas {
+  setHiddenAreas(
+    ranges: readonly monaco.Range[],
+    source?: unknown,
+    forceUpdate?: boolean
+  ): void
+}
+
 export function getMonacoUndoRedoService(): MonacoPrivateUndoRedoService {
   return MonacoStandaloneServices.get(
     MonacoUndoRedoServiceId
@@ -82,6 +90,17 @@ export function initializeMonacoStandaloneServices(
   MonacoStandaloneServices.initialize({
     [MonacoBulkEditServiceId.toString()]: bulkEditService
   })
+}
+
+export function setMonacoHiddenAreas(
+  editor: monaco.editor.IStandaloneCodeEditor,
+  ranges: readonly monaco.Range[]
+): void {
+  const privateEditor = editor as unknown as Partial<MonacoPrivateCodeEditorWithHiddenAreas>
+  if (typeof privateEditor.setHiddenAreas !== 'function') {
+    throw new Error('Pinned Monaco editor does not expose setHiddenAreas')
+  }
+  privateEditor.setHiddenAreas(ranges, undefined, true)
 }
 
 export function createMonacoSingleModelEditStackElement({

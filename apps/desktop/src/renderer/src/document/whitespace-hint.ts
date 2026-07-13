@@ -10,7 +10,7 @@ export interface DocumentWhitespaceHint {
 
 export interface DocumentWhitespaceHintState {
   mode: 'document' | 'source' | 'split'
-  activeEditingSurface: 'document' | 'source'
+  activeEditingSurface: 'document' | 'source' | 'prefix'
   workspace: {
     mainFilePath: string
     files: Record<string, { contents: string }>
@@ -60,8 +60,8 @@ export function createDocumentWhitespaceHint(
 
 function isDocumentEditingSurfaceActive(state: DocumentWhitespaceHintState): boolean {
   return (
-    state.mode === 'document' ||
-    (state.mode === 'split' && state.activeEditingSurface === 'document')
+    (state.mode === 'document' || state.mode === 'split') &&
+    state.activeEditingSurface === 'document'
   )
 }
 

@@ -5,7 +5,10 @@ export interface MonacoOverflowWidgetsHost {
   dispose(): void
 }
 
-export type MonacoOverflowWidgetsOwner = 'source-editor' | 'source-lens'
+export type MonacoOverflowWidgetsOwner =
+  | 'source-editor'
+  | 'source-lens'
+  | 'document-prefix'
 
 export function createMonacoOverflowWidgetsHost({
   parent,

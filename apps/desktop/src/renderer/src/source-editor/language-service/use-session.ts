@@ -77,7 +77,7 @@ export function useSourceEditorLanguageServiceSession({
 
     if (
       !sourceLensLanguageContext &&
-      (editorState.mode === 'document' || isBrowsingWorkspaceWithoutMain)
+      (editorState.activeEditingSurface === 'document' || isBrowsingWorkspaceWithoutMain)
     ) {
       const currentSyncedDocument = syncedDocumentRef.current
       if (currentSyncedDocument) {
@@ -118,6 +118,7 @@ export function useSourceEditorLanguageServiceSession({
       cancelled = true
     }
   }, [
+    editorState.activeEditingSurface,
     editorState.mode,
     editorState.workspace,
     isWorkspaceSessionReady,

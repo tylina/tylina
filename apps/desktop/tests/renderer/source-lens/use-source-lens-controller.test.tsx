@@ -9,9 +9,11 @@ import {
   applyRenderedSvgPages,
   applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createDocumentTargetMoveIntent,
   createInitialEditorState,
+  createSelectedWorkspaceSourceText,
   markEditorCompileFailed,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
@@ -42,6 +44,7 @@ let repository: MonacoWorkspaceSourceRepository | null = null
 let harness: SourceLensHarnessApi | null = null
 let exitResolver: SourceLensExitTargetResolver | null = null
 let insertDocumentLineBelow = vi.fn()
+let openDocumentPrefixForSourceEdit = vi.fn(() => false)
 let prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
   replacement: request.replacement
 }))
@@ -65,6 +68,7 @@ afterEach(() => {
   harness = null
   exitResolver = null
   insertDocumentLineBelow = vi.fn()
+  openDocumentPrefixForSourceEdit = vi.fn(() => false)
   prepareSourceEdit = vi.fn(async (request: { replacement: string }) => ({
     replacement: request.replacement
   }))
@@ -236,6 +240,62 @@ describe('source lens controller finish lifecycle', () => {
     expect(harness?.controller.sourceLensDraft?.triggerKind).toBe('provider-coarse')
     expect(resolveExit).toHaveBeenCalledTimes(1)
   })
+
+  test('redirects an automatic Prefix-owned document target away from Lens', async () => {
+    const source = '#set text(size: 12pt)\n\nBody\n'
+    const end = source.indexOf('\n\n')
+    const initialState = createInvisibleTargetState(source, 0, end)
+    openDocumentPrefixForSourceEdit = vi.fn(() => true)
+
+    await renderHarness(initialState)
+
+    expect(openDocumentPrefixForSourceEdit).toHaveBeenCalledWith(
+      { range: createSourceRangeForOffsets(initialState, 0, end) }
+    )
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
+
+  test('redirects Enter on a Prefix-owned structure selection away from Lens', async () => {
+    const source = '#show: template.with(title: [Title])\n\nBody\n'
+    const start = source.indexOf('[Title]')
+    const end = start + '[Title]'.length
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const selectedRange = createSourceRangeForOffsets(rendered, start, end)
+    const initialState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, selectedRange),
+      [{ pageIndex: 0, x: 72, y: 100, width: 48, height: 16 }]
+    )
+    openDocumentPrefixForSourceEdit = vi.fn(() => true)
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.handleOpenSourceLens()
+    })
+
+    expect(openDocumentPrefixForSourceEdit).toHaveBeenCalledWith({ range: selectedRange })
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
+
+  test('redirects an empty-document code trigger with its typed text and caret', async () => {
+    const initialState = createCodeCaretState('', 0)
+    const draft = createCodeTriggerSourceLensDraft(initialState)
+    expect(draft).not.toBeNull()
+    openDocumentPrefixForSourceEdit = vi.fn(() => true)
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft as SourceLensDraft)
+    })
+
+    expect(openDocumentPrefixForSourceEdit).toHaveBeenCalledWith({
+      range: createSourceRangeForOffsets(initialState, 0),
+      initialEdit: {
+        replacement: '#',
+        selection: { start: 1, end: 1 }
+      }
+    })
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+  })
 })
 
 interface SourceLensHarnessApi {
@@ -248,14 +308,19 @@ function SourceLensHarness({ initialState }: { initialState: EditorState }): nul
   const [editorState, setEditorState] = useState(initialState)
   const editorStateRef = useRef(editorState)
   const exitResolverRef = useRef<SourceLensExitTargetResolver | null>(exitResolver)
+  const prefixSourceEditResolverRef = useRef(openDocumentPrefixForSourceEdit)
   editorStateRef.current = editorState
   const controller = useSourceLensController({
     editorState,
     editorStateRef,
     setEditorState,
     isDocumentEditingSurfaceActive: true,
-    selectedWorkspaceSourceText: null,
+    selectedWorkspaceSourceText: createSelectedWorkspaceSourceText({
+      workspace: editorState.workspace,
+      selectedSourceRange: editorState.selectedSourceRange
+    }),
     resolveDocumentTargetMoveFromStateRef: exitResolverRef,
+    documentTargetSourceSurfaceResolverRef: prefixSourceEditResolverRef,
     insertDocumentText: () => undefined,
     insertDocumentLineBelow,
     sourceRepository: () => requireRepository(),

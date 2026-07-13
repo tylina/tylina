@@ -2,6 +2,7 @@
 @import './styles/workspace-sidebar.css';
 @import './styles/chrome.css';
 @import './styles/document-preview.css';
+@import './styles/document-prefix.css';
 @import './styles/source-lens.css';
 @import './styles/source-editor.css';
 @import './styles/monaco.css';

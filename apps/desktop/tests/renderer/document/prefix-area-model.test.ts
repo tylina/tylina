@@ -1,0 +1,98 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  documentPrefixViewportEndOffset,
+  isSourceRangeInsideDocumentPrefix,
+  isSourceRangeWithinDocumentPrefixEditingRange,
+  shouldOpenDocumentPrefixForBoundaryMove,
+  shouldOpenDocumentPrefixForTarget
+} from '../../../src/renderer/src/document/prefix-area/model'
+
+const range = (start: number, end: number) => ({
+  filePath: '/workspace/main.typ',
+  start: { path: '/workspace/main.typ', offset: start, line: 0, column: start },
+  end: { path: '/workspace/main.typ', offset: end, line: 0, column: end }
+})
+
+describe('Document Prefix Area model', () => {
+  test('only treats canonical ranges inside the same file prefix as prefix navigation', () => {
+    expect(isSourceRangeInsideDocumentPrefix(range(12, 12), range(0, 24))).toBe(true)
+    expect(isSourceRangeInsideDocumentPrefix(range(25, 25), range(0, 24))).toBe(false)
+    expect(isSourceRangeInsideDocumentPrefix(range(24, 24), range(0, 24))).toBe(false)
+    expect(isSourceRangeWithinDocumentPrefixEditingRange(
+      range(24, 24),
+      range(0, 24)
+    )).toBe(true)
+    expect(isSourceRangeInsideDocumentPrefix(
+      { ...range(12, 12), filePath: '/workspace/other.typ' },
+      range(0, 24)
+    )).toBe(false)
+  })
+
+  test('keeps the first visual line outside the Prefix viewport', () => {
+    expect(documentPrefixViewportEndOffset('\n= Introduction', 1)).toBe(0)
+    expect(documentPrefixViewportEndOffset('\r\n= Introduction', 2)).toBe(0)
+    expect(documentPrefixViewportEndOffset('#let x = 1\n\n= Introduction', 12)).toBe(11)
+    expect(documentPrefixViewportEndOffset('#let x = 1\n', 11)).toBe(11)
+  })
+
+  test('only replaces Lens-owning targets inside the Prefix range', () => {
+    const prefix = range(0, 24)
+    expect(shouldOpenDocumentPrefixForTarget({
+      kind: 'text',
+      range: range(6, 6)
+    }, prefix)).toBe(false)
+    expect(shouldOpenDocumentPrefixForTarget({
+      kind: 'visibleStructure',
+      range: range(4, 12)
+    }, prefix)).toBe(false)
+    expect(shouldOpenDocumentPrefixForTarget({
+      kind: 'invisibleSource',
+      range: range(4, 12)
+    }, prefix)).toBe(true)
+    expect(shouldOpenDocumentPrefixForTarget({
+      kind: 'providerCoarse',
+      range: range(4, 12)
+    }, prefix)).toBe(true)
+    expect(shouldOpenDocumentPrefixForTarget({
+      kind: 'invisibleSource',
+      range: range(20, 28)
+    }, prefix)).toBe(false)
+  })
+
+  test('opens Prefix when Up leaves the first source line', () => {
+    const prefix = range(0, 0)
+    expect(shouldOpenDocumentPrefixForBoundaryMove({
+      candidate: range(8, 8),
+      direction: 'up',
+      prefix
+    })).toBe(true)
+    expect(shouldOpenDocumentPrefixForBoundaryMove({
+      candidate: range(8, 8),
+      direction: 'left',
+      prefix
+    })).toBe(false)
+    expect(shouldOpenDocumentPrefixForBoundaryMove({
+      candidate: range(8, 8),
+      direction: 'up',
+      prefix: range(0, 4)
+    })).toBe(true)
+    expect(shouldOpenDocumentPrefixForBoundaryMove({
+      candidate: {
+        ...range(8, 8),
+        start: { ...range(8, 8).start, line: 1 },
+        end: { ...range(8, 8).end, line: 1 }
+      },
+      direction: 'up',
+      prefix
+    })).toBe(false)
+  })
+
+  test('opens a real leading blank line as Prefix without treating it as temporary', () => {
+    expect(shouldOpenDocumentPrefixForBoundaryMove({
+      candidate: range(0, 0),
+      direction: 'up',
+      prefix: range(0, 1)
+    })).toBe(true)
+  })
+})

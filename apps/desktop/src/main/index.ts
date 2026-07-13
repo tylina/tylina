@@ -252,6 +252,9 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenProfiling: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showProfiling),
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
+        onTogglePrefixArea: () => showRendererAction(
+          EDITOR_COMMAND_CHANNELS.togglePrefixArea
+        ),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo)
       })

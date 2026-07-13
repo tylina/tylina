@@ -13,6 +13,7 @@ import {
   type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
   type DocumentTargetForSourceOffsetRequest,
+  type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
   type PrepareSourceEditRequest,
   type RenderedSelectionBox,
@@ -54,6 +55,7 @@ export interface DocumentIntelligenceService {
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
+  documentPrefixRange(request: DocumentPrefixRangeRequest): Promise<SourceRange>
   labelAttachTargetForSourceOffset(
     request: LabelAttachTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
@@ -136,6 +138,13 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async documentPrefixRange(request) {
+      return client.documentPrefixRange({
+        workspace: request.workspace,
+        filePath: request.filePath
+      })
+    },
+
     async labelAttachTargetForSourceOffset(request) {
       return client.labelAttachTargetForSourceOffset({
         workspace: request.workspace,
@@ -189,6 +198,9 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
     (_event, request) =>
       service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, (_event, request) =>
+    service.documentPrefixRange(request as DocumentPrefixRangeRequest)
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset,

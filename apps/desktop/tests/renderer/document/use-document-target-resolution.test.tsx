@@ -3,6 +3,7 @@
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
@@ -285,17 +286,150 @@ describe('document target resolution commands', () => {
       sourceRange(rendered, 0, 0)
     )
   })
+
+  test.each(['left', 'up'] as const)(
+    'hands a %s move inside the leading prefix to the Prefix Area',
+    async (direction) => {
+      const source = '#let x = 1\n\nVisible'
+      const visibleStart = source.indexOf('Visible')
+      const state = selectedState(source, visibleStart, visibleStart)
+      const openDocumentPrefixForMove = vi.fn().mockReturnValue(true)
+      const documentTargetForSourceOffset = vi.fn().mockResolvedValue({
+        kind: 'invisibleSource',
+        range: sourceRange(state, 0, source.indexOf('\n'))
+      })
+      const { controller, getState } = await renderController({
+        state,
+        documentTargetForSourceOffset,
+        openDocumentPrefixForMove,
+        sourceCommands: commandSpies()
+      })
+
+      await act(async () => {
+        controller.resolveDocumentTargetMove(direction)
+        await new Promise((resolve) => window.setTimeout(resolve, 20))
+      })
+
+      expect(openDocumentPrefixForMove).toHaveBeenCalledWith(
+        expect.objectContaining({ filePath: state.workspace.mainFilePath }),
+        expect.objectContaining({ kind: 'invisibleSource' })
+      )
+      expect(getState().selectedSourceRange).toEqual(state.selectedSourceRange)
+    }
+  )
+
+  test('offers first-line Up to the empty Prefix boundary before target fallback', async () => {
+    const source = '= Introduction'
+    const state = selectedState(source, 5, 5)
+    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const documentTargetForSourceOffset = vi.fn()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      openDocumentPrefixForBoundaryMove,
+      sourceCommands: commandSpies()
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMove('up')
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: expect.objectContaining({ line: 0, offset: 5 })
+      }),
+      'up'
+    )
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+  })
+
+  test('offers first-line coarse Up to Prefix before its boundary anchor fallback', async () => {
+    const source = '<coarse>\n'
+    const rendered = selectedState(source, 0, 0)
+    const state = applyDocumentTargetMoveIntent(rendered, {
+      kind: 'provider-coarse',
+      range: sourceRange(rendered, 0, '<coarse>'.length),
+      returnRange: sourceRange(rendered, source.length, source.length),
+      fromDirection: 'up',
+      openEnded: true
+    })!
+    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      openDocumentPrefixForBoundaryMove,
+      sourceCommands: commandSpies()
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMoveFromState(state, 'up')
+      await Promise.resolve()
+    })
+
+    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+      expect.objectContaining({ start: expect.objectContaining({ offset: 0 }) }),
+      'up'
+    )
+    expect(getState().documentProviderCoarseTarget).not.toBeNull()
+    expect(getState().documentAnchor).toBeNull()
+  })
+
+  test.each(['text', 'visibleStructure'] as const)(
+    'keeps a Prefix-owned %s target in normal Document resolution',
+    async (kind) => {
+      const source = '#show: [Title]\n\nBody'
+      const start = source.indexOf('Title')
+      const state = selectedState(source, start + 1, start + 1)
+      const target = {
+        kind,
+        range: sourceRange(state, start, kind === 'text' ? start : start + 5)
+      }
+      const openDocumentPrefixForMove = vi.fn().mockReturnValue(false)
+      const { controller, getState } = await renderController({
+        state,
+        documentTargetForSourceOffset: vi.fn().mockResolvedValue(target),
+        openDocumentPrefixForMove,
+        sourceCommands: commandSpies()
+      })
+
+      await act(async () => {
+        controller.resolveDocumentTargetMove('right')
+        await new Promise((resolve) => window.setTimeout(resolve, 20))
+      })
+
+      expect(openDocumentPrefixForMove).toHaveBeenCalledWith(
+        expect.any(Object),
+        target
+      )
+      if (kind === 'text') {
+        expect(getState().documentStructureSelectionReturnTarget).toBeNull()
+      } else {
+        expect(getState().documentStructureSelectionReturnTarget).not.toBeNull()
+      }
+    }
+  )
 })
 
 async function renderController({
   state,
   documentTargetForSourceOffset,
   prepareSourceEdit = vi.fn().mockImplementation(({ replacement }) => ({ replacement })),
+  openDocumentPrefixForBoundaryMove,
+  openDocumentPrefixForMove,
   sourceCommands
 }: {
   state: EditorState
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
   prepareSourceEdit?: ReturnType<typeof vi.fn>
+  openDocumentPrefixForBoundaryMove?: (
+    candidateRange: SourceRange,
+    direction: 'left' | 'right' | 'up' | 'down'
+  ) => boolean
+  openDocumentPrefixForMove?: (
+    candidateRange: SourceRange,
+    target: DocumentTarget | null
+  ) => boolean
   sourceCommands: ReturnType<typeof commandSpies>
 }): Promise<{
   controller: DocumentTargetResolutionController
@@ -317,6 +451,8 @@ async function renderController({
           prepareSourceEdit
         } as unknown as TylinaApi['documentIntelligence']}
         sourceCommands={sourceCommands as unknown as DocumentSourceCommands}
+        openDocumentPrefixForBoundaryMove={openDocumentPrefixForBoundaryMove}
+        openDocumentPrefixForMove={openDocumentPrefixForMove}
         onController={(next) => {
           controller = next
         }}
@@ -340,12 +476,22 @@ function ControllerHarness({
   initialState,
   documentIntelligence,
   sourceCommands,
+  openDocumentPrefixForBoundaryMove,
+  openDocumentPrefixForMove,
   onController,
   onState
 }: {
   initialState: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
   sourceCommands: DocumentSourceCommands
+  openDocumentPrefixForBoundaryMove?: (
+    candidateRange: SourceRange,
+    direction: 'left' | 'right' | 'up' | 'down'
+  ) => boolean
+  openDocumentPrefixForMove?: (
+    candidateRange: SourceRange,
+    target: DocumentTarget | null
+  ) => boolean
   onController(controller: DocumentTargetResolutionController): void
   onState(state: EditorState): void
 }): null {
@@ -358,7 +504,9 @@ function ControllerHarness({
     editorStateRef: stateRef,
     setEditorState: setState,
     sourceCommands,
-    openSourceLensDraft: vi.fn()
+    openSourceLensDraft: vi.fn(),
+    openDocumentPrefixForBoundaryMove,
+    openDocumentPrefixForMove
   }))
   return null
 }

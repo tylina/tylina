@@ -71,6 +71,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
+  documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
   renderedSelectionBoxesForSourceRange(
@@ -103,6 +104,10 @@ export interface TinymistSidecarClient {
     offset: number
     context?: DocumentTargetContext
   }): Promise<DocumentTarget | null>
+  documentPrefixRange(request: {
+    workspace: WorkspaceState
+    filePath: string
+  }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: {
     workspace: WorkspaceState
     filePath: string
@@ -142,6 +147,10 @@ type SidecarQuery =
       filePath: string
       offset: number
       context?: DocumentTargetContext
+    }
+  | {
+      kind: 'documentPrefixRange'
+      filePath: string
     }
   | {
       kind: 'labelAttachTargetForSourceOffset'
@@ -284,6 +293,15 @@ export function createTinymistSidecarProvider(
       })
 
       return convertDocumentTargetResponse(options.workspace, response).target
+    },
+
+    async documentPrefixRange(request) {
+      const response = await runQuery({
+        kind: 'documentPrefixRange',
+        filePath: request.filePath
+      })
+
+      return requireSourceRange(options.workspace, response)
     },
 
     async labelAttachTargetForSourceOffset(request) {
@@ -462,6 +480,15 @@ export function createTinymistSidecarClient(
       })
 
       return convertDocumentTargetResponse(workspace, response).target
+    },
+
+    async documentPrefixRange({ workspace, filePath }) {
+      const response = await runQuery(workspace, {
+        kind: 'documentPrefixRange',
+        filePath
+      })
+
+      return requireSourceRange(workspace, response)
     },
 
     async labelAttachTargetForSourceOffset({ workspace, filePath, offset }) {
@@ -754,6 +781,14 @@ function convertSourceRangeResponse(
   return {
     range: convertSourceRangeFromUtf8Offsets(workspace, range)
   }
+}
+
+function requireSourceRange(workspace: WorkspaceState, response: unknown): SourceRange {
+  const range = convertSourceRangeResponse(workspace, response).range
+  if (!range) {
+    throw new Error('Tinymist sidecar did not return a document prefix range')
+  }
+  return range
 }
 
 function convertDocumentTargetResponse(

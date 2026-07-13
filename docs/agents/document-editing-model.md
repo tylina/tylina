@@ -29,7 +29,7 @@ Document 编辑维护以下边界:
 
 1. text caret；
 2. visible structure selection；
-3. invisible source lens 或 code area；
+3. invisible source lens，或文件开头的 Prefix Area；
 4. provider-coarse selection/lens；
 5. placeholder anchor。
 
@@ -84,7 +84,7 @@ Styled container 内的普通文本仍是 text caret，例如 table cell、figur
 
 ### Invisible source
 
-没有 rendered boxes 的 `set`、`show`、`let`、`import`、comment、metadata、pagebreak 等不是假空白。方向键或点击命中时，直接进入 source lens 或 code area。
+没有 rendered boxes 的 `set`、`show`、`let`、`import`、comment、metadata、pagebreak 等不是假空白。文件开头连续 prefix 内的 invisible source 进入 Prefix Area；其它位置仍进入 source lens。
 
 连续 invisible nodes 之间只有普通换行或空白时可以归为一段；中间有空行时分段。这个分组来自 syntax/source ranges，不来自字符串正则。
 
@@ -118,7 +118,7 @@ Provider 能证明一个粗 source range 与当前输出相关，但不能给出
 
 - exact text hit: text caret；
 - non-text visible hit: structure selection；
-- provider-confirmed invisible affordance: lens/code area；
+- provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
 - Document 空白: 请求最近合法 target，不直接把坐标换算成任意 source offset。
 
 空 source 只有一个合法 insertion point，可以进入 placeholder。非空文档中的 provider miss 应保持现有反馈或请求 nearest-target provider，不得清空状态。
@@ -212,7 +212,7 @@ Pair content caret 到达 content 起点后继续 Left，或到达 content 终�
 
 ### Invisible source
 
-方向键从 visible target 边界遇到 invisible segment 时打开对应 lens/code area。Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。
+方向键从第一个 visible/coarse target 向左或向上进入 leading prefix 时打开 Prefix Area；其它 visible target 边界遇到 invisible segment 时打开 Lens。Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target 并关闭。
 
 ### 文档边界
 
@@ -284,7 +284,7 @@ Strong/emph/raw 文本删空后，成对 marker 一起退化，不能留下 `**`
 | text selection | 打开 selection lens | 用换行替换选区 | 在下方插入新行并跳转 |
 | structure selection | 打开 selection lens | 不猜测结构替换 | 结构后插入新行并跳转 |
 | lens | 确认当前 draft | lens 内换行 | lens 内插入新行并跳转 |
-| invisible code area | 按该 editing surface 的 source 规则 | source 换行 | source 新行 |
+| Prefix Area | 按该 editing surface 的 source 规则 | source 换行 | source 新行 |
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
@@ -302,7 +302,7 @@ Strong/emph/raw 文本删空后，成对 marker 一起退化，不能留下 `**`
 | `#` | 自动 code/script lens，初始 `#|` |
 | `@` | 自动 reference/citation lens，使用 completion |
 | attachable `<` | label lens/chip；普通文本 `<` 是字面输入 |
-| `//`, `/*` | provider 确认后进入 invisible lens/code area |
+| `//`, `/*` | provider 确认后进入 invisible Lens；若属于 leading prefix 则进入 Prefix Area |
 | `\` | escape 或 linebreak intent |
 
 Escape 抑制 marker，例如 `\#`、`\$`、`\*`、`\_`、`\@`、`\<`。Identifier 内合法的 `_`、`-` 不能误触发 emph/list。
@@ -389,22 +389,23 @@ Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：整篇
 
 Lens UI 规格见 `product-design.md`。
 
-## Invisible Parts
+## Prefix Area
 
-Document 默认只在 visible targets 间导航。Option/Alt 或可点击入口可以临时显示所有 invisible source，但显示形态按归属区分:
+Document 只为一个连续的 leading prefix 提供内嵌源码面。Prefix 的 provider 定义是当前主文件 `[0, firstVisualOrCoarseTarget.start)`；若整篇没有 visible/coarse target，则范围到文件末尾。Leading comments、空白与 invisible semantic nodes 都属于该连续范围，不能因空行分段，也不能在第一个 visible/coarse target 之后继续收集 invisible source。
 
-- document/page prefix: 第一段 visible content 前的 source strip；即使为空，也可提供创建全局规则的空 strip；
-- page-between: 两页之间的 source gap，尤其 `pagebreak`；
-- suffix/global: 最后 visible range 后的 source；
-- page-local: 靠近相关 visible block 的半透明 affordance，点击后打开 lens。
+Prefix 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实 compiled mapping 得出。前端不能扫描 `set/show/let/import` 名称、行首、括号、注释或空白来猜 prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；Prefix 使用独立 provider query 返回完整 source range。
 
-归属必须基于 source order、visible ranges、page mapping 与 syntax target。不能把所有 invisible source 搬到第一页，也不能把页内 `set` 误放到页间。
+Prefix Area 直接 attach 主文件的 canonical Monaco model，以 tracked range 约束可见和可编辑范围；它不是 local draft、源码副本或独立 history。输入、IME、undo/redo、diagnostics、completion、rename 和 formatting 与 Split Source 共享同一 model、workspace history 和 Tinymist language session。Compile 可以 coalesce，但不能阻塞或吞掉 Prefix 输入。
 
-Strip 是轻量 Source editor，复用 Monaco/Tinymist、diagnostics、history 和 finish lifecycle。它可以显示 source line number；不连续范围用轻间隔分组。
+Prefix ownership 不能覆盖 Document target semantics。落在 prefix source range 内的 provider-backed text caret 仍是普通 Document 文本编辑，左右移动继续解析 text caret；visible structure 仍先显示完整 Document selection。只有该范围内的 invisible/coarse target 原本要进入 Lens 时，才改为展开 Prefix Area；visible structure selection 在用户按 Enter 请求源码编辑时也由 Prefix Area 接管。分流必须同时依据 provider target kind 与完整 target range，不能只因 candidate offset 落入 prefix 就截走 text 或 structure selection。
 
-Option/Alt reveal 依赖 provider 对 exact canonical snapshot 返回的完整 segment list。每个 segment 至少包含 stable identity、file/range、`prefix | page-between | page-local | suffix` ownership，以及相邻/归属 page index；ownership 由 syntax-backed invisible ranges、source order 和真实 rendered page mapping 推导，前端不能从 `set/show/pagebreak` 名称或 range 是否位于文件边界猜测。
+Prefix-owned caret 输入 `#`、`$`、`@` 等原本会生成 Lens trigger draft 的字符时，同一个 source-edit surface resolver 改由 Prefix Area 接管。Draft 的初始 replacement 与相对 selection 必须先作为同步 canonical Monaco edit 落入原 range，再聚焦 Prefix；例如空文档 `#` 得到 `#|`，`$` 得到 `$|$`。不能只切换 surface 而吞掉触发字符，也不能维护仅存在于 UI 的 draft 副本。
 
-Prefix、suffix 与 page-between code area 直接 attach 对应 file 的 canonical Monaco model，并把 provider range 投影成受限 strip；它不是 local draft 或第二份 source。普通输入立即形成 canonical edit/history，多个 strip 与 Source 共享同一 undo service。Option/Alt 松开只 detach view，不回滚已经接受的编辑。Range 随 Monaco decorations/edit tracking 更新；provider snapshot 失效后先关闭旧 strip，再查询新 segments。Page-local 与 ownership 不确定的 segment 继续使用 Lens。
+从第一个 Document target 按 Left/Up 且 provider 解析到 prefix-owned invisible/coarse target 时，Prefix Area 自然展开并聚焦对应 source offset；第一条 source 行按 Up 总是与显式命令走同一条打开路径。Provider 已返回真实 leading blank range 时直接打开该 Prefix，只有 Prefix 为 `[0, 0)` 时才创建临时行。在 Prefix 末端按 Right，或在最后一行按 Down，关闭 Prefix 并从 prefix end 恢复正常 Document target resolution。跨界结果仍由 provider 决定为 caret、structure selection、Prefix/Lens 或 anchor，切换期间不能出现无 feedback 的失焦状态。“视图 → 显示/隐藏前置源码区”与 `Cmd/Ctrl+P` 使用同一个 renderer command，不占用 Option/Alt，也不建立设置项。点击 Document 会关闭 Prefix，点击 Prefix 内部不能被 Document input bridge 抢焦点。
+
+Prefix Area 使用与 Source 一致宽度的行号 gutter、Source LSP 与自适应内容高度，不显示自身滚动条；聚焦或移动 caret 时只滚动外层 Document 到 caret 完整可见。空文件的零宽 Prefix 可直接作为 offset 0 插入面；非空文件若首个 target 从 offset 0 开始、provider 因而返回空 Prefix，显式命令或第一条 source 行的 Up 先用 canonical Monaco edit 插入一个临时 leading line，再打开对应 Prefix。Editor core 返回该 edit 的 opaque ownership/history session；只有同一 session 的主文件版本完全未发生输入修改时，Right/Down、再次 toggle 或点击 Document 才删除这条临时行并丢弃它的临时 history，真实已有空行绝不能按源码形状猜测或删除。一旦有任何 source 输入，临时行就成为普通 canonical Prefix 内容，不再自动回收。输入若经成功 compile 被 provider 重新分类为首个 visible/coarse content，则旧 Prefix 投影关闭并把控制权交回 Document。文件切换或 provider range identity 变化时旧投影必须 detach，不能把上一文件的 range 复用到当前文件。
+
+文件中段、页间与 suffix 的 invisible source 不建立 code area，统一沿用 Lens。未来若重新引入其它内嵌源码面，必须有独立的 provider ownership 证据与产品需求，不能从 Prefix 推广出启发式 segments。
 
 ## Source 与 Split
 

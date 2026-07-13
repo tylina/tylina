@@ -38,7 +38,7 @@ Tylina 的视觉关键词是克制、清晰、轻、原生感和内容优先。
 - Document: 默认写作面，只显示排版文档和极少量 chrome。
 - Split: 左侧 Monaco Source，右侧与 Document 完全相同的文档面。
 
-Source 不是单独的产品模式。源码编辑是 Split 左侧、source lens、Invisible Parts code area 等明确 editing surface。这样既保留自由源码编辑，也避免把用户从文档直接抛进纯 IDE 页面。
+Source 不是单独的产品模式。源码编辑是 Split 左侧、source lens、文件开头的 Prefix Area 等明确 editing surface。这样既保留自由源码编辑，也避免把用户从文档直接抛进纯 IDE 页面。
 
 Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方向键、selection、lens、错误和滚动行为。Split 只增加 Source 面板，不产生第二套 Document 实现。
 
@@ -48,8 +48,12 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
 
 1. 能在 Document 直接完成，就显示 caret 并直接编辑。
 2. 目标是一个可见结构，就显示明确 selection；Enter 或自然触发打开 source lens。
-3. 目标是不可见源码，就打开局部 lens 或页面间 code area。
+3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry 改由 Prefix Area 持有。Prefix 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，structure selection 仅在 Enter 进入源码编辑时切换到 Prefix。
 4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
+
+Prefix Area 面向中文用户称为“前置源码区”；显式入口位于“视图 → 显示/隐藏前置源码区”，快捷键为 `Cmd/Ctrl+P`。若非空文档第一行从 offset 0 就是 visual/coarse content，显式入口或第一行 Up 先插入一条由本次 Prefix 会话拥有的临时 leading blank line，再打开 Prefix；未输入就退出时自动恢复原文，输入后则保留为普通 canonical source。不能凭“源码以空行开头”删除用户原本存在的空行，也不显示无法稳定编辑的零宽浮层。
+
+空文档或其它 Prefix-owned caret 输入 `#`、`$`、`@` 时，不弹出悬浮 Lens，而是保留所输入的触发符并自然进入前置源码区；数学触发仍保留成对 marker 与中间 caret。该行为来自 Lens source-edit entry 的统一 ownership 分流，不为单个字符建立 UI 特判。
 
 不能可靠完成时，应保留反馈并明确限制，不用假 caret、假 selection、常驻按钮或自动切模式伪装成可用。
 

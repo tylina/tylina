@@ -106,7 +106,7 @@ Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供�
 
 ### Tinymist LSP
 
-Tinymist LSP 是 Source、lens 和未来 Invisible code area 的共同语言服务。它提供或可提供:
+Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。它提供或可提供:
 
 - completion、resolve、snippets 与 commit characters；
 - hover、signature help、diagnostics 与 code actions；
@@ -208,7 +208,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 
 Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
 
-Invisible code area 需要独立 provider query 在 exact workspace revision 上枚举 syntax-backed invisible segments，并用真实 rendered ranges/pages 标注 `prefix | page-between | page-local | suffix` ownership。`DocumentTarget.kind === invisibleSource` 只足以打开当前 Lens，不足以在前端枚举或放置 strips。Code area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图；不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。
+Document Prefix Area 使用独立 provider query，在 exact workspace revision 上返回主文件从 offset 0 到首个 visible/coarse target 的连续 syntax-backed range。`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 prefix；只有完整 target range 已由 Prefix provider range 持有时，原 Lens source-edit entry 才能切换为 Prefix。Prefix Area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图并共享 history/LSP；不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。非空文件的 provider range 为 `[0, 0)` 时，显式命令和第一行 Up 都通过 editor core 插入 leading line；core 用 opaque session 绑定插入后的精确 file version 与独立 Monaco history element，退出时只允许无后续 source edit、且该 element 仍位于当前 history boundary 的同一 session 抵消并移出 undo 边界，renderer 不能从首行文本形状推断所有权。文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
 
 Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。工具捕获当前 source snapshot/file/selection；Lens target 修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed canonical source edit。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。已经拥有 exact source range 与 replacement 的工具操作不得伪装成 keyboard input 或进入 anchor/composition。手写识别只产生 symbol candidate names；不能绕过 active editing owner、session adapter 或 workspace edit kernel 直接写 source。
 

@@ -5,10 +5,13 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { SourceSelection } from '../../editor/state'
 import {
-  createMonacoDiagnosticMarkerData,
-  type MonacoDiagnosticMarkerData
-} from './diagnostics'
-import { registerMonacoSourceEditorLanguageProviders } from './language-providers'
+  applyMonacoSourceDiagnosticMarkers,
+  retainMonacoSourceDiagnosticMarkers
+} from './diagnostic-marker-registry'
+import {
+  bindSourceEditorLanguageProviders,
+  type SourceEditorLanguageProviderHandle
+} from './language-provider-registry'
 import type { SourceEditorDiagnosticMarker } from '../language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../language-service/session'
 import {
@@ -49,8 +52,6 @@ export interface MonacoSourceEditorProps {
   onInsertionApplied: (requestId: number) => void
 }
 
-export const SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER = 'tylina-source-editor-lsp'
-
 export function MonacoSourceEditor({
   sourceDocument,
   model,
@@ -78,6 +79,7 @@ export function MonacoSourceEditor({
   const compositionGateRef = useRef(new MonacoCompositionGate())
   const compositionEndPendingRef = useRef(0)
   const focusedOwnerEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
+  const languageProviderHandleRef = useRef<SourceEditorLanguageProviderHandle | null>(null)
   const sourceDocumentRef = useRef(sourceDocument)
   const diagnosticMarkersRef = useRef(diagnosticMarkers)
   const languageServiceSessionRef = useRef(languageServiceSession)
@@ -103,11 +105,12 @@ export function MonacoSourceEditor({
       throw new Error(`Source editor model URI does not match document: ${sourceDocument.uri}`)
     }
     modelRef.current = model
-    applyMonacoDiagnosticMarkers({
+    applyMonacoSourceDiagnosticMarkers({
       model,
       sourceDocument,
       diagnosticMarkers
     })
+    const diagnosticMarkersRetainer = retainMonacoSourceDiagnosticMarkers(model)
 
     const overflowWidgetsHost = createMonacoOverflowWidgetsHost({
       parent: document.body,
@@ -186,8 +189,14 @@ export function MonacoSourceEditor({
         undo: () => onUndoRef.current(),
         redo: () => onRedoRef.current()
       }),
-      editor.onDidFocusEditorText(onActivate),
-      editor.onMouseDown(onActivate),
+      editor.onDidFocusEditorText(() => {
+        languageProviderHandleRef.current?.activate()
+        onActivate()
+      }),
+      editor.onMouseDown(() => {
+        languageProviderHandleRef.current?.activate()
+        onActivate()
+      }),
       editor.onDidCompositionStart(() => {
         compositionEndPendingRef.current = 0
         compositionGateRef.current.begin(model.getVersionId())
@@ -244,7 +253,7 @@ export function MonacoSourceEditor({
       for (const disposable of disposables) {
         disposable.dispose()
       }
-      monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
+      diagnosticMarkersRetainer.dispose()
       activeRangeDecorations.clear()
       overflowWidgetCommands.dispose()
       editor.dispose()
@@ -349,7 +358,7 @@ export function MonacoSourceEditor({
       return
     }
 
-    applyMonacoDiagnosticMarkers({
+    applyMonacoSourceDiagnosticMarkers({
       model,
       sourceDocument,
       diagnosticMarkers
@@ -363,16 +372,21 @@ export function MonacoSourceEditor({
       return
     }
 
-    const disposables = registerMonacoSourceEditorLanguageProviders({
+    const handle = bindSourceEditorLanguageProviders({
       languageId: sourceDocument.languageId,
-      sourceDocumentRef,
-      languageServiceSessionRef,
-      diagnosticMarkersRef
+      binding: {
+        sourceDocumentRef,
+        languageServiceSessionRef,
+        diagnosticMarkersRef
+      }
     })
+    languageProviderHandleRef.current = handle
+    if (isActive && editorRef.current?.hasTextFocus()) handle.activate()
 
     return () => {
-      for (const disposable of disposables) {
-        disposable.dispose()
+      handle.dispose()
+      if (languageProviderHandleRef.current === handle) {
+        languageProviderHandleRef.current = null
       }
     }
   }, [languageServiceSession, sourceDocument.languageId])
@@ -473,41 +487,6 @@ export function createMonacoActiveSourceRangeDecorations({
       }
     }
   ]
-}
-
-function applyMonacoDiagnosticMarkers({
-  model,
-  sourceDocument,
-  diagnosticMarkers
-}: {
-  model: monaco.editor.ITextModel
-  sourceDocument: SourceEditorDocument
-  diagnosticMarkers: SourceEditorDiagnosticMarker[]
-}): void {
-  monaco.editor.setModelMarkers(
-    model,
-    SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER,
-    createMonacoDiagnosticMarkerData({
-      model,
-      markers: diagnosticMarkers,
-      uri: sourceDocument.uri,
-      severity: {
-        error: monaco.MarkerSeverity.Error,
-        warning: monaco.MarkerSeverity.Warning,
-        information: monaco.MarkerSeverity.Info,
-        hint: monaco.MarkerSeverity.Hint
-      }
-    }).map(createMonacoMarkerData)
-  )
-}
-
-function createMonacoMarkerData(
-  marker: MonacoDiagnosticMarkerData
-): monaco.editor.IMarkerData {
-  return {
-    ...marker,
-    code: marker.code === undefined ? undefined : String(marker.code)
-  }
 }
 
 function runMonacoExternalSync(

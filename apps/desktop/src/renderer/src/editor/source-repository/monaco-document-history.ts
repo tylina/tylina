@@ -9,6 +9,7 @@ export type DocumentHistoryOperation =
   | { kind: 'typing'; text: string }
   | { kind: 'delete-left'; crossesLineBoundary?: boolean }
   | { kind: 'delete-right'; crossesLineBoundary?: boolean }
+  | { kind: 'temporary' }
   | { kind: 'standalone' }
 
 type OperationClass =
@@ -18,6 +19,7 @@ type OperationClass =
   | 'typing-consecutive-space'
   | 'delete-left'
   | 'delete-right'
+  | 'temporary'
 
 interface ModelHistoryContinuity {
   operation: OperationClass
@@ -100,6 +102,9 @@ function classifyOperation(
 ): OperationClass {
   if (operation.kind === 'standalone') {
     return 'other'
+  }
+  if (operation.kind === 'temporary') {
+    return 'temporary'
   }
   if (operation.kind === 'delete-left') {
     return operation.crossesLineBoundary ? 'other' : 'delete-left'

@@ -56,8 +56,8 @@ export function createEditableDocumentSourceContext(
 
 export function isDocumentEditingSurfaceActive(state: EditorState): boolean {
   return (
-    state.mode === 'document' ||
-    (state.mode === 'split' && state.activeEditingSurface === 'document')
+    (state.mode === 'document' || state.mode === 'split') &&
+    state.activeEditingSurface === 'document'
   )
 }
 

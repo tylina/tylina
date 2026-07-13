@@ -3,7 +3,8 @@ import type {
   CompositionEvent as ReactCompositionEvent,
   FormEvent as ReactFormEvent,
   JSX,
-  KeyboardEvent
+  KeyboardEvent,
+  ReactNode
 } from 'react'
 
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
@@ -30,6 +31,7 @@ export interface DocumentPaneProps {
   state: EditorState
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
+  prefixArea: ReactNode
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
   documentFocusRequest: number
@@ -80,6 +82,7 @@ export function DocumentPane({
   state,
   documentWhitespaceHint,
   whitespaceHintDisplay,
+  prefixArea,
   sourceLensDraft,
   sourceLensHistoryRequest,
   documentFocusRequest,
@@ -125,6 +128,7 @@ export function DocumentPane({
       svgPages={state.preview.svgPages}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={whitespaceHintDisplay}
+      documentPrefixArea={prefixArea}
       selectedRenderedPositions={state.selectedRenderedPositions}
       selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
       sourceLensDraft={sourceLensDraft}

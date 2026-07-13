@@ -401,7 +401,7 @@ pub(crate) fn document_target_for_semantic_node(
     }))
 }
 
-fn document_target_kind_for_node_range(
+pub(crate) fn document_target_kind_for_node_range(
     doc: &TypstDocument,
     source: &Source,
     target_node: &LinkedNode,

@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import type { DocumentTarget } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import {
@@ -69,13 +70,23 @@ export function useDocumentTargetResolution({
   editorStateRef,
   setEditorState,
   sourceCommands,
-  openSourceLensDraft
+  openSourceLensDraft,
+  openDocumentPrefixForBoundaryMove,
+  openDocumentPrefixForMove
 }: {
   documentIntelligence: DocumentTargetResolutionProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceCommands: DocumentSourceCommands
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
+  openDocumentPrefixForBoundaryMove?: (
+    candidateRange: NonNullable<EditorState['selectedSourceRange']>,
+    direction: DocumentArrowDirection
+  ) => boolean
+  openDocumentPrefixForMove?: (
+    candidateRange: NonNullable<EditorState['selectedSourceRange']>,
+    target: DocumentTarget | null
+  ) => boolean
 }): DocumentTargetResolutionController {
   const commandQueueRef = useRef<Array<(onSettled: () => void) => void>>([])
   const isCommandRunningRef = useRef(false)
@@ -199,6 +210,19 @@ export function useDocumentTargetResolution({
     granularity: DocumentMoveGranularity,
     onSettled?: () => void
   ): void {
+    const boundaryCandidateRange = createDocumentCaretMoveTargetRange(
+      sourceState,
+      direction,
+      granularity
+    )
+    if (
+      boundaryCandidateRange &&
+      openDocumentPrefixForBoundaryMove?.(boundaryCandidateRange, direction)
+    ) {
+      onSettled?.()
+      return
+    }
+
     const boundaryAnchorRange = createDocumentSourceTargetBoundaryAnchorRange(
       sourceState,
       direction
@@ -251,15 +275,18 @@ export function useDocumentTargetResolution({
         context
       })
       .then((target) => {
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          return
+        }
+        if (openDocumentPrefixForMove?.(candidateRange, target)) {
+          return
+        }
         updateEditorStateSynchronously((currentState) => {
-          if (!canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })) {
-            return currentState
-          }
-
           const intent = createDocumentTargetMoveIntent({
             candidateRange,
             direction,

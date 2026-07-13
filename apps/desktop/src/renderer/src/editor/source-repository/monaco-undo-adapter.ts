@@ -172,6 +172,30 @@ export class MonacoUndoAdapter {
     model.pushStackElement()
   }
 
+  currentHistoryElement(model: monaco.editor.ITextModel): object | null {
+    const element = this.#undoRedoService.getLastElement(model.uri)
+    return typeof element === 'object' && element !== null ? element : null
+  }
+
+  discardCurrentHistoryElement(
+    model: monaco.editor.ITextModel,
+    element: object
+  ): boolean {
+    if (this.#busy || this.#undoRedoService.getLastElement(model.uri) !== element) {
+      return false
+    }
+    this.#busy = true
+    try {
+      const result = this.#undoRedoService.undo(model.uri)
+      if (result && typeof result.then === 'function') {
+        throw new Error('Pinned Monaco made a single-model history discard asynchronous')
+      }
+      return true
+    } finally {
+      this.#busy = false
+    }
+  }
+
   invalidate(model: monaco.editor.ITextModel): void {
     const invalidated = new Map<string, monaco.editor.ITextModel>([
       [model.uri.toString(), model]

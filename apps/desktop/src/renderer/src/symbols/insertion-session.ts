@@ -1,7 +1,7 @@
 import type { SymbolInsertionTarget } from './insertion-target'
 
 export interface SymbolInsertionSession {
-  activeSurface: 'document' | 'source'
+  activeSurface: 'document' | 'source' | 'prefix'
   rootPath: string
   sourceRevision: number
   target: SymbolInsertionTarget | null

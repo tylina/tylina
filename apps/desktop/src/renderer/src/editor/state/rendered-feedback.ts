@@ -53,6 +53,7 @@ export function canResolveSelectedRenderedCaret(
 ): state is EditorState & { selectedSourceRange: SourceRange } {
   const mappingWorkspace = createEditorCompileWorkspace(state)
   return (
+    isDocumentSurfaceActive(state) &&
     state.sourceLensPreview === null &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
@@ -68,6 +69,7 @@ export function canResolveSelectedRenderedSelection(
 ): state is EditorState & { selectedSourceRange: SourceRange } {
   const mappingWorkspace = createEditorCompileWorkspace(state)
   return (
+    isDocumentSurfaceActive(state) &&
     state.sourceLensPreview === null &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
@@ -79,6 +81,13 @@ export function canResolveSelectedRenderedSelection(
 }
 
 export const canResolveSelectedRenderedPositions = canResolveSelectedRenderedCaret
+
+function isDocumentSurfaceActive(state: EditorState): boolean {
+  return (
+    (state.mode === 'document' || state.mode === 'split') &&
+    state.activeEditingSurface === 'document'
+  )
+}
 
 function isInvisibleWhitespaceRange(range: SourceRange, source: string): boolean {
   const start = Math.min(range.start.offset, range.end.offset)

@@ -15,7 +15,7 @@ export function createSymbolInsertionTarget({
   sourceSelection,
   documentRange
 }: {
-  activeSurface: 'document' | 'source'
+  activeSurface: 'document' | 'source' | 'prefix'
   hasActiveSourceLens?: boolean
   sourceFilePath: string
   sourceSelection: SourceEditorSelection | null

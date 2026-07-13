@@ -36,6 +36,18 @@ export function activateSourceEditingSurface(state: EditorState): EditorState {
   return { ...state, activeEditingSurface: 'source' }
 }
 
+export function activatePrefixEditingSurface(state: EditorState): EditorState {
+  if (state.mode !== 'document' && state.mode !== 'split') {
+    return state
+  }
+
+  if (state.activeEditingSurface === 'prefix') {
+    return state
+  }
+
+  return { ...state, activeEditingSurface: 'prefix' }
+}
+
 function createActiveEditingSurfaceForModeChange(
   state: EditorState,
   mode: Mode
@@ -48,5 +60,5 @@ function createActiveEditingSurfaceForModeChange(
     return 'source'
   }
 
-  return state.activeEditingSurface === 'document' ? 'document' : 'source'
+  return state.activeEditingSurface
 }

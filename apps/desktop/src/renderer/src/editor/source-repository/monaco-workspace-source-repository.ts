@@ -53,6 +53,22 @@ export interface MonacoDocumentTextEditCommand {
   afterSelection: DocumentHistorySelection
 }
 
+export interface MonacoTemporaryDocumentTextEditSession {
+  readonly kind: 'monaco-temporary-document-text-edit'
+}
+
+export interface MonacoTemporaryDocumentTextEditResult {
+  result: WorkspaceSourceEditResult
+  session: MonacoTemporaryDocumentTextEditSession | null
+}
+
+interface TemporaryDocumentTextEditState {
+  workspaceId: string
+  filePath: string
+  fileVersion: number
+  historyElement: object
+}
+
 export type MonacoWorkspaceUndoRedoResult =
   | { status: 'applied' | 'noop'; snapshot: WorkspaceSourceSnapshot }
   | { status: 'conflict' | 'invalid'; reason: string }
@@ -61,6 +77,8 @@ export class MonacoWorkspaceSourceRepository {
   readonly #repository: WorkspaceSourceRepository
   readonly #undoAdapter: MonacoUndoAdapter
   readonly #documentHistory: MonacoDocumentHistoryController
+  readonly #temporaryDocumentEdits =
+    new WeakMap<MonacoTemporaryDocumentTextEditSession, TemporaryDocumentTextEditState>()
 
   constructor(
     options: Omit<WorkspaceSourceRepositoryOptions, 'modelFactory'> & {
@@ -282,6 +300,87 @@ export class MonacoWorkspaceSourceRepository {
       boundary.commit(command.afterSelection)
     } else {
       boundary.cancel()
+    }
+    return result
+  }
+
+  applyTemporaryDocumentTextEdit(
+    command: MonacoDocumentTextEditCommand
+  ): MonacoTemporaryDocumentTextEditResult {
+    const model = this.getModel(command.filePath)
+    const result = this.applyDocumentTextEdit(command)
+    if (result.status !== 'applied') {
+      return { result, session: null }
+    }
+
+    const file = result.snapshot.files.get(command.filePath)
+    if (!file) {
+      throw new Error(`Applied temporary edit lost source file: ${command.filePath}`)
+    }
+    const historyElement = this.#undoAdapter.currentHistoryElement(model)
+    if (!historyElement) {
+      throw new Error('Applied temporary edit did not create a Monaco history element')
+    }
+    const session: MonacoTemporaryDocumentTextEditSession = Object.freeze({
+      kind: 'monaco-temporary-document-text-edit'
+    })
+    this.#temporaryDocumentEdits.set(session, {
+      workspaceId: result.snapshot.id,
+      filePath: command.filePath,
+      fileVersion: file.version,
+      historyElement
+    })
+    return { result, session }
+  }
+
+  discardTemporaryDocumentTextEdit(
+    session: MonacoTemporaryDocumentTextEditSession,
+    command: MonacoDocumentTextEditCommand
+  ): WorkspaceSourceEditResult {
+    const temporary = this.#temporaryDocumentEdits.get(session)
+    const snapshot = this.#repository.getSnapshot()
+    const file = snapshot.files.get(command.filePath)
+    if (
+      !temporary ||
+      temporary.workspaceId !== command.workspaceId ||
+      temporary.filePath !== command.filePath
+    ) {
+      return { status: 'invalid', reason: 'Temporary document edit session is not active' }
+    }
+    if (
+      snapshot.id !== command.workspaceId ||
+      snapshot.revision !== command.workspaceRevision ||
+      !file ||
+      file.version !== command.fileVersion ||
+      file.version !== temporary.fileVersion
+    ) {
+      return {
+        status: 'stale',
+        currentRevision: snapshot.revision,
+        currentFileVersion: file?.version ?? null
+      }
+    }
+
+    const model = this.getModel(command.filePath)
+    if (this.#undoAdapter.currentHistoryElement(model) !== temporary.historyElement) {
+      return { status: 'invalid', reason: 'Temporary document edit lost its history boundary' }
+    }
+
+    const result = this.applyDocumentTextEdit(command)
+    if (result.status === 'applied') {
+      const expectedText = result.snapshot.files.get(command.filePath)?.text.getText()
+      if (!this.#undoAdapter.discardCurrentHistoryElement(
+        model,
+        temporary.historyElement
+      )) {
+        throw new Error('Temporary document edit did not remain the current history element')
+      }
+      if (expectedText === undefined || model.getValue() !== expectedText) {
+        throw new Error('Temporary document history discard changed canonical source')
+      }
+      this.#documentHistory.reset(model)
+      this.#temporaryDocumentEdits.delete(session)
+      return { status: 'applied', snapshot: this.#repository.getSnapshot() }
     }
     return result
   }

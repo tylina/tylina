@@ -3,10 +3,8 @@ import type { JSX, KeyboardEvent } from 'react'
 
 import {
   TYLINA_RENDERED_EVENT,
-  activateDocumentEditingSurface,
   activateSourceEditingSurface,
   applyDocumentCaretMappingResult,
-  applyDocumentTargetMoveIntent,
   applySelectedRenderedSelectionBoxes,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,
@@ -15,7 +13,6 @@ import {
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   createDocumentWhitespaceHint,
-  createDocumentTargetMoveIntent,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createRenderedEventDetail,
@@ -44,6 +41,7 @@ import {
   useSourceLensController,
   type SourceLensExitTargetResolver
 } from './source-lens/use-source-lens-controller'
+import type { SourceEditSurfaceResolver } from './editor/source-edit-surface'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import {
@@ -94,6 +92,9 @@ import { useColorTheme } from './app/color-theme'
 import { FontBrowserModal } from './fonts/ui'
 import { ProfilingModal } from './profiling/ui'
 import { useI18n } from './app/locale'
+import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navigation'
+import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
+import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 
 export function App({
   initialEditorState,
@@ -156,6 +157,8 @@ export function App({
   }, [])
   const resolveDocumentTargetMoveFromStateRef =
     useRef<SourceLensExitTargetResolver | null>(null)
+  const toggleDocumentPrefixAreaRef = useRef<() => void>(() => undefined)
+  const documentTargetSourceSurfaceResolverRef = useRef<SourceEditSurfaceResolver | null>(null)
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
   )
@@ -221,8 +224,8 @@ export function App({
     selectedSourceRange: editorState.selectedSourceRange
   })
   const isDocumentEditingSurfaceActive =
-    editorState.mode === 'document' ||
-    (editorState.mode === 'split' && editorState.activeEditingSurface === 'document')
+    (editorState.mode === 'document' || editorState.mode === 'split') &&
+    editorState.activeEditingSurface === 'document'
   const canUseDocumentIntelligence =
     Boolean(documentIntelligence) && editorState.preview.kind === 'typst'
   const canHandleDocumentKeys =
@@ -262,6 +265,7 @@ export function App({
     isDocumentEditingSurfaceActive,
     selectedWorkspaceSourceText,
     resolveDocumentTargetMoveFromStateRef,
+    documentTargetSourceSurfaceResolverRef,
     insertDocumentText: (text) => {
       documentSourceCommandsRef.current?.insertText(text)
     },
@@ -298,10 +302,8 @@ export function App({
     }
     const disposeUndo = commands.onUndo(() => editorHistoryCommandRef.current('undo'))
     const disposeRedo = commands.onRedo(() => editorHistoryCommandRef.current('redo'))
-    return () => {
-      disposeUndo()
-      disposeRedo()
-    }
+    const disposePrefix = commands.onTogglePrefixArea(() => toggleDocumentPrefixAreaRef.current())
+    return () => [disposeUndo, disposeRedo, disposePrefix].forEach((dispose) => dispose())
   }, [])
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
@@ -357,6 +359,21 @@ export function App({
       syncedSourceEditorDocument?.uri === sourceLensLanguageContext.document.uri &&
       syncedSourceEditorDocument.version === sourceLensLanguageContext.document.version
   )
+  const documentPrefixArea = useDocumentPrefixArea({
+    api: documentIntelligence,
+    repository: sourceRepository,
+    state: editorState,
+    stateRef: editorStateRef,
+    setState: setEditorState,
+    available:
+      hasLoadedWorkspaceSession &&
+      !isBrowsingWorkspaceWithoutMain &&
+      !sourceLensDraft &&
+      (editorState.mode === 'document' || editorState.mode === 'split') &&
+      editorState.preview.kind === 'typst'
+  })
+  toggleDocumentPrefixAreaRef.current = documentPrefixArea.toggle
+  documentTargetSourceSurfaceResolverRef.current = documentPrefixArea.openForSourceEdit
   const symbolPaletteController = useSymbolPaletteController({
     api: symbolPalette,
     hasActiveSourceLens: Boolean(sourceLensDraft),
@@ -449,7 +466,9 @@ export function App({
     editorStateRef,
     setEditorState,
     sourceCommands: documentSourceCommandsRef.current,
-    openSourceLensDraft
+    openSourceLensDraft,
+    openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
+    openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
   })
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
 
@@ -553,6 +572,7 @@ export function App({
 
         const currentStateBeforeMapping = editorStateRef.current
         const canApplyMappingToCurrentState =
+          currentStateBeforeMapping.activeEditingSurface === 'document' &&
           createEditorCompileRequestKey(currentStateBeforeMapping) === mappingRequestKey &&
           createEditorCompileWorkspace(currentStateBeforeMapping).renderGeneration ===
             workspace.renderGeneration &&
@@ -568,6 +588,7 @@ export function App({
 
         setEditorState((currentState) => {
           if (
+            currentState.activeEditingSurface !== 'document' ||
             createEditorCompileRequestKey(currentState) !== mappingRequestKey ||
             createEditorCompileWorkspace(currentState).renderGeneration !==
               workspace.renderGeneration ||
@@ -594,6 +615,7 @@ export function App({
     }
   }, [
     documentIntelligence,
+    editorState.activeEditingSurface,
     editorState.compileStatus,
     editorState.preview.kind,
     Boolean(
@@ -609,15 +631,30 @@ export function App({
     editorState.selectedSourceRange?.end.offset
   ])
 
+  const documentPrefixAreaNode = (
+    <ConnectedDocumentPrefixArea
+      state={editorState}
+      repository={sourceRepository}
+      controller={documentPrefixArea}
+      diagnosticMarkers={sourceEditorDiagnosticMarkers}
+      languageServiceSession={sourceEditorLanguageServiceSession}
+      onUndo={() => editorHistoryCommandRef.current('undo')}
+      onRedo={() => editorHistoryCommandRef.current('redo')}
+    />
+  )
+
   const documentPane = (
     <DocumentPane
       state={editorState}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
+      prefixArea={documentPrefixAreaNode}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       documentFocusRequest={
-        sourceLensFocusReturnRequest + symbolPaletteController.documentFocusRequest
+        sourceLensFocusReturnRequest +
+        symbolPaletteController.documentFocusRequest +
+        documentPrefixArea.documentFocusRequest
       }
       canCommitSourceLensDraft={canCommitSourceLensDraft}
       canOpenSourceLens={canOpenSourceLens}
@@ -845,7 +882,7 @@ export function App({
   }
 
   function handleActivateDocumentSurface(): void {
-    setEditorState((currentState) => activateDocumentEditingSurface(currentState))
+    documentPrefixArea.activateDocument()
   }
 
   function handleDocumentContextMenu(): void {
@@ -892,64 +929,13 @@ export function App({
     filePath: string,
     selection: SourceSelection
   ): void {
-    const sourceState = editorStateRef.current
-    const source = sourceState.workspace.files[filePath]?.contents
-    if (source === undefined) return
-    const range = createSourceRangeForSelection({
-      source,
-      mainFilePath: filePath,
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence,
+      editorStateRef,
+      setEditorState,
+      filePath,
       selection
     })
-    if (!range) return
-    if (
-      documentIntelligence &&
-      filePath === sourceState.workspace.mainFilePath
-    ) {
-      const requestKey = createEditorCompileRequestKey(sourceState)
-      const workspace = createEditorCompileWorkspace(sourceState)
-      void documentIntelligence.documentTargetForSourceOffset({
-        workspace,
-        filePath,
-        offset: range.start.offset,
-        context: {
-          selectedStartOffset: range.start.offset,
-          selectedEndOffset: range.end.offset,
-          originStartOffset: range.start.offset,
-          originEndOffset: range.end.offset,
-          direction: 'right',
-          intent: 'select'
-        }
-      }).catch(() => null).then((target) => {
-        setEditorState((currentState) => {
-          if (
-            createEditorCompileRequestKey(currentState) !== requestKey ||
-            currentState.workspace.mainFilePath !== filePath
-          ) {
-            return currentState
-          }
-          const targetedState = target
-            ? applyDocumentTargetMoveIntent(
-                currentState,
-                createDocumentTargetMoveIntent({
-                  candidateRange: range,
-                  direction: 'right',
-                  target
-                })
-              ) ?? currentState
-            : applySelectedSourceRange(currentState, range)
-          return {
-            ...targetedState,
-            activeEditingSurface: 'document' as const
-          }
-        })
-      })
-      return
-    }
-    setEditorState((currentState) => ({
-      ...applySelectedSourceRange(currentState, range),
-      mode: 'split' as const,
-      activeEditingSurface: 'source' as const
-    }))
   }
 
   function handleSwitchProductMode(mode: Mode): void {

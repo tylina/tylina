@@ -49,5 +49,11 @@ describe('Document input bridge lifecycle', () => {
         activeEditingSurface: 'source'
       })
     ).toBe(false)
+    expect(
+      shouldRetainDocumentInputBridgePlacement({
+        ...waitingForMapping,
+        activeEditingSurface: 'prefix'
+      })
+    ).toBe(false)
   })
 })

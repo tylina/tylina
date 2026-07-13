@@ -82,9 +82,9 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 ### 4. Invisible Parts 与 Lens 完整性
 
-- prefix、page-between、page-local 与 suffix source 归属；
-- Option/Alt 与可点击入口；
-- code area 复用 Monaco/Tinymist、history 与 diagnostics；
+- leading Prefix Area 的 provider range、自然 Left/Up 与 Right/Down 跨界、显式快捷键；
+- Prefix Area 复用 canonical Monaco/Tinymist、history 与 diagnostics；
+- 文件中段、页间与 suffix invisible source 保持统一 Lens lifecycle；
 - Lens 自适应布局、焦点、LSP、错误和 rendered/source 同步；
 - 方向键/点击离开后继续进入正确 Document target。
 
@@ -118,7 +118,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - `$`、`#`、`@`、`<label>` automatic lens；
 - selection Enter-to-edit；
 - short inline 与 multi-line lens；
-- invisible strips/code areas；
+- leading Prefix Area；
 - Lens/Source 共用 Tinymist LSP；
 - 跨文件或长范围自然进入 Split。
 

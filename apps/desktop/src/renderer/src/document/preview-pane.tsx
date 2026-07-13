@@ -5,7 +5,8 @@ import type {
   FormEvent as ReactFormEvent,
   JSX,
   KeyboardEvent,
-  MouseEvent as ReactMouseEvent
+  MouseEvent as ReactMouseEvent,
+  ReactNode
 } from 'react'
 
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
@@ -80,6 +81,7 @@ export function PreviewPane({
   svgPages,
   documentWhitespaceHint,
   whitespaceHintDisplay,
+  documentPrefixArea,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   sourceLensDraft,
@@ -124,6 +126,7 @@ export function PreviewPane({
   svgPages: EditorState['preview']['svgPages']
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
+  documentPrefixArea?: ReactNode
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   sourceLensDraft: SourceLensDraft | null
@@ -429,6 +432,10 @@ export function PreviewPane({
     }
 
     if (!activeInputBridgePlacement) {
+      if (hasNewDocumentFocusRequest) {
+        documentSurfaceRef.current?.focus({ preventScroll: true })
+        return
+      }
       if (!hasDocumentSelectionFeedback) {
         return
       }
@@ -516,6 +523,7 @@ export function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
+      {documentPrefixArea}
       {shouldMountIncrementalSvgRoot ? (
         <div className="typstPreviewStack" style={typstPreviewStackStyle}>
           {shouldMountIncrementalSvgRoot ? (
@@ -860,6 +868,8 @@ export function PreviewPane({
 function isInteractiveDocumentControl(target: EventTarget): boolean {
   return (
     target instanceof Element &&
-    Boolean(target.closest('button, input, textarea, select, [contenteditable="true"]'))
+    Boolean(target.closest(
+      'button, input, textarea, select, [contenteditable="true"], [data-document-interactive="true"]'
+    ))
   )
 }

@@ -82,6 +82,7 @@ describe('desktop document intelligence service', () => {
         replacement: request.replacement
       })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
+      documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
         kind: 'visibleStructure' as const,
         range
@@ -196,6 +197,17 @@ describe('desktop document intelligence service', () => {
         selectedEndOffset: 8,
         direction: 'right'
       }
+    })
+
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange)?.({}, {
+        workspace,
+        filePath: mainFilePath
+      })
+    ).resolves.toEqual(range)
+    expect(service.documentPrefixRange).toHaveBeenCalledWith({
+      workspace,
+      filePath: mainFilePath
     })
 
     await expect(
@@ -365,7 +377,7 @@ describe('desktop document intelligence service', () => {
   }, 60_000)
 
   test('returns document targets from the desktop main boundary', async () => {
-    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
+    const source = '#let title = [中文😀]\n\nAlpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
     const rectOffset = source.indexOf('#rect')
     const rectInteriorOffset = rectOffset + '#'.length
     const rectEnd = source.indexOf('\n#pagebreak')
@@ -386,6 +398,10 @@ describe('desktop document intelligence service', () => {
     })
 
     try {
+      const prefixRange = await service.documentPrefixRange({
+        workspace,
+        filePath: mainFilePath
+      })
       const rectTarget = await service.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
@@ -402,6 +418,8 @@ describe('desktop document intelligence service', () => {
         offset: emptyLineOffset
       })
 
+      expect(prefixRange.start.offset).toBe(0)
+      expect(prefixRange.end.offset).toBe(source.indexOf('Alpha'))
       expect(rectTarget?.kind).toBe('visibleStructure')
       expect(source.slice(rectTarget?.range.start.offset, rectTarget?.range.end.offset)).toBe(
         source.slice(rectOffset, rectEnd)

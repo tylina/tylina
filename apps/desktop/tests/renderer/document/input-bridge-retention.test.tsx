@@ -106,6 +106,22 @@ describe('Document input bridge retention', () => {
     externalInput.remove()
   })
 
+  test('keeps Document focused while a Prefix boundary waits for target mapping', async () => {
+    const { root, container } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: false,
+        preserveInputBridgePlacement: false,
+        documentFocusRequest: 1
+      }))
+    })
+
+    expect(document.activeElement).toBe(
+      container.querySelector('[data-testid="document-preview"]')
+    )
+  })
+
   test('does not let a document focus request steal focus while a source lens is active', async () => {
     const { root } = mountPreviewPane()
     const externalInput = document.createElement('textarea')

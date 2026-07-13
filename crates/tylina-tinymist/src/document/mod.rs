@@ -1,4 +1,5 @@
 mod paired;
+mod prefix;
 mod target;
 mod text_slot;
 
@@ -6,6 +7,7 @@ pub(crate) use paired::{
     document_paired_navigation_boundary_target, document_paired_target_for_context,
     document_paired_text_entry_target_at_offset,
 };
+pub(crate) use prefix::document_prefix_range;
 pub(crate) use target::{
     block_equation_target_range_for_node, collapsed_source_range,
     document_deletion_target_for_context,

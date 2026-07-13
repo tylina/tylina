@@ -171,7 +171,7 @@ describe('Tinymist sidecar provider', () => {
   }, 60_000)
 
   test('resolves document targets through the real sidecar client', async () => {
-    const source = 'Alpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
+    const source = '#let title = [中文😀]\n\nAlpha\n#rect(width: 40pt, height: 20pt)\n#pagebreak()\nBeta\n\nGamma\n'
     const alphaOffset = source.indexOf('Alpha') + 'Al'.length
     const rectOffset = source.indexOf('#rect')
     const rectInteriorOffset = rectOffset + '#'.length
@@ -194,6 +194,10 @@ describe('Tinymist sidecar provider', () => {
     })
 
     try {
+      const prefixRange = await client.documentPrefixRange({
+        workspace,
+        filePath: mainFilePath
+      })
       const textTarget = await client.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
@@ -215,6 +219,8 @@ describe('Tinymist sidecar provider', () => {
         offset: emptyLineOffset
       })
 
+      expect(prefixRange.start.offset).toBe(0)
+      expect(prefixRange.end.offset).toBe(source.indexOf('Alpha'))
       expect(textTarget?.kind).toBe('text')
       expect(textTarget?.range.start.offset).toBe(alphaOffset)
       expect(textTarget?.range.end.offset).toBe(alphaOffset)

@@ -31,6 +31,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:selection-ladder-for-source-range',
   documentTargetForSourceOffset:
     'tylina:document-intelligence:document-target-for-source-offset',
+  documentPrefixRange: 'tylina:document-intelligence:document-prefix-range',
   labelAttachTargetForSourceOffset:
     'tylina:document-intelligence:label-attach-target-for-source-offset'
 } as const
@@ -115,6 +116,11 @@ export interface DocumentTargetForSourceOffsetRequest {
   context?: DocumentTargetContext
 }
 
+export interface DocumentPrefixRangeRequest {
+  workspace: WorkspaceState
+  filePath: string
+}
+
 export interface LabelAttachTargetForSourceOffsetRequest {
   workspace: WorkspaceState
   filePath: string
@@ -146,6 +152,7 @@ export interface TylinaApi {
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>
+    documentPrefixRange(request: DocumentPrefixRangeRequest): Promise<SourceRange>
     labelAttachTargetForSourceOffset(
       request: LabelAttachTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>

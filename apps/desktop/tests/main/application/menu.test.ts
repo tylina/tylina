@@ -15,6 +15,7 @@ describe('application menu', () => {
     const onOpenSymbolPalette = vi.fn()
     const onOpenFonts = vi.fn()
     const onOpenProfiling = vi.fn()
+    const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
     const menu = createApplicationMenuTemplate({
@@ -49,6 +50,7 @@ describe('application menu', () => {
       onOpenSymbolPalette,
       onOpenFonts,
       onOpenProfiling,
+      onTogglePrefixArea,
       onQuickExportPdf,
       onOpenExportTool,
       onUndo,
@@ -82,15 +84,19 @@ describe('application menu', () => {
     expect(onOpenProfiling).toHaveBeenCalledOnce()
 
     const viewItems = expectSubmenuItems(menu.find((item) => item.label === 'View'))
-    const appearanceSubmenu = expectSubmenuItems(viewItems[0])
+    expect(viewItems[0].accelerator).toBe('CmdOrCtrl+P')
+    viewItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(onTogglePrefixArea).toHaveBeenCalledOnce()
+
+    const appearanceSubmenu = expectSubmenuItems(viewItems[2])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(viewItems[1])
+    const languageSubmenu = expectSubmenuItems(viewItems[3])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const whitespaceItem = viewItems[3]
+    const whitespaceItem = viewItems[5]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

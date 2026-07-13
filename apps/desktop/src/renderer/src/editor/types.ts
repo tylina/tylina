@@ -7,7 +7,7 @@ import type { RenderedSelectionBox } from './rendered-overlay'
 import type { PreviewState } from './preview-state'
 
 export type Mode = 'document' | 'source' | 'split'
-export type EditingSurface = 'document' | 'source'
+export type EditingSurface = 'document' | 'source' | 'prefix'
 export type CompileStatus =
   | 'scaffold'
   | 'first-render-pending'

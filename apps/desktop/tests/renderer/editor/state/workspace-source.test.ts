@@ -400,5 +400,25 @@ describe('desktop editor workspace source state', () => {
     expect(canResolveSelectedRenderedSelection(nextState)).toBe(false)
   })
 
+  test('Prefix source selection does not become Document rendered feedback', () => {
+    const source = '#let x = 1\n\nVisible'
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const selected = applySelectedSourceRange(
+      rendered,
+      createSourceRangeForOffsets(rendered, 3)
+    )
+    const prefixActive = {
+      ...selected,
+      activeEditingSurface: 'prefix' as const
+    }
+
+    expect(canResolveSelectedRenderedCaret(prefixActive)).toBe(false)
+    expect(canResolveSelectedRenderedSelection(prefixActive)).toBe(false)
+  })
+
 
 })

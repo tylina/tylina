@@ -31,6 +31,14 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.redo, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.redo, listener)
     },
+    onTogglePrefixArea(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.togglePrefixArea, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_COMMAND_CHANNELS.togglePrefixArea,
+        listener
+      )
+    },
     showDocumentContextMenu(request) {
       return ipcRenderer.invoke(EDITOR_COMMAND_CHANNELS.showDocumentContextMenu, request)
     }
@@ -86,6 +94,9 @@ const api: TylinaApi = {
         DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
         request
       )
+    },
+    documentPrefixRange(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, request)
     },
     labelAttachTargetForSourceOffset(request) {
       return ipcRenderer.invoke(

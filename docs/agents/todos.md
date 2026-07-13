@@ -69,14 +69,15 @@
 
 ### Invisible Parts
 
-- [ ] Provider 在 exact workspace revision 上根据 syntax-backed invisible ranges、source order 与真实 rendered page mapping 输出带 stable identity、file/range、相邻 page 的 prefix、page-between、page-local、suffix segments；现有单点 `invisibleSource` target 不足以枚举 code area。
-- [ ] Option/Alt 与可点击入口显示所有当前相关 invisible parts；关闭后恢复纯 Document。
-- [ ] Prefix/suffix/page-between 直接 attach canonical Monaco model，以 tracked provider range 形成轻量 code area 并共享 Source history/LSP；Option 松开只 detach view。page-local 或 ownership 不确定时使用 affordance 后打开 Lens。
-- [ ] 第一页前提供可选空 prefix strip，用于创建 `set/show/let/import`，但默认不污染 source。
-- [ ] `pagebreak` 等分页 source 归属真实页间位置；页内 `set/show/let/comment` 不被错误搬到页间。
-- [ ] Invisible code area 复用 LSP、history、diagnostics、line numbers 与 finish lifecycle。
+- [x] Provider 在 exact workspace revision 上返回主文件 `[0, firstVisualOrCoarseTarget.start)` 的连续 Prefix range；leading comments、空白与 invisible semantic nodes 不分段，首个 visible/coarse 之后不再收集。
+- [x] Prefix Area 直接 attach canonical Monaco model，以 tracked provider range 共享 Source history、LSP、diagnostics 与 line numbers；不建立局部 source/history。
+- [x] 从首个 Document target 按 Left/Up 自然进入 Prefix；第一条 source 行 Up 与 `Cmd/Ctrl+P` 共享显式打开路径，真实 leading blank 直接归 Prefix，只有空 Prefix 才建临时行；Prefix 末端 Right/Down 返回正常 Document target resolution。
+- [x] Prefix 内的 text caret 与 visible structure selection 保持 Document semantics；只有 invisible/coarse Lens entry，以及 structure selection 的 Enter source edit，由 Prefix Area 接管。
+- [x] Prefix-owned caret 的 `#`/`$`/`@` Lens trigger 由同一 source-edit surface resolver 接管，初始字符/配对与 caret 作为同步 canonical edit 进入 Prefix，不吞输入。
+- [x] 空文件保留 offset 0 Prefix；非空文件首行不能归入 Prefix 时建立带 editor-core ownership/history session 的临时 leading line，无输入退出即精确回收且不误删真实空行；高度自适应且没有独立滚动条。
+- [ ] 用真实 Electron 窗口验收长 Prefix、空 Prefix、Split 双 Monaco、中文 IME、completion/rename、undo/redo 与成功 compile 后的边界重分类。
+- [ ] 文件中段、页间与 suffix invisible source 继续统一 Lens lifecycle，不建立启发式 code area。
 - [ ] Arrow/Backspace/Delete 从 visible target 遇到 invisible segment 时进入编辑面，不静默跳过或画假 caret。
-- [ ] 连续 invisible nodes 只在没有空行时分组，并用 provider/syntax 测试覆盖。
 
 ## P1: 文件、Draft 与 Workspace
 

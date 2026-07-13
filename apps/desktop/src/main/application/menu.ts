@@ -31,6 +31,7 @@ export function createApplicationMenuTemplate({
   onOpenProfiling,
   onQuickExportPdf,
   onOpenExportTool,
+  onTogglePrefixArea,
   onUndo,
   onRedo
 }: {
@@ -51,6 +52,7 @@ export function createApplicationMenuTemplate({
   onOpenProfiling: () => void
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
+  onTogglePrefixArea: () => void
   onUndo: () => void
   onRedo: () => void
 }): MenuItemConstructorOptions[] {
@@ -135,6 +137,12 @@ export function createApplicationMenuTemplate({
     {
       label: translate(locale, 'menu.view'),
       submenu: [
+        {
+          label: translate(locale, 'menu.prefixArea'),
+          accelerator: 'CmdOrCtrl+P',
+          click: onTogglePrefixArea
+        },
+        { type: 'separator' },
         {
           label: translate(locale, 'menu.appearance'),
           submenu: createColorThemeSubmenu({

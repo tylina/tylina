@@ -1,0 +1,69 @@
+import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
+
+import type { DocumentArrowDirection } from '../../editor/state'
+
+export function isSourceRangeInsideDocumentPrefix(
+  candidate: SourceRange,
+  prefix: SourceRange
+): boolean {
+  if (
+    candidate.filePath !== prefix.filePath ||
+    candidate.start.offset < prefix.start.offset ||
+    candidate.end.offset > prefix.end.offset
+  ) {
+    return false
+  }
+
+  return prefix.start.offset === prefix.end.offset
+    ? candidate.start.offset === prefix.start.offset &&
+        candidate.end.offset === prefix.end.offset
+    : candidate.start.offset < prefix.end.offset
+}
+
+export function isSourceRangeWithinDocumentPrefixEditingRange(
+  candidate: SourceRange,
+  prefix: SourceRange
+): boolean {
+  return (
+    candidate.filePath === prefix.filePath &&
+    candidate.start.offset >= prefix.start.offset &&
+    candidate.end.offset <= prefix.end.offset
+  )
+}
+
+export function shouldOpenDocumentPrefixForTarget(
+  target: DocumentTarget | null,
+  prefix: SourceRange
+): boolean {
+  return Boolean(
+    target &&
+      (target.kind === 'invisibleSource' || target.kind === 'providerCoarse') &&
+      isSourceRangeWithinDocumentPrefixEditingRange(target.range, prefix)
+  )
+}
+
+export function shouldOpenDocumentPrefixForBoundaryMove({
+  candidate,
+  direction,
+  prefix
+}: {
+  candidate: SourceRange
+  direction: DocumentArrowDirection
+  prefix: SourceRange
+}): boolean {
+  return (
+    direction === 'up' &&
+    candidate.filePath === prefix.filePath &&
+    prefix.start.offset === 0 &&
+    candidate.start.line === prefix.start.line
+  )
+}
+
+export function documentPrefixViewportEndOffset(
+  source: string,
+  prefixEndOffset: number
+): number {
+  const end = Math.max(0, Math.min(source.length, prefixEndOffset))
+  if (end <= 0 || end >= source.length || source[end - 1] !== '\n') return end
+  return end > 1 && source[end - 2] === '\r' ? end - 2 : end - 1
+}

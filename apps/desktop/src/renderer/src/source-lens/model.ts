@@ -663,8 +663,8 @@ function hasSourceLensDraftChanged(draft: SourceLensDraft): boolean {
 
 function isDocumentEditingSurfaceActive(state: EditorState): boolean {
   return (
-    state.mode === 'document' ||
-    (state.mode === 'split' && state.activeEditingSurface === 'document')
+    (state.mode === 'document' || state.mode === 'split') &&
+    state.activeEditingSurface === 'document'
   )
 }
 
