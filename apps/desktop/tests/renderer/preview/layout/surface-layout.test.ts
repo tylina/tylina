@@ -107,6 +107,9 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toContain('*::-webkit-scrollbar')
     expect(styles).toContain('*::-webkit-scrollbar-thumb')
     expect(styles).toContain('.tylinaMonacoOverflowWidgets')
+    expect(styles).toMatch(
+      /\.tylinaMonacoOverflowWidgets \{[\s\S]*background-color: transparent !important;/
+    )
     expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode')
     expect(monacoSourceEditorUiSource).toContain('fixedOverflowWidgets: true')
     expect(monacoSourceEditorUiSource).toContain('overflowWidgetsDomNode.remove()')
