@@ -89,10 +89,30 @@ describe('Document Prefix Area model', () => {
   })
 
   test('opens a real leading blank line as Prefix without treating it as temporary', () => {
+    const leadingBlankPrefix = {
+      filePath: '/workspace/main.typ',
+      start: { path: '/workspace/main.typ', offset: 0, line: 0, column: 0 },
+      end: { path: '/workspace/main.typ', offset: 1, line: 1, column: 0 }
+    }
+    const firstDocumentTargetBoundary = {
+      filePath: '/workspace/main.typ',
+      start: { path: '/workspace/main.typ', offset: 1, line: 1, column: 0 },
+      end: { path: '/workspace/main.typ', offset: 1, line: 1, column: 0 }
+    }
+
     expect(shouldOpenDocumentPrefixForBoundaryMove({
-      candidate: range(0, 0),
+      candidate: firstDocumentTargetBoundary,
       direction: 'up',
-      prefix: range(0, 1)
+      prefix: leadingBlankPrefix
     })).toBe(true)
+    expect(shouldOpenDocumentPrefixForBoundaryMove({
+      candidate: {
+        ...firstDocumentTargetBoundary,
+        start: { ...firstDocumentTargetBoundary.start, offset: 10, line: 2 },
+        end: { ...firstDocumentTargetBoundary.end, offset: 10, line: 2 }
+      },
+      direction: 'up',
+      prefix: leadingBlankPrefix
+    })).toBe(false)
   })
 })

@@ -55,7 +55,7 @@ export function shouldOpenDocumentPrefixForBoundaryMove({
     direction === 'up' &&
     candidate.filePath === prefix.filePath &&
     prefix.start.offset === 0 &&
-    candidate.start.line === prefix.start.line
+    candidate.start.line <= prefix.end.line
   )
 }
 

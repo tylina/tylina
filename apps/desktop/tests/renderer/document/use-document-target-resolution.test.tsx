@@ -7,10 +7,12 @@ import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
   applySelectedSourceRange,
   createInitialEditorState,
+  createSourceRangeForSelection,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
@@ -338,6 +340,38 @@ describe('document target resolution commands', () => {
     expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
       expect.objectContaining({
         start: expect.objectContaining({ line: 0, offset: 5 })
+      }),
+      'up'
+    )
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+  })
+
+  test('offers Up from the first structure after a real leading blank line to Prefix', async () => {
+    const source = '\n= Introduction'
+    const rendered = selectedState(source, 0, 0)
+    const structureRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 1, end: source.length }
+    })!
+    const state = applyDocumentStructureSelectionRange(rendered, structureRange)
+    const openDocumentPrefixForBoundaryMove = vi.fn().mockReturnValue(true)
+    const documentTargetForSourceOffset = vi.fn()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      openDocumentPrefixForBoundaryMove,
+      sourceCommands: commandSpies()
+    })
+
+    await act(async () => {
+      controller.resolveDocumentTargetMove('up')
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(openDocumentPrefixForBoundaryMove).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start: expect.objectContaining({ line: 1, offset: 1 })
       }),
       'up'
     )
