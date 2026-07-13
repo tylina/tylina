@@ -372,7 +372,9 @@ Source Monaco 仍显示 committed source，不显示 lens draft。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 
-Symbol rename 只从 Source 或 Lens 的源码 caret 发起，Document/Sidebar 不提供猜测式 rename。Source 直接应用 Tinymist WorkspaceEdit；Lens rename 把 exact current draft 与 Tinymist 返回的当前文件/跨文件 text edits 合成为一次 canonical workspace transaction，成功后关闭 Lens，单次 Undo 撤销全部定义与引用。重叠 edit、resource operation、stale session 或未包含当前 symbol edit 时拒绝执行，不能只改 Lens 内名称而静默丢掉外部引用。
+Symbol rename 只从 Source 或 Lens 的源码 caret 发起，Document/Sidebar 不提供猜测式 rename。F2 必须在可 rename 的 identifier 上显示带当前名称的输入框；Enter 确认、Escape 取消，Tinymist 未同步、caret 不可 rename 或 WorkspaceEdit 无效时显示明确 rejection，不能静默无响应。外置 Monaco overflow host 必须把 rename 输入框的确认/取消命令路由回所属 editor，并在 Lens 中作为 owned focus，不能被 Lens finish 生命周期抢走。Source 直接应用 Tinymist WorkspaceEdit；Lens rename 把 exact current draft 与 Tinymist 返回的当前文件/跨文件 text edits 合成为一次 canonical workspace transaction，成功后关闭 Lens，单次 Undo 撤销全部定义与引用。重叠 edit、resource operation、stale session 或未包含当前 symbol edit 时拒绝执行，不能只改 Lens 内名称而静默丢掉外部引用。
+
+Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：整篇使用 VS Code 的 Shift+Alt/Option+F，selection 使用 Cmd/Ctrl+K、Cmd/Ctrl+F。Source 调用 document/range formatting；Lens 只对 exact draft range 调用 range formatting 并拒绝范围外 edits。格式化作为 Monaco edit 应用，让 Monaco 的 minimal edits、tracked selection、scroll state 与 history 保持 caret/selection；不得通过格式化前后字符串搜索猜测光标。Document surface 不直接触发 source formatter。
 
 ### 离开
 

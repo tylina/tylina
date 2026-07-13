@@ -66,6 +66,7 @@ describe('source editor language service IPC', () => {
         method: 'workspace/configuration',
         params: {
           items: [
+            { section: 'tinymist.formatterMode' },
             { section: 'tinymist.triggerSuggest' },
             { section: 'tinymist.supportHtmlInMarkdown' },
             { section: 'tinymist.delegateFsRequests' },
@@ -73,7 +74,7 @@ describe('source editor language service IPC', () => {
           ]
         }
       })
-    ).toEqual([true, true, false, null])
+    ).toEqual(['typstyle', true, true, false, null])
 
     unsubscribe()
     service.dispose?.()

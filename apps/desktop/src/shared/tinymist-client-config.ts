@@ -1,4 +1,5 @@
 export interface TinymistClientConfiguration {
+  formatterMode: 'typstyle'
   triggerSuggest: true
   triggerParameterHints: true
   triggerSuggestAndParameterHints: true
@@ -11,6 +12,7 @@ export interface TinymistClientConfiguration {
 
 export function createTinymistClientConfiguration(): TinymistClientConfiguration {
   return {
+    formatterMode: 'typstyle',
     triggerSuggest: true,
     triggerParameterHints: true,
     triggerSuggestAndParameterHints: true,
@@ -33,6 +35,8 @@ function parseConfigurationSection(item: unknown): string | undefined {
 
 function createTinymistConfigurationValue(section: string | undefined): unknown {
   switch (section) {
+    case 'tinymist.formatterMode':
+      return 'typstyle'
     case 'tinymist.triggerSuggest':
     case 'tinymist.triggerParameterHints':
     case 'tinymist.triggerSuggestAndParameterHints':
