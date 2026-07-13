@@ -227,9 +227,10 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 - `recent.json`: 最近工作、workspace/session 与 view state；
 - `templates.json`: 收藏和最近模板；
 - `drafts/<id>/main.typ`: Draft canonical source；
-- `drafts/<id>/metadata.json`: 仅 Draft 的标题与恢复信息。
+- `drafts/<id>/metadata.json`: 仅 Draft 的标题与恢复信息；
+- `history/<workspace-hash>/`: canonical text workspace 的版本索引与内容快照。
 
-普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。删除 Draft 删除 app data 中对应目录；移除 recent file/workspace 不删除用户文件。
+普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
 打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
 
@@ -258,6 +259,13 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 - undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；触及多个 files/resources 的 WorkspaceEdit 是一个 non-splittable atomic workspace element；只有它仍位于所有 affected resource 顶部时才 undo/redo，否则报告 conflict 而不 split/flush stacks；
 - Monaco standalone public bulk edit 不足以处理 multi-model/resource history，原生 `MultiModelEditStackElement` 也允许按文件 split。只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina atomic policy；其它模块不能 import private API；
 - canonical model content event 同步推进 workspace revision，undo/redo event 不能再登记成一笔新 history。
+
+持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
+
+- renderer 只把当前 canonical text workspace 交给 main；main 在 app data 中按内容 hash 去重，并把短时间内连续 revision 合并为一个可阅读版本；SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不持久化；
+- 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
+- 查看历史是只读操作。恢复相同 text file set 的版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；它同步推进 canonical source、compile 与 autosave，而且恢复动作本身可由一次 Undo 整体撤销；
+- 文件集合发生增删的旧版本仍可查看，但在 resource lifecycle 进入统一可撤销 durability transaction 前，不允许用 baseline replace 冒充可撤销恢复。
 
 ## 容易回归的边界
 

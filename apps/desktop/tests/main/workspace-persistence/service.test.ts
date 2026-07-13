@@ -766,10 +766,12 @@ describe('workspace persistence service', () => {
   test('deletes only Tylina draft data for draft recent entries', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-delete-draft-'))
     const draftsDirPath = join(dir, 'v1', 'drafts')
+    const deleteAppWorkspaceData = vi.fn().mockResolvedValue(undefined)
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
-      draftsDirPath
+      draftsDirPath,
+      deleteAppWorkspaceData
     })
 
     try {
@@ -780,6 +782,7 @@ describe('workspace persistence service', () => {
       await expect(readFile(join(draftsDirPath, draftId, 'main.typ'), 'utf8')).rejects.toMatchObject({
         code: 'ENOENT'
       })
+      expect(deleteAppWorkspaceData).toHaveBeenCalledWith(draftRootPath)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -916,11 +919,13 @@ describe('workspace persistence service', () => {
     const filePath = join(dir, 'chapter.typ')
     const workspacePath = join(dir, 'paper')
     const workspaceMainFilePath = join(workspacePath, 'main.typ')
+    const moveAppWorkspaceData = vi.fn().mockResolvedValue(undefined)
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
       draftsDirPath: join(dir, 'v1', 'drafts'),
-      now: () => 123
+      now: () => 123,
+      moveAppWorkspaceData
     })
 
     try {
@@ -966,6 +971,7 @@ describe('workspace persistence service', () => {
         pathMove: { fromPath: filePath, toPath: renamedFilePath }
       })
       await expect(readFile(renamedFilePath, 'utf8')).resolves.toBe('= Chapter\n')
+      expect(moveAppWorkspaceData).toHaveBeenCalledWith(filePath, renamedFilePath)
 
       const renamedWorkspacePath = join(dir, 'thesis')
       await expect(
@@ -991,6 +997,7 @@ describe('workspace persistence service', () => {
       await expect(readFile(join(renamedWorkspacePath, 'main.typ'), 'utf8')).resolves.toBe(
         '= Paper\n'
       )
+      expect(moveAppWorkspaceData).toHaveBeenCalledWith(workspacePath, renamedWorkspacePath)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

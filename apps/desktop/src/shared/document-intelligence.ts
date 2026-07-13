@@ -16,6 +16,7 @@ import type { SymbolPaletteApi } from './symbol-palette'
 import type { WorkspacePersistenceApi } from './workspace-persistence'
 import type { EditorCommandsApi } from './editor-commands'
 import type { EditorToolsApi } from './editor-tools'
+import type { WorkspaceHistoryApi } from './workspace-history'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -161,6 +162,7 @@ export interface TylinaApi {
   editorSettings: EditorSettingsApi
   export: ExportApi
   workspacePersistence: WorkspacePersistenceApi
+  workspaceHistory: WorkspaceHistoryApi
   templateGallery: TemplateGalleryApi
   symbolPalette: SymbolPaletteApi
 }

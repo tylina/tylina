@@ -60,6 +60,9 @@ import {
   resolveAppLocale,
   type LocalePreference
 } from '../shared/locale'
+import { createWorkspaceHistoryService } from './workspace-history/service'
+import { registerWorkspaceHistoryIpc } from './workspace-history/ipc'
+import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -77,6 +80,9 @@ const hostPathActions = createHostPathActions({
   openPath: async (path) => {
     await shell.openPath(path)
   }
+})
+const workspaceHistoryService = createWorkspaceHistoryService({
+  historyDirPath: workspacePersistencePaths.historyDirPath
 })
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
@@ -101,12 +107,16 @@ const workspacePersistenceService = createWorkspacePersistenceService({
   revealPathInFinder: (path) => shell.showItemInFolder(path),
   showPathInfo: hostPathActions.showPathInfo,
   openPath: hostPathActions.openPath,
-  copyText: (text) => clipboard.writeText(text)
+  copyText: (text) => clipboard.writeText(text),
+  deleteAppWorkspaceData: (rootPath) => workspaceHistoryService.deleteWorkspace(rootPath),
+  moveAppWorkspaceData: (fromRootPath, toRootPath) =>
+    workspaceHistoryService.moveWorkspace(fromRootPath, toRootPath)
 })
 registerWorkspacePersistenceIpc(
   ipcMain,
   workspacePersistenceService
 )
+registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
@@ -266,6 +276,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onFormatDocument: () => showRendererAction(
           EDITOR_COMMAND_CHANNELS.formatDocument
         ),
+        onOpenHistory: () => showRendererAction(WORKSPACE_HISTORY_CHANNELS.show),
         onOpenAbout: () => showRendererAction(
           EDITOR_TOOLS_CHANNELS.showAbout,
           { version: app.getVersion() }

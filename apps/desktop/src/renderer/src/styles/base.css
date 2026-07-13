@@ -13,6 +13,7 @@
   --tylina-text-muted: #667085;
   --tylina-text-faint: #9aa2af;
   --tylina-accent: #4f7fb3;
+  --tylina-success: #278148;
   --tylina-danger: #bd332a;
   --tylina-scrollbar: rgba(15, 23, 42, 0.16);
   --tylina-scrollbar-active: rgba(15, 23, 42, 0.28);
@@ -47,6 +48,7 @@ html[data-theme='dark'] {
   --tylina-text-muted: #a2a9b5;
   --tylina-text-faint: #777f8c;
   --tylina-accent: #7aa8e2;
+  --tylina-success: #73c991;
   --tylina-danger: #ff8179;
   --tylina-scrollbar: rgba(255, 255, 255, 0.14);
   --tylina-scrollbar-active: rgba(255, 255, 255, 0.25);

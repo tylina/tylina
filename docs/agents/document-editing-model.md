@@ -448,6 +448,7 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - compile pending 或 failed 时，已接受的 canonical edit 仍必须立即可 undo 与 autosave；
 - Undo/redo 后重新使用 provider 解析 target，不复用旧 rendered geometry；
 - Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。Source 使用 Monaco 原生词段、delete、paste、completion/snippet 分组；Document input bridge 只映射相同 boundary。普通 undo 面向 active resource，多文件/resource WorkspaceEdit 由同一 adapter 形成原子 workspace element。
+- 菜单中的 Version History 是 app-data snapshot timeline，不参与每次按键的 Monaco undo grouping。它只记录 canonical text revision，短时连续 revision 可以合并；恢复相同 file set 必须作为单个 Monaco workspace element 应用，因此恢复后一次 Undo 撤销整次恢复，而不是逐文件或逐字符撤销。
 
 ## 必须长期保留的回归场景
 

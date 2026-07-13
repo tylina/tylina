@@ -20,6 +20,7 @@ describe('application menu', () => {
     const onUndo = vi.fn()
     const onRedo = vi.fn()
     const onFormatDocument = vi.fn()
+    const onOpenHistory = vi.fn()
     const onOpenAbout = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
@@ -60,6 +61,7 @@ describe('application menu', () => {
       onUndo,
       onRedo,
       onFormatDocument,
+      onOpenHistory,
       onOpenAbout
     })
 
@@ -73,6 +75,10 @@ describe('application menu', () => {
       'Window',
       'Help'
     ])
+
+    const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
+    fileItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(onOpenHistory).toHaveBeenCalledOnce()
 
     const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Templates'))
     templateItems[0].click?.({} as never, undefined as never, {} as never)

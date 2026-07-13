@@ -14,6 +14,7 @@ import { EXPORT_CHANNELS } from '../shared/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
+import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
 import {
   EDITOR_TOOLS_CHANNELS,
@@ -281,6 +282,22 @@ const api: TylinaApi = {
       return () => {
         ipcRenderer.removeListener(WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged, listener)
       }
+    }
+  },
+  workspaceHistory: {
+    record(request) {
+      return ipcRenderer.invoke(WORKSPACE_HISTORY_CHANNELS.record, request)
+    },
+    list(rootPath) {
+      return ipcRenderer.invoke(WORKSPACE_HISTORY_CHANNELS.list, rootPath)
+    },
+    read(request) {
+      return ipcRenderer.invoke(WORKSPACE_HISTORY_CHANNELS.read, request)
+    },
+    onShow(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(WORKSPACE_HISTORY_CHANNELS.show, listener)
+      return () => ipcRenderer.removeListener(WORKSPACE_HISTORY_CHANNELS.show, listener)
     }
   },
   templateGallery: {

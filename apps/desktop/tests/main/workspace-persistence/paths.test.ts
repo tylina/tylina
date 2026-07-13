@@ -31,6 +31,7 @@ describe('workspace persistence paths', () => {
         settingsFilePath: '/Users/example/Library/Application Support/Tylina/v1/settings.json',
         recentFilePath: '/Users/example/Library/Application Support/Tylina/v1/recent.json',
         draftsDirPath: '/Users/example/Library/Application Support/Tylina/v1/drafts',
+        historyDirPath: '/Users/example/Library/Application Support/Tylina/v1/history',
         templateStateFilePath:
           '/Users/example/Library/Application Support/Tylina/v1/templates.json'
       })

@@ -6,9 +6,6 @@ import {
   activateSourceEditingSurface,
   applyDocumentCaretMappingResult,
   applySelectedRenderedSelectionBoxes,
-  applySelectionLadderExpansion,
-  applySelectionLadderShrink,
-  applySourceEditorSelection,
   applySelectedSourceRange,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
@@ -18,10 +15,8 @@ import {
   createRenderedEventDetail,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
-  createSourceRangeForSelection,
   createSourceSelectionForRange,
   emitRenderedEvent,
-  pickNextSelectionLadderRange,
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
   shouldRenderDocumentSourceSelectionRange,
@@ -101,6 +96,11 @@ import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { formatActiveMonacoEditor } from './source-editor/monaco/format-command'
 import { DocumentStatisticsModal } from './statistics/ui'
 import { AboutModal } from './about/ui'
+import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
+import { openDocumentContextMenu } from './document/context-menu'
+import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
+import { useDocumentStatisticsSessionStartedAt } from './statistics/session'
+import { selectSourceEditorRange } from './source-editor/selection'
 
 export function App({
   initialEditorState,
@@ -113,6 +113,7 @@ export function App({
   const sourceEditorLanguageService = window.tylina?.sourceEditorLanguageService
   const editorSettings = window.tylina?.editorSettings
   const workspacePersistence = window.tylina?.workspacePersistence
+  const workspaceHistory = window.tylina?.workspaceHistory
   const templateGallery = window.tylina?.templateGallery
   const exportApi = window.tylina?.export
   const symbolPalette = window.tylina?.symbolPalette
@@ -361,14 +362,10 @@ export function App({
     workspace: editorState.workspace,
     filePath: editorState.workspace.mainFilePath
   })
-  const statisticsSessionKey = `${editorState.workspace.rootPath}\u0000${editorState.workspace.mainFilePath}`
-  const statisticsSessionRef = useRef({
-    key: statisticsSessionKey,
-    startedAt: Date.now()
-  })
-  if (statisticsSessionRef.current.key !== statisticsSessionKey) {
-    statisticsSessionRef.current = { key: statisticsSessionKey, startedAt: Date.now() }
-  }
+  const statisticsSessionStartedAt = useDocumentStatisticsSessionStartedAt(
+    editorState.workspace.rootPath,
+    editorState.workspace.mainFilePath
+  )
   const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,
     compileStatus: tinymistCompileStatus,
@@ -499,6 +496,11 @@ export function App({
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
   })
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
+  const selectionLadderController = createDocumentSelectionLadderController({
+    api: documentIntelligence,
+    state: editorState,
+    setState: setEditorState
+  })
 
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
@@ -878,10 +880,19 @@ export function App({
         document={statisticsDocument}
         source={statisticsDocument.text}
         compileStatus={tinymistCompileStatus}
-        sessionStartedAt={statisticsSessionRef.current.startedAt}
+        sessionStartedAt={statisticsSessionStartedAt}
         onClose={() => setIsStatisticsOpen(false)}
       />
       <AboutModal version={aboutVersion} onClose={() => setAboutVersion(null)} />
+      <ConnectedWorkspaceHistoryRuntime
+        api={workspaceHistory}
+        state={editorState}
+        stateRef={editorStateRef}
+        setState={setEditorState}
+        repository={sourceRepository}
+        available={hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain}
+        sourceLensActive={Boolean(sourceLensDraft)}
+      />
       {symbolPalette ? (
         <SymbolPalettePopover
           isOpen={symbolPaletteController.isOpen}
@@ -920,8 +931,8 @@ export function App({
         openDocumentTarget: openDocumentTargetSourceLensDraft,
         openSelection: handleOpenSourceLens
       },
-      expandSelection: handleExpandSelection,
-      shrinkSelection: handleShrinkSelection
+      expandSelection: selectionLadderController.expand,
+      shrinkSelection: selectionLadderController.shrink
     })
   }
 
@@ -930,31 +941,13 @@ export function App({
   }
 
   function handleDocumentContextMenu(): void {
-    const commands = window.tylina?.editorCommands
-    if (!commands) {
-      return
-    }
-
-    const state = editorStateRef.current
-    const selectedText = createSelectedWorkspaceSourceText({
-      workspace: state.workspace,
-      selectedSourceRange: state.selectedSourceRange
+    openDocumentContextMenu({
+      commands: window.tylina?.editorCommands,
+      state: editorStateRef.current,
+      hasDocumentIntelligence: Boolean(documentIntelligence),
+      hasSourceLens: Boolean(sourceLensDraftRef.current),
+      sourceCommands: documentSourceCommandsRef.current!
     })
-    void commands
-      .showDocumentContextMenu({
-        selectedText: selectedText ?? '',
-        canEdit:
-          Boolean(documentIntelligence && state.selectedSourceRange) &&
-          state.preview.kind === 'typst' &&
-          sourceLensDraftRef.current === null
-      })
-      .then((result) => {
-        if (result?.command === 'cut') {
-          documentSourceCommandsRef.current?.cut()
-        } else if (result?.command === 'paste' && result.text) {
-          documentSourceCommandsRef.current?.paste(result.text)
-        }
-      })
   }
 
   function handleActivateSourceSurface(): void {
@@ -986,42 +979,6 @@ export function App({
     setEditorState((currentState) => setEditorMode(currentState, mode))
   }
 
-  function handleExpandSelection(): void {
-    if (!documentIntelligence || !editorState.selectedSourceRange) {
-      return
-    }
-
-    const workspace = editorState.workspace
-    const selectedRange = editorState.selectedSourceRange
-
-    void documentIntelligence
-      .selectionLadderForSourceRange({
-        workspace,
-        filePath: selectedRange.filePath,
-        startOffset: selectedRange.start.offset,
-        endOffset: selectedRange.end.offset
-      })
-      .then((ranges) => {
-        setEditorState((currentState) => {
-          if (
-            currentState.workspace.renderGeneration !== workspace.renderGeneration ||
-            currentState.workspace.sourceRevision !== workspace.sourceRevision ||
-            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-          ) {
-            return currentState
-          }
-
-          const nextRange = pickNextSelectionLadderRange(selectedRange, ranges)
-          return nextRange ? applySelectionLadderExpansion(currentState, nextRange) : currentState
-        })
-      })
-      .catch(() => undefined)
-  }
-
-  function handleShrinkSelection(): void {
-    setEditorState((currentState) => applySelectionLadderShrink(currentState))
-  }
-
   function handleSourceSelection(
     filePath: string,
     source: string,
@@ -1029,14 +986,7 @@ export function App({
   ): void {
     symbolPaletteController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
-      applySourceEditorSelection(
-        currentState,
-        createSourceRangeForSelection({
-          source,
-          mainFilePath: filePath,
-          selection
-        })
-      )
+      selectSourceEditorRange(currentState, filePath, source, selection)
     )
   }
 

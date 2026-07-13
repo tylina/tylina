@@ -6,6 +6,7 @@ export interface WorkspacePersistencePaths {
   settingsFilePath: string
   recentFilePath: string
   draftsDirPath: string
+  historyDirPath: string
   templateStateFilePath: string
 }
 
@@ -29,6 +30,7 @@ export function createWorkspacePersistencePaths(appDataDir: string): WorkspacePe
     settingsFilePath: join(versionDir, 'settings.json'),
     recentFilePath: join(versionDir, 'recent.json'),
     draftsDirPath: join(versionDir, 'drafts'),
+    historyDirPath: join(versionDir, 'history'),
     templateStateFilePath: join(versionDir, 'templates.json')
   }
 }

@@ -89,6 +89,8 @@
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction；同 root 外部 refresh 已保留未变 model/history并只对变化 resource 建立 baseline barrier。
 - [x] 目录 workspace 的 Files tree 监听磁盘新增、删除与资源变化；导出文件无需手动刷新即可出现，刷新不得覆盖本地未保存的 Typst source。
+- [x] canonical text workspace 使用 app-data Version History；内容去重/合并、改名迁移、Draft 删除清理、diff 查看与同 file-set 原子恢复可用，恢复动作本身可一次 Undo。
+- [ ] 把文件增删与 binary resource 生命周期纳入统一 durability transaction 后，让 Version History 可原子恢复不同 file/resource set。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；不持久化 SVG 或 transient draft。

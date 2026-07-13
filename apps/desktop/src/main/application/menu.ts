@@ -36,6 +36,7 @@ export function createApplicationMenuTemplate({
   onUndo,
   onRedo,
   onFormatDocument,
+  onOpenHistory,
   onOpenAbout
 }: {
   appName: string
@@ -60,6 +61,7 @@ export function createApplicationMenuTemplate({
   onUndo: () => void
   onRedo: () => void
   onFormatDocument: () => void
+  onOpenHistory: () => void
   onOpenAbout: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
@@ -81,7 +83,14 @@ export function createApplicationMenuTemplate({
       : []),
     {
       label: translate(locale, 'menu.file'),
-      submenu: [{ role: platform === 'darwin' ? 'close' : 'quit' }]
+      submenu: [
+        {
+          label: translate(locale, 'menu.history'),
+          click: onOpenHistory
+        },
+        { type: 'separator' },
+        { role: platform === 'darwin' ? 'close' : 'quit' }
+      ]
     },
     {
       label: translate(locale, 'menu.edit'),

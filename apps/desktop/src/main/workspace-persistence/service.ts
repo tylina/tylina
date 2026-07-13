@@ -56,6 +56,8 @@ export interface WorkspacePersistenceServiceOptions {
   showPathInfo?: (path: string) => Promise<void> | void
   openPath?: (path: string) => Promise<void> | void
   copyText?: (text: string) => Promise<void> | void
+  deleteAppWorkspaceData?: (rootPath: string) => Promise<void>
+  moveAppWorkspaceData?: (fromRootPath: string, toRootPath: string) => Promise<void>
   createWorkspaceFolderWatcher?: (options: {
     rootPath: string
     onInvalidate: () => void
@@ -90,6 +92,8 @@ export function createWorkspacePersistenceService({
   showPathInfo = revealPathInFinder,
   openPath = revealPathInFinder,
   copyText = async () => undefined,
+  deleteAppWorkspaceData = async () => undefined,
+  moveAppWorkspaceData = async () => undefined,
   createWorkspaceFolderWatcher: createFolderWatcher = createWorkspaceFolderWatcher
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceService {
   let lastExternalWorkspacePickerDirectoryPath: string | null = null
@@ -139,6 +143,9 @@ export function createWorkspacePersistenceService({
     }
 
     await rename(sourcePath, targetPath)
+    await moveAppWorkspaceData(sourcePath, targetPath).catch((error) => {
+      console.error('Move workspace app data failed', error)
+    })
     rememberExternalWorkspacePickerDirectoryPath(targetPath)
     return {
       entry: nextEntry,
@@ -274,6 +281,9 @@ export function createWorkspacePersistenceService({
           force: true
         }
       )
+      await deleteAppWorkspaceData(normalizedEntry.rootPath).catch((error) => {
+        console.error('Delete workspace app data failed', error)
+      })
     },
     async renameRecentEntry(request) {
       return renameRecentEntry(request)

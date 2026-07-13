@@ -1,0 +1,206 @@
+.workspaceHistoryTool {
+  width: min(1080px, calc(100vw - 48px));
+  height: min(720px, calc(100vh - 48px));
+}
+
+.workspaceHistoryBody {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspaceHistoryVersions {
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  border-right: 1px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceHistoryVersions > button {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.workspaceHistoryVersions > button:hover,
+.workspaceHistoryVersions > button[data-active='true'] {
+  background: var(--tylina-surface-active);
+}
+
+.workspaceHistoryVersions strong {
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.workspaceHistoryVersions span {
+  color: var(--tylina-text-muted);
+  font-size: 9px;
+}
+
+.workspaceHistoryVersionDetail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.workspaceHistoryVersionToolbar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+}
+
+.workspaceHistoryVersionToolbar > div {
+  display: grid;
+  gap: 2px;
+}
+
+.workspaceHistoryVersionToolbar strong {
+  font-size: 12px;
+}
+
+.workspaceHistoryVersionToolbar span {
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+}
+
+.workspaceHistoryMessage {
+  margin: 0;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+  font-size: 10px;
+}
+
+.workspaceHistoryChanges {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 210px minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspaceHistoryChanges > nav {
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  border-right: 1px solid var(--tylina-border-subtle);
+}
+
+.workspaceHistoryChanges > nav button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 7px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text);
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.workspaceHistoryChanges > nav button:hover,
+.workspaceHistoryChanges > nav button[data-active='true'] {
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceHistoryChanges > nav button > span {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceHistoryChanges small {
+  display: flex;
+  gap: 4px;
+  font-size: 9px;
+}
+
+.workspaceHistoryChanges small b {
+  color: var(--tylina-success);
+}
+
+.workspaceHistoryChanges small i {
+  color: var(--tylina-danger);
+  font-style: normal;
+}
+
+.workspaceHistoryDiff {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 0;
+  background: var(--tylina-surface-raised);
+  font-family: "SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.workspaceHistoryDiff > div {
+  display: grid;
+  grid-template-columns: 38px 38px 18px minmax(max-content, 1fr);
+  min-height: 16px;
+}
+
+.workspaceHistoryDiff > div > span {
+  padding-right: 7px;
+  color: var(--tylina-text-faint);
+  text-align: right;
+  user-select: none;
+}
+
+.workspaceHistoryDiff > div > b {
+  color: var(--tylina-text-muted);
+  font-weight: 500;
+  text-align: center;
+  user-select: none;
+}
+
+.workspaceHistoryDiff code {
+  padding-right: 12px;
+  color: inherit;
+  white-space: pre;
+}
+
+.workspaceHistoryDiff > div[data-kind='added'] {
+  color: color-mix(in srgb, var(--tylina-success) 86%, var(--tylina-text));
+  background: color-mix(in srgb, var(--tylina-success) 11%, transparent);
+}
+
+.workspaceHistoryDiff > div[data-kind='removed'] {
+  color: color-mix(in srgb, var(--tylina-danger) 86%, var(--tylina-text));
+  background: color-mix(in srgb, var(--tylina-danger) 10%, transparent);
+}
+
+.workspaceHistoryDiff > div[data-kind='omitted'] {
+  color: var(--tylina-text-faint);
+  font-style: italic;
+}
+
+@media (max-width: 760px) {
+  .workspaceHistoryBody {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .workspaceHistoryChanges {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+}
