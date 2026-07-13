@@ -100,6 +100,7 @@ import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { formatActiveMonacoEditor } from './source-editor/monaco/format-command'
 import { DocumentStatisticsModal } from './statistics/ui'
+import { AboutModal } from './about/ui'
 
 export function App({
   initialEditorState,
@@ -179,6 +180,7 @@ export function App({
   const [isFontBrowserOpen, setIsFontBrowserOpen] = useState(false)
   const [isProfilingOpen, setIsProfilingOpen] = useState(false)
   const [isStatisticsOpen, setIsStatisticsOpen] = useState(false)
+  const [aboutVersion, setAboutVersion] = useState<string | null>(null)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
   const {
@@ -518,10 +520,12 @@ export function App({
     const stopFonts = editorTools.onShowFonts(() => setIsFontBrowserOpen(true))
     const stopProfiling = editorTools.onShowProfiling(() => setIsProfilingOpen(true))
     const stopStatistics = editorTools.onShowStatistics(() => setIsStatisticsOpen(true))
+    const stopAbout = editorTools.onShowAbout((payload) => setAboutVersion(payload.version))
     return () => {
       stopFonts()
       stopProfiling()
       stopStatistics()
+      stopAbout()
     }
   }, [editorTools])
 
@@ -877,6 +881,7 @@ export function App({
         sessionStartedAt={statisticsSessionRef.current.startedAt}
         onClose={() => setIsStatisticsOpen(false)}
       />
+      <AboutModal version={aboutVersion} onClose={() => setAboutVersion(null)} />
       {symbolPalette ? (
         <SymbolPalettePopover
           isOpen={symbolPaletteController.isOpen}

@@ -20,6 +20,7 @@ describe('application menu', () => {
     const onUndo = vi.fn()
     const onRedo = vi.fn()
     const onFormatDocument = vi.fn()
+    const onOpenAbout = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
       platform: 'linux',
@@ -58,7 +59,8 @@ describe('application menu', () => {
       onOpenExportTool,
       onUndo,
       onRedo,
-      onFormatDocument
+      onFormatDocument,
+      onOpenAbout
     })
 
     expect(menu.map((item) => item.label)).toEqual([
@@ -68,7 +70,8 @@ describe('application menu', () => {
       'Tools',
       'Export',
       'View',
-      'Window'
+      'Window',
+      'Help'
     ])
 
     const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Templates'))
@@ -124,6 +127,10 @@ describe('application menu', () => {
     expect(formatItem?.accelerator).toBe('Shift+Alt+F')
     formatItem?.click?.({} as never, undefined as never, {} as never)
     expect(onFormatDocument).toHaveBeenCalledOnce()
+
+    const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))
+    helpItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(onOpenAbout).toHaveBeenCalledOnce()
   })
 })
 

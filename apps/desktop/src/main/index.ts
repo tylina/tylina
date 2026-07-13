@@ -265,6 +265,10 @@ async function refreshApplicationMenu(): Promise<void> {
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
         onFormatDocument: () => showRendererAction(
           EDITOR_COMMAND_CHANNELS.formatDocument
+        ),
+        onOpenAbout: () => showRendererAction(
+          EDITOR_TOOLS_CHANNELS.showAbout,
+          { version: app.getVersion() }
         )
       })
     )
@@ -305,7 +309,11 @@ function showExportAction(channel: string): void {
   showRendererAction(channel)
 }
 
-function showRendererAction(channel: string): void {
+function showRendererAction(channel: string, payload?: unknown): void {
   const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-  targetWindow?.webContents.send(channel)
+  if (payload === undefined) {
+    targetWindow?.webContents.send(channel)
+  } else {
+    targetWindow?.webContents.send(channel, payload)
+  }
 }

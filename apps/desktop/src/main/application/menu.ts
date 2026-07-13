@@ -35,7 +35,8 @@ export function createApplicationMenuTemplate({
   onTogglePrefixArea,
   onUndo,
   onRedo,
-  onFormatDocument
+  onFormatDocument,
+  onOpenAbout
 }: {
   appName: string
   platform: NodeJS.Platform
@@ -59,6 +60,7 @@ export function createApplicationMenuTemplate({
   onUndo: () => void
   onRedo: () => void
   onFormatDocument: () => void
+  onOpenAbout: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
     favoriteTemplates: templateState?.favoriteTemplates ?? [],
@@ -188,6 +190,13 @@ export function createApplicationMenuTemplate({
     {
       label: translate(locale, 'menu.window'),
       submenu: [{ role: 'minimize' }, { role: 'zoom' }]
+    },
+    {
+      label: translate(locale, 'menu.help'),
+      submenu: [{
+        label: translate(locale, 'menu.about'),
+        click: onOpenAbout
+      }]
     }
   ]
 }

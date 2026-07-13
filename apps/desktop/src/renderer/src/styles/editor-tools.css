@@ -367,6 +367,40 @@
   white-space: nowrap;
 }
 
+.aboutTool {
+  width: min(420px, calc(100vw - 40px));
+}
+
+.aboutBody {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 24px;
+}
+
+.aboutMark {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  border-radius: 11px;
+  color: white;
+  background: var(--tylina-accent);
+  font-family: Georgia, serif;
+  font-size: 28px;
+  font-weight: 700;
+  place-items: center;
+}
+
+.aboutBody strong {
+  font-size: 18px;
+}
+
+.aboutBody p {
+  margin: 4px 0 0;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+}
+
 @media (max-width: 680px) {
   .fontBrowserBody { grid-template-columns: 42% minmax(0, 1fr); }
   .fontBrowserDetail { padding: 20px; }

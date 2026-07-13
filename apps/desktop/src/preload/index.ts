@@ -15,7 +15,10 @@ import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
-import { EDITOR_TOOLS_CHANNELS } from '../shared/editor-tools'
+import {
+  EDITOR_TOOLS_CHANNELS,
+  normalizeShowAboutPayload
+} from '../shared/editor-tools'
 import { normalizeLocalePreference } from '../shared/locale'
 
 const api: TylinaApi = {
@@ -63,6 +66,14 @@ const api: TylinaApi = {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showStatistics, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showStatistics, listener)
+    },
+    onShowAbout(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const payload = normalizeShowAboutPayload(value)
+        if (payload) handler(payload)
+      }
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showAbout, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showAbout, listener)
     },
     loadProfilingTrace(request) {
       return ipcRenderer.invoke(EDITOR_TOOLS_CHANNELS.loadProfilingTrace, request)

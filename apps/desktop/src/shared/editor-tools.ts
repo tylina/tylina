@@ -2,6 +2,7 @@ export const EDITOR_TOOLS_CHANNELS = {
   showFonts: 'tylina:editor-tools:show-fonts',
   showProfiling: 'tylina:editor-tools:show-profiling',
   showStatistics: 'tylina:editor-tools:show-statistics',
+  showAbout: 'tylina:editor-tools:show-about',
   loadProfilingTrace: 'tylina:editor-tools:load-profiling-trace'
 } as const
 
@@ -9,9 +10,26 @@ export interface LoadProfilingTraceRequest {
   url: string
 }
 
+export interface ShowAboutPayload {
+  version: string
+}
+
 export interface EditorToolsApi {
   onShowFonts(handler: () => void): () => void
   onShowProfiling(handler: () => void): () => void
   onShowStatistics(handler: () => void): () => void
+  onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
   loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
+}
+
+export function normalizeShowAboutPayload(value: unknown): ShowAboutPayload | null {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('version' in value) ||
+    typeof value.version !== 'string'
+  ) {
+    return null
+  }
+  return { version: value.version }
 }
