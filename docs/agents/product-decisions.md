@@ -362,6 +362,8 @@ Presenter Mode 是 Slides 的放映层，不是编辑模式。候选能力:
 
 Electron main 持有 shell、PTY、进程生命周期与工作目录，preload 只暴露结构化的 create、attach、write、resize、close 事件；renderer 不获得 Node 或任意进程 API。新会话以当前磁盘 workspace root 为 cwd，untitled 或无效 root 回退到用户 home。切换 workspace、销毁窗口或退出应用时结束相应会话，避免把旧目录和权限语义带入新 workspace。
 
+尚未提供用户 shell profile 时，Windows 新会话依次选择 PATH 中的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；macOS/Linux 使用有效的 `$SHELL` login shell，否则回退系统 shell。未来的 Git Bash、WSL 或自定义参数通过显式 profile 扩展，不在 renderer 猜测。
+
 终端进程与 Tylina 具有相同的系统权限，不承诺 sandbox。它可以由用户显式运行 Codex、Typst CLI 或其它命令，但不会自动读取、改写或提交 canonical source，也不能被 Typst package、Document interaction 或未来插件静默触发。
 
 ## 当前默认不纳入

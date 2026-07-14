@@ -1,6 +1,6 @@
 import type { IpcMain, WebContents } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { existsSync, statSync } from 'node:fs'
+import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import * as nodePty from 'node-pty'
@@ -17,6 +17,7 @@ import {
   type WorkspaceTerminalSessionDescriptor,
   type WorkspaceTerminalWriteRequest
 } from '../../shared/workspace-terminal'
+import { resolveTerminalShell } from './shell'
 
 const MAX_PENDING_OUTPUT_LENGTH = 1024 * 1024
 const MAX_IPC_OUTPUT_CHUNK_LENGTH = 256 * 1024
@@ -303,22 +304,6 @@ function resolveTerminalCwd(candidate: unknown, fallback: string): string {
   } catch {
     return fallback
   }
-}
-
-function resolveTerminalShell(
-  platform: NodeJS.Platform,
-  env: NodeJS.ProcessEnv
-): { file: string; args: string[] } {
-  if (platform === 'win32') {
-    return { file: env.ComSpec || env.COMSPEC || 'powershell.exe', args: [] }
-  }
-  const configuredShell = env.SHELL
-  const file = configuredShell && existsSync(configuredShell)
-    ? configuredShell
-    : platform === 'darwin'
-      ? '/bin/zsh'
-      : '/bin/sh'
-  return { file, args: ['-l'] }
 }
 
 function createTerminalEnvironment(env: NodeJS.ProcessEnv): Record<string, string> {
