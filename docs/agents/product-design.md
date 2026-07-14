@@ -177,6 +177,12 @@ Export Tool 使用格式侧栏、参数表单、真实 preview 和固定底部�
 
 Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。PDFPC、HTML Slides 与 PPTX 继续按 `product-decisions.md` 的独立质量路线评估。
 
+## 工作区终端
+
+工作区终端是按需出现的底部高级工具，不进入默认 Document 界面，也不参与 source、selection、lens、history 或 compile queue。`Control+\`` 显示/隐藏，`Control+Shift+Q` 最大化/还原；所有操作也必须有菜单和可点击按钮。默认高度可拖动调整，最大化只折叠主编辑区域，不卸载 Document、Monaco 或终端会话，并隐藏右上角只服务编辑界面的浮动 chrome；还原后再恢复这些按钮。
+
+每个窗口可创建多个真实 PTY，右侧列表负责切换与关闭。隐藏面板保留进程、scrollback 和前台程序；workspace 变化、窗口销毁或应用退出才统一结束对应会话。Electron main 是 shell、cwd 和 PTY 生命周期的唯一 owner，renderer 只处理终端字节流与显示，不能获得通用 Node/child-process bridge。
+
 ## 辅助工具层
 
 Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工具，但它们不应全部常驻在默认界面。

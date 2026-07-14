@@ -42,6 +42,7 @@
 | D13 | Presenter Mode | 后置于 Slides 基础 | 待决定 |
 | D14 | HTML/PDFPC/PPTX 导出组合 | 分阶段采纳 | 待决定 |
 | D15 | Profiling 与性能解释工具 | 采纳为高级工具 | 待决定 |
+| D16 | 工作区终端 | 采纳为高级工具 | 已采纳基础版 |
 
 ## 写作与文档工具
 
@@ -355,13 +356,21 @@ Presenter Mode 是 Slides 的放映层，不是编辑模式。候选能力:
 
 待决定: 是否在首次性能异常时主动提示，还是只允许用户手动打开。
 
+### D16: 工作区终端
+
+工作区终端是明确按需打开的高级工具，不是 Document editing、Typst 编译或插件执行模型的一部分。基础版采用底部面板：`Control+\`` 显示或隐藏，`Control+Shift+Q` 在默认高度与编辑区全高之间切换；应用菜单同时提供可发现入口。终端支持同一窗口内的多个真实 PTY，会话由右侧列表切换，隐藏面板不结束进程。
+
+Electron main 持有 shell、PTY、进程生命周期与工作目录，preload 只暴露结构化的 create、attach、write、resize、close 事件；renderer 不获得 Node 或任意进程 API。新会话以当前磁盘 workspace root 为 cwd，untitled 或无效 root 回退到用户 home。切换 workspace、销毁窗口或退出应用时结束相应会话，避免把旧目录和权限语义带入新 workspace。
+
+终端进程与 Tylina 具有相同的系统权限，不承诺 sandbox。它可以由用户显式运行 Codex、Typst CLI 或其它命令，但不会自动读取、改写或提交 canonical source，也不能被 Typst package、Document interaction 或未来插件静默触发。
+
 ## 当前默认不纳入
 
 以下能力在参考产品中真实存在，但目前与 Tylina 主线的收益/成本不匹配。它们不是永久否决；如果要重新讨论，应先把它们提升为新的决策项。
 
 | 方向 | 当前判断 |
 | --- | --- |
-| Python/Julia/R 等任意代码执行 | 安全、依赖、sandbox 和可复现性成本很高，不应混入核心写作进程 |
+| Document 编译、package 或插件默认执行任意脚本 | 安全、依赖、sandbox 和可复现性成本很高；用户显式打开的工作区终端不改变这条边界 |
 | Google Drive/WebDAV/cloud sync | 当前 local-first 文件生命周期尚未完整，先不引入远端冲突模型 |
 | 只导出 PNG/SVG 的 whiteboard | 不能继续编辑为清楚的 Typst source，不作为核心 visual builder |
 | 为每个 Typst package 定制基础编辑器 | 会破坏通用 provider/lens 路线，只接受后置、隔离的专业工具 |

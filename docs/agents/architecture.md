@@ -74,6 +74,7 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 - `source-editor`: Monaco view binding 与 Tinymist language-service bridge；
 - `preview`: typst.ts incremental SVG session、page decoration 与 overlays；
 - `workspace`: recents、file tree、session 与 renderer persistence model；
+- `workspace-terminal`: PTY 字节流显示、面板布局与会话切换 UI，不拥有 shell 进程；
 - `templates`: gallery state、filtering 与 UI；
 - `export`: Tinymist command/options、当前 workspace 同步、Export Tool 与状态提示；
 - `compile` / `async`: request identity、single-flight 与 latest-result 调度。
@@ -81,6 +82,8 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 ### Main 与 preload
 
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。Tinymist profiling 返回的 loopback trace URL 也由 main 读取：IPC 只接受无凭据的 `http://127.0.0.1`，禁止重定向，保留 Tinymist trace server 要求的 `vscode-webview://` Origin 协议头，并把原始 buffer 交还 renderer。不能让 Chromium renderer 跨域 `fetch` 本机 trace server，也不能把这条边界扩大成通用网络代理。
+
+工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。
 
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
 

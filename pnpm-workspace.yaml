@@ -5,6 +5,8 @@ packages:
 onlyBuiltDependencies:
   - electron
   - esbuild
+  - node-pty
 allowBuilds:
   esbuild: true
+  node-pty: true
   protobufjs: false

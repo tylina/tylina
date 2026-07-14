@@ -22,6 +22,12 @@ describe('application menu', () => {
     const onRedo = vi.fn()
     const onFormatDocument = vi.fn()
     const onOpenHistory = vi.fn()
+    const onToggleTerminal = vi.fn()
+    const onToggleTerminalMaximized = vi.fn()
+    const onNewTerminal = vi.fn()
+    const onCloseActiveTerminal = vi.fn()
+    const onNextTerminal = vi.fn()
+    const onPreviousTerminal = vi.fn()
     const onOpenAbout = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
@@ -64,6 +70,12 @@ describe('application menu', () => {
       onRedo,
       onFormatDocument,
       onOpenHistory,
+      onToggleTerminal,
+      onToggleTerminalMaximized,
+      onNewTerminal,
+      onCloseActiveTerminal,
+      onNextTerminal,
+      onPreviousTerminal,
       onOpenAbout
     })
 
@@ -75,6 +87,7 @@ describe('application menu', () => {
       'Tools',
       'Export',
       'View',
+      'Terminal',
       'Window',
       'Help'
     ])
@@ -140,6 +153,23 @@ describe('application menu', () => {
     expect(formatItem?.accelerator).toBe('Shift+Alt+F')
     formatItem?.click?.({} as never, undefined as never, {} as never)
     expect(onFormatDocument).toHaveBeenCalledOnce()
+
+    const terminalItems = expectSubmenuItems(menu.find((item) => item.label === 'Terminal'))
+    expect(terminalItems[0].accelerator).toBe('Control+Shift+`')
+    expect(terminalItems[6].accelerator).toBe('Control+`')
+    expect(terminalItems[7].accelerator).toBe('Control+Shift+Q')
+    terminalItems[0].click?.({} as never, undefined as never, {} as never)
+    terminalItems[1].click?.({} as never, undefined as never, {} as never)
+    terminalItems[3].click?.({} as never, undefined as never, {} as never)
+    terminalItems[4].click?.({} as never, undefined as never, {} as never)
+    terminalItems[6].click?.({} as never, undefined as never, {} as never)
+    terminalItems[7].click?.({} as never, undefined as never, {} as never)
+    expect(onNewTerminal).toHaveBeenCalledOnce()
+    expect(onCloseActiveTerminal).toHaveBeenCalledOnce()
+    expect(onPreviousTerminal).toHaveBeenCalledOnce()
+    expect(onNextTerminal).toHaveBeenCalledOnce()
+    expect(onToggleTerminal).toHaveBeenCalledOnce()
+    expect(onToggleTerminalMaximized).toHaveBeenCalledOnce()
 
     const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))
     helpItems[0].click?.({} as never, undefined as never, {} as never)

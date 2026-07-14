@@ -38,6 +38,12 @@ export function createApplicationMenuTemplate({
   onRedo,
   onFormatDocument,
   onOpenHistory,
+  onToggleTerminal,
+  onToggleTerminalMaximized,
+  onNewTerminal,
+  onCloseActiveTerminal,
+  onNextTerminal,
+  onPreviousTerminal,
   onOpenAbout
 }: {
   appName: string
@@ -64,6 +70,12 @@ export function createApplicationMenuTemplate({
   onRedo: () => void
   onFormatDocument: () => void
   onOpenHistory: () => void
+  onToggleTerminal: () => void
+  onToggleTerminalMaximized: () => void
+  onNewTerminal: () => void
+  onCloseActiveTerminal: () => void
+  onNextTerminal: () => void
+  onPreviousTerminal: () => void
   onOpenAbout: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
@@ -203,6 +215,40 @@ export function createApplicationMenuTemplate({
         { role: 'toggleDevTools' },
         { type: 'separator' },
         { role: 'togglefullscreen' }
+      ]
+    },
+    {
+      label: translate(locale, 'menu.terminal'),
+      submenu: [
+        {
+          label: translate(locale, 'menu.newTerminal'),
+          accelerator: 'Control+Shift+`',
+          click: onNewTerminal
+        },
+        {
+          label: translate(locale, 'menu.closeTerminal'),
+          click: onCloseActiveTerminal
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.previousTerminal'),
+          click: onPreviousTerminal
+        },
+        {
+          label: translate(locale, 'menu.nextTerminal'),
+          click: onNextTerminal
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.toggleTerminal'),
+          accelerator: 'Control+`',
+          click: onToggleTerminal
+        },
+        {
+          label: translate(locale, 'menu.toggleTerminalMaximized'),
+          accelerator: 'Control+Shift+Q',
+          click: onToggleTerminalMaximized
+        }
       ]
     },
     {

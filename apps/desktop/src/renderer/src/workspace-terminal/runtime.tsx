@@ -1,0 +1,612 @@
+import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
+  IconChevronDown,
+  IconPlus,
+  IconTerminal2,
+  IconX
+} from '@tabler/icons-react'
+import { FitAddon } from '@xterm/addon-fit'
+import { Terminal, type ITheme } from '@xterm/xterm'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import '@xterm/xterm/css/xterm.css'
+
+import type { WorkspaceTerminalApi } from '../../../shared/workspace-terminal'
+import { useI18n } from '../app/locale'
+import {
+  clampTerminalPanelHeight,
+  createTerminalSessionView,
+  selectAdjacentTerminalId,
+  selectTerminalAfterClose,
+  type WorkspaceTerminalSessionView
+} from './model'
+
+const DEFAULT_TERMINAL_COLS = 100
+const DEFAULT_TERMINAL_ROWS = 28
+const TERMINAL_HEIGHT_STORAGE_KEY = 'tylina.workspaceTerminal.height'
+const MAX_RENDERER_PENDING_OUTPUT_LENGTH = 1024 * 1024
+
+type OutputSink = (data: string) => void
+
+export function ConnectedWorkspaceTerminalLayout({
+  api,
+  workspaceRootPath,
+  resolvedTheme,
+  onMaximizedChange,
+  children
+}: {
+  api?: WorkspaceTerminalApi
+  workspaceRootPath: string
+  resolvedTheme: 'light' | 'dark'
+  onMaximizedChange?: (isMaximized: boolean) => void
+  children: ReactNode
+}): JSX.Element {
+  const { t } = useI18n()
+  const [sessions, setSessions] = useState<WorkspaceTerminalSessionView[]>([])
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [isOpen, setIsOpen] = useState(false)
+  const [isMaximized, setIsMaximized] = useState(false)
+  const [panelHeight, setPanelHeight] = useState(readInitialPanelHeight)
+  const [startError, setStartError] = useState<string | null>(null)
+  const layoutRef = useRef<HTMLDivElement>(null)
+  const sessionsRef = useRef(sessions)
+  const activeSessionIdRef = useRef(activeSessionId)
+  const isOpenRef = useRef(isOpen)
+  const outputSinksRef = useRef(new Map<string, OutputSink>())
+  const pendingOutputRef = useRef(new Map<string, string>())
+  const workspaceRootPathRef = useRef(workspaceRootPath)
+  const workspaceGenerationRef = useRef(0)
+  const createQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const resizeStateRef = useRef<{ startY: number; startHeight: number } | null>(null)
+
+  sessionsRef.current = sessions
+  activeSessionIdRef.current = activeSessionId
+  isOpenRef.current = isOpen
+
+  const revealPanel = useCallback(() => {
+    if (!isOpenRef.current) {
+      const activeElement = document.activeElement
+      previousFocusRef.current = activeElement instanceof HTMLElement ? activeElement : null
+    }
+    isOpenRef.current = true
+    setIsOpen(true)
+  }, [])
+
+  const hidePanel = useCallback(() => {
+    isOpenRef.current = false
+    setIsOpen(false)
+    setIsMaximized(false)
+    window.requestAnimationFrame(() => {
+      const previousFocus = previousFocusRef.current
+      if (previousFocus?.isConnected) previousFocus.focus()
+    })
+  }, [])
+
+  const createSession = useCallback(() => {
+    if (!api) return
+    revealPanel()
+    setStartError(null)
+    const requestedRootPath = workspaceRootPath
+    const requestedGeneration = workspaceGenerationRef.current
+    createQueueRef.current = createQueueRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          const descriptor = await api.create({
+            workspaceRootPath: requestedRootPath,
+            cols: DEFAULT_TERMINAL_COLS,
+            rows: DEFAULT_TERMINAL_ROWS
+          })
+          if (
+            requestedGeneration !== workspaceGenerationRef.current ||
+            requestedRootPath !== workspaceRootPathRef.current
+          ) {
+            await api.close(descriptor.id)
+            return
+          }
+          const nextSessions = [
+            ...sessionsRef.current,
+            createTerminalSessionView(descriptor)
+          ]
+          sessionsRef.current = nextSessions
+          activeSessionIdRef.current = descriptor.id
+          setSessions(nextSessions)
+          setActiveSessionId(descriptor.id)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          setStartError(t('terminal.startFailed', { message }))
+        }
+      })
+  }, [api, revealPanel, t, workspaceRootPath])
+
+  const togglePanel = useCallback(() => {
+    if (isOpenRef.current) {
+      hidePanel()
+      return
+    }
+    revealPanel()
+    if (sessionsRef.current.length === 0) createSession()
+  }, [createSession, hidePanel, revealPanel])
+
+  const toggleMaximized = useCallback(() => {
+    if (!isOpenRef.current) {
+      revealPanel()
+      setIsMaximized(true)
+      if (sessionsRef.current.length === 0) createSession()
+      return
+    }
+    setIsMaximized((current) => !current)
+  }, [createSession, revealPanel])
+
+  const activateSession = useCallback((sessionId: string) => {
+    activeSessionIdRef.current = sessionId
+    setActiveSessionId(sessionId)
+    revealPanel()
+  }, [revealPanel])
+
+  const closeSession = useCallback((sessionId: string) => {
+    if (!api) return
+    const currentSessions = sessionsRef.current
+    const nextActiveId = selectTerminalAfterClose(
+      currentSessions,
+      sessionId,
+      activeSessionIdRef.current
+    )
+    const nextSessions = currentSessions.filter((session) => session.id !== sessionId)
+    sessionsRef.current = nextSessions
+    activeSessionIdRef.current = nextActiveId
+    setSessions(nextSessions)
+    setActiveSessionId(nextActiveId)
+    outputSinksRef.current.delete(sessionId)
+    pendingOutputRef.current.delete(sessionId)
+    void api.close(sessionId).catch((error) => {
+      console.error('Failed to close workspace terminal', error)
+    })
+    if (nextSessions.length === 0) hidePanel()
+  }, [api, hidePanel])
+
+  const closeActiveSession = useCallback(() => {
+    const sessionId = activeSessionIdRef.current
+    if (sessionId) closeSession(sessionId)
+  }, [closeSession])
+
+  const cycleSession = useCallback((direction: -1 | 1) => {
+    const sessionId = selectAdjacentTerminalId(
+      sessionsRef.current,
+      activeSessionIdRef.current,
+      direction
+    )
+    if (sessionId) activateSession(sessionId)
+  }, [activateSession])
+
+  const registerOutputSink = useCallback((sessionId: string, sink: OutputSink) => {
+    outputSinksRef.current.set(sessionId, sink)
+    const pendingOutput = pendingOutputRef.current.get(sessionId)
+    if (pendingOutput) {
+      pendingOutputRef.current.delete(sessionId)
+      sink(pendingOutput)
+    }
+    return () => {
+      if (outputSinksRef.current.get(sessionId) === sink) {
+        outputSinksRef.current.delete(sessionId)
+      }
+    }
+  }, [])
+
+  const renameSession = useCallback((sessionId: string, title: string) => {
+    const nextTitle = title.trim().slice(0, 120)
+    if (!nextTitle) return
+    const nextSessions = sessionsRef.current.map((session) =>
+      session.id === sessionId ? { ...session, title: nextTitle } : session
+    )
+    sessionsRef.current = nextSessions
+    setSessions(nextSessions)
+  }, [])
+
+  useEffect(() => {
+    onMaximizedChange?.(isMaximized)
+  }, [isMaximized, onMaximizedChange])
+
+  useEffect(() => {
+    if (!api) return
+    const disposeData = api.onData((event) => {
+      const sink = outputSinksRef.current.get(event.sessionId)
+      if (sink) {
+        sink(event.data)
+      } else {
+        const pendingOutput = `${pendingOutputRef.current.get(event.sessionId) ?? ''}${
+          event.data
+        }`
+        pendingOutputRef.current.set(
+          event.sessionId,
+          pendingOutput.slice(-MAX_RENDERER_PENDING_OUTPUT_LENGTH)
+        )
+      }
+    })
+    const disposeExit = api.onExit((event) => {
+      const nextSessions = sessionsRef.current.map((session) =>
+        session.id === event.sessionId
+          ? { ...session, status: 'exited' as const, exitCode: event.exitCode }
+          : session
+      )
+      sessionsRef.current = nextSessions
+      setSessions(nextSessions)
+    })
+    return () => {
+      disposeData()
+      disposeExit()
+    }
+  }, [api])
+
+  useEffect(() => {
+    if (!api) return
+    const disposers = [
+      api.onTogglePanel(togglePanel),
+      api.onToggleMaximized(toggleMaximized),
+      api.onNewSession(createSession),
+      api.onCloseActiveSession(closeActiveSession),
+      api.onNextSession(() => cycleSession(1)),
+      api.onPreviousSession(() => cycleSession(-1))
+    ]
+    return () => disposers.forEach((dispose) => dispose())
+  }, [api, closeActiveSession, createSession, cycleSession, toggleMaximized, togglePanel])
+
+  useEffect(() => {
+    if (workspaceRootPathRef.current === workspaceRootPath) return
+    workspaceRootPathRef.current = workspaceRootPath
+    workspaceGenerationRef.current += 1
+    sessionsRef.current = []
+    activeSessionIdRef.current = null
+    outputSinksRef.current.clear()
+    pendingOutputRef.current.clear()
+    setSessions([])
+    setActiveSessionId(null)
+    setStartError(null)
+    hidePanel()
+    void api?.closeAll().catch((error) => {
+      console.error('Failed to close terminals from the previous workspace', error)
+    })
+  }, [api, hidePanel, workspaceRootPath])
+
+  const panelStyle = {
+    '--workspace-terminal-height': `${panelHeight}px`
+  } as CSSProperties
+
+  return (
+    <div
+      ref={layoutRef}
+      className="workspaceTerminalLayout"
+      data-terminal-open={isOpen ? 'true' : 'false'}
+      data-terminal-maximized={isMaximized ? 'true' : 'false'}
+      style={panelStyle}
+    >
+      <div className="workspaceTerminalPrimary" aria-hidden={isMaximized ? 'true' : undefined}>
+        {children}
+      </div>
+      <div
+        className="workspaceTerminalResizeHandle"
+        aria-hidden={!isOpen}
+        onPointerDown={handleResizePointerDown}
+        onPointerMove={handleResizePointerMove}
+        onPointerUp={handleResizePointerUp}
+        onPointerCancel={handleResizePointerUp}
+      />
+      <section
+        className="workspaceTerminalPanel"
+        aria-label={t('terminal.title')}
+        aria-hidden={!isOpen}
+      >
+        <div className="workspaceTerminalViewport">
+          {sessions.map((session) => (
+            <TerminalSurface
+              key={session.id}
+              api={api}
+              session={session}
+              isActive={session.id === activeSessionId}
+              isVisible={isOpen}
+              resolvedTheme={resolvedTheme}
+              registerOutputSink={registerOutputSink}
+              onTitleChange={renameSession}
+            />
+          ))}
+          {sessions.length === 0 ? (
+            <div className="workspaceTerminalEmpty" role={startError ? 'alert' : undefined}>
+              <IconTerminal2 size={25} stroke={1.5} aria-hidden="true" />
+              <span>{startError ?? t('terminal.title')}</span>
+            </div>
+          ) : null}
+        </div>
+        <aside className="workspaceTerminalRail">
+          <div className="workspaceTerminalRailHeader">
+            <strong>{t('terminal.title')}</strong>
+            <div className="workspaceTerminalActions">
+              <TerminalActionButton label={t('terminal.new')} onClick={createSession}>
+                <IconPlus size={15} stroke={1.8} />
+              </TerminalActionButton>
+              <TerminalActionButton
+                label={isMaximized ? t('terminal.restore') : t('terminal.maximize')}
+                onClick={toggleMaximized}
+              >
+                {isMaximized ? (
+                  <IconArrowsMinimize size={15} stroke={1.8} />
+                ) : (
+                  <IconArrowsMaximize size={15} stroke={1.8} />
+                )}
+              </TerminalActionButton>
+              <TerminalActionButton label={t('terminal.hide')} onClick={hidePanel}>
+                <IconChevronDown size={16} stroke={1.8} />
+              </TerminalActionButton>
+            </div>
+          </div>
+          <div className="workspaceTerminalSessionList" role="tablist">
+            {sessions.map((session) => (
+              <div
+                key={session.id}
+                className="workspaceTerminalSessionItem"
+                data-active={session.id === activeSessionId ? 'true' : 'false'}
+              >
+                <button
+                  type="button"
+                  className="workspaceTerminalSessionButton"
+                  role="tab"
+                  aria-selected={session.id === activeSessionId}
+                  title={`${session.title}\n${session.cwd}`}
+                  onClick={() => activateSession(session.id)}
+                >
+                  <IconTerminal2 size={14} stroke={1.8} aria-hidden="true" />
+                  <span className="workspaceTerminalSessionText">
+                    <span className="workspaceTerminalSessionTitle">{session.title}</span>
+                    <span className="workspaceTerminalSessionMeta">
+                      {session.status === 'exited'
+                        ? t('terminal.exited', { code: session.exitCode ?? 0 })
+                        : pathBasename(session.cwd)}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="workspaceTerminalSessionClose"
+                  aria-label={`${t('terminal.close')}: ${session.title}`}
+                  onClick={() => closeSession(session.id)}
+                >
+                  <IconX size={13} stroke={1.9} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </aside>
+      </section>
+    </div>
+  )
+
+  function handleResizePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
+    if (!isOpen || isMaximized) return
+    resizeStateRef.current = { startY: event.clientY, startHeight: panelHeight }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  }
+
+  function handleResizePointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
+    const resizeState = resizeStateRef.current
+    const layoutHeight = layoutRef.current?.clientHeight ?? 0
+    if (!resizeState || layoutHeight <= 0) return
+    const desiredHeight = resizeState.startHeight + resizeState.startY - event.clientY
+    setPanelHeight(clampTerminalPanelHeight(desiredHeight, layoutHeight))
+  }
+
+  function handleResizePointerUp(event: ReactPointerEvent<HTMLDivElement>): void {
+    if (!resizeStateRef.current) return
+    resizeStateRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    persistPanelHeight(panelHeight)
+  }
+}
+
+function TerminalSurface({
+  api,
+  session,
+  isActive,
+  isVisible,
+  resolvedTheme,
+  registerOutputSink,
+  onTitleChange
+}: {
+  api?: WorkspaceTerminalApi
+  session: WorkspaceTerminalSessionView
+  isActive: boolean
+  isVisible: boolean
+  resolvedTheme: 'light' | 'dark'
+  registerOutputSink: (sessionId: string, sink: OutputSink) => () => void
+  onTitleChange: (sessionId: string, title: string) => void
+}): JSX.Element {
+  const hostRef = useRef<HTMLDivElement>(null)
+  const terminalRef = useRef<Terminal | null>(null)
+  const fitAddonRef = useRef<FitAddon | null>(null)
+  const isActiveRef = useRef(isActive)
+  const isVisibleRef = useRef(isVisible)
+  const initialThemeRef = useRef(resolvedTheme)
+  isActiveRef.current = isActive
+  isVisibleRef.current = isVisible
+
+  useEffect(() => {
+    if (!api || !hostRef.current) return
+    const terminal = new Terminal({
+      cursorBlink: true,
+      cursorStyle: 'bar',
+      fontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
+      fontSize: 13,
+      lineHeight: 1.24,
+      macOptionIsMeta: true,
+      rightClickSelectsWord: true,
+      scrollback: 10_000,
+      smoothScrollDuration: 100,
+      theme: createTerminalTheme(initialThemeRef.current)
+    })
+    const fitAddon = new FitAddon()
+    terminal.loadAddon(fitAddon)
+    terminal.open(hostRef.current)
+    terminalRef.current = terminal
+    fitAddonRef.current = fitAddon
+    const unregisterOutput = registerOutputSink(session.id, (data) => terminal.write(data))
+    const inputDisposable = terminal.onData((data) => {
+      api.write({ sessionId: session.id, data })
+    })
+    const resizeDisposable = terminal.onResize(({ cols, rows }) => {
+      api.resize({ sessionId: session.id, cols, rows })
+    })
+    const titleDisposable = terminal.onTitleChange((title) => onTitleChange(session.id, title))
+    terminal.attachCustomKeyEventHandler((event) => {
+      const isCopy = event.key.toLocaleLowerCase() === 'c' &&
+        (event.metaKey || event.ctrlKey) && terminal.hasSelection()
+      if (!isCopy || event.type !== 'keydown') return true
+      void navigator.clipboard.writeText(terminal.getSelection()).catch((error) => {
+        console.error('Failed to copy terminal selection', error)
+      })
+      return false
+    })
+    const resizeObserver = new ResizeObserver(() => {
+      if (isActiveRef.current && isVisibleRef.current) fitTerminal(terminal, fitAddon)
+    })
+    resizeObserver.observe(hostRef.current)
+    const frame = window.requestAnimationFrame(() => {
+      fitTerminal(terminal, fitAddon)
+      if (isActiveRef.current && isVisibleRef.current) terminal.focus()
+      void api.attach(session.id).catch((error) => {
+        terminal.writeln(`\r\nUnable to attach terminal: ${String(error)}`)
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+      resizeObserver.disconnect()
+      unregisterOutput()
+      inputDisposable.dispose()
+      resizeDisposable.dispose()
+      titleDisposable.dispose()
+      terminal.dispose()
+      terminalRef.current = null
+      fitAddonRef.current = null
+    }
+  }, [api, onTitleChange, registerOutputSink, session.id])
+
+  useEffect(() => {
+    const terminal = terminalRef.current
+    if (terminal) terminal.options.theme = createTerminalTheme(resolvedTheme)
+  }, [resolvedTheme])
+
+  useEffect(() => {
+    const terminal = terminalRef.current
+    const fitAddon = fitAddonRef.current
+    if (!terminal || !fitAddon || !isActive || !isVisible) return
+    const frame = window.requestAnimationFrame(() => {
+      fitTerminal(terminal, fitAddon)
+      terminal.focus()
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [isActive, isVisible])
+
+  return (
+    <div
+      ref={hostRef}
+      className="workspaceTerminalSurface"
+      data-active={isActive ? 'true' : 'false'}
+      role="tabpanel"
+      aria-hidden={!isActive}
+    />
+  )
+}
+
+function TerminalActionButton({
+  label,
+  onClick,
+  children
+}: {
+  label: string
+  onClick: () => void
+  children: ReactNode
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      className="workspaceTerminalAction"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+function fitTerminal(terminal: Terminal, fitAddon: FitAddon): void {
+  if (terminal.element?.clientWidth === 0 || terminal.element?.clientHeight === 0) return
+  try {
+    fitAddon.fit()
+  } catch {
+    // Layout can change between ResizeObserver delivery and the animation frame.
+  }
+}
+
+function createTerminalTheme(theme: 'light' | 'dark'): ITheme {
+  return theme === 'dark'
+    ? {
+        background: '#17191d',
+        foreground: '#e5e7eb',
+        cursor: '#d7dce5',
+        cursorAccent: '#17191d',
+        selectionBackground: '#3a5575',
+        black: '#23262c',
+        brightBlack: '#777f8c',
+        blue: '#7aa8e2',
+        brightBlue: '#9ac0ee',
+        red: '#ff8179',
+        green: '#73c991',
+        yellow: '#d7ba7d',
+        magenta: '#c586c0',
+        cyan: '#75beff',
+        white: '#e5e7eb'
+      }
+    : {
+        background: '#ffffff',
+        foreground: '#191919',
+        cursor: '#343b48',
+        cursorAccent: '#ffffff',
+        selectionBackground: '#cbdcf0',
+        black: '#2f3540',
+        brightBlack: '#7a8494',
+        blue: '#3d6f9f',
+        brightBlue: '#4f7fb3',
+        red: '#bd332a',
+        green: '#278148',
+        yellow: '#8c6a1d',
+        magenta: '#8f4c91',
+        cyan: '#247a8a',
+        white: '#f5f6f8'
+      }
+}
+
+function readInitialPanelHeight(): number {
+  try {
+    const storedHeight = Number(window.localStorage.getItem(TERMINAL_HEIGHT_STORAGE_KEY))
+    if (Number.isFinite(storedHeight) && storedHeight > 0) return storedHeight
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+  return Math.min(360, Math.max(240, Math.round(window.innerHeight * 0.34)))
+}
+
+function persistPanelHeight(height: number): void {
+  try {
+    window.localStorage.setItem(TERMINAL_HEIGHT_STORAGE_KEY, String(height))
+  } catch {
+    // Resizing should remain usable when localStorage is unavailable.
+  }
+}
+
+function pathBasename(path: string): string {
+  const segments = path.replaceAll('\\', '/').split('/').filter(Boolean)
+  return segments.at(-1) ?? path
+}

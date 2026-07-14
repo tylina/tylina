@@ -92,6 +92,7 @@ import {
   useDocumentRenderedFeedbackMapping,
   useSourceDocumentMirrorFeedback
 } from './document/use-rendered-source-feedback'
+import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
 
 export function App({
   initialEditorState,
@@ -109,6 +110,7 @@ export function App({
   const exportApi = window.tylina?.export
   const symbolPalette = window.tylina?.symbolPalette
   const editorTools = window.tylina?.editorTools
+  const workspaceTerminal = window.tylina?.workspaceTerminal
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
   const { preference: localePreference, locale } = useI18n()
@@ -169,6 +171,8 @@ export function App({
     handleAppPointerLeave
   } = useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
+  const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] =
+    useState(false)
   const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
@@ -665,15 +669,23 @@ export function App({
           onCopy: handleCopyWorkspaceText
         }}
       />
-      <AppTitlebar
-        editorMode={editorState.mode}
-        isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
-        isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
-        onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
-        onToggleWorkspaceSidebar={handleToggleWorkspaceSidebar}
-        onSwitchMode={handleSwitchProductMode}
-      />
+      {!isWorkspaceTerminalMaximized ? (
+        <AppTitlebar
+          editorMode={editorState.mode}
+          isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
+          isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
+          onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
+          onToggleWorkspaceSidebar={handleToggleWorkspaceSidebar}
+          onSwitchMode={handleSwitchProductMode}
+        />
+      ) : null}
       <div className="editorShell">
+        <ConnectedWorkspaceTerminalLayout
+          api={workspaceTerminal}
+          workspaceRootPath={editorState.workspace.rootPath}
+          resolvedTheme={resolvedTheme}
+          onMaximizedChange={setIsWorkspaceTerminalMaximized}
+        >
         {shouldShowCompileNotice ? (
           <div className="compileNotice" data-testid="compile-notice" role="status">
             <strong>Compile failed</strong>
@@ -744,6 +756,7 @@ export function App({
         ) : (
           documentPane
         )}
+        </ConnectedWorkspaceTerminalLayout>
       </div>
       {templateGallery ? (
         <TemplateGalleryModal

@@ -21,6 +21,12 @@ import {
   normalizeShowAboutPayload
 } from '../shared/editor-tools'
 import { normalizeLocalePreference } from '../shared/locale'
+import {
+  WORKSPACE_TERMINAL_CHANNELS,
+  chunkTerminalInput,
+  type WorkspaceTerminalDataEvent,
+  type WorkspaceTerminalExitEvent
+} from '../shared/workspace-terminal'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -308,6 +314,63 @@ const api: TylinaApi = {
       return () => ipcRenderer.removeListener(WORKSPACE_HISTORY_CHANNELS.show, listener)
     }
   },
+  workspaceTerminal: {
+    create(request) {
+      return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.create, request)
+    },
+    attach(sessionId) {
+      return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.attach, sessionId)
+    },
+    write(request) {
+      for (const data of chunkTerminalInput(request.data)) {
+        ipcRenderer.send(WORKSPACE_TERMINAL_CHANNELS.write, {
+          sessionId: request.sessionId,
+          data
+        })
+      }
+    },
+    resize(request) {
+      ipcRenderer.send(WORKSPACE_TERMINAL_CHANNELS.resize, request)
+    },
+    close(sessionId) {
+      return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.close, sessionId)
+    },
+    closeAll() {
+      return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.closeAll)
+    },
+    onData(handler) {
+      const listener = (_event: IpcRendererEvent, value: WorkspaceTerminalDataEvent): void => {
+        handler(value)
+      }
+      ipcRenderer.on(WORKSPACE_TERMINAL_CHANNELS.data, listener)
+      return () => ipcRenderer.removeListener(WORKSPACE_TERMINAL_CHANNELS.data, listener)
+    },
+    onExit(handler) {
+      const listener = (_event: IpcRendererEvent, value: WorkspaceTerminalExitEvent): void => {
+        handler(value)
+      }
+      ipcRenderer.on(WORKSPACE_TERMINAL_CHANNELS.exit, listener)
+      return () => ipcRenderer.removeListener(WORKSPACE_TERMINAL_CHANNELS.exit, listener)
+    },
+    onTogglePanel(handler) {
+      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.togglePanel, handler)
+    },
+    onToggleMaximized(handler) {
+      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.toggleMaximized, handler)
+    },
+    onNewSession(handler) {
+      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.newSession, handler)
+    },
+    onCloseActiveSession(handler) {
+      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.closeActiveSession, handler)
+    },
+    onNextSession(handler) {
+      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.nextSession, handler)
+    },
+    onPreviousSession(handler) {
+      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.previousSession, handler)
+    }
+  },
   templateGallery: {
     loadCatalog() {
       return ipcRenderer.invoke(TEMPLATE_GALLERY_CHANNELS.loadCatalog)
@@ -344,3 +407,9 @@ const api: TylinaApi = {
 }
 
 contextBridge.exposeInMainWorld('tylina', api)
+
+function onTerminalCommand(channel: string, handler: () => void): () => void {
+  const listener = (): void => handler()
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}

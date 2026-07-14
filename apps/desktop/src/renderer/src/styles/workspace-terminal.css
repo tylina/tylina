@@ -1,0 +1,299 @@
+.workspaceTerminalLayout {
+  --workspace-terminal-height: 320px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 0 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tylina-surface);
+}
+
+.workspaceTerminalLayout[data-terminal-open='true'] {
+  grid-template-rows:
+    minmax(96px, 1fr)
+    5px
+    minmax(160px, var(--workspace-terminal-height));
+}
+
+.workspaceTerminalLayout[data-terminal-maximized='true'] {
+  grid-template-rows: 0 0 minmax(0, 1fr);
+}
+
+.workspaceTerminalPrimary {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.workspaceTerminalLayout[data-terminal-maximized='true'] .workspaceTerminalPrimary {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.workspaceTerminalResizeHandle {
+  position: relative;
+  z-index: 5;
+  min-height: 0;
+  cursor: ns-resize;
+  touch-action: none;
+  background: var(--tylina-surface);
+  visibility: hidden;
+}
+
+.workspaceTerminalResizeHandle::after {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  left: 0;
+  height: 0.5px;
+  content: '';
+  background: var(--tylina-border-subtle);
+}
+
+.workspaceTerminalLayout[data-terminal-open='true'] .workspaceTerminalResizeHandle {
+  visibility: visible;
+}
+
+.workspaceTerminalLayout[data-terminal-maximized='true'] .workspaceTerminalResizeHandle {
+  visibility: hidden;
+}
+
+.workspaceTerminalPanel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 184px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  color: var(--tylina-text);
+  background: var(--tylina-surface);
+}
+
+.workspaceTerminalLayout[data-terminal-open='true'] .workspaceTerminalPanel {
+  visibility: visible;
+}
+
+.workspaceTerminalViewport {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--tylina-surface);
+}
+
+.workspaceTerminalSurface {
+  position: absolute;
+  inset: 8px 8px 6px 12px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.workspaceTerminalSurface[data-active='true'] {
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.workspaceTerminalSurface .xterm,
+.workspaceTerminalSurface .xterm-screen {
+  width: 100%;
+  height: 100%;
+}
+
+.workspaceTerminalSurface .xterm-viewport {
+  background: var(--tylina-surface) !important;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+}
+
+.workspaceTerminalSurface .xterm-viewport::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.workspaceTerminalSurface .xterm .xterm-scrollable-element > .scrollbar {
+  background: transparent !important;
+}
+
+.workspaceTerminalSurface .xterm .xterm-scrollable-element > .scrollbar > .slider {
+  border-radius: 999px;
+  background: var(--tylina-scrollbar) !important;
+}
+
+.workspaceTerminalSurface .xterm .xterm-scrollable-element > .scrollbar:hover > .slider,
+.workspaceTerminalSurface .xterm .xterm-scrollable-element > .scrollbar > .slider.active {
+  background: var(--tylina-scrollbar-active) !important;
+}
+
+.workspaceTerminalEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 24px;
+  color: var(--tylina-text-muted);
+  text-align: center;
+  font-size: 12px;
+}
+
+.workspaceTerminalRail {
+  display: grid;
+  grid-template-rows: 36px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 0.5px solid var(--tylina-border-subtle);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceTerminalRailHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 7px 0 10px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.workspaceTerminalRailHeader strong {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceTerminalActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 1px;
+}
+
+.workspaceTerminalAction,
+.workspaceTerminalSessionClose {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceTerminalAction:hover,
+.workspaceTerminalSessionClose:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceTerminalAction:focus-visible,
+.workspaceTerminalSessionButton:focus-visible,
+.workspaceTerminalSessionClose:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.workspaceTerminalSessionList {
+  min-height: 0;
+  padding: 5px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.workspaceTerminalSessionItem {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+.workspaceTerminalSessionItem:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceTerminalSessionItem[data-active='true'] {
+  background: var(--tylina-surface-active);
+}
+
+.workspaceTerminalSessionButton {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 45px;
+  padding: 5px 25px 5px 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  color: var(--tylina-text-muted);
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+}
+
+.workspaceTerminalSessionItem[data-active='true'] .workspaceTerminalSessionButton {
+  color: var(--tylina-text);
+}
+
+.workspaceTerminalSessionText {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+
+.workspaceTerminalSessionTitle,
+.workspaceTerminalSessionMeta {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceTerminalSessionTitle {
+  font-size: 11px;
+  font-weight: 560;
+}
+
+.workspaceTerminalSessionMeta {
+  color: var(--tylina-text-faint);
+  font-size: 9px;
+}
+
+.workspaceTerminalSessionClose {
+  position: absolute;
+  top: 10px;
+  right: 3px;
+  width: 23px;
+  height: 23px;
+  opacity: 0;
+}
+
+.workspaceTerminalSessionItem:hover .workspaceTerminalSessionClose,
+.workspaceTerminalSessionItem[data-active='true'] .workspaceTerminalSessionClose,
+.workspaceTerminalSessionClose:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 820px) {
+  .workspaceTerminalPanel {
+    grid-template-columns: minmax(0, 1fr) 154px;
+  }
+}

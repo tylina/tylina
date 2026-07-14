@@ -63,6 +63,11 @@ import {
 import { createWorkspaceHistoryService } from './workspace-history/service'
 import { registerWorkspaceHistoryIpc } from './workspace-history/ipc'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
+import {
+  createWorkspaceTerminalService,
+  registerWorkspaceTerminalIpc
+} from './workspace-terminal/service'
+import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -84,6 +89,7 @@ const hostPathActions = createHostPathActions({
 const workspaceHistoryService = createWorkspaceHistoryService({
   historyDirPath: workspacePersistencePaths.historyDirPath
 })
+const workspaceTerminalService = createWorkspaceTerminalService()
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
 let localePreference: LocalePreference = 'system'
@@ -117,6 +123,7 @@ registerWorkspacePersistenceIpc(
   workspacePersistenceService
 )
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
+registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
@@ -240,6 +247,7 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   workspacePersistenceService.dispose()
+  workspaceTerminalService.dispose()
   sourceEditorLanguageService.dispose?.()
   templateLanguageService.dispose?.()
 })
@@ -278,6 +286,24 @@ async function refreshApplicationMenu(): Promise<void> {
           EDITOR_COMMAND_CHANNELS.formatDocument
         ),
         onOpenHistory: () => showRendererAction(WORKSPACE_HISTORY_CHANNELS.show),
+        onToggleTerminal: () => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.togglePanel
+        ),
+        onToggleTerminalMaximized: () => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.toggleMaximized
+        ),
+        onNewTerminal: () => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.newSession
+        ),
+        onCloseActiveTerminal: () => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.closeActiveSession
+        ),
+        onNextTerminal: () => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.nextSession
+        ),
+        onPreviousTerminal: () => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.previousSession
+        ),
         onOpenAbout: () => showRendererAction(
           EDITOR_TOOLS_CHANNELS.showAbout,
           { version: app.getVersion() }
