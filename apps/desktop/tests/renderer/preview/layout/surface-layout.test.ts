@@ -135,20 +135,20 @@ describe('Typst preview layout CSS: surface layout', () => {
   })
 
   test('delegates collapsed source feedback resolution to the DocumentTarget-aware helper', () => {
-    const appSource = readFileSync(paths.appPath, 'utf8')
-    const mappingStart = appSource.indexOf(
+    const renderedFeedbackSource = readFileSync(paths.renderedSourceFeedbackPath, 'utf8')
+    const mappingStart = renderedFeedbackSource.indexOf(
       'const renderedMappingPromise = shouldResolveSelection'
     )
-    const mappingSource = appSource.slice(
+    const mappingSource = renderedFeedbackSource.slice(
       mappingStart,
-      appSource.indexOf(
+      renderedFeedbackSource.indexOf(
         'return () => {\n      cancelled = true',
         mappingStart
       )
     )
 
     expect(mappingStart).toBeGreaterThan(0)
-    expect(appSource).toContain('resolveDocumentCollapsedSourceFeedback')
+    expect(renderedFeedbackSource).toContain('resolveDocumentCollapsedSourceFeedback')
     expect(mappingSource).toContain('resolveDocumentCollapsedSourceFeedback')
     expect(mappingSource).toContain('applyDocumentCaretMappingResult')
     expect(mappingSource).not.toContain('pickDocumentStructureFallbackRange')

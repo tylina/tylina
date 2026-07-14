@@ -4,15 +4,9 @@ import type { JSX, KeyboardEvent } from 'react'
 import {
   TYLINA_RENDERED_EVENT,
   activateSourceEditingSurface,
-  applyDocumentCaretMappingResult,
-  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   canAcceptDocumentInput,
-  canResolveSelectedRenderedCaret,
-  canResolveSelectedRenderedSelection,
   createDocumentWhitespaceHint,
-  createEditorCompileRequestKey,
-  createEditorCompileWorkspace,
   createRenderedEventDetail,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
@@ -20,14 +14,12 @@ import {
   emitRenderedEvent,
   setEditorMode,
   shouldOpenDocumentSelectionLensOnEnter,
-  shouldRenderDocumentSourceSelectionRange,
   switchEditorWorkspaceMainFile,
   type DocumentArrowDirection,
   type EditorState,
   type Mode,
   type SourceSelection
 } from './editor/state'
-import { resolveDocumentCollapsedSourceFeedback } from './document/feedback-resolution'
 import { useDocumentInputHandlers } from './document/use-document-input-handlers'
 import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
@@ -40,9 +32,6 @@ import {
 import type { SourceEditSurfaceResolver } from './editor/source-edit-surface'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
-import {
-  isSameSourceRange
-} from './source-lens/app-bridge'
 import { SourcePane } from './source-editor/pane-ui'
 import {
   bindSourceEditorDocumentToModel
@@ -85,7 +74,6 @@ import {
   projectWorkspaceSourceChange,
   projectWorkspaceSourceSnapshot
 } from './editor/source-repository/editor-state-projection'
-import { readWorkspaceMainSource } from './editor/workspace-source'
 import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
 import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navigation'
@@ -100,6 +88,10 @@ import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useQuiverController } from './quiver/use-quiver-controller'
 import { QuiverToolModal } from './quiver/ui'
 import { useBibliographyController } from './bibliography/use-controller'
+import {
+  useDocumentRenderedFeedbackMapping,
+  useSourceDocumentMirrorFeedback
+} from './document/use-rendered-source-feedback'
 
 export function App({
   initialEditorState,
@@ -551,114 +543,17 @@ export function App({
     })
   }, [editorSettings])
 
-  useEffect(() => {
-    if (!documentIntelligence) {
-      return
-    }
-
-    const shouldResolveCaret = canResolveSelectedRenderedCaret(editorState)
-    const shouldResolveSelection = canResolveSelectedRenderedSelection(editorState)
-    if (!shouldResolveCaret && !shouldResolveSelection) {
-      return
-    }
-
-    const workspace = createEditorCompileWorkspace(editorState)
-    const mappingRequestKey = createEditorCompileRequestKey(editorState)
-    const selectedRange = editorState.selectedSourceRange
-    const selectedSource =
-      workspace.files[selectedRange.filePath]?.contents ?? readWorkspaceMainSource(editorState.workspace)
-    let cancelled = false
-
-    const renderedMappingPromise = shouldResolveSelection
-      ? shouldRenderDocumentSourceSelectionRange(selectedRange, selectedSource)
-        ? documentIntelligence
-            .renderedSelectionBoxesForSourceRange({
-              workspace,
-              filePath: selectedRange.filePath,
-              startOffset: selectedRange.start.offset,
-              endOffset: selectedRange.end.offset
-            })
-            .then((boxes) => ({
-              kind: 'selection' as const,
-              boxes
-            }))
-        : Promise.resolve({
-            kind: 'selection' as const,
-            boxes: []
-          })
-      : resolveDocumentCollapsedSourceFeedback({
-          documentIntelligence,
-          workspace,
-          filePath: selectedRange.filePath,
-          offset: selectedRange.start.offset
-        })
-
-    void renderedMappingPromise
-      .then((result) => {
-        if (cancelled) {
-          return
-        }
-
-        const currentStateBeforeMapping = editorStateRef.current
-        const canApplyMappingToCurrentState =
-          currentStateBeforeMapping.activeEditingSurface === 'document' &&
-          createEditorCompileRequestKey(currentStateBeforeMapping) === mappingRequestKey &&
-          createEditorCompileWorkspace(currentStateBeforeMapping).renderGeneration ===
-            workspace.renderGeneration &&
-          createEditorCompileWorkspace(currentStateBeforeMapping).sourceRevision ===
-            workspace.sourceRevision &&
-          currentStateBeforeMapping.compileStatus === 'success' &&
-          currentStateBeforeMapping.preview.kind === 'typst' &&
-          isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
-
-        if (canApplyMappingToCurrentState && result.kind === 'target') {
-          handleDocumentFeedbackTarget(currentStateBeforeMapping, result.target)
-        }
-
-        setEditorState((currentState) => {
-          if (
-            currentState.activeEditingSurface !== 'document' ||
-            createEditorCompileRequestKey(currentState) !== mappingRequestKey ||
-            createEditorCompileWorkspace(currentState).renderGeneration !==
-              workspace.renderGeneration ||
-            createEditorCompileWorkspace(currentState).sourceRevision !==
-              workspace.sourceRevision ||
-            currentState.compileStatus !== 'success' ||
-            currentState.preview.kind !== 'typst' ||
-            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
-          ) {
-            return currentState
-          }
-
-          if (result.kind === 'selection') {
-            return applySelectedRenderedSelectionBoxes(currentState, result.boxes)
-          }
-
-          return applyDocumentCaretMappingResult(currentState, result)
-        })
-      })
-      .catch(() => undefined)
-
-    return () => {
-      cancelled = true
-    }
-  }, [
+  useDocumentRenderedFeedbackMapping({
     documentIntelligence,
-    editorState.activeEditingSurface,
-    editorState.compileStatus,
-    editorState.preview.kind,
-    Boolean(
-      editorState.sourceLensPreview ||
-      editorState.documentComposition ||
-      editorState.documentAnchor
-    ),
-    createEditorCompileRequestKey(editorState),
-    editorState.workspace.renderGeneration,
-    editorState.workspace.sourceRevision,
-    editorState.selectedSourceRange?.filePath,
-    editorState.selectedSourceRange?.start.offset,
-    editorState.selectedSourceRange?.end.offset
-  ])
+    editorState,
+    editorStateRef,
+    setEditorState,
+    onDocumentFeedbackTarget: handleDocumentFeedbackTarget
+  })
+  const sourceDocumentMirror = useSourceDocumentMirrorFeedback({
+    documentIntelligence,
+    editorState
+  })
 
   const documentPrefixAreaNode = (
     <ConnectedDocumentPrefixArea
@@ -675,6 +570,7 @@ export function App({
   const documentPane = (
     <DocumentPane
       state={editorState}
+      sourceMirrorFeedback={sourceDocumentMirror.feedback}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
       prefixArea={documentPrefixAreaNode}
@@ -984,6 +880,7 @@ export function App({
     source: string,
     selection: SourceSelection
   ): void {
+    sourceDocumentMirror.recordSourceSelection(filePath, source, selection)
     symbolPaletteController.recordSourceSelection(filePath, selection)
     quiverController.recordSourceSelection(filePath, selection)
     bibliographyController.recordSourceSelection(filePath, selection)

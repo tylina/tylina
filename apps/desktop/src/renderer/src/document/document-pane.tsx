@@ -26,9 +26,11 @@ import {
   type PreviewPagePoint,
   type PreviewPagePointerPoint
 } from './preview-pane'
+import type { SourceDocumentMirrorFeedback } from './use-rendered-source-feedback'
 
 export interface DocumentPaneProps {
   state: EditorState
+  sourceMirrorFeedback: SourceDocumentMirrorFeedback
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   prefixArea: ReactNode
@@ -80,6 +82,7 @@ export interface DocumentPaneProps {
 
 export function DocumentPane({
   state,
+  sourceMirrorFeedback,
   documentWhitespaceHint,
   whitespaceHintDisplay,
   prefixArea,
@@ -122,6 +125,7 @@ export function DocumentPane({
   onCancelSourceLens,
   onRequestSourceLensFinish
 }: DocumentPaneProps): JSX.Element {
+  const isSourceMirrorActive = state.activeEditingSurface === 'source'
   return (
     <PreviewPane
       lines={state.preview.lines}
@@ -129,8 +133,14 @@ export function DocumentPane({
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={whitespaceHintDisplay}
       documentPrefixArea={prefixArea}
-      selectedRenderedPositions={state.selectedRenderedPositions}
-      selectedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
+      selectedRenderedPositions={
+        isSourceMirrorActive ? sourceMirrorFeedback.positions : state.selectedRenderedPositions
+      }
+      selectedRenderedSelectionBoxes={
+        isSourceMirrorActive
+          ? sourceMirrorFeedback.selectionBoxes
+          : state.selectedRenderedSelectionBoxes
+      }
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       preserveInputBridgePlacement={

@@ -17,6 +17,7 @@ export function createLayoutTestPaths() {
     documentPanePath: join(rendererSrcPath, 'document/document-pane.tsx'),
     documentPageInteractionsPath: join(rendererSrcPath, 'document/page-interactions.ts'),
     documentTargetResolutionPath: join(rendererSrcPath, 'document/use-document-target-resolution.ts'),
+    renderedSourceFeedbackPath: join(rendererSrcPath, 'document/use-rendered-source-feedback.ts'),
     previewPanePath: join(rendererSrcPath, 'document/preview-pane.tsx'),
     previewOverlaysPath: join(rendererSrcPath, 'document/preview-overlays.tsx'),
     previewGeometryPath: join(rendererSrcPath, 'preview/geometry.ts'),

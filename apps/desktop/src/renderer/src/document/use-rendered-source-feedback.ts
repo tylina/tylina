@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { SourceRange } from '@tylina/document-intelligence'
+
+import type {
+  RenderedPosition,
+  RenderedSelectionBox,
+  TylinaApi
+} from '../../../shared/document-intelligence'
+import {
+  applyDocumentCaretMappingResult,
+  applySelectedRenderedSelectionBoxes,
+  canResolveSelectedRenderedCaret,
+  canResolveSelectedRenderedSelection,
+  createEditorCompileRequestKey,
+  createEditorCompileWorkspace,
+  createSourceRangeForSelection,
+  shouldRenderDocumentSourceSelectionRange,
+  type EditorState,
+  type SourceSelection
+} from '../editor/state'
+import { isSameSourceRange } from '../editor/source-range'
+import { resolveDocumentCollapsedSourceFeedback } from './feedback-resolution'
+
+interface DocumentRenderedFeedbackMappingOptions {
+  documentIntelligence: TylinaApi['documentIntelligence'] | undefined
+  editorState: EditorState
+  editorStateRef: RefObject<EditorState>
+  setEditorState: Dispatch<SetStateAction<EditorState>>
+  onDocumentFeedbackTarget: (
+    state: EditorState,
+    target: Awaited<ReturnType<TylinaApi['documentIntelligence']['documentTargetForSourceOffset']>>
+  ) => void
+}
+
+export function useDocumentRenderedFeedbackMapping({
+  documentIntelligence,
+  editorState,
+  editorStateRef,
+  setEditorState,
+  onDocumentFeedbackTarget
+}: DocumentRenderedFeedbackMappingOptions): void {
+  const onDocumentFeedbackTargetRef = useRef(onDocumentFeedbackTarget)
+  onDocumentFeedbackTargetRef.current = onDocumentFeedbackTarget
+
+  useEffect(() => {
+    if (!documentIntelligence) return
+
+    const shouldResolveCaret = canResolveSelectedRenderedCaret(editorState)
+    const shouldResolveSelection = canResolveSelectedRenderedSelection(editorState)
+    if (!shouldResolveCaret && !shouldResolveSelection) return
+
+    const workspace = createEditorCompileWorkspace(editorState)
+    const mappingRequestKey = createEditorCompileRequestKey(editorState)
+    const selectedRange = editorState.selectedSourceRange
+    const selectedSource =
+      workspace.files[selectedRange.filePath]?.contents ??
+      editorState.workspace.files[editorState.workspace.mainFilePath]?.contents ??
+      ''
+    let cancelled = false
+
+    const renderedMappingPromise = shouldResolveSelection
+      ? shouldRenderDocumentSourceSelectionRange(selectedRange, selectedSource)
+        ? documentIntelligence
+            .renderedSelectionBoxesForSourceRange({
+              workspace,
+              filePath: selectedRange.filePath,
+              startOffset: selectedRange.start.offset,
+              endOffset: selectedRange.end.offset
+            })
+            .then((boxes) => ({ kind: 'selection' as const, boxes }))
+        : Promise.resolve({ kind: 'selection' as const, boxes: [] })
+      : resolveDocumentCollapsedSourceFeedback({
+          documentIntelligence,
+          workspace,
+          filePath: selectedRange.filePath,
+          offset: selectedRange.start.offset
+        })
+
+    void renderedMappingPromise
+      .then((result) => {
+        if (cancelled) return
+
+        const currentStateBeforeMapping = editorStateRef.current
+        const canApplyMappingToCurrentState =
+          currentStateBeforeMapping.activeEditingSurface === 'document' &&
+          createEditorCompileRequestKey(currentStateBeforeMapping) === mappingRequestKey &&
+          createEditorCompileWorkspace(currentStateBeforeMapping).renderGeneration ===
+            workspace.renderGeneration &&
+          createEditorCompileWorkspace(currentStateBeforeMapping).sourceRevision ===
+            workspace.sourceRevision &&
+          currentStateBeforeMapping.compileStatus === 'success' &&
+          currentStateBeforeMapping.preview.kind === 'typst' &&
+          isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
+
+        if (canApplyMappingToCurrentState && result.kind === 'target') {
+          onDocumentFeedbackTargetRef.current(currentStateBeforeMapping, result.target)
+        }
+
+        setEditorState((currentState) => {
+          if (
+            currentState.activeEditingSurface !== 'document' ||
+            createEditorCompileRequestKey(currentState) !== mappingRequestKey ||
+            createEditorCompileWorkspace(currentState).renderGeneration !==
+              workspace.renderGeneration ||
+            createEditorCompileWorkspace(currentState).sourceRevision !==
+              workspace.sourceRevision ||
+            currentState.compileStatus !== 'success' ||
+            currentState.preview.kind !== 'typst' ||
+            !isSameSourceRange(currentState.selectedSourceRange, selectedRange)
+          ) {
+            return currentState
+          }
+
+          return result.kind === 'selection'
+            ? applySelectedRenderedSelectionBoxes(currentState, result.boxes)
+            : applyDocumentCaretMappingResult(currentState, result)
+        })
+      })
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    documentIntelligence,
+    editorState.activeEditingSurface,
+    editorState.compileStatus,
+    editorState.preview.kind,
+    Boolean(
+      editorState.sourceLensPreview ||
+      editorState.documentComposition ||
+      editorState.documentAnchor
+    ),
+    createEditorCompileRequestKey(editorState),
+    editorState.workspace.renderGeneration,
+    editorState.workspace.sourceRevision,
+    editorState.selectedSourceRange?.filePath,
+    editorState.selectedSourceRange?.start.offset,
+    editorState.selectedSourceRange?.end.offset,
+    editorStateRef,
+    setEditorState
+  ])
+}
+
+export interface SourceDocumentMirrorRequest {
+  workspaceRootPath: string
+  filePath: string
+  source: string
+  range: SourceRange
+}
+
+export interface SourceDocumentMirrorFeedback {
+  positions: RenderedPosition[]
+  selectionBoxes: RenderedSelectionBox[]
+}
+
+const EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK: SourceDocumentMirrorFeedback = {
+  positions: [],
+  selectionBoxes: []
+}
+
+type SourceDocumentMirrorProvider = Pick<
+  TylinaApi['documentIntelligence'],
+  'renderedPositionsForSourceOffset' | 'renderedSelectionBoxesForSourceRange'
+>
+
+export function createSourceDocumentMirrorRequest({
+  workspaceRootPath,
+  filePath,
+  source,
+  selection
+}: {
+  workspaceRootPath: string
+  filePath: string
+  source: string
+  selection: SourceSelection
+}): SourceDocumentMirrorRequest | null {
+  if (!filePath.endsWith('.typ')) return null
+  const range = createSourceRangeForSelection({
+    source,
+    mainFilePath: filePath,
+    selection
+  })
+  return range ? { workspaceRootPath, filePath, source, range } : null
+}
+
+export function canResolveSourceDocumentMirror(
+  state: EditorState,
+  request: SourceDocumentMirrorRequest
+): boolean {
+  return (
+    (state.mode === 'split' || state.mode === 'source') &&
+    state.activeEditingSurface === 'source' &&
+    state.sourceLensPreview === null &&
+    state.documentComposition === null &&
+    state.documentAnchor === null &&
+    state.compileStatus === 'success' &&
+    state.preview.kind === 'typst' &&
+    state.preview.snapshot.sourceRevision === state.workspace.sourceRevision &&
+    state.preview.snapshot.renderGeneration === state.workspace.renderGeneration &&
+    request.workspaceRootPath === state.workspace.rootPath &&
+    state.workspace.files[request.filePath]?.contents === request.source
+  )
+}
+
+export async function resolveSourceDocumentMirrorFeedback(
+  provider: SourceDocumentMirrorProvider,
+  state: EditorState,
+  request: SourceDocumentMirrorRequest
+): Promise<SourceDocumentMirrorFeedback> {
+  if (request.range.start.offset === request.range.end.offset) {
+    const positions = await provider.renderedPositionsForSourceOffset({
+      workspace: state.workspace,
+      filePath: request.filePath,
+      offset: request.range.start.offset
+    })
+    return {
+      positions: positions.filter((position) => position.kind === 'text'),
+      selectionBoxes: []
+    }
+  }
+
+  const selectionBoxes = await provider.renderedSelectionBoxesForSourceRange({
+    workspace: state.workspace,
+    filePath: request.filePath,
+    startOffset: request.range.start.offset,
+    endOffset: request.range.end.offset
+  })
+  return { positions: [], selectionBoxes }
+}
+
+export function useSourceDocumentMirrorFeedback({
+  documentIntelligence,
+  editorState
+}: {
+  documentIntelligence: TylinaApi['documentIntelligence'] | undefined
+  editorState: EditorState
+}): {
+  feedback: SourceDocumentMirrorFeedback
+  recordSourceSelection(filePath: string, source: string, selection: SourceSelection): void
+} {
+  const [request, setRequest] = useState<SourceDocumentMirrorRequest | null>(null)
+  const [feedback, setFeedback] = useState<SourceDocumentMirrorFeedback>(
+    EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK
+  )
+  const workspaceRootPath = editorState.workspace.rootPath
+
+  const recordSourceSelection = useCallback((
+    filePath: string,
+    source: string,
+    selection: SourceSelection
+  ): void => {
+    setRequest(createSourceDocumentMirrorRequest({
+      workspaceRootPath,
+      filePath,
+      source,
+      selection
+    }))
+  }, [workspaceRootPath])
+
+  useEffect(() => {
+    if (
+      !documentIntelligence ||
+      !request ||
+      !canResolveSourceDocumentMirror(editorState, request)
+    ) {
+      setFeedback((current) =>
+        current.positions.length === 0 && current.selectionBoxes.length === 0
+          ? current
+          : EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK
+      )
+      return
+    }
+
+    let cancelled = false
+    setFeedback(EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK)
+    void resolveSourceDocumentMirrorFeedback(documentIntelligence, editorState, request)
+      .then((nextFeedback) => {
+        if (!cancelled) setFeedback(nextFeedback)
+      })
+      .catch(() => {
+        if (!cancelled) setFeedback(EMPTY_SOURCE_DOCUMENT_MIRROR_FEEDBACK)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [
+    documentIntelligence,
+    request,
+    editorState.mode,
+    editorState.activeEditingSurface,
+    editorState.compileStatus,
+    editorState.preview.kind,
+    editorState.preview.snapshot.sourceRevision,
+    editorState.preview.snapshot.renderGeneration,
+    editorState.workspace.rootPath,
+    editorState.workspace.sourceRevision,
+    editorState.workspace.renderGeneration,
+    editorState.workspace.files
+  ])
+
+  return { feedback, recordSourceSelection }
+}
