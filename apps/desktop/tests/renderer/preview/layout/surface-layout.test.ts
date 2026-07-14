@@ -116,6 +116,17 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(monacoSourceEditorUiSource).toContain('overflowWidgetsHost.dispose()')
   })
 
+  test('keeps focused completion text on the normal Monaco foreground', () => {
+    const monacoTypstConfigSource = readFileSync(paths.monacoTypstConfigPath, 'utf8')
+
+    expect(monacoTypstConfigSource).toContain(
+      "'editorSuggestWidget.selectedForeground': '#20242A'"
+    )
+    expect(monacoTypstConfigSource).toContain(
+      "'editorSuggestWidget.selectedForeground': '#F3F4F6'"
+    )
+  })
+
   test('renders Source Lens as one lightweight frame without a nested focus frame', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
