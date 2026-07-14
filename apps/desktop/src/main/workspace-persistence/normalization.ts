@@ -159,11 +159,15 @@ export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceReco
   const activeSourceFilePath = asString(value.activeSourceFilePath)
   const normalizedActiveSourceFilePath =
     activeSourceFilePath && files[activeSourceFilePath] ? activeSourceFilePath : mainFilePath
+  const folders = asArray(value.folders)
+    .map(asString)
+    .filter((path): path is string => Boolean(path))
 
   return {
     rootPath,
     mainFilePath,
     activeSourceFilePath: normalizedActiveSourceFilePath,
+    ...(folders.length > 0 ? { folders } : {}),
     files,
     resources: normalizeResources(value.resources)
   }

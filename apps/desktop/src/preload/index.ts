@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 
 import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
@@ -264,8 +264,17 @@ const api: TylinaApi = {
     renameWorkspaceEntry(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.renameWorkspaceEntry, request)
     },
+    moveWorkspaceEntry(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.moveWorkspaceEntry, request)
+    },
+    importWorkspaceEntries(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.importWorkspaceEntries, request)
+    },
     deleteWorkspaceEntry(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, request)
+    },
+    resolveDroppedFilePath(file) {
+      return webUtils.getPathForFile(file)
     },
     revealWorkspacePath(path) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.revealWorkspacePath, path)

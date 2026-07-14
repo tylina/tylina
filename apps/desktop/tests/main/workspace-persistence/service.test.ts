@@ -411,6 +411,7 @@ describe('workspace persistence service', () => {
           rootPath: dir,
           mainFilePath: null,
           activeSourceFilePath: null,
+          folders: [join(dir, 'chapters'), join(dir, 'images')],
           files: {
             [chapterFilePath]: { path: chapterFilePath, contents: '= Chapter\n' },
             [imagePath]: { path: imagePath, contents: '<svg />' },
@@ -518,6 +519,7 @@ describe('workspace persistence service', () => {
         kind: 'folder'
       })
       expect(createdFolder?.rootPath).toBe(dir)
+      expect(createdFolder?.folders).toContain(sectionsDir)
 
       const createdFilePath = join(sectionsDir, 'intro.typ')
       const createdFile = await service.createWorkspaceEntry({
@@ -571,6 +573,75 @@ describe('workspace persistence service', () => {
       await expect(readFile(movedMainFilePath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('moves workspace entries and copies external drops without overwriting conflicts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-file-tree-transfer-'))
+    const externalDir = await mkdtemp(join(tmpdir(), 'tylina-file-tree-external-'))
+    const mainFilePath = join(dir, 'main.typ')
+    const chaptersDir = join(dir, 'chapters')
+    const assetsDir = join(dir, 'assets')
+    const movedMainFilePath = join(chaptersDir, 'main.typ')
+    const externalNotesPath = join(externalDir, 'notes.md')
+    const externalFolderPath = join(externalDir, 'figures')
+    const externalEmptyFolderPath = join(externalFolderPath, 'empty')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts')
+    })
+
+    try {
+      await mkdir(chaptersDir)
+      await mkdir(assetsDir)
+      await mkdir(externalEmptyFolderPath, { recursive: true })
+      await writeFile(mainFilePath, '= Main\n', 'utf8')
+      await writeFile(externalNotesPath, '# Notes\n', 'utf8')
+      await writeFile(join(externalFolderPath, 'plot.json'), '{"x":1}\n', 'utf8')
+
+      const moved = await service.moveWorkspaceEntry({
+        rootPath: dir,
+        currentMainFilePath: mainFilePath,
+        path: mainFilePath,
+        targetParentPath: chaptersDir
+      })
+      expect(moved?.pathMove).toEqual({
+        fromPath: mainFilePath,
+        toPath: movedMainFilePath
+      })
+      expect(moved?.workspace.mainFilePath).toBe(movedMainFilePath)
+      await expect(readFile(movedMainFilePath, 'utf8')).resolves.toBe('= Main\n')
+
+      const imported = await service.importWorkspaceEntries({
+        rootPath: dir,
+        currentMainFilePath: movedMainFilePath,
+        sourcePaths: [externalNotesPath, externalFolderPath],
+        targetParentPath: assetsDir
+      })
+      const importedNotesPath = join(assetsDir, 'notes.md')
+      const importedPlotPath = join(assetsDir, 'figures', 'plot.json')
+      const importedEmptyFolderPath = join(assetsDir, 'figures', 'empty')
+      expect(imported?.files[importedNotesPath]?.contents).toBe('# Notes\n')
+      expect(imported?.files[importedPlotPath]?.contents).toBe('{"x":1}\n')
+      expect(imported?.folders).toEqual(expect.arrayContaining([
+        assetsDir,
+        join(assetsDir, 'figures'),
+        importedEmptyFolderPath
+      ]))
+      await expect(readFile(externalNotesPath, 'utf8')).resolves.toBe('# Notes\n')
+
+      await writeFile(importedNotesPath, 'keep me\n', 'utf8')
+      await expect(service.importWorkspaceEntries({
+        rootPath: dir,
+        currentMainFilePath: movedMainFilePath,
+        sourcePaths: [externalNotesPath],
+        targetParentPath: assetsDir
+      })).resolves.toBeNull()
+      await expect(readFile(importedNotesPath, 'utf8')).resolves.toBe('keep me\n')
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+      await rm(externalDir, { recursive: true, force: true })
     }
   })
 

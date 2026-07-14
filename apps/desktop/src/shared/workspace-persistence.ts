@@ -11,6 +11,8 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   renameRecentEntry: 'tylina:workspace-persistence:rename-recent-entry',
   createWorkspaceEntry: 'tylina:workspace-persistence:create-workspace-entry',
   renameWorkspaceEntry: 'tylina:workspace-persistence:rename-workspace-entry',
+  moveWorkspaceEntry: 'tylina:workspace-persistence:move-workspace-entry',
+  importWorkspaceEntries: 'tylina:workspace-persistence:import-workspace-entries',
   deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
   revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path',
   showWorkspacePathInfo: 'tylina:workspace-persistence:show-workspace-path-info',
@@ -32,6 +34,7 @@ export interface PersistedWorkspaceRecord {
   rootPath: string
   mainFilePath: string | null
   activeSourceFilePath: string | null
+  folders?: string[]
   files: Record<string, WorkspaceFile>
   resources: Record<string, WorkspaceResource>
 }
@@ -81,6 +84,16 @@ export interface WorkspaceDeleteEntryRequest extends WorkspaceEntryMutationBase 
   path: string
 }
 
+export interface WorkspaceMoveEntryRequest extends WorkspaceEntryMutationBase {
+  path: string
+  targetParentPath: string
+}
+
+export interface WorkspaceImportEntriesRequest extends WorkspaceEntryMutationBase {
+  sourcePaths: string[]
+  targetParentPath: string
+}
+
 export interface WorkspacePathMove {
   fromPath: string
   toPath: string
@@ -127,9 +140,16 @@ export interface WorkspacePersistenceApi {
   renameWorkspaceEntry(
     request: WorkspaceRenameEntryRequest
   ): Promise<WorkspaceRenameEntryResult | null>
+  moveWorkspaceEntry(
+    request: WorkspaceMoveEntryRequest
+  ): Promise<WorkspaceRenameEntryResult | null>
+  importWorkspaceEntries(
+    request: WorkspaceImportEntriesRequest
+  ): Promise<PersistedWorkspaceRecord | null>
   deleteWorkspaceEntry(
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>
+  resolveDroppedFilePath(file: File): string
   revealWorkspacePath(path: string): Promise<void>
   showWorkspacePathInfo(path: string): Promise<void>
   openWorkspacePath(path: string): Promise<void>
