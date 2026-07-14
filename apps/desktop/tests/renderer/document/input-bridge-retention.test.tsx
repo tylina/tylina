@@ -15,6 +15,7 @@ let mountedRoot: Root | null = null
 let mountedContainer: HTMLDivElement | null = null
 
 afterEach(() => {
+  vi.restoreAllMocks()
   if (!mountedRoot || !mountedContainer) {
     return
   }
@@ -28,6 +29,39 @@ afterEach(() => {
 })
 
 describe('Document input bridge retention', () => {
+  test('reveals rendered Source feedback even while Document input is inactive', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(320)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement
+    ) {
+      if (this.getAttribute('data-testid') === 'source-caret') {
+        return DOMRect.fromRect({ x: 80, y: 450, width: 2, height: 14 })
+      }
+
+      return DOMRect.fromRect({ x: 0, y: 0, width: 320, height: 200 })
+    })
+    const scrollTo = vi
+      .spyOn(HTMLElement.prototype, 'scrollTo')
+      .mockImplementation(() => undefined)
+    const { root, container } = mountPreviewPane()
+
+    await act(async () => {
+      root.render(createPreviewPane({
+        hasCaret: true,
+        preserveInputBridgePlacement: false,
+        enableInputBridge: false
+      }))
+    })
+
+    expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
+    expect(scrollTo).toHaveBeenCalledWith({
+      left: 0,
+      top: 312,
+      behavior: 'auto'
+    })
+  })
+
   test('keeps the input bridge mounted during pending document edits without reusing it after provider miss', async () => {
     const { root, container } = mountPreviewPane()
     const onKeyDown = vi.fn<(event: ReactKeyboardEvent<HTMLElement>) => void>()
@@ -155,6 +189,7 @@ function createPreviewPane({
   hasCaret,
   caretX = 24,
   preserveInputBridgePlacement,
+  enableInputBridge = true,
   documentFocusRequest = 0,
   sourceLensDraft = null,
   onKeyDown = () => undefined
@@ -162,6 +197,7 @@ function createPreviewPane({
   hasCaret: boolean
   caretX?: number
   preserveInputBridgePlacement: boolean
+  enableInputBridge?: boolean
   documentFocusRequest?: number
   sourceLensDraft?: SourceLensDraft | null
   onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void
@@ -197,13 +233,13 @@ function createPreviewPane({
       previewKind="typst"
       compileStatus="success"
       compileError={null}
-      onKeyDown={onKeyDown}
-      onCopy={vi.fn()}
-      onCut={vi.fn()}
-      onPaste={vi.fn()}
-      onCompositionStart={vi.fn()}
-      onCompositionEnd={vi.fn()}
-      onInput={vi.fn()}
+      onKeyDown={enableInputBridge ? onKeyDown : undefined}
+      onCopy={enableInputBridge ? vi.fn() : undefined}
+      onCut={enableInputBridge ? vi.fn() : undefined}
+      onPaste={enableInputBridge ? vi.fn() : undefined}
+      onCompositionStart={enableInputBridge ? vi.fn() : undefined}
+      onCompositionEnd={enableInputBridge ? vi.fn() : undefined}
+      onInput={enableInputBridge ? vi.fn() : undefined}
       onActivateDocumentSurface={vi.fn()}
     />
   )

@@ -364,7 +364,7 @@ export function PreviewPane({
   ])
 
   useLayoutEffect(() => {
-    if (previewKind !== 'typst' || !hasDocumentInputBridge) {
+    if (previewKind !== 'typst') {
       return
     }
 
@@ -413,7 +413,6 @@ export function PreviewPane({
     })
   }, [
     previewKind,
-    hasDocumentInputBridge,
     sourceLensDraft,
     selectedRenderedPositions,
     selectedRenderedSelectionBoxes
