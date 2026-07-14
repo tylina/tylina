@@ -104,6 +104,41 @@ export function createApplicationMenuTemplate({
     onOpenGallery: onOpenTemplateGallery,
     onOpenTemplate
   })
+  const terminalSubmenu: MenuItemConstructorOptions[] = [
+    {
+      id: DISPLAY_MENU_ITEM_IDS.terminal,
+      label: translate(locale, 'menu.showTerminal'),
+      type: 'checkbox',
+      checked: displayState.terminalVisible,
+      accelerator: 'Control+`',
+      click: (item) => onSetTerminalVisible(item.checked)
+    },
+    { type: 'separator' },
+    {
+      label: translate(locale, 'menu.newTerminal'),
+      accelerator: 'Control+Shift+`',
+      click: onNewTerminal
+    },
+    {
+      label: translate(locale, 'menu.closeTerminal'),
+      click: onCloseActiveTerminal
+    },
+    { type: 'separator' },
+    {
+      label: translate(locale, 'menu.previousTerminal'),
+      click: onPreviousTerminal
+    },
+    {
+      label: translate(locale, 'menu.nextTerminal'),
+      click: onNextTerminal
+    },
+    { type: 'separator' },
+    {
+      label: translate(locale, 'menu.toggleTerminalMaximized'),
+      accelerator: 'Control+Shift+Q',
+      click: onToggleTerminalMaximized
+    }
+  ]
 
   return [
     ...(platform === 'darwin'
@@ -117,11 +152,6 @@ export function createApplicationMenuTemplate({
     {
       label: translate(locale, 'menu.file'),
       submenu: [
-        {
-          label: translate(locale, 'menu.history'),
-          click: onOpenHistory
-        },
-        { type: 'separator' },
         {
           label: translate(locale, 'menu.export'),
           submenu: [
@@ -153,6 +183,11 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.redo'),
           accelerator: platform === 'darwin' ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y',
           click: onRedo
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.history'),
+          click: onOpenHistory
         },
         { type: 'separator' },
         { role: 'cut' },
@@ -218,12 +253,8 @@ export function createApplicationMenuTemplate({
           click: (item) => onSetSidebarVisible(item.checked)
         },
         {
-          id: DISPLAY_MENU_ITEM_IDS.terminal,
           label: translate(locale, 'menu.terminal'),
-          type: 'checkbox',
-          checked: displayState.terminalVisible,
-          accelerator: 'Control+`',
-          click: (item) => onSetTerminalVisible(item.checked)
+          submenu: terminalSubmenu
         },
         { type: 'separator' },
         {
@@ -263,35 +294,6 @@ export function createApplicationMenuTemplate({
         { role: 'toggleDevTools' },
         { type: 'separator' },
         { role: 'togglefullscreen' }
-      ]
-    },
-    {
-      label: translate(locale, 'menu.terminal'),
-      submenu: [
-        {
-          label: translate(locale, 'menu.newTerminal'),
-          accelerator: 'Control+Shift+`',
-          click: onNewTerminal
-        },
-        {
-          label: translate(locale, 'menu.closeTerminal'),
-          click: onCloseActiveTerminal
-        },
-        { type: 'separator' },
-        {
-          label: translate(locale, 'menu.previousTerminal'),
-          click: onPreviousTerminal
-        },
-        {
-          label: translate(locale, 'menu.nextTerminal'),
-          click: onNextTerminal
-        },
-        { type: 'separator' },
-        {
-          label: translate(locale, 'menu.toggleTerminalMaximized'),
-          accelerator: 'Control+Shift+Q',
-          click: onToggleTerminalMaximized
-        }
       ]
     },
     {

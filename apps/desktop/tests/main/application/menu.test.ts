@@ -103,14 +103,11 @@ describe('application menu', () => {
       'Templates',
       'Tools',
       'Display',
-      'Terminal',
       'Window',
       'Help'
     ])
 
     const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
-    fileItems[0].click?.({} as never, undefined as never, {} as never)
-    expect(onOpenHistory).toHaveBeenCalledOnce()
     const exportItems = expectSubmenuItems(
       fileItems.find((item) => item.label === 'Export')
     )
@@ -210,15 +207,34 @@ describe('application menu', () => {
     }))).toEqual([
       { label: 'Split View', type: 'checkbox', checked: false },
       { label: 'Sidebar', type: 'checkbox', checked: true },
-      { label: 'Terminal', type: 'checkbox', checked: false }
+      { label: 'Terminal', type: undefined, checked: undefined }
     ])
     displayItems[0].click?.({ checked: true } as never, undefined as never, {} as never)
     displayItems[1].click?.({ checked: false } as never, undefined as never, {} as never)
-    displayItems[2].click?.({ checked: true } as never, undefined as never, {} as never)
     expect(onSetSplitView).toHaveBeenCalledWith(true)
     expect(onSetSidebarVisible).toHaveBeenCalledWith(false)
+
+    const terminalItems = expectSubmenuItems(displayItems[2])
+    expect(terminalItems[0]).toMatchObject({
+      label: 'Show Terminal',
+      type: 'checkbox',
+      checked: false,
+      accelerator: 'Control+`'
+    })
+    terminalItems[0].click?.({ checked: true } as never, undefined as never, {} as never)
     expect(onSetTerminalVisible).toHaveBeenCalledWith(true)
-    expect(displayItems[2].accelerator).toBe('Control+`')
+    expect(terminalItems[2].accelerator).toBe('Control+Shift+`')
+    expect(terminalItems[8].accelerator).toBe('Control+Shift+Q')
+    terminalItems[2].click?.({} as never, undefined as never, {} as never)
+    terminalItems[3].click?.({} as never, undefined as never, {} as never)
+    terminalItems[5].click?.({} as never, undefined as never, {} as never)
+    terminalItems[6].click?.({} as never, undefined as never, {} as never)
+    terminalItems[8].click?.({} as never, undefined as never, {} as never)
+    expect(onNewTerminal).toHaveBeenCalledOnce()
+    expect(onCloseActiveTerminal).toHaveBeenCalledOnce()
+    expect(onPreviousTerminal).toHaveBeenCalledOnce()
+    expect(onNextTerminal).toHaveBeenCalledOnce()
+    expect(onToggleTerminalMaximized).toHaveBeenCalledOnce()
 
     expect(displayItems[4].accelerator).toBe('CmdOrCtrl+P')
     displayItems[4].click?.({} as never, undefined as never, {} as never)
@@ -247,24 +263,13 @@ describe('application menu', () => {
     expect(editItems[1]).not.toHaveProperty('role')
     expect(onUndo).toHaveBeenCalledOnce()
     expect(onRedo).toHaveBeenCalledOnce()
+    editItems[3].click?.({} as never, undefined as never, {} as never)
+    expect(editItems[3].label).toBe('Version History…')
+    expect(onOpenHistory).toHaveBeenCalledOnce()
     const formatItem = editItems.find((item) => item.label === 'Format Document')
     expect(formatItem?.accelerator).toBe('Shift+Alt+F')
     formatItem?.click?.({} as never, undefined as never, {} as never)
     expect(onFormatDocument).toHaveBeenCalledOnce()
-
-    const terminalItems = expectSubmenuItems(menu.find((item) => item.label === 'Terminal'))
-    expect(terminalItems[0].accelerator).toBe('Control+Shift+`')
-    expect(terminalItems[6].accelerator).toBe('Control+Shift+Q')
-    terminalItems[0].click?.({} as never, undefined as never, {} as never)
-    terminalItems[1].click?.({} as never, undefined as never, {} as never)
-    terminalItems[3].click?.({} as never, undefined as never, {} as never)
-    terminalItems[4].click?.({} as never, undefined as never, {} as never)
-    terminalItems[6].click?.({} as never, undefined as never, {} as never)
-    expect(onNewTerminal).toHaveBeenCalledOnce()
-    expect(onCloseActiveTerminal).toHaveBeenCalledOnce()
-    expect(onPreviousTerminal).toHaveBeenCalledOnce()
-    expect(onNextTerminal).toHaveBeenCalledOnce()
-    expect(onToggleTerminalMaximized).toHaveBeenCalledOnce()
 
     const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))
     helpItems[0].click?.({} as never, undefined as never, {} as never)
