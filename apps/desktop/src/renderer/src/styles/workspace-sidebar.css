@@ -59,8 +59,7 @@
 }
 
 .workspaceSidebarToolDock:hover,
-.workspaceSidebarToolDock:focus-within,
-.workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock {
+.workspaceSidebarToolDock:has(button:focus-visible) {
   opacity: 1;
 }
 

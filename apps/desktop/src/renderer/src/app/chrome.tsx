@@ -111,6 +111,16 @@ export function AppTitlebar({
     <div className="appTitlebar" aria-label={t('chrome.controls')}>
       <div className="appTitlebarControls">
         <button
+          className="historyButton"
+          type="button"
+          title={t('history.title')}
+          aria-label={t('history.title')}
+          disabled={!isWorkspaceHistoryAvailable}
+          onClick={onShowWorkspaceHistory}
+        >
+          <IconHistory size={17} stroke={1.8} aria-hidden="true" />
+        </button>
+        <button
           className="workspaceSidebarTopToggle"
           type="button"
           title={t(isWorkspaceSidebarCollapsed ? 'workspace.open' : 'workspace.close')}
@@ -122,16 +132,6 @@ export function AppTitlebar({
           ) : (
             <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />
           )}
-        </button>
-        <button
-          className="historyButton"
-          type="button"
-          title={t('history.title')}
-          aria-label={t('history.title')}
-          disabled={!isWorkspaceHistoryAvailable}
-          onClick={onShowWorkspaceHistory}
-        >
-          <IconHistory size={17} stroke={1.8} aria-hidden="true" />
         </button>
         <button
           className="modeButton"

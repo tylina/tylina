@@ -42,6 +42,7 @@ describe('App titlebar chrome', () => {
 
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Version History"]')
     expect(button?.disabled).toBe(false)
+    expect(container.querySelector('.appTitlebarControls button')).toBe(button)
     act(() => button?.click())
     expect(onShowWorkspaceHistory).toHaveBeenCalledOnce()
   })
