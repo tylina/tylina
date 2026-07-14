@@ -39,7 +39,7 @@
 | D10 | Quiver 交换图编辑器 | 实验 | 已进入离线实验 |
 | D11 | Matrix、Plot、CeTZ/Fletcher builders | 后置 | 待决定 |
 | D12 | Slides 编辑视图 | 实验后采纳 | 待决定 |
-| D13 | Presenter Mode | 后置于 Slides 基础 | 待决定 |
+| D13 | Presenter Mode | 独立于 Slides 编辑视图采纳 | 已采纳基础版 |
 | D14 | HTML/PDFPC/PPTX 导出组合 | 分阶段采纳 | 待决定 |
 | D15 | Profiling 与性能解释工具 | 分阶段采纳 | 已采纳 Tinymist trace，解释层待决定 |
 
@@ -288,17 +288,17 @@ Slides 不应取代 Document/Split。建议把它定义为当前 workspace 的�
 
 ### D13: Presenter Mode
 
-Presenter Mode 是 Slides 的放映层，不是编辑模式。候选能力:
+Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式，也不依赖是否采纳 Slides 编辑视图。基础版已采纳:
 
 - audience 全屏窗口与 presenter control window；
 - 当前页、下一页、speaker notes、计时器和快捷导航；
-- laser pointer、黑屏/白屏；
-- PDFPC/Touying speaker notes；
-- 多显示器选择和窗口恢复。
+- PDFPC/Touying `<pdfpc-file>` speaker notes；
+- 优先选择另一块显示器，单显示器时安全回退；
+- 以启动时的 canonical source snapshot 生成不可变 physical-page deck。
 
-初步建议: 后置到 Slides view、page navigation、notes query 和多窗口生命周期稳定之后。
+基础版由“显示 → 演示者模式”或 `F5` 显式启动；audience 默认全屏，editor window 原地成为 speaker view。方向键、PageUp/PageDown、Space、Enter、Home/End、`G`、`F` 和 `Esc` 共享一套有界导航模型。任何窗口关闭都结束同一个 session，不把放映状态写回 source 或 workspace history。
 
-待决定: Tylina 是否只负责编辑和导出，还是也要成为完整演示播放器。
+后续待决定: laser pointer、黑屏/白屏、显示器手动选择、窗口位置恢复，以及是否需要独立于 editor 的第三个 control window。
 
 ### D14: Slides 导出组合
 

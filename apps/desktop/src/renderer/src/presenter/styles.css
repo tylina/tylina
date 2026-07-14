@@ -1,0 +1,299 @@
+.presenterSpeakerOverlay {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  color: #eef2f7;
+  background: #101318;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.presenterPreparing {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.presenterPreparing strong {
+  margin-top: 8px;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.presenterPreparing span {
+  max-width: 440px;
+  color: #9ba4b1;
+  font-size: 13px;
+}
+
+.presenterErrorActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.presenterErrorActions button,
+.presenterPageJump button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  color: #e8edf4;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.presenterErrorActions button.isPrimary,
+.presenterPageJump button {
+  border-color: #6d9ed3;
+  background: #4f7fb3;
+}
+
+.presenterSpeaker {
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr);
+}
+
+.presenterSpeakerHeader {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: #171b21;
+}
+
+.presenterSpeakerHeader > div,
+.presenterSpeakerStatus,
+.presenterSpeakerActions {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.presenterSpeakerHeader strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.presenterSpeakerStatus {
+  justify-content: center;
+  color: #abb4c0;
+  font-size: 12px;
+}
+
+.presenterSpeakerStatus span + span::before {
+  margin-right: 10px;
+  color: #59616c;
+  content: '·';
+}
+
+.presenterSpeakerActions {
+  justify-content: flex-end;
+}
+
+.presenterSpeakerActions button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #d8dee7;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.presenterSpeakerActions button:hover {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.presenterSpeakerBody {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 28vw, 440px);
+  gap: 18px;
+  padding: 18px;
+}
+
+.presenterCurrentSlide {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: #080a0d;
+}
+
+.presenterCurrentSlide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
+}
+
+.presenterSpeakerRail {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 14px;
+}
+
+.presenterSpeakerRail section {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background: #171b21;
+}
+
+.presenterSpeakerRail h2 {
+  height: 38px;
+  margin: 0;
+  padding: 12px 14px 0;
+  color: #9ea8b5;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.presenterNextSlide img {
+  display: block;
+  width: 100%;
+  max-height: 31vh;
+  object-fit: contain;
+  background: #0b0d10;
+}
+
+.presenterEndCard {
+  display: grid;
+  min-height: 150px;
+  place-items: center;
+  color: #707986;
+  font-size: 13px;
+}
+
+.presenterNotes > div {
+  height: calc(100% - 38px);
+  overflow: auto;
+  padding: 4px 14px 16px;
+  color: #e4e9f0;
+  font-size: clamp(14px, 1.2vw, 18px);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.presenterNotes > div:only-child {
+  color: #87909c;
+}
+
+.presenterKeyHint {
+  margin: 0;
+  color: #68717d;
+  font-size: 10px;
+  text-align: center;
+}
+
+.presenterAudience,
+.presenterAudienceMessage {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #aab1bc;
+  background: #000000;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.presenterAudiencePage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  user-select: none;
+}
+
+.presenterAudienceMessage {
+  font-size: 14px;
+}
+
+.presenterPageJumpBackdrop {
+  position: fixed;
+  z-index: 130;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+.presenterPageJump {
+  display: grid;
+  width: min(320px, calc(100vw - 40px));
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  color: #f0f3f7;
+  background: #1b2027;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.42);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+}
+
+.presenterPageJump label {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.presenterPageJump > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.presenterPageJump input {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  outline: none;
+  color: #f3f5f8;
+  background: #101318;
+  font: inherit;
+}
+
+.presenterPageJump input:focus {
+  border-color: #78a8dd;
+  box-shadow: 0 0 0 2px rgba(93, 145, 202, 0.2);
+}
+
+@media (max-width: 900px) {
+  .presenterSpeakerHeader {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .presenterSpeakerStatus {
+    display: none;
+  }
+
+  .presenterSpeakerBody {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 34vw);
+  }
+}

@@ -46,6 +46,7 @@ export function createApplicationMenuTemplate({
   onSetSplitView,
   onSetSidebarVisible,
   onSetTerminalVisible,
+  onOpenPresenter,
   onUndo,
   onRedo,
   onFormatDocument,
@@ -84,6 +85,7 @@ export function createApplicationMenuTemplate({
   onSetSplitView: (visible: boolean) => void
   onSetSidebarVisible: (visible: boolean) => void
   onSetTerminalVisible: (visible: boolean) => void
+  onOpenPresenter: () => void
   onUndo: () => void
   onRedo: () => void
   onFormatDocument: () => void
@@ -228,6 +230,11 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.prefixArea'),
           accelerator: 'CmdOrCtrl+P',
           click: onTogglePrefixArea
+        },
+        {
+          label: translate(locale, 'menu.presenterMode'),
+          accelerator: 'F5',
+          click: onOpenPresenter
         },
         { type: 'separator' },
         {

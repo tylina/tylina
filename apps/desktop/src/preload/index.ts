@@ -32,9 +32,33 @@ import {
   type WorkspaceTerminalExitEvent
 } from '../shared/workspace-terminal'
 import { APPLICATION_MENU_CHANNELS } from '../shared/application-menu'
+import {
+  PRESENTER_CHANNELS,
+  normalizePresenterState,
+  type PresenterState
+} from '../shared/presenter'
 
 const api: TylinaApi = {
   platform: process.platform,
+  presenter: {
+    start(deck) {
+      return ipcRenderer.invoke(PRESENTER_CHANNELS.start, deck)
+    },
+    command(request) {
+      return ipcRenderer.invoke(PRESENTER_CHANNELS.command, request)
+    },
+    stop(sessionId) {
+      return ipcRenderer.invoke(PRESENTER_CHANNELS.stop, sessionId)
+    },
+    onShow(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(PRESENTER_CHANNELS.show, listener)
+      return () => ipcRenderer.removeListener(PRESENTER_CHANNELS.show, listener)
+    },
+    onState(handler) {
+      return onPresenterState(handler)
+    }
+  },
   applicationMenu: {
     onSetSplitView(handler) {
       return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSplitView, handler)
@@ -470,4 +494,17 @@ function onBooleanCommand(
   }
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
+}
+
+function onPresenterState(handler: (state: PresenterState | null) => void): () => void {
+  const listener = (_event: IpcRendererEvent, value: unknown): void => {
+    if (value === null) {
+      handler(null)
+      return
+    }
+    const state = normalizePresenterState(value)
+    if (state) handler(state)
+  }
+  ipcRenderer.on(PRESENTER_CHANNELS.state, listener)
+  return () => ipcRenderer.removeListener(PRESENTER_CHANNELS.state, listener)
 }

@@ -28,6 +28,7 @@ describe('application menu', () => {
     const onSetSplitView = vi.fn()
     const onSetSidebarVisible = vi.fn()
     const onSetTerminalVisible = vi.fn()
+    const onOpenPresenter = vi.fn()
     const onToggleTerminalMaximized = vi.fn()
     const onNewTerminal = vi.fn()
     const onCloseActiveTerminal = vi.fn()
@@ -80,6 +81,7 @@ describe('application menu', () => {
       onSetSplitView,
       onSetSidebarVisible,
       onSetTerminalVisible,
+      onOpenPresenter,
       onQuickExportPdf,
       onOpenExportTool,
       onUndo,
@@ -221,16 +223,19 @@ describe('application menu', () => {
     expect(displayItems[4].accelerator).toBe('CmdOrCtrl+P')
     displayItems[4].click?.({} as never, undefined as never, {} as never)
     expect(onTogglePrefixArea).toHaveBeenCalledOnce()
+    expect(displayItems[5].accelerator).toBe('F5')
+    displayItems[5].click?.({} as never, undefined as never, {} as never)
+    expect(onOpenPresenter).toHaveBeenCalledOnce()
 
-    const appearanceSubmenu = expectSubmenuItems(displayItems[6])
+    const appearanceSubmenu = expectSubmenuItems(displayItems[7])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(displayItems[7])
+    const languageSubmenu = expectSubmenuItems(displayItems[8])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const whitespaceItem = displayItems[9]
+    const whitespaceItem = displayItems[10]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

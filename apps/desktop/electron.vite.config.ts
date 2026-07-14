@@ -7,13 +7,34 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })]
   },
   preload: {
-    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })]
+    plugins: [externalizeDepsPlugin({ exclude: ['@tylina/document-intelligence'] })],
+    build: {
+      rollupOptions: {
+        external: ['electron'],
+        input: {
+          index: resolve('src/preload/index.ts'),
+          presenter: resolve('src/preload/presenter.ts')
+        },
+        output: {
+          format: 'es',
+          entryFileNames: '[name].mjs'
+        }
+      }
+    }
   },
   renderer: {
     root: resolve('src/renderer'),
     assetsInclude: ['**/*.onnx'],
     optimizeDeps: {
       exclude: ['detypify-service', 'onnxruntime-web']
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/renderer/index.html'),
+          presenter: resolve('src/renderer/presenter.html')
+        }
+      }
     },
     plugins: [react()]
   }

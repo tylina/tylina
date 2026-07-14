@@ -99,6 +99,9 @@ import {
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
 import { useImagePasteController } from './images/use-image-paste-controller'
 import { ImagePasteNotice } from './images/notice'
+import { usePresenterController } from './presenter/use-presenter-controller'
+import { PresenterSpeakerView } from './presenter/speaker-view'
+import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 
 export function App({
   initialEditorState,
@@ -118,6 +121,7 @@ export function App({
   const editorTools = window.tylina?.editorTools
   const workspaceTerminal = window.tylina?.workspaceTerminal
   const applicationMenu = window.tylina?.applicationMenu
+  const presenterApi = window.tylina?.presenter
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
@@ -486,6 +490,30 @@ export function App({
     workspace: editorState.workspace,
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
+  const hasTransientPresenterEditor = useCallback(() => {
+    const repository = editorSourceRuntimeRef.current!.repository
+    return Boolean(
+      sourceLensDraftRef.current ||
+      editorStateRef.current.documentComposition ||
+      repository.hasActiveComposition()
+    )
+  }, [sourceLensDraftRef])
+  const presenterController = usePresenterController({
+    api: presenterApi,
+    exportApi,
+    documentIntelligence,
+    languageServiceSession: sourceEditorLanguageServiceSession,
+    editorStateRef,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    hasTransientEditor: hasTransientPresenterEditor,
+    locale
+  })
+  const firstRenderedPage = editorState.preview.kind === 'typst'
+    ? firstPresenterPage(editorState.preview.svgPages)
+    : undefined
+  const isPresenterAvailable = Boolean(
+    presenterApi && isLandscapePresenterPage(firstRenderedPage)
+  )
   const workspaceSidebarModel = createWorkspaceSidebarModel({
     workspaces: hasLoadedWorkspaceSession ? [editorState.workspace] : [],
     browsingWorkspace: hasLoadedWorkspaceSession ? browsingWorkspaceRecord : null,
@@ -758,6 +786,8 @@ export function App({
           editorMode={editorState.mode}
           isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
           isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
+          isPresenterAvailable={isPresenterAvailable}
+          onStartPresenter={() => void presenterController.start()}
           onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
           onToggleWorkspaceSidebar={handleToggleWorkspaceSidebar}
           onSwitchMode={handleSwitchProductMode}
@@ -898,6 +928,7 @@ export function App({
       ) : null}
       <QuickExportNotice notice={exportController.quickExportNotice} />
       <ImagePasteNotice notice={imagePasteController.notice} />
+      <PresenterSpeakerView controller={presenterController} />
     </main>
   )
 

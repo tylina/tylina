@@ -20,6 +20,7 @@ import type { EditorToolsApi } from './editor-tools'
 import type { WorkspaceHistoryApi } from './workspace-history'
 import type { WorkspaceTerminalApi } from './workspace-terminal'
 import type { ApplicationMenuApi } from './application-menu'
+import type { PresenterApi } from './presenter'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -139,6 +140,7 @@ export interface LabelAttachTargetForSourceOffsetRequest {
 export interface TylinaApi {
   platform: string
   applicationMenu: ApplicationMenuApi
+  presenter: PresenterApi
   editorCommands: EditorCommandsApi
   editorTools: EditorToolsApi
   documentIntelligence: {

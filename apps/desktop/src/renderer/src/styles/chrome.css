@@ -21,6 +21,7 @@
 
 .workspaceSidebarTopToggle,
 .historyButton,
+.presenterButton,
 .modeButton {
   display: grid;
   width: 30px;
@@ -47,6 +48,9 @@
 .app[data-titlebar-revealed='true'] .historyButton:not(:disabled),
 .historyButton:not(:disabled):hover,
 .historyButton:not(:disabled):focus-visible,
+.app[data-titlebar-revealed='true'] .presenterButton,
+.presenterButton:hover,
+.presenterButton:focus-visible,
 .app[data-titlebar-revealed='true'] .modeButton,
 .modeButton:hover,
 .modeButton:focus-visible {
@@ -73,6 +77,7 @@ html[data-theme='dark'] .providerNotice {
 
 .workspaceSidebarTopToggle svg,
 .historyButton svg,
+.presenterButton svg,
 .modeButton svg {
   flex: 0 0 auto;
 }

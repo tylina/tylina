@@ -82,6 +82,8 @@ import {
   normalizeApplicationMenuDisplayState,
   type ApplicationMenuDisplayState
 } from '../shared/application-menu'
+import { createPresenterService, registerPresenterIpc } from './presenter/service'
+import { PRESENTER_CHANNELS } from '../shared/presenter'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -104,6 +106,13 @@ const workspaceHistoryService = createWorkspaceHistoryService({
   historyDirPath: workspacePersistencePaths.historyDirPath
 })
 const workspaceTerminalService = createWorkspaceTerminalService()
+const presenterService = createPresenterService({
+  isDev,
+  preloadPath: join(__dirname, '../preload/presenter.mjs'),
+  rendererHtmlPath: join(__dirname, '../renderer/presenter.html'),
+  rendererUrl: process.env.ELECTRON_RENDERER_URL
+})
+let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
 let localePreference: LocalePreference = 'system'
@@ -141,6 +150,7 @@ registerWorkspacePersistenceIpc(
 )
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
+registerPresenterIpc(ipcMain, presenterService)
 ipcMain.on(APPLICATION_MENU_CHANNELS.updateDisplayState, (_event, value: unknown) => {
   const state = normalizeApplicationMenuDisplayState(value)
   if (!state) return
@@ -242,12 +252,16 @@ ipcMain.handle(
 )
 
 function createWindow(): void {
-  createMainWindow({
+  const window = createMainWindow({
     isDev,
     preloadPath: join(__dirname, '../preload/index.mjs'),
     rendererHtmlPath: join(__dirname, '../renderer/index.html'),
     rendererUrl: process.env.ELECTRON_RENDERER_URL,
     sourceEditorLanguageService
+  })
+  editorWindow = window
+  window.once('closed', () => {
+    if (editorWindow === window) editorWindow = null
   })
 }
 
@@ -256,7 +270,7 @@ void app.whenReady().then(() => {
   createWindow()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!editorWindow || editorWindow.isDestroyed()) {
       createWindow()
     }
   })
@@ -271,6 +285,7 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   workspacePersistenceService.dispose()
   workspaceTerminalService.dispose()
+  presenterService.dispose()
   sourceEditorLanguageService.dispose?.()
   templateLanguageService.dispose?.()
 })
@@ -322,6 +337,7 @@ async function refreshApplicationMenu(): Promise<void> {
           WORKSPACE_TERMINAL_CHANNELS.setPanelOpen,
           visible
         ),
+        onOpenPresenter: () => showRendererAction(PRESENTER_CHANNELS.show),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
         onFormatDocument: () => showRendererAction(
@@ -386,7 +402,7 @@ async function insertLocalImage(locale: AppLocale): Promise<void> {
 
 function setLocalePreference(locale: LocalePreference): void {
   localePreference = locale
-  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  const targetWindow = getEditorWindow()
   targetWindow?.webContents.send(EDITOR_SETTINGS_CHANNELS.setLocale, locale)
   void refreshApplicationMenu()
 }
@@ -394,14 +410,14 @@ function setLocalePreference(locale: LocalePreference): void {
 function setColorTheme(theme: ColorThemePreference): void {
   colorTheme = theme
   nativeTheme.themeSource = theme
-  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  const targetWindow = getEditorWindow()
   targetWindow?.webContents.send(EDITOR_SETTINGS_CHANNELS.setColorTheme, theme)
   void refreshApplicationMenu()
 }
 
 function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {
   whitespaceHintDisplay = display
-  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  const targetWindow = getEditorWindow()
   targetWindow?.webContents.send(
     EDITOR_SETTINGS_CHANNELS.setWhitespaceHintDisplay,
     display
@@ -410,7 +426,7 @@ function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {
 }
 
 function showTemplateGallery(payload: { spec?: string } | null): void {
-  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  const targetWindow = getEditorWindow()
   targetWindow?.webContents.send(TEMPLATE_GALLERY_CHANNELS.showBrowser, payload)
 }
 
@@ -419,10 +435,14 @@ function showExportAction(channel: string): void {
 }
 
 function showRendererAction(channel: string, payload?: unknown): void {
-  const targetWindow = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  const targetWindow = getEditorWindow()
   if (payload === undefined) {
     targetWindow?.webContents.send(channel)
   } else {
     targetWindow?.webContents.send(channel, payload)
   }
+}
+
+function getEditorWindow(): BrowserWindow | null {
+  return editorWindow && !editorWindow.isDestroyed() ? editorWindow : null
 }

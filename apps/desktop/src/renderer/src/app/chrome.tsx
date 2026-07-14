@@ -4,7 +4,8 @@ import {
   IconColumns2,
   IconHistory,
   IconLayoutSidebarLeftCollapse,
-  IconLayoutSidebarLeftExpand
+  IconLayoutSidebarLeftExpand,
+  IconPresentation
 } from '@tabler/icons-react'
 
 import type { Mode } from '../editor/state'
@@ -93,6 +94,8 @@ export interface AppTitlebarProps {
   editorMode: Mode
   isWorkspaceSidebarCollapsed: boolean
   isWorkspaceHistoryAvailable: boolean
+  isPresenterAvailable: boolean
+  onStartPresenter: () => void
   onShowWorkspaceHistory: () => void
   onToggleWorkspaceSidebar: () => void
   onSwitchMode: (mode: Mode) => void
@@ -102,6 +105,8 @@ export function AppTitlebar({
   editorMode,
   isWorkspaceSidebarCollapsed,
   isWorkspaceHistoryAvailable,
+  isPresenterAvailable,
+  onStartPresenter,
   onShowWorkspaceHistory,
   onToggleWorkspaceSidebar,
   onSwitchMode
@@ -110,6 +115,17 @@ export function AppTitlebar({
   return (
     <div className="appTitlebar" aria-label={t('chrome.controls')}>
       <div className="appTitlebarControls">
+        {isPresenterAvailable ? (
+          <button
+            className="presenterButton"
+            type="button"
+            title={t('menu.presenterMode')}
+            aria-label={t('menu.presenterMode')}
+            onClick={onStartPresenter}
+          >
+            <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
+          </button>
+        ) : null}
         <button
           className="historyButton"
           type="button"
