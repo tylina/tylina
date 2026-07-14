@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
 import {
   IconColumns2,
+  IconHistory,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand
 } from '@tabler/icons-react'
@@ -91,6 +92,8 @@ export function useAppTitlebarChrome(): AppTitlebarChromeState {
 export interface AppTitlebarProps {
   editorMode: Mode
   isWorkspaceSidebarCollapsed: boolean
+  isWorkspaceHistoryAvailable: boolean
+  onShowWorkspaceHistory: () => void
   onToggleWorkspaceSidebar: () => void
   onSwitchMode: (mode: Mode) => void
 }
@@ -98,6 +101,8 @@ export interface AppTitlebarProps {
 export function AppTitlebar({
   editorMode,
   isWorkspaceSidebarCollapsed,
+  isWorkspaceHistoryAvailable,
+  onShowWorkspaceHistory,
   onToggleWorkspaceSidebar,
   onSwitchMode
 }: AppTitlebarProps): JSX.Element {
@@ -117,6 +122,16 @@ export function AppTitlebar({
           ) : (
             <IconLayoutSidebarLeftCollapse size={17} stroke={1.8} aria-hidden="true" />
           )}
+        </button>
+        <button
+          className="historyButton"
+          type="button"
+          title={t('history.title')}
+          aria-label={t('history.title')}
+          disabled={!isWorkspaceHistoryAvailable}
+          onClick={onShowWorkspaceHistory}
+        >
+          <IconHistory size={17} stroke={1.8} aria-hidden="true" />
         </button>
         <button
           className="modeButton"

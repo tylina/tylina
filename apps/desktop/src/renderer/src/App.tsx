@@ -177,6 +177,7 @@ export function App({
     handleAppPointerLeave
   } = useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
+  const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
   const {
@@ -213,6 +214,9 @@ export function App({
     hasDocumentIntelligence: Boolean(documentIntelligence)
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
+  const isWorkspaceHistoryAvailable = Boolean(
+    workspaceHistory && hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain
+  )
   const workspaceSessionSurfaceKind = resolveWorkspaceSessionSurfaceKind({
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
@@ -768,6 +772,8 @@ export function App({
       <AppTitlebar
         editorMode={editorState.mode}
         isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
+        isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
+        onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
         onToggleWorkspaceSidebar={handleToggleWorkspaceSidebar}
         onSwitchMode={handleSwitchProductMode}
       />
@@ -883,7 +889,8 @@ export function App({
         stateRef={editorStateRef}
         setState={setEditorState}
         repository={sourceRepository}
-        available={hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain}
+        available={isWorkspaceHistoryAvailable}
+        openRequestId={workspaceHistoryOpenRequestId}
         sourceLensActive={Boolean(sourceLensDraft)}
       />
       {symbolPalette ? (

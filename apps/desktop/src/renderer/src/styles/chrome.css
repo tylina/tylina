@@ -20,6 +20,7 @@
 }
 
 .workspaceSidebarTopToggle,
+.historyButton,
 .modeButton {
   display: grid;
   width: 30px;
@@ -42,6 +43,9 @@
 .app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle,
 .workspaceSidebarTopToggle:hover,
 .workspaceSidebarTopToggle:focus-visible,
+.app[data-titlebar-revealed='true'] .historyButton:not(:disabled),
+.historyButton:not(:disabled):hover,
+.historyButton:not(:disabled):focus-visible,
 .app[data-titlebar-revealed='true'] .modeButton,
 .modeButton:hover,
 .modeButton:focus-visible {
@@ -66,6 +70,7 @@ html[data-theme='dark'] .providerNotice {
 }
 
 .workspaceSidebarTopToggle svg,
+.historyButton svg,
 .modeButton svg {
   flex: 0 0 auto;
 }

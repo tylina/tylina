@@ -13,6 +13,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   setState,
   repository,
   available,
+  openRequestId,
   sourceLensActive
 }: {
   api: WorkspaceHistoryApi | undefined
@@ -21,6 +22,7 @@ export function ConnectedWorkspaceHistoryRuntime({
   setState: Dispatch<SetStateAction<EditorState>>
   repository: MonacoWorkspaceSourceRepository
   available: boolean
+  openRequestId: number
   sourceLensActive: boolean
 }): JSX.Element | null {
   return (
@@ -29,6 +31,7 @@ export function ConnectedWorkspaceHistoryRuntime({
       workspace={state.workspace}
       repository={repository}
       available={available}
+      openRequestId={openRequestId}
       canRestore={
         !sourceLensActive &&
         !state.sourceLensPreview &&

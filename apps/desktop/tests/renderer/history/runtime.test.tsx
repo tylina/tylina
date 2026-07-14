@@ -26,6 +26,56 @@ afterEach(() => {
 })
 
 describe('Workspace History runtime', () => {
+  test('opens from a floating chrome request without duplicating modal state', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': '= Current\n' }
+    })
+    const sourceRuntime = new EditorSourceRuntime({ workspace })
+    sourceRuntimes.push(sourceRuntime)
+    const api = createEmptyHistoryApi()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    await act(async () => {
+      root.render(
+        <WorkspaceHistoryRuntime
+          api={api}
+          workspace={workspace}
+          repository={sourceRuntime.repository}
+          available
+          openRequestId={0}
+          canRestore
+          onRestoreApplied={() => undefined}
+        />
+      )
+      await flushPromises()
+    })
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    await act(async () => {
+      root.render(
+        <WorkspaceHistoryRuntime
+          api={api}
+          workspace={workspace}
+          repository={sourceRuntime.repository}
+          available
+          openRequestId={1}
+          canRestore
+          onRestoreApplied={() => undefined}
+        />
+      )
+      await flushPromises()
+    })
+
+    expect(document.querySelector('[role="dialog"]')?.textContent)
+      .toContain('Version History')
+    expect(api.list).toHaveBeenCalledWith('/workspace')
+  })
+
   test('records canonical source, opens from the menu event, and restores through Monaco', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',

@@ -145,7 +145,7 @@ Files:
 - 文件树搜索匹配文件/文件夹名称、相对路径和已加载文本内容，并显示命中文件的祖先目录；`.git` 内部不进入列表，普通 dotfile 仍可见。
 - 文件图标、层级、搜索和右键操作保持轻量，不显示 IDE 式 badges 墙。
 
-Version History 从 File 菜单进入独立 modal。左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；用户明确点击 Restore 才修改 canonical source。短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点。恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata。
+Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个独立 modal。左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；用户明确点击 Restore 才修改 canonical source。短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点。恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata。
 
 ## Templates
 

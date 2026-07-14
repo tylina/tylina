@@ -16,6 +16,7 @@ export function WorkspaceHistoryRuntime({
   workspace,
   repository,
   available,
+  openRequestId = 0,
   canRestore,
   onRestoreApplied
 }: {
@@ -23,6 +24,7 @@ export function WorkspaceHistoryRuntime({
   workspace: WorkspaceState
   repository: MonacoWorkspaceSourceRepository
   available: boolean
+  openRequestId?: number
   canRestore: boolean
   onRestoreApplied(): void
 }): JSX.Element | null {
@@ -111,6 +113,10 @@ export function WorkspaceHistoryRuntime({
       if (available) setIsOpen(true)
     })
   }, [api, available])
+
+  useEffect(() => {
+    if (openRequestId > 0 && available) setIsOpen(true)
+  }, [available, openRequestId])
 
   useEffect(() => {
     if (!available) setIsOpen(false)
