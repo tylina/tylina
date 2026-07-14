@@ -5,6 +5,7 @@ import {
   createWorkspaceInternalDragData,
   createWorkspacePathParent,
   parseWorkspaceInternalDragData,
+  resolveWorkspaceTreeCreateEditorIndex,
   resolveWorkspaceTreeCommitName,
   resolveWorkspaceTreeEditName
 } from '../../../src/renderer/src/workspace/file-tree-model'
@@ -60,6 +61,33 @@ describe('workspace file tree model', () => {
       value: 'notes.md',
       entries
     })).toBe('notes.md')
+  })
+
+  test('places create editors at their natural sorted tree position', () => {
+    const entries = [
+      { kind: 'folder' as const, path: '/workspace/chapters' },
+      { kind: 'file' as const, path: '/workspace/chapters/intro.typ' },
+      { kind: 'folder' as const, path: '/workspace/images' },
+      { kind: 'file' as const, path: '/workspace/images/logo.svg' },
+      { kind: 'file' as const, path: '/workspace/main.typ' }
+    ]
+
+    expect(resolveWorkspaceTreeCreateEditorIndex({
+      request: { kind: 'create-folder', parentPath: '/workspace', depth: 0 },
+      entries
+    })).toBe(4)
+    expect(resolveWorkspaceTreeCreateEditorIndex({
+      request: { kind: 'create-file', parentPath: '/workspace', depth: 0 },
+      entries
+    })).toBe(5)
+    expect(resolveWorkspaceTreeCreateEditorIndex({
+      request: { kind: 'create-folder', parentPath: '/workspace/chapters', depth: 1 },
+      entries
+    })).toBe(1)
+    expect(resolveWorkspaceTreeCreateEditorIndex({
+      request: { kind: 'create-file', parentPath: '/workspace/chapters', depth: 1 },
+      entries
+    })).toBe(2)
   })
 
   test('rejects names that could escape the selected parent folder', () => {

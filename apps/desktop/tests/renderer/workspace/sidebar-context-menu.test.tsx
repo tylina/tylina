@@ -216,6 +216,58 @@ describe('WorkspaceSidebar context menus', () => {
     expect(container.querySelector('[data-workspace-tree-inline-editor]')).toBeNull()
   })
 
+  test('places new files last and new folders after existing folder subtrees', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    click(container, '[title="chapters"]')
+    click(container, '[title="images"]')
+    click(container, '[data-workspace-action="new-file"]')
+    expect(treeRowOrder(container)).toEqual([
+      'chapters',
+      'chapters/intro.typ',
+      'images',
+      'images/logo.svg',
+      'main.typ',
+      'create-file'
+    ])
+    cancelInlineEditor(container)
+
+    click(container, '[data-workspace-action="new-folder"]')
+    expect(treeRowOrder(container)).toEqual([
+      'chapters',
+      'chapters/intro.typ',
+      'images',
+      'images/logo.svg',
+      'create-folder',
+      'main.typ'
+    ])
+    const folderEditor = container.querySelector(
+      '[data-workspace-tree-inline-editor="create-folder"]'
+    )
+    expect(folderEditor?.querySelector('[data-workspace-folder-disclosure]')).toBeTruthy()
+    expect(folderEditor?.querySelectorAll('.workspaceTreeIcon')).toHaveLength(2)
+  })
+
   test('confirms internal moves and external copies before mutating the workspace', () => {
     const onMoveWorkspaceEntry = vi.fn()
     const onImportWorkspaceEntries = vi.fn()
@@ -564,6 +616,22 @@ function blurInput(container: HTMLElement, selector: string): void {
   act(() => {
     element?.blur()
   })
+}
+
+function cancelInlineEditor(container: HTMLElement): void {
+  const input = container.querySelector<HTMLInputElement>('[data-workspace-tree-inline-editor] input')
+  expect(input).toBeTruthy()
+  act(() => {
+    input?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }))
+  })
+}
+
+function treeRowOrder(container: HTMLElement): string[] {
+  return Array.from(container.querySelectorAll<HTMLElement>(
+    '[data-workspace-tree-row], [data-workspace-tree-inline-editor]'
+  )).map((element) =>
+    element.dataset.workspaceTreeInlineEditor ?? element.getAttribute('title') ?? ''
+  )
 }
 
 function submit(container: HTMLElement, selector: string): void {

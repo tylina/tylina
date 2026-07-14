@@ -70,6 +70,14 @@
   color: var(--tylina-text-muted);
 }
 
+.workspaceTreeInlineEditor[data-entry-kind='folder'] {
+  grid-template-columns: 14px 18px minmax(0, 1fr);
+}
+
+.workspaceTreeInlineFolderDisclosure {
+  transform: rotate(-90deg);
+}
+
 .workspaceTreeInlineEditor input {
   min-width: 0;
   height: 23px;

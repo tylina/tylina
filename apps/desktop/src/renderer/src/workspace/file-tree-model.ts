@@ -16,6 +16,11 @@ export interface WorkspaceTreeNameEntry {
   name: string
 }
 
+export interface WorkspaceTreePositionEntry {
+  path: string
+  kind: 'file' | 'folder'
+}
+
 export function resolveWorkspaceTreeEditName({
   kind,
   value
@@ -48,6 +53,38 @@ export function resolveWorkspaceTreeCommitName({
     entry.name === name
   )
   return hasSiblingCollision ? null : name
+}
+
+export function resolveWorkspaceTreeCreateEditorIndex({
+  request,
+  entries
+}: {
+  request: WorkspaceTreeEditRequest | null
+  entries: WorkspaceTreePositionEntry[]
+}): number | null {
+  if (!request || request.kind === 'rename') return null
+
+  const parentPath = normalizeWorkspacePath(request.parentPath)
+  if (request.kind === 'create-folder') {
+    const firstDirectFileIndex = entries.findIndex((entry) =>
+      entry.kind === 'file' &&
+      normalizeWorkspacePath(createWorkspacePathParent(entry.path)) === parentPath
+    )
+    if (firstDirectFileIndex >= 0) return firstDirectFileIndex
+  }
+
+  let lastDescendantIndex = -1
+  for (const [index, entry] of entries.entries()) {
+    if (isWorkspacePathDescendant(entry.path, parentPath)) {
+      lastDescendantIndex = index
+    }
+  }
+  if (lastDescendantIndex >= 0) return lastDescendantIndex + 1
+
+  const parentIndex = entries.findIndex((entry) =>
+    entry.kind === 'folder' && normalizeWorkspacePath(entry.path) === parentPath
+  )
+  return parentIndex >= 0 ? parentIndex + 1 : 0
 }
 
 export function isSafeWorkspaceEntryName(name: string): boolean {
@@ -110,6 +147,12 @@ export function createWorkspacePathParent(path: string): string {
 export function createWorkspacePathBasename(path: string): string {
   const normalized = normalizeWorkspacePath(path).replace(/\/+$/u, '')
   return normalized.slice(normalized.lastIndexOf('/') + 1)
+}
+
+function isWorkspacePathDescendant(path: string, parentPath: string): boolean {
+  const parent = normalizeWorkspacePath(parentPath).replace(/\/+$/u, '') || '/'
+  const candidate = normalizeWorkspacePath(path)
+  return candidate !== parent && candidate.startsWith(parent === '/' ? '/' : `${parent}/`)
 }
 
 function normalizeWorkspacePath(path: string): string {
