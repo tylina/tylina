@@ -99,7 +99,8 @@ export function WorkspaceSidebar({
   const [pendingDeleteRecentEntryId, setPendingDeleteRecentEntryId] = useState<string | null>(null)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [workspaceSearchQuery, setWorkspaceSearchQuery] = useState('')
-  const [fileTreeSearchQuery, setFileTreeSearchQuery] = useState('')
+  const [fileNameSearchQuery, setFileNameSearchQuery] = useState('')
+  const [fileContentSearchQuery, setFileContentSearchQuery] = useState('')
   const [expandedFolderPaths, setExpandedFolderPaths] = useState<ReadonlySet<string>>(
     () => new Set()
   )
@@ -113,8 +114,6 @@ export function WorkspaceSidebar({
   const [workspaceDeleteDialogRequest, setWorkspaceDeleteDialogRequest] =
     useState<WorkspaceDeleteDialogRequest | null>(null)
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
-  const currentSearchQuery =
-    workspaceSidebarView === 'workspaces' ? workspaceSearchQuery : fileTreeSearchQuery
   const filteredRecentEntries = filterWorkspaceRecentEntries(
     model.recentEntries,
     workspaceSearchQuery
@@ -220,48 +219,37 @@ export function WorkspaceSidebar({
             </button>
           </div>
           {isSearchOpen ? (
-            <div className="workspaceSidebarSearch">
-              <IconSearch size={15} stroke={1.8} aria-hidden="true" />
-              <input
-                className="workspaceSidebarSearchInput"
-                data-testid={
-                  workspaceSidebarView === 'workspaces'
-                    ? 'workspace-search-input'
-                    : 'file-tree-search-input'
-                }
-                value={currentSearchQuery}
+            workspaceSidebarView === 'workspaces' ? (
+              <WorkspaceSidebarSearchField
+                value={workspaceSearchQuery}
                 autoFocus
+                testId="workspace-search-input"
                 placeholder={t('workspace.search', { name: createWorkspaceSidebarTitle(workspaceSidebarView, t) })}
-                onChange={(event) => {
-                  if (workspaceSidebarView === 'workspaces') {
-                    setWorkspaceSearchQuery(event.currentTarget.value)
-                  } else {
-                    setFileTreeSearchQuery(event.currentTarget.value)
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    setIsSearchOpen(false)
-                  }
-                }}
+                onChange={setWorkspaceSearchQuery}
+                onClose={() => setIsSearchOpen(false)}
+                onClear={() => setWorkspaceSearchQuery('')}
               />
-              {currentSearchQuery ? (
-                <button
-                  className="workspaceSidebarSearchClear"
-                  type="button"
-                  aria-label={t('workspace.clearSearch')}
-                  onClick={() => {
-                    if (workspaceSidebarView === 'workspaces') {
-                      setWorkspaceSearchQuery('')
-                    } else {
-                      setFileTreeSearchQuery('')
-                    }
-                  }}
-                >
-                  <IconX size={13} stroke={2} aria-hidden="true" />
-                </button>
-              ) : null}
-            </div>
+            ) : (
+              <div className="workspaceSidebarSearchFields">
+                <WorkspaceSidebarSearchField
+                  value={fileNameSearchQuery}
+                  autoFocus
+                  testId="file-name-search-input"
+                  placeholder={t('workspace.searchFileNames')}
+                  onChange={setFileNameSearchQuery}
+                  onClose={() => setIsSearchOpen(false)}
+                  onClear={() => setFileNameSearchQuery('')}
+                />
+                <WorkspaceSidebarSearchField
+                  value={fileContentSearchQuery}
+                  testId="file-content-search-input"
+                  placeholder={t('workspace.searchFileContents')}
+                  onChange={setFileContentSearchQuery}
+                  onClose={() => setIsSearchOpen(false)}
+                  onClear={() => setFileContentSearchQuery('')}
+                />
+              </div>
+            )
           ) : null}
           {workspaceSidebarView === 'workspaces' ? (
             <section className="workspaceSidebarRecent" aria-label={t('workspace.recent')}>
@@ -332,7 +320,8 @@ export function WorkspaceSidebar({
                   <WorkspaceFileTree
                     workspace={workspace}
                     expandedFolderPaths={expandedFolderPaths}
-                    fileTreeSearchQuery={fileTreeSearchQuery}
+                    fileNameSearchQuery={fileNameSearchQuery}
+                    fileContentSearchQuery={fileContentSearchQuery}
                     key={workspace.id}
                     onToggleFolder={(folderPath) =>
                       setExpandedFolderPaths((currentPaths) =>
@@ -374,7 +363,7 @@ export function WorkspaceSidebar({
               onSearch={(query) => {
                 setWorkspaceSidebarView('files')
                 setIsSearchOpen(true)
-                setFileTreeSearchQuery(query)
+                setFileNameSearchQuery(query)
               }}
             />
           ) : null}
@@ -439,10 +428,57 @@ export function WorkspaceSidebar({
   )
 }
 
+function WorkspaceSidebarSearchField({
+  value,
+  autoFocus = false,
+  testId,
+  placeholder,
+  onChange,
+  onClose,
+  onClear
+}: {
+  value: string
+  autoFocus?: boolean
+  testId: string
+  placeholder: string
+  onChange: (value: string) => void
+  onClose: () => void
+  onClear: () => void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <div className="workspaceSidebarSearch">
+      <IconSearch size={15} stroke={1.8} aria-hidden="true" />
+      <input
+        className="workspaceSidebarSearchInput"
+        data-testid={testId}
+        value={value}
+        autoFocus={autoFocus}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') onClose()
+        }}
+      />
+      {value ? (
+        <button
+          className="workspaceSidebarSearchClear"
+          type="button"
+          aria-label={t('workspace.clearSearch')}
+          onClick={onClear}
+        >
+          <IconX size={13} stroke={2} aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function WorkspaceFileTree({
   workspace,
   expandedFolderPaths,
-  fileTreeSearchQuery,
+  fileNameSearchQuery,
+  fileContentSearchQuery,
   onToggleFolder,
   onOpenSourceFile,
   onSwitchMainFile,
@@ -450,7 +486,8 @@ function WorkspaceFileTree({
 }: {
   workspace: WorkspaceSidebarWorkspace
   expandedFolderPaths: ReadonlySet<string>
-  fileTreeSearchQuery: string
+  fileNameSearchQuery: string
+  fileContentSearchQuery: string
   onToggleFolder: (folderPath: string) => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
@@ -460,7 +497,8 @@ function WorkspaceFileTree({
   const visibleTreeItems = createVisibleWorkspaceTreeItems({
     treeItems: workspace.treeItems,
     expandedFolderPaths,
-    searchQuery: fileTreeSearchQuery
+    fileNameSearchQuery,
+    fileContentSearchQuery
   })
   const activeTreeItemPath = createWorkspaceTreeActiveRepresentativePath(
     workspace,
@@ -728,18 +766,24 @@ function filterWorkspaceRecentEntries(
 function createVisibleWorkspaceTreeItems({
   treeItems,
   expandedFolderPaths,
-  searchQuery
+  fileNameSearchQuery,
+  fileContentSearchQuery
 }: {
   treeItems: WorkspaceSidebarTreeItem[]
   expandedFolderPaths: ReadonlySet<string>
-  searchQuery: string
+  fileNameSearchQuery: string
+  fileContentSearchQuery: string
 }): WorkspaceSidebarTreeItem[] {
-  const normalizedQuery = normalizeWorkspaceSearchQuery(searchQuery)
-  if (normalizedQuery) {
+  const normalizedFileNameQuery = normalizeWorkspaceSearchQuery(fileNameSearchQuery)
+  const normalizedFileContentQuery = normalizeWorkspaceSearchQuery(fileContentSearchQuery)
+  if (normalizedFileNameQuery || normalizedFileContentQuery) {
     const visibleFolderPaths = new Set<string>()
     const matchingItemPaths = new Set<string>()
     for (const item of treeItems) {
-      if (!doesWorkspaceTreeItemMatchSearch(item, normalizedQuery)) {
+      if (!doesWorkspaceTreeItemMatchSearch(item, {
+        normalizedFileNameQuery,
+        normalizedFileContentQuery
+      })) {
         continue
       }
 
@@ -768,16 +812,27 @@ function createVisibleWorkspaceTreeItems({
 
 function doesWorkspaceTreeItemMatchSearch(
   item: WorkspaceSidebarTreeItem,
-  normalizedQuery: string
+  {
+    normalizedFileNameQuery,
+    normalizedFileContentQuery
+  }: {
+    normalizedFileNameQuery: string
+    normalizedFileContentQuery: string
+  }
 ): boolean {
-  return (
-    normalizeWorkspaceSearchQuery(item.name).includes(normalizedQuery) ||
-    normalizeWorkspaceSearchQuery(item.relativePath).includes(normalizedQuery) ||
+  const matchesName =
+    !normalizedFileNameQuery ||
+    normalizeWorkspaceSearchQuery(item.name).includes(normalizedFileNameQuery) ||
+    normalizeWorkspaceSearchQuery(item.relativePath).includes(normalizedFileNameQuery)
+  const matchesContent =
+    !normalizedFileContentQuery ||
     (
       item.kind === 'file' &&
-      normalizeWorkspaceSearchQuery(item.searchContent ?? '').includes(normalizedQuery)
+      normalizeWorkspaceSearchQuery(item.searchContent ?? '').includes(
+        normalizedFileContentQuery
+      )
     )
-  )
+  return matchesName && matchesContent
 }
 
 function isWorkspaceTreeItemVisibleByExpandedFolders(

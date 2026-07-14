@@ -475,7 +475,7 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Files')
   })
 
-  test('searches recent workspaces and file tree entries separately', () => {
+  test('searches recent workspaces, file names, and file contents separately', () => {
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -507,13 +507,19 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).not.toContain('paper')
 
     click(container, '[data-sidebar-view-toggle]')
-    changeInput(container, '[data-testid="file-tree-search-input"]', 'logo')
+    expect(container.querySelector('[data-testid="file-name-search-input"]')).toBeTruthy()
+    expect(container.querySelector('[data-testid="file-content-search-input"]')).toBeTruthy()
+    changeInput(container, '[data-testid="file-name-search-input"]', 'logo')
 
     expect(screenText(container)).toContain('logo.svg')
     expect(screenText(container)).toContain('images')
     expect(screenText(container)).not.toContain('intro.typ')
 
-    changeInput(container, '[data-testid="file-tree-search-input"]', 'manuscript phrase')
+    changeInput(container, '[data-testid="file-content-search-input"]', 'manuscript phrase')
+    expect(screenText(container)).not.toContain('logo.svg')
+    expect(screenText(container)).not.toContain('intro.typ')
+
+    changeInput(container, '[data-testid="file-name-search-input"]', '')
     expect(screenText(container)).toContain('intro.typ')
     expect(screenText(container)).toContain('chapters')
     expect(screenText(container)).not.toContain('logo.svg')

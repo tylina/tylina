@@ -426,46 +426,6 @@
   opacity: 1;
 }
 
-.workspaceSidebarSearch {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) 22px;
-  gap: 6px;
-  align-items: center;
-  margin: 8px 12px 10px;
-  padding: 6px 7px;
-  border: 1px solid #e3e4e8;
-  border-radius: 6px;
-  color: #8c93a0;
-  background: #ffffff;
-}
-
-.workspaceSidebarSearchInput {
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  color: #2f3137;
-  background: transparent;
-  font: inherit;
-  font-size: 12px;
-}
-
-.workspaceSidebarSearchInput::placeholder {
-  color: #a7adb8;
-}
-
-.workspaceSidebarSearchClear {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  color: #a0a5ae;
-  background: transparent;
-  cursor: default;
-}
-
 .workspaceSidebarRecent {
   padding: 0;
 }
