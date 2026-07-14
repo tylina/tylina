@@ -168,6 +168,54 @@ describe('WorkspaceSidebar context menus', () => {
     expect(screenText(container)).not.toContain('Delete')
   })
 
+  test('commits valid inline names on blur and cancels invalid or duplicate names', () => {
+    const onCreateWorkspaceEntry = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onCreateWorkspaceEntry={onCreateWorkspaceEntry}
+        />
+      )
+    })
+
+    click(container, '[data-workspace-action="new-file"]')
+    changeInput(container, '[data-workspace-tree-inline-editor="create-file"] input', 'notes.md')
+    blurInput(container, '[data-workspace-tree-inline-editor="create-file"] input')
+    expect(onCreateWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      currentMainFilePath: '/Users/example/workspace/paper/main.typ',
+      parentPath: '/Users/example/workspace/paper',
+      name: 'notes.md',
+      kind: 'file'
+    })
+
+    click(container, '[data-workspace-action="new-file"]')
+    changeInput(container, '[data-workspace-tree-inline-editor="create-file"] input', 'main.typ')
+    blurInput(container, '[data-workspace-tree-inline-editor="create-file"] input')
+    expect(onCreateWorkspaceEntry).toHaveBeenCalledTimes(1)
+
+    click(container, '[data-workspace-action="new-folder"]')
+    changeInput(container, '[data-workspace-tree-inline-editor="create-folder"] input', ' ')
+    blurInput(container, '[data-workspace-tree-inline-editor="create-folder"] input')
+    expect(onCreateWorkspaceEntry).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-workspace-tree-inline-editor]')).toBeNull()
+  })
+
   test('confirms internal moves and external copies before mutating the workspace', () => {
     const onMoveWorkspaceEntry = vi.fn()
     const onImportWorkspaceEntries = vi.fn()
@@ -507,6 +555,14 @@ function changeInput(container: HTMLElement, selector: string, value: string): v
       valueSetter?.call(element, value)
       element.dispatchEvent(new Event('input', { bubbles: true }))
     }
+  })
+}
+
+function blurInput(container: HTMLElement, selector: string): void {
+  const element = container.querySelector<HTMLInputElement>(selector)
+  expect(element).toBeTruthy()
+  act(() => {
+    element?.blur()
   })
 }
 

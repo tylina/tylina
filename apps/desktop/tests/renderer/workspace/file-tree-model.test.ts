@@ -5,6 +5,7 @@ import {
   createWorkspaceInternalDragData,
   createWorkspacePathParent,
   parseWorkspaceInternalDragData,
+  resolveWorkspaceTreeCommitName,
   resolveWorkspaceTreeEditName
 } from '../../../src/renderer/src/workspace/file-tree-model'
 
@@ -18,6 +19,47 @@ describe('workspace file tree model', () => {
     expect(resolveWorkspaceTreeEditName({ kind: 'create-file', value: 'notes.md' }))
       .toBe('notes.md')
     expect(resolveWorkspaceTreeEditName({ kind: 'create-file', value: '' })).toBeNull()
+    expect(resolveWorkspaceTreeEditName({ kind: 'create-file', value: ' notes.md ' }))
+      .toBeNull()
+  })
+
+  test('commits only changed names that do not collide with a sibling', () => {
+    const entries = [
+      { path: '/workspace/main.typ', name: 'main.typ' },
+      { path: '/workspace/chapters', name: 'chapters' }
+    ]
+    expect(resolveWorkspaceTreeCommitName({
+      request: { kind: 'create-file', parentPath: '/workspace', depth: 0 },
+      value: 'README',
+      entries
+    })).toBe('README')
+    expect(resolveWorkspaceTreeCommitName({
+      request: { kind: 'create-file', parentPath: '/workspace', depth: 0 },
+      value: 'main.typ',
+      entries
+    })).toBeNull()
+    expect(resolveWorkspaceTreeCommitName({
+      request: {
+        kind: 'rename',
+        path: '/workspace/main.typ',
+        parentPath: '/workspace',
+        depth: 0,
+        initialName: 'main.typ'
+      },
+      value: 'main.typ',
+      entries
+    })).toBeNull()
+    expect(resolveWorkspaceTreeCommitName({
+      request: {
+        kind: 'rename',
+        path: '/workspace/main.typ',
+        parentPath: '/workspace',
+        depth: 0,
+        initialName: 'main.typ'
+      },
+      value: 'notes.md',
+      entries
+    })).toBe('notes.md')
   })
 
   test('rejects names that could escape the selected parent folder', () => {

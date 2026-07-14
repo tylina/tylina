@@ -1,7 +1,9 @@
 .workspaceFileTree {
+  flex: 1 0 auto;
   min-height: 72px;
   padding-bottom: 2px;
   border-radius: 6px;
+  align-content: start;
   transition: background 100ms ease, box-shadow 100ms ease;
 }
 
@@ -64,7 +66,7 @@
   gap: 5px;
   align-items: center;
   min-height: 27px;
-  padding: 2px 6px 2px calc(25px + var(--workspace-file-indent, 0px));
+  padding: 2px 6px 2px calc(7px + var(--workspace-file-indent, 0px));
   color: var(--tylina-text-muted);
 }
 

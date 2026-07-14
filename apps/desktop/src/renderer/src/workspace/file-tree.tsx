@@ -37,7 +37,7 @@ import {
   createWorkspacePathBasename,
   createWorkspacePathParent,
   parseWorkspaceInternalDragData,
-  resolveWorkspaceTreeEditName,
+  resolveWorkspaceTreeCommitName,
   TYLINA_WORKSPACE_ENTRY_DRAG_TYPE,
   type WorkspaceTreeEditRequest
 } from './file-tree-model'
@@ -115,12 +115,7 @@ export function WorkspaceFileTree({
     })
   }
 
-  const submitEdit = (request: WorkspaceTreeEditRequest, value: string): void => {
-    const name = resolveWorkspaceTreeEditName({ kind: request.kind, value })
-    if (!name) {
-      return
-    }
-
+  const submitEdit = (request: WorkspaceTreeEditRequest, name: string): void => {
     if (request.kind === 'rename') {
       onRenameWorkspaceEntry({
         ...mutationBase,
@@ -207,7 +202,12 @@ export function WorkspaceFileTree({
         key={`create:${editRequest.kind}:${parentPath}`}
         request={editRequest}
         onCancel={onCancelEdit}
-        onSubmit={(value) => submitEdit(editRequest, value)}
+        resolveCommitName={(value) => resolveWorkspaceTreeCommitName({
+          request: editRequest,
+          value,
+          entries: workspace.treeItems
+        })}
+        onSubmit={(name) => submitEdit(editRequest, name)}
       />
     )
   }
@@ -236,6 +236,7 @@ export function WorkspaceFileTree({
       </div>
       <div
         className="workspaceFileTree"
+        data-workspace-root-drop-zone
         data-drop-target={dropTargetPath === workspace.rootPath ? 'true' : 'false'}
         onContextMenu={(event) => {
           const target = event.target
@@ -267,7 +268,12 @@ export function WorkspaceFileTree({
                 key={`rename:${item.path}`}
                 request={editRequest}
                 onCancel={onCancelEdit}
-                onSubmit={(value) => submitEdit(editRequest, value)}
+                resolveCommitName={(value) => resolveWorkspaceTreeCommitName({
+                  request: editRequest,
+                  value,
+                  entries: workspace.treeItems
+                })}
+                onSubmit={(name) => submitEdit(editRequest, name)}
               />
             )
           }
@@ -405,14 +411,17 @@ export function WorkspaceFileTree({
 function WorkspaceTreeInlineEditor({
   request,
   onCancel,
+  resolveCommitName,
   onSubmit
 }: {
   request: WorkspaceTreeEditRequest
   onCancel: () => void
-  onSubmit: (value: string) => void
+  resolveCommitName: (value: string) => string | null
+  onSubmit: (name: string) => void
 }): JSX.Element {
   const { t } = useI18n()
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const didFinishRef = useRef(false)
   const [value, setValue] = useState(
     request.kind === 'rename'
       ? request.initialName
@@ -420,7 +429,13 @@ function WorkspaceTreeInlineEditor({
         ? 'untitled.typ'
         : ''
   )
-  const resolvedName = resolveWorkspaceTreeEditName({ kind: request.kind, value })
+  const commitName = resolveCommitName(value)
+
+  const finish = (action: () => void): void => {
+    if (didFinishRef.current) return
+    didFinishRef.current = true
+    action()
+  }
 
   useEffect(() => {
     const input = inputRef.current
@@ -442,7 +457,7 @@ function WorkspaceTreeInlineEditor({
       style={createWorkspaceTreeIndentStyle(request.depth)}
       onSubmit={(event) => {
         event.preventDefault()
-        if (resolvedName) onSubmit(value)
+        if (commitName) finish(() => onSubmit(commitName))
       }}
     >
       {request.kind === 'create-folder' ? (
@@ -456,10 +471,17 @@ function WorkspaceTreeInlineEditor({
         placeholder={request.kind === 'create-file' ? 'untitled.typ' : t('workspace.folderName')}
         aria-label={request.kind === 'rename' ? t('workspace.rename') : t('workspace.createEntry')}
         onChange={(event) => setValue(event.currentTarget.value)}
+        onBlur={() => {
+          if (commitName) {
+            finish(() => onSubmit(commitName))
+          } else {
+            finish(onCancel)
+          }
+        }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault()
-            onCancel()
+            finish(onCancel)
           }
         }}
       />

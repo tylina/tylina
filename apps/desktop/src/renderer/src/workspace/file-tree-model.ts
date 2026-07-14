@@ -11,6 +11,11 @@ export interface WorkspaceInternalDragPayload {
   name: string
 }
 
+export interface WorkspaceTreeNameEntry {
+  path: string
+  name: string
+}
+
 export function resolveWorkspaceTreeEditName({
   kind,
   value
@@ -18,8 +23,31 @@ export function resolveWorkspaceTreeEditName({
   kind: WorkspaceTreeEditRequest['kind']
   value: string
 }): string | null {
-  const name = value.trim()
-  return isSafeWorkspaceEntryName(name) ? name : null
+  return isSafeWorkspaceEntryName(value) ? value : null
+}
+
+export function resolveWorkspaceTreeCommitName({
+  request,
+  value,
+  entries
+}: {
+  request: WorkspaceTreeEditRequest
+  value: string
+  entries: WorkspaceTreeNameEntry[]
+}): string | null {
+  const name = resolveWorkspaceTreeEditName({ kind: request.kind, value })
+  if (!name || (request.kind === 'rename' && name === request.initialName)) {
+    return null
+  }
+
+  const editingPath = request.kind === 'rename' ? normalizeWorkspacePath(request.path) : null
+  const parentPath = normalizeWorkspacePath(request.parentPath)
+  const hasSiblingCollision = entries.some((entry) =>
+    normalizeWorkspacePath(entry.path) !== editingPath &&
+    normalizeWorkspacePath(createWorkspacePathParent(entry.path)) === parentPath &&
+    entry.name === name
+  )
+  return hasSiblingCollision ? null : name
 }
 
 export function isSafeWorkspaceEntryName(name: string): boolean {

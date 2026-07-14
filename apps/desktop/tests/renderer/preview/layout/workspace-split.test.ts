@@ -137,6 +137,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(workspaceFileTreeSource).not.toContain('workspaceResourceTree')
     expect(workspaceSidebarUiSource).toContain('WorkspaceTreeContextMenu')
     expect(workspaceFileTreeSource).toContain('createVisibleWorkspaceTreeItems')
+    expect(workspaceFileTreeSource).toContain('data-workspace-root-drop-zone')
     expect(workspaceFileTreeSource).toContain('visibleTreeItems.map')
     expect(workspaceFileTreeSource).toContain("item.kind === 'folder'")
     expect(workspaceFileTreeSource).toContain('className="workspaceFolderItem"')
@@ -181,6 +182,13 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).not.toContain('.workspaceRecentItem:nth-last-child(2)')
     expect(styles).toContain('.workspaceCurrentHeader')
     expect(styles).toContain('.workspaceCurrentTitle')
+    expect(styles.match(/\.workspaceSidebarBody \{[\s\S]+?\n\}/)?.[0] ?? '').toContain(
+      'flex-direction: column;'
+    )
+    expect(styles.match(/\.workspaceGroup \{[\s\S]+?\n\}/)?.[0] ?? '').toContain(
+      'flex: 1 0 auto;'
+    )
+    expect(styles).toContain('.workspaceFileTree {\n  flex: 1 0 auto;')
     expect(styles).not.toContain('.workspaceSidebarFooter')
     expect(styles).not.toContain(".workspaceSidebar[data-chrome-revealed='true'] .workspaceSidebarFooter")
     expect(styles).not.toContain('.workspaceSidebar:focus-within .workspaceSidebarFooter')

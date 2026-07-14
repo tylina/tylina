@@ -24,7 +24,9 @@
 
 .workspaceSidebarBody {
   position: relative;
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   min-height: 0;
   overflow: auto;
   padding: 0 0 40px;
@@ -658,6 +660,9 @@
 }
 
 .workspaceGroup {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
   padding: 12px 12px 12px;
 }
 
