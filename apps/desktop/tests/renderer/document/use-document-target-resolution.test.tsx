@@ -159,6 +159,27 @@ describe('document target resolution commands', () => {
     expect(getState().documentAnchor?.selectedSourceRange).toEqual(sourceRange(state, 0, 0))
   })
 
+  test('keeps a visible empty-document caret when Backspace has nothing to delete', async () => {
+    const state = selectedState('', 0, 0)
+    const sourceCommands = commandSpies()
+    const documentTargetForSourceOffset = vi.fn()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+    expect(getState().documentAnchor?.selectedSourceRange).toEqual(sourceRange(state, 0, 0))
+    expect(getState().workspace.files[state.workspace.mainFilePath]?.contents).toBe('')
+  })
+
   test('serializes rapid paired navigation so the second Right exits the selected pair', async () => {
     const state = selectedState('*text*', 5, 5)
     const pairRange = sourceRange(state, 0, 6)
