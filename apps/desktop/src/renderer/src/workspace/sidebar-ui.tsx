@@ -522,6 +522,7 @@ function WorkspaceFileTree({
               className="workspaceFileButton"
               data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
               data-main={item.isMain ? 'true' : 'false'}
+              data-can-open-source={item.canOpenAsSource ? 'true' : 'false'}
               data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
               key={item.path}
               style={

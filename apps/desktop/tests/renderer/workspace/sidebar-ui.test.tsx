@@ -242,8 +242,10 @@ describe('WorkspaceSidebar', () => {
     expect(container.querySelectorAll('[data-workspace-file-icon="typst"]')).toHaveLength(1)
     expect(container.querySelector('[data-workspace-file-icon="image"]')).toBeNull()
     expect(container.querySelector('.workspaceResourceTree')).toBeNull()
-
     click(container, '[title="chapters"]')
+    expect(container.querySelector('[title="chapters/intro.typ"]')?.getAttribute(
+      'data-can-open-source'
+    )).toBe('true')
     click(container, '[title="chapters/intro.typ"]')
     expect(onOpenSourceFile).toHaveBeenCalledWith(
       '/Users/example/workspace/paper/chapters/intro.typ'
@@ -254,6 +256,11 @@ describe('WorkspaceSidebar', () => {
     expect(onSwitchMainFile).toHaveBeenCalledWith(
       '/Users/example/workspace/paper/chapters/intro.typ'
     )
+
+    click(container, '[title="images"]')
+    expect(container.querySelector('[title="images/logo.svg"]')?.getAttribute(
+      'data-can-open-source'
+    )).toBe('false')
   })
 
   test('keeps the sidebar in Workspaces when the active recent item is not a workspace', () => {

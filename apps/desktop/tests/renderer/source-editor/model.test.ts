@@ -56,7 +56,7 @@ describe('source editor model', () => {
     })
   })
 
-  test('opens managed non-Typst text as a plain Source document', () => {
+  test('opens managed Markdown with its Monaco language mode', () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
@@ -72,10 +72,31 @@ describe('source editor model', () => {
     })).toEqual({
       filePath: '/workspace/README.md',
       uri: 'file:///workspace/README.md',
-      languageId: 'plaintext',
+      languageId: 'markdown',
       version: 1,
       text: '# Notes\n中文 😀\n'
     })
+  })
+
+  test('selects built-in Monaco language modes without attaching Typst semantics', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: {
+        '/workspace/main.typ': '= Main\n',
+        '/workspace/data.json': '{"answer": 42}\n',
+        '/workspace/notes.txt': 'plain text\n'
+      }
+    })
+
+    expect(createSourceEditorDocument({
+      workspace,
+      filePath: '/workspace/data.json'
+    }).languageId).toBe('json')
+    expect(createSourceEditorDocument({
+      workspace,
+      filePath: '/workspace/notes.txt'
+    }).languageId).toBe('plaintext')
   })
 
   test('uses the attached Monaco model text and monotonic document version for LSP sync', () => {

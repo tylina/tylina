@@ -55,4 +55,14 @@ describe('Typst Monaco bootstrap', () => {
     ).toBe(true)
     expect(model.getLanguageId()).toBe(TYLINA_TYPST_LANGUAGE_ID)
   })
+
+  test('registers built-in highlighting modes for canonical text files', () => {
+    configureMonaco()
+
+    expect(monaco.languages.getLanguages()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'markdown' }),
+      expect.objectContaining({ id: 'json' }),
+      expect.objectContaining({ id: 'yaml' })
+    ]))
+  })
 })

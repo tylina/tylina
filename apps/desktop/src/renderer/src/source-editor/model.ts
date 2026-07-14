@@ -1,4 +1,5 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
+import { createWorkspaceSourceLanguageId } from '../editor/source-repository/source-language'
 import { isSameMonacoSourceEditorUri } from './uri'
 
 export interface LspPosition {
@@ -19,7 +20,7 @@ export interface SourceEditorSelection {
 export interface SourceEditorDocument {
   filePath: string
   uri: string
-  languageId: 'typst' | 'plaintext'
+  languageId: string
   version: number
   text: string
 }
@@ -87,7 +88,7 @@ export function createSourceEditorDocument({
   return {
     filePath,
     uri: createSourceEditorUri({ workspace, filePath }),
-    languageId: filePath.endsWith('.typ') ? 'typst' : 'plaintext',
+    languageId: createWorkspaceSourceLanguageId(filePath),
     version: workspace.sourceRevision + 1,
     text: file.contents
   }

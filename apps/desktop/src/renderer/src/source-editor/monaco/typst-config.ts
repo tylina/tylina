@@ -1,5 +1,7 @@
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
+import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
+import '../../editor/source-repository/monaco-builtin-languages'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import typstTextMateGrammar from '../../tinymist-assets/out/typst.tmLanguage.json?raw'
@@ -46,7 +48,8 @@ export function getTylinaMonacoTheme(): string {
 export function configureMonaco(): void {
   if (!window.MonacoEnvironment) {
     window.MonacoEnvironment = {
-      getWorker() {
+      getWorker(_moduleId, label) {
+        if (label === 'json') return new JsonWorker()
         return new EditorWorker()
       }
     }

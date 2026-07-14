@@ -823,7 +823,7 @@
   font-weight: 600;
 }
 
-.workspaceFileButton[data-can-open-main='false'] {
+.workspaceFileButton[data-can-open-source='false'] {
   color: #858585;
 }
 

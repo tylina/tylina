@@ -1,4 +1,5 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import './monaco-builtin-languages'
 
 import {
   MonacoUndoAdapter,
@@ -17,6 +18,7 @@ import {
   WorkspaceSourceRepository,
   normalizeWorkspaceTextEdits
 } from './workspace-source-repository'
+import { createWorkspaceSourceLanguageId } from './source-language'
 import type {
   Disposable,
   WorkspaceSourceChange,
@@ -98,7 +100,7 @@ export class MonacoWorkspaceSourceRepository {
     this.#repository = new WorkspaceSourceRepository({
       ...repositoryOptions,
       modelFactory: new MonacoWorkspaceTextModelFactory(
-        (filePath) => filePath.endsWith('.typ') ? languageId : 'plaintext',
+        (filePath) => createWorkspaceSourceLanguageId(filePath, languageId),
         createModelUri
       )
     })
