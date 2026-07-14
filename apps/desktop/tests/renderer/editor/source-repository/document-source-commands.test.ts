@@ -153,6 +153,20 @@ describe('DocumentSourceCommands', () => {
     expect(state.selectedSourceRange?.end.offset).toBe('_emph_'.length)
   })
 
+  test('applies an Insert menu plan as one standalone Document source edit', async () => {
+    const harness = createHarness('Text')
+
+    expect(harness.commands.insertMarkup('strong-emphasis')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Text*strong*')
+    expect(state.selectedSourceRange?.start.offset).toBe('Text*'.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('Text*strong'.length)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
+  })
+
   test('applies a provider-planned input slot only to the exact active typing range', async () => {
     const harness = createHarness('/term')
 

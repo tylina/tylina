@@ -2,15 +2,16 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   formatActiveMonacoEditor,
-  registerMonacoFormattingTarget
-} from '../../../../src/renderer/src/source-editor/monaco/format-command'
+  insertIntoActiveMonacoEditor,
+  registerMonacoCommandTarget
+} from '../../../../src/renderer/src/source-editor/monaco/active-editor-command'
 
-describe('active Monaco format command', () => {
+describe('active Monaco menu commands', () => {
   test('runs Monaco document formatting on the latest active source surface', () => {
     const firstRun = vi.fn()
     const secondRun = vi.fn()
-    const first = registerMonacoFormattingTarget(createEditor(firstRun))
-    const second = registerMonacoFormattingTarget(createEditor(secondRun))
+    const first = registerMonacoCommandTarget(createEditor(firstRun))
+    const second = registerMonacoCommandTarget(createEditor(secondRun))
     first.activate()
     second.activate()
 
@@ -24,8 +25,54 @@ describe('active Monaco format command', () => {
     first.dispose()
   })
 
-  test('does nothing without an active Source or Lens Monaco editor', () => {
+  test('does nothing without a registered Monaco editor', () => {
     expect(formatActiveMonacoEditor()).toBe(false)
+  })
+
+  test('applies an Insert menu edit to the active Monaco selection as one undo unit', () => {
+    let source = 'BeforeTextAfter'
+    const pushUndoStop = vi.fn(() => true)
+    const focus = vi.fn()
+    const setSelection = vi.fn()
+    const editor = {
+      focus,
+      getAction: () => null,
+      getModel: () => ({
+        getValue: () => source,
+        getOffsetAt: (position: { column: number }) => position.column - 1,
+        getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+      }),
+      getSelection: () => ({
+        getStartPosition: () => ({ lineNumber: 1, column: 'Before'.length + 1 }),
+        getEndPosition: () => ({ lineNumber: 1, column: 'BeforeText'.length + 1 })
+      }),
+      pushUndoStop,
+      executeEdits: (_owner: string, edits: Array<{ range: {
+        startColumn: number
+        endColumn: number
+      }; text: string }>) => {
+        const edit = edits[0]
+        const start = edit.range.startColumn - 1
+        const end = edit.range.endColumn - 1
+        source = source.slice(0, start) + edit.text + source.slice(end)
+        return true
+      },
+      setSelection
+    }
+    const target = registerMonacoCommandTarget(editor)
+    target.activate()
+
+    expect(insertIntoActiveMonacoEditor('strong-emphasis')).toBe(true)
+    expect(source).toBe('Before*Text*After')
+    expect(pushUndoStop).toHaveBeenCalledTimes(2)
+    expect(setSelection).toHaveBeenCalledWith({
+      startLineNumber: 1,
+      startColumn: 'Before'.length + 1,
+      endLineNumber: 1,
+      endColumn: 'Before*Text*'.length + 1
+    })
+    expect(focus).toHaveBeenCalledOnce()
+    target.dispose()
   })
 })
 

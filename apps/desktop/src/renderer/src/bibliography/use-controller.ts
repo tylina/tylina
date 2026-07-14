@@ -12,7 +12,7 @@ import { createSourceInsertionTarget, type SourceInsertionTarget } from '../edit
 import { createCollapsedSourceRange } from '../editor/source-text'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
-import { focusActiveMonacoEditor } from '../source-editor/monaco/format-command'
+import { focusActiveMonacoEditor } from '../source-editor/monaco/active-editor-command'
 
 export type BibliographyInsertionState =
   | { stage: 'idle' | 'planning' | 'inserting' }

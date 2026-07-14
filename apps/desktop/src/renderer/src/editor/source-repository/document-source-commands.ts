@@ -20,6 +20,8 @@ import { projectWorkspaceSourceSnapshot } from './editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-repository'
 import type { WorkspaceSourceEditResult } from './types'
 import { applyDocumentPlaceholderAnchorRange } from '../state/document-targets'
+import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
+import { createInsertMenuEdit } from '../insert-menu'
 
 interface AcceptedSelection {
   workspaceId: string
@@ -91,6 +93,29 @@ export class DocumentSourceCommands {
       end: context.selection.end,
       insert: text,
       operation: { kind: 'standalone' }
+    })
+  }
+
+  insertMarkup(command: InsertMarkupCommand): WorkspaceSourceEditResult | null {
+    const context = this.#createContext({ allowSemanticTarget: true })
+    if (!context) {
+      return null
+    }
+    const edit = createInsertMenuEdit({
+      command,
+      source: context.source,
+      start: context.selection.start,
+      end: context.selection.end
+    })
+    return this.#apply(context, {
+      start: edit.start,
+      end: edit.end,
+      insert: edit.replacement,
+      operation: { kind: 'standalone' },
+      afterSelection: {
+        start: edit.selectionStart,
+        end: edit.selectionEnd
+      }
     })
   }
 

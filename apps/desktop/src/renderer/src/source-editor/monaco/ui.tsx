@@ -33,7 +33,7 @@ import {
   bindMonacoOverflowWidgetCommands,
   createMonacoOverflowWidgetsHost
 } from './overflow-widgets'
-import { registerMonacoFormattingTarget } from './format-command'
+import { registerMonacoCommandTarget } from './active-editor-command'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -163,7 +163,7 @@ export function MonacoSourceEditor({
       editor,
       domNode: overflowWidgetsHost.domNode
     })
-    const formattingTarget = registerMonacoFormattingTarget(editor)
+    const commandTarget = registerMonacoCommandTarget(editor)
     const activeRangeDecorations = editor.createDecorationsCollection()
     activeRangeDecorationsRef.current = activeRangeDecorations
 
@@ -194,12 +194,12 @@ export function MonacoSourceEditor({
       }),
       editor.onDidFocusEditorText(() => {
         languageProviderHandleRef.current?.activate()
-        formattingTarget.activate()
+        commandTarget.activate()
         onActivate()
       }),
       editor.onMouseDown(() => {
         languageProviderHandleRef.current?.activate()
-        formattingTarget.activate()
+        commandTarget.activate()
         onActivate()
       }),
       editor.onDidCompositionStart(() => {
@@ -261,7 +261,7 @@ export function MonacoSourceEditor({
       diagnosticMarkersRetainer.dispose()
       activeRangeDecorations.clear()
       overflowWidgetCommands.dispose()
-      formattingTarget.dispose()
+      commandTarget.dispose()
       editor.dispose()
       overflowWidgetsHost.dispose()
       compositionGateRef.current.cancel()

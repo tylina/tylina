@@ -16,6 +16,7 @@ import {
   retainMonacoSourceDiagnosticMarkers
 } from '../../source-editor/monaco/diagnostic-marker-registry'
 import { registerSourceEditorHistoryCommands } from '../../source-editor/monaco/history-commands'
+import { registerMonacoCommandTarget } from '../../source-editor/monaco/active-editor-command'
 import {
   bindSourceEditorLanguageProviders,
   type SourceEditorLanguageProviderHandle
@@ -173,6 +174,7 @@ export function DocumentPrefixArea({
       editor,
       domNode: overflowWidgetsHost.domNode
     })
+    const commandTarget = registerMonacoCommandTarget(editor)
     let revealCaretFrame = 0
     let heightFrame = 0
 
@@ -280,6 +282,7 @@ export function DocumentPrefixArea({
     }
     const activate = (): void => {
       languageProviderHandleRef.current?.activate()
+      commandTarget.activate()
       onActivateRef.current(model.getValue(), clampSelection())
       revealPrefixCaret()
     }
@@ -393,6 +396,7 @@ export function DocumentPrefixArea({
       hiddenSuffixDecorationsRef.current?.clear()
       hiddenSuffixDecorationsRef.current = null
       overflowWidgetCommands.dispose()
+      commandTarget.dispose()
       editor.dispose()
       overflowWidgetsHost.dispose()
       markerRetainer.dispose()

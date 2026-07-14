@@ -11,6 +11,7 @@ describe('application menu', () => {
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
     const onOpenQuiver = vi.fn()
+    const onInsertContent = vi.fn()
     const onQuickExportPdf = vi.fn()
     const onOpenExportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
@@ -59,6 +60,7 @@ describe('application menu', () => {
       onOpenTemplateGallery,
       onOpenTemplate,
       onOpenQuiver,
+      onInsertContent,
       onOpenSymbolPalette,
       onOpenFonts,
       onOpenProfiling,
@@ -105,15 +107,64 @@ describe('application menu', () => {
     )
 
     const insertItems = expectSubmenuItems(menu.find((item) => item.label === 'Insert'))
-    insertItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(insertItems.map((item) => item.label ?? item.type)).toEqual([
+      'Heading',
+      'Bullet List',
+      'Numbered List',
+      'Term List',
+      'separator',
+      'Paragraph Break',
+      'Line Break',
+      'separator',
+      'Strong Emphasis',
+      'Emphasis',
+      'Raw Text',
+      'Math',
+      'separator',
+      'Link',
+      'Label',
+      'Reference',
+      'separator',
+      'Table',
+      'Quote',
+      'Footnote',
+      'Outline',
+      'separator',
+      'Symbol Picker…',
+      'Commutative Diagram…'
+    ])
+    const headingItems = expectSubmenuItems(
+      insertItems.find((item) => item.label === 'Heading')
+    )
+    const mathItems = expectSubmenuItems(
+      insertItems.find((item) => item.label === 'Math')
+    )
+    headingItems[0].click?.({} as never, undefined as never, {} as never)
+    mathItems[0].click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Paragraph Break')
+      ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Strong Emphasis')
+      ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Table')
+      ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Symbol Picker…')
+      ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Commutative Diagram…')
+      ?.click?.({} as never, undefined as never, {} as never)
+    expect(onInsertContent.mock.calls).toEqual([
+      ['heading-1'],
+      ['inline-math'],
+      ['paragraph-break'],
+      ['strong-emphasis'],
+      ['table']
+    ])
+    expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenQuiver).toHaveBeenCalledOnce()
 
     const toolItems = expectSubmenuItems(menu.find((item) => item.label === 'Tools'))
     toolItems[0].click?.({} as never, undefined as never, {} as never)
-    toolItems[1].click?.({} as never, undefined as never, {} as never)
+    toolItems[2].click?.({} as never, undefined as never, {} as never)
     toolItems[3].click?.({} as never, undefined as never, {} as never)
-    toolItems[4].click?.({} as never, undefined as never, {} as never)
-    expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenFonts).toHaveBeenCalledOnce()
     expect(onOpenProfiling).toHaveBeenCalledOnce()
     expect(onOpenStatistics).toHaveBeenCalledOnce()

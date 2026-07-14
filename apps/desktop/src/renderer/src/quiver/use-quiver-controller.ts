@@ -16,7 +16,7 @@ import {
   createSourceEditorDocument,
   type SourceEditorInsertionRequest
 } from '../source-editor/model'
-import { focusActiveMonacoEditor } from '../source-editor/monaco/format-command'
+import { focusActiveMonacoEditor } from '../source-editor/monaco/active-editor-command'
 import {
   createQuiverInsertionSource,
   createQuiverPlannedEdit,

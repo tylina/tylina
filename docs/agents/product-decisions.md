@@ -59,7 +59,7 @@
 
 价值很明确，且 Tinymist 已有 symbol 数据和插入能力。Tylina 主要需要重新设计入口和 active editing surface 的插入事务。
 
-已采纳基础 Symbol Palette。它是贴近当前 caret/selection、优先放在下方且空间不足时移到上方的小型非模态浮框，不用居中 modal 遮住文档。符号与 glyph 来自 Tinymist `/symbols`，插入模式由 `modeAt` 决定；Markup symbol 以 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为分隔符。点击候选产生一个 exact range/replacement 的原子 source transaction，不进入普通键盘输入状态机。分类使用可见的纵向滚动列表，不依赖触控板横向手势。入口位于 Tools 菜单，当前支持搜索、分类以及 Document/Source 插入。
+已采纳基础 Symbol Palette。它是贴近当前 caret/selection、优先放在下方且空间不足时移到上方的小型非模态浮框，不用居中 modal 遮住文档。符号与 glyph 来自 Tinymist `/symbols`，插入模式由 `modeAt` 决定；Markup symbol 以 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为分隔符。点击候选产生一个 exact range/replacement 的原子 source transaction，不进入普通键盘输入状态机。分类使用可见的纵向滚动列表，不依赖触控板横向手势。入口位于 Insert 菜单，当前支持搜索、分类以及 Document/Source 插入。
 
 Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 EditTarget，DOM blur 不能让插入位置退回文件开头。Lens target 优先修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed atomic source edit。Stale target 必须刷新或拒绝，不能回退到其它 surface 或猜 offset。每次插入后更新 resulting selection，支持连续插入。
 

@@ -15,7 +15,10 @@ import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
 import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
-import { EDITOR_COMMAND_CHANNELS } from '../shared/editor-commands'
+import {
+  EDITOR_COMMAND_CHANNELS,
+  normalizeInsertMarkupCommand
+} from '../shared/editor-commands'
 import {
   EDITOR_TOOLS_CHANNELS,
   normalizeShowAboutPayload
@@ -45,6 +48,14 @@ const api: TylinaApi = {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.formatDocument, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.formatDocument, listener)
+    },
+    onInsertMarkup(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const command = normalizeInsertMarkupCommand(value)
+        if (command) handler(command)
+      }
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.insertMarkup, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.insertMarkup, listener)
     },
     onTogglePrefixArea(handler) {
       const listener = (): void => handler()

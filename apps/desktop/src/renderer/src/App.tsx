@@ -79,7 +79,10 @@ import { useI18n } from './app/locale'
 import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navigation'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
-import { formatActiveMonacoEditor } from './source-editor/monaco/format-command'
+import {
+  formatActiveMonacoEditor,
+  insertIntoActiveMonacoEditor
+} from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { openDocumentContextMenu } from './document/context-menu'
 import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
@@ -311,13 +314,29 @@ export function App({
     const disposeUndo = commands.onUndo(() => editorHistoryCommandRef.current('undo'))
     const disposeRedo = commands.onRedo(() => editorHistoryCommandRef.current('redo'))
     const disposePrefix = commands.onTogglePrefixArea(() => toggleDocumentPrefixAreaRef.current())
+    const disposeInsert = commands.onInsertMarkup((command) => {
+      const state = editorStateRef.current
+      if (
+        sourceLensDraftRef.current ||
+        state.activeEditingSurface === 'source' ||
+        state.activeEditingSurface === 'prefix'
+      ) {
+        insertIntoActiveMonacoEditor(command)
+        return
+      }
+      documentSourceCommandsRef.current?.insertMarkup(command)
+    })
     const disposeFormat = commands.onFormatDocument(() => {
       const state = editorStateRef.current
-      if (sourceLensDraftRef.current || state.activeEditingSurface === 'source') {
+      if (
+        sourceLensDraftRef.current ||
+        state.activeEditingSurface === 'source' ||
+        state.activeEditingSurface === 'prefix'
+      ) {
         formatActiveMonacoEditor()
       }
     })
-    return () => [disposeUndo, disposeRedo, disposePrefix, disposeFormat]
+    return () => [disposeUndo, disposeRedo, disposePrefix, disposeInsert, disposeFormat]
       .forEach((dispose) => dispose())
   }, [])
   const documentPlannedInput = useDocumentPlannedInput({

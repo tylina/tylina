@@ -12,6 +12,7 @@ import type {
 } from '../../shared/editor-settings'
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
 import { translate, type AppLocale, type LocalePreference } from '../../shared/locale'
+import type { InsertMarkupCommand } from '../../shared/editor-commands'
 
 export function createApplicationMenuTemplate({
   appName,
@@ -27,6 +28,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplateGallery,
   onOpenTemplate,
   onOpenQuiver,
+  onInsertContent,
   onOpenSymbolPalette,
   onOpenFonts,
   onOpenStatistics,
@@ -59,6 +61,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenQuiver: () => void
+  onInsertContent: (command: InsertMarkupCommand) => void
   onOpenSymbolPalette: () => void
   onOpenFonts: () => void
   onOpenStatistics: () => void
@@ -134,10 +137,12 @@ export function createApplicationMenuTemplate({
     },
     {
       label: translate(locale, 'menu.insert'),
-      submenu: [{
-        label: translate(locale, 'menu.commutativeDiagram'),
-        click: onOpenQuiver
-      }]
+      submenu: createInsertSubmenu({
+        locale,
+        onInsertContent,
+        onOpenSymbolPalette,
+        onOpenQuiver
+      })
     },
     {
       label: translate(locale, 'menu.templates'),
@@ -146,10 +151,6 @@ export function createApplicationMenuTemplate({
     {
       label: translate(locale, 'menu.tools'),
       submenu: [
-        {
-          label: translate(locale, 'menu.symbols'),
-          click: onOpenSymbolPalette
-        },
         {
           label: translate(locale, 'menu.fonts'),
           click: onOpenFonts
@@ -261,6 +262,71 @@ export function createApplicationMenuTemplate({
         label: translate(locale, 'menu.about'),
         click: onOpenAbout
       }]
+    }
+  ]
+}
+
+function createInsertSubmenu({
+  locale,
+  onInsertContent,
+  onOpenSymbolPalette,
+  onOpenQuiver
+}: {
+  locale: AppLocale
+  onInsertContent: (command: InsertMarkupCommand) => void
+  onOpenSymbolPalette: () => void
+  onOpenQuiver: () => void
+}): MenuItemConstructorOptions[] {
+  const insert = (
+    key: Parameters<typeof translate>[1],
+    command: InsertMarkupCommand
+  ): MenuItemConstructorOptions => ({
+    label: translate(locale, key),
+    click: () => onInsertContent(command)
+  })
+
+  return [
+    {
+      label: translate(locale, 'menu.heading'),
+      submenu: ([1, 2, 3, 4, 5, 6] as const).map((level) => ({
+        label: translate(locale, 'menu.headingLevel', { level }),
+        click: () => onInsertContent(`heading-${level}`)
+      }))
+    },
+    insert('menu.bulletList', 'bullet-list'),
+    insert('menu.numberedList', 'numbered-list'),
+    insert('menu.termList', 'term-list'),
+    { type: 'separator' },
+    insert('menu.paragraphBreak', 'paragraph-break'),
+    insert('menu.lineBreak', 'line-break'),
+    { type: 'separator' },
+    insert('menu.strongEmphasis', 'strong-emphasis'),
+    insert('menu.emphasis', 'emphasis'),
+    insert('menu.rawText', 'raw-text'),
+    {
+      label: translate(locale, 'menu.math'),
+      submenu: [
+        insert('menu.inlineMath', 'inline-math'),
+        insert('menu.blockMath', 'block-math')
+      ]
+    },
+    { type: 'separator' },
+    insert('menu.link', 'link'),
+    insert('menu.label', 'label'),
+    insert('menu.reference', 'reference'),
+    { type: 'separator' },
+    insert('menu.table', 'table'),
+    insert('menu.quote', 'quote'),
+    insert('menu.footnote', 'footnote'),
+    insert('menu.outline', 'outline'),
+    { type: 'separator' },
+    {
+      label: translate(locale, 'menu.symbols'),
+      click: onOpenSymbolPalette
+    },
+    {
+      label: translate(locale, 'menu.commutativeDiagram'),
+      click: onOpenQuiver
     }
   ]
 }

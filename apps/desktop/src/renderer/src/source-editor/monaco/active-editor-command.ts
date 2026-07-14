@@ -1,0 +1,144 @@
+import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
+import { createInsertMenuEdit } from '../../editor/insert-menu'
+
+interface MonacoPosition {
+  lineNumber: number
+  column: number
+}
+
+interface MonacoSelection {
+  getStartPosition(): MonacoPosition
+  getEndPosition(): MonacoPosition
+}
+
+interface MonacoCommandModel {
+  getValue(): string
+  getOffsetAt(position: MonacoPosition): number
+  getPositionAt(offset: number): MonacoPosition
+}
+
+interface MonacoCommandEditor {
+  getAction(id: string): { run(): unknown } | null
+  focus(): void
+  getModel?(): MonacoCommandModel | null
+  getSelection?(): MonacoSelection | null
+  pushUndoStop?(): boolean
+  executeEdits?(
+    source: string,
+    edits: Array<{
+      range: {
+        startLineNumber: number
+        startColumn: number
+        endLineNumber: number
+        endColumn: number
+      }
+      text: string
+      forceMoveMarkers: boolean
+    }>
+  ): boolean
+  setSelection?(selection: {
+    startLineNumber: number
+    startColumn: number
+    endLineNumber: number
+    endColumn: number
+  }): void
+}
+
+interface MonacoCommandTarget {
+  editor: MonacoCommandEditor
+}
+
+export interface MonacoCommandTargetHandle {
+  activate(): void
+  dispose(): void
+}
+
+const targets: MonacoCommandTarget[] = []
+let activeTarget: MonacoCommandTarget | null = null
+
+export function registerMonacoCommandTarget(
+  editor: MonacoCommandEditor
+): MonacoCommandTargetHandle {
+  const target = { editor }
+  targets.push(target)
+  activeTarget ??= target
+
+  return {
+    activate() {
+      activeTarget = target
+    },
+    dispose() {
+      const index = targets.indexOf(target)
+      if (index >= 0) targets.splice(index, 1)
+      if (activeTarget === target) activeTarget = targets.at(-1) ?? null
+    }
+  }
+}
+
+export function formatActiveMonacoEditor(): boolean {
+  const action = activeTarget?.editor.getAction('editor.action.formatDocument')
+  if (!action) return false
+  void action.run()
+  return true
+}
+
+export function insertIntoActiveMonacoEditor(command: InsertMarkupCommand): boolean {
+  const editor = activeTarget?.editor
+  const model = editor?.getModel?.()
+  const selection = editor?.getSelection?.()
+  if (
+    !editor ||
+    !model ||
+    !selection ||
+    !editor.executeEdits ||
+    !editor.setSelection
+  ) {
+    return false
+  }
+
+  const startPosition = selection.getStartPosition()
+  const endPosition = selection.getEndPosition()
+  const edit = createInsertMenuEdit({
+    command,
+    source: model.getValue(),
+    start: model.getOffsetAt(startPosition),
+    end: model.getOffsetAt(endPosition)
+  })
+  editor.pushUndoStop?.()
+  const applied = editor.executeEdits('tylina.insert-markup', [{
+    range: {
+      startLineNumber: startPosition.lineNumber,
+      startColumn: startPosition.column,
+      endLineNumber: endPosition.lineNumber,
+      endColumn: endPosition.column
+    },
+    text: edit.replacement,
+    forceMoveMarkers: true
+  }])
+  if (!applied) return false
+
+  const nextStart = model.getPositionAt(edit.selectionStart)
+  const nextEnd = model.getPositionAt(edit.selectionEnd)
+  editor.setSelection({
+    startLineNumber: nextStart.lineNumber,
+    startColumn: nextStart.column,
+    endLineNumber: nextEnd.lineNumber,
+    endColumn: nextEnd.column
+  })
+  editor.pushUndoStop?.()
+  editor.focus()
+  return true
+}
+
+export function focusActiveMonacoEditor(): boolean {
+  if (!activeTarget) return false
+  activeTarget.editor.focus()
+  return true
+}
+
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    targets.length = 0
+    activeTarget = null
+  })
+}
