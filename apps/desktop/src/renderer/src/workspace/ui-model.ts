@@ -91,6 +91,7 @@ export function createWorkspaceSidebarModel({
   activeWorkspaceRootPath,
   activeFilePath,
   recentEntries,
+  workspaceFolderPaths,
   isCollapsed = false,
   locale = 'en'
 }: {
@@ -99,6 +100,7 @@ export function createWorkspaceSidebarModel({
   activeWorkspaceRootPath?: string
   activeFilePath?: string
   recentEntries?: PersistedRecentEntry[]
+  workspaceFolderPaths?: string[]
   isCollapsed?: boolean
   locale?: string
 }): WorkspaceSidebarModel {
@@ -113,6 +115,7 @@ export function createWorkspaceSidebarModel({
           workspace.rootPath === activeRootPath
             ? activeFilePath ?? workspace.mainFilePath
             : undefined,
+        folderPaths: workspace.rootPath === activeRootPath ? workspaceFolderPaths : undefined,
         locale
       })
     ),
@@ -124,6 +127,10 @@ export function createWorkspaceSidebarModel({
             isActive: browsingWorkspace.rootPath === activeRootPath,
             activeFilePath:
               browsingWorkspace.rootPath === activeRootPath ? activeFilePath : undefined,
+            folderPaths:
+              browsingWorkspace.rootPath === activeRootPath
+                ? workspaceFolderPaths ?? browsingWorkspace.folders
+                : browsingWorkspace.folders,
             locale
           })
         ]
@@ -145,18 +152,20 @@ export function createWorkspaceSidebarModel({
 
 type WorkspaceSidebarFileSource = Pick<
   PersistedWorkspaceRecord,
-  'rootPath' | 'mainFilePath' | 'files' | 'resources'
+  'rootPath' | 'mainFilePath' | 'folders' | 'files' | 'resources'
 >
 
 function createWorkspaceSidebarWorkspaceFromRecord({
   workspace,
   isActive,
   activeFilePath,
+  folderPaths,
   locale
 }: {
   workspace: PersistedWorkspaceRecord
   isActive: boolean
   activeFilePath?: string | null
+  folderPaths?: string[]
   locale: string
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
@@ -187,7 +196,10 @@ function createWorkspaceSidebarWorkspaceFromRecord({
     entryCount: files.length + resources.length,
     mainFilePath: workspace.mainFilePath,
     files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
-    treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
+    treeItems: createWorkspaceSidebarTreeItems({
+      workspace: { ...workspace, folders: folderPaths ?? workspace.folders },
+      activePath
+    }),
     resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
   }
 }
@@ -196,11 +208,13 @@ function createWorkspaceSidebarWorkspace({
   workspace,
   isActive,
   activeFilePath,
+  folderPaths,
   locale
 }: {
   workspace: WorkspaceState
   isActive: boolean
   activeFilePath?: string
+  folderPaths?: string[]
   locale: string
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
@@ -226,7 +240,10 @@ function createWorkspaceSidebarWorkspace({
     entryCount: files.length + resources.length,
     mainFilePath: workspace.mainFilePath,
     files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
-    treeItems: createWorkspaceSidebarTreeItems({ workspace, activePath }),
+    treeItems: createWorkspaceSidebarTreeItems({
+      workspace: { ...workspace, folders: folderPaths },
+      activePath
+    }),
     resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
   }
 }
@@ -288,12 +305,12 @@ function createWorkspaceSidebarTreeItems({
   const items: WorkspaceSidebarTreeItem[] = []
   const emittedFolders = new Set<string>()
 
-  for (const entry of createWorkspaceSidebarTreeFileEntries(workspace)) {
+  for (const entry of createWorkspaceSidebarTreeEntries(workspace)) {
     const relativePath = createWorkspaceRelativePath(workspace.rootPath, entry.path)
     const segments = relativePath.split('/').filter(Boolean)
     let folderRelativePath = ''
 
-    for (const segment of segments.slice(0, -1)) {
+    for (const segment of entry.kind === 'folder' ? segments : segments.slice(0, -1)) {
       folderRelativePath = folderRelativePath ? `${folderRelativePath}/${segment}` : segment
       if (emittedFolders.has(folderRelativePath)) {
         continue
@@ -301,6 +318,10 @@ function createWorkspaceSidebarTreeItems({
 
       emittedFolders.add(folderRelativePath)
       items.push(createWorkspaceSidebarTreeFolder({ workspace, relativePath: folderRelativePath }))
+    }
+
+    if (entry.kind === 'folder') {
+      continue
     }
 
     items.push({
@@ -312,23 +333,36 @@ function createWorkspaceSidebarTreeItems({
   return items
 }
 
-function createWorkspaceSidebarTreeFileEntries(
+function createWorkspaceSidebarTreeEntries(
   workspace: WorkspaceSidebarFileSource
-): Array<{ path: string }> {
-  const entries = new Map<string, { path: string }>()
+): Array<{ path: string; kind: 'file' | 'folder' }> {
+  const entries = new Map<string, { path: string; kind: 'file' | 'folder' }>()
   for (const path of Object.keys(workspace.files)) {
-    entries.set(path, { path })
+    entries.set(path, { path, kind: 'file' })
   }
   for (const resource of Object.values(workspace.resources)) {
-    entries.set(resource.path, { path: resource.path })
+    entries.set(resource.path, { path: resource.path, kind: 'file' })
+  }
+  for (const path of workspace.folders ?? []) {
+    if (!entries.has(path)) {
+      entries.set(path, { path, kind: 'folder' })
+    }
   }
 
   return Array.from(entries.values()).sort((left, right) =>
     compareWorkspaceTreeEntryPaths(
-      createWorkspaceRelativePath(workspace.rootPath, left.path),
-      createWorkspaceRelativePath(workspace.rootPath, right.path)
+      createWorkspaceTreeSortPath(workspace.rootPath, left),
+      createWorkspaceTreeSortPath(workspace.rootPath, right)
     )
   )
+}
+
+function createWorkspaceTreeSortPath(
+  rootPath: string,
+  entry: { path: string; kind: 'file' | 'folder' }
+): string {
+  const relativePath = createWorkspaceRelativePath(rootPath, entry.path)
+  return entry.kind === 'folder' ? `${relativePath}/\0` : relativePath
 }
 
 function createWorkspaceSidebarFileKind({

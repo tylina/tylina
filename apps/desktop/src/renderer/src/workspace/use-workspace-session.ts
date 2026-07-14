@@ -12,6 +12,8 @@ import type {
   PersistedWorkspaceRecord,
   WorkspaceCreateEntryRequest,
   WorkspaceDeleteEntryRequest,
+  WorkspaceImportEntriesRequest,
+  WorkspaceMoveEntryRequest,
   WorkspacePersistenceApi,
   WorkspaceRenameEntryResult,
   WorkspaceRenameEntryRequest
@@ -28,13 +30,15 @@ import {
   filterPersistedRecentEntriesByRemovedIds,
   mergePersistedRecentEntries,
   reconcileWorkspaceFolderSnapshot,
+  removeDeletedWorkspacePathFromRecord,
   removePersistedRecentEntry,
   replacePersistedRecentEntry,
   selectNextPersistedRecentEntryAfterRemoval
 } from './persistence-model'
 import {
   remapEditorWorkspacePaths,
-  remapPersistedWorkspaceRecordPaths
+  remapPersistedWorkspaceRecordPaths,
+  remapWorkspacePath
 } from './path-move'
 import {
   createDraftWorkspaceOpenResult,
@@ -45,6 +49,7 @@ import {
 export interface WorkspaceSessionController {
   workspaceRecentEntries: PersistedRecentEntry[]
   browsingWorkspaceRecord: PersistedWorkspaceRecord | null
+  workspaceFolderPaths: string[]
   hasLoadedWorkspaceSession: boolean
   applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
   handleRequestOpenItem(): Promise<'file' | 'workspace' | null>
@@ -56,6 +61,8 @@ export interface WorkspaceSessionController {
   handleOpenWorkspaceSourceFile(filePath: string): void
   handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void
   handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void
+  handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void
+  handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void
   handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void
   handleRevealWorkspacePath(path: string): void
   handleShowWorkspacePathInfo(path: string): void
@@ -89,6 +96,9 @@ export function useWorkspaceSession({
   >([])
   const [browsingWorkspaceRecord, setBrowsingWorkspaceRecord] =
     useState<PersistedWorkspaceRecord | null>(null)
+  const [workspaceFolderPaths, setWorkspaceFolderPaths] = useState<string[]>([])
+  const workspaceFolderPathsRef = useRef(workspaceFolderPaths)
+  workspaceFolderPathsRef.current = workspaceFolderPaths
   const browsingWorkspaceRecordRef = useRef(browsingWorkspaceRecord)
   browsingWorkspaceRecordRef.current = browsingWorkspaceRecord
   const diskWorkspaceRecordRef = useRef<PersistedWorkspaceRecord | null>(null)
@@ -130,6 +140,7 @@ export function useWorkspaceSession({
             )
               ? restoredWorkspace
               : null
+          setWorkspaceFolderPaths(restoredWorkspace?.folders ?? [])
           setWorkspaceRecentEntries(session.recentEntries)
           if (browsingWorkspace) {
             setBrowsingWorkspaceRecord(browsingWorkspace)
@@ -224,6 +235,7 @@ export function useWorkspaceSession({
             nextDisk
           })
           diskWorkspaceRecordRef.current = nextDisk
+          setWorkspaceFolderPaths(nextDisk.folders ?? [])
 
           if (browsingWorkspaceRecordRef.current?.rootPath === rootPath) {
             setBrowsingWorkspaceRecord(refreshedRecord)
@@ -286,7 +298,8 @@ export function useWorkspaceSession({
           : createPersistedWorkspaceSessionFromEditorState({
               state: editorStateRef.current,
               sidebarCollapsed: isWorkspaceSidebarCollapsed,
-              recentEntries: workspaceRecentEntriesRef.current
+              recentEntries: workspaceRecentEntriesRef.current,
+              folders: workspaceFolderPathsRef.current
             })
       const filteredSession = {
         ...session,
@@ -311,6 +324,7 @@ export function useWorkspaceSession({
     editorState.mode,
     editorState.activeSourceFilePath,
     workspaceRecentEntries,
+    workspaceFolderPaths,
     isWorkspaceSidebarCollapsed
   ])
 
@@ -423,6 +437,9 @@ export function useWorkspaceSession({
             previousDisk,
             result.pathMove
           )
+          setWorkspaceFolderPaths((paths) =>
+            paths.map((path) => remapWorkspacePath(path, result.pathMove!))
+          )
         }
       })
       .catch((error) => console.error('Rename recent workspace failed', error))
@@ -462,6 +479,9 @@ export function useWorkspaceSession({
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
     diskWorkspaceRecordRef.current =
       result.recentEntry.kind === 'workspace' ? result.workspace : null
+    setWorkspaceFolderPaths(
+      result.recentEntry.kind === 'workspace' ? result.workspace.folders ?? [] : []
+    )
     removedRecentEntryIdsRef.current.delete(createPersistedRecentEntryId(result.recentEntry))
     if (isBrowsingWorkspaceOpenResult(result)) {
       const nextRecentEntries = mergePersistedRecentEntries([
@@ -521,7 +541,7 @@ export function useWorkspaceSession({
 
     void workspacePersistence
       .createWorkspaceEntry(request)
-      .then(applyWorkspaceMutationRecord)
+      .then((record) => applyWorkspaceMutationRecord(record))
       .catch((error) => console.error('Create workspace entry failed', error))
   }
 
@@ -536,6 +556,28 @@ export function useWorkspaceSession({
       .catch((error) => console.error('Rename workspace entry failed', error))
   }
 
+  function handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .moveWorkspaceEntry(request)
+      .then(applyWorkspaceRenameMutationResult)
+      .catch((error) => console.error('Move workspace entry failed', error))
+  }
+
+  function handleImportWorkspaceEntries(request: WorkspaceImportEntriesRequest): void {
+    if (!workspacePersistence) {
+      return
+    }
+
+    void workspacePersistence
+      .importWorkspaceEntries(request)
+      .then((record) => applyWorkspaceMutationRecord(record))
+      .catch((error) => console.error('Import workspace entries failed', error))
+  }
+
   function handleDeleteWorkspaceEntry(request: WorkspaceDeleteEntryRequest): void {
     if (!workspacePersistence) {
       return
@@ -543,7 +585,7 @@ export function useWorkspaceSession({
 
     void workspacePersistence
       .deleteWorkspaceEntry(request)
-      .then(applyWorkspaceMutationRecord)
+      .then((record) => applyWorkspaceMutationRecord(record, request.path))
       .catch((error) => console.error('Delete workspace entry failed', error))
   }
 
@@ -587,15 +629,57 @@ export function useWorkspaceSession({
       .catch((error) => console.error('Copy workspace text failed', error))
   }
 
-  function applyWorkspaceMutationRecord(record: PersistedWorkspaceRecord | null): void {
+  function applyWorkspaceMutationRecord(
+    record: PersistedWorkspaceRecord | null,
+    deletedPath?: string
+  ): void {
     if (!record) {
       return
     }
 
-    applyPersistedWorkspaceOpenResult({
-      workspace: record,
-      recentEntry: createRecentEntryForWorkspaceMutation(record)
+    const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
+    const currentState = editorStateRef.current
+    const currentRecord =
+      currentBrowsingWorkspace?.rootPath === record.rootPath
+        ? currentBrowsingWorkspace
+        : currentState.workspace.rootPath === record.rootPath
+          ? createPersistedWorkspaceRecord({
+              workspace: currentState.workspace,
+              activeSourceFilePath: currentState.activeSourceFilePath,
+              folders: workspaceFolderPathsRef.current
+            })
+          : null
+    const previousDisk = diskWorkspaceRecordRef.current
+    if (!currentRecord || previousDisk?.rootPath !== record.rootPath) {
+      return
+    }
+
+    let reconciledRecord = reconcileWorkspaceFolderSnapshot({
+      current: currentRecord,
+      previousDisk,
+      nextDisk: record
     })
+    if (deletedPath) {
+      reconciledRecord = removeDeletedWorkspacePathFromRecord({
+        current: reconciledRecord,
+        nextDisk: record,
+        deletedPath
+      })
+    }
+
+    workspaceRefreshGenerationRef.current += 1
+    diskWorkspaceRecordRef.current = record
+    setWorkspaceFolderPaths(record.folders ?? [])
+
+    if (currentBrowsingWorkspace?.rootPath === record.rootPath || !reconciledRecord.mainFilePath) {
+      setBrowsingWorkspaceRecord(reconciledRecord)
+    } else {
+      const refreshedState = applyWorkspaceFolderRefreshToEditorState(currentState, reconciledRecord)
+      if (refreshedState !== currentState) {
+        replaceEditorState(refreshedState)
+      }
+    }
+    updateRecentEntryAfterWorkspaceMutation(record)
   }
 
   function applyWorkspaceRenameMutationResult(result: WorkspaceRenameEntryResult | null): void {
@@ -604,6 +688,7 @@ export function useWorkspaceSession({
     }
 
     const { workspace, pathMove } = result
+    workspaceRefreshGenerationRef.current += 1
     const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
     if (currentBrowsingWorkspace?.rootPath === workspace.rootPath) {
       setBrowsingWorkspaceRecord(remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, pathMove))
@@ -615,7 +700,14 @@ export function useWorkspaceSession({
     if (previousDisk?.rootPath === workspace.rootPath) {
       diskWorkspaceRecordRef.current = workspace
     }
+    setWorkspaceFolderPaths(workspace.folders ?? [])
 
+    updateRecentEntryAfterWorkspaceMutation(workspace)
+  }
+
+  function updateRecentEntryAfterWorkspaceMutation(
+    workspace: PersistedWorkspaceRecord
+  ): void {
     const currentRecentEntry = workspaceRecentEntriesRef.current.find(
       (entry) => entry.kind === 'workspace' && entry.rootPath === workspace.rootPath
     )
@@ -639,6 +731,7 @@ export function useWorkspaceSession({
   return {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
+    workspaceFolderPaths,
     hasLoadedWorkspaceSession,
     applyPersistedWorkspaceOpenResult,
     handleRequestOpenItem,
@@ -650,6 +743,8 @@ export function useWorkspaceSession({
     handleOpenWorkspaceSourceFile,
     handleCreateWorkspaceEntry,
     handleRenameWorkspaceEntry,
+    handleMoveWorkspaceEntry,
+    handleImportWorkspaceEntries,
     handleDeleteWorkspaceEntry,
     handleRevealWorkspacePath,
     handleShowWorkspacePathInfo,
@@ -731,21 +826,6 @@ function areWorkspaceResourceRecordsEqual(
         left[path]?.contentsBase64 === right[path]?.contentsBase64
     )
   )
-}
-
-function createRecentEntryForWorkspaceMutation(record: PersistedWorkspaceRecord): PersistedRecentEntry {
-  return {
-    kind: 'workspace',
-    rootPath: record.rootPath,
-    mainFilePath: record.mainFilePath,
-    label: basename(record.rootPath),
-    updatedAt: Date.now()
-  }
-}
-
-function basename(path: string): string {
-  const normalizedPath = path.replace(/\\/g, '/').replace(/\/+$/u, '')
-  return normalizedPath.slice(normalizedPath.lastIndexOf('/') + 1)
 }
 
 function isActiveRecentEntryForEditorState(

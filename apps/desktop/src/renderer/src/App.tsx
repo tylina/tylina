@@ -179,6 +179,7 @@ export function App({
   const {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
+    workspaceFolderPaths,
     hasLoadedWorkspaceSession,
     applyPersistedWorkspaceOpenResult,
     handleRequestOpenItem,
@@ -190,6 +191,8 @@ export function App({
     handleOpenWorkspaceSourceFile,
     handleCreateWorkspaceEntry,
     handleRenameWorkspaceEntry,
+    handleMoveWorkspaceEntry,
+    handleImportWorkspaceEntries,
     handleDeleteWorkspaceEntry,
     handleRevealWorkspacePath,
     handleShowWorkspacePathInfo,
@@ -431,6 +434,7 @@ export function App({
         : sourcePaneState.filePath
       : undefined,
     recentEntries: workspaceRecentEntries,
+    workspaceFolderPaths,
     isCollapsed: isWorkspaceSidebarCollapsed,
     locale
   })
@@ -653,6 +657,9 @@ export function App({
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
         onCreateWorkspaceEntry={handleCreateWorkspaceEntry}
         onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
+        onMoveWorkspaceEntry={handleMoveWorkspaceEntry}
+        onImportWorkspaceEntries={handleImportWorkspaceEntries}
+        resolveDroppedFilePath={workspacePersistence?.resolveDroppedFilePath}
         onDeleteWorkspaceEntry={handleDeleteWorkspaceEntry}
         onRevealWorkspacePath={handleRevealWorkspacePath}
         onShowWorkspacePathInfo={handleShowWorkspacePathInfo}

@@ -46,6 +46,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
   rootPath: string
   mainFilePath: string | null
   activeSourceFilePath: string | null
+  folders?: string[]
   files: Record<string, { path: string; contents: string }>
   resources: Record<string, WorkspaceResource>
 }>(record: T, pathMove: WorkspacePathMove): T {
@@ -54,6 +55,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
     rootPath: remapWorkspacePath(record.rootPath, pathMove),
     mainFilePath: remapNullableWorkspacePath(record.mainFilePath, pathMove),
     activeSourceFilePath: remapNullableWorkspacePath(record.activeSourceFilePath, pathMove),
+    folders: record.folders?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(record.files, pathMove),
     resources: remapWorkspaceResources(record.resources, pathMove)
   }

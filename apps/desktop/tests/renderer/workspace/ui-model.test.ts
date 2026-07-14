@@ -461,6 +461,31 @@ describe('workspace UI model', () => {
     ])
   })
 
+  test('keeps empty workspace folders visible in the file tree', () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/Users/example/workspace/paper',
+      mainFilePath: '/Users/example/workspace/paper/main.typ',
+      files: {
+        '/Users/example/workspace/paper/main.typ': '= Paper\n'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      workspaceFolderPaths: [
+        '/Users/example/workspace/paper/assets',
+        '/Users/example/workspace/paper/chapters/drafts'
+      ]
+    })
+
+    expect(model.workspaces[0]?.treeItems).toEqual([
+      expect.objectContaining({ kind: 'folder', relativePath: 'assets' }),
+      expect.objectContaining({ kind: 'folder', relativePath: 'chapters' }),
+      expect.objectContaining({ kind: 'folder', relativePath: 'chapters/drafts' }),
+      expect.objectContaining({ kind: 'file', relativePath: 'main.typ' })
+    ])
+  })
+
   test('marks collapsed state and non-Typst files so the UI does not guess main-file actions', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',

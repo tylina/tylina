@@ -12,19 +12,21 @@ import {
 } from '@tabler/icons-react'
 
 import type {
-  WorkspaceCreateEntryRequest,
-  WorkspaceDeleteEntryRequest,
-  WorkspaceRenameEntryRequest
+  WorkspaceDeleteEntryRequest
 } from '../../../shared/workspace-persistence'
 import type {
   WorkspaceSidebarRecentEntry,
   WorkspaceSidebarTreeItem,
   WorkspaceSidebarWorkspace
 } from './ui-model'
+import {
+  createWorkspacePathParent,
+  type WorkspaceTreeEditRequest
+} from './file-tree-model'
 
 export interface WorkspaceTreeContextItem {
   workspace: WorkspaceSidebarWorkspace
-  item: WorkspaceSidebarTreeItem
+  item: WorkspaceSidebarTreeItem | null
 }
 
 export interface WorkspaceContextMenuState {
@@ -39,27 +41,12 @@ export interface WorkspaceRecentContextMenuState {
   entry: WorkspaceSidebarRecentEntry
 }
 
-export type WorkspaceNameDialogRequest =
-  | {
-      kind: 'create-entry'
-      request: Omit<WorkspaceCreateEntryRequest, 'name'>
-      initialName: string
-      title: string
-      submitLabel: 'Create'
-    }
-  | {
-      kind: 'rename-tree-entry'
-      request: Omit<WorkspaceRenameEntryRequest, 'name'>
-      initialName: string
-      title: string
-      submitLabel: 'Rename'
-    }
-  | {
-      kind: 'rename-recent'
-      entry: WorkspaceSidebarRecentEntry
-      initialName: string
-      submitLabel: 'Rename'
-    }
+export interface WorkspaceNameDialogRequest {
+  kind: 'rename-recent'
+  entry: WorkspaceSidebarRecentEntry
+  initialName: string
+  submitLabel: 'Rename'
+}
 
 export interface WorkspaceDeleteDialogRequest {
   request: WorkspaceDeleteEntryRequest
@@ -70,7 +57,7 @@ export function WorkspaceTreeContextMenu({
   menuRef,
   state,
   onClose,
-  onRequestNameDialog,
+  onRequestTreeEdit,
   onRequestDelete,
   onRevealWorkspacePath,
   onShowInfo,
@@ -81,7 +68,7 @@ export function WorkspaceTreeContextMenu({
   menuRef: RefObject<HTMLDivElement | null>
   state: WorkspaceContextMenuState
   onClose: () => void
-  onRequestNameDialog: (request: WorkspaceNameDialogRequest) => void
+  onRequestTreeEdit: (request: WorkspaceTreeEditRequest) => void
   onRequestDelete: (request: WorkspaceDeleteEntryRequest, name: string) => void
   onRevealWorkspacePath: (path: string) => void
   onShowInfo: (item: WorkspaceTreeContextItem) => void
@@ -90,10 +77,17 @@ export function WorkspaceTreeContextMenu({
   onSearch: (query: string) => void
 }): JSX.Element {
   const { workspace, item } = state.item
+  const path = item?.path ?? workspace.rootPath
   const createRequestBase = {
     rootPath: workspace.rootPath,
     currentMainFilePath: workspace.mainFilePath
   }
+  const createParentPath = item?.kind === 'folder'
+    ? item.path
+    : item
+      ? createWorkspacePathParent(item.path)
+      : workspace.rootPath
+  const createDepth = item?.kind === 'folder' ? item.depth + 1 : item?.depth ?? 0
 
   return (
     <div
@@ -107,16 +101,10 @@ export function WorkspaceTreeContextMenu({
         icon={<IconFilePlus size={15} stroke={1.8} />}
         label="New file"
         onClick={() => {
-          onRequestNameDialog({
-            kind: 'create-entry',
-            request: {
-              ...createRequestBase,
-              parentPath: createWorkspaceContextParentPath(item),
-              kind: 'file'
-            },
-            initialName: '',
-            title: 'New file',
-            submitLabel: 'Create'
+          onRequestTreeEdit({
+            kind: 'create-file',
+            parentPath: createParentPath,
+            depth: createDepth
           })
           onClose()
         }}
@@ -125,16 +113,10 @@ export function WorkspaceTreeContextMenu({
         icon={<IconFolderPlus size={15} stroke={1.8} />}
         label="New folder"
         onClick={() => {
-          onRequestNameDialog({
-            kind: 'create-entry',
-            request: {
-              ...createRequestBase,
-              parentPath: createWorkspaceContextParentPath(item),
-              kind: 'folder'
-            },
-            initialName: '',
-            title: 'New folder',
-            submitLabel: 'Create'
+          onRequestTreeEdit({
+            kind: 'create-folder',
+            parentPath: createParentPath,
+            depth: createDepth
           })
           onClose()
         }}
@@ -143,25 +125,29 @@ export function WorkspaceTreeContextMenu({
         icon={<IconSearch size={15} stroke={1.8} />}
         label="Search"
         onClick={() => {
-          onSearch(item.kind === 'folder' ? item.relativePath : item.name)
+          onSearch(item?.kind === 'folder' ? item.relativePath : item?.name ?? '')
           onClose()
         }}
       />
-      <WorkspaceContextMenuSeparator />
-      <WorkspaceContextMenuButton
-        icon={<IconPencil size={15} stroke={1.8} />}
-        label="Rename"
-        onClick={() => {
-          onRequestNameDialog({
-            kind: 'rename-tree-entry',
-            request: { ...createRequestBase, path: item.path },
-            initialName: item.name,
-            title: item.kind === 'folder' ? 'Rename folder' : 'Rename file',
-            submitLabel: 'Rename'
-          })
-          onClose()
-        }}
-      />
+      {item ? (
+        <>
+          <WorkspaceContextMenuSeparator />
+          <WorkspaceContextMenuButton
+            icon={<IconPencil size={15} stroke={1.8} />}
+            label="Rename"
+            onClick={() => {
+              onRequestTreeEdit({
+                kind: 'rename',
+                path: item.path,
+                parentPath: createWorkspacePathParent(item.path),
+                depth: item.depth,
+                initialName: item.name
+              })
+              onClose()
+            }}
+          />
+        </>
+      ) : <WorkspaceContextMenuSeparator />}
       <WorkspaceContextMenuButton
         icon={<IconInfoCircle size={15} stroke={1.8} />}
         label="Show info"
@@ -174,41 +160,45 @@ export function WorkspaceTreeContextMenu({
         icon={<IconExternalLink size={15} stroke={1.8} />}
         label="Open with default application"
         onClick={() => {
-          onOpenPath(item.path)
+          onOpenPath(path)
           onClose()
         }}
       />
-      <WorkspaceContextMenuButton
-        icon={<IconTrash size={15} stroke={1.8} />}
-        label="Delete"
-        destructive
-        onClick={() => {
-          onRequestDelete({ ...createRequestBase, path: item.path }, item.name)
-          onClose()
-        }}
-      />
+      {item ? (
+        <WorkspaceContextMenuButton
+          icon={<IconTrash size={15} stroke={1.8} />}
+          label="Delete"
+          destructive
+          onClick={() => {
+            onRequestDelete({ ...createRequestBase, path: item.path }, item.name)
+            onClose()
+          }}
+        />
+      ) : null}
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconCopy size={15} stroke={1.8} />}
         label="Copy full path"
         onClick={() => {
-          onCopyText(item.path)
+          onCopyText(path)
           onClose()
         }}
       />
-      <WorkspaceContextMenuButton
-        icon={<IconCopy size={15} stroke={1.8} />}
-        label="Copy relative path"
-        onClick={() => {
-          onCopyText(item.relativePath)
-          onClose()
-        }}
-      />
+      {item ? (
+        <WorkspaceContextMenuButton
+          icon={<IconCopy size={15} stroke={1.8} />}
+          label="Copy relative path"
+          onClick={() => {
+            onCopyText(item.relativePath)
+            onClose()
+          }}
+        />
+      ) : null}
       <WorkspaceContextMenuButton
         icon={<IconExternalLink size={15} stroke={1.8} />}
         label="Reveal in File Manager"
         onClick={() => {
-          onRevealWorkspacePath(item.path)
+          onRevealWorkspacePath(path)
           onClose()
         }}
       />
@@ -331,17 +321,14 @@ export function WorkspaceNameDialog({
 }): JSX.Element {
   const [name, setName] = useState(request.initialName)
   const normalizedName = name.trim()
-  const title =
-    request.kind === 'rename-recent'
-      ? request.entry.kind === 'untitled'
-        ? 'Rename Draft'
-        : request.entry.kind === 'file'
-          ? 'Rename file'
-          : 'Rename workspace'
-      : request.title
+  const title = request.entry.kind === 'untitled'
+    ? 'Rename Draft'
+    : request.entry.kind === 'file'
+      ? 'Rename file'
+      : 'Rename workspace'
   const canSubmit =
     normalizedName.length > 0 &&
-    (request.kind === 'create-entry' || normalizedName !== request.initialName)
+    normalizedName !== request.initialName
 
   return (
     <div
@@ -481,14 +468,4 @@ function WorkspaceContextMenuButton({
 
 function WorkspaceContextMenuSeparator(): JSX.Element {
   return <div className="workspaceContextMenuSeparator" role="separator" />
-}
-
-function createWorkspaceContextParentPath(item: WorkspaceSidebarTreeItem): string {
-  return item.kind === 'folder' ? item.path : dirname(item.path)
-}
-
-function dirname(path: string): string {
-  const normalizedPath = path.replace(/\\/gu, '/')
-  const separator = normalizedPath.lastIndexOf('/')
-  return separator > 0 ? normalizedPath.slice(0, separator) : normalizedPath
 }

@@ -71,21 +71,26 @@ describe('WorkspaceSidebar context menus', () => {
     expect(screenText(container)).toContain('Copy relative path')
 
     click(container, '.workspaceContextMenuButton')
-    changeInput(container, '[data-workspace-name-input]', 'created.typ')
-    click(container, '[data-workspace-name-confirm]')
+    const createInput = container.querySelector<HTMLInputElement>(
+      '[data-workspace-tree-inline-editor="create-file"] input'
+    )
+    expect(createInput?.value).toBe('untitled.typ')
+    expect(createInput?.selectionStart).toBe(0)
+    expect(createInput?.selectionEnd).toBe('untitled.typ'.length)
+    changeInput(container, '[data-workspace-tree-inline-editor="create-file"] input', 'README')
+    submit(container, '[data-workspace-tree-inline-editor="create-file"]')
     expect(onCreateWorkspaceEntry).toHaveBeenCalledWith({
       rootPath: '/Users/example/workspace/paper',
       currentMainFilePath: '/Users/example/workspace/paper/main.typ',
       parentPath: '/Users/example/workspace/paper/chapters',
-      name: 'created.typ',
+      name: 'README',
       kind: 'file'
     })
 
-    click(container, '[title="chapters"]')
     contextMenu(container, '[title="chapters/intro.typ"]')
     clickByText(container, 'Rename')
-    changeInput(container, '[data-workspace-name-input]', 'renamed.typ')
-    click(container, '[data-workspace-name-confirm]')
+    changeInput(container, '[data-workspace-tree-inline-editor="rename"] input', 'renamed.typ')
+    submit(container, '[data-workspace-tree-inline-editor="rename"]')
     expect(onRenameWorkspaceEntry).toHaveBeenCalledWith({
       rootPath: '/Users/example/workspace/paper',
       currentMainFilePath: '/Users/example/workspace/paper/main.typ',
@@ -131,6 +136,98 @@ describe('WorkspaceSidebar context menus', () => {
       '/Users/example/workspace/paper/chapters/intro.typ'
     )
 
+  })
+
+  test('opens the root context menu from file-tree whitespace', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+        />
+      )
+    })
+
+    contextMenu(container, '.workspaceFileTree')
+    expect(screenText(container)).toContain('New file')
+    expect(screenText(container)).toContain('New folder')
+    expect(screenText(container)).not.toContain('Rename')
+    expect(screenText(container)).not.toContain('Delete')
+  })
+
+  test('confirms internal moves and external copies before mutating the workspace', () => {
+    const onMoveWorkspaceEntry = vi.fn()
+    const onImportWorkspaceEntries = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={createFileTreeSidebarModel()}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          onMoveWorkspaceEntry={onMoveWorkspaceEntry}
+          onImportWorkspaceEntries={onImportWorkspaceEntries}
+          resolveDroppedFilePath={(file) => `/external/${file.name}`}
+        />
+      )
+    })
+
+    drop(container, '[title="chapters"]', {
+      types: ['application/x-tylina-workspace-entry'],
+      files: [],
+      data: {
+        'application/x-tylina-workspace-entry': JSON.stringify({
+          rootPath: '/Users/example/workspace/paper',
+          path: '/Users/example/workspace/paper/main.typ',
+          name: 'main.typ'
+        })
+      }
+    })
+    expect(container.querySelector('[data-workspace-transfer-dialog]')).toBeTruthy()
+    click(container, '[data-workspace-transfer-confirm]')
+    expect(onMoveWorkspaceEntry).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      currentMainFilePath: '/Users/example/workspace/paper/main.typ',
+      path: '/Users/example/workspace/paper/main.typ',
+      targetParentPath: '/Users/example/workspace/paper/chapters'
+    })
+
+    drop(container, '.workspaceFileTree', {
+      types: ['Files'],
+      files: [new File(['notes'], 'notes.md')]
+    })
+    expect(container.querySelector('[data-workspace-transfer-dialog]')).toBeTruthy()
+    click(container, '[data-workspace-transfer-confirm]')
+    expect(onImportWorkspaceEntries).toHaveBeenCalledWith({
+      rootPath: '/Users/example/workspace/paper',
+      currentMainFilePath: '/Users/example/workspace/paper/main.typ',
+      sourcePaths: ['/external/notes.md'],
+      targetParentPath: '/Users/example/workspace/paper'
+    })
   })
 
   test('closes the file tree context menu on an outside pointer press or window blur', () => {
@@ -410,6 +507,40 @@ function changeInput(container: HTMLElement, selector: string, value: string): v
       valueSetter?.call(element, value)
       element.dispatchEvent(new Event('input', { bubbles: true }))
     }
+  })
+}
+
+function submit(container: HTMLElement, selector: string): void {
+  const form = container.querySelector<HTMLFormElement>(selector)
+  expect(form).toBeTruthy()
+  act(() => {
+    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+}
+
+function drop(
+  container: HTMLElement,
+  selector: string,
+  transfer: {
+    types: string[]
+    files: File[]
+    data?: Record<string, string>
+  }
+): void {
+  const element = container.querySelector<HTMLElement>(selector)
+  expect(element).toBeTruthy()
+  const dataTransfer = {
+    types: transfer.types,
+    files: transfer.files,
+    dropEffect: 'none',
+    effectAllowed: 'all',
+    getData: (type: string) => transfer.data?.[type] ?? '',
+    setData: vi.fn()
+  }
+  const event = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'dataTransfer', { value: dataTransfer })
+  act(() => {
+    element?.dispatchEvent(event)
   })
 }
 

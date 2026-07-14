@@ -19,16 +19,19 @@ export function createPersistedWorkspaceSessionFromEditorState({
   state,
   sidebarCollapsed,
   now = Date.now(),
-  recentEntries = []
+  recentEntries = [],
+  folders
 }: {
   state: EditorState
   sidebarCollapsed: boolean
   now?: number
   recentEntries?: PersistedRecentEntry[]
+  folders?: string[]
 }): PersistedWorkspaceSession {
   const workspaceRecord = createPersistedWorkspaceRecord({
     workspace: state.workspace,
-    activeSourceFilePath: state.activeSourceFilePath
+    activeSourceFilePath: state.activeSourceFilePath,
+    folders
   })
   const currentRecentEntry = createCurrentRecentEntry({
     record: workspaceRecord,
@@ -146,10 +149,40 @@ export function reconcileWorkspaceFolderSnapshot({
     rootPath: current.rootPath,
     mainFilePath,
     activeSourceFilePath,
+    folders: nextDisk.folders ? [...nextDisk.folders] : undefined,
     files,
     resources: Object.fromEntries(
       Object.entries(nextDisk.resources).map(([path, resource]) => [path, { ...resource }])
     )
+  }
+}
+
+export function removeDeletedWorkspacePathFromRecord({
+  current,
+  nextDisk,
+  deletedPath
+}: {
+  current: PersistedWorkspaceRecord
+  nextDisk: PersistedWorkspaceRecord
+  deletedPath: string
+}): PersistedWorkspaceRecord {
+  const files = Object.fromEntries(
+    Object.entries(current.files).filter(([path]) => !isPathAtOrInside(path, deletedPath))
+  )
+  const mainFilePath =
+    nextDisk.mainFilePath && files[nextDisk.mainFilePath] ? nextDisk.mainFilePath : null
+  const activeSourceFilePath = selectExistingWorkspaceFilePath(
+    files,
+    current.activeSourceFilePath,
+    nextDisk.activeSourceFilePath,
+    mainFilePath
+  )
+
+  return {
+    ...current,
+    mainFilePath,
+    activeSourceFilePath,
+    files
   }
 }
 
@@ -158,6 +191,12 @@ function selectExistingWorkspaceFilePath(
   ...paths: Array<string | null>
 ): string | null {
   return paths.find((path): path is string => Boolean(path && files[path])) ?? null
+}
+
+function isPathAtOrInside(path: string, parentPath: string): boolean {
+  const normalizedPath = path.replace(/\\/gu, '/').replace(/\/+$/u, '')
+  const normalizedParentPath = parentPath.replace(/\\/gu, '/').replace(/\/+$/u, '')
+  return normalizedPath === normalizedParentPath || normalizedPath.startsWith(`${normalizedParentPath}/`)
 }
 
 export function mergePersistedRecentEntries(
@@ -379,15 +418,18 @@ function areStringArraysEqual(left: string[], right: string[]): boolean {
 
 export function createPersistedWorkspaceRecord({
   workspace,
-  activeSourceFilePath
+  activeSourceFilePath,
+  folders
 }: {
   workspace: WorkspaceState
   activeSourceFilePath: string
+  folders?: string[]
 }): PersistedWorkspaceRecord {
   return {
     rootPath: workspace.rootPath,
     mainFilePath: workspace.mainFilePath,
     activeSourceFilePath,
+    ...(folders ? { folders: [...folders] } : {}),
     files: Object.fromEntries(
       Object.entries(workspace.files).map(([path, file]) => [
         path,

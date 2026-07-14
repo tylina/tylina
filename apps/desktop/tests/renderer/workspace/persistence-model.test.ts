@@ -15,6 +15,7 @@ import {
   createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
   applyPersistedWorkspaceOpenResultToState,
   reconcileWorkspaceFolderSnapshot,
+  removeDeletedWorkspacePathFromRecord,
   createPersistedRecentEntryId,
   filterPersistedRecentEntriesByRemovedIds,
   removePersistedRecentEntry,
@@ -91,6 +92,36 @@ describe('workspace persistence model', () => {
         nextDisk
       }).files[mainFilePath]?.contents
     ).toBe('= External\n')
+  })
+
+  test('honors an explicit tree deletion even when the deleted file had unsaved contents', () => {
+    const rootPath = '/project'
+    const mainFilePath = `${rootPath}/main.typ`
+    const deletedPath = `${rootPath}/drafts/notes.typ`
+    const current = {
+      rootPath,
+      mainFilePath,
+      activeSourceFilePath: deletedPath,
+      files: {
+        [mainFilePath]: { path: mainFilePath, contents: '= Main\n' },
+        [deletedPath]: { path: deletedPath, contents: '= Unsaved notes\n' }
+      },
+      resources: {}
+    }
+    const nextDisk = {
+      ...current,
+      activeSourceFilePath: mainFilePath,
+      files: {
+        [mainFilePath]: current.files[mainFilePath]
+      }
+    }
+
+    expect(removeDeletedWorkspacePathFromRecord({ current, nextDisk, deletedPath }))
+      .toEqual({
+        ...current,
+        activeSourceFilePath: mainFilePath,
+        files: nextDisk.files
+      })
   })
   test('serializes the active workspace, main file, active file, mode, and sidebar state', () => {
     const workspace = createWorkspaceState({

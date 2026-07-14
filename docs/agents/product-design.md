@@ -143,6 +143,9 @@ Files:
 - 单击任意可编辑 UTF-8 文件都在 Source 打开；只有 `.typ` 可在双击后切换 main file。非 `.typ` 使用纯文本编辑，不显示虚假的 Typst completion、diagnostics 或 rename。
 - 当前 main 只是一种编译入口，不应让其祖先目录永久无法收起。
 - 文件树搜索匹配文件/文件夹名称、相对路径和已加载文本内容，并显示命中文件的祖先目录；`.git` 内部不进入列表，普通 dotfile 仍可见。
+- 空文件夹也是 workspace 条目，必须显示。树末尾的轻量操作位和文件树空白处右键都可新建文件/文件夹；创建与重命名直接使用树内输入，不弹居中命名框。
+- 新建文件预填并全选 `untitled.typ`，它只是方便 Typst 写作的建议名。用户输入 `README`、`.gitignore`、`notes.md` 或其它安全名称时必须原样创建，不能自动补写或替换扩展名。
+- workspace 内拖放表示移动，外部文件或文件夹拖入表示复制；两者执行前都明确确认，目标已有同名条目时不覆盖。文件树刷新、创建、导入和移动不能重开 workspace、重建 Monaco model 或丢失未保存 source/caret。
 - 文件图标、层级、搜索和右键操作保持轻量，不显示 IDE 式 badges 墙。
 
 Version History 从 File 菜单或右上角低干扰浮动按钮进入同一个独立 modal；该入口位于右上角浮动按钮组最左侧。左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；用户明确点击 Restore 才修改 canonical source。短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点。恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata。

@@ -1,0 +1,111 @@
+.workspaceFileTree {
+  min-height: 72px;
+  padding-bottom: 2px;
+  border-radius: 6px;
+  transition: background 100ms ease, box-shadow 100ms ease;
+}
+
+.workspaceFileTree > div:not(.workspaceFileTreeCreateSlot) {
+  display: contents;
+}
+
+.workspaceFileTree[data-drop-target='true'] {
+  background: color-mix(in srgb, var(--tylina-accent) 7%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 32%, transparent);
+}
+
+.workspaceFolderItem[data-drop-target='true'],
+.workspaceFileButton[data-drop-target='true'] {
+  border-color: color-mix(in srgb, var(--tylina-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, var(--tylina-surface-raised));
+}
+
+.workspaceFolderItem[draggable='true']:active,
+.workspaceFileButton[draggable='true']:active {
+  opacity: 0.68;
+}
+
+.workspaceFileTreeCreateSlot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+}
+
+.workspaceFileTreeCreateButton {
+  display: grid;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  cursor: default;
+  opacity: 0;
+  place-items: center;
+  transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
+}
+
+.workspaceFileTreeCreateSlot:hover .workspaceFileTreeCreateButton,
+.workspaceFileTreeCreateSlot:focus-within .workspaceFileTreeCreateButton {
+  opacity: 1;
+}
+
+.workspaceFileTreeCreateButton:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.workspaceTreeInlineEditor {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  min-height: 27px;
+  padding: 2px 6px 2px calc(25px + var(--workspace-file-indent, 0px));
+  color: var(--tylina-text-muted);
+}
+
+.workspaceTreeInlineEditor input {
+  min-width: 0;
+  height: 23px;
+  padding: 2px 5px;
+  border: 1px solid color-mix(in srgb, var(--tylina-accent) 65%, var(--tylina-border));
+  border-radius: 4px;
+  outline: 0;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+  font-size: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+
+.workspaceTreeInlineEditor input::placeholder {
+  color: var(--tylina-text-faint);
+}
+
+.workspaceTransferDialog {
+  display: grid;
+  width: min(340px, calc(100vw - 32px));
+  gap: 9px;
+  padding: 17px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 8px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.16);
+}
+
+.workspaceTransferDialog strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.workspaceTransferDialog p {
+  margin: 0 0 5px;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}

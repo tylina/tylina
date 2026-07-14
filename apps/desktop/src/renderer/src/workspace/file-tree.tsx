@@ -1,0 +1,565 @@
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, DragEvent, JSX, MouseEvent } from 'react'
+import {
+  IconBook,
+  IconChevronDown,
+  IconDatabase,
+  IconFileDescription,
+  IconFilePlus,
+  IconFileTypography,
+  IconFolder,
+  IconFolderPlus,
+  IconPhoto
+} from '@tabler/icons-react'
+import type { Icon } from '@tabler/icons-react'
+
+import type {
+  WorkspaceCreateEntryRequest,
+  WorkspaceImportEntriesRequest,
+  WorkspaceMoveEntryRequest,
+  WorkspaceRenameEntryRequest
+} from '../../../shared/workspace-persistence'
+import { useI18n } from '../app/locale'
+import type {
+  WorkspaceSidebarTreeItem,
+  WorkspaceSidebarWorkspace
+} from './ui-model'
+import {
+  createVisibleWorkspaceTreeItems,
+  createWorkspaceGroupMetaLabel
+} from './sidebar-ui-model'
+import {
+  createWorkspaceTreeActiveRepresentativePath
+} from './tree-expansion'
+import {
+  canMoveWorkspaceEntryToParent,
+  createWorkspaceInternalDragData,
+  createWorkspacePathBasename,
+  createWorkspacePathParent,
+  parseWorkspaceInternalDragData,
+  resolveWorkspaceTreeEditName,
+  TYLINA_WORKSPACE_ENTRY_DRAG_TYPE,
+  type WorkspaceTreeEditRequest
+} from './file-tree-model'
+
+interface PendingWorkspaceTransfer {
+  kind: 'move' | 'import'
+  title: string
+  description: string
+  moveRequest?: WorkspaceMoveEntryRequest
+  importRequest?: WorkspaceImportEntriesRequest
+}
+
+export function WorkspaceFileTree({
+  workspace,
+  expandedFolderPaths,
+  fileNameSearchQuery,
+  fileContentSearchQuery,
+  editRequest,
+  onToggleFolder,
+  onRequestEdit,
+  onCancelEdit,
+  onCreateWorkspaceEntry,
+  onRenameWorkspaceEntry,
+  onMoveWorkspaceEntry,
+  onImportWorkspaceEntries,
+  resolveDroppedFilePath,
+  onOpenSourceFile,
+  onSwitchMainFile,
+  onContextMenu
+}: {
+  workspace: WorkspaceSidebarWorkspace
+  expandedFolderPaths: ReadonlySet<string>
+  fileNameSearchQuery: string
+  fileContentSearchQuery: string
+  editRequest: WorkspaceTreeEditRequest | null
+  onToggleFolder: (folderPath: string) => void
+  onRequestEdit: (request: WorkspaceTreeEditRequest) => void
+  onCancelEdit: () => void
+  onCreateWorkspaceEntry: (request: WorkspaceCreateEntryRequest) => void
+  onRenameWorkspaceEntry: (request: WorkspaceRenameEntryRequest) => void
+  onMoveWorkspaceEntry: (request: WorkspaceMoveEntryRequest) => void
+  onImportWorkspaceEntries: (request: WorkspaceImportEntriesRequest) => void
+  resolveDroppedFilePath?: (file: File) => string
+  onOpenSourceFile: (filePath: string) => void
+  onSwitchMainFile: (filePath: string) => void
+  onContextMenu: (
+    event: MouseEvent<HTMLElement>,
+    item: WorkspaceSidebarTreeItem | null
+  ) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
+  const [pendingTransfer, setPendingTransfer] =
+    useState<PendingWorkspaceTransfer | null>(null)
+  const visibleTreeItems = createVisibleWorkspaceTreeItems({
+    treeItems: workspace.treeItems,
+    expandedFolderPaths,
+    fileNameSearchQuery,
+    fileContentSearchQuery
+  })
+  const activeTreeItemPath = createWorkspaceTreeActiveRepresentativePath(
+    workspace,
+    new Set(visibleTreeItems.map((item) => item.path))
+  )
+  const mutationBase = {
+    rootPath: workspace.rootPath,
+    currentMainFilePath: workspace.mainFilePath
+  }
+
+  const requestCreate = (kind: 'file' | 'folder', parentPath: string, depth: number): void => {
+    onRequestEdit({
+      kind: kind === 'file' ? 'create-file' : 'create-folder',
+      parentPath,
+      depth
+    })
+  }
+
+  const submitEdit = (request: WorkspaceTreeEditRequest, value: string): void => {
+    const name = resolveWorkspaceTreeEditName({ kind: request.kind, value })
+    if (!name) {
+      return
+    }
+
+    if (request.kind === 'rename') {
+      onRenameWorkspaceEntry({
+        ...mutationBase,
+        path: request.path,
+        name
+      })
+    } else {
+      onCreateWorkspaceEntry({
+        ...mutationBase,
+        parentPath: request.parentPath,
+        name,
+        kind: request.kind === 'create-file' ? 'file' : 'folder'
+      })
+    }
+    onCancelEdit()
+  }
+
+  const handleDrop = (
+    event: DragEvent<HTMLElement>,
+    targetParentPath: string,
+    targetLabel: string
+  ): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    setDropTargetPath(null)
+
+    const internalPayload = parseWorkspaceInternalDragData(
+      event.dataTransfer.getData(TYLINA_WORKSPACE_ENTRY_DRAG_TYPE)
+    )
+    if (internalPayload?.rootPath === workspace.rootPath) {
+      if (!canMoveWorkspaceEntryToParent({
+        sourcePath: internalPayload.path,
+        targetParentPath
+      })) {
+        return
+      }
+      setPendingTransfer({
+        kind: 'move',
+        title: t('workspace.moveConfirmTitle'),
+        description: t('workspace.moveConfirmDescription', {
+          name: internalPayload.name,
+          target: targetLabel
+        }),
+        moveRequest: {
+          ...mutationBase,
+          path: internalPayload.path,
+          targetParentPath
+        }
+      })
+      return
+    }
+
+    if (!resolveDroppedFilePath || event.dataTransfer.files.length === 0) {
+      return
+    }
+    const droppedFiles = Array.from(event.dataTransfer.files)
+    const sourcePaths = droppedFiles
+      .map((file) => resolveDroppedFilePath(file))
+      .filter((path) => path.length > 0)
+    if (sourcePaths.length === 0) {
+      return
+    }
+    setPendingTransfer({
+      kind: 'import',
+      title: t('workspace.importConfirmTitle'),
+      description: t('workspace.importConfirmDescription', {
+        count: sourcePaths.length,
+        target: targetLabel
+      }),
+      importRequest: {
+        ...mutationBase,
+        sourcePaths,
+        targetParentPath
+      }
+    })
+  }
+
+  const renderCreateEditor = (parentPath: string): JSX.Element | null => {
+    if (!editRequest || editRequest.kind === 'rename' || editRequest.parentPath !== parentPath) {
+      return null
+    }
+    return (
+      <WorkspaceTreeInlineEditor
+        key={`create:${editRequest.kind}:${parentPath}`}
+        request={editRequest}
+        onCancel={onCancelEdit}
+        onSubmit={(value) => submitEdit(editRequest, value)}
+      />
+    )
+  }
+
+  return (
+    <section
+      className="workspaceGroup"
+      data-workspace-kind={workspace.kind}
+      data-active={workspace.isActive ? 'true' : 'false'}
+      data-unsaved={workspace.hasUnsavedChanges ? 'true' : 'false'}
+    >
+      <div className="workspaceCurrentHeader workspaceGroupHeader">
+        <span className="workspaceGroupTitle">
+          <span className="workspaceCurrentTitle">{workspace.label}</span>
+          {workspace.hasUnsavedChanges ? (
+            <span className="workspaceUnsavedDot" aria-label={t('workspace.unsaved')} />
+          ) : null}
+        </span>
+        <span className="workspaceGroupKind">{workspace.kind}</span>
+      </div>
+      <div
+        className="workspaceGroupMeta"
+        aria-label={createWorkspaceGroupMetaLabel(workspace.entryCount)}
+      >
+        <span>{t('workspace.itemCount', { count: workspace.entryCount })}</span>
+      </div>
+      <div
+        className="workspaceFileTree"
+        data-drop-target={dropTargetPath === workspace.rootPath ? 'true' : 'false'}
+        onContextMenu={(event) => {
+          const target = event.target
+          if (!(target instanceof Element) || !target.closest('[data-workspace-tree-row]')) {
+            onContextMenu(event, null)
+          }
+        }}
+        onDragOver={(event) => {
+          if (canAcceptWorkspaceDrop(event.dataTransfer)) {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = hasInternalWorkspaceDrag(event.dataTransfer)
+              ? 'move'
+              : 'copy'
+            setDropTargetPath(workspace.rootPath)
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setDropTargetPath(null)
+          }
+        }}
+        onDrop={(event) => handleDrop(event, workspace.rootPath, workspace.label)}
+      >
+        {renderCreateEditor(workspace.rootPath)}
+        {visibleTreeItems.map((item) => {
+          if (editRequest?.kind === 'rename' && editRequest.path === item.path) {
+            return (
+              <WorkspaceTreeInlineEditor
+                key={`rename:${item.path}`}
+                request={editRequest}
+                onCancel={onCancelEdit}
+                onSubmit={(value) => submitEdit(editRequest, value)}
+              />
+            )
+          }
+
+          if (item.kind === 'folder') {
+            return (
+              <div key={item.path}>
+                <button
+                  className="workspaceFolderItem"
+                  data-workspace-tree-row
+                  data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
+                  data-expanded={expandedFolderPaths.has(item.path) ? 'true' : 'false'}
+                  data-drop-target={dropTargetPath === item.path ? 'true' : 'false'}
+                  draggable
+                  style={createWorkspaceTreeIndentStyle(item.depth)}
+                  type="button"
+                  title={item.relativePath}
+                  onClick={() => onToggleFolder(item.path)}
+                  onContextMenu={(event) => onContextMenu(event, item)}
+                  onDragStart={(event) => startWorkspaceEntryDrag(event, workspace, item)}
+                  onDragEnd={() => setDropTargetPath(null)}
+                  onDragOver={(event) => {
+                    if (canAcceptWorkspaceDrop(event.dataTransfer)) {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      event.dataTransfer.dropEffect = hasInternalWorkspaceDrag(event.dataTransfer)
+                        ? 'move'
+                        : 'copy'
+                      setDropTargetPath(item.path)
+                    }
+                  }}
+                  onDrop={(event) => handleDrop(event, item.path, item.name)}
+                >
+                  <span className="workspaceTreeIcon" aria-hidden="true">
+                    <IconChevronDown size={13} stroke={1.8} />
+                  </span>
+                  <span className="workspaceTreeIcon workspaceTreeIconFolder" aria-hidden="true">
+                    <IconFolder size={15} stroke={1.7} />
+                  </span>
+                  <span className="workspaceFileName">{item.name}</span>
+                </button>
+                {renderCreateEditor(item.path)}
+              </div>
+            )
+          }
+
+          return (
+            <button
+              className="workspaceFileButton"
+              data-workspace-tree-row
+              data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
+              data-main={item.isMain ? 'true' : 'false'}
+              data-can-open-source={item.canOpenAsSource ? 'true' : 'false'}
+              data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
+              data-drop-target={dropTargetPath === item.path ? 'true' : 'false'}
+              key={item.path}
+              draggable
+              style={createWorkspaceTreeIndentStyle(item.depth)}
+              type="button"
+              title={item.relativePath}
+              onClick={() => item.canOpenAsSource && onOpenSourceFile(item.path)}
+              onDoubleClick={() => item.canOpenAsMain && onSwitchMainFile(item.path)}
+              onContextMenu={(event) => onContextMenu(event, item)}
+              onDragStart={(event) => startWorkspaceEntryDrag(event, workspace, item)}
+              onDragEnd={() => setDropTargetPath(null)}
+              onDragOver={(event) => {
+                if (canAcceptWorkspaceDrop(event.dataTransfer)) {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  event.dataTransfer.dropEffect = hasInternalWorkspaceDrag(event.dataTransfer)
+                    ? 'move'
+                    : 'copy'
+                  setDropTargetPath(item.path)
+                }
+              }}
+              onDrop={(event) => handleDrop(
+                event,
+                createWorkspacePathParent(item.path),
+                createWorkspacePathBasename(createWorkspacePathParent(item.path)) || workspace.label
+              )}
+            >
+              <span
+                className="workspaceTreeIcon workspaceTreeIconFile"
+                data-workspace-file-icon={item.fileKind}
+                aria-hidden="true"
+              >
+                {renderWorkspaceFileIcon(item)}
+              </span>
+              <span className="workspaceFileName">{item.name}</span>
+              {item.isMain ? <span className="workspaceFileMain">main</span> : null}
+            </button>
+          )
+        })}
+        <div className="workspaceFileTreeCreateSlot" aria-label={t('workspace.createEntry')}>
+          <button
+            className="workspaceFileTreeCreateButton"
+            data-workspace-action="new-file"
+            type="button"
+            title={t('workspace.newFile')}
+            aria-label={t('workspace.newFile')}
+            onClick={() => requestCreate('file', workspace.rootPath, 0)}
+          >
+            <IconFilePlus size={16} stroke={1.8} />
+          </button>
+          <button
+            className="workspaceFileTreeCreateButton"
+            data-workspace-action="new-folder"
+            type="button"
+            title={t('workspace.newFolder')}
+            aria-label={t('workspace.newFolder')}
+            onClick={() => requestCreate('folder', workspace.rootPath, 0)}
+          >
+            <IconFolderPlus size={16} stroke={1.8} />
+          </button>
+        </div>
+      </div>
+      {pendingTransfer ? (
+        <WorkspaceTransferDialog
+          transfer={pendingTransfer}
+          onCancel={() => setPendingTransfer(null)}
+          onConfirm={() => {
+            if (pendingTransfer.kind === 'move' && pendingTransfer.moveRequest) {
+              onMoveWorkspaceEntry(pendingTransfer.moveRequest)
+            } else if (pendingTransfer.importRequest) {
+              onImportWorkspaceEntries(pendingTransfer.importRequest)
+            }
+            setPendingTransfer(null)
+          }}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+function WorkspaceTreeInlineEditor({
+  request,
+  onCancel,
+  onSubmit
+}: {
+  request: WorkspaceTreeEditRequest
+  onCancel: () => void
+  onSubmit: (value: string) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const [value, setValue] = useState(
+    request.kind === 'rename'
+      ? request.initialName
+      : request.kind === 'create-file'
+        ? 'untitled.typ'
+        : ''
+  )
+  const resolvedName = resolveWorkspaceTreeEditName({ kind: request.kind, value })
+
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    input.focus()
+    if (request.kind === 'create-file') {
+      input.select()
+    } else if (request.kind === 'rename') {
+      const initialValue = request.initialName
+      const extensionIndex = initialValue.lastIndexOf('.')
+      input.setSelectionRange(0, extensionIndex > 0 ? extensionIndex : initialValue.length)
+    }
+  }, [request])
+
+  return (
+    <form
+      className="workspaceTreeInlineEditor"
+      data-workspace-tree-inline-editor={request.kind}
+      style={createWorkspaceTreeIndentStyle(request.depth)}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (resolvedName) onSubmit(value)
+      }}
+    >
+      {request.kind === 'create-folder' ? (
+        <IconFolder size={15} stroke={1.7} aria-hidden="true" />
+      ) : (
+        <IconFileTypography size={15} stroke={1.7} aria-hidden="true" />
+      )}
+      <input
+        ref={inputRef}
+        value={value}
+        placeholder={request.kind === 'create-file' ? 'untitled.typ' : t('workspace.folderName')}
+        aria-label={request.kind === 'rename' ? t('workspace.rename') : t('workspace.createEntry')}
+        onChange={(event) => setValue(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+          }
+        }}
+      />
+    </form>
+  )
+}
+
+function WorkspaceTransferDialog({
+  transfer,
+  onCancel,
+  onConfirm
+}: {
+  transfer: PendingWorkspaceTransfer
+  onCancel: () => void
+  onConfirm: () => void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <div
+      className="workspaceNameDialogBackdrop"
+      data-workspace-transfer-dialog
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel()
+      }}
+    >
+      <div
+        className="workspaceTransferDialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={transfer.title}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+          }
+        }}
+      >
+        <strong>{transfer.title}</strong>
+        <p>{transfer.description}</p>
+        <div className="workspaceNameDialogActions">
+          <button className="workspaceNameDialogButton" type="button" onClick={onCancel}>
+            {t('workspace.cancel')}
+          </button>
+          <button
+            autoFocus
+            className="workspaceNameDialogButton"
+            data-primary="true"
+            data-workspace-transfer-confirm
+            type="button"
+            onClick={onConfirm}
+          >
+            {transfer.kind === 'move' ? t('workspace.move') : t('workspace.copy')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function startWorkspaceEntryDrag(
+  event: DragEvent<HTMLElement>,
+  workspace: WorkspaceSidebarWorkspace,
+  item: WorkspaceSidebarTreeItem
+): void {
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData(
+    TYLINA_WORKSPACE_ENTRY_DRAG_TYPE,
+    createWorkspaceInternalDragData({
+      rootPath: workspace.rootPath,
+      path: item.path,
+      name: item.name
+    })
+  )
+}
+
+function canAcceptWorkspaceDrop(dataTransfer: DataTransfer): boolean {
+  return hasInternalWorkspaceDrag(dataTransfer) || Array.from(dataTransfer.types).includes('Files')
+}
+
+function hasInternalWorkspaceDrag(dataTransfer: DataTransfer): boolean {
+  return Array.from(dataTransfer.types).includes(TYLINA_WORKSPACE_ENTRY_DRAG_TYPE)
+}
+
+function createWorkspaceTreeIndentStyle(depth: number): CSSProperties {
+  return { '--workspace-file-indent': `${depth * 14}px` } as CSSProperties
+}
+
+function renderWorkspaceFileIcon(
+  item: Extract<WorkspaceSidebarTreeItem, { kind: 'file' }>
+): JSX.Element {
+  const FileIcon = createWorkspaceFileIcon(item.fileKind)
+  return <FileIcon size={15} stroke={1.65} />
+}
+
+function createWorkspaceFileIcon(
+  kind: Extract<WorkspaceSidebarTreeItem, { kind: 'file' }>['fileKind']
+): Icon {
+  if (kind === 'typst') return IconFileTypography
+  if (kind === 'image') return IconPhoto
+  if (kind === 'data') return IconDatabase
+  if (kind === 'bibliography') return IconBook
+  return IconFileDescription
+}

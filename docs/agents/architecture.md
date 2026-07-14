@@ -238,6 +238,8 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 
 主进程扫描真实 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。可安全解码且不含二进制控制字节的 UTF-8 文件进入 canonical text files，已知二进制格式或无法安全解码的内容进入 byte resources。Renderer/Monaco 可以打开全部 canonical text；发给 Typst/Tinymist 时只有 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，不能在 workspace 内保留第二份可写副本。
 
+文件树 mutation 通过 main 的 workspace-scoped create/rename/move/import/delete 协议执行；renderer 不获得通用文件系统能力。外部 drop 只由 preload 把用户实际拖入的 Electron `File` 解析成源路径，main 验证目标仍在当前 workspace 内，复制或移动不得覆盖现有条目。操作返回的磁盘 snapshot 是新的 repository baseline：renderer 用 baseline reconcile 保留未保存 text 与 stable Monaco model；rename/move 通过 path remap 保留 selection/history identity，不能把 mutation 当成重新打开 workspace。
+
 ## Template 初始化
 
 Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 init 能力。
