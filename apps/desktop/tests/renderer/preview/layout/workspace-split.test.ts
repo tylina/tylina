@@ -200,7 +200,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).toContain('.appTitlebarControls')
     expect(titlebarButtonStyles).toContain('opacity: 0;')
     expect(titlebarButtonStyles).toContain('border: 0.5px solid transparent;')
-    expect(titlebarButtonStyles).toContain('border-radius: 999px;')
+    expect(titlebarButtonStyles).toContain('border-radius: 5px;')
     expect(styles).toContain(".app[data-titlebar-revealed='true'] .workspaceSidebarTopToggle")
     expect(styles).toContain('.workspaceSidebarTopToggle:focus-visible')
     expect(styles).toContain(".app[data-titlebar-revealed='true'] .historyButton:not(:disabled)")
