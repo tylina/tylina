@@ -196,7 +196,7 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - symbol palette，支持搜索、分类和 mode-aware 插入；Draw tab 可用离线手写候选，但不直接改写 source；
 - document summary: page/word/character、fonts、resources 与 compile inputs；
 - font browser: 搜索、复制 Typst family name、生成 `#set text`；
-- find/replace 与 workspace full-text search；
+- Source/workspace find+replace 与 Document find；Files 已有的名称/内容过滤保持轻量导航职责；
 - resource paste/drop、图片/数据/字体导入；
 - package 浏览、文档、安装与本地 package 管理；
 - profiling、lint、format 与可解释的 performance report；

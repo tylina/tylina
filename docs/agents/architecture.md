@@ -1,7 +1,5 @@
 # Tylina 架构边界
 
-Document/source-based 编辑核心的目标结构与渐进迁移阶段见 `document-editing-refactor.md`。
-
 本文档定义当前产品必须维持的系统边界。它不记录 commit 历史，也不固定尚未验证的 IPC 名称或内部类型。
 
 ## 核心不变量
@@ -47,7 +45,7 @@ Tylina 同时需要三类状态，不能混写:
 - Monaco suggestion、hover 和 selection；
 - 当前 editing surface、Document target 与 return target。
 
-Transient state 可以编译预览，但不能自行成为 canonical source 或 Tylina completed history action。Source IME preedit 可短暂存在 stable model/native edit stack 中；repository 不发布它，end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。普通 Document/Source 输入一旦被 source repository 接受就是明确 source edit，必须同步推进 canonical workspace revision；Lens finish 与 composition commit 才形成各自的 canonical action。编译结果不能提交或回滚 source edit。
+Transient state 可以编译预览，但不能自行成为 canonical source 或 Tylina completed history action。Source IME preedit 可短暂存在 stable model/native edit stack 中；repository 不发布它，end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。普通 Document/Source 输入一旦被 source repository 接受就是明确 source edit，必须同步推进 canonical workspace revision；只有通过 exact-draft gate 后被用户确认的 Lens finish，以及 composition commit，才形成各自的 canonical action。编译结果本身不能提交或回滚 source edit。
 
 ### Successful artifact
 
@@ -83,7 +81,7 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。Tinymist profiling 返回的 loopback trace URL 也由 main 读取：IPC 只接受无凭据的 `http://127.0.0.1`，禁止重定向，保留 Tinymist trace server 要求的 `vscode-webview://` Origin 协议头，并把原始 buffer 交还 renderer。不能让 Chromium renderer 跨域 `fetch` 本机 trace server，也不能把这条边界扩大成通用网络代理。
 
-工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。
+工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。没有用户 shell profile 时，Windows 依次选择可用的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
 
@@ -273,7 +271,7 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 ## 容易回归的边界
 
-以下已经成立的行为仍应保留在测试和架构说明中:
+以下系统级行为仍应保留在测试中；Document interaction 的长期场景统一见 `document-editing-model.md`:
 
 - Lens trigger 与 preview 不污染 canonical source、Source Monaco 或 history；
 - Lens replacement range 在打开时固定，placeholder/remap 不得吞掉相邻空行；

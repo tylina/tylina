@@ -29,20 +29,19 @@
 | --- | --- | --- | --- |
 | D1 | Symbol Palette | 采纳 | 已采纳基础版 |
 | D2 | 手写符号识别 | 实验后决定 | 已进入离线实验 |
-| D3 | 字体中心 | 采纳 | 待决定 |
-| D4 | 文档导航与缩略图 | 分阶段采纳 | 待决定 |
+| D3 | 字体中心 | 分阶段采纳 | 已采纳浏览基础版，管理待决定 |
+| D4 | 文档导航与缩略图 | 分阶段采纳 | 已采纳 syntax Outline，exported outline 待决定 |
 | D5 | Labels、References 与 Citation | 分阶段采纳 | 已采纳浏览与插入基础版 |
-| D6 | Document Summary 与资源检查 | 采纳 | 待决定 |
+| D6 | Document Summary 与资源检查 | 分阶段采纳 | 已采纳统计基础版，资源诊断待决定 |
 | D7 | Package 与本地资源管理 | 分阶段采纳 | 待决定 |
-| D8 | 拼写、语法与查找替换 | 分阶段采纳 | 待决定 |
+| D8 | 拼写、语法与查找替换 | 分阶段采纳 | 已采纳 workspace 搜索基础版 |
 | D9 | 阅读与无障碍工具 | 后置 | 待决定 |
 | D10 | Quiver 交换图编辑器 | 实验 | 已进入离线实验 |
 | D11 | Matrix、Plot、CeTZ/Fletcher builders | 后置 | 待决定 |
 | D12 | Slides 编辑视图 | 实验后采纳 | 待决定 |
 | D13 | Presenter Mode | 后置于 Slides 基础 | 待决定 |
 | D14 | HTML/PDFPC/PPTX 导出组合 | 分阶段采纳 | 待决定 |
-| D15 | Profiling 与性能解释工具 | 采纳为高级工具 | 待决定 |
-| D16 | 工作区终端 | 采纳为高级工具 | 已采纳基础版 |
+| D15 | Profiling 与性能解释工具 | 分阶段采纳 | 已采纳 Tinymist trace，解释层待决定 |
 
 ## 写作与文档工具
 
@@ -100,7 +99,7 @@ Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 Edi
 
 UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspector。生成 set rule 必须经过可预览、可撤销的 source transaction。
 
-初步建议: 采纳。先做“查看、搜索、诊断、复制名称”，再决定是否加入字体安装与管理。
+已采纳 Font Browser 基础版：从 Tinymist `/fonts` 读取真实字体，支持搜索、预览、复制 family name 与 `#set text` 样式文本。字体导入、安装、fallback/缺字诊断与直接 source edit 仍属于后续范围。
 
 待决定:
 
@@ -119,6 +118,8 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 - page/slide thumbnails: 最终渲染页面的视觉导航。
 
 此前已决定 Workspace 侧栏只在 Workspaces 与 Files 之间轮换，因此这里不重新加入第三个常驻 sidebar mode。更合适的入口是 titlebar menu、command palette 或临时 navigator popover；Slides 模式可以使用可收起 filmstrip。
+
+当前侧栏底部工具已提供 Tinymist heading syntax Outline、Symbols 与 Labels 的按需覆盖层；它不等于 exported outline 或 page thumbnails。
 
 初步建议:
 
@@ -164,7 +165,7 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 它适合做按需打开的轻量 summary，不应成为常驻 status bar。
 
-初步建议: 采纳，优先实现能帮助诊断“为什么这台机器渲染不同”的字体与资源信息。
+当前 Document Statistics 已提供成功编译文档的页数、词数、字符/CJK 统计、源码行数和本次打开时长。Fonts、resources、compile inputs、缺失与未使用诊断仍未进入 summary。
 
 待决定: 统计功能与诊断功能放在同一窗口，还是拆成 Summary 与 Resources。
 
@@ -195,7 +196,7 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 - 拼写检查: 应理解自然语言范围，避免标记 code/math/labels；
 - 语法建议: 需要语言检测、隐私说明和可撤销 patch。
 
-初步建议: Source/workspace find/replace 采纳；Document find 采纳；拼写检查后置；语法建议先评估中文与离线能力。
+当前 Files 已区分文件名/路径与 canonical text 内容搜索。Source/workspace replace、Document find、拼写检查与语法建议仍需分别设计；语法建议先评估中文、隐私和离线能力。
 
 待决定: 是否接受只支持部分语言的拼写/语法工具，以及是否允许联网服务。
 
@@ -352,19 +353,9 @@ Presenter Mode 是 Slides 的放映层，不是编辑模式。候选能力:
 
 完整 flame graph、language-server profile、package test coverage 和 power-saving/syntax-only mode 放在 Advanced/Developer Tools。
 
-初步建议: 采纳基础性能解释；完整 profiling 后置为高级工具。
+当前高级工具已直接运行 `tinymist.getDocumentTrace` 并在 Perfetto 中展示原始 trace。面向普通用户的性能解释、诊断报告和主动提示仍待决定；不能用前端自造指标冒充 Tinymist profiling。
 
 待决定: 是否在首次性能异常时主动提示，还是只允许用户手动打开。
-
-### D16: 工作区终端
-
-工作区终端是明确按需打开的高级工具，不是 Document editing、Typst 编译或插件执行模型的一部分。基础版采用底部面板：`Control+\`` 显示或隐藏，`Control+Shift+Q` 在默认高度与编辑区全高之间切换；应用菜单同时提供可发现入口。终端支持同一窗口内的多个真实 PTY，会话由右侧列表切换，隐藏面板不结束进程。
-
-Electron main 持有 shell、PTY、进程生命周期与工作目录，preload 只暴露结构化的 create、attach、write、resize、close 事件；renderer 不获得 Node 或任意进程 API。新会话以当前磁盘 workspace root 为 cwd，untitled 或无效 root 回退到用户 home。切换 workspace、销毁窗口或退出应用时结束相应会话，避免把旧目录和权限语义带入新 workspace。
-
-尚未提供用户 shell profile 时，Windows 新会话依次选择 PATH 中的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；macOS/Linux 使用有效的 `$SHELL` login shell，否则回退系统 shell。未来的 Git Bash、WSL 或自定义参数通过显式 profile 扩展，不在 renderer 猜测。
-
-终端进程与 Tylina 具有相同的系统权限，不承诺 sandbox。它可以由用户显式运行 Codex、Typst CLI 或其它命令，但不会自动读取、改写或提交 canonical source，也不能被 Typst package、Document interaction 或未来插件静默触发。
 
 ## 当前默认不纳入
 
@@ -383,11 +374,10 @@ Electron main 持有 shell、PTY、进程生命周期与工作目录，preload �
 
 为了避免同时开启太多产品线，建议按以下顺序决定:
 
-1. Symbol Palette、字体中心、exported outline、labels/references；
+1. Font Manager、exported outline、resource-aware Document Summary 与 Document find；
 2. Slides view 与 Visual PPTX/PDFPC；
-3. Document Summary、resource paste/drop 与 package tools；
-4. 手写符号识别与 Quiver 实验；
-5. Citation Manager、Editable PPTX；
-6. 其它 visual builders、Presenter Mode 和阅读辅助工具。
+3. resource paste/drop 与 package tools；
+4. Citation Manager、Quiver 产品化与 Editable PPTX；
+5. 其它 visual builders、Presenter Mode 和阅读辅助工具。
 
 用户确认某项后，应把范围与验收写入 roadmap/todos，并在本文档记录最终状态和一两句理由。不要直接把整项参考产品功能复制进实现计划。

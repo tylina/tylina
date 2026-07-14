@@ -33,7 +33,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 ## 推进方式
 
-路线按能力轨道组织，不按 Phase 瀑布打卡，也不要求所有轨道强行并行。
+路线按当前优先级与可验收里程碑组织，不按 Phase 瀑布打卡，也不要求所有方向强行并行。
 
 - 按最自然依赖推进；
 - 用最小纵向用户流程暴露 provider、state、render 或 persistence 缺口；
@@ -82,85 +82,20 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 ### 4. Invisible Parts 与 Lens 完整性
 
-- leading Prefix Area 的 provider range、自然 Left/Up 与 Right/Down 跨界、显式快捷键；
-- Prefix Area 复用 canonical Monaco/Tinymist、history 与 diagnostics；
+- 用真实窗口完成 Prefix Area 的长内容、Split、IME、LSP、undo/redo 与边界重分类验收；
 - 文件中段、页间与 suffix invisible source 保持统一 Lens lifecycle；
 - Lens 自适应布局、焦点、LSP、错误和 rendered/source 同步；
 - 方向键/点击离开后继续进入正确 Document target。
 
 ### 5. Split 与语言工具
 
-- Source/Document 双向 active range 与 scroll；
+- 补齐 Source/Document active range、scroll、errors 与跨文件同步的剩余路径；
 - diagnostics、completion、hover、rename、formatting、code action 等真实项目质量；
-- inlay hints 稳定刷新与用户偏好；
-- exported outline、syntax outline、labels、symbols、fonts、packages、document summary 与 profiling 的 Tylina 化入口。
+- inlay hints 稳定刷新与用户偏好。
 
-## 能力轨道
+## 复杂结构与包
 
-### A. Document Core
-
-目标是普通写作不需要 Split:
-
-- 文本输入、paste、undo/redo、IME；
-- heading/list/enum/term；
-- strong/emph/inline raw typing attributes；
-- visual-line navigation、word movement 与 selection；
-- code/raw block surface；
-- links、references、labels、math 与 comments；
-- table/figure/theorem/container 内文本直编与外层 structure selection。
-
-验收以 `document-editing-model.md` 为准。
-
-### B. Contextual Source Editing
-
-目标是复杂源码仍贴近文档:
-
-- `$`、`#`、`@`、`<label>` automatic lens；
-- selection Enter-to-edit；
-- short inline 与 multi-line lens；
-- leading Prefix Area；
-- Lens/Source 共用 Tinymist LSP；
-- 跨文件或长范围自然进入 Split。
-
-### C. Workspace 与 Persistence
-
-目标是完整 local-first 文档生命周期:
-
-- Draft/File/Workspace 三类对象；
-- active Source 与 main file 分离；
-- files/resources/package/font lifecycle；
-- autosave、recovery、Save/Save As；
-- recents、templates 与 settings；
-- 外部文件只读/不可编辑边界；
-- file tree、search 与系统 dialog。
-- 目录 workspace 的文件树由主进程监听并异步重扫；新增输出（如 PDF）自动出现，内存中尚未保存的 source 优先于磁盘快照。
-
-### D. Compiler、Renderer 与 Provider
-
-目标是即时、稳定、可查询:
-
-- long-lived compiler/world；
-- latest-only compile queue；
-- real Typst/Tinymist targets；
-- incremental vector artifact 与 SVG DOM；
-- page cache/worker/prefetch；
-- diagnostics、revision/generation 与 last-successful artifact；
-- cold/warm benchmark 与 packaged sidecar。
-
-### E. Source、LSP 与工具
-
-目标是 Split 足够强，但不主导默认界面:
-
-- Monaco 多 model/workspace lifecycle；
-- Tinymist 全量真实 capability；
-- source formatting/lint/find/replace；
-- syntax/exported outline、labels、symbols、fonts、packages；
-- document summary、profiling 与 resource operations；
-- 已接入导出格式的真实项目质量验收，以及 PDFPC/slides/PPTX 后续路线。
-
-### F. 复杂结构与包
-
-所有 package 先走通用层级:
+所有 package 都按同一通用层级验收:
 
 1. 能真实编译和渲染；
 2. 能得到 provider-backed target；
@@ -170,7 +105,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 
 优先 fixture: table/figure/raw、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying。不能因为一个 literal 能 lens edit 就宣称整个 package 支持完成。
 
-Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。它们必须输出清楚可维护的 Typst source，并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。
+Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。它们必须输出清楚可维护的 Typst source，并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。其它能力的具体未完成项只保留在 `todos.md`，Document 行为验收以 `document-editing-model.md` 为准。
 
 ## 里程碑
 
@@ -212,7 +147,7 @@ Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工�
 - Invisible Parts 可发现、可编辑、可离开；
 - raw/code、table/figure/theorem 与优先 packages 达到通用 Level 3/4；
 - Split 双向同步和跨文件 navigation 可用；
-- labels/references/outline/symbol/font/package tools 有克制入口。
+- 已确认的 package/resource 工具有克制入口。
 
 ### M5: Product Release
 
@@ -223,31 +158,9 @@ Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工�
 - macOS/Windows/Linux 字体、IME、path 和 packaging 验证；
 - 性能、可靠性和真实项目回归语料稳定。
 
-## Core MVP
-
-Core MVP 必须有:
-
-- Document 默认写作；
-- 可靠 text/structure/invisible/placeholder feedback；
-- 中文 IME、history、clipboard、navigation 与 selection；
-- source lens 与 Split；
-- 真实 Tinymist LSP；
-- Draft、单文件、workspace、Save/Save As 与 recovery；
-- clear incremental SVG、多页与错误恢复；
-- table/figure/math/raw 和至少一组复杂 package 通用编辑路径；
-- Template Gallery 与基础 export。
-
-Core MVP 不要求:
-
-- 为每个 Typst package 定制编辑器；
-- 完整 plot/matrix/diagram visual builder；
-- AI 成为核心编辑入口；
-- browser-only/WASM 产品版本；
-- cloud sync、collaboration 或插件市场。
-
 ## 产品工具候选
 
-Symbol、字体、outline、references、Quiver、Slides、PPTX 等未决方向集中记录在 `product-decisions.md`。其中的“待决定”“实验”或“后置”都不是 roadmap 承诺。
+尚未承诺的工具方向，以及已落地基础版仍需决定的后续范围，集中记录在 `product-decisions.md`。其中的“待决定”“实验”或“后置”都不是 roadmap 承诺。
 
 只有用户确认范围，并证明它能融入 document-first 体验、产生可维护 Typst source、且有明确用户价值时，才把对应纵向切片写入本文件和 `todos.md`。
 
