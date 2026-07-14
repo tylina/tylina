@@ -235,11 +235,11 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 - 不把生成图存成不可编辑截图；
 - 不让 iframe 或 Quiver state 成为 canonical document；
 - import 与 source patch 必须清楚可见、可撤销；
-- Quiver、KaTeX 与参考 bridge 的 MIT 许可证和 attribution 随离线资源分发；Fletcher 仍作为普通 Typst package source dependency 使用。
+- Quiver、KaTeX 与参考 bridge 的 MIT 许可证，以及 TeX-to-Typst 标签转换器的 Apache-2.0 许可证和 attribution，随离线资源分发；Fletcher 仍作为普通 Typst package source dependency 使用。
 
 初步建议: 做一个 insert-only、fully offline 的实验；只有生成代码质量和使用频率通过验收后才决定产品化。
 
-当前实验仅由 Insert 菜单进入，内置 Quiver runtime 不联网；bridge 只导出 versioned Fletcher payload。真实 Tinymist source plan 同时用于 diff、Typst preview 与最终提交，编译失败或 snapshot 变化时禁止确认。
+当前实验仅由 Insert 菜单进入，内置 Quiver runtime 不联网；bridge 只导出 versioned Fletcher payload。离线编辑界面以 KaTeX 显示标签，Fletcher 导出边界对 Quiver 的语义标签统一做 TeX-to-Typst 转换，不能对生成 source 做符号特判或正则改写。真实 Tinymist source plan 同时用于 diff、Typst preview 与最终提交，编译失败或 snapshot 变化时禁止确认。
 
 待决定: 是否产品化，以及是否要求第二阶段 round-trip reopen。
 

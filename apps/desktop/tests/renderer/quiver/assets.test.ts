@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import { describe, expect, test } from 'vitest'
 
 const quiverRoot = resolve(process.cwd(), 'src/renderer/public/quiver')
@@ -48,13 +49,30 @@ describe('bundled Quiver runtime', () => {
 
   test('uses the versioned parent-only Tylina export bridge', () => {
     const ui = readFileSync(resolve(quiverRoot, 'ui.mjs'), 'utf8')
+    const index = readFileSync(resolve(quiverRoot, 'index.html'), 'utf8')
 
     expect(ui).toContain('e.source !== window.parent')
+    expect(ui).toContain('exportTylinaFletcher(')
+    expect(ui).toContain('window.tex2typst')
+    expect(index).toContain('<script src="tex2typst.min.js"></script>')
     expect(ui).toContain('request.type !== "tylina:quiver-export"')
     expect(ui).toContain('type: "tylina:quiver-export-result"')
     expect(ui).toContain('type: "tylina:quiver-export-error"')
     expect(ui).toContain('type: "tylina:quiver-ready"')
     expect(readFileSync(resolve(quiverRoot, 'THIRD_PARTY_NOTICES.txt'), 'utf8'))
       .toContain('MIT License')
+    expect(readFileSync(resolve(quiverRoot, 'TEX2TYPST_LICENSE.txt'), 'utf8'))
+      .toContain('Apache License')
+  })
+
+  test('bundles a general TeX-to-Typst math converter for Fletcher labels', () => {
+    const context = { window: {} as { tex2typst?: (source: string) => string } }
+    runInNewContext(
+      readFileSync(resolve(quiverRoot, 'tex2typst.min.js'), 'utf8'),
+      context
+    )
+
+    expect(context.window.tex2typst?.('\\bullet')).toBe('bullet')
+    expect(context.window.tex2typst?.('\\frac{a}{b}')).toBe('a/b')
   })
 })

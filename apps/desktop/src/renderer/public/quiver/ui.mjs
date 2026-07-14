@@ -4,6 +4,7 @@ import { cancel, DOM, delay, pointer_event } from "./dom.mjs";
 import { Colour, Dimensions, Enum, Offset, Point, Position, clamp, deg_to_rad, mod, rad_to_deg, url_parameters } from "./ds.mjs";
 import { Parser } from "./parser.mjs";
 import { Quiver, QuiverImportExport } from "./quiver.mjs";
+import { exportTylinaFletcher } from "./tylina-export.mjs";
 
 /// Various parameters.
 Object.assign(CONSTANTS, {
@@ -8195,11 +8196,12 @@ document.addEventListener("DOMContentLoaded", () => {
             !Number.isSafeInteger(request.requestId)
         ) return;
         try {
-            const { data, metadata } = ui.quiver.export(
-                "fletcher",
+            const { data, metadata } = exportTylinaFletcher(
+                ui.quiver,
                 ui.settings,
                 ui.options(),
                 ui.definitions(),
+                window.tex2typst,
             );
             const firstLineEnd = data.indexOf("\n");
             const source = data.startsWith("// ") && firstLineEnd >= 0

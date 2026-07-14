@@ -29,3 +29,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+tex2typst.js 0.6.2
+Copyright (c) qwinsi and contributors
+https://github.com/qwinsi/tex2typst
+
+Distributed under the Apache License 2.0. See TEX2TYPST_LICENSE.txt in this
+directory for the complete license text.
