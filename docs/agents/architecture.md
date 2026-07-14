@@ -104,11 +104,13 @@ Mock provider 只验证消费边界。生产完成标准必须使用真实 sidec
 
 `crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、semantic target 和增量 render artifact。
 
-Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `local/tinymist`，并保持改动最小、可上游。
+Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `OrangeX4/tinymist` 的 `feat/tylina`，并保持改动最小、可上游。生产构建固定远端 commit 或 tag；本地 checkout 只用于研究，不能影响可复现构建。
 
 ### Tinymist LSP
 
 Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。它提供或可提供:
+
+开发和发行构建都通过 `scripts/prepare-tinymist-lsp.mjs` 从 sidecar Cargo manifest 的同一远端 commit 构建 LSP，并把当前平台二进制准备到 Electron runtime resources。运行时优先显式环境变量、安装包 resources、开发 resources，最后才查找 PATH；禁止从 `local/tinymist` 启动 Cargo fallback。
 
 - completion、resolve、snippets 与 commit characters；
 - hover、signature help、diagnostics 与 code actions；

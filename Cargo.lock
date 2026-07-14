@@ -478,6 +478,7 @@ checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 [[package]]
 name = "cmark-writer"
 version = "0.9.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "cmark-writer-macros",
  "ecow",
@@ -489,6 +490,7 @@ dependencies = [
 [[package]]
 name = "cmark-writer-macros"
 version = "0.9.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3959,6 +3961,7 @@ dependencies = [
 [[package]]
 name = "tinymist-analysis"
 version = "0.15.2"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "comemo",
  "dashmap",
@@ -3990,6 +3993,7 @@ dependencies = [
 [[package]]
 name = "tinymist-derive"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "quote",
  "syn 2.0.118",
@@ -3998,6 +4002,7 @@ dependencies = [
 [[package]]
 name = "tinymist-l10n"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "anyhow",
  "clap",
@@ -4011,6 +4016,7 @@ dependencies = [
 [[package]]
 name = "tinymist-lint"
 version = "0.15.2"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "comemo",
  "rayon",
@@ -4025,6 +4031,7 @@ dependencies = [
 [[package]]
 name = "tinymist-package"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "base64",
  "comemo",
@@ -4047,6 +4054,7 @@ dependencies = [
 [[package]]
 name = "tinymist-project"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "anyhow",
  "clap",
@@ -4074,6 +4082,7 @@ dependencies = [
 [[package]]
 name = "tinymist-query"
 version = "0.15.2"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "anyhow",
  "base64",
@@ -4128,6 +4137,7 @@ dependencies = [
 [[package]]
 name = "tinymist-std"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "anyhow",
  "base64",
@@ -4166,6 +4176,7 @@ dependencies = [
 [[package]]
 name = "tinymist-task"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "anyhow",
  "clap",
@@ -4200,6 +4211,7 @@ dependencies = [
 [[package]]
 name = "tinymist-vfs"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "comemo",
  "ecow",
@@ -4215,6 +4227,7 @@ dependencies = [
 [[package]]
 name = "tinymist-world"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4479,6 +4492,7 @@ checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
 [[package]]
 name = "typlite"
 version = "0.15.2"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "base64",
  "cmark-writer",
@@ -4771,6 +4785,7 @@ dependencies = [
 [[package]]
 name = "typst-shim"
 version = "0.15.0"
+source = "git+https://github.com/OrangeX4/tinymist.git?rev=a6eb8710853cbfbc7695049d98238e113839b440#a6eb8710853cbfbc7695049d98238e113839b440"
 dependencies = [
  "cfg-if",
  "comemo",

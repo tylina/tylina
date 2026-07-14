@@ -12,10 +12,10 @@ base64 = "0.22"
 reflexo-vec2svg = { version = "0.8.0-rc3", features = ["no-content-hint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tinymist-project = { path = "../../local/tinymist/crates/tinymist-project", features = ["mock"] }
-tinymist-query = { path = "../../local/tinymist/crates/tinymist-query", features = ["lsp"] }
-tinymist-std = { path = "../../local/tinymist/crates/tinymist-std", features = ["typst"] }
-tinymist-world = { path = "../../local/tinymist/crates/tinymist-world", features = ["mock", "system"] }
+tinymist-project = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440", features = ["mock"] }
+tinymist-query = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440", features = ["lsp"] }
+tinymist-std = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440", features = ["typst"] }
+tinymist-world = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440", features = ["mock", "system"] }
 typst = "0.15.0"
 typst-layout = "0.15.0"
 typst-svg = "0.15.0"

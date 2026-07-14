@@ -280,9 +280,13 @@ export function createTinymistLspTransport({
 }
 
 export function createDefaultTinymistLspProcessOptions(
-  startPath = process.cwd()
+  startPath = process.cwd(),
+  runtime: {
+    resourcesPath?: string
+    platform?: NodeJS.Platform
+  } = {}
 ): LspProcessOptions {
-  const rootPath = findRepoRootWithLocalTinymist(startPath)
+  const rootPath = findRepoRoot(startPath)
   const configuredCommand = process.env.TYLINA_TINYMIST_LSP_COMMAND?.trim()
 
   if (configuredCommand) {
@@ -293,32 +297,28 @@ export function createDefaultTinymistLspProcessOptions(
     }
   }
 
-  const localBinaryPath = join(
-    rootPath,
-    'local/tinymist/target/debug',
-    process.platform === 'win32' ? 'tinymist.exe' : 'tinymist'
-  )
+  const executable = (runtime.platform ?? process.platform) === 'win32'
+    ? 'tinymist.exe'
+    : 'tinymist'
+  const resourcesPath = runtime.resourcesPath ?? readElectronResourcesPath()
+  const binaryCandidates = [
+    resourcesPath ? join(resourcesPath, 'runtime', executable) : null,
+    join(rootPath, 'apps/desktop/resources/runtime', executable)
+  ]
 
-  if (existsSync(localBinaryPath)) {
-    return {
-      command: localBinaryPath,
-      args: ['lsp'],
-      cwd: rootPath
+  for (const binaryPath of binaryCandidates) {
+    if (binaryPath && existsSync(binaryPath)) {
+      return {
+        command: binaryPath,
+        args: ['lsp'],
+        cwd: rootPath
+      }
     }
   }
 
   return {
-    command: 'cargo',
-    args: [
-      'run',
-      '--quiet',
-      '--manifest-path',
-      join(rootPath, 'local/tinymist/Cargo.toml'),
-      '-p',
-      'tinymist-cli',
-      '--',
-      'lsp'
-    ],
+    command: executable,
+    args: ['lsp'],
     cwd: rootPath
   }
 }
@@ -332,11 +332,11 @@ function parseContentLength(header: string): number {
   return Number.parseInt(match[1], 10)
 }
 
-function findRepoRootWithLocalTinymist(startPath: string): string {
+function findRepoRoot(startPath: string): string {
   let currentPath = startPath
 
   while (true) {
-    if (existsSync(join(currentPath, 'local/tinymist/Cargo.toml'))) {
+    if (existsSync(join(currentPath, 'Cargo.toml'))) {
       return currentPath
     }
 
@@ -347,6 +347,10 @@ function findRepoRootWithLocalTinymist(startPath: string): string {
 
     currentPath = parentPath
   }
+}
+
+function readElectronResourcesPath(): string | undefined {
+  return (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
 }
 
 function formatExitStatus(code: number | null, signal: string | null): string {

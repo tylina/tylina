@@ -2,7 +2,6 @@
 resolver = "2"
 members = ["crates/tylina-tinymist"]
 exclude = [
-    "local/tinymist",
     "local/typst.ts",
     "local/typst",
     "local/tyraria",
@@ -28,10 +27,10 @@ typst-svg = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymi
 typst-syntax = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
 typst-timing = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
 typst-utils = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.0" }
-typst-shim = { path = "local/tinymist/crates/typst-shim" }
-tinymist-package = { path = "local/tinymist/crates/tinymist-package" }
-tinymist-project = { path = "local/tinymist/crates/tinymist-project" }
-tinymist-std = { path = "local/tinymist/crates/tinymist-std" }
-tinymist-task = { path = "local/tinymist/crates/tinymist-task" }
-tinymist-vfs = { path = "local/tinymist/crates/tinymist-vfs" }
-tinymist-world = { path = "local/tinymist/crates/tinymist-world" }
+typst-shim = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }
+tinymist-package = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }
+tinymist-project = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }
+tinymist-std = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }
+tinymist-task = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }
+tinymist-vfs = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }
+tinymist-world = { git = "https://github.com/OrangeX4/tinymist.git", rev = "a6eb8710853cbfbc7695049d98238e113839b440" }

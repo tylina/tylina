@@ -11,3 +11,4 @@ coverage/
 *.log
 *.local
 
+apps/desktop/resources/runtime/

@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -244,24 +244,13 @@ describe('source editor LSP transport', () => {
     await expect(completion).rejects.toThrow('tinymist crashed')
   })
 
-  test('falls back to cargo run from the local tinymist checkout when no binary exists', () => {
-    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-cargo-run-'))
-    const tinymistRoot = join(rootPath, 'local/tinymist')
-    mkdirSync(tinymistRoot, { recursive: true })
-    writeFileSync(join(tinymistRoot, 'Cargo.toml'), '[workspace]\n')
+  test('uses Tinymist from PATH when no prepared runtime binary exists', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-path-'))
+    writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
 
     expect(createDefaultTinymistLspProcessOptions(rootPath)).toEqual({
-      command: 'cargo',
-      args: [
-        'run',
-        '--quiet',
-        '--manifest-path',
-        join(rootPath, 'local/tinymist/Cargo.toml'),
-        '-p',
-        'tinymist-cli',
-        '--',
-        'lsp'
-      ],
+      command: process.platform === 'win32' ? 'tinymist.exe' : 'tinymist',
+      args: ['lsp'],
       cwd: rootPath
     })
   })
@@ -276,12 +265,30 @@ describe('source editor LSP transport', () => {
     })
   })
 
-  test('uses a built local Tinymist binary before falling back to cargo run', () => {
-    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-lfs-'))
-    const tinymistRoot = join(rootPath, 'local/tinymist')
-    const binaryPath = join(tinymistRoot, 'target/debug/tinymist')
-    mkdirSync(join(tinymistRoot, 'target/debug'), { recursive: true })
-    writeFileSync(join(tinymistRoot, 'Cargo.toml'), '[workspace]\n')
+  test('uses a packaged Tinymist binary before the prepared development binary', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-runtime-'))
+    const resourcesPath = join(rootPath, 'packaged-resources')
+    const executable = process.platform === 'win32' ? 'tinymist.exe' : 'tinymist'
+    const binaryPath = join(resourcesPath, 'runtime', executable)
+    mkdirSync(join(resourcesPath, 'runtime'), { recursive: true })
+    writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
+    writeFileSync(binaryPath, '')
+
+    expect(
+      createDefaultTinymistLspProcessOptions(rootPath, { resourcesPath })
+    ).toEqual({
+      command: binaryPath,
+      args: ['lsp'],
+      cwd: rootPath
+    })
+  })
+
+  test('uses the prepared remote Tinymist binary during development', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-prepared-'))
+    const executable = process.platform === 'win32' ? 'tinymist.exe' : 'tinymist'
+    const binaryPath = join(rootPath, 'apps/desktop/resources/runtime', executable)
+    mkdirSync(dirname(binaryPath), { recursive: true })
+    writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
     writeFileSync(binaryPath, '')
 
     expect(createDefaultTinymistLspProcessOptions(rootPath)).toEqual({

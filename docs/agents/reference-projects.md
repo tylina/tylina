@@ -6,7 +6,7 @@
 
 ### Tinymist
 
-位置: `local/tinymist`
+来源: `https://github.com/OrangeX4/tinymist` 的 `feat/tylina`，构建固定到 Tylina Cargo manifest 中记录的 commit；`local/tinymist` 仅可作为可丢弃的研究 checkout，不能成为构建输入。
 
 这是 source intelligence、workspace、LSP 和 preview 的第一参考。
 
@@ -168,7 +168,7 @@ MathLive、TyX、Quiver、Excalidraw 等可以用于后置数学/diagram editing
 
 ## Fork 与许可证
 
-- `local/tinymist` 的 `feat/tylina` 改动只有在 Tylina regression 证明必要时保留；普通上游能力足够时移除 fork 依赖。
+- `OrangeX4/tinymist` 的 `feat/tylina` 改动只有在 Tylina regression 证明必要时保留；普通上游能力足够时移除 fork 依赖。Tylina 必须固定远端 commit 或发布 tag，不能依赖会漂移的 branch head。
 - 修改 Tinymist/typst.ts 时优先最小、可测试、可上游的 patch。
 - 参考项目的 UI、代码和素材在复制前必须核对许可证。产品思路可以学习，代码不能因为在 `local/` 就直接搬入。
 

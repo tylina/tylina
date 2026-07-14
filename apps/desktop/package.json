@@ -5,11 +5,15 @@
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
+    "predev": "pnpm --dir ../.. prepare:tinymist",
     "dev": "electron-vite dev",
+    "predev:rust-debug": "pnpm --dir ../.. prepare:tinymist",
     "dev:rust-debug": "TYLINA_TINYMIST_PROFILE=debug electron-vite dev",
+    "prebuild": "pnpm --dir ../.. prepare:tinymist",
     "build": "tsc --noEmit && electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "pretest:lsp-smoke": "pnpm --dir ../.. prepare:tinymist",
     "test:lsp-smoke": "TYLINA_REAL_TINYMIST_LSP_SMOKE=1 vitest run tests/main/source-editor/real-tinymist-lsp",
     "preview": "electron-vite preview"
   },
