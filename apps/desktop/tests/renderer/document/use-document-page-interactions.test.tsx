@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyRenderedSvgPages,
+  applySelectedSourceRange,
   createInitialEditorState,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
@@ -62,6 +63,41 @@ describe('Document page interactions', () => {
       source.length
     )
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(source.length)
+  })
+
+  test('restores the empty-document anchor after Backspace left only an internal range', async () => {
+    const rendered = renderState(createInitialEditorState(''))
+    const state = applySelectedSourceRange(rendered, sourceRange(rendered, 0, 0))
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(null),
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 80, y: 80 }
+      })
+      await Promise.resolve()
+    })
+
+    expect(stateRef.current.documentAnchor?.selectedSourceRange.start.offset).toBe(0)
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(0)
   })
 
   test('resolves a click against the current render generation instead of a stale render closure', async () => {

@@ -7,6 +7,7 @@ import {
   applyDocumentCaretMappingResult,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
+  canAcceptDocumentInput,
   canResolveSelectedRenderedCaret,
   canResolveSelectedRenderedSelection,
   createDocumentWhitespaceHint,
@@ -234,10 +235,11 @@ export function App({
   const canHandleDocumentKeys =
     isDocumentEditingSurfaceActive &&
     canUseDocumentIntelligence
-  const canEditDocument =
-    isDocumentEditingSurfaceActive &&
-    Boolean(documentIntelligence && sourceSelection) &&
-    editorState.preview.kind === 'typst'
+  const canEditDocument = canAcceptDocumentInput({
+    state: editorState,
+    hasDocumentIntelligence: Boolean(documentIntelligence),
+    hasCanonicalSelection: Boolean(sourceSelection)
+  })
   const selectedWorkspaceSourceText = createSelectedWorkspaceSourceText({
     workspace: editorState.workspace,
     selectedSourceRange: editorState.selectedSourceRange

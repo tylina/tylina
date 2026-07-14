@@ -61,6 +61,23 @@ export function isDocumentEditingSurfaceActive(state: EditorState): boolean {
   )
 }
 
+export function canAcceptDocumentInput({
+  state,
+  hasDocumentIntelligence,
+  hasCanonicalSelection
+}: {
+  state: EditorState
+  hasDocumentIntelligence: boolean
+  hasCanonicalSelection: boolean
+}): boolean {
+  return Boolean(
+    isDocumentEditingSurfaceActive(state) &&
+    hasDocumentIntelligence &&
+    (hasCanonicalSelection || state.documentComposition) &&
+    state.preview.kind === 'typst'
+  )
+}
+
 export function shouldRetainDocumentInputBridgePlacement(state: EditorState): boolean {
   if (state.sourceLensPreview || !isDocumentEditingSurfaceActive(state)) {
     return false

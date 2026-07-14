@@ -40,7 +40,6 @@ import type {
   DocumentTargetMoveIntent,
   EditorState
 } from '../types'
-import { readWorkspaceMainSource } from '../workspace-source'
 import { createDocumentTargetBoundaryMoveRange } from './document-target-boundaries'
 
 export function createDocumentCaretMoveTargetRange(
@@ -418,7 +417,7 @@ export function applyDocumentTargetMoveIntent(
   }
 }
 
-function hasActiveDocumentFeedback(state: EditorState): boolean {
+export function hasActiveDocumentFeedback(state: EditorState): boolean {
   return (
     state.selectedRenderedPositions.length > 0 ||
     state.selectedRenderedSelectionBoxes.length > 0 ||
@@ -491,26 +490,6 @@ export function applyDocumentCaretMove(
   }
 
   return applyDocumentTargetCaretRange(state, selectedSourceRange)
-}
-
-export function applyDocumentBlankPointPlaceholderAnchor(state: EditorState): EditorState {
-  if (
-    !isDocumentEditingSurfaceActive(state) ||
-    state.selectedSourceRange ||
-    hasActiveDocumentFeedback(state)
-  ) {
-    return state
-  }
-
-  const source = readWorkspaceMainSource(state.workspace)
-  return applyDocumentPlaceholderAnchorRange(
-    state,
-    createCollapsedSourceRange({
-      source,
-      mainFilePath: state.workspace.mainFilePath,
-      offset: source.length
-    })
-  )
 }
 
 export function applyDocumentStructureSelectionRange(

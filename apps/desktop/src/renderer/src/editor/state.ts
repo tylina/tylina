@@ -105,7 +105,10 @@ export {
   canApplyDocumentTargetMoveResolution,
   createDocumentTargetMoveWorkspace
 } from './state/document-target-workspace'
-export { shouldRetainDocumentInputBridgePlacement } from './state/document-editing'
+export {
+  canAcceptDocumentInput,
+  shouldRetainDocumentInputBridgePlacement
+} from './state/document-editing'
 export {
   applySelectedSourceRange,
   applySourceEditorSelection
@@ -131,7 +134,6 @@ export {
   applyDocumentCaretMove,
   applyDocumentDeletionBoundaryAnchor,
   applyDocumentDeletionTargetResolution,
-  applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentPointTargetResolution,
   applyDocumentSelectionMove,
   applyResolvedDocumentSelectionMove,
@@ -146,6 +148,7 @@ export {
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent
 } from './state/document-targets'
+export { applyDocumentBlankPointPlaceholderAnchor } from './state/document-blank-target'
 export {
   createDocumentOpenEndedExitSourceRange,
   createDocumentSourceTargetBoundaryAnchorRange
