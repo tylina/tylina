@@ -5,6 +5,14 @@ import { describe, expect, test } from 'vitest'
 const quiverRoot = resolve(process.cwd(), 'src/renderer/public/quiver')
 
 describe('bundled Quiver runtime', () => {
+  test('allows the same-origin bundled editor through the renderer CSP', () => {
+    const rendererIndex = readFileSync(resolve(quiverRoot, '../../index.html'), 'utf8')
+    const frameSource = rendererIndex.match(/frame-src ([^;"]+)/u)?.[1] ?? ''
+
+    expect(frameSource.split(/\s+/u)).toContain("'self'")
+    expect(frameSource).toContain('https://ui.perfetto.dev')
+  })
+
   test('contains every static asset referenced by the offline entry point', () => {
     const indexPath = resolve(quiverRoot, 'index.html')
     const index = readFileSync(indexPath, 'utf8')
