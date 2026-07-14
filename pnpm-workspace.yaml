@@ -4,9 +4,11 @@ packages:
 
 onlyBuiltDependencies:
   - electron
+  - electron-winstaller
   - esbuild
   - node-pty
 allowBuilds:
+  electron-winstaller: true
   esbuild: true
   node-pty: true
   protobufjs: false

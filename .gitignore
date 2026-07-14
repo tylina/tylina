@@ -12,3 +12,4 @@ coverage/
 *.local
 
 apps/desktop/resources/runtime/
+release/

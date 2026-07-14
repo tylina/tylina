@@ -1,6 +1,7 @@
 {
   "name": "tylina",
   "version": "0.1.0",
+  "description": "A document-first desktop editor for Typst.",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.9.0",
@@ -12,6 +13,12 @@
     "test": "pnpm -r --if-present test",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
     "prepare:tinymist": "node scripts/prepare-tinymist-lsp.mjs",
+    "prepare:desktop-runtime": "node scripts/prepare-desktop-runtime.mjs",
+    "package": "pnpm --filter @tylina/desktop package",
+    "package:dir": "pnpm --filter @tylina/desktop package:dir",
+    "package:mac": "pnpm --filter @tylina/desktop package:mac",
+    "package:win": "pnpm --filter @tylina/desktop package:win",
+    "package:linux": "pnpm --filter @tylina/desktop package:linux",
     "bench:sidecar-incremental": "node scripts/bench-sidecar-incremental.mjs",
     "preview": "pnpm --filter @tylina/desktop preview"
   }

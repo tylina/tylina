@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { describe, expect, test, vi } from 'vitest'
 
 import { createRenderedHit, createWorkspaceState } from '@tylina/document-intelligence'
@@ -48,6 +52,26 @@ describe('desktop document intelligence service', () => {
       command: '/tmp/tylina-tinymist',
       args: ['--serve'],
       cwd: repoRootPath
+    })
+  })
+
+  test('uses the sidecar bundled in packaged resources', () => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-sidecar-runtime-'))
+    const resourcesPath = join(rootPath, 'resources')
+    const executable = process.platform === 'win32'
+      ? 'tylina-tinymist.exe'
+      : 'tylina-tinymist'
+    const binaryPath = join(resourcesPath, 'runtime', executable)
+    mkdirSync(join(resourcesPath, 'runtime'), { recursive: true })
+    writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
+    writeFileSync(binaryPath, '')
+
+    expect(
+      createDefaultSidecarProcessOptions(rootPath, {}, { resourcesPath })
+    ).toEqual({
+      command: binaryPath,
+      args: ['--serve'],
+      cwd: rootPath
     })
   })
 

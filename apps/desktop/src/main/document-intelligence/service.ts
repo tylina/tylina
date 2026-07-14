@@ -223,13 +223,33 @@ export function registerDocumentIntelligenceIpc(
 
 export function createDefaultSidecarProcessOptions(
   startPath = process.cwd(),
-  env: SidecarEnvironment = process.env
+  env: SidecarEnvironment = process.env,
+  runtime: {
+    resourcesPath?: string
+    platform?: NodeJS.Platform
+  } = {}
 ): SidecarProcessOptions {
   const repoRoot = findRepoRoot(startPath)
   const explicitSidecar = env.TYLINA_TINYMIST_SIDECAR?.trim()
   if (explicitSidecar) {
     return {
       command: explicitSidecar,
+      args: ['--serve'],
+      cwd: repoRoot
+    }
+  }
+
+  const executable = (runtime.platform ?? process.platform) === 'win32'
+    ? 'tylina-tinymist.exe'
+    : 'tylina-tinymist'
+  const resourcesPath = runtime.resourcesPath ?? readElectronResourcesPath()
+  const packagedBinaryPath = resourcesPath
+    ? join(resourcesPath, 'runtime', executable)
+    : null
+
+  if (packagedBinaryPath && existsSync(packagedBinaryPath)) {
+    return {
+      command: packagedBinaryPath,
       args: ['--serve'],
       cwd: repoRoot
     }
@@ -242,6 +262,10 @@ export function createDefaultSidecarProcessOptions(
     args: ['run', '--quiet', ...profileArgs, '-p', 'tylina-tinymist', '--', '--serve'],
     cwd: repoRoot
   }
+}
+
+function readElectronResourcesPath(): string | undefined {
+  return (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath
 }
 
 function findRepoRoot(startPath: string): string {
