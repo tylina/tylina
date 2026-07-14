@@ -153,6 +153,8 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).toContain('display: none;')
     expect(styles).toContain('.workspaceSidebarTopToggle')
     expect(styles).toContain('.workspaceSidebarHeader')
+    expect(styles.match(/\.workspaceSidebarHeader \{[\s\S]+?\n\}/)?.[0] ?? '')
+      .toContain('flex: 0 0 52px;')
     expect(styles).toContain('.workspaceSidebarViewToggle')
     expect(styles).not.toContain('.workspaceSidebarViewButtons')
     expect(styles).not.toContain('.workspaceSidebarViewButton')

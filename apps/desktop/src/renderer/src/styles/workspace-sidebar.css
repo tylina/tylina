@@ -361,6 +361,7 @@
 
 .workspaceSidebarHeader {
   display: grid;
+  flex: 0 0 52px;
   grid-template-columns: 48px minmax(0, 1fr) 40px;
   align-items: center;
   height: 52px;
