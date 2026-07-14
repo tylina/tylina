@@ -56,6 +56,7 @@ afterEach(() => {
 describe('workspace terminal runtime', () => {
   test('keeps multiple PTYs mounted while toggling and clears them on workspace change', async () => {
     const fixture = createTerminalApiFixture()
+    const onOpenChange = vi.fn()
     const onMaximizedChange = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
@@ -68,6 +69,7 @@ describe('workspace terminal runtime', () => {
           api={fixture.api}
           workspaceRootPath="/workspace/one"
           resolvedTheme="light"
+          onOpenChange={onOpenChange}
           onMaximizedChange={onMaximizedChange}
         >
           <div data-testid="editor">Editor</div>
@@ -76,9 +78,10 @@ describe('workspace terminal runtime', () => {
       await flushPromises()
     })
     expect(onMaximizedChange).toHaveBeenLastCalledWith(false)
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
 
     await act(async () => {
-      fixture.commands.togglePanel?.()
+      fixture.commands.setPanelOpen?.(true)
       await flushPromises()
     })
     expect(layout(container).dataset.terminalOpen).toBe('true')
@@ -86,6 +89,7 @@ describe('workspace terminal runtime', () => {
       workspaceRootPath: '/workspace/one'
     }))
     expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(1)
+    expect(onOpenChange).toHaveBeenLastCalledWith(true)
 
     await act(async () => {
       fixture.commands.newSession?.()
@@ -96,8 +100,9 @@ describe('workspace terminal runtime', () => {
       'data-active'
     )).toBe('true')
 
-    act(() => fixture.commands.togglePanel?.())
+    act(() => fixture.commands.setPanelOpen?.(false))
     expect(layout(container).dataset.terminalOpen).toBe('false')
+    expect(onOpenChange).toHaveBeenLastCalledWith(false)
     expect(container.querySelectorAll('.workspaceTerminalSurface')).toHaveLength(2)
 
     act(() => fixture.commands.toggleMaximized?.())
@@ -111,6 +116,7 @@ describe('workspace terminal runtime', () => {
           api={fixture.api}
           workspaceRootPath="/workspace/two"
           resolvedTheme="light"
+          onOpenChange={onOpenChange}
           onMaximizedChange={onMaximizedChange}
         >
           <div data-testid="editor">Editor</div>
@@ -127,14 +133,10 @@ describe('workspace terminal runtime', () => {
 
 function createTerminalApiFixture(): {
   api: WorkspaceTerminalApi
-  commands: Record<string, (() => void) | undefined>
+  commands: TerminalCommands
 } {
   let nextId = 0
-  const commands: Record<string, (() => void) | undefined> = {}
-  const subscribe = (name: string, handler: () => void): (() => void) => {
-    commands[name] = handler
-    return () => { commands[name] = undefined }
-  }
+  const commands: TerminalCommands = {}
   const api: WorkspaceTerminalApi = {
     create: vi.fn(async ({ workspaceRootPath }) => {
       nextId += 1
@@ -152,14 +154,50 @@ function createTerminalApiFixture(): {
     closeAll: vi.fn(async () => undefined),
     onData: vi.fn(() => () => undefined),
     onExit: vi.fn(() => () => undefined),
-    onTogglePanel: (handler) => subscribe('togglePanel', handler),
-    onToggleMaximized: (handler) => subscribe('toggleMaximized', handler),
-    onNewSession: (handler) => subscribe('newSession', handler),
-    onCloseActiveSession: (handler) => subscribe('closeActiveSession', handler),
-    onNextSession: (handler) => subscribe('nextSession', handler),
-    onPreviousSession: (handler) => subscribe('previousSession', handler)
+    onSetPanelOpen: (handler) => subscribeTerminalCommand(
+      commands,
+      'setPanelOpen',
+      handler
+    ),
+    onToggleMaximized: (handler) => subscribeTerminalCommand(
+      commands,
+      'toggleMaximized',
+      handler
+    ),
+    onNewSession: (handler) => subscribeTerminalCommand(commands, 'newSession', handler),
+    onCloseActiveSession: (handler) => subscribeTerminalCommand(
+      commands,
+      'closeActiveSession',
+      handler
+    ),
+    onNextSession: (handler) => subscribeTerminalCommand(commands, 'nextSession', handler),
+    onPreviousSession: (handler) => subscribeTerminalCommand(
+      commands,
+      'previousSession',
+      handler
+    )
   }
   return { api, commands }
+}
+
+interface TerminalCommands {
+  setPanelOpen?: (isOpen: boolean) => void
+  toggleMaximized?: () => void
+  newSession?: () => void
+  closeActiveSession?: () => void
+  nextSession?: () => void
+  previousSession?: () => void
+}
+
+function subscribeTerminalCommand<K extends keyof TerminalCommands>(
+  commands: TerminalCommands,
+  name: K,
+  handler: NonNullable<TerminalCommands[K]>
+): () => void {
+  commands[name] = handler
+  return () => {
+    commands[name] = undefined
+  }
 }
 
 function layout(container: HTMLElement): HTMLElement {

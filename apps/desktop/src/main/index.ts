@@ -75,6 +75,13 @@ import {
   registerWorkspaceTerminalIpc
 } from './workspace-terminal/service'
 import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
+import {
+  APPLICATION_MENU_CHANNELS,
+  DEFAULT_APPLICATION_MENU_DISPLAY_STATE,
+  DISPLAY_MENU_ITEM_IDS,
+  normalizeApplicationMenuDisplayState,
+  type ApplicationMenuDisplayState
+} from '../shared/application-menu'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -100,6 +107,9 @@ const workspaceTerminalService = createWorkspaceTerminalService()
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
 let localePreference: LocalePreference = 'system'
+let applicationMenuDisplayState: ApplicationMenuDisplayState = {
+  ...DEFAULT_APPLICATION_MENU_DISPLAY_STATE
+}
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -131,6 +141,12 @@ registerWorkspacePersistenceIpc(
 )
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
+ipcMain.on(APPLICATION_MENU_CHANNELS.updateDisplayState, (_event, value: unknown) => {
+  const state = normalizeApplicationMenuDisplayState(value)
+  if (!state) return
+  applicationMenuDisplayState = state
+  updateApplicationMenuDisplayChecks(state)
+})
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
@@ -272,6 +288,7 @@ async function refreshApplicationMenu(): Promise<void> {
         colorTheme,
         locale,
         localePreference,
+        displayState: applicationMenuDisplayState,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetColorTheme: setColorTheme,
         onSetLocale: setLocalePreference,
@@ -293,15 +310,24 @@ async function refreshApplicationMenu(): Promise<void> {
         onTogglePrefixArea: () => showRendererAction(
           EDITOR_COMMAND_CHANNELS.togglePrefixArea
         ),
+        onSetSplitView: (visible) => showRendererAction(
+          APPLICATION_MENU_CHANNELS.setSplitView,
+          visible
+        ),
+        onSetSidebarVisible: (visible) => showRendererAction(
+          APPLICATION_MENU_CHANNELS.setSidebarVisible,
+          visible
+        ),
+        onSetTerminalVisible: (visible) => showRendererAction(
+          WORKSPACE_TERMINAL_CHANNELS.setPanelOpen,
+          visible
+        ),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
         onFormatDocument: () => showRendererAction(
           EDITOR_COMMAND_CHANNELS.formatDocument
         ),
         onOpenHistory: () => showRendererAction(WORKSPACE_HISTORY_CHANNELS.show),
-        onToggleTerminal: () => showRendererAction(
-          WORKSPACE_TERMINAL_CHANNELS.togglePanel
-        ),
         onToggleTerminalMaximized: () => showRendererAction(
           WORKSPACE_TERMINAL_CHANNELS.toggleMaximized
         ),
@@ -324,6 +350,16 @@ async function refreshApplicationMenu(): Promise<void> {
       })
     )
   )
+}
+
+function updateApplicationMenuDisplayChecks(state: ApplicationMenuDisplayState): void {
+  const menu = Menu.getApplicationMenu()
+  const splitView = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.splitView)
+  const sidebar = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.sidebar)
+  const terminal = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.terminal)
+  if (splitView) splitView.checked = state.splitView
+  if (sidebar) sidebar.checked = state.sidebarVisible
+  if (terminal) terminal.checked = state.terminalVisible
 }
 
 function insertClipboardImage(): void {

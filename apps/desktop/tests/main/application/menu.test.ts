@@ -25,7 +25,9 @@ describe('application menu', () => {
     const onRedo = vi.fn()
     const onFormatDocument = vi.fn()
     const onOpenHistory = vi.fn()
-    const onToggleTerminal = vi.fn()
+    const onSetSplitView = vi.fn()
+    const onSetSidebarVisible = vi.fn()
+    const onSetTerminalVisible = vi.fn()
     const onToggleTerminalMaximized = vi.fn()
     const onNewTerminal = vi.fn()
     const onCloseActiveTerminal = vi.fn()
@@ -56,6 +58,11 @@ describe('application menu', () => {
       colorTheme: 'system',
       locale: 'en',
       localePreference: 'system',
+      displayState: {
+        splitView: false,
+        sidebarVisible: true,
+        terminalVisible: false
+      },
       onSetWhitespaceHintDisplay,
       onSetColorTheme,
       onSetLocale,
@@ -70,13 +77,15 @@ describe('application menu', () => {
       onOpenProfiling,
       onOpenStatistics,
       onTogglePrefixArea,
+      onSetSplitView,
+      onSetSidebarVisible,
+      onSetTerminalVisible,
       onQuickExportPdf,
       onOpenExportTool,
       onUndo,
       onRedo,
       onFormatDocument,
       onOpenHistory,
-      onToggleTerminal,
       onToggleTerminalMaximized,
       onNewTerminal,
       onCloseActiveTerminal,
@@ -91,8 +100,7 @@ describe('application menu', () => {
       'Insert',
       'Templates',
       'Tools',
-      'Export',
-      'View',
+      'Display',
       'Terminal',
       'Window',
       'Help'
@@ -101,6 +109,13 @@ describe('application menu', () => {
     const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
     fileItems[0].click?.({} as never, undefined as never, {} as never)
     expect(onOpenHistory).toHaveBeenCalledOnce()
+    const exportItems = expectSubmenuItems(
+      fileItems.find((item) => item.label === 'Export')
+    )
+    exportItems[0].click?.({} as never, undefined as never, {} as never)
+    exportItems[2].click?.({} as never, undefined as never, {} as never)
+    expect(onQuickExportPdf).toHaveBeenCalledOnce()
+    expect(onOpenExportTool).toHaveBeenCalledOnce()
 
     const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Templates'))
     templateItems[0].click?.({} as never, undefined as never, {} as never)
@@ -185,29 +200,40 @@ describe('application menu', () => {
     expect(onOpenProfiling).toHaveBeenCalledOnce()
     expect(onOpenStatistics).toHaveBeenCalledOnce()
 
-    const viewItems = expectSubmenuItems(menu.find((item) => item.label === 'View'))
-    expect(viewItems[0].accelerator).toBe('CmdOrCtrl+P')
-    viewItems[0].click?.({} as never, undefined as never, {} as never)
+    const displayItems = expectSubmenuItems(menu.find((item) => item.label === 'Display'))
+    expect(displayItems.slice(0, 3).map((item) => ({
+      label: item.label,
+      type: item.type,
+      checked: item.checked
+    }))).toEqual([
+      { label: 'Split View', type: 'checkbox', checked: false },
+      { label: 'Sidebar', type: 'checkbox', checked: true },
+      { label: 'Terminal', type: 'checkbox', checked: false }
+    ])
+    displayItems[0].click?.({ checked: true } as never, undefined as never, {} as never)
+    displayItems[1].click?.({ checked: false } as never, undefined as never, {} as never)
+    displayItems[2].click?.({ checked: true } as never, undefined as never, {} as never)
+    expect(onSetSplitView).toHaveBeenCalledWith(true)
+    expect(onSetSidebarVisible).toHaveBeenCalledWith(false)
+    expect(onSetTerminalVisible).toHaveBeenCalledWith(true)
+    expect(displayItems[2].accelerator).toBe('Control+`')
+
+    expect(displayItems[4].accelerator).toBe('CmdOrCtrl+P')
+    displayItems[4].click?.({} as never, undefined as never, {} as never)
     expect(onTogglePrefixArea).toHaveBeenCalledOnce()
 
-    const appearanceSubmenu = expectSubmenuItems(viewItems[2])
+    const appearanceSubmenu = expectSubmenuItems(displayItems[6])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(viewItems[3])
+    const languageSubmenu = expectSubmenuItems(displayItems[7])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const whitespaceItem = viewItems[5]
+    const whitespaceItem = displayItems[9]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')
-
-    const exportItems = expectSubmenuItems(menu.find((item) => item.label === 'Export'))
-    exportItems[0].click?.({} as never, undefined as never, {} as never)
-    exportItems[2].click?.({} as never, undefined as never, {} as never)
-    expect(onQuickExportPdf).toHaveBeenCalledOnce()
-    expect(onOpenExportTool).toHaveBeenCalledOnce()
 
     const editItems = expectSubmenuItems(menu.find((item) => item.label === 'Edit'))
     editItems[0].click?.({} as never, undefined as never, {} as never)
@@ -223,19 +249,16 @@ describe('application menu', () => {
 
     const terminalItems = expectSubmenuItems(menu.find((item) => item.label === 'Terminal'))
     expect(terminalItems[0].accelerator).toBe('Control+Shift+`')
-    expect(terminalItems[6].accelerator).toBe('Control+`')
-    expect(terminalItems[7].accelerator).toBe('Control+Shift+Q')
+    expect(terminalItems[6].accelerator).toBe('Control+Shift+Q')
     terminalItems[0].click?.({} as never, undefined as never, {} as never)
     terminalItems[1].click?.({} as never, undefined as never, {} as never)
     terminalItems[3].click?.({} as never, undefined as never, {} as never)
     terminalItems[4].click?.({} as never, undefined as never, {} as never)
     terminalItems[6].click?.({} as never, undefined as never, {} as never)
-    terminalItems[7].click?.({} as never, undefined as never, {} as never)
     expect(onNewTerminal).toHaveBeenCalledOnce()
     expect(onCloseActiveTerminal).toHaveBeenCalledOnce()
     expect(onPreviousTerminal).toHaveBeenCalledOnce()
     expect(onNextTerminal).toHaveBeenCalledOnce()
-    expect(onToggleTerminal).toHaveBeenCalledOnce()
     expect(onToggleTerminalMaximized).toHaveBeenCalledOnce()
 
     const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))

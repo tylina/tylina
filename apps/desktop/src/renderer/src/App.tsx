@@ -117,6 +117,7 @@ export function App({
   const symbolPalette = window.tylina?.symbolPalette
   const editorTools = window.tylina?.editorTools
   const workspaceTerminal = window.tylina?.workspaceTerminal
+  const applicationMenu = window.tylina?.applicationMenu
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
@@ -179,6 +180,7 @@ export function App({
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] =
     useState(false)
+  const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
   const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
     useState<string | null>(null)
@@ -353,6 +355,24 @@ export function App({
     ]
       .forEach((dispose) => dispose())
   }, [])
+  useEffect(() => {
+    if (!applicationMenu) return
+    const disposeSplitView = applicationMenu.onSetSplitView((visible) => {
+      setEditorState((currentState) => setEditorMode(
+        currentState,
+        visible ? 'split' : 'document'
+      ))
+    })
+    const disposeSidebar = applicationMenu.onSetSidebarVisible((visible) => {
+      const isCollapsed = !visible
+      setIsWorkspaceSidebarCollapsed(isCollapsed)
+      persistWorkspaceSidebarCollapsedState(isCollapsed)
+    })
+    return () => {
+      disposeSplitView()
+      disposeSidebar()
+    }
+  }, [applicationMenu])
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
     editorStateRef,
@@ -483,6 +503,18 @@ export function App({
     locale
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
+  useEffect(() => {
+    applicationMenu?.updateDisplayState({
+      splitView: shouldShowSplitSurface,
+      sidebarVisible: !isWorkspaceSidebarCollapsed,
+      terminalVisible: isWorkspaceTerminalOpen
+    })
+  }, [
+    applicationMenu,
+    isWorkspaceSidebarCollapsed,
+    isWorkspaceTerminalOpen,
+    shouldShowSplitSurface
+  ])
   const activeWorkspaceTitle = hasLoadedWorkspaceSession
     ? createActiveWorkspaceTitle({
         recentEntries: workspaceRecentEntries,
@@ -736,6 +768,7 @@ export function App({
           api={workspaceTerminal}
           workspaceRootPath={editorState.workspace.rootPath}
           resolvedTheme={resolvedTheme}
+          onOpenChange={setIsWorkspaceTerminalOpen}
           onMaximizedChange={setIsWorkspaceTerminalMaximized}
         >
         {shouldShowCompileNotice ? (

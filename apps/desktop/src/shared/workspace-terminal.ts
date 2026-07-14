@@ -7,7 +7,7 @@ export const WORKSPACE_TERMINAL_CHANNELS = {
   closeAll: 'tylina:workspace-terminal:close-all',
   data: 'tylina:workspace-terminal:data',
   exit: 'tylina:workspace-terminal:exit',
-  togglePanel: 'tylina:workspace-terminal:toggle-panel',
+  setPanelOpen: 'tylina:workspace-terminal:set-panel-open',
   toggleMaximized: 'tylina:workspace-terminal:toggle-maximized',
   newSession: 'tylina:workspace-terminal:new-session',
   closeActiveSession: 'tylina:workspace-terminal:close-active-session',
@@ -59,7 +59,7 @@ export interface WorkspaceTerminalApi {
   closeAll(): Promise<void>
   onData(handler: (event: WorkspaceTerminalDataEvent) => void): () => void
   onExit(handler: (event: WorkspaceTerminalExitEvent) => void): () => void
-  onTogglePanel(handler: () => void): () => void
+  onSetPanelOpen(handler: (isOpen: boolean) => void): () => void
   onToggleMaximized(handler: () => void): () => void
   onNewSession(handler: () => void): () => void
   onCloseActiveSession(handler: () => void): () => void

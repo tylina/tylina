@@ -51,7 +51,7 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
 3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry 改由 Prefix Area 持有。Prefix 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，structure selection 仅在 Enter 进入源码编辑时切换到 Prefix。
 4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
 
-Prefix Area 面向中文用户称为“前置源码区”；显式入口位于“视图 → 显示/隐藏前置源码区”，快捷键为 `Cmd/Ctrl+P`。若非空文档第一行从 offset 0 就是 visual/coarse content，显式入口或第一行 Up 先插入一条由本次 Prefix 会话拥有的临时 leading blank line，再打开 Prefix；未输入就退出时自动恢复原文，输入后则保留为普通 canonical source。不能凭“源码以空行开头”删除用户原本存在的空行，也不显示无法稳定编辑的零宽浮层。
+Prefix Area 面向中文用户称为“前置源码区”；显式入口位于“显示 → 显示/隐藏前置源码区”，快捷键为 `Cmd/Ctrl+P`。若非空文档第一行从 offset 0 就是 visual/coarse content，显式入口或第一行 Up 先插入一条由本次 Prefix 会话拥有的临时 leading blank line，再打开 Prefix；未输入就退出时自动恢复原文，输入后则保留为普通 canonical source。不能凭“源码以空行开头”删除用户原本存在的空行，也不显示无法稳定编辑的零宽浮层。
 
 空文档或其它 Prefix-owned caret 输入 `#`、`$`、`@` 时，不弹出悬浮 Lens，而是保留所输入的触发符并自然进入前置源码区；数学触发仍保留成对 marker 与中间 caret。该行为来自 Lens source-edit entry 的统一 ownership 分流，不为单个字符建立 UI 特判。
 
@@ -169,7 +169,7 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 
 ## 导出
 
-`Export` 菜单提供两个层级:
+“文件 → 导出”子菜单提供两个层级:
 
 - `Export as PDF` 直接导出当前 main，在 source 所在实体目录生成同名 PDF，并让 Finder 或系统文件浏览器定位该文件；
 - `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text 与 Query。
@@ -184,7 +184,7 @@ Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle
 
 ## 工作区终端
 
-工作区终端是按需出现的底部高级工具，不进入默认 Document 界面，也不参与 source、selection、lens、history 或 compile queue。`Control+\`` 显示/隐藏，`Control+Shift+Q` 最大化/还原；所有操作也必须有菜单和可点击按钮。默认高度可拖动调整，最大化只折叠主编辑区域，不卸载 Document、Monaco 或终端会话，并隐藏右上角只服务编辑界面的浮动 chrome；还原后再恢复这些按钮。
+工作区终端是按需出现的底部高级工具，不进入默认 Document 界面，也不参与 source、selection、lens、history 或 compile queue。“显示”菜单以同步勾选项控制终端可见性，`Control+\`` 显示/隐藏，`Control+Shift+Q` 最大化/还原；会话管理保留在“终端”菜单，所有操作也必须有可点击按钮。默认高度可拖动调整，最大化只折叠主编辑区域，不卸载 Document、Monaco 或终端会话，并隐藏右上角只服务编辑界面的浮动 chrome；还原后再恢复这些按钮。
 
 每个窗口可创建多个真实 PTY，右侧列表负责切换与关闭。隐藏面板保留进程、scrollback 和前台程序；workspace 变化、窗口销毁或应用退出才统一结束对应会话。Electron main 是 shell、cwd 和 PTY 生命周期的唯一 owner，renderer 只处理终端字节流与显示，不能获得通用 Node/child-process bridge。
 

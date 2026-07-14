@@ -31,9 +31,21 @@ import {
   type WorkspaceTerminalDataEvent,
   type WorkspaceTerminalExitEvent
 } from '../shared/workspace-terminal'
+import { APPLICATION_MENU_CHANNELS } from '../shared/application-menu'
 
 const api: TylinaApi = {
   platform: process.platform,
+  applicationMenu: {
+    onSetSplitView(handler) {
+      return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSplitView, handler)
+    },
+    onSetSidebarVisible(handler) {
+      return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSidebarVisible, handler)
+    },
+    updateDisplayState(state) {
+      ipcRenderer.send(APPLICATION_MENU_CHANNELS.updateDisplayState, state)
+    }
+  },
   editorCommands: {
     onUndo(handler) {
       const listener = (): void => handler()
@@ -387,8 +399,8 @@ const api: TylinaApi = {
       ipcRenderer.on(WORKSPACE_TERMINAL_CHANNELS.exit, listener)
       return () => ipcRenderer.removeListener(WORKSPACE_TERMINAL_CHANNELS.exit, listener)
     },
-    onTogglePanel(handler) {
-      return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.togglePanel, handler)
+    onSetPanelOpen(handler) {
+      return onBooleanCommand(WORKSPACE_TERMINAL_CHANNELS.setPanelOpen, handler)
     },
     onToggleMaximized(handler) {
       return onTerminalCommand(WORKSPACE_TERMINAL_CHANNELS.toggleMaximized, handler)
@@ -445,6 +457,17 @@ contextBridge.exposeInMainWorld('tylina', api)
 
 function onTerminalCommand(channel: string, handler: () => void): () => void {
   const listener = (): void => handler()
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
+function onBooleanCommand(
+  channel: string,
+  handler: (value: boolean) => void
+): () => void {
+  const listener = (_event: IpcRendererEvent, value: unknown): void => {
+    if (typeof value === 'boolean') handler(value)
+  }
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
 }

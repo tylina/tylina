@@ -33,12 +33,14 @@ export function ConnectedWorkspaceTerminalLayout({
   api,
   workspaceRootPath,
   resolvedTheme,
+  onOpenChange,
   onMaximizedChange,
   children
 }: {
   api?: WorkspaceTerminalApi
   workspaceRootPath: string
   resolvedTheme: 'light' | 'dark'
+  onOpenChange?: (isOpen: boolean) => void
   onMaximizedChange?: (isMaximized: boolean) => void
   children: ReactNode
 }): JSX.Element {
@@ -121,8 +123,8 @@ export function ConnectedWorkspaceTerminalLayout({
       })
   }, [api, revealPanel, t, workspaceRootPath])
 
-  const togglePanel = useCallback(() => {
-    if (isOpenRef.current) {
+  const setPanelOpen = useCallback((open: boolean) => {
+    if (!open) {
       hidePanel()
       return
     }
@@ -206,6 +208,10 @@ export function ConnectedWorkspaceTerminalLayout({
   }, [])
 
   useEffect(() => {
+    onOpenChange?.(isOpen)
+  }, [isOpen, onOpenChange])
+
+  useEffect(() => {
     onMaximizedChange?.(isMaximized)
   }, [isMaximized, onMaximizedChange])
 
@@ -243,7 +249,7 @@ export function ConnectedWorkspaceTerminalLayout({
   useEffect(() => {
     if (!api) return
     const disposers = [
-      api.onTogglePanel(togglePanel),
+      api.onSetPanelOpen(setPanelOpen),
       api.onToggleMaximized(toggleMaximized),
       api.onNewSession(createSession),
       api.onCloseActiveSession(closeActiveSession),
@@ -251,7 +257,7 @@ export function ConnectedWorkspaceTerminalLayout({
       api.onPreviousSession(() => cycleSession(-1))
     ]
     return () => disposers.forEach((dispose) => dispose())
-  }, [api, closeActiveSession, createSession, cycleSession, toggleMaximized, togglePanel])
+  }, [api, closeActiveSession, createSession, cycleSession, setPanelOpen, toggleMaximized])
 
   useEffect(() => {
     if (workspaceRootPathRef.current === workspaceRootPath) return

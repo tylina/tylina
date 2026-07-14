@@ -13,6 +13,10 @@ import type {
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
 import { translate, type AppLocale, type LocalePreference } from '../../shared/locale'
 import type { InsertMarkupCommand } from '../../shared/editor-commands'
+import {
+  DISPLAY_MENU_ITEM_IDS,
+  type ApplicationMenuDisplayState
+} from '../../shared/application-menu'
 
 export function createApplicationMenuTemplate({
   appName,
@@ -22,6 +26,7 @@ export function createApplicationMenuTemplate({
   colorTheme,
   locale,
   localePreference,
+  displayState,
   onSetWhitespaceHintDisplay,
   onSetColorTheme,
   onSetLocale,
@@ -38,11 +43,13 @@ export function createApplicationMenuTemplate({
   onQuickExportPdf,
   onOpenExportTool,
   onTogglePrefixArea,
+  onSetSplitView,
+  onSetSidebarVisible,
+  onSetTerminalVisible,
   onUndo,
   onRedo,
   onFormatDocument,
   onOpenHistory,
-  onToggleTerminal,
   onToggleTerminalMaximized,
   onNewTerminal,
   onCloseActiveTerminal,
@@ -57,6 +64,7 @@ export function createApplicationMenuTemplate({
   colorTheme: ColorThemePreference
   locale: AppLocale
   localePreference: LocalePreference
+  displayState: ApplicationMenuDisplayState
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
   onSetLocale: (locale: LocalePreference) => void
@@ -73,11 +81,13 @@ export function createApplicationMenuTemplate({
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
   onTogglePrefixArea: () => void
+  onSetSplitView: (visible: boolean) => void
+  onSetSidebarVisible: (visible: boolean) => void
+  onSetTerminalVisible: (visible: boolean) => void
   onUndo: () => void
   onRedo: () => void
   onFormatDocument: () => void
   onOpenHistory: () => void
-  onToggleTerminal: () => void
   onToggleTerminalMaximized: () => void
   onNewTerminal: () => void
   onCloseActiveTerminal: () => void
@@ -108,6 +118,22 @@ export function createApplicationMenuTemplate({
         {
           label: translate(locale, 'menu.history'),
           click: onOpenHistory
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.export'),
+          submenu: [
+            {
+              label: translate(locale, 'menu.exportPdf'),
+              accelerator: 'CmdOrCtrl+Shift+E',
+              click: onQuickExportPdf
+            },
+            { type: 'separator' },
+            {
+              label: translate(locale, 'menu.exportTool'),
+              click: onOpenExportTool
+            }
+          ]
         },
         { type: 'separator' },
         { role: platform === 'darwin' ? 'close' : 'quit' }
@@ -173,23 +199,31 @@ export function createApplicationMenuTemplate({
       ]
     },
     {
-      label: translate(locale, 'menu.export'),
+      label: translate(locale, 'menu.display'),
       submenu: [
         {
-          label: translate(locale, 'menu.exportPdf'),
-          accelerator: 'CmdOrCtrl+Shift+E',
-          click: onQuickExportPdf
+          id: DISPLAY_MENU_ITEM_IDS.splitView,
+          label: translate(locale, 'menu.splitView'),
+          type: 'checkbox',
+          checked: displayState.splitView,
+          click: (item) => onSetSplitView(item.checked)
+        },
+        {
+          id: DISPLAY_MENU_ITEM_IDS.sidebar,
+          label: translate(locale, 'menu.sidebar'),
+          type: 'checkbox',
+          checked: displayState.sidebarVisible,
+          click: (item) => onSetSidebarVisible(item.checked)
+        },
+        {
+          id: DISPLAY_MENU_ITEM_IDS.terminal,
+          label: translate(locale, 'menu.terminal'),
+          type: 'checkbox',
+          checked: displayState.terminalVisible,
+          accelerator: 'Control+`',
+          click: (item) => onSetTerminalVisible(item.checked)
         },
         { type: 'separator' },
-        {
-          label: translate(locale, 'menu.exportTool'),
-          click: onOpenExportTool
-        }
-      ]
-    },
-    {
-      label: translate(locale, 'menu.view'),
-      submenu: [
         {
           label: translate(locale, 'menu.prefixArea'),
           accelerator: 'CmdOrCtrl+P',
@@ -246,11 +280,6 @@ export function createApplicationMenuTemplate({
           click: onNextTerminal
         },
         { type: 'separator' },
-        {
-          label: translate(locale, 'menu.toggleTerminal'),
-          accelerator: 'Control+`',
-          click: onToggleTerminal
-        },
         {
           label: translate(locale, 'menu.toggleTerminalMaximized'),
           accelerator: 'Control+Shift+Q',
