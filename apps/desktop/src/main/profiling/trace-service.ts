@@ -13,8 +13,13 @@ interface TraceResponse {
 
 type FetchTrace = (
   url: string,
-  init: { redirect: 'error' }
+  init: {
+    redirect: 'error'
+    headers: { Origin: string }
+  }
 ) => Promise<TraceResponse>
+
+const TINYMIST_TRACE_ORIGIN = 'vscode-webview://tylina'
 
 export interface ProfilingTraceService {
   loadTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
@@ -28,7 +33,10 @@ export function createProfilingTraceService({
   return {
     async loadTrace(request) {
       const url = requireTinymistLoopbackUrl(request)
-      const response = await fetchTrace(url, { redirect: 'error' })
+      const response = await fetchTrace(url, {
+        redirect: 'error',
+        headers: { Origin: TINYMIST_TRACE_ORIGIN }
+      })
       if (!response.ok) {
         throw new Error(`Tinymist trace server returned ${response.status}`)
       }

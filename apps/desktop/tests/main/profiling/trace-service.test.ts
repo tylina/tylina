@@ -18,7 +18,10 @@ describe('profiling trace service', () => {
     expect(new Uint8Array(result)).toEqual(new Uint8Array([1, 2, 3]))
     expect(fetchTrace).toHaveBeenCalledWith(
       'http://127.0.0.1:49321/',
-      { redirect: 'error' }
+      {
+        redirect: 'error',
+        headers: { Origin: 'vscode-webview://tylina' }
+      }
     )
   })
 
