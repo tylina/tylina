@@ -10,11 +10,13 @@ import {
   applyDocumentStructureSelectionRange,
   applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
+  applySelectedRenderedPositions,
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
+import { applyDocumentPlaceholderAnchorRange } from '../../../src/renderer/src/editor/state/document-targets'
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import {
   useDocumentTargetResolution,
@@ -160,7 +162,11 @@ describe('document target resolution commands', () => {
   })
 
   test('keeps a visible empty-document caret when Backspace has nothing to delete', async () => {
-    const state = selectedState('', 0, 0)
+    const selected = selectedState('', 0, 0)
+    const state = applySelectedRenderedPositions(
+      applyDocumentPlaceholderAnchorRange(selected, sourceRange(selected, 0, 0)),
+      [{ pageIndex: 0, x: 72, y: 96, height: 16, kind: 'text' }]
+    )
     const sourceCommands = commandSpies()
     const documentTargetForSourceOffset = vi.fn()
     const { controller, getState } = await renderController({
@@ -177,6 +183,7 @@ describe('document target resolution commands', () => {
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
     expect(sourceCommands.delete).not.toHaveBeenCalled()
     expect(getState().documentAnchor?.selectedSourceRange).toEqual(sourceRange(state, 0, 0))
+    expect(getState().selectedRenderedPositions).toEqual(state.selectedRenderedPositions)
     expect(getState().workspace.files[state.workspace.mainFilePath]?.contents).toBe('')
   })
 

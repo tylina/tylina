@@ -957,6 +957,14 @@ export function applyDocumentPlaceholderAnchorRange(
     source ?? '',
     selectedSourceRange
   )
+  if (
+    state.documentAnchor?.anchorSource === anchorSource &&
+    isSameSourceRange(state.documentAnchor.selectedSourceRange, selectedSourceRange) &&
+    isSameSourceRange(state.selectedSourceRange, selectedSourceRange)
+  ) {
+    return state
+  }
+
   return {
     ...state,
     documentAnchor: anchorSource
