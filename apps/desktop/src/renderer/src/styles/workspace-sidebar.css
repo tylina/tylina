@@ -30,12 +30,23 @@
   padding: 0 0 40px;
 }
 
+.workspaceSidebarTools {
+  position: absolute;
+  z-index: 7;
+  inset: 0;
+  pointer-events: none;
+}
+
+.workspaceSidebarTools > * {
+  pointer-events: auto;
+}
+
 .workspaceSidebarToolDock {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 8;
+  z-index: 2;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   min-height: 38px;
@@ -48,7 +59,8 @@
 }
 
 .workspaceSidebarToolDock:hover,
-.workspaceSidebarToolDock:focus-within {
+.workspaceSidebarToolDock:focus-within,
+.workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock {
   opacity: 1;
 }
 
@@ -80,8 +92,8 @@
 
 .workspaceSidebarToolPanel {
   position: absolute;
-  z-index: 7;
-  inset: 0 0 38px;
+  z-index: 1;
+  inset: 0;
   display: grid;
   grid-template-rows: 52px minmax(0, 1fr);
   color: var(--tylina-text);
@@ -128,7 +140,7 @@
 .workspaceSidebarToolContent {
   min-height: 0;
   overflow: auto;
-  padding: 8px;
+  padding: 8px 8px 48px;
 }
 
 .workspaceSidebarToolList {

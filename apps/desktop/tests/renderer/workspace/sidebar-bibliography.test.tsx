@@ -53,11 +53,16 @@ describe('workspace bibliography tool', () => {
     const dockButtons = Array.from(
       container.querySelectorAll<HTMLButtonElement>('.workspaceSidebarToolDock button')
     )
+    expect(container.querySelector('.workspaceSidebarTools')?.getAttribute('data-active'))
+      .toBe('false')
     await act(async () => {
       dockButtons.at(-1)?.click()
       await Promise.resolve()
     })
 
+    expect(container.querySelector('.workspaceSidebarTools')?.getAttribute('data-active'))
+      .toBe('true')
+    expect(container.querySelector('.workspaceSidebarToolPanel')).toBeTruthy()
     expect(container.textContent).toContain('Literate Programming')
     expect(container.textContent).toContain('The TeXbook')
 

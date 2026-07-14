@@ -184,7 +184,7 @@ export function WorkspaceSidebarTools({ tooling }: {
   }
 
   return (
-    <>
+    <div className="workspaceSidebarTools" data-active={activeTool ? 'true' : 'false'}>
       {activeTool ? (
         <section className="workspaceSidebarToolPanel" aria-label={toolTitle(activeTool, t)}>
           <header>
@@ -242,7 +242,7 @@ export function WorkspaceSidebarTools({ tooling }: {
         <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={setActiveTool} />
         <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={setActiveTool} />
       </footer>
-    </>
+    </div>
   )
 }
 
