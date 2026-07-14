@@ -49,6 +49,30 @@ describe('document scroll visibility', () => {
     expect(adjustment).toBeNull()
   })
 
+  test('centers a Source caret even when it was already visible', () => {
+    const adjustment = createDocumentScrollAdjustment({
+      viewport: {
+        scrollLeft: 0,
+        scrollTop: 100,
+        clientWidth: 640,
+        clientHeight: 360
+      },
+      target: {
+        left: 80,
+        top: 180,
+        width: 2,
+        height: 28
+      },
+      marginPx: 32,
+      alignment: 'center'
+    })
+
+    expect(adjustment).toEqual({
+      scrollLeft: 0,
+      scrollTop: 14
+    })
+  })
+
   test('does not horizontally scroll the document to reveal a wide or right-edge target', () => {
     const adjustment = createDocumentScrollAdjustment({
       viewport: {

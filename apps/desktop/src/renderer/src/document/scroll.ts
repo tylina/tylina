@@ -16,7 +16,10 @@ export interface DocumentScrollAdjustmentInput {
   viewport: DocumentScrollViewport
   target: DocumentScrollTarget
   marginPx: number
+  alignment?: DocumentScrollAlignment
 }
+
+export type DocumentScrollAlignment = 'nearest' | 'center'
 
 export interface DocumentClientRect {
   left: number
@@ -41,13 +44,18 @@ export function createDocumentScrollAdjustment(
 ): DocumentScrollAdjustment | null {
   const marginPx = Math.max(0, input.marginPx)
   const nextScrollLeft = 0
-  const nextScrollTop = createAxisScrollAdjustment({
-    scrollStart: input.viewport.scrollTop,
-    viewportLength: input.viewport.clientHeight,
-    targetStart: input.target.top,
-    targetLength: input.target.height,
-    marginPx
-  })
+  const nextScrollTop = input.alignment === 'center'
+    ? Math.max(
+        0,
+        input.target.top + input.target.height / 2 - input.viewport.clientHeight / 2
+      )
+    : createAxisScrollAdjustment({
+        scrollStart: input.viewport.scrollTop,
+        viewportLength: input.viewport.clientHeight,
+        targetStart: input.target.top,
+        targetLength: input.target.height,
+        marginPx
+      })
 
   if (
     nextScrollLeft === input.viewport.scrollLeft &&

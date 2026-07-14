@@ -92,7 +92,7 @@ Split 默认左 Source、右 Document，分隔线可拖动并记忆比例。
 - 语法高亮来自 Tinymist TextMate grammar，语义高亮来自真实 Tinymist semantic tokens。
 - 全部 canonical UTF-8 text 都可在 Source 打开；Markdown、JSON、YAML 等已知扩展名使用 Monaco 原生语言模式，但只有 Typst 文件绑定 Tinymist 语义能力。文件树只对真正不可打开的 byte resource 弱化显示，不能因为普通 text 不能设为 Typst main 就显示为不可用。
 - Completion、hover、diagnostics、inlay hints 和其它 LSP UI 应克制。无结果时不显示占位弹层；刷新时尽量保留上一份仍然有效的真实结果，避免闪烁。
-- Document 与 Source 的 selection、scroll 和 active file 同步应尽力而为，但不能阻塞 Source 的自由编辑。Source 获焦时，当前 Typst caret/selection 通过真实 provider mapping 作为右侧 Document 的被动 mirror overlay；映射成功后只滚动到足以看见反馈的位置，pending、stale、不可映射或非 Typst source 不显示猜测反馈，也不把 mirror 写回 Document editing selection。
+- Document 与 Source 的 selection、scroll 和 active file 同步应尽力而为，但不能阻塞 Source 的自由编辑。Source 获焦时，当前 Typst caret/selection 通过真实 provider mapping 作为右侧 Document 的被动 mirror overlay；collapsed caret 映射成功后尽量放到右侧视口纵向中央，靠近文档上下边缘时服从实际 scroll bounds，Source 扩选仍只滚动到足以看见反馈的位置。pending、stale、不可映射或非 Typst source 不显示猜测反馈，也不把 mirror 写回 Document editing selection。
 
 ## Source Lens
 

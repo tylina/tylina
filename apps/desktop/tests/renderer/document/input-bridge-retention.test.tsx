@@ -50,14 +50,15 @@ describe('Document input bridge retention', () => {
       root.render(createPreviewPane({
         hasCaret: true,
         preserveInputBridgePlacement: false,
-        enableInputBridge: false
+        enableInputBridge: false,
+        renderedFeedbackScrollAlignment: 'center'
       }))
     })
 
     expect(container.querySelector('[data-testid="document-input-bridge"]')).toBeNull()
     expect(scrollTo).toHaveBeenCalledWith({
       left: 0,
-      top: 312,
+      top: 357,
       behavior: 'auto'
     })
   })
@@ -190,6 +191,7 @@ function createPreviewPane({
   caretX = 24,
   preserveInputBridgePlacement,
   enableInputBridge = true,
+  renderedFeedbackScrollAlignment = 'nearest',
   documentFocusRequest = 0,
   sourceLensDraft = null,
   onKeyDown = () => undefined
@@ -198,6 +200,7 @@ function createPreviewPane({
   caretX?: number
   preserveInputBridgePlacement: boolean
   enableInputBridge?: boolean
+  renderedFeedbackScrollAlignment?: 'nearest' | 'center'
   documentFocusRequest?: number
   sourceLensDraft?: SourceLensDraft | null
   onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void
@@ -221,6 +224,7 @@ function createPreviewPane({
       whitespaceHintDisplay={null}
       selectedRenderedPositions={selectedRenderedPositions}
       selectedRenderedSelectionBoxes={[]}
+      renderedFeedbackScrollAlignment={renderedFeedbackScrollAlignment}
       sourceLensDraft={sourceLensDraft}
       preserveInputBridgePlacement={preserveInputBridgePlacement}
       documentFocusRequest={documentFocusRequest}

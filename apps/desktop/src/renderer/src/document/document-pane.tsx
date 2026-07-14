@@ -141,6 +141,11 @@ export function DocumentPane({
           ? sourceMirrorFeedback.selectionBoxes
           : state.selectedRenderedSelectionBoxes
       }
+      renderedFeedbackScrollAlignment={
+        isSourceMirrorActive && sourceMirrorFeedback.positions.length > 0
+          ? 'center'
+          : 'nearest'
+      }
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       preserveInputBridgePlacement={

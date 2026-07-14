@@ -38,7 +38,8 @@ import {
 import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects,
-  queryDocumentScrollTargetRects
+  queryDocumentScrollTargetRects,
+  type DocumentScrollAlignment
 } from './scroll'
 import {
   createTypstPageOverlayStyle,
@@ -84,6 +85,7 @@ export function PreviewPane({
   documentPrefixArea,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
+  renderedFeedbackScrollAlignment = 'nearest',
   sourceLensDraft,
   sourceLensHistoryRequest,
   preserveInputBridgePlacement = false,
@@ -129,6 +131,7 @@ export function PreviewPane({
   documentPrefixArea?: ReactNode
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  renderedFeedbackScrollAlignment?: DocumentScrollAlignment
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
   preserveInputBridgePlacement?: boolean
@@ -400,7 +403,8 @@ export function PreviewPane({
         clientHeight: documentSurface.clientHeight
       },
       target,
-      marginPx: DOCUMENT_SCROLL_REVEAL_MARGIN_PX
+      marginPx: DOCUMENT_SCROLL_REVEAL_MARGIN_PX,
+      alignment: renderedFeedbackScrollAlignment
     })
     if (!adjustment) {
       return
@@ -413,6 +417,7 @@ export function PreviewPane({
     })
   }, [
     previewKind,
+    renderedFeedbackScrollAlignment,
     sourceLensDraft,
     selectedRenderedPositions,
     selectedRenderedSelectionBoxes
