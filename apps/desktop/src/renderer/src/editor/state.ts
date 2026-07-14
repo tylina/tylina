@@ -48,6 +48,7 @@ export type {
   DocumentDeletionGranularity,
   DocumentDeletionDirection,
   DocumentInvisibleSourceTarget,
+  DocumentInteractionScope,
   DocumentMoveGranularity,
   DocumentProviderCoarseTarget,
   DocumentStructureSelectionOriginKind,
@@ -105,6 +106,7 @@ export {
   canApplyDocumentTargetMoveResolution,
   createDocumentTargetMoveWorkspace
 } from './state/document-target-workspace'
+export { canDocumentInteractWithSourceRange } from './state/document-interaction-scope'
 export {
   canAcceptDocumentInput,
   shouldRetainDocumentInputBridgePlacement

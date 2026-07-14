@@ -13,6 +13,7 @@ import {
   applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentPointTargetResolution,
   applyDocumentShiftClickSelection,
+  canDocumentInteractWithSourceRange,
   canApplyResolvedDocumentDragSelection,
   createRenderedHitForPagePoint,
   createSourceRangeBetweenSourceRanges,
@@ -283,6 +284,10 @@ export function useDocumentPageInteractions({
             return currentState
           }
 
+          if (resolution?.blocked) {
+            return currentState
+          }
+
           if (!resolution || !resolution.target) {
             const blankPointState = applyDocumentBlankPointPlaceholderAnchor(currentState)
             if (blankPointState !== currentState || !resolution) {
@@ -331,10 +336,18 @@ export function useDocumentPageInteractions({
   async function resolveDocumentPointForPagePoint(
     sourceState: EditorState,
     point: PreviewPagePoint
-  ): Promise<{ range: SourceRange; target: DocumentTarget | null } | null> {
+  ): Promise<
+    | { blocked: true }
+    | { blocked: false; range: SourceRange; target: DocumentTarget | null }
+    | null
+  > {
     const range = await resolveSourceRangeForPagePoint(sourceState, point)
     if (!range || !documentIntelligence) {
       return null
+    }
+
+    if (!canDocumentInteractWithSourceRange(sourceState, range)) {
+      return { blocked: true }
     }
 
     const source = sourceState.workspace.files[range.filePath]?.contents
@@ -358,7 +371,7 @@ export function useDocumentPageInteractions({
       }
     })
 
-    return { range, target }
+    return { blocked: false, range, target }
   }
 
   return {

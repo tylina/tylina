@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { lstat, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 import {
@@ -26,7 +26,6 @@ import {
 } from '../../shared/workspace-persistence'
 import {
   createTypstSourceSummary,
-  createWorkspaceResourceKind,
   isNodeErrorCode,
   normalizePersistedWorkspaceSession,
   normalizeRecentEntry,
@@ -44,13 +43,16 @@ import {
   createWorkspaceFolderWatcher,
   type WorkspaceFolderWatcher
 } from './watcher'
-import { decodeEditableUtf8Text } from './text-content'
 import {
   importWorkspaceEntriesOnDisk,
   moveWorkspaceEntryOnDisk
 } from './entry-transfers'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
 import { discardPastedWorkspaceImage, writePastedWorkspaceImage } from './pasted-image'
+import {
+  createWorkspaceRecordFromFolder,
+  createWorkspaceRecordFromTypstFile
+} from './workspace-record'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -737,114 +739,6 @@ async function writeAtomicBufferFile(path: string, contents: Uint8Array): Promis
   await rename(temporaryPath, path)
 }
 
-async function createWorkspaceRecordFromTypstFile(
-  mainFilePath: string
-): Promise<PersistedWorkspaceRecord | null> {
-  try {
-    const contents = await readFile(mainFilePath, 'utf8')
-    return {
-      rootPath: dirname(mainFilePath),
-      mainFilePath,
-      activeSourceFilePath: mainFilePath,
-      files: {
-        [mainFilePath]: { path: mainFilePath, contents }
-      },
-      resources: {}
-    }
-  } catch {
-    return null
-  }
-}
-
-async function createWorkspaceRecordFromFolder(
-  rootPath: string,
-  preferredMainFilePath: string | null
-): Promise<PersistedWorkspaceRecord | null> {
-  const entries = await scanWorkspaceFolder(rootPath)
-  const typFiles = entries
-    .filter((entry) => entry.kind === 'text' && entry.path.endsWith('.typ'))
-    .map((entry) => entry.path)
-    .sort(comparePath)
-  const mainFilePath =
-    preferredMainFilePath && typFiles.includes(preferredMainFilePath)
-      ? preferredMainFilePath
-      : null
-
-  const files: PersistedWorkspaceRecord['files'] = {}
-  for (const entry of entries) {
-    if (entry.kind !== 'text') continue
-    files[entry.path] = { path: entry.path, contents: entry.contents }
-  }
-
-  const resources: PersistedWorkspaceRecord['resources'] = {}
-  for (const entry of entries) {
-    if (entry.kind !== 'resource') {
-      continue
-    }
-    resources[entry.path] = {
-      path: entry.path,
-      kind: createWorkspaceResourceKind(entry.path) ?? 'other',
-      contentsBase64: entry.contentsBase64
-    }
-  }
-  const folders = entries
-    .filter((entry) => entry.kind === 'folder')
-    .map((entry) => entry.path)
-
-  return {
-    rootPath,
-    mainFilePath,
-    activeSourceFilePath: mainFilePath,
-    ...(folders.length > 0 ? { folders } : {}),
-    files,
-    resources
-  }
-}
-
-type ScannedWorkspaceEntry =
-  | { path: string; kind: 'folder' }
-  | { path: string; kind: 'text'; contents: string }
-  | { path: string; kind: 'resource'; contentsBase64: string }
-
-async function scanWorkspaceFolder(rootPath: string): Promise<ScannedWorkspaceEntry[]> {
-  const scannedEntries: ScannedWorkspaceEntry[] = []
-  await scanWorkspaceFolderInto(rootPath, scannedEntries)
-  return scannedEntries.sort((left, right) => comparePath(left.path, right.path))
-}
-
-async function scanWorkspaceFolderInto(
-  currentPath: string,
-  scannedEntries: ScannedWorkspaceEntry[]
-): Promise<void> {
-  const directoryEntries = await readdir(currentPath, { withFileTypes: true })
-  for (const entry of directoryEntries.sort((left, right) =>
-    left.name.localeCompare(right.name, 'en')
-  )) {
-    if (entry.name === '.git' || shouldSkipWorkspaceDirectory(entry.name)) {
-      continue
-    }
-
-    const path = join(currentPath, entry.name)
-    if (entry.isDirectory()) {
-      scannedEntries.push({ path, kind: 'folder' })
-      await scanWorkspaceFolderInto(path, scannedEntries)
-      continue
-    }
-
-    if (!entry.isFile()) {
-      continue
-    }
-
-    const bytes = await readFile(path)
-    const text = decodeEditableUtf8Text(bytes, path)
-    scannedEntries.push(
-      text === null
-        ? { path, kind: 'resource', contentsBase64: bytes.toString('base64') }
-        : { path, kind: 'text', contents: text }
-    )
-  }
-}
-
 function createWorkspaceChildPath({
   rootPath,
   parentPath,
@@ -973,18 +867,4 @@ function createRenamedTypstFileName(sourcePath: string, name: string): string | 
 function normalizeDraftLabel(name: string): string | null {
   const label = name.trim()
   return label.length > 0 && label.length <= 120 && !/[\r\n]/u.test(label) ? label : null
-}
-
-function shouldSkipWorkspaceDirectory(name: string): boolean {
-  return (
-    name === 'node_modules' ||
-    name === 'target' ||
-    name === 'dist' ||
-    name === 'build' ||
-    name === 'out'
-  )
-}
-
-function comparePath(left: string, right: string): number {
-  return left.localeCompare(right, 'en')
 }

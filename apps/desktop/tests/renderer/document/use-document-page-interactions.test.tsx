@@ -3,12 +3,14 @@
 import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyRenderedSvgPages,
   applySelectedSourceRange,
   createInitialEditorState,
+  createInitialEditorStateFromWorkspace,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 import {
@@ -237,6 +239,103 @@ describe('Document page interactions', () => {
     expect(stateRef.current.selectedSourceRange).toEqual(textRange)
     expect(stateRef.current.documentProviderCoarseTarget).toBeNull()
   })
+
+  test('keeps entry-scoped Document clicks in the opened file when output maps to a dependency', async () => {
+    const mainFilePath = '/project/demo.typ'
+    const dependencyFilePath = '/project/template.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#import "template.typ": imported\n#imported\n',
+        [dependencyFilePath]: '#let imported = [Imported]\n'
+      }
+    })
+    const rendered = renderState(createInitialEditorStateFromWorkspace(workspace, 'entry'))
+    const mainRange = fileRange(mainFilePath, 0, 0)
+    const state = applySelectedSourceRange(rendered, mainRange)
+    const dependencyRange = fileRange(dependencyFilePath, 22, 22)
+    const documentTargetForSourceOffset = vi.fn()
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(dependencyRange),
+            documentTargetForSourceOffset
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 }
+      })
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(stateRef.current.activeSourceFilePath).toBe(mainFilePath)
+    expect(stateRef.current.selectedSourceRange).toEqual(mainRange)
+  })
+
+  test('allows workspace-scoped Document clicks to navigate to a managed dependency', async () => {
+    const mainFilePath = '/project/demo.typ'
+    const dependencyFilePath = '/project/template.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#import "template.typ": imported\n#imported\n',
+        [dependencyFilePath]: '#let imported = [Imported]\n'
+      }
+    })
+    const state = renderState(createInitialEditorStateFromWorkspace(workspace, 'workspace'))
+    const dependencyRange = fileRange(dependencyFilePath, 22, 22)
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(dependencyRange),
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'text',
+              range: dependencyRange
+            })
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 }
+      })
+      await Promise.resolve()
+    })
+
+    expect(stateRef.current.activeSourceFilePath).toBe(dependencyFilePath)
+    expect(stateRef.current.selectedSourceRange).toEqual(dependencyRange)
+  })
 })
 
 function PageInteractionHarness({
@@ -273,6 +372,14 @@ function renderState(state: EditorState): EditorState {
 
 function sourceRange(state: EditorState, start: number, end: number) {
   const filePath = state.workspace.mainFilePath
+  return {
+    filePath,
+    start: { path: filePath, offset: start, line: 0, column: start },
+    end: { path: filePath, offset: end, line: 0, column: end }
+  }
+}
+
+function fileRange(filePath: string, start: number, end: number) {
   return {
     filePath,
     start: { path: filePath, offset: start, line: 0, column: start },

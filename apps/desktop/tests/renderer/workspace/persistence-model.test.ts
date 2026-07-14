@@ -350,6 +350,7 @@ describe('workspace persistence model', () => {
       }
     })
     expect(fileResult.state.workspace.rootPath).toBe('/Users/example/Desktop')
+    expect(fileResult.state.documentInteractionScope).toBe('entry')
     expect(fileResult.recentEntries[0]?.kind).toBe('file')
 
     const workspaceMainPath = '/Users/example/workspace/book/main.typ'
@@ -378,6 +379,7 @@ describe('workspace persistence model', () => {
       }
     })
     expect(workspaceResult.state.workspace.rootPath).toBe('/Users/example/workspace/book')
+    expect(workspaceResult.state.documentInteractionScope).toBe('workspace')
     expect(workspaceResult.recentEntries[0]?.kind).toBe('workspace')
 
     const draftResult = applyPersistedWorkspaceOpenResultToState({
@@ -405,6 +407,7 @@ describe('workspace persistence model', () => {
       }
     })
     expect(draftResult.state.workspace.rootPath).toBe(draftRootPath)
+    expect(draftResult.state.documentInteractionScope).toBe('entry')
     expect(draftResult.recentEntries.map((entry) => entry.kind)).toEqual([
       'untitled',
       'workspace',

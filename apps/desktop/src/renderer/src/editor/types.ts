@@ -8,6 +8,7 @@ import type { PreviewState } from './preview-state'
 
 export type Mode = 'document' | 'source' | 'split'
 export type EditingSurface = 'document' | 'source' | 'prefix'
+export type DocumentInteractionScope = 'entry' | 'workspace'
 export type CompileStatus =
   | 'scaffold'
   | 'first-render-pending'
@@ -20,6 +21,7 @@ export type CompileStatus =
 export interface EditorState {
   mode: Mode
   activeEditingSurface: EditingSurface
+  documentInteractionScope: DocumentInteractionScope
   activeSourceFilePath: string
   workspace: WorkspaceState
   sourceLensPreview: SourceLensPreviewPatch | null

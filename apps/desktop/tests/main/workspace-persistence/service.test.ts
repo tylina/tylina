@@ -207,6 +207,8 @@ describe('workspace persistence service', () => {
   test('opens a standalone typ file as a file recent entry with its containing folder as workspace root', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-file-'))
     const mainFilePath = join(dir, 'scratch.typ')
+    const importedFilePath = join(dir, 'template.typ')
+    const importedSource = '#let imported = [Imported]\n'
     const service = createWorkspacePersistenceService({
       settingsFilePath: join(dir, 'v1', 'settings.json'),
       recentFilePath: join(dir, 'v1', 'recent.json'),
@@ -216,7 +218,8 @@ describe('workspace persistence service', () => {
     })
 
     try {
-      await writeFile(mainFilePath, '= Scratch\n', 'utf8')
+      await writeFile(mainFilePath, '#import "template.typ": imported\n#imported\n', 'utf8')
+      await writeFile(importedFilePath, importedSource, 'utf8')
 
       await expect(service.openTypstFile()).resolves.toEqual({
         workspace: {
@@ -224,7 +227,14 @@ describe('workspace persistence service', () => {
           mainFilePath,
           activeSourceFilePath: mainFilePath,
           files: {
-            [mainFilePath]: { path: mainFilePath, contents: '= Scratch\n' }
+            [mainFilePath]: {
+              path: mainFilePath,
+              contents: '#import "template.typ": imported\n#imported\n'
+            },
+            [importedFilePath]: {
+              path: importedFilePath,
+              contents: importedSource
+            }
           },
           resources: {}
         },
@@ -233,7 +243,7 @@ describe('workspace persistence service', () => {
           rootPath: mainFilePath,
           mainFilePath,
           label: 'scratch.typ',
-          contentSummary: 'Scratch',
+          contentSummary: '#import "template.typ": imported',
           updatedAt: 0
         }
       })

@@ -7,9 +7,9 @@ import {
 import { isSameSourceRange } from '../source-range'
 import type { EditorState } from '../types'
 import {
-  applySelectedSourceRange,
-  isWorkspaceEditableSourceRange
+  applySelectedSourceRange
 } from './source-selection'
+import { canDocumentInteractWithSourceRange } from './document-interaction-scope'
 
 export function applySelectionLadderExpansion(
   state: EditorState,
@@ -75,9 +75,9 @@ export function applyDocumentDragSelection(
   }
 ): EditorState {
   if (
-    !isWorkspaceEditableSourceRange(state.workspace, selectedSourceRange) ||
-    !isWorkspaceEditableSourceRange(state.workspace, anchorRange) ||
-    !isWorkspaceEditableSourceRange(state.workspace, focusRange)
+    !canDocumentInteractWithSourceRange(state, selectedSourceRange) ||
+    !canDocumentInteractWithSourceRange(state, anchorRange) ||
+    !canDocumentInteractWithSourceRange(state, focusRange)
   ) {
     return state
   }

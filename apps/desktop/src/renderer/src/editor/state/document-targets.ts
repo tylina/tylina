@@ -41,6 +41,7 @@ import type {
   EditorState
 } from '../types'
 import { createDocumentTargetBoundaryMoveRange } from './document-target-boundaries'
+import { canDocumentInteractWithSourceRange } from './document-interaction-scope'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
@@ -497,6 +498,10 @@ export function applyDocumentStructureSelectionRange(
   selectedSourceRange: SourceRange,
   returnTarget?: DocumentStructureSelectionReturnTarget
 ): EditorState {
+  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
   return {
     ...state,
     activeSourceFilePath:
@@ -528,6 +533,13 @@ export function applyDocumentPointTargetResolution(
   pointRange: SourceRange,
   target: DocumentTarget | null
 ): EditorState {
+  if (
+    !canDocumentInteractWithSourceRange(state, pointRange) ||
+    (target && !canDocumentInteractWithSourceRange(state, target.range))
+  ) {
+    return state
+  }
+
   if (!target || target.kind === 'text') {
     return applyDocumentTextCaretRange(state, target?.range ?? pointRange)
   }
@@ -558,6 +570,10 @@ function applyDocumentInvisibleSourceRange(
   selectedSourceRange: SourceRange,
   target: Omit<DocumentInvisibleSourceTarget, 'anchorBoxes'>
 ): EditorState {
+  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
   return {
     ...state,
     activeSourceFilePath:
@@ -589,6 +605,10 @@ function applyDocumentProviderCoarseRange(
   selectedSourceRange: SourceRange,
   target: Omit<DocumentProviderCoarseTarget, 'anchorBoxes'>
 ): EditorState {
+  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
   return {
     ...state,
     activeSourceFilePath:
@@ -912,8 +932,13 @@ function applyDocumentTargetCaretRange(
   state: EditorState,
   selectedSourceRange: SourceRange
 ): EditorState {
+  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
   return {
     ...state,
+    activeSourceFilePath: selectedSourceRange.filePath,
     documentAnchor: null,
     compileError: null,
     selectedSourceRange,
@@ -932,8 +957,13 @@ function applyDocumentTextCaretRange(
   state: EditorState,
   selectedSourceRange: SourceRange
 ): EditorState {
+  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
   return {
     ...state,
+    activeSourceFilePath: selectedSourceRange.filePath,
     documentAnchor: null,
     compileError: null,
     selectedSourceRange,
@@ -952,6 +982,10 @@ export function applyDocumentPlaceholderAnchorRange(
   state: EditorState,
   selectedSourceRange: SourceRange
 ): EditorState {
+  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
+    return state
+  }
+
   const source = state.workspace.files[selectedSourceRange.filePath]?.contents
   const anchorSource = createDocumentPlaceholderAnchorPreviewSource(
     source ?? '',

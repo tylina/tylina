@@ -12,6 +12,7 @@ import {
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorState,
   createInitialLoadingEditorStateFromWorkspace,
+  type DocumentInteractionScope,
   type EditorState
 } from '../editor/state'
 
@@ -291,9 +292,13 @@ export function createEditorStateFromPersistedWorkspaceSession(
     return hasDocumentIntelligence ? createInitialLoadingEditorState() : createInitialEditorState()
   }
 
+  const documentInteractionScope = createDocumentInteractionScope({
+    record,
+    recentEntries: session.recentEntries
+  })
   const restoredState = hasDocumentIntelligence
-    ? createInitialLoadingEditorStateFromWorkspace(workspace)
-    : createInitialEditorStateFromWorkspace(workspace)
+    ? createInitialLoadingEditorStateFromWorkspace(workspace, documentInteractionScope)
+    : createInitialEditorStateFromWorkspace(workspace, documentInteractionScope)
   const activeSourceFilePath =
     session.activeSourceFilePath && workspace.files[session.activeSourceFilePath]
       ? session.activeSourceFilePath
@@ -351,9 +356,17 @@ export function applyPersistedWorkspaceOpenResultToState({
     recentEntries: nextRecentEntries
   }
 
+  const documentInteractionScope = createDocumentInteractionScopeForRecentEntry(
+    result.recentEntry
+  )
+  const retainedState =
+    currentState.documentInteractionScope === documentInteractionScope
+      ? currentState
+      : { ...currentState, documentInteractionScope }
+
   return {
     state: shouldKeepCurrentState
-      ? currentState
+      ? retainedState
       : createEditorStateFromPersistedWorkspaceSession(session, {
           hasDocumentIntelligence
         }),
@@ -524,6 +537,29 @@ function isRecentEntryForWorkspaceRecord(
   }
 
   return entry.rootPath === record.rootPath
+}
+
+function createDocumentInteractionScope({
+  record,
+  recentEntries
+}: {
+  record: PersistedWorkspaceRecord
+  recentEntries: PersistedRecentEntry[]
+}): DocumentInteractionScope {
+  const currentEntry = recentEntries.find((entry) =>
+    isRecentEntryForWorkspaceRecord(entry, record)
+  )
+  if (currentEntry) {
+    return createDocumentInteractionScopeForRecentEntry(currentEntry)
+  }
+
+  return isUntitledDraftRootPath(record.rootPath) ? 'entry' : 'workspace'
+}
+
+function createDocumentInteractionScopeForRecentEntry(
+  entry: PersistedRecentEntry
+): DocumentInteractionScope {
+  return entry.kind === 'workspace' ? 'workspace' : 'entry'
 }
 
 function createRecentEntryId(entry: PersistedRecentEntry): string {

@@ -194,7 +194,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 - frontend bracket、line prefix 或 regex scan；
 - debug span 或 semantic text layer 的未验证含义。
 
-外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件模式只允许编辑该文件；workspace 模式只允许编辑 root 内受管理文件。
+外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件入口仍把父目录加载为完整 canonical compilation workspace，使相对 import 与资源使用同一 revision；它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。
 
 ## Monaco 与 LSP 生命周期
 

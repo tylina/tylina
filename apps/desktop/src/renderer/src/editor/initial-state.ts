@@ -3,6 +3,7 @@ import {
   type WorkspaceState
 } from '@tylina/document-intelligence'
 import type { EditorState } from './state'
+import type { DocumentInteractionScope } from './types'
 import { createLoadingPreview, createScaffoldPreview } from './preview-state'
 
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
@@ -64,6 +65,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
   return {
     mode: 'document',
     activeEditingSurface: 'document',
+    documentInteractionScope: 'entry',
     activeSourceFilePath: workspace.mainFilePath,
     workspace: rendered.workspace,
     sourceLensPreview: null,
@@ -85,7 +87,8 @@ export function createInitialEditorState(source = initialSource): EditorState {
 }
 
 export function createInitialEditorStateFromWorkspace(
-  workspace: WorkspaceState
+  workspace: WorkspaceState,
+  documentInteractionScope: DocumentInteractionScope = 'workspace'
 ): EditorState {
   const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
   const source =
@@ -95,6 +98,7 @@ export function createInitialEditorStateFromWorkspace(
   return {
     mode: 'document',
     activeEditingSurface: 'document',
+    documentInteractionScope,
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: rendered.workspace,
     sourceLensPreview: null,
@@ -127,6 +131,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
   return {
     mode: 'document',
     activeEditingSurface: 'document',
+    documentInteractionScope: 'entry',
     activeSourceFilePath: workspace.mainFilePath,
     workspace,
     sourceLensPreview: null,
@@ -148,13 +153,15 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
 }
 
 export function createInitialLoadingEditorStateFromWorkspace(
-  workspace: WorkspaceState
+  workspace: WorkspaceState,
+  documentInteractionScope: DocumentInteractionScope = 'workspace'
 ): EditorState {
   const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
 
   return {
     mode: 'document',
     activeEditingSurface: 'document',
+    documentInteractionScope,
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: runtimeWorkspace,
     sourceLensPreview: null,
