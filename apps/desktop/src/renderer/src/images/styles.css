@@ -1,0 +1,21 @@
+.imagePasteNotice {
+  position: fixed;
+  z-index: 38;
+  right: 22px;
+  bottom: 20px;
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
+  box-shadow: 0 7px 22px rgba(29, 34, 42, 0.12);
+  font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.imagePasteNotice.isError {
+  color: #963c3c;
+}

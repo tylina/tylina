@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   formatActiveMonacoEditor,
   insertIntoActiveMonacoEditor,
+  readActiveMonacoCommandSelection,
   registerMonacoCommandTarget
 } from '../../../../src/renderer/src/source-editor/monaco/active-editor-command'
 
@@ -72,6 +73,35 @@ describe('active Monaco menu commands', () => {
       endColumn: 'Before*Text*'.length + 1
     })
     expect(focus).toHaveBeenCalledOnce()
+    target.dispose()
+  })
+
+  test('captures the exact active canonical Monaco surface and selection', () => {
+    const editor = {
+      focus: () => undefined,
+      getAction: () => null,
+      getModel: () => ({
+        getValue: () => 'source',
+        getOffsetAt: (position: { column: number }) => position.column - 1,
+        getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+      }),
+      getSelection: () => ({
+        getStartPosition: () => ({ lineNumber: 1, column: 2 }),
+        getEndPosition: () => ({ lineNumber: 1, column: 5 })
+      })
+    }
+    const target = registerMonacoCommandTarget(editor, {
+      surface: 'prefix',
+      getFilePath: () => '/project/main.typ'
+    })
+    target.activate()
+
+    expect(readActiveMonacoCommandSelection()).toEqual({
+      surface: 'prefix',
+      filePath: '/project/main.typ',
+      start: 1,
+      end: 4
+    })
     target.dispose()
   })
 })

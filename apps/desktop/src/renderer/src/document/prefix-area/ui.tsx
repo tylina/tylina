@@ -174,7 +174,10 @@ export function DocumentPrefixArea({
       editor,
       domNode: overflowWidgetsHost.domNode
     })
-    const commandTarget = registerMonacoCommandTarget(editor)
+    const commandTarget = registerMonacoCommandTarget(editor, {
+      surface: 'prefix',
+      getFilePath: () => sourceDocumentRef.current.filePath
+    })
     let revealCaretFrame = 0
     let heightFrame = 0
 

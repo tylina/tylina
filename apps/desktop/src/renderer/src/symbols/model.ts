@@ -1,11 +1,13 @@
+import type { TypstSyntaxMode } from '../source-editor/language-service/code-context'
+
+export type { TypstSyntaxMode } from '../source-editor/language-service/code-context'
+
 export interface TypstSymbol {
   id: string
   category: string
   value: string
   glyph?: string
 }
-
-export type TypstSyntaxMode = 'math' | 'markup' | 'code' | 'comment' | 'string' | 'raw'
 
 export const SYMBOL_CATEGORY_LABELS: Record<string, string> = {
   control: 'Control',

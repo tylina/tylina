@@ -12,6 +12,8 @@ describe('application menu', () => {
     const onOpenTemplate = vi.fn()
     const onOpenQuiver = vi.fn()
     const onInsertContent = vi.fn()
+    const onPasteClipboardImage = vi.fn()
+    const onInsertLocalImage = vi.fn()
     const onQuickExportPdf = vi.fn()
     const onOpenExportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
@@ -61,6 +63,8 @@ describe('application menu', () => {
       onOpenTemplate,
       onOpenQuiver,
       onInsertContent,
+      onPasteClipboardImage,
+      onInsertLocalImage,
       onOpenSymbolPalette,
       onOpenFonts,
       onOpenProfiling,
@@ -124,6 +128,7 @@ describe('application menu', () => {
       'Link',
       'Label',
       'Reference',
+      'Image',
       'separator',
       'Table',
       'Quote',
@@ -147,6 +152,15 @@ describe('application menu', () => {
       ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Table')
       ?.click?.({} as never, undefined as never, {} as never)
+    const imageItems = expectSubmenuItems(
+      insertItems.find((item) => item.label === 'Image')
+    )
+    expect(imageItems.map((item) => item.label)).toEqual([
+      'Paste Clipboard Image',
+      'Insert Local Image…'
+    ])
+    imageItems[0].click?.({} as never, undefined as never, {} as never)
+    imageItems[1].click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Symbol Picker…')
       ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Commutative Diagram…')
@@ -160,6 +174,8 @@ describe('application menu', () => {
     ])
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenQuiver).toHaveBeenCalledOnce()
+    expect(onPasteClipboardImage).toHaveBeenCalledOnce()
+    expect(onInsertLocalImage).toHaveBeenCalledOnce()
 
     const toolItems = expectSubmenuItems(menu.find((item) => item.label === 'Tools'))
     toolItems[0].click?.({} as never, undefined as never, {} as never)

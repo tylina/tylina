@@ -152,6 +152,89 @@ describe('MonacoWorkspaceSourceRepository', () => {
     ])
   })
 
+  test('publishes a pasted resource with its source reference in one revision', async () => {
+    const repository = createRepository()
+    const before = repository.getSnapshot()
+    const filePath = before.mainFilePath
+    const resourcePath = `${before.rootPath}/assets/image.png`
+    const changes: import('../../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    repository.subscribe((change) => changes.push(change))
+
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: before.id,
+      workspaceRevision: before.revision,
+      label: 'Paste image',
+      code: 'tylina.image.paste',
+      files: [{
+        filePath,
+        fileVersion: before.files.get(filePath)?.version ?? -1,
+        edits: [{ start: 4, end: 4, insert: '#image("assets/image.png")' }]
+      }],
+      resources: [{
+        path: resourcePath,
+        kind: 'image',
+        contentsBase64: 'aW1hZ2U='
+      }]
+    })
+
+    expect(result.status).toBe('applied')
+    if (result.status !== 'applied') return
+    expect(before.resources.has(resourcePath)).toBe(false)
+    expect(result.snapshot.revision).toBe(1)
+    expect(result.snapshot.files.get(filePath)?.text.getText()).toBe(
+      'Main#image("assets/image.png")'
+    )
+    expect(result.snapshot.resources.get(resourcePath)).toEqual({
+      path: resourcePath,
+      kind: 'image',
+      contentsBase64: 'aW1hZ2U='
+    })
+    expect(changes).toHaveLength(1)
+    expect(changes[0].snapshot.resources.has(resourcePath)).toBe(true)
+
+    await expect(repository.undo(filePath)).resolves.toMatchObject({ status: 'applied' })
+    expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Main')
+    expect(repository.getSnapshot().resources.has(resourcePath)).toBe(true)
+  })
+
+  test('rejects conflicting resources before applying source edits', () => {
+    const repository = createRepository()
+    const snapshot = repository.replaceBaseline({
+      mainFilePath: repository.getSnapshot().mainFilePath,
+      files: Object.fromEntries(
+        [...repository.getSnapshot().files].map(([path, file]) => [path, file.text.getText()])
+      ),
+      resources: {
+        [`${repository.getSnapshot().rootPath}/assets/image.png`]: {
+          path: `${repository.getSnapshot().rootPath}/assets/image.png`,
+          kind: 'image',
+          contentsBase64: 'b2xk'
+        }
+      }
+    })
+    const filePath = snapshot.mainFilePath
+
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Paste image',
+      code: 'tylina.image.paste',
+      files: [{
+        filePath,
+        fileVersion: snapshot.files.get(filePath)?.version ?? -1,
+        edits: [{ start: 4, end: 4, insert: '!' }]
+      }],
+      resources: [{
+        path: `${snapshot.rootPath}/assets/image.png`,
+        kind: 'image',
+        contentsBase64: 'bmV3'
+      }]
+    })
+
+    expect(result).toMatchObject({ status: 'invalid' })
+    expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Main')
+  })
+
   test('publishes Monaco resulting selections for headless Document undo', async () => {
     const repository = createRepository()
     const snapshot = repository.getSnapshot()

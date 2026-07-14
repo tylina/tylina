@@ -228,6 +228,8 @@ export function createWorkspaceResourceKind(
   const extension = extname(path).toLowerCase()
   if (
     extension === '.svg' ||
+    extension === '.avif' ||
+    extension === '.bmp' ||
     extension === '.png' ||
     extension === '.jpg' ||
     extension === '.jpeg' ||

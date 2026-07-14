@@ -2,6 +2,7 @@ import { dialog, type OpenDialogOptions, type SaveDialogOptions } from 'electron
 
 import type { ExportFormatId } from '../../shared/export'
 import type { WorkspaceItemSelection } from '../../shared/workspace-persistence'
+import { SUPPORTED_IMAGE_FILE_EXTENSIONS } from '../../shared/image-types'
 
 interface WorkspaceDialogOptions {
   defaultPath?: string
@@ -58,6 +59,19 @@ export async function selectWorkspaceFolder({
   }
 
   const result = await dialog.showOpenDialog(options)
+  return result.canceled ? null : result.filePaths[0] ?? null
+}
+
+export async function selectImageFile({
+  title
+}: {
+  title: string
+}): Promise<string | null> {
+  const result = await dialog.showOpenDialog({
+    title,
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: SUPPORTED_IMAGE_FILE_EXTENSIONS }]
+  })
   return result.canceled ? null : result.filePaths[0] ?? null
 }
 

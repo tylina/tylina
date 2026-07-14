@@ -26,6 +26,7 @@ import type {
   WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditResult,
   WorkspaceSourceRepositoryOptions,
+  WorkspaceSourceResource,
   WorkspaceSourceSnapshot,
   WorkspaceTextEdit
 } from './types'
@@ -42,6 +43,7 @@ export interface MonacoWorkspaceTextEditCommand {
   label: string
   code: string
   files: readonly MonacoWorkspaceFileEdit[]
+  resources?: readonly WorkspaceSourceResource[]
 }
 
 export interface MonacoDocumentTextEditCommand {
@@ -183,8 +185,13 @@ export class MonacoWorkspaceSourceRepository {
     }
 
     if (command.files.length === 0) {
-      return { status: 'noop', snapshot }
+      return command.resources?.length
+        ? { status: 'invalid', reason: 'Workspace resource creation requires a source edit' }
+        : { status: 'noop', snapshot }
     }
+
+    const resources = normalizeResourceCreations(command.resources ?? [], snapshot.resources)
+    if ('reason' in resources) return { status: 'invalid', reason: resources.reason }
 
     const seenFiles = new Set<string>()
     const normalizedFiles: Array<{
@@ -239,8 +246,8 @@ export class MonacoWorkspaceSourceRepository {
       return { status: 'noop', snapshot }
     }
 
-    const result = this.#repository.runWorkspaceMutation('command', () =>
-      this.#undoAdapter.applyAtomicTextEdit({
+    const result = this.#repository.runWorkspaceMutation('command', () => {
+      const applied = this.#undoAdapter.applyAtomicTextEdit({
         label: command.label,
         code: command.code,
         models: normalizedFiles.map(({ filePath, edits }) => ({
@@ -248,7 +255,11 @@ export class MonacoWorkspaceSourceRepository {
           edits
         }))
       })
-    )
+      if (applied.status === 'applied') {
+        this.#repository.stageResourceCreations(resources.resources)
+      }
+      return applied
+    })
 
     if (result.status === 'invalid') {
       return result
@@ -433,4 +444,31 @@ export class MonacoWorkspaceSourceRepository {
       snapshot: this.#repository.getSnapshot()
     }
   }
+}
+
+function normalizeResourceCreations(
+  resources: readonly WorkspaceSourceResource[],
+  current: ReadonlyMap<string, WorkspaceSourceResource>
+): { resources: WorkspaceSourceResource[] } | { reason: string } {
+  const normalized: WorkspaceSourceResource[] = []
+  const seen = new Set<string>()
+  for (const resource of resources) {
+    if (!resource.path) return { reason: 'Workspace resource path is empty' }
+    if (seen.has(resource.path)) {
+      return { reason: `Workspace edit repeats resource: ${resource.path}` }
+    }
+    seen.add(resource.path)
+    const existing = current.get(resource.path)
+    if (existing) {
+      if (
+        existing.kind !== resource.kind ||
+        existing.contentsBase64 !== resource.contentsBase64
+      ) {
+        return { reason: `Workspace resource already exists: ${resource.path}` }
+      }
+      continue
+    }
+    normalized.push({ ...resource })
+  }
+  return { resources: normalized }
 }

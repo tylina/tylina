@@ -450,6 +450,8 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。Source 使用 Monaco 原生词段、delete、paste、completion/snippet 分组；Document input bridge 只映射相同 boundary。普通 undo 面向 active resource，多文件/resource WorkspaceEdit 由同一 adapter 形成原子 workspace element。
 - 菜单中的 Version History 是 app-data snapshot timeline，不参与每次按键的 Monaco undo grouping。它只记录 canonical text revision，短时连续 revision 可以合并；恢复相同 file set 必须作为单个 Monaco workspace element 应用，因此恢复后一次 Undo 撤销整次恢复，而不是逐文件或逐字符撤销。
 
+图片插入只在 Document、Source 与 Prefix 的真实 caret/selection 上生效；普通 text paste 不被图片管线接管。“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，comment/raw 明确拒绝。Electron main 把 bytes 以不覆盖已有文件的名称写入 workspace 根目录 `assets/`，renderer 随后把相对路径 source edit 与 resource 放进同一次 canonical revision；任一异步阶段发现 stale target 都清理本次新建文件并拒绝，不允许改投其它 caret。Source Lens 是未提交草稿，在 resource lifecycle 能随 lens commit 原子提交前拒绝图片插入，不能因此关闭或污染当前 lens。
+
 ## 必须长期保留的回归场景
 
 以下场景应由状态/provider 测试覆盖，必要时再做真实窗口验证:

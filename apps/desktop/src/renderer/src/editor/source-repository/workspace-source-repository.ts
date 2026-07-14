@@ -49,6 +49,7 @@ interface PendingModelChange {
 interface WorkspaceMutation {
   origin: WorkspaceSourceChange['origin']
   changes: Map<string, PendingModelChange>
+  resourceRestores: Map<string, WorkspaceSourceResource | null>
 }
 
 interface SourceComposition {
@@ -207,7 +208,7 @@ export class WorkspaceSourceRepository {
     }
 
     const changedModels: Array<{ file: MaterializedSourceFile; before: string }> = []
-    this.#mutation = { origin: 'workspace', changes: new Map() }
+    this.#mutation = { origin: 'workspace', changes: new Map(), resourceRestores: new Map() }
     try {
       for (const path of changedPaths) {
         const current = this.#files.get(path)
@@ -419,6 +420,23 @@ export class WorkspaceSourceRepository {
     }
   }
 
+  stageResourceCreations(resources: readonly WorkspaceSourceResource[]): void {
+    this.#assertActive()
+    const mutation = this.#mutation
+    if (!mutation) {
+      throw new Error('Workspace resources must be staged inside a workspace mutation')
+    }
+    for (const resource of resources) {
+      const existing = this.#resources.get(resource.path)
+      if (existing && !areResourcesEqual(existing, resource)) {
+        throw new Error(`Workspace resource already exists: ${resource.path}`)
+      }
+      if (existing) continue
+      mutation.resourceRestores.set(resource.path, null)
+      this.#resources.set(resource.path, Object.freeze({ ...resource }))
+    }
+  }
+
   applyTextEdit(command: WorkspaceSourceEditCommand): WorkspaceSourceEditResult {
     this.#assertActive()
     const currentFile = this.#files.get(command.filePath)
@@ -544,9 +562,10 @@ export class WorkspaceSourceRepository {
 
   #publishChanges(
     origin: WorkspaceSourceChange['origin'],
-    pendingChanges: readonly PendingModelChange[]
+    pendingChanges: readonly PendingModelChange[],
+    resourcesChanged = false
   ): void {
-    if (pendingChanges.length === 0) {
+    if (pendingChanges.length === 0 && !resourcesChanged) {
       return
     }
 
@@ -583,7 +602,7 @@ export class WorkspaceSourceRepository {
     if (this.#mutation) {
       throw new Error('Workspace source repository already has an active mutation')
     }
-    this.#mutation = { origin, changes: new Map() }
+    this.#mutation = { origin, changes: new Map(), resourceRestores: new Map() }
   }
 
   #finishMutation(): void {
@@ -592,10 +611,18 @@ export class WorkspaceSourceRepository {
       throw new Error('Workspace source repository has no active mutation')
     }
     this.#mutation = null
-    this.#publishChanges(mutation.origin, [...mutation.changes.values()])
+    this.#publishChanges(
+      mutation.origin,
+      [...mutation.changes.values()],
+      mutation.resourceRestores.size > 0
+    )
   }
 
   #cancelMutation(): void {
+    for (const [path, resource] of this.#mutation?.resourceRestores ?? []) {
+      if (resource) this.#resources.set(path, resource)
+      else this.#resources.delete(path)
+    }
     this.#mutation = null
   }
 
@@ -631,7 +658,7 @@ export class WorkspaceSourceRepository {
       files: new Map(
         [...this.#files].map(([path, file]) => [path, this.#createFileSnapshot(file)])
       ),
-      resources: this.#resources,
+      resources: new Map(this.#resources),
       revision: this.#revision
     })
   }
@@ -680,6 +707,17 @@ export class WorkspaceSourceRepository {
       throw new Error('Workspace source repository has been disposed')
     }
   }
+}
+
+function areResourcesEqual(
+  left: WorkspaceSourceResource,
+  right: WorkspaceSourceResource
+): boolean {
+  return (
+    left.path === right.path &&
+    left.kind === right.kind &&
+    left.contentsBase64 === right.contentsBase64
+  )
 }
 
 function areResourceMapsEqual(

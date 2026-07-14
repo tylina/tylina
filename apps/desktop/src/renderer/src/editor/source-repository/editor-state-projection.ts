@@ -110,6 +110,9 @@ export function projectWorkspaceSourceChange(
     workspace: {
       ...state.workspace,
       files,
+      resources: Object.fromEntries(
+        [...change.snapshot.resources].map(([path, resource]) => [path, { ...resource }])
+      ),
       sourceRevision: change.workspaceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,

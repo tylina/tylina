@@ -202,7 +202,7 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - document summary: page/word/character、fonts、resources 与 compile inputs；
 - font browser: 搜索、复制 Typst family name、生成 `#set text`；
 - Source/workspace find+replace 与 Document find；Files 已有的名称/内容过滤保持轻量导航职责；
-- resource paste/drop、图片/数据/字体导入；
+- 图片可在 Document、Source 或 Prefix 的当前 caret/selection 通过 `Cmd/Ctrl+V` 粘贴，或从“插入 → 图像”粘贴剪贴板图片、选择本地图片；入口共享同一插入事务，默认保存到 workspace `assets/` 并插入相对路径。resource drop 与数据/字体文件选择导入继续作为同一工具族扩展；
 - package 浏览、文档、安装与本地 package 管理；
 - profiling、lint、format 与可解释的 performance report；
 - 导出后的格式质量检查、PDFPC 与 slides/PPTX 路线。

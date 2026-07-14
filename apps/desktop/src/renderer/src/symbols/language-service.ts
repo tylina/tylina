@@ -1,15 +1,12 @@
 import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
-import {
-  createSourceEditorDocument,
-  sourceOffsetToLspPosition
-} from '../source-editor/model'
+import { createSourceEditorDocument } from '../source-editor/model'
+import { resolveTinymistSyntaxModeAt } from '../source-editor/language-service/code-context'
 import {
   createSymbolInsertionText,
   normalizeSymbolResource,
-  type TypstSymbol,
-  type TypstSyntaxMode
+  type TypstSymbol
 } from './model'
 
 export async function loadTinymistSymbols({
@@ -55,20 +52,13 @@ export async function resolveTinymistSymbolInsertion({
     replacement: string
   }): Promise<SourceEditPlan>
 }): Promise<string> {
-  const document = createSourceEditorDocument({ workspace, filePath })
-  const response = await session.executeSyncedCommand<unknown>({
+  const mode = await resolveTinymistSyntaxModeAt({
+    session,
     workspace,
-    document,
-    command: 'tinymist.interactCodeContext',
-    args: [{
-      textDocument: { uri: document.uri },
-      query: [{
-        kind: 'modeAt',
-        position: sourceOffsetToLspPosition(document.text, startOffset)
-      }]
-    }]
+    filePath,
+    offset: startOffset
   })
-  const mode = readModeAtResponse(response)
+  const document = createSourceEditorDocument({ workspace, filePath })
   const replacement = createSymbolInsertionText({
     symbol,
     mode,
@@ -84,26 +74,4 @@ export async function resolveTinymistSymbolInsertion({
     replacement
   })
   return plan.replacement
-}
-
-function readModeAtResponse(value: unknown): TypstSyntaxMode {
-  if (!Array.isArray(value) || !isRecord(value[0])) {
-    throw new Error('Tinymist returned no syntax mode for the insertion point')
-  }
-  const mode = value[0].mode
-  if (
-    mode !== 'math' &&
-    mode !== 'markup' &&
-    mode !== 'code' &&
-    mode !== 'comment' &&
-    mode !== 'string' &&
-    mode !== 'raw'
-  ) {
-    throw new Error('Tinymist returned an invalid syntax mode for the insertion point')
-  }
-  return mode
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }

@@ -17,6 +17,7 @@ import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 import {
   EDITOR_COMMAND_CHANNELS,
+  normalizeInsertImageCommand,
   normalizeInsertMarkupCommand
 } from '../shared/editor-commands'
 import {
@@ -56,6 +57,14 @@ const api: TylinaApi = {
       }
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.insertMarkup, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.insertMarkup, listener)
+    },
+    onInsertImage(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const command = normalizeInsertImageCommand(value)
+        if (command) handler(command)
+      }
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.insertImage, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.insertImage, listener)
     },
     onTogglePrefixArea(handler) {
       const listener = (): void => handler()
@@ -280,6 +289,12 @@ const api: TylinaApi = {
     },
     importWorkspaceEntries(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.importWorkspaceEntries, request)
+    },
+    writePastedWorkspaceImage(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage, request)
+    },
+    discardPastedWorkspaceImage(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage, request)
     },
     deleteWorkspaceEntry(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, request)

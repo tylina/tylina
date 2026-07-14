@@ -85,7 +85,8 @@
 - [ ] 稳定 inlay hints refresh/cache，提供用户开关；新结果前不闪烁，真实空结果能清空。
 - [ ] 完善 Symbol Palette 的键盘导航、Lens 持续插入和 packaged 离线手写验收。
 - [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、Source/Document/Prefix 目标、一次 Undo、暗色模式与键盘焦点；通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
-- [ ] 参考 Tinymist on-enter、lint 与 resource paste/drop，避免前端复制 Typst 语义。
+- [x] 参考 Tinymist 实现 mode-aware 图片 paste 与“插入 → 图像”的剪贴板/本地文件入口，默认写入 `assets/`，并覆盖真实 sidecar resource compile。
+- [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
 - [ ] 完成外部 package/source 的只读 navigation UX，不允许 Document 或 lens 编辑 workspace 外文件。
 

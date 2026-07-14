@@ -35,11 +35,16 @@ import { createExportFileService, registerExportIpc } from './export/service'
 import {
   selectExportDirectory,
   selectExportFile,
+  selectImageFile,
   selectTemplateProjectFolder,
   selectTypstFile,
   selectWorkspaceFolder,
   selectWorkspaceItem
 } from './application/dialogs'
+import {
+  createImageInsertCommandFromBytes,
+  readLocalImageInsertCommand
+} from './application/image-insertion'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
@@ -58,6 +63,8 @@ import {
 import {
   normalizeLocalePreference,
   resolveAppLocale,
+  translate,
+  type AppLocale,
   type LocalePreference
 } from '../shared/locale'
 import { createWorkspaceHistoryService } from './workspace-history/service'
@@ -275,6 +282,8 @@ async function refreshApplicationMenu(): Promise<void> {
           EDITOR_COMMAND_CHANNELS.insertMarkup,
           command
         ),
+        onPasteClipboardImage: insertClipboardImage,
+        onInsertLocalImage: () => void insertLocalImage(locale),
         onOpenSymbolPalette: () => showRendererAction(SYMBOL_PALETTE_CHANNELS.show),
         onOpenFonts: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showFonts),
         onOpenStatistics: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showStatistics),
@@ -314,6 +323,28 @@ async function refreshApplicationMenu(): Promise<void> {
         )
       })
     )
+  )
+}
+
+function insertClipboardImage(): void {
+  const image = clipboard.readImage()
+  const command = image.isEmpty()
+    ? { kind: 'error', reason: 'empty-clipboard' } as const
+    : createImageInsertCommandFromBytes({
+        contents: image.toPNG(),
+        mimeType: 'image/png',
+        suggestedName: 'image.png',
+        emptyReason: 'empty-clipboard'
+      })
+  showRendererAction(EDITOR_COMMAND_CHANNELS.insertImage, command)
+}
+
+async function insertLocalImage(locale: AppLocale): Promise<void> {
+  const path = await selectImageFile({ title: translate(locale, 'menu.insertLocalImage') })
+  if (!path) return
+  showRendererAction(
+    EDITOR_COMMAND_CHANNELS.insertImage,
+    await readLocalImageInsertCommand({ path })
   )
 }
 

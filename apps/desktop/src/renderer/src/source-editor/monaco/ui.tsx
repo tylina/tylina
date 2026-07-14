@@ -163,7 +163,10 @@ export function MonacoSourceEditor({
       editor,
       domNode: overflowWidgetsHost.domNode
     })
-    const commandTarget = registerMonacoCommandTarget(editor)
+    const commandTarget = registerMonacoCommandTarget(editor, {
+      surface: 'source',
+      getFilePath: () => sourceDocumentRef.current.filePath
+    })
     const activeRangeDecorations = editor.createDecorationsCollection()
     activeRangeDecorationsRef.current = activeRangeDecorations
 

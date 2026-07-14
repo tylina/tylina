@@ -46,6 +46,19 @@ interface MonacoCommandEditor {
 
 interface MonacoCommandTarget {
   editor: MonacoCommandEditor
+  metadata: MonacoCommandTargetMetadata | null
+}
+
+export interface MonacoCommandTargetMetadata {
+  surface: 'source' | 'prefix' | 'lens'
+  getFilePath?(): string
+}
+
+export interface ActiveMonacoCommandSelection {
+  surface: MonacoCommandTargetMetadata['surface']
+  filePath: string | null
+  start: number
+  end: number
 }
 
 export interface MonacoCommandTargetHandle {
@@ -57,9 +70,10 @@ const targets: MonacoCommandTarget[] = []
 let activeTarget: MonacoCommandTarget | null = null
 
 export function registerMonacoCommandTarget(
-  editor: MonacoCommandEditor
+  editor: MonacoCommandEditor,
+  metadata: MonacoCommandTargetMetadata | null = null
 ): MonacoCommandTargetHandle {
-  const target = { editor }
+  const target = { editor, metadata }
   targets.push(target)
   activeTarget ??= target
 
@@ -72,6 +86,20 @@ export function registerMonacoCommandTarget(
       if (index >= 0) targets.splice(index, 1)
       if (activeTarget === target) activeTarget = targets.at(-1) ?? null
     }
+  }
+}
+
+export function readActiveMonacoCommandSelection(): ActiveMonacoCommandSelection | null {
+  const editor = activeTarget?.editor
+  const metadata = activeTarget?.metadata
+  const model = editor?.getModel?.()
+  const selection = editor?.getSelection?.()
+  if (!metadata || !model || !selection) return null
+  return {
+    surface: metadata.surface,
+    filePath: metadata.getFilePath?.() ?? null,
+    start: model.getOffsetAt(selection.getStartPosition()),
+    end: model.getOffsetAt(selection.getEndPosition())
   }
 }
 

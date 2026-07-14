@@ -1,8 +1,11 @@
+import { SUPPORTED_IMAGE_MIME_TYPES } from './image-types'
+
 export const EDITOR_COMMAND_CHANNELS = {
   undo: 'tylina:editor-command:undo',
   redo: 'tylina:editor-command:redo',
   formatDocument: 'tylina:editor-command:format-document',
   insertMarkup: 'tylina:editor-command:insert-markup',
+  insertImage: 'tylina:editor-command:insert-image',
   togglePrefixArea: 'tylina:editor-command:toggle-prefix-area',
   showDocumentContextMenu: 'tylina:editor-command:show-document-context-menu'
 } as const
@@ -35,11 +38,62 @@ export const INSERT_MARKUP_COMMANDS = [
 
 export type InsertMarkupCommand = (typeof INSERT_MARKUP_COMMANDS)[number]
 
+export const INSERT_IMAGE_ERROR_REASONS = [
+  'empty-clipboard',
+  'unsupported-type',
+  'too-large',
+  'read-failed'
+] as const
+
+export type InsertImageErrorReason = (typeof INSERT_IMAGE_ERROR_REASONS)[number]
+
+export type InsertImageCommand =
+  | {
+      kind: 'insert'
+      mimeType: string
+      contentsBase64: string
+      suggestedName?: string
+    }
+  | {
+      kind: 'error'
+      reason: InsertImageErrorReason
+    }
+
 export function normalizeInsertMarkupCommand(value: unknown): InsertMarkupCommand | null {
   return typeof value === 'string' &&
     (INSERT_MARKUP_COMMANDS as readonly string[]).includes(value)
     ? value as InsertMarkupCommand
     : null
+}
+
+export function normalizeInsertImageCommand(value: unknown): InsertImageCommand | null {
+  if (!isRecord(value)) return null
+  if (
+    value.kind === 'error' &&
+    typeof value.reason === 'string' &&
+    (INSERT_IMAGE_ERROR_REASONS as readonly string[]).includes(value.reason)
+  ) {
+    return { kind: 'error', reason: value.reason as InsertImageErrorReason }
+  }
+  if (
+    value.kind !== 'insert' ||
+    typeof value.mimeType !== 'string' ||
+    !SUPPORTED_IMAGE_MIME_TYPES.has(value.mimeType.toLowerCase()) ||
+    typeof value.contentsBase64 !== 'string' ||
+    value.contentsBase64.length === 0 ||
+    value.contentsBase64.length > 45_000_000 ||
+    (value.suggestedName !== undefined && typeof value.suggestedName !== 'string')
+  ) return null
+  return {
+    kind: 'insert',
+    mimeType: value.mimeType.toLowerCase(),
+    contentsBase64: value.contentsBase64,
+    ...(value.suggestedName ? { suggestedName: value.suggestedName } : {})
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
 }
 
 export interface DocumentContextMenuRequest {
@@ -58,6 +112,7 @@ export interface EditorCommandsApi {
   onRedo(handler: () => void): () => void
   onFormatDocument(handler: () => void): () => void
   onInsertMarkup(handler: (command: InsertMarkupCommand) => void): () => void
+  onInsertImage(handler: (command: InsertImageCommand) => void): () => void
   onTogglePrefixArea(handler: () => void): () => void
   showDocumentContextMenu(
     request: DocumentContextMenuRequest

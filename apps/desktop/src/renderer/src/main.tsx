@@ -10,6 +10,7 @@ import './styles.css'
 import './templates/gallery/styles.css'
 import './export/styles.css'
 import './symbols/styles.css'
+import './images/styles.css'
 import { LocaleProvider } from './app/locale'
 
 const initialEditorState = window.tylina?.documentIntelligence

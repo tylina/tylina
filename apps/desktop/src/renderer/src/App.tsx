@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JSX, KeyboardEvent } from 'react'
+import type { InsertImageCommand } from '../../shared/editor-commands'
 
 import {
   TYLINA_RENDERED_EVENT,
@@ -96,6 +97,8 @@ import {
   useSourceDocumentMirrorFeedback
 } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
+import { useImagePasteController } from './images/use-image-paste-controller'
+import { ImagePasteNotice } from './images/notice'
 
 export function App({
   initialEditorState,
@@ -116,7 +119,7 @@ export function App({
   const workspaceTerminal = window.tylina?.workspaceTerminal
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
-  const { preference: localePreference, locale } = useI18n()
+  const { preference: localePreference, locale, t } = useI18n()
   const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
@@ -287,6 +290,7 @@ export function App({
     documentIntelligence
   })
   const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
+  const insertImageCommandRef = useRef<(command: InsertImageCommand) => void>(() => {})
   editorHistoryCommandRef.current = (direction) => {
     if (sourceLensDraftRef.current) {
       requestSourceLensHistory(direction)
@@ -326,6 +330,9 @@ export function App({
       }
       documentSourceCommandsRef.current?.insertMarkup(command)
     })
+    const disposeInsertImage = commands.onInsertImage((command) => {
+      insertImageCommandRef.current(command)
+    })
     const disposeFormat = commands.onFormatDocument(() => {
       const state = editorStateRef.current
       if (
@@ -336,7 +343,14 @@ export function App({
         formatActiveMonacoEditor()
       }
     })
-    return () => [disposeUndo, disposeRedo, disposePrefix, disposeInsert, disposeFormat]
+    return () => [
+      disposeUndo,
+      disposeRedo,
+      disposePrefix,
+      disposeInsert,
+      disposeInsertImage,
+      disposeFormat
+    ]
       .forEach((dispose) => dispose())
   }, [])
   const documentPlannedInput = useDocumentPlannedInput({
@@ -409,6 +423,17 @@ export function App({
   })
   toggleDocumentPrefixAreaRef.current = documentPrefixArea.toggle
   documentTargetSourceSurfaceResolverRef.current = documentPrefixArea.openForSourceEdit
+  const imagePasteController = useImagePasteController({
+    workspacePersistence,
+    languageServiceSession: sourceEditorLanguageServiceSession,
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    editorStateRef,
+    setEditorState,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    restorePrefixFocus: documentPrefixArea.requestFocus,
+    t
+  })
+  insertImageCommandRef.current = imagePasteController.insertImage
   const symbolPaletteController = useSymbolPaletteController({
     api: symbolPalette,
     hasActiveSourceLens: Boolean(sourceLensDraft),
@@ -608,6 +633,7 @@ export function App({
         symbolPaletteController.documentFocusRequest +
         quiverController.documentFocusRequest +
         bibliographyController.documentFocusRequest +
+        imagePasteController.documentFocusRequest +
         documentPrefixArea.documentFocusRequest
       }
       canCommitSourceLensDraft={canCommitSourceLensDraft}
@@ -705,7 +731,7 @@ export function App({
           onSwitchMode={handleSwitchProductMode}
         />
       ) : null}
-      <div className="editorShell">
+      <div className="editorShell" onPasteCapture={imagePasteController.handlePasteCapture}>
         <ConnectedWorkspaceTerminalLayout
           api={workspaceTerminal}
           workspaceRootPath={editorState.workspace.rootPath}
@@ -838,6 +864,7 @@ export function App({
         />
       ) : null}
       <QuickExportNotice notice={exportController.quickExportNotice} />
+      <ImagePasteNotice notice={imagePasteController.notice} />
     </main>
   )
 

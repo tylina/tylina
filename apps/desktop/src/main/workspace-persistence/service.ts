@@ -12,6 +12,8 @@ import {
   type WorkspaceFolderRefreshRequest,
   type WorkspaceImportEntriesRequest,
   type WorkspaceMoveEntryRequest,
+  type WorkspacePastedImageDiscardRequest,
+  type WorkspacePastedImageWriteRequest,
   type WorkspacePathMove,
   type WorkspaceRecentEntryRenameRequest,
   type WorkspaceRecentEntryRenameResult,
@@ -48,6 +50,7 @@ import {
   moveWorkspaceEntryOnDisk
 } from './entry-transfers'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
+import { discardPastedWorkspaceImage, writePastedWorkspaceImage } from './pasted-image'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -411,6 +414,12 @@ export function createWorkspacePersistenceService({
           : null
       })
     },
+    async writePastedWorkspaceImage(request) {
+      return writePastedWorkspaceImage({ request, draftsDirPath })
+    },
+    async discardPastedWorkspaceImage(request) {
+      await discardPastedWorkspaceImage({ request, draftsDirPath })
+    },
     async deleteWorkspaceEntry(request) {
       return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
         const targetPath = createWorkspaceExistingEntryPath({
@@ -594,6 +603,16 @@ export function registerWorkspacePersistenceIpc(
     WORKSPACE_PERSISTENCE_CHANNELS.importWorkspaceEntries,
     (_event, request: unknown) =>
       service.importWorkspaceEntries(request as WorkspaceImportEntriesRequest)
+  )
+  ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage,
+    (_event, request: unknown) =>
+      service.writePastedWorkspaceImage(request as WorkspacePastedImageWriteRequest)
+  )
+  ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage,
+    (_event, request: unknown) =>
+      service.discardPastedWorkspaceImage(request as WorkspacePastedImageDiscardRequest)
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, (_event, request: unknown) =>
     service.deleteWorkspaceEntry(request as WorkspaceDeleteEntryRequest)

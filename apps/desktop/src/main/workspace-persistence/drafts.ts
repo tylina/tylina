@@ -242,12 +242,12 @@ function normalizePath(path: string): string {
   return path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
 }
 
-function isUntitledDraftRootPath(rootPath: string): boolean {
+export function isUntitledDraftRootPath(rootPath: string): boolean {
   const normalizedRootPath = normalizePath(rootPath)
   return normalizedRootPath.startsWith('/drafts/')
 }
 
-function createDraftStoragePath({
+export function createDraftStoragePath({
   dirPath,
   rootPath,
   virtualPath

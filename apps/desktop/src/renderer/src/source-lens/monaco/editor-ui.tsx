@@ -252,7 +252,7 @@ export function SourceLensMonacoEditor({
       editor,
       domNode: overflowWidgetsHost.domNode
     })
-    const commandTarget = registerMonacoCommandTarget(editor)
+    const commandTarget = registerMonacoCommandTarget(editor, { surface: 'lens' })
     commandTarget.activate()
 
     const disposables = [

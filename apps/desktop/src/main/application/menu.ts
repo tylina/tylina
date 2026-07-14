@@ -29,6 +29,8 @@ export function createApplicationMenuTemplate({
   onOpenTemplate,
   onOpenQuiver,
   onInsertContent,
+  onPasteClipboardImage,
+  onInsertLocalImage,
   onOpenSymbolPalette,
   onOpenFonts,
   onOpenStatistics,
@@ -62,6 +64,8 @@ export function createApplicationMenuTemplate({
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenQuiver: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
+  onPasteClipboardImage: () => void
+  onInsertLocalImage: () => void
   onOpenSymbolPalette: () => void
   onOpenFonts: () => void
   onOpenStatistics: () => void
@@ -140,6 +144,8 @@ export function createApplicationMenuTemplate({
       submenu: createInsertSubmenu({
         locale,
         onInsertContent,
+        onPasteClipboardImage,
+        onInsertLocalImage,
         onOpenSymbolPalette,
         onOpenQuiver
       })
@@ -269,11 +275,15 @@ export function createApplicationMenuTemplate({
 function createInsertSubmenu({
   locale,
   onInsertContent,
+  onPasteClipboardImage,
+  onInsertLocalImage,
   onOpenSymbolPalette,
   onOpenQuiver
 }: {
   locale: AppLocale
   onInsertContent: (command: InsertMarkupCommand) => void
+  onPasteClipboardImage: () => void
+  onInsertLocalImage: () => void
   onOpenSymbolPalette: () => void
   onOpenQuiver: () => void
 }): MenuItemConstructorOptions[] {
@@ -314,6 +324,19 @@ function createInsertSubmenu({
     insert('menu.link', 'link'),
     insert('menu.label', 'label'),
     insert('menu.reference', 'reference'),
+    {
+      label: translate(locale, 'menu.image'),
+      submenu: [
+        {
+          label: translate(locale, 'menu.pasteClipboardImage'),
+          click: onPasteClipboardImage
+        },
+        {
+          label: translate(locale, 'menu.insertLocalImage'),
+          click: onInsertLocalImage
+        }
+      ]
+    },
     { type: 'separator' },
     insert('menu.table', 'table'),
     insert('menu.quote', 'quote'),

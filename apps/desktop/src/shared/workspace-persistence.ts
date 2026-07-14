@@ -13,6 +13,8 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   renameWorkspaceEntry: 'tylina:workspace-persistence:rename-workspace-entry',
   moveWorkspaceEntry: 'tylina:workspace-persistence:move-workspace-entry',
   importWorkspaceEntries: 'tylina:workspace-persistence:import-workspace-entries',
+  writePastedWorkspaceImage: 'tylina:workspace-persistence:write-pasted-workspace-image',
+  discardPastedWorkspaceImage: 'tylina:workspace-persistence:discard-pasted-workspace-image',
   deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
   revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path',
   showWorkspacePathInfo: 'tylina:workspace-persistence:show-workspace-path-info',
@@ -94,6 +96,25 @@ export interface WorkspaceImportEntriesRequest extends WorkspaceEntryMutationBas
   targetParentPath: string
 }
 
+export interface WorkspacePastedImageWriteRequest {
+  rootPath: string
+  sourceFilePath: string
+  mimeType: string
+  contentsBase64: string
+  suggestedName?: string
+}
+
+export interface WorkspacePastedImageWriteResult {
+  resource: WorkspaceResource
+  relativePath: string
+}
+
+export interface WorkspacePastedImageDiscardRequest {
+  rootPath: string
+  resourcePath: string
+  contentsBase64: string
+}
+
 export interface WorkspacePathMove {
   fromPath: string
   toPath: string
@@ -146,6 +167,10 @@ export interface WorkspacePersistenceApi {
   importWorkspaceEntries(
     request: WorkspaceImportEntriesRequest
   ): Promise<PersistedWorkspaceRecord | null>
+  writePastedWorkspaceImage(
+    request: WorkspacePastedImageWriteRequest
+  ): Promise<WorkspacePastedImageWriteResult>
+  discardPastedWorkspaceImage(request: WorkspacePastedImageDiscardRequest): Promise<void>
   deleteWorkspaceEntry(
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>
