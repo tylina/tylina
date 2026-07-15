@@ -30,6 +30,7 @@ import {
   type PrepareTableEditRequest,
   type InspectMermaidRequest,
   type PrepareMermaidEditRequest,
+  type PrepareChecklistInsertionRequest,
   type PrepareDocumentSetupRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
@@ -75,6 +76,7 @@ export interface DocumentIntelligenceService {
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
   inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
+  prepareChecklistInsertion(request: PrepareChecklistInsertionRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
@@ -173,6 +175,10 @@ export function createDocumentIntelligenceService(
 
     async prepareMermaidEdit(request) {
       return client.prepareMermaidEdit(request)
+    },
+
+    async prepareChecklistInsertion(request) {
+      return client.prepareChecklistInsertion(request)
     },
 
     async prepareDocumentSetup(request) {
@@ -283,6 +289,9 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, (_event, request) =>
     service.prepareMermaidEdit(request as PrepareMermaidEditRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareChecklistInsertion, (_event, request) =>
+    service.prepareChecklistInsertion(request as PrepareChecklistInsertionRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
     service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)

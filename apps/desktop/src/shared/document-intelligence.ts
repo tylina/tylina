@@ -1,5 +1,6 @@
 import type {
   BibliographyEntry,
+  ChecklistEditorModel,
   ContentPastePlan,
   DocumentProgressiveInput,
   DocumentSetupModel,
@@ -49,6 +50,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareTableEdit: 'tylina:document-intelligence:prepare-table-edit',
   inspectMermaid: 'tylina:document-intelligence:inspect-mermaid',
   prepareMermaidEdit: 'tylina:document-intelligence:prepare-mermaid-edit',
+  prepareChecklistInsertion: 'tylina:document-intelligence:prepare-checklist-insertion',
   prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
@@ -167,6 +169,10 @@ export interface PrepareMermaidEditRequest extends InspectMermaidRequest {
   model: MermaidEditorModel
 }
 
+export interface PrepareChecklistInsertionRequest extends InspectTableRequest {
+  model: ChecklistEditorModel
+}
+
 export interface PrepareDocumentSetupRequest {
   workspace: WorkspaceState
   filePath: string
@@ -242,6 +248,7 @@ export interface TylinaApi {
     prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
     inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
     prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
+    prepareChecklistInsertion(request: PrepareChecklistInsertionRequest): Promise<SourceEditPlan>
     prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest

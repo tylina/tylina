@@ -1,5 +1,6 @@
 use std::{collections::BTreeSet, path::Path};
 
+mod checklist;
 mod content_import;
 mod document;
 mod document_input;
@@ -20,6 +21,9 @@ mod types;
 mod workspace;
 mod world;
 
+pub use checklist::{
+    ChecklistEditorModel, ChecklistItem, ChecklistItemStatus, create_checklist_source,
+};
 pub use content_import::{
     ContentInputFormat, ContentPastePlan, detect_content_input_format, escape_plain_text_to_typst,
     prepare_content_paste, prepare_content_paste_with_mode,

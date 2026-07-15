@@ -69,6 +69,8 @@ Document 中存在非折叠 source-backed selection 时，在选区附近显示�
 
 「插入 → Mermaid 图表」打开源码驱动的 Mermaid 工具，提供常用图表模板、Mermaid source、生成的 Typst source 与真实编译预览。新图表使用局部 `@preview/merman:0.1.0` import，不修改全局 show rule；编辑既有图表只允许 provider 找到 AST 确认的 block raw 且其语言为 `mermaid`，并只替换该 raw node，保留用户周围的 show、layout 与 package 配置。内容文字、函数名或渲染结果都不能被用来猜测 Mermaid。插入和更新都固定 exact source snapshot，通过一次 canonical source transaction 完成；源自旧 revision 的预览或结构检查不能落地。
 
+「插入 → 任务清单」打开基于 `@preview/cheq:0.3.0` 的轻量构建器，支持待办、进行中、完成、取消四种 package 标准状态，项目增删、排序与 light marker 选项。第一版只负责插入，不扫描或猜测已有列表；任务文字作为普通 `text` 内容编码，生成源码使用局部 import 与 show rule，脱离 Tylina 仍可编译和继续编辑。工具固定打开时的 Document、Source 或 Prefix target，生成计划必须通过真实 Typst 编译后才能用一次 canonical source transaction 插入。
+
 ## Window Chrome
 
 默认窗口接近 Zen mode:

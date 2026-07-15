@@ -180,6 +180,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showMermaidEditor, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showMermaidEditor, listener)
     },
+    onShowChecklistEditor(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showChecklistEditor, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showChecklistEditor, listener)
+    },
     onShowDocumentSetup(handler) {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showDocumentSetup, listener)
@@ -236,6 +241,12 @@ const api: TylinaApi = {
     },
     prepareMermaidEdit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, request)
+    },
+    prepareChecklistInsertion(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.prepareChecklistInsertion,
+        request
+      )
     },
     prepareDocumentSetup(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, request)

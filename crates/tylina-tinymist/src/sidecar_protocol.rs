@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, ContentPastePlan, DocumentProgressiveInput, DocumentSetupModel,
-    DocumentTarget, DocumentTargetContext, MarkdownPastePlan, MathConversionMode, MathPlacement,
-    MermaidEditorInspection, MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel,
+    BibliographyEntry, ChecklistEditorModel, ContentPastePlan, DocumentProgressiveInput,
+    DocumentSetupModel, DocumentTarget, DocumentTargetContext, MarkdownPastePlan,
+    MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TableEditorInspection, TableEditorModel,
 };
 
 #[derive(Debug, Deserialize)]
@@ -152,6 +152,16 @@ pub(crate) enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         model: MermaidEditorModel,
+    },
+    #[serde(rename = "prepareChecklistInsertion")]
+    PrepareChecklistInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        model: ChecklistEditorModel,
     },
     #[serde(rename = "prepareDocumentSetup")]
     PrepareDocumentSetup {

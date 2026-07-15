@@ -361,6 +361,9 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenMathEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMathEditor),
         onOpenTableEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showTableEditor),
         onOpenMermaidEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMermaidEditor),
+        onOpenChecklistEditor: () => showRendererAction(
+          EDITOR_TOOLS_CHANNELS.showChecklistEditor
+        ),
         onOpenDocumentSetup: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showDocumentSetup),
         onInsertContent: (command) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.insertMarkup,

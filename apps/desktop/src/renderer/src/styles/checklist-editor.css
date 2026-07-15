@@ -1,0 +1,60 @@
+.checklistEditorOverlay { padding: 24px; }
+
+.checklistEditorTool {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1120px, calc(100vw - 48px));
+  height: min(720px, calc(100vh - 48px));
+}
+
+.checklistEditorBody {
+  display: grid;
+  grid-template-columns: minmax(450px, 1.05fr) minmax(360px, 0.95fr);
+  min-height: 0;
+}
+
+.checklistEditorDesignPane {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 15px 17px 17px;
+}
+
+.checklistEditorListHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 28px; }
+.checklistEditorListHeader > strong { color: var(--tylina-text-muted); font-size: 12px; font-weight: 620; }
+.checklistEditorListHeader > label { display: flex; gap: 6px; align-items: center; color: var(--tylina-text-muted); font-size: 11px; }
+
+.checklistEditorItems { min-height: 0; overflow: auto; border: 1px solid var(--tylina-border-subtle); border-radius: 8px; background: var(--tylina-surface-subtle); }
+.checklistEditorItem { display: grid; grid-template-columns: 24px minmax(110px, 0.35fr) minmax(150px, 1fr) auto; gap: 7px; align-items: center; padding: 7px 8px; }
+.checklistEditorItem + .checklistEditorItem { border-top: 1px solid var(--tylina-border-subtle); }
+.checklistEditorItemNumber { color: var(--tylina-text-faint); font: 10px/1.2 'SFMono-Regular', Consolas, monospace; text-align: center; }
+.checklistEditorItem select,
+.checklistEditorItem > input { min-width: 0; height: 30px; padding: 5px 8px; border: 1px solid var(--tylina-border-subtle); border-radius: 6px; color: var(--tylina-text); background: var(--tylina-surface-raised); font: inherit; font-size: 11px; outline: 0; }
+.checklistEditorItem select:focus,
+.checklistEditorItem > input:focus { border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 12%, transparent); }
+.checklistEditorItemActions { display: flex; gap: 2px; }
+.checklistEditorItemActions button { display: grid; width: 27px; height: 27px; padding: 0; border: 0; border-radius: 5px; color: var(--tylina-text-muted); background: transparent; place-items: center; }
+.checklistEditorItemActions button:hover:not(:disabled) { color: var(--tylina-text); background: var(--tylina-surface-hover); }
+.checklistEditorItemActions button:disabled { opacity: 0.28; }
+.checklistEditorAdd { display: inline-flex; gap: 6px; align-items: center; justify-self: start; min-height: 29px; padding: 5px 9px; border: 1px solid var(--tylina-border-subtle); border-radius: 6px; color: var(--tylina-text-muted); background: var(--tylina-surface-raised); }
+.checklistEditorAdd:hover:not(:disabled) { color: var(--tylina-text); background: var(--tylina-surface-hover); }
+
+.checklistEditorPreviewPane { display: grid; grid-template-rows: minmax(0, 1.35fr) minmax(145px, 0.65fr); min-width: 0; min-height: 0; border-left: 1px solid var(--tylina-border-subtle); background: var(--tylina-surface-subtle); }
+.checklistEditorPreviewSection { display: flex; flex-direction: column; min-height: 0; }
+.checklistEditorPreviewSection + .checklistEditorPreviewSection { border-top: 1px solid var(--tylina-border-subtle); }
+.checklistEditorPreviewSection h3 { display: flex; gap: 6px; align-items: center; margin: 0; padding: 10px 12px; color: var(--tylina-text-muted); font-size: 12px; font-weight: 600; }
+.checklistEditorPreviewPages { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
+.checklistEditorPreviewPages img { display: block; width: 100%; height: auto; background: white; box-shadow: var(--tylina-shadow-raised); }
+.checklistEditorGeneratedSource pre { flex: 1; min-height: 0; margin: 0; padding: 10px 12px 14px; overflow: auto; color: var(--tylina-text); font: 12px/1.5 'SFMono-Regular', Consolas, monospace; white-space: pre-wrap; }
+.checklistEditorToolState { flex: 1; display: flex; gap: 8px; align-items: center; justify-content: center; min-height: 130px; padding: 20px; color: var(--tylina-text-muted); text-align: center; }
+.checklistEditorToolState[data-error='true'], .checklistEditorIssue { color: var(--tylina-danger); }
+.checklistEditorFooter { display: flex; gap: 12px; align-items: center; justify-content: flex-end; min-height: 58px; padding: 10px 14px; border-top: 1px solid var(--tylina-border-subtle); }
+.checklistEditorIssue { flex: 1; margin: 0; font-size: 12px; }
+.checklistEditorFooter .isPrimary { display: inline-flex; gap: 6px; align-items: center; padding: 8px 13px; border: 0; border-radius: 8px; color: var(--tylina-accent-contrast, white); background: var(--tylina-accent); }
+.checklistEditorFooter .isPrimary:disabled { opacity: 0.45; }
+
+@media (max-width: 840px) {
+  .checklistEditorBody { grid-template-columns: 1fr; }
+  .checklistEditorPreviewPane { display: none; }
+}

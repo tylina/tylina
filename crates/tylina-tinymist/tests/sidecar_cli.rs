@@ -187,6 +187,8 @@ fn run_sidecar(request: Value) -> Value {
     serde_json::from_slice(&output.stdout).expect("sidecar stdout should be JSON")
 }
 
+#[path = "sidecar_cli/checklist.rs"]
+mod checklist;
 #[path = "sidecar_cli/compile_resources.rs"]
 mod compile_resources;
 #[path = "sidecar_cli/document_setup.rs"]

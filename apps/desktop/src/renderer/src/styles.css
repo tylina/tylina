@@ -18,6 +18,7 @@
 @import './styles/math-editor.css';
 @import './styles/table-editor.css';
 @import './styles/mermaid-editor.css';
+@import './styles/checklist-editor.css';
 @import './styles/document-setup.css';
 @import './styles/workspace-terminal.css';
 @import './presenter/styles.css';

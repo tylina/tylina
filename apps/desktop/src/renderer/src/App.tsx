@@ -69,6 +69,11 @@ import { createDocumentSelectionLadderController } from './document/selection-la
 import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
+import {
+  acknowledgeVisualSourceToolInsertion,
+  getVisualSourceToolInsertionRequest,
+  recordVisualSourceToolSelection
+} from './editor-tools/visual-source-tool-routing'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
@@ -815,11 +820,7 @@ export function App({
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
                 insertionRequest={
-                  documentSetupController.sourceInsertionRequest ??
-                  mermaidEditorController.sourceInsertionRequest ??
-                  tableEditorController.sourceInsertionRequest ??
-                  mathEditorController.sourceInsertionRequest ??
-                  quiverController.sourceInsertionRequest ??
+                  getVisualSourceToolInsertionRequest(visualSourceTools) ??
                   symbolPaletteController.sourceInsertionRequest
                 }
                 onActivate={handleActivateSourceSurface}
@@ -840,16 +841,8 @@ export function App({
                 onInsertionApplied={(request) => {
                   if (request.owner === 'symbol-palette') {
                     symbolPaletteController.acknowledgeSourceInsertion(request.id)
-                  } else if (request.owner === 'math-editor') {
-                    mathEditorController.acknowledgeSourceInsertion(request.id)
-                  } else if (request.owner === 'table-editor') {
-                    tableEditorController.acknowledgeSourceInsertion(request.id)
-                  } else if (request.owner === 'mermaid-editor') {
-                    mermaidEditorController.acknowledgeSourceInsertion(request.id)
-                  } else if (request.owner === 'document-setup') {
-                    documentSetupController.acknowledgeSourceInsertion(request.id)
                   } else {
-                    quiverController.acknowledgeSourceInsertion(request.id)
+                    acknowledgeVisualSourceToolInsertion(visualSourceTools, request)
                   }
                 }}
               />
@@ -990,11 +983,7 @@ export function App({
   ): void {
     sourceDocumentMirror.recordSourceSelection(filePath, source, selection)
     symbolPaletteController.recordSourceSelection(filePath, selection)
-    quiverController.recordSourceSelection(filePath, selection)
-    mathEditorController.recordSourceSelection(filePath, selection)
-    tableEditorController.recordSourceSelection(filePath, selection)
-    mermaidEditorController.recordSourceSelection(filePath, selection)
-    documentSetupController.recordSourceSelection(filePath, selection)
+    recordVisualSourceToolSelection(visualSourceTools, filePath, selection)
     bibliographyController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       selectSourceEditorRange(currentState, filePath, source, selection)

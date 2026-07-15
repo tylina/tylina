@@ -37,6 +37,7 @@ export interface SourceEditorInsertionRequest {
     | 'math-editor'
     | 'table-editor'
     | 'mermaid-editor'
+    | 'checklist-editor'
     | 'document-setup'
   id: number
   documentUri: string
