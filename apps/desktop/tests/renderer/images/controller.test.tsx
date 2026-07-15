@@ -126,7 +126,8 @@ describe('image paste controller', () => {
         kind: 'image',
         contentsBase64: 'AQID'
       })
-    expect(harness?.state.selectedSourceRange?.start.offset).toBe(
+    expect(harness?.state.selectedSourceRange?.start.offset).toBe('Hello'.length)
+    expect(harness?.state.selectedSourceRange?.end.offset).toBe(
       'Hello#image("assets/diagram.png")'.length
     )
   })
@@ -144,6 +145,27 @@ describe('image paste controller', () => {
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(event.stopPropagation).not.toHaveBeenCalled()
     expect(readSource()).toBe('Hello')
+  })
+
+  test('leaves mixed Document HTML and image items to the rich paste controller', async () => {
+    const initial = createCaretState('Hello', 5)
+    const writePastedWorkspaceImage = vi.fn()
+    await renderHarness(initial, {
+      languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
+      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+    })
+    const event = createPasteEvent(
+      new File([new Uint8Array([1])], 'image.png', { type: 'image/png' })
+    )
+    Object.assign(event.clipboardData, {
+      getData: (type: string) => type === 'text/html'
+        ? '<p>Text <img src="https://example.com/image.png"></p>'
+        : 'Text'
+    })
+
+    expect(harness?.controller.handlePasteCapture(event)).toBe(false)
+    expect(event.preventDefault).not.toHaveBeenCalled()
+    expect(writePastedWorkspaceImage).not.toHaveBeenCalled()
   })
 
   test('does not intercept image paste outside editor surfaces such as the terminal', async () => {

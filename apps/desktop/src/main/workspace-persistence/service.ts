@@ -14,6 +14,7 @@ import {
   type WorkspaceMoveEntryRequest,
   type WorkspacePastedImageDiscardRequest,
   type WorkspacePastedImageWriteRequest,
+  type WorkspaceRichPasteImagesImportRequest,
   type WorkspacePathMove,
   type WorkspaceRecentEntryRenameRequest,
   type WorkspaceRecentEntryRenameResult,
@@ -49,6 +50,11 @@ import {
 } from './entry-transfers'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
 import { discardPastedWorkspaceImage, writePastedWorkspaceImage } from './pasted-image'
+import { importRichPasteImages } from './rich-paste-images'
+import {
+  createElectronRichPasteImageFetcher,
+  type RichPasteImageFetcher
+} from './rich-paste-image-fetcher'
 import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile
@@ -74,6 +80,7 @@ export interface WorkspacePersistenceServiceOptions {
     rootPath: string
     onInvalidate: () => void
   }) => WorkspaceFolderWatcher
+  fetchRichPasteImage?: RichPasteImageFetcher
 }
 
 export interface WorkspacePickerOptions {
@@ -106,7 +113,8 @@ export function createWorkspacePersistenceService({
   copyText = async () => undefined,
   deleteAppWorkspaceData = async () => undefined,
   moveAppWorkspaceData = async () => undefined,
-  createWorkspaceFolderWatcher: createFolderWatcher = createWorkspaceFolderWatcher
+  createWorkspaceFolderWatcher: createFolderWatcher = createWorkspaceFolderWatcher,
+  fetchRichPasteImage = createElectronRichPasteImageFetcher()
 }: WorkspacePersistenceServiceOptions): WorkspacePersistenceService {
   let lastExternalWorkspacePickerDirectoryPath: string | null = null
   let workspaceFolderWatcher: WorkspaceFolderWatcher | null = null
@@ -419,6 +427,13 @@ export function createWorkspacePersistenceService({
     async writePastedWorkspaceImage(request) {
       return writePastedWorkspaceImage({ request, draftsDirPath })
     },
+    async importRichPasteImages(request) {
+      return importRichPasteImages({
+        request,
+        draftsDirPath,
+        fetchImage: fetchRichPasteImage
+      })
+    },
     async discardPastedWorkspaceImage(request) {
       await discardPastedWorkspaceImage({ request, draftsDirPath })
     },
@@ -610,6 +625,11 @@ export function registerWorkspacePersistenceIpc(
     WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage,
     (_event, request: unknown) =>
       service.writePastedWorkspaceImage(request as WorkspacePastedImageWriteRequest)
+  )
+  ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.importRichPasteImages,
+    (_event, request: unknown) =>
+      service.importRichPasteImages(request as WorkspaceRichPasteImagesImportRequest)
   )
   ipcMain.handle(
     WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage,

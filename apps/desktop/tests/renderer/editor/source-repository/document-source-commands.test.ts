@@ -80,6 +80,44 @@ function createHarnessFromState(initialState: EditorState) {
 }
 
 describe('DocumentSourceCommands', () => {
+  test('selects the complete inserted source after a standalone paste', async () => {
+    const harness = createHarness('Before ')
+
+    expect(harness.commands.paste('*pasted*')?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Before *pasted*')
+    expect(state.selectedSourceRange?.start.offset).toBe('Before '.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('Before *pasted*'.length)
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Before ')
+  })
+
+  test('commits rich paste source and image resources in one workspace edit', () => {
+    const harness = createHarness('Before ')
+    const resource = {
+      path: '/untitled/assets/diagram.png',
+      kind: 'image' as const,
+      contentsBase64: 'iVBORw0K'
+    }
+
+    expect(harness.commands.pasteWithResources(
+      '#image("assets/diagram.png");',
+      [resource]
+    )?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe(
+      'Before #image("assets/diagram.png");'
+    )
+    expect(state.workspace.resources[resource.path]).toEqual(resource)
+    expect(state.selectedSourceRange?.start.offset).toBe('Before '.length)
+    expect(state.selectedSourceRange?.end.offset).toBe(
+      'Before #image("assets/diagram.png");'.length
+    )
+  })
+
   test('replaces a selected semantic target as one standalone source edit', async () => {
     const source = '<target>'
     const initial = createInitialEditorState(source)
@@ -108,6 +146,47 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(state.workspace)).toBe('<target> ')
     expect(state.selectedSourceRange?.start.offset).toBe('<target> '.length)
     expect(state.documentProviderCoarseTarget).toBeNull()
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
+  test.each([
+    ['paste', '*replacement*'],
+    ['cut', '']
+  ] as const)('%s replaces a selected coarse structure atomically', async (command, expected) => {
+    const source = '#rect[Text]'
+    const initial = createInitialEditorState(source)
+    const targetRange = {
+      filePath: initial.workspace.mainFilePath,
+      start: { path: initial.workspace.mainFilePath, offset: 0, line: 0, column: 0 },
+      end: {
+        path: initial.workspace.mainFilePath,
+        offset: source.length,
+        line: 0,
+        column: source.length
+      }
+    }
+    const selected = applyDocumentTargetMoveIntent(initial, {
+      kind: 'provider-coarse',
+      range: targetRange,
+      returnRange: targetRange,
+      fromDirection: 'right'
+    })!
+    const harness = createHarnessFromState(selected)
+
+    const result = command === 'paste'
+      ? harness.commands.paste(expected)
+      : harness.commands.cut()
+    expect(result?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe(expected)
+    expect(state.documentProviderCoarseTarget).toBeNull()
+    if (command === 'paste') {
+      expect(state.selectedSourceRange?.start.offset).toBe(0)
+      expect(state.selectedSourceRange?.end.offset).toBe(expected.length)
+    }
 
     await harness.runtime.repository.undo('/untitled/main.typ')
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)

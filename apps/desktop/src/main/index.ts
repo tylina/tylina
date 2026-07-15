@@ -29,6 +29,12 @@ import type {
   DocumentContextMenuRequest,
   DocumentContextMenuResult
 } from '../shared/editor-commands'
+import {
+  TYLINA_TYPST_SOURCE_MIME,
+  VSCODE_COPY_METADATA_MIME,
+  VSCODE_EDITOR_DATA_MIME,
+  type EditorClipboardPayload
+} from '../shared/clipboard'
 import { createMainWindow } from './application/window'
 import { createHostPathActions } from './application/path-actions'
 import { createExportFileService, registerExportIpc } from './export/service'
@@ -210,7 +216,8 @@ ipcMain.handle(
   (event, request: DocumentContextMenuRequest) =>
     new Promise<DocumentContextMenuResult>((resolve) => {
       const selectedText = request.selectedText
-      const pasteText = clipboard.readText()
+      const pastePayload = readEditorClipboardPayload()
+      const locale = resolveAppLocale(localePreference, app.getLocale())
       let settled = false
       const settle = (result: DocumentContextMenuResult): void => {
         if (!settled) {
@@ -220,7 +227,7 @@ ipcMain.handle(
       }
       const menu = Menu.buildFromTemplate([
         {
-          label: 'Cut',
+          label: translate(locale, 'menu.cut'),
           accelerator: 'CmdOrCtrl+X',
           enabled: request.canEdit && selectedText.length > 0,
           click: () => {
@@ -229,7 +236,7 @@ ipcMain.handle(
           }
         },
         {
-          label: 'Copy',
+          label: translate(locale, 'menu.copy'),
           accelerator: 'CmdOrCtrl+C',
           enabled: selectedText.length > 0,
           click: () => {
@@ -238,10 +245,38 @@ ipcMain.handle(
           }
         },
         {
-          label: 'Paste',
+          label: translate(locale, 'menu.paste'),
           accelerator: 'CmdOrCtrl+V',
-          enabled: request.canEdit && pasteText.length > 0,
-          click: () => settle({ command: 'paste', text: pasteText })
+          enabled: request.canEdit && hasClipboardText(pastePayload),
+          click: () => settle({
+            command: 'paste',
+            paste: { mode: 'smart', payload: pastePayload }
+          })
+        },
+        {
+          label: translate(locale, 'menu.pasteAsPlainText'),
+          accelerator: 'CmdOrCtrl+Shift+V',
+          enabled: request.canEdit && pastePayload.plainText.length > 0,
+          click: () => settle({
+            command: 'paste',
+            paste: { mode: 'plain-text', payload: pastePayload }
+          })
+        },
+        {
+          label: translate(locale, 'menu.pasteRichTextAsTypst'),
+          enabled: request.canEdit && pastePayload.html.length > 0,
+          click: () => settle({
+            command: 'paste',
+            paste: { mode: 'rich-text', payload: pastePayload }
+          })
+        },
+        {
+          label: translate(locale, 'menu.pasteMarkdownAsTypst'),
+          enabled: request.canEdit && pastePayload.plainText.length > 0,
+          click: () => settle({
+            command: 'paste',
+            paste: { mode: 'markdown', payload: pastePayload }
+          })
         }
       ])
       menu.popup({
@@ -340,6 +375,10 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenPresenter: () => showRendererAction(PRESENTER_CHANNELS.show),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
+        onPaste: (mode) => showRendererAction(
+          EDITOR_COMMAND_CHANNELS.paste,
+          { mode, payload: readEditorClipboardPayload() }
+        ),
         onFormat: (command) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.format,
           command
@@ -370,6 +409,33 @@ async function refreshApplicationMenu(): Promise<void> {
       })
     )
   )
+}
+
+function readEditorClipboardPayload(): EditorClipboardPayload {
+  let typstSource: string | undefined
+  try {
+    if (clipboard.has(TYLINA_TYPST_SOURCE_MIME)) {
+      typstSource = clipboard.readBuffer(TYLINA_TYPST_SOURCE_MIME).toString('utf8')
+    }
+  } catch {
+    typstSource = undefined
+  }
+  return {
+    plainText: clipboard.readText(),
+    html: clipboard.readHTML(),
+    ...(typstSource !== undefined ? { typstSource } : {}),
+    ...([VSCODE_EDITOR_DATA_MIME, VSCODE_COPY_METADATA_MIME].some((mime) => {
+      try {
+        return clipboard.has(mime)
+      } catch {
+        return false
+      }
+    }) ? { codeEditor: true } : {})
+  }
+}
+
+function hasClipboardText(payload: EditorClipboardPayload): boolean {
+  return payload.typstSource !== undefined || Boolean(payload.plainText || payload.html)
 }
 
 function updateApplicationMenuDisplayChecks(state: ApplicationMenuDisplayState): void {

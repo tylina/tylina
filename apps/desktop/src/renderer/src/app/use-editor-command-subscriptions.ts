@@ -6,6 +6,7 @@ import type {
   InsertImageCommand,
   InsertMarkupCommand
 } from '../../../shared/editor-commands'
+import type { EditorPasteCommand } from '../../../shared/clipboard'
 
 interface EditorCommandHandlers {
   onUndo(): void
@@ -14,6 +15,7 @@ interface EditorCommandHandlers {
   onFormatDocument(): void
   onInsertMarkup(command: InsertMarkupCommand): void
   onInsertImage(command: InsertImageCommand): void
+  onPaste(command: EditorPasteCommand): void
   onTogglePrefixArea(): void
 }
 
@@ -34,6 +36,7 @@ export function useEditorCommandSubscriptions(
       commands.onFormatDocument(() => handlersRef.current.onFormatDocument()),
       commands.onInsertMarkup((command) => handlersRef.current.onInsertMarkup(command)),
       commands.onInsertImage((command) => handlersRef.current.onInsertImage(command)),
+      commands.onPaste((command) => handlersRef.current.onPaste(command)),
       commands.onTogglePrefixArea(() => handlersRef.current.onTogglePrefixArea())
     ]
 

@@ -7,6 +7,7 @@ import type {
   DocumentTargetContext,
   DocumentIntelligenceProvider,
   IncrementalSvgFrame,
+  MarkdownPastePlan,
   PagePoint,
   PageSize,
   RenderedHit,
@@ -64,6 +65,13 @@ export interface PrepareSourceCommandRequest {
   command: SourceCommandKind
 }
 
+export interface PrepareMarkdownPasteRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  markdown: string
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -89,6 +97,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   bibliographyEntries(): Promise<BibliographyEntry[]>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
+  prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
@@ -108,6 +117,9 @@ export interface TinymistSidecarClient {
   prepareSourceCommand(request: {
     workspace: WorkspaceState
   } & PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
+  prepareMarkdownPaste(request: {
+    workspace: WorkspaceState
+  } & PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -164,6 +176,7 @@ type SidecarQuery =
     }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
+  | ({ kind: 'prepareMarkdownPaste' } & PrepareMarkdownPasteRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -266,6 +279,10 @@ interface SourceCommandPlanResponse {
   } | null
 }
 
+interface MarkdownPastePlanResponse {
+  markdownPastePlan: MarkdownPastePlan
+}
+
 interface SidecarServeResponse {
   id: number
   result?: unknown
@@ -319,6 +336,14 @@ export function createTinymistSidecarProvider(
         ...request
       })
       return convertSourceCommandPlanResponse(request.source, response)
+    },
+
+    async prepareMarkdownPaste(request) {
+      const response = await runQuery({
+        kind: 'prepareMarkdownPaste',
+        ...request
+      })
+      return expectMarkdownPastePlanResponse(response).markdownPastePlan
     },
 
     async resolveSourceRangeForHit(hit) {
@@ -516,6 +541,14 @@ export function createTinymistSidecarClient(
       return convertSourceCommandPlanResponse(request.source, response)
     },
 
+    async prepareMarkdownPaste({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareMarkdownPaste',
+        ...request
+      })
+      return expectMarkdownPastePlanResponse(response).markdownPastePlan
+    },
+
     async compileToIncrementalSvgFrame({ workspace, full }) {
       const response = await runQuery(workspace, {
         kind: 'compileToIncrementalSvgFrame',
@@ -666,6 +699,14 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
       }
     }
+    case 'prepareMarkdownPaste': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
     case 'sourceOffsetToRenderedPositions': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
@@ -778,6 +819,22 @@ function convertSourceCommandPlanResponse(
     ),
     selectionEndOffset: utf8OffsetToUtf16Offset(resultingSource, plan.selectionEndOffset)
   }
+}
+
+function expectMarkdownPastePlanResponse(response: unknown): MarkdownPastePlanResponse {
+  if (!isRecord(response) || !isRecord(response.markdownPastePlan)) {
+    throw new Error('Tinymist sidecar response did not include a markdown paste plan')
+  }
+  const plan = response.markdownPastePlan
+  if (
+    typeof plan.source !== 'string' ||
+    !isRecord(plan.importedMath) ||
+    typeof plan.importedMath.inline !== 'boolean' ||
+    typeof plan.importedMath.display !== 'boolean'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid markdown paste plan')
+  }
+  return response as unknown as MarkdownPastePlanResponse
 }
 
 function runSidecarProcess({

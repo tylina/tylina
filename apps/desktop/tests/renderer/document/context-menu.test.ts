@@ -44,4 +44,38 @@ describe('Document context menu', () => {
     })
     expect(sourceCommands.cut).toHaveBeenCalledOnce()
   })
+
+  test('routes a typed rich-text paste command without flattening its payload', async () => {
+    const state = applySelectedSourceRange(
+      applyRenderedSvgPages(createInitialEditorState('Text'), [{
+        pageIndex: 0,
+        pageSize: { width: 595, height: 842 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+      }]),
+      createSourceRangeForSelection({
+        source: 'Text',
+        mainFilePath: '/untitled/main.typ',
+        selection: { start: 4, end: 4 }
+      })
+    )
+    const paste = {
+      mode: 'rich-text' as const,
+      payload: { plainText: 'Bold', html: '<strong>Bold</strong>' }
+    }
+    const commands = {
+      showDocumentContextMenu: vi.fn().mockResolvedValue({ command: 'paste', paste })
+    } as unknown as EditorCommandsApi
+    const sourceCommands = { cut: vi.fn(), paste: vi.fn() }
+
+    openDocumentContextMenu({
+      commands,
+      state,
+      hasDocumentIntelligence: true,
+      hasSourceLens: false,
+      sourceCommands
+    })
+    await Promise.resolve()
+
+    expect(sourceCommands.paste).toHaveBeenCalledWith(paste)
+  })
 })

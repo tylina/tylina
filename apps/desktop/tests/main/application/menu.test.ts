@@ -23,6 +23,7 @@ describe('application menu', () => {
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
+    const onPaste = vi.fn()
     const onFormat = vi.fn()
     const onFormatDocument = vi.fn()
     const onOpenHistory = vi.fn()
@@ -87,6 +88,7 @@ describe('application menu', () => {
       onOpenExportTool,
       onUndo,
       onRedo,
+      onPaste,
       onFormat,
       onFormatDocument,
       onOpenHistory,
@@ -265,6 +267,18 @@ describe('application menu', () => {
     editItems[3].click?.({} as never, undefined as never, {} as never)
     expect(editItems[3].label).toBe('Version History…')
     expect(onOpenHistory).toHaveBeenCalledOnce()
+    expect(editItems[8]).toMatchObject({
+      label: 'Paste as Plain Text',
+      accelerator: 'CmdOrCtrl+Shift+V'
+    })
+    editItems[8].click?.({} as never, undefined as never, {} as never)
+    editItems[9].click?.({} as never, undefined as never, {} as never)
+    editItems[10].click?.({} as never, undefined as never, {} as never)
+    expect(onPaste.mock.calls).toEqual([
+      ['plain-text'],
+      ['rich-text'],
+      ['markdown']
+    ])
     expect(editItems.find((item) => item.label === 'Format Document')).toBeUndefined()
 
     const formatItems = expectSubmenuItems(menu.find((item) => item.label === 'Format'))

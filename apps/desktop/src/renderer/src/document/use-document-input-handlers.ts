@@ -1,13 +1,10 @@
 import { useRef, type MutableRefObject } from 'react'
 import type {
-  ClipboardEvent as ReactClipboardEvent,
   CompositionEvent as ReactCompositionEvent,
   FormEvent as ReactFormEvent
 } from 'react'
 
 import {
-  createSelectedWorkspaceSourceText,
-  type EditorState,
   type SourceSelection
 } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
@@ -23,9 +20,6 @@ import {
 } from '../source-lens/app-bridge'
 
 export interface DocumentInputHandlers {
-  handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void
-  handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void
-  handleDocumentCut(event: ReactClipboardEvent<HTMLElement>): void
   handleDocumentCompositionStart(): void
   handleDocumentCompositionUpdate(event: ReactCompositionEvent<HTMLElement>): void
   handleDocumentCompositionEnd(event: ReactCompositionEvent<HTMLElement>): void
@@ -33,14 +27,12 @@ export interface DocumentInputHandlers {
 }
 
 export function useDocumentInputHandlers({
-  editorState,
   sourceSelection,
   sourceCommands,
   insertText = (text) => sourceCommands.insertText(text),
   commitComposition = (text) => sourceCommands.commitComposition(text),
   pendingAnchoredSourceLensTriggerRef
 }: {
-  editorState: EditorState
   sourceSelection: SourceSelection | null
   sourceCommands: DocumentSourceCommands
   insertText?(text: string): unknown
@@ -50,47 +42,6 @@ export function useDocumentInputHandlers({
   const documentCompositionActiveRef = useRef(false)
   const documentCompositionCommitTextRef = useRef<string | null>(null)
   const documentCompositionJustEndedRef = useRef(false)
-
-  function handleDocumentPaste(event: ReactClipboardEvent<HTMLElement>): void {
-    if (!sourceSelection) {
-      return
-    }
-
-    const text = event.clipboardData.getData('text/plain')
-    if (!text) {
-      return
-    }
-
-    event.preventDefault()
-    sourceCommands.paste(text)
-  }
-
-  function handleDocumentCopy(event: ReactClipboardEvent<HTMLElement>): void {
-    const text = createSelectedWorkspaceSourceText({
-      workspace: editorState.workspace,
-      selectedSourceRange: editorState.selectedSourceRange
-    })
-    if (!text) {
-      return
-    }
-
-    event.preventDefault()
-    event.clipboardData.setData('text/plain', text)
-  }
-
-  function handleDocumentCut(event: ReactClipboardEvent<HTMLElement>): void {
-    const text = createSelectedWorkspaceSourceText({
-      workspace: editorState.workspace,
-      selectedSourceRange: editorState.selectedSourceRange
-    })
-    if (!text) {
-      return
-    }
-
-    event.preventDefault()
-    event.clipboardData.setData('text/plain', text)
-    sourceCommands.cut()
-  }
 
   function handleDocumentCompositionStart(): void {
     documentCompositionActiveRef.current = true
@@ -183,9 +134,6 @@ export function useDocumentInputHandlers({
   }
 
   return {
-    handleDocumentPaste,
-    handleDocumentCopy,
-    handleDocumentCut,
     handleDocumentCompositionStart,
     handleDocumentCompositionUpdate,
     handleDocumentCompositionEnd,

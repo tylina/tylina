@@ -69,6 +69,8 @@ export interface ActiveMonacoTextEdit {
   selection: { start: number; end: number }
   text: string
   source: string
+  afterSelection?: { start: number; end: number }
+  focus?: boolean
 }
 
 export interface MonacoCommandTargetHandle {
@@ -228,7 +230,9 @@ export function applyTextEditToActiveMonacoEditor({
   expectedValue,
   selection,
   text,
-  source
+  source,
+  afterSelection,
+  focus = false
 }: ActiveMonacoTextEdit): {
   value: string
   selection: { start: number; end: number }
@@ -255,6 +259,19 @@ export function applyTextEditToActiveMonacoEditor({
     return null
   }
 
+  const resultingLength = expectedValue.length - (selection.end - selection.start) + text.length
+  const nextSelection = afterSelection ?? {
+    start: selection.start + text.length,
+    end: selection.start + text.length
+  }
+  if (
+    nextSelection.start < 0 ||
+    nextSelection.end < nextSelection.start ||
+    nextSelection.end > resultingLength
+  ) {
+    return null
+  }
+
   const startPosition = model.getPositionAt(selection.start)
   const endPosition = model.getPositionAt(selection.end)
   editor.pushUndoStop?.()
@@ -272,22 +289,60 @@ export function applyTextEditToActiveMonacoEditor({
     return null
   }
 
-  const nextOffset = selection.start + text.length
-  const nextPosition = model.getPositionAt(nextOffset)
+  const nextStart = model.getPositionAt(nextSelection.start)
+  const nextEnd = model.getPositionAt(nextSelection.end)
   editor.setSelection({
-    startLineNumber: nextPosition.lineNumber,
-    startColumn: nextPosition.column,
-    endLineNumber: nextPosition.lineNumber,
-    endColumn: nextPosition.column
+    startLineNumber: nextStart.lineNumber,
+    startColumn: nextStart.column,
+    endLineNumber: nextEnd.lineNumber,
+    endColumn: nextEnd.column
   })
   editor.pushUndoStop?.()
+  if (focus) editor.focus()
   return {
     value:
       expectedValue.slice(0, selection.start) +
       text +
       expectedValue.slice(selection.end),
-    selection: { start: nextOffset, end: nextOffset }
+    selection: nextSelection
   }
+}
+
+export function selectActiveMonacoEditorRange({
+  surface,
+  expectedValue,
+  selection,
+  focus = false
+}: {
+  surface: MonacoCommandTargetMetadata['surface']
+  expectedValue: string
+  selection: { start: number; end: number }
+  focus?: boolean
+}): boolean {
+  const editor = activeTarget?.editor
+  const metadata = activeTarget?.metadata
+  const model = editor?.getModel?.()
+  if (
+    metadata?.surface !== surface ||
+    !editor ||
+    !model ||
+    !editor.setSelection ||
+    model.getValue() !== expectedValue ||
+    selection.start < 0 ||
+    selection.end < selection.start ||
+    selection.end > expectedValue.length
+  ) return false
+
+  const start = model.getPositionAt(selection.start)
+  const end = model.getPositionAt(selection.end)
+  editor.setSelection({
+    startLineNumber: start.lineNumber,
+    startColumn: start.column,
+    endLineNumber: end.lineNumber,
+    endColumn: end.column
+  })
+  if (focus) editor.focus()
+  return true
 }
 
 function isValidSourceCommandPlan(plan: SourceCommandPlan, sourceLength: number): boolean {

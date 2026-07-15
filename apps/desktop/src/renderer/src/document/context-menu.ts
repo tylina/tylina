@@ -1,10 +1,11 @@
 import type { EditorCommandsApi } from '../../../shared/editor-commands'
+import type { EditorPasteCommand } from '../../../shared/clipboard'
 import { createSelectedWorkspaceSourceText } from '../editor/state'
 import type { EditorState } from '../editor/state'
 
 export interface DocumentContextMenuSourceCommands {
   cut(): unknown
-  paste(text: string): unknown
+  paste(command: EditorPasteCommand): unknown
 }
 
 export function openDocumentContextMenu({
@@ -35,8 +36,8 @@ export function openDocumentContextMenu({
   }).then((result) => {
     if (result?.command === 'cut') {
       sourceCommands.cut()
-    } else if (result?.command === 'paste' && result.text) {
-      sourceCommands.paste(result.text)
+    } else if (result?.command === 'paste') {
+      sourceCommands.paste(result.paste)
     }
   })
 }

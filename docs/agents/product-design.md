@@ -215,6 +215,7 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - font browser: 搜索、复制 Typst family name、生成 `#set text`；
 - Source/workspace find+replace 与 Document find；Files 已有的名称/内容过滤保持轻量导航职责；
 - 图片可在 Document、Source 或 Prefix 的当前 caret/selection 通过 `Cmd/Ctrl+V` 粘贴，或从“插入 → 图像”粘贴剪贴板图片、选择本地图片；入口共享同一插入事务，默认保存到 workspace `assets/` 并插入相对路径。resource drop 与数据/字体文件选择导入继续作为同一工具族扩展；
+- Copy/Cut 保留 exact Typst source 并附带 Tylina MIME；Document Paste 默认无损保留 Typst/Markdown/代码纯文本，只在 HTML→Markdown fidelity 为 lossless 时转换浏览器或 Word 的语义 HTML。Source、Prefix 与 Lens 的普通 Paste 永远是 plain source。Edit 菜单同时提供 plain text、rich text → Typst 与 Markdown → Typst 三种明确入口；VS Code/Monaco 的 clipboard metadata 优先于其着色 HTML。Rich HTML 的标准 MathML TeX annotation 与 cmarker math 节点生成 MiTeX inline/display source；只有视觉 KaTeX DOM、Word style-only 结构或其它缺失语义的内容必须明确降级或拒绝。HTML 中可下载的图片保存到 workspace `assets/` 并改写为相对路径，单张失败只保留 alt text 或跳过，不取消其余内容。所有成功 paste（包括图片）选中完整插入范围；
 - package 浏览、文档、安装与本地 package 管理；
 - profiling、lint、format 与可解释的 performance report；
 - 导出后的格式质量检查、PDFPC 与 slides/PPTX 路线。

@@ -458,6 +458,16 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。Source 使用 Monaco 原生词段、delete、paste、completion/snippet 分组；Document input bridge 只映射相同 boundary。普通 undo 面向 active resource，多文件/resource WorkspaceEdit 由同一 adapter 形成原子 workspace element。
 - 菜单中的 Version History 是 app-data snapshot timeline，不参与每次按键的 Monaco undo grouping。它只记录 canonical text revision，短时连续 revision 可以合并；恢复相同 file set 必须作为单个 Monaco workspace element 应用，因此恢复后一次 Undo 撤销整次恢复，而不是逐文件或逐字符撤销。
 
+## Clipboard
+
+- Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
+- Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` / `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。Source、Prefix 与 Lens 的普通 Paste 始终采用 Typst MIME 或 `text/plain`，只有用户显式选择 rich/Markdown paste 才转换。HTML fidelity 为 degraded/unsupported 时 smart paste 回退整份 plain；lossless conversion 的异步 provider 若失败，也只能在原 target 仍 current 时回退 captured plain。显式 rich paste 则报告不能无损转换，不能静默丢内容。
+- 外部 Typst、Markdown 和代码只有 `text/plain` 时原样粘贴，不能从字符形状猜语言。用户可显式选择“粘贴为纯文本”“将富文本粘贴为 Typst”或“将 Markdown 粘贴为 Typst”；HTML/Markdown 必须先进入 semantic parser，再生成 Typst，不能用正则替换标记。
+- Rich HTML 只从标准 MathML `semantics` 中 `encoding="application/x-tex"` 的 annotation 读取公式源码，并忽略同一公式中已有语义等价项的 `aria-hidden` 视觉副本。含非空 hidden 内容却没有标准语义等价项时必须标为 unsupported；不得从 KaTeX class 或排版字符逆推 TeX。Markdown 由 cmarker 的 CommonMark/GFM parser 与正式 math extension 产生 inline/display math 节点；不得扫描 `$`、`$$` 或 `\(...\)`。math 节点经 Typst AST 变为直接的 `#mi(raw)` / `#mitex(raw)`；provider 在 exact insertion scope 检查 `mi`/`mitex` 是否可用，只在整次插入开头导入一次缺失项。TeX grammar 与渲染语义完全由 MiTeX 持有；MiTeX package 版本由单一 provider policy 持有。
+- Rich HTML 图片先作为 MDAST image 节点参与结构转换，再由 Electron main 通过受限网络管线导入当前 workspace 的 `assets/`。每张图片独立下载；失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；转换过期或 source edit 失败时清理本次新建文件。Source、Prefix 的显式 rich paste 可使用该事务，Lens 在具备 resource lifecycle 前只保留文本/alt，不落盘。
+- Markdown/rich conversion 是异步 provider plan。发起时固定 workspace source、file、range 或 transient Monaco model；返回后任何 source revision、selection、lens session 或 model value 变化都使结果 stale，必须拒绝，不能跟随后来 caret。
+- Text paste、rich conversion、cut 与图片插入都是独立 history element；成功后选中完整 resulting source range，便于立即替换或 Undo。Document structure selection 可被 paste/cut 原子替换，Source/Prefix 继续写 stable Monaco model，Lens 只写 session-local draft。
+
 图片插入只在 Document、Source 与 Prefix 的真实 caret/selection 上生效；普通 text paste 不被图片管线接管。“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，comment/raw 明确拒绝。Electron main 把 bytes 以不覆盖已有文件的名称写入 workspace 根目录 `assets/`，renderer 随后把相对路径 source edit 与 resource 放进同一次 canonical revision；任一异步阶段发现 stale target 都清理本次新建文件并拒绝，不允许改投其它 caret。Source Lens 是未提交草稿，在 resource lifecycle 能随 lens commit 原子提交前拒绝图片插入，不能因此关闭或污染当前 lens。
 
 ## 必须长期保留的回归场景

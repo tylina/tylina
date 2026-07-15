@@ -18,7 +18,7 @@ import type {
 } from '../types'
 import { projectWorkspaceSourceSnapshot } from './editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-repository'
-import type { WorkspaceSourceEditResult } from './types'
+import type { WorkspaceSourceEditResult, WorkspaceSourceResource } from './types'
 import { applyDocumentPlaceholderAnchorRange } from '../state/document-targets'
 import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
 import type { SourceCommandPlan } from '@tylina/document-intelligence'
@@ -333,7 +333,7 @@ export class DocumentSourceCommands {
     if (!text) {
       return null
     }
-    const context = this.#createContext()
+    const context = this.#createContext({ allowSemanticTarget: true })
     if (!context) {
       return null
     }
@@ -341,12 +341,60 @@ export class DocumentSourceCommands {
       start: context.selection.start,
       end: context.selection.end,
       insert: text,
-      operation: { kind: 'standalone' }
+      operation: { kind: 'standalone' },
+      afterSelection: {
+        start: context.selection.start,
+        end: context.selection.start + text.length
+      }
     })
   }
 
+  pasteWithResources(
+    text: string,
+    resources: readonly WorkspaceSourceResource[]
+  ): WorkspaceSourceEditResult | null {
+    if (!text || resources.length === 0) return this.paste(text)
+    const context = this.#createContext({ allowSemanticTarget: true })
+    if (!context) return null
+    const afterSelection = {
+      start: context.selection.start,
+      end: context.selection.start + text.length
+    }
+    const nextSource =
+      context.source.slice(0, context.selection.start) +
+      text +
+      context.source.slice(context.selection.end)
+    const result = context.repository.applyWorkspaceTextEdit({
+      workspaceId: context.workspaceId,
+      workspaceRevision: context.workspaceRevision,
+      label: 'Paste rich text',
+      code: 'tylina.clipboard.paste-rich-text',
+      files: [{
+        filePath: context.filePath,
+        fileVersion: context.fileVersion,
+        edits: [{
+          start: context.selection.start,
+          end: context.selection.end,
+          insert: text
+        }]
+      }],
+      resources
+    })
+    if (result.status !== 'applied') {
+      this.#acceptedSelection = null
+      return result
+    }
+    this.#projectAppliedEdit({
+      context,
+      result,
+      nextSource,
+      afterSelection
+    })
+    return result
+  }
+
   cut(): WorkspaceSourceEditResult | null {
-    const context = this.#createContext()
+    const context = this.#createContext({ allowSemanticTarget: true })
     if (!context || context.selection.start === context.selection.end) {
       return null
     }
@@ -674,16 +722,39 @@ export class DocumentSourceCommands {
       return result
     }
 
+    this.#projectAppliedEdit({
+      context,
+      result,
+      nextSource: edit.nextSource,
+      afterSelection: edit.afterSelection,
+      usePlaceholderAnchor: edit.usePlaceholderAnchor
+    })
+    return result
+  }
+
+  #projectAppliedEdit({
+    context,
+    result,
+    nextSource,
+    afterSelection,
+    usePlaceholderAnchor
+  }: {
+    context: DocumentSourceCommandContext
+    result: Extract<WorkspaceSourceEditResult, { snapshot: unknown }>
+    nextSource: string
+    afterSelection: SourceSelection
+    usePlaceholderAnchor?: boolean
+  }): void {
     this.#acceptedSelection = {
       workspaceId: result.snapshot.id,
       workspaceRevision: result.snapshot.revision,
       filePath: context.filePath,
-      selection: edit.afterSelection
+      selection: afterSelection
     }
     const selectedSourceRange = createSourceRangeForSelection({
-      source: edit.nextSource,
+      source: nextSource,
       mainFilePath: context.filePath,
-      selection: edit.afterSelection
+      selection: afterSelection
     })
     if (!selectedSourceRange) {
       throw new Error('Expected Document command after-selection to resolve')
@@ -704,11 +775,10 @@ export class DocumentSourceCommands {
         selectedRenderedPositions: [],
         selectedRenderedSelectionBoxes: []
       }
-      return edit.usePlaceholderAnchor
+      return usePlaceholderAnchor
         ? applyDocumentPlaceholderAnchorRange(nextState, selectedSourceRange)
         : nextState
     })
-    return result
   }
 }
 

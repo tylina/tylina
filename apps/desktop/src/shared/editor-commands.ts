@@ -1,5 +1,6 @@
 import { SUPPORTED_IMAGE_MIME_TYPES } from './image-types'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
+import type { EditorPasteCommand } from './clipboard'
 
 export const EDITOR_COMMAND_CHANNELS = {
   undo: 'tylina:editor-command:undo',
@@ -8,6 +9,7 @@ export const EDITOR_COMMAND_CHANNELS = {
   formatDocument: 'tylina:editor-command:format-document',
   insertMarkup: 'tylina:editor-command:insert-markup',
   insertImage: 'tylina:editor-command:insert-image',
+  paste: 'tylina:editor-command:paste',
   togglePrefixArea: 'tylina:editor-command:toggle-prefix-area',
   showDocumentContextMenu: 'tylina:editor-command:show-document-context-menu'
 } as const
@@ -128,7 +130,7 @@ export interface DocumentContextMenuRequest {
 export type DocumentContextMenuResult =
   | { command: 'copy' }
   | { command: 'cut' }
-  | { command: 'paste'; text: string }
+  | { command: 'paste'; paste: EditorPasteCommand }
   | null
 
 export interface EditorCommandsApi {
@@ -138,6 +140,7 @@ export interface EditorCommandsApi {
   onFormatDocument(handler: () => void): () => void
   onInsertMarkup(handler: (command: InsertMarkupCommand) => void): () => void
   onInsertImage(handler: (command: InsertImageCommand) => void): () => void
+  onPaste(handler: (command: EditorPasteCommand) => void): () => void
   onTogglePrefixArea(handler: () => void): () => void
   showDocumentContextMenu(
     request: DocumentContextMenuRequest

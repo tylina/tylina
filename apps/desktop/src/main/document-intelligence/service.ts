@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import type {
   BibliographyEntry,
   DocumentTarget,
+  MarkdownPastePlan,
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
@@ -19,6 +20,7 @@ import {
   type DocumentTargetForSourceOffsetRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
+  type PrepareMarkdownPasteRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type RenderedSelectionBox,
@@ -56,6 +58,7 @@ export interface DocumentIntelligenceService {
   ): Promise<IncrementalSvgFrame>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
+  prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -124,6 +127,10 @@ export function createDocumentIntelligenceService(
         endOffset: request.endOffset,
         command: request.command
       })
+    },
+
+    async prepareMarkdownPaste(request) {
+      return client.prepareMarkdownPaste(request)
     },
 
     async resolveSourceRangeForHit(request) {
@@ -209,6 +216,9 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, (_event, request) =>
     service.prepareSourceCommand(request as PrepareSourceCommandRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMarkdownPaste, (_event, request) =>
+    service.prepareMarkdownPaste(request as PrepareMarkdownPasteRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

@@ -202,10 +202,12 @@ describe('active Monaco menu commands', () => {
       expectedValue: 'ab',
       selection: { start: 1, end: 1 },
       text: 'X',
-      source: 'symbol-palette'
-    })).toEqual({ value: 'aXb', selection: { start: 2, end: 2 } })
+      source: 'clipboard-paste',
+      afterSelection: { start: 1, end: 2 },
+      focus: true
+    })).toEqual({ value: 'aXb', selection: { start: 1, end: 2 } })
     expect(source).toBe('aXb')
-    expect(focus).not.toHaveBeenCalled()
+    expect(focus).toHaveBeenCalledOnce()
     target.dispose()
   })
 })

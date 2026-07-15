@@ -9,8 +9,7 @@ import type {
 import type { TranslationKey } from '../../../shared/locale'
 import type { InsertImageCommand } from '../../../shared/editor-commands'
 import type { WorkspacePersistenceApi, WorkspacePastedImageWriteResult } from '../../../shared/workspace-persistence'
-import type { EditorState } from '../editor/state'
-import { createCollapsedSourceRange } from '../editor/source-text'
+import { createSourceRangeForSelection, type EditorState } from '../editor/state'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
@@ -123,10 +122,15 @@ export function useImagePasteController({
     workspacePersistence
   ])
 
-  const handlePasteCapture = useCallback((event: ReactClipboardEvent<HTMLElement>): void => {
-    if (!isImagePasteEditorTarget(event.target)) return
+  const handlePasteCapture = useCallback((event: ReactClipboardEvent<HTMLElement>): boolean => {
+    if (!isImagePasteEditorTarget(event.target)) return false
+    if (
+      event.target instanceof Element &&
+      event.target.closest('.documentSurface') &&
+      (event.clipboardData.getData?.('text/html') ?? '').trim()
+    ) return false
     const image = extractClipboardImage(event.clipboardData)
-    if (!image) return
+    if (!image) return false
     event.preventDefault()
     event.stopPropagation()
     beginImageInsertion(async () => ({
@@ -135,6 +139,7 @@ export function useImagePasteController({
       contentsBase64: await readClipboardImageBase64(image.file),
       ...(image.file.name ? { suggestedName: image.file.name } : {})
     }))
+    return true
   }, [beginImageInsertion])
 
   const insertImage = useCallback((command: InsertImageCommand): void => {
@@ -225,12 +230,15 @@ async function applyImagePaste({
     if (result.status !== 'applied') throw new Error('stale')
     const nextSource = result.snapshot.files.get(session.filePath)?.text.getText()
     if (nextSource === undefined) throw new Error('stale')
-    const caretOffset = session.startOffset + replacement.length
-    const selectedSourceRange = createCollapsedSourceRange({
+    const selectedSourceRange = createSourceRangeForSelection({
       source: nextSource,
       mainFilePath: session.filePath,
-      offset: caretOffset
+      selection: {
+        start: session.startOffset,
+        end: session.startOffset + replacement.length
+      }
     })
+    if (!selectedSourceRange) throw new Error('stale')
     setEditorState((state) => ({
       ...projectWorkspaceSourceSnapshot(state, result.snapshot),
       sourceLensPreview: null,

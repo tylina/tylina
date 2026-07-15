@@ -3,6 +3,7 @@ import type {
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
+  MarkdownPastePlan,
   RenderedHit,
   SourceCommandKind,
   SourceCommandPlan,
@@ -31,6 +32,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:compile-to-incremental-svg-frame',
   prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
   prepareSourceCommand: 'tylina:document-intelligence:prepare-source-command',
+  prepareMarkdownPaste: 'tylina:document-intelligence:prepare-markdown-paste',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -102,6 +104,14 @@ export interface PrepareSourceCommandRequest {
   command: SourceCommandKind
 }
 
+export interface PrepareMarkdownPasteRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+  markdown: string
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -163,6 +173,7 @@ export interface TylinaApi {
     prepareSourceCommand(
       request: PrepareSourceCommandRequest
     ): Promise<SourceCommandPlan | null>
+    prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

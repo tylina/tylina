@@ -38,6 +38,7 @@ import {
   normalizePresenterState,
   type PresenterState
 } from '../shared/presenter'
+import { normalizeEditorPasteCommand } from '../shared/clipboard'
 
 const api: TylinaApi = {
   platform: process.platform,
@@ -111,6 +112,14 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.insertImage, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.insertImage, listener)
     },
+    onPaste(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const command = normalizeEditorPasteCommand(value)
+        if (command) handler(command)
+      }
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.paste, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.paste, listener)
+    },
     onTogglePrefixArea(handler) {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.togglePrefixArea, listener)
@@ -174,6 +183,9 @@ const api: TylinaApi = {
     },
     prepareSourceCommand(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, request)
+    },
+    prepareMarkdownPaste(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMarkdownPaste, request)
     },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
@@ -340,6 +352,9 @@ const api: TylinaApi = {
     },
     writePastedWorkspaceImage(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage, request)
+    },
+    importRichPasteImages(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.importRichPasteImages, request)
     },
     discardPastedWorkspaceImage(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage, request)

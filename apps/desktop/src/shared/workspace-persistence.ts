@@ -14,6 +14,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   moveWorkspaceEntry: 'tylina:workspace-persistence:move-workspace-entry',
   importWorkspaceEntries: 'tylina:workspace-persistence:import-workspace-entries',
   writePastedWorkspaceImage: 'tylina:workspace-persistence:write-pasted-workspace-image',
+  importRichPasteImages: 'tylina:workspace-persistence:import-rich-paste-images',
   discardPastedWorkspaceImage: 'tylina:workspace-persistence:discard-pasted-workspace-image',
   deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
   revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path',
@@ -115,6 +116,33 @@ export interface WorkspacePastedImageDiscardRequest {
   contentsBase64: string
 }
 
+export interface WorkspaceRichPasteImageRequest {
+  id: number
+  url: string
+}
+
+export interface WorkspaceRichPasteImagesImportRequest {
+  rootPath: string
+  sourceFilePath: string
+  images: WorkspaceRichPasteImageRequest[]
+}
+
+export type WorkspaceRichPasteImageSkipReason =
+  | 'download-failed'
+  | 'invalid-url'
+  | 'private-host'
+  | 'too-large'
+  | 'unsupported-protocol'
+  | 'unsupported-type'
+
+export type WorkspaceRichPasteImageImportResult =
+  | ({ id: number; status: 'written' } & WorkspacePastedImageWriteResult)
+  | { id: number; status: 'skipped'; reason: WorkspaceRichPasteImageSkipReason }
+
+export interface WorkspaceRichPasteImagesImportResult {
+  images: WorkspaceRichPasteImageImportResult[]
+}
+
 export interface WorkspacePathMove {
   fromPath: string
   toPath: string
@@ -170,6 +198,9 @@ export interface WorkspacePersistenceApi {
   writePastedWorkspaceImage(
     request: WorkspacePastedImageWriteRequest
   ): Promise<WorkspacePastedImageWriteResult>
+  importRichPasteImages(
+    request: WorkspaceRichPasteImagesImportRequest
+  ): Promise<WorkspaceRichPasteImagesImportResult>
   discardPastedWorkspaceImage(request: WorkspacePastedImageDiscardRequest): Promise<void>
   deleteWorkspaceEntry(
     request: WorkspaceDeleteEntryRequest

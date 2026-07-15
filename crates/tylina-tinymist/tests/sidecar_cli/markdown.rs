@@ -1,0 +1,285 @@
+use serde_json::json;
+
+use super::{MAIN_FILE, run_sidecar, serve_request, serve_workspace_request_with_resources};
+
+#[test]
+fn markdown_paste_imports_missing_math_bindings_once() {
+    let source = "Document text.";
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "markdown": "Inline $x$.\n\n$$y$$\n\nMore $z$."
+        }),
+    ));
+
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return converted source");
+    assert!(plan.starts_with("#import \"@preview/mitex:0.2.7\": mi, mitex\n\n"));
+    assert_eq!(plan.matches("#import").count(), 1);
+    assert_eq!(plan.matches("#mi(").count(), 2);
+    assert_eq!(plan.matches("#mitex(").count(), 1);
+}
+
+#[test]
+fn markdown_paste_reuses_math_bindings_available_at_the_insertion_point() {
+    let source = concat!(
+        "#let mi(body) = raw(body)\n",
+        "#let mitex(body) = raw(block: true, body)\n",
+        "Document text."
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "markdown": "$x$\n\n$$y$$"
+        }),
+    ));
+
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return converted source");
+    assert!(!plan.contains("#import"));
+    assert!(plan.contains("#mi(`x`)"));
+    assert!(plan.contains("#mitex(`y`)"));
+    assert!(!plan.contains("#mi(`x`);"));
+    assert!(!plan.contains("#mitex(`y`);"));
+}
+
+#[test]
+fn markdown_paste_imports_only_the_missing_binding() {
+    let source = "#let mi(body) = raw(body)\nDocument text.";
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "markdown": "$x$\n\n$$y$$"
+        }),
+    ));
+
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return converted source");
+    assert!(plan.starts_with("#import \"@preview/mitex:0.2.7\": mitex\n\n"));
+}
+
+#[test]
+fn markdown_math_paste_plan_compiles_with_real_mitex() {
+    let source = "Document text.";
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "markdown": "Energy $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$"
+        }),
+    ));
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return converted source");
+    assert!(plan.contains("#mitex(`x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}`)"));
+    assert!(!plan.contains("#mitex(`x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}`);"));
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": plan }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "generated Markdown paste source should compile through real Typst and MiTeX"
+    );
+}
+
+#[test]
+fn normalized_markdown_headings_labels_and_code_fences_compile_with_real_typst() {
+    let markdown = concat!(
+        "## 1. 行内公式\n\n",
+        "爱因斯坦质能方程为 $E = mc^2$。\n\n",
+        "Markdown 源码：\n\n",
+        "```\n爱因斯坦质能方程为 \\(E = mc^2\\)。\n```\n\n",
+        "脚注引用[^note]。\n\n",
+        "[^note]: 脚注正文。"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "markdown": markdown
+        }),
+    ));
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return normalized Markdown source");
+    assert!(plan.contains("== 1. 行内公式 <1-行内公式>"));
+    assert!(!plan.contains("1\\."));
+    assert!(!plan.contains("#label("));
+    assert!(!plan.contains("#raw(block:true"));
+    assert!(plan.contains("#mi(`E = mc^2`)"));
+    assert!(!plan.contains("#mi(`E = mc^2`);"));
+    assert!(plan.contains("```\n爱因斯坦质能方程为 \\(E = mc^2\\)。\n```"));
+    assert!(plan.contains("#footnote[脚注正文。"));
+    assert!(plan.contains("<note>"));
+
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": plan }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "normalized headings, labels, raw blocks, and MiTeX calls should compile"
+    );
+}
+
+#[test]
+fn markdown_paste_checks_math_bindings_in_the_exact_insertion_scope() {
+    let source = concat!(
+        "#let mitex(body) = raw(block: true, body)\n",
+        "#box[\n",
+        "#let mi(body) = raw(body)\n",
+        "Inside\n",
+        "]\n",
+        "Outside"
+    );
+    let inside_offset = source
+        .find("Inside")
+        .expect("fixture should contain inside text");
+    let outside_offset = source
+        .find("Outside")
+        .expect("fixture should contain outside text");
+
+    let inside = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": inside_offset,
+            "endOffset": inside_offset,
+            "markdown": "$x$\n\n$$y$$"
+        }),
+    ));
+    let outside = run_sidecar(serve_request(
+        2,
+        source,
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": outside_offset,
+            "endOffset": outside_offset,
+            "markdown": "$x$\n\n$$y$$"
+        }),
+    ));
+
+    let inside_plan = inside["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("inside paste plan should exist");
+    let outside_plan = outside["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("outside paste plan should exist");
+    assert!(!inside_plan.contains("#import"));
+    assert!(outside_plan.starts_with("#import \"@preview/mitex:0.2.7\": mi\n\n"));
+}
+
+#[test]
+fn markdown_gfm_table_paste_plan_compiles_with_real_typst() {
+    let markdown = concat!(
+        "| Name | Value |\n",
+        "| :--- | ---: |\n",
+        "| **Alpha** | [1](https://example.com/a) |\n",
+        "| Beta | 2 |"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "markdown": markdown
+        }),
+    ));
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return converted table source");
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": plan }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "cmarker GFM table output should compile through real Typst"
+    );
+}
+
+#[test]
+fn markdown_image_paste_plan_compiles_with_a_real_workspace_resource() {
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "markdown": "![Diagram](assets/diagram.svg)"
+        }),
+    ));
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return converted image source");
+    assert!(plan.contains("#image(\"assets/diagram.svg\""));
+
+    let compiled = run_sidecar(serve_workspace_request_with_resources(
+        2,
+        vec![(MAIN_FILE, plan)],
+        vec![(
+            "/workspace/assets/diagram.svg",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="green"/></svg>"#,
+        )],
+        json!({ "kind": "compileToSvgPages" }),
+    ));
+
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "cmarker image output should compile against the committed workspace resource"
+    );
+}

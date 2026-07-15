@@ -1,0 +1,611 @@
+// @vitest-environment happy-dom
+
+import { describe, expect, test, vi } from 'vitest'
+
+import { createEditorClipboardController } from '../../../src/renderer/src/clipboard/controller'
+import {
+  applySelectedSourceRange,
+  createInitialEditorState,
+  createSourceRangeForSelection
+} from '../../../src/renderer/src/editor/state'
+import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
+import { registerMonacoCommandTarget } from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
+import { TYLINA_TYPST_SOURCE_MIME } from '../../../src/shared/clipboard'
+
+const documentIntelligence = {
+  prepareMarkdownPaste: vi.fn()
+} as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+
+describe('editor clipboard controller', () => {
+  test('copies the exact canonical Document selection with a Typst MIME', () => {
+    const source = 'Before *selected* after'
+    const state = applySelectedSourceRange(createInitialEditorState(source),
+      createSourceRangeForSelection({
+        source,
+        mainFilePath: '/untitled/main.typ',
+        selection: { start: 7, end: 17 }
+      }))
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence
+    })
+    const event = createClipboardEvent('documentSurface')
+
+    expect(controller.handleCopyCapture(event)).toBe(true)
+    expect(event.values.get('text/plain')).toBe('*selected*')
+    expect(event.values.get(TYLINA_TYPST_SOURCE_MIME)).toBe('*selected*')
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+  })
+
+  test('converts lossless semantic HTML through Markdown and the provider', async () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '= Heading\n\n#strong[Bold]',
+      importedMath: { inline: false, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Heading\nBold'],
+      ['text/html', '<h1>Heading</h1><p><strong>Bold</strong></p>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith(expect.objectContaining({
+      markdown: '# Heading\n\n**Bold**\n'
+    }))
+    expect(paste).toHaveBeenCalledWith('= Heading\n\n#strong[Bold]')
+    expect(event.stopPropagation).toHaveBeenCalledOnce()
+  })
+
+  test('falls back to the complete plain payload when rich HTML lacks formula semantics', () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn()
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Pythagoras: a² + b² = c²'],
+      ['text/html', '<p>Pythagoras: <span aria-hidden="true">a2+b2=c2</span></p>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    expect(paste).toHaveBeenCalledWith('Pythagoras: a² + b² = c²')
+    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
+  })
+
+  test('falls back to the captured plain payload when lossless smart conversion fails', async () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste: vi.fn().mockRejectedValue(new Error('fixture failure'))
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Heading'],
+      ['text/html', '<h1>Heading</h1>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledWith('Heading'))
+    error.mockRestore()
+  })
+
+  test('does not move a smart plain fallback to a newer Document target', async () => {
+    let state = createCaretState('Before ', 7)
+    let rejectPlan!: (error: Error) => void
+    const pendingPlan = new Promise<never>((_resolve, reject) => {
+      rejectPlan = reject
+    })
+    const paste = vi.fn()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste: vi.fn(() => pendingPlan)
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Heading'],
+      ['text/html', '<h1>Heading</h1>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    state = createCaretState('Changed', 0)
+    rejectPlan(new Error('fixture failure'))
+    await vi.waitFor(() => expect(error).toHaveBeenCalled())
+
+    expect(paste).not.toHaveBeenCalled()
+    error.mockRestore()
+  })
+
+  test('prepares Markdown through the provider and applies it only to the captured Document target', async () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '#import "@preview/mitex:0.2.7": mi\n\n#mi(`x`)',
+      importedMath: { inline: true, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+
+    expect(controller.paste({
+      mode: 'markdown',
+      payload: { plainText: '$x$', html: '' }
+    })).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith({
+      workspace: state.workspace,
+      filePath: state.workspace.mainFilePath,
+      startOffset: 7,
+      endOffset: 7,
+      markdown: '$x$'
+    })
+    expect(paste).toHaveBeenCalledWith(
+      '#import "@preview/mitex:0.2.7": mi\n\n#mi(`x`)'
+    )
+  })
+
+  test('routes ChatGPT MathML TeX through the same Markdown and MiTeX provider path', async () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '#import "@preview/mitex:0.2.7": mi\n\nEnergy #mi(`E = mc^2`).',
+      importedMath: { inline: true, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Energy E=mc².'],
+      ['text/html', '<p>Energy <span><math><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math><span aria-hidden="true">E=mc2</span></span>.</p>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith(expect.objectContaining({
+      markdown: 'Energy $E = mc^2$.\n'
+    }))
+    expect(paste).toHaveBeenCalledWith(
+      '#import "@preview/mitex:0.2.7": mi\n\nEnergy #mi(`E = mc^2`).'
+    )
+  })
+
+  test('materializes rich HTML images, skips individual failures, and commits resources atomically', async () => {
+    const state = createCaretState('Before ', 7)
+    const resource = {
+      path: '/untitled/assets/diagram.png',
+      kind: 'image' as const,
+      contentsBase64: 'iVBORw0K'
+    }
+    const pasteWithResources = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '#image("assets/diagram.png", alt: "Diagram"); Missing',
+      importedMath: { inline: false, display: false }
+    })
+    const importRichPasteImages = vi.fn().mockResolvedValue({
+      images: [
+        { id: 0, status: 'written', resource, relativePath: 'assets/diagram.png' },
+        { id: 1, status: 'skipped', reason: 'download-failed' }
+      ]
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { pasteWithResources } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      workspacePersistence: {
+        importRichPasteImages,
+        discardPastedWorkspaceImage: vi.fn()
+      } as unknown as NonNullable<Parameters<typeof createEditorClipboardController>[0]['workspacePersistence']>
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Diagram Missing'],
+      ['text/html', '<p><img src="https://example.com/diagram.png" alt="Diagram"> <img src="https://example.com/missing.png" alt="Missing"></p>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(pasteWithResources).toHaveBeenCalledOnce())
+    expect(importRichPasteImages).toHaveBeenCalledWith({
+      rootPath: state.workspace.rootPath,
+      sourceFilePath: state.workspace.mainFilePath,
+      images: [
+        { id: 0, url: 'https://example.com/diagram.png' },
+        { id: 1, url: 'https://example.com/missing.png' }
+      ]
+    })
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith(expect.objectContaining({
+      markdown: '![Diagram](assets/diagram.png) Missing\n'
+    }))
+    expect(pasteWithResources).toHaveBeenCalledWith(
+      '#image("assets/diagram.png", alt: "Diagram"); Missing',
+      [resource]
+    )
+  })
+
+  test('discards downloaded rich HTML images when the paste target becomes stale', async () => {
+    let state = createCaretState('Before ', 7)
+    let resolveImport!: (value: unknown) => void
+    const importRichPasteImages = vi.fn(() => new Promise((resolve) => {
+      resolveImport = resolve
+    }))
+    const discardPastedWorkspaceImage = vi.fn().mockResolvedValue(undefined)
+    const resource = {
+      path: '/untitled/assets/diagram.png',
+      kind: 'image' as const,
+      contentsBase64: 'iVBORw0K'
+    }
+    const prepareMarkdownPaste = vi.fn()
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      workspacePersistence: {
+        importRichPasteImages,
+        discardPastedWorkspaceImage
+      } as unknown as NonNullable<Parameters<typeof createEditorClipboardController>[0]['workspacePersistence']>
+    })
+
+    expect(controller.paste({
+      mode: 'rich-text',
+      payload: {
+        plainText: 'Diagram',
+        html: '<p><img src="https://example.com/diagram.png" alt="Diagram"></p>'
+      }
+    })).toBe(true)
+    state = createCaretState('Changed', 0)
+    resolveImport({
+      images: [{
+        id: 0,
+        status: 'written',
+        resource,
+        relativePath: 'assets/diagram.png'
+      }]
+    })
+
+    await vi.waitFor(() => expect(discardPastedWorkspaceImage).toHaveBeenCalledOnce())
+    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
+    expect(discardPastedWorkspaceImage).toHaveBeenCalledWith({
+      rootPath: '/untitled',
+      resourcePath: resource.path,
+      contentsBase64: resource.contentsBase64
+    })
+  })
+
+  test('keeps an applied Source resource edit when restoring the Monaco selection is no longer possible', async () => {
+    const model = createMonacoModel('ab')
+    const editor = createMonacoEditor(model, { start: 1, end: 1 })
+    const target = registerMonacoCommandTarget(editor, {
+      surface: 'source',
+      getFilePath: () => '/untitled/main.typ'
+    })
+    target.activate()
+    const state = {
+      ...createInitialEditorState('ab'),
+      activeEditingSurface: 'source' as const
+    }
+    const resource = {
+      path: '/untitled/assets/diagram.png',
+      kind: 'image' as const,
+      contentsBase64: 'iVBORw0K'
+    }
+    const repositorySnapshot = {
+      id: 'workspace-test',
+      rootPath: state.workspace.rootPath,
+      mainFilePath: state.workspace.mainFilePath,
+      revision: state.workspace.sourceRevision,
+      files: new Map([[
+        state.workspace.mainFilePath,
+        {
+          path: state.workspace.mainFilePath,
+          text: { getText: () => model.value },
+          version: 0,
+          modelVersion: 1
+        }
+      ]]),
+      resources: new Map()
+    }
+    const applyWorkspaceTextEdit = vi.fn((command: {
+      files: Array<{ edits: Array<{ start: number; end: number; insert: string }> }>
+    }) => {
+      const edit = command.files[0].edits[0]
+      model.value = model.value.slice(0, edit.start) + edit.insert + model.value.slice(edit.end)
+      target.dispose()
+      return {
+        status: 'applied' as const,
+        snapshot: { ...repositorySnapshot, revision: repositorySnapshot.revision + 1 }
+      }
+    })
+    const discardPastedWorkspaceImage = vi.fn().mockResolvedValue(undefined)
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste: vi.fn().mockResolvedValue({
+          source: '#image("assets/diagram.png");',
+          importedMath: { inline: false, display: false }
+        })
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      workspacePersistence: {
+        importRichPasteImages: vi.fn().mockResolvedValue({
+          images: [{
+            id: 0,
+            status: 'written',
+            resource,
+            relativePath: 'assets/diagram.png'
+          }]
+        }),
+        discardPastedWorkspaceImage
+      } as unknown as NonNullable<Parameters<typeof createEditorClipboardController>[0]['workspacePersistence']>,
+      sourceRepository: () => ({
+        getSnapshot: () => repositorySnapshot,
+        applyWorkspaceTextEdit
+      } as unknown as ReturnType<NonNullable<Parameters<typeof createEditorClipboardController>[0]['sourceRepository']>>)
+    })
+
+    expect(controller.paste({
+      mode: 'rich-text',
+      payload: {
+        plainText: 'Diagram',
+        html: '<img src="https://example.com/diagram.png" alt="Diagram">'
+      }
+    })).toBe(true)
+    await vi.waitFor(() => expect(applyWorkspaceTextEdit).toHaveBeenCalledOnce())
+
+    expect(model.value).toBe('a#image("assets/diagram.png");b')
+    expect(applyWorkspaceTextEdit).toHaveBeenCalledWith(expect.objectContaining({
+      resources: [resource]
+    }))
+    expect(discardPastedWorkspaceImage).not.toHaveBeenCalled()
+  })
+
+  test('pastes into Source through Monaco and selects the complete insertion', () => {
+    const model = createMonacoModel('ab')
+    const editor = createMonacoEditor(model, { start: 1, end: 1 })
+    const target = registerMonacoCommandTarget(editor, {
+      surface: 'source',
+      getFilePath: () => '/untitled/main.typ'
+    })
+    target.activate()
+    const controller = createEditorClipboardController({
+      editorState: () => ({
+        ...createInitialEditorState('ab'),
+        activeEditingSurface: 'source'
+      }),
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence
+    })
+    const event = createClipboardEvent('sourcePaneShell', new Map([
+      ['text/plain', '#let x = 1'],
+      ['text/html', '<p><strong>#let x = 1</strong></p>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    expect(model.value).toBe('a#let x = 1b')
+    expect(editor.selection).toEqual({ start: 1, end: 11 })
+    expect(editor.focus).toHaveBeenCalledOnce()
+    target.dispose()
+  })
+
+  test('applies provider-converted Markdown to the captured Source model and selection', async () => {
+    const model = createMonacoModel('ab')
+    const editor = createMonacoEditor(model, { start: 1, end: 1 })
+    const target = registerMonacoCommandTarget(editor, {
+      surface: 'source',
+      getFilePath: () => '/untitled/main.typ'
+    })
+    target.activate()
+    const state = {
+      ...createInitialEditorState('ab'),
+      activeEditingSurface: 'source' as const
+    }
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '= Heading',
+      importedMath: { inline: false, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+
+    expect(controller.paste({
+      mode: 'markdown',
+      payload: { plainText: '# Heading', html: '' }
+    })).toBe(true)
+    await vi.waitFor(() => expect(model.value).toBe('a= Headingb'))
+
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith({
+      workspace: state.workspace,
+      filePath: '/untitled/main.typ',
+      startOffset: 1,
+      endOffset: 1,
+      markdown: '# Heading'
+    })
+    expect(editor.selection).toEqual({ start: 1, end: 10 })
+    target.dispose()
+  })
+
+  test('rejects a converted Markdown result after the Document target changes', async () => {
+    let state = createCaretState('Before ', 7)
+    let resolvePlan!: (plan: {
+      source: string
+      importedMath: { inline: boolean; display: boolean }
+    }) => void
+    const pendingPlan = new Promise<{
+      source: string
+      importedMath: { inline: boolean; display: boolean }
+    }>((resolve) => {
+      resolvePlan = resolve
+    })
+    const prepareMarkdownPaste = vi.fn(() => pendingPlan)
+    const paste = vi.fn()
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+
+    expect(controller.paste({
+      mode: 'markdown',
+      payload: { plainText: '# Heading', html: '' }
+    })).toBe(true)
+    state = createCaretState('Changed', 0)
+    resolvePlan({
+      source: '= Heading',
+      importedMath: { inline: false, display: false }
+    })
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(paste).not.toHaveBeenCalled()
+  })
+
+  test('cuts a Source selection through the same atomic Monaco edit', () => {
+    const model = createMonacoModel('abcd')
+    const editor = createMonacoEditor(model, { start: 1, end: 3 })
+    const target = registerMonacoCommandTarget(editor, { surface: 'source' })
+    target.activate()
+    const controller = createEditorClipboardController({
+      editorState: () => ({
+        ...createInitialEditorState('abcd'),
+        activeEditingSurface: 'source'
+      }),
+      sourceCommands: {} as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence
+    })
+    const event = createClipboardEvent('sourcePaneShell')
+
+    expect(controller.handleCutCapture(event)).toBe(true)
+    expect(event.values.get('text/plain')).toBe('bc')
+    expect(model.value).toBe('ad')
+    expect(editor.selection).toEqual({ start: 1, end: 1 })
+    target.dispose()
+  })
+})
+
+function createCaretState(source: string, offset: number) {
+  const initial = createInitialEditorState(source)
+  return applySelectedSourceRange(initial, createSourceRangeForSelection({
+    source,
+    mainFilePath: initial.workspace.mainFilePath,
+    selection: { start: offset, end: offset }
+  }))
+}
+
+function createClipboardEvent(
+  surfaceClass: string,
+  initialValues = new Map<string, string>()
+) {
+  const target = document.createElement('div')
+  target.className = surfaceClass
+  const values = new Map(initialValues)
+  const event = {
+    target,
+    clipboardData: {
+      types: Array.from(values.keys()),
+      getData: (type: string) => values.get(type) ?? '',
+      setData: (type: string, value: string) => { values.set(type, value) }
+    },
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+    values
+  }
+  return event as unknown as Parameters<ReturnType<typeof createEditorClipboardController>['handlePasteCapture']>[0] & {
+    values: Map<string, string>
+    preventDefault: ReturnType<typeof vi.fn>
+    stopPropagation: ReturnType<typeof vi.fn>
+  }
+}
+
+function createMonacoModel(initialValue: string) {
+  return {
+    value: initialValue,
+    getValue() { return this.value },
+    getOffsetAt(position: { column: number }) { return position.column - 1 },
+    getPositionAt(offset: number) { return { lineNumber: 1, column: offset + 1 } }
+  }
+}
+
+function createMonacoEditor(
+  model: ReturnType<typeof createMonacoModel>,
+  initialSelection: { start: number; end: number }
+) {
+  const editor = {
+    selection: initialSelection,
+    focus: vi.fn(),
+    getAction: () => null,
+    getModel: () => model,
+    getSelection: () => ({
+      getStartPosition: () => ({ lineNumber: 1, column: editor.selection.start + 1 }),
+      getEndPosition: () => ({ lineNumber: 1, column: editor.selection.end + 1 })
+    }),
+    pushUndoStop: vi.fn(() => true),
+    executeEdits: (_source: string, edits: Array<{
+      range: { startColumn: number; endColumn: number }
+      text: string
+    }>) => {
+      const edit = edits[0]
+      const start = edit.range.startColumn - 1
+      const end = edit.range.endColumn - 1
+      model.value = model.value.slice(0, start) + edit.text + model.value.slice(end)
+      return true
+    },
+    setSelection: (selection: { startColumn: number; endColumn: number }) => {
+      editor.selection = {
+        start: selection.startColumn - 1,
+        end: selection.endColumn - 1
+      }
+    }
+  }
+  return editor
+}

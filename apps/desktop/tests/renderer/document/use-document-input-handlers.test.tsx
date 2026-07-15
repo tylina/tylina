@@ -4,7 +4,6 @@ import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { createInitialEditorState } from '../../../src/renderer/src/editor/state'
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import { useDocumentInputHandlers } from '../../../src/renderer/src/document/use-document-input-handlers'
 
@@ -59,7 +58,6 @@ function CompositionHarness({
 }): React.JSX.Element {
   const pendingTriggerRef = useRef(null)
   const handlers = useDocumentInputHandlers({
-    editorState: createInitialEditorState('Text'),
     sourceSelection: { start: 0, end: 0 },
     sourceCommands,
     pendingAnchoredSourceLensTriggerRef: pendingTriggerRef

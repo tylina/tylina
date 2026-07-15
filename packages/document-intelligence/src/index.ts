@@ -40,6 +40,16 @@ export interface SourceEditPlan {
   replaceEndOffset?: number
 }
 
+export interface MarkdownMathRequirements {
+  inline: boolean
+  display: boolean
+}
+
+export interface MarkdownPastePlan {
+  source: string
+  importedMath: MarkdownMathRequirements
+}
+
 export type SourceCommandKind =
   | 'toggleStrong'
   | 'toggleEmphasis'

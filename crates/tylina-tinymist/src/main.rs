@@ -10,9 +10,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, CompiledMappingSnapshot, DocumentTarget, DocumentTargetContext,
-    MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
-    SourceCommandPlan, SourceEditPlan, SourceRange, TinymistSourceMapper, TinymistSourceSession,
-    prepare_source_command, prepare_source_edit,
+    MarkdownMathBindings, MarkdownPastePlan, MemoryWorkspace, PageHit, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst,
+    plan_markdown_paste, prepare_source_command, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -85,6 +86,16 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         command: SourceCommandKind,
+    },
+    #[serde(rename = "prepareMarkdownPaste")]
+    PrepareMarkdownPaste {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        markdown: String,
     },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
@@ -167,6 +178,10 @@ enum SidecarResponse {
     SourceCommandPlan {
         #[serde(rename = "sourceCommandPlan")]
         source_command_plan: Option<SourceCommandPlan>,
+    },
+    MarkdownPastePlan {
+        #[serde(rename = "markdownPastePlan")]
+        markdown_paste_plan: MarkdownPastePlan,
     },
     RenderedPositions {
         positions: Vec<PagePoint>,
@@ -273,6 +288,21 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
     {
         return prepare_source_command_response(source, *start_offset, *end_offset, *command);
     }
+    if let QueryInput::PrepareMarkdownPaste {
+        file_path,
+        start_offset,
+        end_offset,
+        markdown,
+    } = &request.query
+    {
+        return prepare_markdown_paste_response(
+            &request.workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            markdown,
+        );
+    }
     let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query, source_revision)
@@ -318,6 +348,9 @@ fn run_query(
         }
         QueryInput::PrepareSourceCommand { .. } => {
             Err("prepareSourceCommand must be resolved before compiling the workspace".into())
+        }
+        QueryInput::PrepareMarkdownPaste { .. } => {
+            Err("prepareMarkdownPaste must be resolved before compiling the workspace".into())
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
@@ -444,6 +477,21 @@ impl ServeSession {
         {
             return prepare_source_command_response(source, *start_offset, *end_offset, *command);
         }
+        if let QueryInput::PrepareMarkdownPaste {
+            file_path,
+            start_offset,
+            end_offset,
+            markdown,
+        } = &query
+        {
+            return prepare_markdown_paste_response(
+                &workspace,
+                file_path,
+                *start_offset,
+                *end_offset,
+                markdown,
+            );
+        }
         self.sync_workspace(workspace)?;
 
         match query {
@@ -472,6 +520,9 @@ impl ServeSession {
             ),
             QueryInput::PrepareSourceCommand { .. } => {
                 unreachable!("source command is resolved before workspace synchronization")
+            }
+            QueryInput::PrepareMarkdownPaste { .. } => {
+                unreachable!("markdown paste is resolved before workspace synchronization")
             }
             other_query => {
                 let source_revision = self.source_revision;
@@ -643,6 +694,60 @@ fn prepare_source_command_response(
     Ok(SidecarResponse::SourceCommandPlan {
         source_command_plan: prepare_source_command(source, start_offset, end_offset, command)?,
     })
+}
+
+fn prepare_markdown_paste_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    markdown: &str,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source = workspace_source(workspace, file_path)?;
+    if start_offset > end_offset
+        || end_offset > source.len()
+        || !source.is_char_boundary(start_offset)
+        || !source.is_char_boundary(end_offset)
+    {
+        return Err("markdown paste range is not a valid UTF-8 source range".into());
+    }
+
+    let conversion = convert_markdown_to_typst(markdown)?;
+    let inline = !conversion.math.inline
+        || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mi");
+    let display = !conversion.math.display
+        || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mitex");
+    let markdown_paste_plan =
+        plan_markdown_paste(conversion, MarkdownMathBindings { inline, display });
+
+    Ok(SidecarResponse::MarkdownPastePlan {
+        markdown_paste_plan,
+    })
+}
+
+fn source_binding_is_available(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    binding: &str,
+) -> bool {
+    let mut probe_workspace = workspace.clone();
+    let Some(file) = probe_workspace
+        .files
+        .iter_mut()
+        .find(|file| file.path == file_path)
+    else {
+        return false;
+    };
+    let probe = format!("#{{ let _ = {binding} }}");
+    file.contents
+        .replace_range(start_offset..end_offset, &probe);
+
+    create_memory_workspace(probe_workspace)
+        .and_then(|workspace| TinymistSourceMapper::compile(workspace).map_err(Into::into))
+        .and_then(|snapshot| snapshot.success_document().map_err(Into::into))
+        .is_ok()
 }
 
 #[derive(Debug, Serialize)]

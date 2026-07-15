@@ -20,6 +20,7 @@ import {
   DISPLAY_MENU_ITEM_IDS,
   type ApplicationMenuDisplayState
 } from '../../shared/application-menu'
+import type { ClipboardPasteMode } from '../../shared/clipboard'
 
 export function createApplicationMenuTemplate({
   appName,
@@ -52,6 +53,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter,
   onUndo,
   onRedo,
+  onPaste,
   onFormat,
   onFormatDocument,
   onOpenHistory,
@@ -92,6 +94,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter: () => void
   onUndo: () => void
   onRedo: () => void
+  onPaste: (mode: Exclude<ClipboardPasteMode, 'smart'>) => void
   onFormat: (command: FormatCommand) => void
   onFormatDocument: () => void
   onOpenHistory: () => void
@@ -198,6 +201,20 @@ export function createApplicationMenuTemplate({
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
+        {
+          label: translate(locale, 'menu.pasteAsPlainText'),
+          accelerator: 'CmdOrCtrl+Shift+V',
+          click: () => onPaste('plain-text')
+        },
+        {
+          label: translate(locale, 'menu.pasteRichTextAsTypst'),
+          click: () => onPaste('rich-text')
+        },
+        {
+          label: translate(locale, 'menu.pasteMarkdownAsTypst'),
+          click: () => onPaste('markdown')
+        },
+        { type: 'separator' },
         { role: 'selectAll' }
       ]
     },

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { JSX, KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import type { InsertImageCommand } from '../../shared/editor-commands'
 
 import {
@@ -103,6 +102,7 @@ import { PresenterSpeakerView } from './presenter/speaker-view'
 import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
 import { executeSourceCommand } from './editor/source-command'
+import { createEditorClipboardController } from './clipboard/controller'
 
 export function App({
   initialEditorState,
@@ -321,16 +321,7 @@ export function App({
     editorStateRef,
     sourceCommands: documentSourceCommandsRef.current
   })
-  const {
-    handleDocumentPaste,
-    handleDocumentCopy,
-    handleDocumentCut,
-    handleDocumentCompositionStart,
-    handleDocumentCompositionUpdate,
-    handleDocumentCompositionEnd,
-    handleDocumentInputBridgeInput
-  } = useDocumentInputHandlers({
-    editorState,
+  const documentInputHandlers = useDocumentInputHandlers({
     sourceSelection,
     sourceCommands: documentSourceCommandsRef.current,
     insertText: documentPlannedInput.insertText,
@@ -395,6 +386,14 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     restorePrefixFocus: documentPrefixArea.requestFocus,
     t
+  })
+  const clipboardController = createEditorClipboardController({
+    editorState: () => editorStateRef.current,
+    sourceCommands: documentSourceCommandsRef.current,
+    hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
+    documentIntelligence,
+    workspacePersistence,
+    sourceRepository: () => editorSourceRuntimeRef.current.repository
   })
   insertImageCommandRef.current = imagePasteController.insertImage
   const symbolPaletteController = useSymbolPaletteController({
@@ -571,6 +570,7 @@ export function App({
       documentSourceCommandsRef.current?.insertMarkup(command)
     },
     onInsertImage: (command) => insertImageCommandRef.current(command),
+    onPaste: clipboardController.paste,
     onFormat: (command) => void executeSourceCommand({
       api: documentIntelligence,
       command,
@@ -699,13 +699,13 @@ export function App({
       onPageDragEnd={handlePreviewPageDragEnd}
       onPageDoubleClick={handlePreviewPageDoubleClick}
       onKeyDown={handleDocumentKeyDown}
-      onCopy={handleDocumentCopy}
-      onCut={handleDocumentCut}
-      onPaste={handleDocumentPaste}
-      onCompositionStart={handleDocumentCompositionStart}
-      onCompositionUpdate={handleDocumentCompositionUpdate}
-      onCompositionEnd={handleDocumentCompositionEnd}
-      onInput={handleDocumentInputBridgeInput}
+      onCopy={clipboardController.handleCopyCapture}
+      onCut={clipboardController.handleCutCapture}
+      onPaste={clipboardController.handlePasteCapture}
+      onCompositionStart={documentInputHandlers.handleDocumentCompositionStart}
+      onCompositionUpdate={documentInputHandlers.handleDocumentCompositionUpdate}
+      onCompositionEnd={documentInputHandlers.handleDocumentCompositionEnd}
+      onInput={documentInputHandlers.handleDocumentInputBridgeInput}
       onContextMenu={handleDocumentContextMenu}
       onActivateDocumentSurface={handleActivateDocumentSurface}
       onOpenSourceLens={handleOpenSourceLens}
@@ -775,7 +775,12 @@ export function App({
           onSwitchMode={handleSwitchProductMode}
         />
       ) : null}
-      <div className="editorShell" onPasteCapture={imagePasteController.handlePasteCapture}>
+      <div className="editorShell"
+        onCopyCapture={clipboardController.handleCopyCapture}
+        onCutCapture={clipboardController.handleCutCapture}
+        onPasteCapture={(event) => imagePasteController.handlePasteCapture(event) ||
+          clipboardController.handlePasteCapture(event)}
+      >
         <ConnectedWorkspaceTerminalLayout
           api={workspaceTerminal}
           workspaceRootPath={editorState.workspace.rootPath}
@@ -964,7 +969,10 @@ export function App({
       state: editorStateRef.current,
       hasDocumentIntelligence: Boolean(documentIntelligence),
       hasSourceLens: Boolean(sourceLensDraftRef.current),
-      sourceCommands: documentSourceCommandsRef.current!
+      sourceCommands: {
+        cut: () => documentSourceCommandsRef.current!.cut(),
+        paste: (command) => clipboardController.paste(command)
+      }
     })
   }
 

@@ -2,6 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 mod document;
 mod error;
+mod markdown;
 mod rendered;
 mod session;
 mod source;
@@ -14,6 +15,10 @@ mod workspace;
 mod world;
 
 pub use error::SourceMappingError;
+pub use markdown::{
+    MarkdownConversion, MarkdownMathBindings, MarkdownMathRequirements, MarkdownPastePlan,
+    convert_markdown_to_typst, plan_markdown_paste, prepare_markdown_paste,
+};
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::prepare_source_command;
 pub use source_edit::prepare_source_edit;
