@@ -137,6 +137,36 @@ describe('source lens controller finish lifecycle', () => {
     expect(readRepositorySource()).toBe('Alpha $x + y$ Beta\n')
   })
 
+  test('commits a successfully compiled empty draft when finishing through the left boundary', async () => {
+    const source = 'Alpha $x$ Beta\n'
+    const initialState = createLensState(source)
+    const draft = createMathDraft(initialState, source)
+    const resolveExit = vi.fn<SourceLensExitTargetResolver>()
+    exitResolver = resolveExit
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft)
+      harness?.controller.handleChangeSourceLensDraft('')
+      await Promise.resolve()
+    })
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+    await act(async () => {
+      harness?.controller.requestSourceLensFinish('left')
+    })
+
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(readRepositorySource()).toBe('Alpha  Beta\n')
+    expect(resolveExit).toHaveBeenCalledWith(
+      expect.any(Object),
+      'left',
+      'character',
+      expect.any(Function)
+    )
+  })
+
   test('cancels a pending finish after the exact draft compile fails', async () => {
     const source = 'Alpha $x$ Beta\n'
     const initialState = createLensState(source)

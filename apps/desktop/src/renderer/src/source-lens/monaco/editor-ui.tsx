@@ -25,9 +25,9 @@ import {
 } from '../../source-editor/monaco/overflow-widgets'
 import {
   applySourceLensTextInput,
+  createSourceLensBackspaceKeyIntent,
   createSourceLensEnterKeyIntent,
   shouldApplySourceLensExternalValue,
-  shouldCancelSourceLensOnBackspace,
   shouldPublishSourceLensLocalValue,
   shouldRequestSourceLensBoundaryFinishAfterArrow,
   type SourceLensBoundaryArrowKey,
@@ -312,16 +312,15 @@ export function SourceLensMonacoEditor({
           return
         }
 
-        if (
-          shouldCancelSourceLensOnBackspace({
-            key,
-            value: model.getValue()
-          })
-        ) {
+        const backspaceIntent = createSourceLensBackspaceKeyIntent({
+          key,
+          value: model.getValue()
+        })
+        if (backspaceIntent === 'finish-left') {
           event.preventDefault()
           browserEvent.stopPropagation()
           hideSourceLensMonacoOverlayWidgets()
-          onCancelRef.current()
+          onRequestFinishRef.current('left')
           return
         }
 

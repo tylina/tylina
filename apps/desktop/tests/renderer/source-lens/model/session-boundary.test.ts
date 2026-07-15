@@ -10,13 +10,13 @@ import type { SourceLensDraft } from '../../../../src/renderer/src/source-lens/m
 import {
   applySourceLensTextInput,
   canCommitSourceLensDraftValue,
+  createSourceLensBackspaceKeyIntent,
   createSourceLensFinishDisposition,
   createSourceLensEnterKeyIntent,
   createSourceLensDraftSessionKey,
   hasSourceLensPreviewDraftForValue,
   hasSuccessfulSourceLensPreviewDraftForValue,
   shouldAutoTriggerSourceLensSuggest,
-  shouldCancelSourceLensOnBackspace,
   shouldFinishSourceLensOnBoundaryArrow,
   shouldPublishSourceLensLocalValue,
   shouldRequestSourceLensBoundaryFinishAfterArrow
@@ -390,24 +390,24 @@ describe('source lens session boundary', () => {
     ).toBeNull()
   })
 
-  test('only exits the source lens on Backspace when the lens content is empty', () => {
+  test('treats Backspace on an empty lens as a left-boundary finish', () => {
     expect(
-      shouldCancelSourceLensOnBackspace({
+      createSourceLensBackspaceKeyIntent({
         key: 'Backspace',
         value: ''
       })
-    ).toBe(true)
+    ).toBe('finish-left')
     expect(
-      shouldCancelSourceLensOnBackspace({
+      createSourceLensBackspaceKeyIntent({
         key: 'Backspace',
         value: '$x$'
       })
-    ).toBe(false)
+    ).toBeNull()
     expect(
-      shouldCancelSourceLensOnBackspace({
+      createSourceLensBackspaceKeyIntent({
         key: 'Delete',
         value: ''
       })
-    ).toBe(false)
+    ).toBeNull()
   })
 })

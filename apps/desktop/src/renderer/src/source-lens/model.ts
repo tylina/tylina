@@ -57,6 +57,7 @@ export type SourceLensBoundaryArrowKey =
   | 'ArrowUp'
   | 'ArrowDown'
 export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline'
+export type SourceLensBackspaceKeyIntent = 'finish-left'
 
 export interface SourceLensTriggerOptions {
   range?: SourceRange
@@ -71,14 +72,14 @@ export function shouldAutoTriggerSourceLensSuggest(
   return triggerKind === 'code' || triggerKind === 'reference'
 }
 
-export function shouldCancelSourceLensOnBackspace({
+export function createSourceLensBackspaceKeyIntent({
   key,
   value
 }: {
   key: string
   value: string
-}): boolean {
-  return key === 'Backspace' && value.length === 0
+}): SourceLensBackspaceKeyIntent | null {
+  return key === 'Backspace' && value.length === 0 ? 'finish-left' : null
 }
 
 export function shouldApplySourceLensExternalValue({
