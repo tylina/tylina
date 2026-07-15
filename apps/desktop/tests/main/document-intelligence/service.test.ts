@@ -129,6 +129,7 @@ describe('desktop document intelligence service', () => {
         editable: true
       })),
       prepareTableEdit: vi.fn(async () => ({ replacement: '#table(columns: 1, [])' })),
+      prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
@@ -216,6 +217,35 @@ describe('desktop document intelligence service', () => {
       endOffset: 0,
       replacement: '#val'
     })
+
+    const documentSetupRequest = {
+      workspace,
+      filePath: mainFilePath,
+      model: {
+        includePage: true,
+        includeText: false,
+        includeParagraph: false,
+        paper: 'a4' as const,
+        landscape: false,
+        marginHorizontalMm: 20,
+        marginVerticalMm: 20,
+        columns: 1,
+        pageNumbering: false,
+        fontFamily: 'Libertinus Serif',
+        fontSizePt: 11,
+        justify: false,
+        leadingEm: 0.65,
+        paragraphSpacingEm: 1.2,
+        firstLineIndentEm: 0
+      }
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup)?.(
+        {},
+        documentSetupRequest
+      )
+    ).resolves.toEqual({ replacement: '#set page(paper: "a4")' })
+    expect(service.prepareDocumentSetup).toHaveBeenCalledWith(documentSetupRequest)
 
     const mathInsertionRequest = {
       workspace,

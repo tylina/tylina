@@ -67,12 +67,7 @@ import { openDocumentContextMenu } from './document/context-menu'
 import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
 import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
-import { useQuiverController } from './quiver/use-quiver-controller'
-import { QuiverToolModal } from './quiver/ui'
-import { useMathEditorController } from './math-editor/use-math-editor-controller'
-import { MathEditorModal } from './math-editor/ui'
-import { useTableEditorController } from './table-editor/use-table-editor-controller'
-import { TableEditorModal } from './table-editor/ui'
+import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
@@ -397,16 +392,7 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
   })
-  const quiverController = useQuiverController({
-    showApi: editorTools,
-    documentIntelligence,
-    hasActiveSourceLens: Boolean(sourceLensDraft),
-    editorStateRef,
-    setEditorState,
-    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    restorePrefixFocus: documentPrefixArea.requestFocus
-  })
-  const mathEditorController = useMathEditorController({
+  const visualSourceTools = useVisualSourceTools({
     showApi: editorTools,
     documentIntelligence,
     mathConversionMode,
@@ -416,15 +402,12 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     restorePrefixFocus: documentPrefixArea.requestFocus
   })
-  const tableEditorController = useTableEditorController({
-    showApi: editorTools,
-    documentIntelligence,
-    hasActiveSourceLens: Boolean(sourceLensDraft),
-    editorStateRef,
-    setEditorState,
-    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    restorePrefixFocus: documentPrefixArea.requestFocus
-  })
+  const {
+    quiver: quiverController,
+    math: mathEditorController,
+    table: tableEditorController,
+    documentSetup: documentSetupController
+  } = visualSourceTools
   const bibliographyController = useBibliographyController({
     api: documentIntelligence,
     hasActiveSourceLens: Boolean(sourceLensDraft),
@@ -663,8 +646,7 @@ export function App({
       documentFocusRequest={
         sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest +
-        quiverController.documentFocusRequest +
-        mathEditorController.documentFocusRequest +
+        visualSourceTools.documentFocusRequest +
         bibliographyController.documentFocusRequest +
         imagePasteController.documentFocusRequest +
         documentPrefixArea.documentFocusRequest +
@@ -819,6 +801,7 @@ export function App({
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
                 insertionRequest={
+                  documentSetupController.sourceInsertionRequest ??
                   tableEditorController.sourceInsertionRequest ??
                   mathEditorController.sourceInsertionRequest ??
                   quiverController.sourceInsertionRequest ??
@@ -846,6 +829,8 @@ export function App({
                     mathEditorController.acknowledgeSourceInsertion(request.id)
                   } else if (request.owner === 'table-editor') {
                     tableEditorController.acknowledgeSourceInsertion(request.id)
+                  } else if (request.owner === 'document-setup') {
+                    documentSetupController.acknowledgeSourceInsertion(request.id)
                   } else {
                     quiverController.acknowledgeSourceInsertion(request.id)
                   }
@@ -895,40 +880,7 @@ export function App({
         compileStatus={tinymistCompileStatus}
         onCopy={handleCopyWorkspaceText}
       />
-      <QuiverToolModal
-        isOpen={quiverController.isOpen}
-        state={quiverController.toolState}
-        onClose={quiverController.close}
-        onPreview={quiverController.preview}
-        onInsert={quiverController.insert}
-        onBridgeError={quiverController.reportBridgeError}
-      />
-      <MathEditorModal
-        isOpen={mathEditorController.isOpen}
-        state={mathEditorController.toolState}
-        latex={mathEditorController.latex}
-        placement={mathEditorController.placement}
-        mathConversionMode={mathEditorController.mathConversionMode}
-        onLatexChange={mathEditorController.setLatex}
-        onPlacementChange={mathEditorController.setPlacement}
-        onClose={mathEditorController.close}
-        onInsert={mathEditorController.insert}
-      />
-      <TableEditorModal
-        isOpen={tableEditorController.isOpen}
-        model={tableEditorController.model}
-        inspectionState={tableEditorController.inspectionState}
-        state={tableEditorController.toolState}
-        onCellChange={tableEditorController.updateCell}
-        onAddRow={tableEditorController.addRow}
-        onRemoveRow={tableEditorController.removeRow}
-        onAddColumn={tableEditorController.addColumn}
-        onRemoveColumn={tableEditorController.removeColumn}
-        onHeaderChange={tableEditorController.setHeader}
-        onPresetChange={tableEditorController.setPreset}
-        onClose={tableEditorController.close}
-        onInsert={tableEditorController.insert}
-      />
+      <VisualSourceToolModals tools={visualSourceTools} />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
         state={editorState}
@@ -1030,6 +982,7 @@ export function App({
     quiverController.recordSourceSelection(filePath, selection)
     mathEditorController.recordSourceSelection(filePath, selection)
     tableEditorController.recordSourceSelection(filePath, selection)
+    documentSetupController.recordSourceSelection(filePath, selection)
     bibliographyController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       selectSourceEditorRange(currentState, filePath, source, selection)

@@ -43,6 +43,7 @@ export function createApplicationMenuTemplate({
   onOpenQuiver,
   onOpenMathEditor,
   onOpenTableEditor,
+  onOpenDocumentSetup,
   onInsertContent,
   onPasteClipboardImage,
   onInsertLocalImage,
@@ -89,6 +90,7 @@ export function createApplicationMenuTemplate({
   onOpenQuiver: () => void
   onOpenMathEditor: () => void
   onOpenTableEditor: () => void
+  onOpenDocumentSetup: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
   onInsertLocalImage: () => void
@@ -240,7 +242,8 @@ export function createApplicationMenuTemplate({
       submenu: createFormatSubmenu({
         locale,
         onFormat,
-        onFormatDocument
+        onFormatDocument,
+        onOpenDocumentSetup
       })
     },
     {
@@ -464,11 +467,13 @@ function createInsertSubmenu({
 function createFormatSubmenu({
   locale,
   onFormat,
-  onFormatDocument
+  onFormatDocument,
+  onOpenDocumentSetup
 }: {
   locale: AppLocale
   onFormat: (command: FormatCommand) => void
   onFormatDocument: () => void
+  onOpenDocumentSetup: () => void
 }): MenuItemConstructorOptions[] {
   const format = (
     key: Parameters<typeof translate>[1],
@@ -499,6 +504,11 @@ function createFormatSubmenu({
       label: translate(locale, 'menu.formatDocument'),
       accelerator: 'Shift+Alt+F',
       click: onFormatDocument
+    },
+    { type: 'separator' },
+    {
+      label: translate(locale, 'menu.documentSetup'),
+      click: onOpenDocumentSetup
     }
   ]
 }

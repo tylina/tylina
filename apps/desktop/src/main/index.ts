@@ -360,6 +360,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenQuiver: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuiver),
         onOpenMathEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMathEditor),
         onOpenTableEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showTableEditor),
+        onOpenDocumentSetup: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showDocumentSetup),
         onInsertContent: (command) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.insertMarkup,
           command

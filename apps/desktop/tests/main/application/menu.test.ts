@@ -14,6 +14,7 @@ describe('application menu', () => {
     const onOpenQuiver = vi.fn()
     const onOpenMathEditor = vi.fn()
     const onOpenTableEditor = vi.fn()
+    const onOpenDocumentSetup = vi.fn()
     const onInsertContent = vi.fn()
     const onPasteClipboardImage = vi.fn()
     const onInsertLocalImage = vi.fn()
@@ -80,6 +81,7 @@ describe('application menu', () => {
       onOpenQuiver,
       onOpenMathEditor,
       onOpenTableEditor,
+      onOpenDocumentSetup,
       onInsertContent,
       onPasteClipboardImage,
       onInsertLocalImage,
@@ -313,7 +315,9 @@ describe('application menu', () => {
       'Increase Heading Level',
       'Decrease Heading Level',
       'separator',
-      'Format Document'
+      'Format Document',
+      'separator',
+      'Document Setup…'
     ])
     expect(formatItems.slice(0, 4).map((item) => item.accelerator)).toEqual([
       'CmdOrCtrl+B',
@@ -334,9 +338,16 @@ describe('application menu', () => {
       ['Subscript', 'CmdOrCtrl+Shift+-'],
       ['Increase Heading Level', 'CmdOrCtrl+Shift+]'],
       ['Decrease Heading Level', 'CmdOrCtrl+Shift+['],
-      ['Format Document', 'Shift+Alt+F']
+      ['Format Document', 'Shift+Alt+F'],
+      ['Document Setup…', undefined]
     ])
-    for (const item of formatItems.filter((item) => item.type !== 'separator').slice(0, -1)) {
+    formatItems.at(-1)?.click?.({} as never, undefined as never, {} as never)
+    expect(onOpenDocumentSetup).toHaveBeenCalledOnce()
+    for (const item of formatItems.filter((item) =>
+      item.type !== 'separator' &&
+      item.label !== 'Format Document' &&
+      item.label !== 'Document Setup…'
+    )) {
       item.click?.({} as never, undefined as never, {} as never)
     }
     expect(onFormat.mock.calls).toEqual([
@@ -351,7 +362,7 @@ describe('application menu', () => {
       ['increaseHeading'],
       ['decreaseHeading']
     ])
-    const formatDocumentItem = formatItems.at(-1)
+    const formatDocumentItem = formatItems.find((item) => item.label === 'Format Document')
     expect(formatDocumentItem?.accelerator).toBe('Shift+Alt+F')
     formatDocumentItem?.click?.({} as never, undefined as never, {} as never)
     expect(onFormatDocument).toHaveBeenCalledOnce()

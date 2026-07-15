@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentProgressiveInput,
+  DocumentSetupModel,
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
@@ -44,6 +45,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareMathInsertion: 'tylina:document-intelligence:prepare-math-insertion',
   inspectTable: 'tylina:document-intelligence:inspect-table',
   prepareTableEdit: 'tylina:document-intelligence:prepare-table-edit',
+  prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -155,6 +157,12 @@ export interface PrepareTableEditRequest extends InspectTableRequest {
   model: TableEditorModel
 }
 
+export interface PrepareDocumentSetupRequest {
+  workspace: WorkspaceState
+  filePath: string
+  model: DocumentSetupModel
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -222,6 +230,7 @@ export interface TylinaApi {
     prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
     inspectTable(request: InspectTableRequest): Promise<TableEditorInspection>
     prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
+    prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

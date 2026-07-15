@@ -5,6 +5,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentProgressiveInput,
+  DocumentSetupModel,
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
@@ -120,6 +121,11 @@ export interface PrepareTableEditRequest extends TableEditorRangeRequest {
   model: TableEditorModel
 }
 
+export interface PrepareDocumentSetupRequest {
+  filePath: string
+  model: DocumentSetupModel
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -150,6 +156,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
   inspectTable(request: TableEditorRangeRequest): Promise<TableEditorInspection>
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
+  prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
@@ -184,6 +191,9 @@ export interface TinymistSidecarClient {
   prepareTableEdit(request: {
     workspace: WorkspaceState
   } & PrepareTableEditRequest): Promise<SourceEditPlan>
+  prepareDocumentSetup(request: {
+    workspace: WorkspaceState
+  } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -245,6 +255,7 @@ type SidecarQuery =
   | ({ kind: 'prepareMathInsertion' } & PrepareMathInsertionRequest)
   | ({ kind: 'inspectTable' } & TableEditorRangeRequest)
   | ({ kind: 'prepareTableEdit' } & PrepareTableEditRequest)
+  | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -389,6 +400,11 @@ export function createTinymistSidecarProvider(
 
     async prepareTableEdit(request) {
       const response = await runQuery({ kind: 'prepareTableEdit', ...request })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async prepareDocumentSetup(request) {
+      const response = await runQuery({ kind: 'prepareDocumentSetup', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
@@ -618,6 +634,11 @@ export function createTinymistSidecarClient(
 
     async prepareTableEdit({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'prepareTableEdit', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
+    async prepareDocumentSetup({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'prepareDocumentSetup', ...request })
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 

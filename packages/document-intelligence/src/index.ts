@@ -106,6 +106,34 @@ export interface TableEditorInspection {
   range?: SourceRange
 }
 
+export const PAGE_PAPERS = [
+  'a4',
+  'a5',
+  'usLetter',
+  'presentation16x9',
+  'presentation4x3'
+] as const
+
+export type PagePaper = (typeof PAGE_PAPERS)[number]
+
+export interface DocumentSetupModel {
+  includePage: boolean
+  includeText: boolean
+  includeParagraph: boolean
+  paper: PagePaper
+  landscape: boolean
+  marginHorizontalMm: number
+  marginVerticalMm: number
+  columns: number
+  pageNumbering: boolean
+  fontFamily: string
+  fontSizePt: number
+  justify: boolean
+  leadingEm: number
+  paragraphSpacingEm: number
+  firstLineIndentEm: number
+}
+
 export interface MarkdownPastePlan {
   source: string
   importedMath: MarkdownMathRequirements

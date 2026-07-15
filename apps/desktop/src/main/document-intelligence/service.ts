@@ -27,6 +27,7 @@ import {
   type PrepareContentPasteRequest,
   type PrepareMathInsertionRequest,
   type PrepareTableEditRequest,
+  type PrepareDocumentSetupRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type RenderedSelectionBox,
@@ -69,6 +70,7 @@ export interface DocumentIntelligenceService {
   prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
   inspectTable(request: InspectTableRequest): Promise<TableEditorInspection>
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
+  prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -158,6 +160,10 @@ export function createDocumentIntelligenceService(
 
     async prepareTableEdit(request) {
       return client.prepareTableEdit(request)
+    },
+
+    async prepareDocumentSetup(request) {
+      return client.prepareDocumentSetup(request)
     },
 
     async resolveSourceRangeForHit(request) {
@@ -258,6 +264,9 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, (_event, request) =>
     service.prepareTableEdit(request as PrepareTableEditRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
+    service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

@@ -10,12 +10,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, CompiledMappingSnapshot, ContentPastePlan, DocumentProgressiveInput,
-    DocumentTarget, DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan,
-    MathConversionMode, MathPlacement, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox,
-    RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange,
-    TableEditorInspection, TableEditorModel, TinymistSourceMapper, TinymistSourceSession,
-    convert_markdown_to_typst_with_mode, plan_markdown_paste, prepare_content_paste_with_mode,
-    prepare_source_command, prepare_source_edit,
+    DocumentSetupModel, DocumentTarget, DocumentTargetContext, MarkdownMathBindings,
+    MarkdownPastePlan, MathConversionMode, MathPlacement, MemoryWorkspace, PageHit, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TableEditorInspection, TableEditorModel, TinymistSourceMapper,
+    TinymistSourceSession, convert_markdown_to_typst_with_mode, plan_markdown_paste,
+    prepare_content_paste_with_mode, prepare_source_command, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -146,6 +146,12 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         model: TableEditorModel,
+    },
+    #[serde(rename = "prepareDocumentSetup")]
+    PrepareDocumentSetup {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        model: DocumentSetupModel,
     },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
@@ -480,6 +486,11 @@ fn run_query(
                 &model,
             )?,
         }),
+        QueryInput::PrepareDocumentSetup { file_path, model } => {
+            Ok(SidecarResponse::SourceEditPlan {
+                source_edit_plan: snapshot.prepare_document_setup(file_path, &model)?,
+            })
+        }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::RenderedPositions { positions })
