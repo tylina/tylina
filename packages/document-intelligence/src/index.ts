@@ -45,6 +45,10 @@ export interface MarkdownMathRequirements {
   display: boolean
 }
 
+export const MATH_CONVERSION_MODES = ['mitex', 'native-typst'] as const
+
+export type MathConversionMode = (typeof MATH_CONVERSION_MODES)[number]
+
 export interface MarkdownPastePlan {
   source: string
   importedMath: MarkdownMathRequirements

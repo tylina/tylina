@@ -33,6 +33,30 @@ fn content_paste_returns_switchable_parser_backed_candidates() {
 }
 
 #[test]
+fn content_paste_uses_the_selected_native_math_conversion() {
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "text": "Formula $x^2$.",
+            "mathConversionMode": "native-typst"
+        }),
+    ));
+
+    let plan = &response["contentPastePlan"];
+    let markdown = plan["markdownSource"].as_str().unwrap();
+    assert!(!markdown.contains("@preview/mitex"));
+    assert!(!markdown.contains("#mi("));
+    assert!(markdown.contains("$x^"), "native source: {markdown}");
+    assert_eq!(plan["importedMath"]["inline"], false);
+    assert_eq!(plan["importedMath"]["display"], false);
+}
+
+#[test]
 fn content_paste_recognizes_valid_typst_without_filename_heuristics() {
     let source = "Before ";
     let response = run_sidecar(serve_request(
@@ -204,6 +228,44 @@ fn markdown_math_paste_plan_compiles_with_real_mitex() {
         compiled["pages"].as_array().map(Vec::len),
         Some(1),
         "generated Markdown paste source should compile through real Typst and MiTeX"
+    );
+}
+
+#[test]
+fn markdown_math_paste_plan_compiles_as_native_typst_with_tylax() {
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareMarkdownPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "markdown": "Energy $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$",
+            "mathConversionMode": "native-typst"
+        }),
+    ));
+    let plan = response["markdownPastePlan"]["source"]
+        .as_str()
+        .expect("sidecar should return native Typst math source");
+    assert!(!plan.contains("@preview/mitex"));
+    assert!(!plan.contains("#mi("));
+    assert!(!plan.contains("#mitex("));
+    assert!(plan.contains("sqrt"));
+
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": plan }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "Tylax-generated native math should compile through real Typst"
     );
 }
 

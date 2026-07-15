@@ -6,12 +6,15 @@ import {
   createInitialWhitespaceHintDisplayState,
   createInitialColorThemePreference,
   createInitialLocalePreference,
+  createInitialMathConversionPreference,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
   persistColorThemePreference,
   persistLocalePreference,
+  persistMathConversionPreference,
   COLOR_THEME_STORAGE_KEY,
   LOCALE_STORAGE_KEY,
+  MATH_CONVERSION_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
@@ -67,5 +70,13 @@ describe('app preferences', () => {
     expect(createInitialLocalePreference()).toBe('system')
     persistLocalePreference('zh-CN')
     expect(createInitialLocalePreference()).toBe('zh-CN')
+  })
+
+  test('defaults and persists the math conversion preference', () => {
+    expect(createInitialMathConversionPreference()).toBe('mitex')
+    window.localStorage.setItem(MATH_CONVERSION_STORAGE_KEY, 'invalid')
+    expect(createInitialMathConversionPreference()).toBe('mitex')
+    persistMathConversionPreference('native-typst')
+    expect(createInitialMathConversionPreference()).toBe('native-typst')
   })
 })

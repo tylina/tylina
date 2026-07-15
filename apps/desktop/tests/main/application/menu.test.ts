@@ -7,6 +7,7 @@ describe('application menu', () => {
   test('wires template and whitespace actions into the top-level menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
     const onSetColorTheme = vi.fn()
+    const onSetMathConversion = vi.fn()
     const onSetLocale = vi.fn()
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
@@ -60,6 +61,7 @@ describe('application menu', () => {
       },
       whitespaceHintDisplay: 'symbol',
       colorTheme: 'system',
+      mathConversion: 'mitex',
       locale: 'en',
       localePreference: 'system',
       displayState: {
@@ -69,6 +71,7 @@ describe('application menu', () => {
       },
       onSetWhitespaceHintDisplay,
       onSetColorTheme,
+      onSetMathConversion,
       onSetLocale,
       onOpenTemplateGallery,
       onOpenTemplate,
@@ -143,6 +146,7 @@ describe('application menu', () => {
       'Paragraph Break',
       'Line Break',
       'Math',
+      'Formula Conversion',
       'separator',
       'Link',
       'Label',

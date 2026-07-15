@@ -163,8 +163,8 @@ describe('editor clipboard controller', () => {
     const state = createCaretState('Before ', 7)
     const paste = vi.fn(() => ({ status: 'applied' }))
     const prepareMarkdownPaste = vi.fn().mockResolvedValue({
-      source: '#import "@preview/mitex:0.2.7": mi\n\n#mi(`x`)',
-      importedMath: { inline: true, display: false }
+      source: '$x$',
+      importedMath: { inline: false, display: false }
     })
     const controller = createEditorClipboardController({
       editorState: () => state,
@@ -175,7 +175,8 @@ describe('editor clipboard controller', () => {
         prepareContentPaste: vi.fn().mockResolvedValue(contentPastePlan({
           text: 'Energy E=mc².'
         }))
-      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      mathConversionMode: () => 'native-typst'
     })
 
     expect(controller.paste({
@@ -189,11 +190,10 @@ describe('editor clipboard controller', () => {
       filePath: state.workspace.mainFilePath,
       startOffset: 7,
       endOffset: 7,
-      markdown: '$x$'
+      markdown: '$x$',
+      mathConversionMode: 'native-typst'
     })
-    expect(paste).toHaveBeenCalledWith(
-      '#import "@preview/mitex:0.2.7": mi\n\n#mi(`x`)'
-    )
+    expect(paste).toHaveBeenCalledWith('$x$')
   })
 
   test('routes ChatGPT MathML TeX through the same Markdown and MiTeX provider path', async () => {
@@ -651,7 +651,8 @@ describe('editor clipboard controller', () => {
       filePath: '/untitled/main.typ',
       startOffset: 1,
       endOffset: 1,
-      markdown: '# Heading'
+      markdown: '# Heading',
+      mathConversionMode: 'mitex'
     })
     expect(editor.selection).toEqual({ start: 1, end: 10 })
     target.dispose()

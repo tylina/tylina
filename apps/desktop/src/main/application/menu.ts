@@ -3,11 +3,13 @@ import type { MenuItemConstructorOptions } from 'electron'
 import {
   createColorThemeSubmenu,
   createLocaleSubmenu,
+  createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
 } from '../editor/settings-menu'
 import { createTemplateGallerySubmenu } from '../template-gallery/menu'
 import type {
   ColorThemePreference,
+  MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
@@ -28,11 +30,13 @@ export function createApplicationMenuTemplate({
   templateState,
   whitespaceHintDisplay,
   colorTheme,
+  mathConversion,
   locale,
   localePreference,
   displayState,
   onSetWhitespaceHintDisplay,
   onSetColorTheme,
+  onSetMathConversion,
   onSetLocale,
   onOpenTemplateGallery,
   onOpenTemplate,
@@ -70,11 +74,13 @@ export function createApplicationMenuTemplate({
   templateState: TemplateGalleryState | null
   whitespaceHintDisplay: WhitespaceHintDisplay
   colorTheme: ColorThemePreference
+  mathConversion: MathConversionPreference
   locale: AppLocale
   localePreference: LocalePreference
   displayState: ApplicationMenuDisplayState
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
+  onSetMathConversion: (mode: MathConversionPreference) => void
   onSetLocale: (locale: LocalePreference) => void
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
@@ -241,7 +247,9 @@ export function createApplicationMenuTemplate({
         onPasteClipboardImage,
         onInsertLocalImage,
         onOpenSymbolPalette,
-        onOpenQuiver
+        onOpenQuiver,
+        mathConversion,
+        onSetMathConversion
       })
     },
     {
@@ -344,7 +352,9 @@ function createInsertSubmenu({
   onPasteClipboardImage,
   onInsertLocalImage,
   onOpenSymbolPalette,
-  onOpenQuiver
+  onOpenQuiver,
+  mathConversion,
+  onSetMathConversion
 }: {
   locale: AppLocale
   onInsertContent: (command: InsertMarkupCommand) => void
@@ -352,6 +362,8 @@ function createInsertSubmenu({
   onInsertLocalImage: () => void
   onOpenSymbolPalette: () => void
   onOpenQuiver: () => void
+  mathConversion: MathConversionPreference
+  onSetMathConversion: (mode: MathConversionPreference) => void
 }): MenuItemConstructorOptions[] {
   const insert = (
     key: Parameters<typeof translate>[1],
@@ -381,6 +393,14 @@ function createInsertSubmenu({
         insert('menu.inlineMath', 'inline-math'),
         insert('menu.blockMath', 'block-math')
       ]
+    },
+    {
+      label: translate(locale, 'menu.mathConversion'),
+      submenu: createMathConversionSubmenu({
+        selectedMode: mathConversion,
+        onSetMode: onSetMathConversion,
+        locale
+      })
     },
     { type: 'separator' },
     insert('menu.link', 'link'),

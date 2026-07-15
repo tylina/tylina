@@ -4,6 +4,7 @@ import type {
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
+  MathConversionMode,
   MarkdownPastePlan,
   RenderedHit,
   SourceCommandKind,
@@ -113,6 +114,7 @@ export interface PrepareMarkdownPasteRequest {
   startOffset: number
   endOffset: number
   markdown: string
+  mathConversionMode?: MathConversionMode
 }
 
 export interface PrepareContentPasteRequest {
@@ -121,6 +123,7 @@ export interface PrepareContentPasteRequest {
   startOffset: number
   endOffset: number
   text: string
+  mathConversionMode?: MathConversionMode
 }
 
 export type { IncrementalSvgFrame }

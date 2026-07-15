@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, CompiledMappingSnapshot, ContentPastePlan, DocumentTarget,
-    DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan, MemoryWorkspace, PageHit,
-    PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan,
-    SourceEditPlan, SourceRange, TinymistSourceMapper, TinymistSourceSession,
-    convert_markdown_to_typst, plan_markdown_paste, prepare_content_paste, prepare_source_command,
-    prepare_source_edit,
+    DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan, MathConversionMode,
+    MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
+    SourceCommandPlan, SourceEditPlan, SourceRange, TinymistSourceMapper, TinymistSourceSession,
+    convert_markdown_to_typst_with_mode, plan_markdown_paste, prepare_content_paste_with_mode,
+    prepare_source_command, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -97,6 +97,8 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         markdown: String,
+        #[serde(rename = "mathConversionMode", default)]
+        math_conversion_mode: MathConversionMode,
     },
     #[serde(rename = "prepareContentPaste")]
     PrepareContentPaste {
@@ -107,6 +109,8 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         text: String,
+        #[serde(rename = "mathConversionMode", default)]
+        math_conversion_mode: MathConversionMode,
     },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
@@ -308,6 +312,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         start_offset,
         end_offset,
         markdown,
+        math_conversion_mode,
     } = &request.query
     {
         return prepare_markdown_paste_response(
@@ -316,6 +321,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             *start_offset,
             *end_offset,
             markdown,
+            *math_conversion_mode,
         );
     }
     if let QueryInput::PrepareContentPaste {
@@ -323,6 +329,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         start_offset,
         end_offset,
         text,
+        math_conversion_mode,
     } = &request.query
     {
         return prepare_content_paste_response(
@@ -331,6 +338,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             *start_offset,
             *end_offset,
             text,
+            *math_conversion_mode,
         );
     }
     let workspace = create_memory_workspace(request.workspace)?;
@@ -515,6 +523,7 @@ impl ServeSession {
             start_offset,
             end_offset,
             markdown,
+            math_conversion_mode,
         } = &query
         {
             return prepare_markdown_paste_response(
@@ -523,6 +532,7 @@ impl ServeSession {
                 *start_offset,
                 *end_offset,
                 markdown,
+                *math_conversion_mode,
             );
         }
         if let QueryInput::PrepareContentPaste {
@@ -530,6 +540,7 @@ impl ServeSession {
             start_offset,
             end_offset,
             text,
+            math_conversion_mode,
         } = &query
         {
             return prepare_content_paste_response(
@@ -538,6 +549,7 @@ impl ServeSession {
                 *start_offset,
                 *end_offset,
                 text,
+                *math_conversion_mode,
             );
         }
         self.sync_workspace(workspace)?;
@@ -753,6 +765,7 @@ fn prepare_markdown_paste_response(
     start_offset: usize,
     end_offset: usize,
     markdown: &str,
+    math_conversion_mode: MathConversionMode,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     let source = workspace_source(workspace, file_path)?;
     if start_offset > end_offset
@@ -763,7 +776,7 @@ fn prepare_markdown_paste_response(
         return Err("markdown paste range is not a valid UTF-8 source range".into());
     }
 
-    let conversion = convert_markdown_to_typst(markdown)?;
+    let conversion = convert_markdown_to_typst_with_mode(markdown, math_conversion_mode)?;
     let inline = !conversion.math.inline
         || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mi");
     let display = !conversion.math.display
@@ -782,12 +795,20 @@ fn prepare_content_paste_response(
     start_offset: usize,
     end_offset: usize,
     text: &str,
+    math_conversion_mode: MathConversionMode,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     let source = workspace_source(workspace, file_path)?;
     validate_paste_range(source, start_offset, end_offset)?;
-    let bindings = markdown_math_bindings(workspace, file_path, start_offset, end_offset, text)?;
+    let bindings = markdown_math_bindings(
+        workspace,
+        file_path,
+        start_offset,
+        end_offset,
+        text,
+        math_conversion_mode,
+    )?;
     Ok(SidecarResponse::ContentPastePlan {
-        content_paste_plan: prepare_content_paste(text, bindings)?,
+        content_paste_plan: prepare_content_paste_with_mode(text, bindings, math_conversion_mode)?,
     })
 }
 
@@ -812,8 +833,9 @@ fn markdown_math_bindings(
     start_offset: usize,
     end_offset: usize,
     markdown: &str,
+    math_conversion_mode: MathConversionMode,
 ) -> Result<MarkdownMathBindings, Box<dyn Error>> {
-    let conversion = convert_markdown_to_typst(markdown)?;
+    let conversion = convert_markdown_to_typst_with_mode(markdown, math_conversion_mode)?;
     Ok(MarkdownMathBindings {
         inline: !conversion.math.inline
             || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mi"),

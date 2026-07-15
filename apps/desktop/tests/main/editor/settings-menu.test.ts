@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   createColorThemeSubmenu,
   createLocaleSubmenu,
+  createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
 } from '../../../src/main/editor/settings-menu'
 
@@ -45,5 +46,21 @@ describe('editor settings menu', () => {
     expect(submenu.map((item) => item.label)).toEqual(['System', 'English', '简体中文'])
     submenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
+  })
+
+  test('offers MiTeX and native Typst formula conversion modes', () => {
+    const onSetMode = vi.fn()
+    const submenu = createMathConversionSubmenu({
+      selectedMode: 'mitex',
+      onSetMode
+    })
+
+    expect(submenu.map((item) => item.label)).toEqual([
+      'MiTeX (preserve LaTeX)',
+      'Native Typst (Tylax)'
+    ])
+    expect(submenu.map((item) => item.checked)).toEqual([true, false])
+    submenu[1].click?.({} as never, undefined as never, {} as never)
+    expect(onSetMode).toHaveBeenCalledWith('native-typst')
   })
 })

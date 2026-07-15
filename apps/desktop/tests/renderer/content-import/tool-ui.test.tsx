@@ -55,6 +55,7 @@ describe('content import tool', () => {
             compileToSvgPages
           } as never}
           locale="en"
+          mathConversionMode="native-typst"
           onClose={vi.fn()}
           onInsert={onInsert}
         />
@@ -72,6 +73,9 @@ describe('content import tool', () => {
     })
 
     await vi.waitFor(() => expect(prepareContentPaste).toHaveBeenCalledOnce())
+    expect(prepareContentPaste).toHaveBeenCalledWith(expect.objectContaining({
+      mathConversionMode: 'native-typst'
+    }))
     await vi.waitFor(() => expect(compileToSvgPages).toHaveBeenCalledOnce())
     const formatSelect = container.querySelector(
       '.contentImportFormatSelect select'

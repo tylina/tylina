@@ -5,7 +5,8 @@ use tylax::{core::latex2typst::context::MERGED_SPEC, latex_document_to_typst};
 use typst::syntax::{LinkedNode, Source, SyntaxKind};
 
 use crate::markdown::{
-    MarkdownMathBindings, MarkdownPastePlan, convert_markdown_to_typst, plan_markdown_paste,
+    MarkdownMathBindings, MarkdownPastePlan, MathConversionMode,
+    convert_markdown_to_typst_with_mode, plan_markdown_paste,
 };
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
@@ -33,12 +34,23 @@ pub fn prepare_content_paste(
     text: &str,
     bindings: MarkdownMathBindings,
 ) -> Result<ContentPastePlan, String> {
+    prepare_content_paste_with_mode(text, bindings, MathConversionMode::Mitex)
+}
+
+pub fn prepare_content_paste_with_mode(
+    text: &str,
+    bindings: MarkdownMathBindings,
+    math_conversion_mode: MathConversionMode,
+) -> Result<ContentPastePlan, String> {
     let detected_format = detect_content_input_format(text);
     let tex_source = convert_latex_to_typst(text);
     let MarkdownPastePlan {
         source: markdown_source,
         imported_math,
-    } = plan_markdown_paste(convert_markdown_to_typst(text)?, bindings);
+    } = plan_markdown_paste(
+        convert_markdown_to_typst_with_mode(text, math_conversion_mode)?,
+        bindings,
+    );
 
     Ok(ContentPastePlan {
         detected_format,

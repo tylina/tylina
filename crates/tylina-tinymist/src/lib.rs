@@ -17,12 +17,13 @@ mod world;
 
 pub use content_import::{
     ContentInputFormat, ContentPastePlan, detect_content_input_format, escape_plain_text_to_typst,
-    prepare_content_paste,
+    prepare_content_paste, prepare_content_paste_with_mode,
 };
 pub use error::SourceMappingError;
 pub use markdown::{
     MarkdownConversion, MarkdownMathBindings, MarkdownMathRequirements, MarkdownPastePlan,
-    convert_markdown_to_typst, plan_markdown_paste, prepare_markdown_paste,
+    MathConversionMode, convert_markdown_to_typst, convert_markdown_to_typst_with_mode,
+    plan_markdown_paste, prepare_markdown_paste,
 };
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::prepare_source_command;

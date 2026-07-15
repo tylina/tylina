@@ -1,6 +1,6 @@
 import type { ClipboardEvent as ReactClipboardEvent } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
-import type { ContentInputFormat } from '@tylina/document-intelligence'
+import type { ContentInputFormat, MathConversionMode } from '@tylina/document-intelligence'
 
 import type { EditorPasteCommand } from '../../../shared/clipboard'
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -66,6 +66,7 @@ export function createEditorClipboardController({
   documentIntelligence,
   workspacePersistence,
   sourceRepository,
+  mathConversionMode = () => 'mitex',
   pasteSession = () => null,
   onPasteSessionChange = () => undefined
 }: {
@@ -75,6 +76,7 @@ export function createEditorClipboardController({
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   workspacePersistence?: WorkspacePersistenceApi
   sourceRepository?(): MonacoWorkspaceSourceRepository
+  mathConversionMode?(): MathConversionMode
   pasteSession?(): ContentPasteSession | null
   onPasteSessionChange?(session: ContentPasteSession | null): void
 }): EditorClipboardController {
@@ -111,7 +113,8 @@ export function createEditorClipboardController({
         editorState,
         sourceCommands,
         documentIntelligence,
-        sourceRepository
+        sourceRepository,
+        mathConversionMode: mathConversionMode()
       })
       return true
     }
@@ -131,7 +134,8 @@ export function createEditorClipboardController({
         sourceCommands,
         documentIntelligence,
         workspacePersistence,
-        onPasteSessionChange
+        onPasteSessionChange,
+        mathConversionMode: mathConversionMode()
       })
       return true
     }
@@ -150,7 +154,8 @@ export function createEditorClipboardController({
         sourceCommands,
         documentIntelligence,
         workspacePersistence,
-        sourceRepository
+        sourceRepository,
+        mathConversionMode: mathConversionMode()
       })
       return true
     }
@@ -363,7 +368,8 @@ async function prepareAndApplySmartContentPaste({
   sourceCommands,
   documentIntelligence,
   workspacePersistence,
-  onPasteSessionChange
+  onPasteSessionChange,
+  mathConversionMode
 }: {
   command: EditorPasteCommand
   target: Extract<MarkdownPasteTarget, { surface: 'document' }>
@@ -372,6 +378,7 @@ async function prepareAndApplySmartContentPaste({
   documentIntelligence: TylinaApi['documentIntelligence']
   workspacePersistence?: WorkspacePersistenceApi
   onPasteSessionChange(session: ContentPasteSession | null): void
+  mathConversionMode: MathConversionMode
 }): Promise<void> {
   let written: WorkspacePastedImageWriteResult[] = []
   try {
@@ -407,9 +414,13 @@ async function prepareAndApplySmartContentPaste({
       endOffset: target.end
     }
     const [plan, htmlPlan] = await Promise.all([
-      documentIntelligence.prepareContentPaste({ ...request, text }),
+      documentIntelligence.prepareContentPaste({ ...request, text, mathConversionMode }),
       htmlMarkdown
-        ? documentIntelligence.prepareMarkdownPaste({ ...request, markdown: htmlMarkdown })
+        ? documentIntelligence.prepareMarkdownPaste({
+            ...request,
+            markdown: htmlMarkdown,
+            mathConversionMode
+          })
             .catch((error) => {
               console.error('Rich HTML candidate conversion failed', error)
               return null
@@ -533,7 +544,8 @@ async function prepareAndApplyHtmlPaste({
   sourceCommands,
   documentIntelligence,
   workspacePersistence,
-  sourceRepository
+  sourceRepository,
+  mathConversionMode
 }: {
   prepared: PreparedHtmlToMarkdown
   plainFallback: string | null
@@ -543,6 +555,7 @@ async function prepareAndApplyHtmlPaste({
   documentIntelligence: TylinaApi['documentIntelligence']
   workspacePersistence?: WorkspacePersistenceApi
   sourceRepository?(): MonacoWorkspaceSourceRepository
+  mathConversionMode: MathConversionMode
 }): Promise<void> {
   let written: WorkspacePastedImageWriteResult[] = []
   try {
@@ -576,6 +589,7 @@ async function prepareAndApplyHtmlPaste({
       sourceCommands,
       documentIntelligence,
       sourceRepository,
+      mathConversionMode,
       resources: written
     })
     if (applied) {
@@ -609,6 +623,7 @@ async function prepareAndApplyMarkdownPaste({
   sourceCommands,
   documentIntelligence,
   sourceRepository,
+  mathConversionMode,
   resources = []
 }: {
   markdown: string
@@ -617,6 +632,7 @@ async function prepareAndApplyMarkdownPaste({
   sourceCommands: DocumentSourceCommands
   documentIntelligence: TylinaApi['documentIntelligence']
   sourceRepository?(): MonacoWorkspaceSourceRepository
+  mathConversionMode: MathConversionMode
   resources?: readonly WorkspacePastedImageWriteResult[]
 }): Promise<boolean> {
   try {
@@ -625,7 +641,8 @@ async function prepareAndApplyMarkdownPaste({
       filePath: target.filePath,
       startOffset: target.start,
       endOffset: target.end,
-      markdown
+      markdown,
+      mathConversionMode
     })
     if (!isMarkdownPasteTargetCurrent(target, editorState())) return false
     if (target.surface === 'document') {

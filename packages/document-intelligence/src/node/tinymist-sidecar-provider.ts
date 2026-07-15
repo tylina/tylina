@@ -8,6 +8,7 @@ import type {
   DocumentTargetContext,
   DocumentIntelligenceProvider,
   IncrementalSvgFrame,
+  MathConversionMode,
   MarkdownPastePlan,
   PagePoint,
   PageSize,
@@ -83,6 +84,7 @@ export interface PrepareMarkdownPasteRequest {
   startOffset: number
   endOffset: number
   markdown: string
+  mathConversionMode?: MathConversionMode
 }
 
 export interface PrepareContentPasteRequest {
@@ -90,6 +92,7 @@ export interface PrepareContentPasteRequest {
   startOffset: number
   endOffset: number
   text: string
+  mathConversionMode?: MathConversionMode
 }
 
 export interface RenderedSvgPage {

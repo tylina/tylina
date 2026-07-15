@@ -1,7 +1,9 @@
 import {
   normalizeColorThemePreference,
+  normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
+  type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../../../shared/editor-settings'
 import {
@@ -14,6 +16,7 @@ export const WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY =
 export const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay'
 export const COLOR_THEME_STORAGE_KEY = 'tylina.colorTheme'
 export const LOCALE_STORAGE_KEY = 'tylina.locale'
+export const MATH_CONVERSION_STORAGE_KEY = 'tylina.mathConversion'
 
 export function createInitialLocalePreference(): LocalePreference {
   try {
@@ -98,6 +101,28 @@ export function persistWhitespaceHintDisplayState(
 ): void {
   try {
     window.localStorage.setItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY, display)
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
+export function createInitialMathConversionPreference(): MathConversionPreference {
+  try {
+    return (
+      normalizeMathConversionPreference(
+        window.localStorage.getItem(MATH_CONVERSION_STORAGE_KEY)
+      ) ?? 'mitex'
+    )
+  } catch {
+    return 'mitex'
+  }
+}
+
+export function persistMathConversionPreference(
+  mode: MathConversionPreference
+): void {
+  try {
+    window.localStorage.setItem(MATH_CONVERSION_STORAGE_KEY, mode)
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }

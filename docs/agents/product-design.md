@@ -61,6 +61,8 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 
 「格式」是独立的顶层菜单，收纳 Strong Emphasis、Emphasis、Underline、Raw Text、Highlight、Strikethrough、Superscript、Subscript、标题层级与 Format Document，不在「插入」里重复行内样式。每项样式都是 provider-confirmed toggle：第一次包裹当前 caret/selection，完整 wrapper 或其完整 content 再触发时解包，不能把第二次快捷键继续当作插入。Document、Source、Lens 与 Prefix 复用同一 source command 计划并形成一次可撤销 edit。Raw Text 使用 `Cmd/Ctrl+R`，不得抢占已用于终端的 `Control+\``；面向用户的「显示」菜单不暴露 Reload 或 Developer Tools。
 
+「插入 → 公式转换」持久化选择 MiTeX（保留 LaTeX）或 Tylax（生成原生 Typst）。它是 paste、Import Content 与视觉公式工具的同一偏好，不为每个入口维护独立开关；默认使用 MiTeX 以保留外部 TeX 语义。
+
 ## Window Chrome
 
 默认窗口接近 Zen mode:

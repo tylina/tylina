@@ -19,7 +19,7 @@ import {
   IconPlus,
   IconX
 } from '@tabler/icons-react'
-import type { ContentInputFormat } from '@tylina/document-intelligence'
+import type { ContentInputFormat, MathConversionMode } from '@tylina/document-intelligence'
 import type {
   RenderedSvgPage,
   TylinaApi
@@ -180,6 +180,7 @@ export function ContentImportTool({
   documentIntelligence,
   workspacePersistence,
   locale,
+  mathConversionMode = 'mitex',
   readClipboard,
   onClose,
   onInsert
@@ -189,6 +190,7 @@ export function ContentImportTool({
   documentIntelligence: TylinaApi['documentIntelligence']
   workspacePersistence?: WorkspacePersistenceApi
   locale: AppLocale
+  mathConversionMode?: MathConversionMode
   readClipboard?: () => Promise<EditorClipboardPayload>
   onClose(): void
   onInsert(source: string, resources: readonly WorkspacePastedImageWriteResult[]): boolean
@@ -262,6 +264,7 @@ export function ContentImportTool({
         target: insertionTarget,
         state,
         documentIntelligence,
+        mathConversionMode,
         workspacePersistence,
         generation,
         generationRef: candidateGenerationRef,
@@ -294,6 +297,7 @@ export function ContentImportTool({
     insertionTarget,
     state,
     documentIntelligence,
+    mathConversionMode,
     workspacePersistence,
     copy
   ])
@@ -656,6 +660,7 @@ async function prepareCandidates({
   target,
   state,
   documentIntelligence,
+  mathConversionMode,
   workspacePersistence,
   generation,
   generationRef,
@@ -672,6 +677,7 @@ async function prepareCandidates({
   target: ContentImportTarget | null
   state: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
+  mathConversionMode: MathConversionMode
   workspacePersistence?: WorkspacePersistenceApi
   generation: number
   generationRef: MutableRefObject<number>
@@ -710,7 +716,8 @@ async function prepareCandidates({
       filePath: target.filePath,
       startOffset: target.startOffset,
       endOffset: target.endOffset,
-      text: input
+      text: input,
+      mathConversionMode
     })
     if (generationRef.current !== generation) return
     let richSource: string | null = null
@@ -743,7 +750,8 @@ async function prepareCandidates({
         filePath: target.filePath,
         startOffset: target.startOffset,
         endOffset: target.endOffset,
-        markdown
+        markdown,
+        mathConversionMode
       })
       richSource = htmlPlan.source
     }

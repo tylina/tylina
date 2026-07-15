@@ -50,8 +50,10 @@ import {
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
+  normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
+  type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
@@ -118,6 +120,7 @@ const presenterService = createPresenterService({
 let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
+let mathConversion: MathConversionPreference = 'mitex'
 let localePreference: LocalePreference = 'system'
 let applicationMenuDisplayState: ApplicationMenuDisplayState = {
   ...DEFAULT_APPLICATION_MENU_DISPLAY_STATE
@@ -208,6 +211,16 @@ ipcMain.handle(EDITOR_SETTINGS_CHANNELS.updateLocale, (_event, value: unknown) =
     void refreshApplicationMenu()
   }
 })
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateMathConversion,
+  (_event, value: unknown) => {
+    const mode = normalizeMathConversionPreference(value)
+    if (mode && mode !== mathConversion) {
+      mathConversion = mode
+      void refreshApplicationMenu()
+    }
+  }
+)
 ipcMain.handle(CONTENT_IMPORT_CHANNELS.readClipboard, () => readEditorClipboardPayload(clipboard))
 ipcMain.handle(
   EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,
@@ -334,11 +347,13 @@ async function refreshApplicationMenu(): Promise<void> {
         templateState: state ?? null,
         whitespaceHintDisplay,
         colorTheme,
+        mathConversion,
         locale,
         localePreference,
         displayState: applicationMenuDisplayState,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetColorTheme: setColorTheme,
+        onSetMathConversion: setMathConversion,
         onSetLocale: setLocalePreference,
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
@@ -477,6 +492,13 @@ function setWhitespaceHintDisplay(display: WhitespaceHintDisplay): void {
     EDITOR_SETTINGS_CHANNELS.setWhitespaceHintDisplay,
     display
   )
+  void refreshApplicationMenu()
+}
+
+function setMathConversion(mode: MathConversionPreference): void {
+  mathConversion = mode
+  const targetWindow = getEditorWindow()
+  targetWindow?.webContents.send(EDITOR_SETTINGS_CHANNELS.setMathConversion, mode)
   void refreshApplicationMenu()
 }
 

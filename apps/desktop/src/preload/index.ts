@@ -7,6 +7,7 @@ import {
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
+  normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay
 } from '../shared/editor-settings'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor-language-service'
@@ -304,6 +305,18 @@ const api: TylinaApi = {
       }
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setLocale, listener)
       return () => ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.setLocale, listener)
+    },
+    updateMathConversion(mode) {
+      return ipcRenderer.invoke(EDITOR_SETTINGS_CHANNELS.updateMathConversion, mode)
+    },
+    onMathConversionChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const mode = normalizeMathConversionPreference(value)
+        if (mode) handler(mode)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setMathConversion, listener)
+      return () =>
+        ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.setMathConversion, listener)
     }
   },
   export: {

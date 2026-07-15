@@ -10,6 +10,7 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { ContentImportApi } from '../../../shared/content-import'
 import type { WorkspacePersistenceApi } from '../../../shared/workspace-persistence'
 import type { AppLocale } from '../../../shared/locale'
+import type { MathConversionMode } from '@tylina/document-intelligence'
 import type { EditorState } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import type { ContentPasteSession } from '../clipboard/content-import-model'
@@ -74,6 +75,7 @@ export function ConnectedContentImportTool({
   documentIntelligence,
   workspacePersistence,
   locale,
+  mathConversionMode,
   state,
   sourceCommands,
   hasSourceLens
@@ -82,6 +84,7 @@ export function ConnectedContentImportTool({
   documentIntelligence?: TylinaApi['documentIntelligence']
   workspacePersistence?: WorkspacePersistenceApi
   locale: AppLocale
+  mathConversionMode: MathConversionMode
   state: EditorState
   sourceCommands: DocumentSourceCommands
   hasSourceLens: boolean
@@ -113,6 +116,7 @@ export function ConnectedContentImportTool({
       documentIntelligence={documentIntelligence}
       workspacePersistence={workspacePersistence}
       locale={locale}
+      mathConversionMode={mathConversionMode}
       readClipboard={api?.readClipboard}
       onClose={() => {
         setIsOpen(false)

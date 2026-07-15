@@ -50,7 +50,8 @@ import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
 import { routeDocumentKeyboardEvent } from './document/keyboard-controller'
 import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './app/chrome'
-import { createInitialWhitespaceHintDisplayState, persistWhitespaceHintDisplayState } from './app/preferences'
+import { useWhitespaceHintDisplay } from './app/whitespace-hints'
+import { useMathConversionPreference } from './app/math-conversion'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
 import { DocumentSourceCommands } from './editor/source-repository/document-source-commands'
 import { projectWorkspaceSourceChange, projectWorkspaceSourceSnapshot } from './editor/source-repository/editor-state-projection'
@@ -154,9 +155,8 @@ export function App({
     setWorkspaceSidebarCollapsed,
     toggleWorkspaceSidebar
   } = useWorkspaceViewCommands({ applicationMenu, setEditorState })
-  const [whitespaceHintDisplay, setWhitespaceHintDisplay] = useState(
-    createInitialWhitespaceHintDisplayState
-  )
+  const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
+  const mathConversionMode = useMathConversionPreference(editorSettings)
   const {
     isTitlebarChromeRevealed,
     handleAppPointerMove,
@@ -378,6 +378,7 @@ export function App({
     documentIntelligence,
     workspacePersistence,
     sourceRepository: () => editorSourceRuntimeRef.current.repository,
+    mathConversionMode: () => mathConversionMode,
     pasteSession: () => contentPasteSessionRef.current,
     onPasteSessionChange: updateContentPasteSession
   })
@@ -599,27 +600,6 @@ export function App({
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
-
-  useEffect(() => {
-    if (!editorSettings) {
-      return
-    }
-
-    void editorSettings
-      .updateWhitespaceHintDisplay(whitespaceHintDisplay)
-      .catch((error) => console.error('Whitespace hint setting sync failed', error))
-  }, [editorSettings, whitespaceHintDisplay])
-
-  useEffect(() => {
-    if (!editorSettings) {
-      return
-    }
-
-    return editorSettings.onWhitespaceHintDisplayChange((display) => {
-      setWhitespaceHintDisplay(display)
-      persistWhitespaceHintDisplayState(display)
-    })
-  }, [editorSettings])
 
   useDocumentRenderedFeedbackMapping({
     documentIntelligence,
@@ -872,6 +852,7 @@ export function App({
         documentIntelligence={documentIntelligence}
         workspacePersistence={workspacePersistence}
         locale={locale}
+        mathConversionMode={mathConversionMode}
         state={editorState}
         sourceCommands={documentSourceCommandsRef.current}
         hasSourceLens={Boolean(sourceLensDraft)}

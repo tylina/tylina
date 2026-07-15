@@ -1,10 +1,19 @@
 use std::ops::Range;
 
 use cmarker_typst::{Flags, HeadingLabels, HtmlTagMap, Options};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use tylax::latex_math_to_typst_with_diagnostics;
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, is_valid_label_literal_id};
 
 const MITEX_PACKAGE: &str = "@preview/mitex:0.2.7";
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MathConversionMode {
+    #[default]
+    Mitex,
+    NativeTypst,
+}
 
 #[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Serialize)]
 pub struct MarkdownMathRequirements {
@@ -32,6 +41,13 @@ pub struct MarkdownPastePlan {
 }
 
 pub fn convert_markdown_to_typst(markdown: &str) -> Result<MarkdownConversion, String> {
+    convert_markdown_to_typst_with_mode(markdown, MathConversionMode::Mitex)
+}
+
+pub fn convert_markdown_to_typst_with_mode(
+    markdown: &str,
+    math_conversion_mode: MathConversionMode,
+) -> Result<MarkdownConversion, String> {
     let html_tags = HtmlTagMap::new();
     let output = cmarker_typst::run(
         markdown,
@@ -46,7 +62,7 @@ pub fn convert_markdown_to_typst(markdown: &str) -> Result<MarkdownConversion, S
     )?;
     let source = String::from_utf8(output)
         .map_err(|error| format!("cmarker produced invalid UTF-8: {error}"))?;
-    normalize_cmarker_source(source)
+    normalize_cmarker_source(source, math_conversion_mode)
 }
 
 pub fn prepare_markdown_paste(
@@ -108,7 +124,10 @@ struct SourceRewrite {
     replacement: String,
 }
 
-fn normalize_cmarker_source(mut source: String) -> Result<MarkdownConversion, String> {
+fn normalize_cmarker_source(
+    mut source: String,
+    math_conversion_mode: MathConversionMode,
+) -> Result<MarkdownConversion, String> {
     let parsed = Source::detached(&source);
     let (errors, _) = parsed.root().errors_and_warnings();
     if let Some(error) = errors.first() {
@@ -121,7 +140,12 @@ fn normalize_cmarker_source(mut source: String) -> Result<MarkdownConversion, St
     let root = LinkedNode::new(parsed.root());
     let mut rewrites = Vec::new();
     let mut requirements = MarkdownMathRequirements::default();
-    collect_cmarker_rewrites(&root, &mut rewrites, &mut requirements);
+    collect_cmarker_rewrites(
+        &root,
+        &mut rewrites,
+        &mut requirements,
+        math_conversion_mode,
+    )?;
     rewrites.sort_by_key(|rewrite| rewrite.range.start);
 
     for pair in rewrites.windows(2) {
@@ -152,7 +176,8 @@ fn collect_cmarker_rewrites(
     node: &LinkedNode,
     rewrites: &mut Vec<SourceRewrite>,
     requirements: &mut MarkdownMathRequirements,
-) {
+    math_conversion_mode: MathConversionMode,
+) -> Result<(), String> {
     if node.kind() == SyntaxKind::Markup {
         collect_markup_rewrites(node, rewrites);
     }
@@ -165,31 +190,49 @@ fn collect_cmarker_rewrites(
             range: node.range(),
             replacement: ".".into(),
         });
-        return;
+        return Ok(());
     }
 
     if node.kind() == SyntaxKind::FuncCall
         && let Some(call) = node.get().cast::<ast::FuncCall>()
         && let Some(math) = parse_cmarker_math_call(call, node.range())
     {
-        let function = if math.block {
-            requirements.display = true;
-            "mitex"
-        } else {
-            requirements.inline = true;
-            "mi"
+        let (range, replacement) = match math_conversion_mode {
+            MathConversionMode::Mitex => {
+                let function = if math.block {
+                    requirements.display = true;
+                    "mitex"
+                } else {
+                    requirements.inline = true;
+                    "mi"
+                };
+                (
+                    embedded_call_range_without_semicolon(node, math.range),
+                    format!("{function}({})", raw_literal(&math.latex)),
+                )
+            }
+            MathConversionMode::NativeTypst => {
+                let converted = latex_math_to_typst_with_diagnostics(&math.latex);
+                let expression = converted.output.trim();
+                if expression.is_empty() && !math.latex.trim().is_empty() {
+                    return Err("Tylax produced an empty Typst math expression".into());
+                }
+                let replacement = if math.block {
+                    format!("$ {expression} $")
+                } else {
+                    format!("${expression}$")
+                };
+                (embedded_call_range_with_hash(node, math.range), replacement)
+            }
         };
-        let range = embedded_call_range_without_semicolon(node, math.range);
-        rewrites.push(SourceRewrite {
-            range,
-            replacement: format!("{function}({})", raw_literal(&math.latex)),
-        });
-        return;
+        rewrites.push(SourceRewrite { range, replacement });
+        return Ok(());
     }
 
     for child in node.children() {
-        collect_cmarker_rewrites(&child, rewrites, requirements);
+        collect_cmarker_rewrites(&child, rewrites, requirements, math_conversion_mode)?;
     }
+    Ok(())
 }
 
 fn collect_markup_rewrites(markup: &LinkedNode, rewrites: &mut Vec<SourceRewrite>) {
@@ -265,6 +308,22 @@ fn embedded_call_range_without_semicolon(
         && semicolon.kind() == SyntaxKind::Semicolon
     {
         range.end = semicolon.range().end;
+    }
+    range
+}
+
+fn embedded_call_range_with_hash(node: &LinkedNode, mut range: Range<usize>) -> Range<usize> {
+    if node.parent_kind() == Some(SyntaxKind::Markup) {
+        if let Some(hash) = node.prev_sibling_with_trivia()
+            && hash.kind() == SyntaxKind::Hash
+        {
+            range.start = hash.range().start;
+        }
+        if let Some(semicolon) = node.next_sibling_with_trivia()
+            && semicolon.kind() == SyntaxKind::Semicolon
+        {
+            range.end = semicolon.range().end;
+        }
     }
     range
 }
@@ -591,6 +650,22 @@ mod tests {
         );
         assert!(!converted.source.contains("#mi("));
         assert!(!converted.source.contains("#mitex("));
+        assert_eq!(converted.math, MarkdownMathRequirements::default());
+    }
+
+    #[test]
+    fn converts_markdown_math_to_native_typst_with_tylax() {
+        let converted = convert_markdown_to_typst_with_mode(
+            "Energy $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$",
+            MathConversionMode::NativeTypst,
+        )
+        .expect("Tylax math should produce valid native Typst source");
+
+        assert!(!converted.source.contains("#mi("));
+        assert!(!converted.source.contains("#mitex("));
+        assert!(!converted.source.contains("@preview/mitex"));
+        assert!(converted.source.contains("$E"), "{}", converted.source);
+        assert!(converted.source.contains("sqrt"));
         assert_eq!(converted.math, MarkdownMathRequirements::default());
     }
 }

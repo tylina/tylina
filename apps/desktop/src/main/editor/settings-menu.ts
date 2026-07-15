@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 
 import type {
   ColorThemePreference,
+  MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
 import {
@@ -99,6 +100,31 @@ export function createWhitespaceHintDisplaySubmenu({
       type: 'radio',
       checked: selectedDisplay === 'color',
       click: () => onSetDisplay('color')
+    }
+  ]
+}
+
+export function createMathConversionSubmenu({
+  selectedMode,
+  onSetMode,
+  locale = 'en'
+}: {
+  selectedMode: MathConversionPreference
+  onSetMode: (mode: MathConversionPreference) => void
+  locale?: AppLocale
+}): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: translate(locale, 'menu.mathConversionMitex'),
+      type: 'radio',
+      checked: selectedMode === 'mitex',
+      click: () => onSetMode('mitex')
+    },
+    {
+      label: translate(locale, 'menu.mathConversionNative'),
+      type: 'radio',
+      checked: selectedMode === 'native-typst',
+      click: () => onSetMode('native-typst')
     }
   ]
 }
