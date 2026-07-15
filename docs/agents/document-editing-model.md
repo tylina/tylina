@@ -125,6 +125,8 @@ Provider 能证明一个粗 source range 与当前输出相关，但不能给出
 
 Placeholder active 时，点击其它位置必须先结束旧 anchor preview，再正常命中新 target；render generation 在 pointer down/up 之间变化不能吞掉仍在 click tolerance 内的点击。
 
+只有 primary pointerdown 从 Typst page 开始的 pointer sequence 才能产生 Document click 或 drag resolution。浮动按钮、Lens、popover 等 overlay 自己持有的 pointerdown 即使其 pointerup 冒泡到 page，也必须被 Document 忽略，不能重算 selection 或关闭刚打开的编辑面。
+
 ### 双击、拖选与 Shift-click
 
 - 双击选择 provider-confirmed 最小文本单元或最小可编辑语义范围；

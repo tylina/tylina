@@ -38,7 +38,7 @@ export function createDocumentPointerEndAction({
   hasSelectedSourceRange: boolean
 }): DocumentPointerEndAction {
   if (!anchor) {
-    return 'click'
+    return 'ignore'
   }
 
   if (currentSourceRevision !== anchor.sourceRevision) {

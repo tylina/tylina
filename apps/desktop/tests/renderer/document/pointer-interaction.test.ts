@@ -10,6 +10,18 @@ const anchor = {
 }
 
 describe('document pointer interaction', () => {
+  test('ignores a pointer up that was not started by the document page', () => {
+    expect(
+      createDocumentPointerEndAction({
+        anchor: null,
+        point: { clientPoint: { x: 122, y: 141 }, shiftKey: false },
+        currentRenderGeneration: 8,
+        currentSourceRevision: 3,
+        hasSelectedSourceRange: true
+      })
+    ).toBe('ignore')
+  })
+
   test('keeps a click active when an anchor preview render completes before pointer up', () => {
     expect(
       createDocumentPointerEndAction({

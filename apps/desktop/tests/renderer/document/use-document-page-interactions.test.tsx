@@ -29,6 +29,46 @@ afterEach(() => {
 })
 
 describe('Document page interactions', () => {
+  test('ignores pointer up bubbling from a document overlay without a page-owned pointer start', async () => {
+    const state = renderState(createInitialEditorState('#rect[]'))
+    const selectedRange = sourceRange(state, 0, 7)
+    const stateRef = { current: applySelectedSourceRange(state, selectedRange) }
+    const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForSourceOffset = vi.fn()
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPageDragEnd({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 },
+        clientPoint: { x: 12, y: 16 },
+        shiftKey: false
+      })
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(stateRef.current.selectedSourceRange).toEqual(selectedRange)
+  })
+
   test('anchors an unselected semantic blank point at the final source line', async () => {
     const source = 'Alpha\nOmega'
     const state = renderState(createInitialEditorState(source))
