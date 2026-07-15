@@ -7,7 +7,7 @@ const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url)
 const mainFilePath = '/workspace/main.typ'
 
 test('preserves open-ended target capabilities through the real sidecar adapter', async () => {
-  const source = 'A #sym.AA'
+  const source = 'A #sym.AA;'
   const symbolStart = source.indexOf('#sym.AA')
   const workspace = createWorkspaceState({
     rootPath: '/workspace',
@@ -36,7 +36,11 @@ test('preserves open-ended target capabilities through the real sidecar adapter'
 
     expect(target).toMatchObject({
       kind: 'visibleStructure',
-      openEnded: true
+      openEnded: true,
+      range: {
+        start: { offset: symbolStart },
+        end: { offset: source.length }
+      }
     })
   } finally {
     client.dispose()

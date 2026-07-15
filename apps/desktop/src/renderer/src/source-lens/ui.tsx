@@ -68,6 +68,7 @@ export function SourceLensEditor({
   pageSize,
   value,
   historyRequest,
+  hasOwnedToolFocus = false,
   initialSelection,
   triggerKind,
   canCommit,
@@ -85,6 +86,7 @@ export function SourceLensEditor({
   pageSize: { width: number; height: number }
   value: string
   historyRequest: SourceLensHistoryRequest | null
+  hasOwnedToolFocus?: boolean
   initialSelection?: SourceLensTextSelection
   triggerKind?: SourceLensDraft['triggerKind']
   canCommit: boolean
@@ -232,6 +234,7 @@ export function SourceLensEditor({
       data-testid="source-lens"
       data-source-lens-measured={isSourceLensMeasured ? 'true' : 'false'}
       data-source-lens-horizontal={anchor.horizontalPlacement}
+      data-source-lens-owned-tool-active={hasOwnedToolFocus ? 'true' : undefined}
       data-source-lens-size={sourceLensSizing.size}
       data-source-lens-vertical={
         sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement

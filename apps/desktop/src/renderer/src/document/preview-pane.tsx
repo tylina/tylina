@@ -88,6 +88,7 @@ export function PreviewPane({
   renderedFeedbackScrollAlignment = 'nearest',
   sourceLensDraft,
   sourceLensHistoryRequest,
+  sourceLensOwnedToolActive = false,
   preserveInputBridgePlacement = false,
   documentFocusRequest = 0,
   canCommitSourceLensDraft,
@@ -134,6 +135,7 @@ export function PreviewPane({
   renderedFeedbackScrollAlignment?: DocumentScrollAlignment
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
+  sourceLensOwnedToolActive?: boolean
   preserveInputBridgePlacement?: boolean
   documentFocusRequest?: number
   canCommitSourceLensDraft: boolean
@@ -776,6 +778,7 @@ export function PreviewPane({
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
                     historyRequest={sourceLensHistoryRequest ?? null}
+                    hasOwnedToolFocus={sourceLensOwnedToolActive}
                     initialSelection={sourceLensDraft.initialSelection}
                     triggerKind={sourceLensDraft.triggerKind}
                     canCommit={canCommitSourceLensDraft}

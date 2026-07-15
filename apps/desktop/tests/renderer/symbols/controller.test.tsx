@@ -86,6 +86,38 @@ describe('Symbol Palette controller', () => {
     await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
     expect(lens.focus).toHaveBeenCalledOnce()
   })
+
+  test('shows the source-only terminator in a markup Lens', async () => {
+    const initialState = createInitialEditorState('中\n')
+    const originalDocument = createSourceEditorDocument({
+      workspace: initialState.workspace,
+      filePath: initialState.workspace.mainFilePath
+    })
+    const languageContext = createSourceLensLanguageContext({
+      document: originalDocument,
+      replaceRange: { start: 1, end: 1 },
+      value: '',
+      selection: { start: 0, end: 0 },
+      version: originalDocument.version + 1,
+      sessionId: 18
+    })
+    const lens = createLensEditor('', { start: 0, end: 0 })
+    commandTarget = registerMonacoCommandTarget(lens.editor, { surface: 'lens' })
+    commandTarget.activate()
+    await renderHarness(initialState, languageContext, createLanguageSession('markup'))
+
+    act(() => harness?.controller.open())
+    await act(async () => {
+      await harness?.controller.insertSymbol({
+        id: 'sym.alpha',
+        category: 'greek',
+        value: 'α'
+      })
+    })
+
+    expect(lens.readValue()).toBe('#sym.alpha;')
+    expect(readCanonicalSource()).toBe('中\n')
+  })
 })
 
 async function renderHarness(
@@ -119,13 +151,15 @@ async function renderHarness(
   await act(async () => root?.render(<Harness />))
 }
 
-function createLanguageSession(): SourceEditorLanguageServiceSession {
+function createLanguageSession(
+  mode: 'math' | 'markup' = 'math'
+): SourceEditorLanguageServiceSession {
   return {
     client: {} as never,
     supportsCompletionItemResolve: () => false,
     syncDocument: vi.fn(),
     exportDocument: vi.fn(),
-    executeSyncedCommand: vi.fn(async () => [{ mode: 'math' }]) as never,
+    executeSyncedCommand: vi.fn(async () => [{ mode }]) as never,
     requestSyncedDocumentSymbols: vi.fn(),
     requestSyncedWorkspaceSymbols: vi.fn(),
     closeDocument: vi.fn(),

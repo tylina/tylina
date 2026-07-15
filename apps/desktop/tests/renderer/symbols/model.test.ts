@@ -41,19 +41,19 @@ describe('symbol palette model', () => {
       })
 
     expect(insertion('math')).toBe('alpha')
-    expect(insertion('markup')).toBe('#sym.alpha')
+    expect(insertion('markup')).toBe('#sym.alpha;')
     expect(insertion('comment')).toBe('#sym.alpha')
     expect(insertion('code')).toBe('sym.alpha')
   })
 
-  test('leaves markup expression boundaries to the Typst-aware edit planner', () => {
+  test('terminates Symbol Picker markup expressions without changing surrounding spacing', () => {
     expect(createSymbolInsertionText({
       symbol: symbols[0],
       mode: 'markup',
       source: '中文',
       startOffset: 1,
       endOffset: 1
-    })).toBe('#sym.alpha')
+    })).toBe('#sym.alpha;')
 
     expect(createSymbolInsertionText({
       symbol: symbols[0],
@@ -61,7 +61,7 @@ describe('symbol palette model', () => {
       source: '中 ',
       startOffset: 1,
       endOffset: 1
-    })).toBe('#sym.alpha')
+    })).toBe('#sym.alpha;')
 
     expect(createSymbolInsertionText({
       symbol: symbols[0],
@@ -69,6 +69,6 @@ describe('symbol palette model', () => {
       source: '中\n',
       startOffset: 1,
       endOffset: 1
-    })).toBe('#sym.alpha')
+    })).toBe('#sym.alpha;')
   })
 })

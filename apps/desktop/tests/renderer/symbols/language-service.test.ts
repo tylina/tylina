@@ -89,7 +89,7 @@ describe('symbol palette Tinymist bridge', () => {
     }))
   })
 
-  test('keeps a markup symbol lexically separate from adjacent Chinese text', async () => {
+  test('terminates a markup symbol without inserting visible whitespace', async () => {
     const source = '中文\n'
     const workspace = createWorkspaceState({
       rootPath: '/project',
@@ -104,11 +104,8 @@ describe('symbol palette Tinymist bridge', () => {
       startOffset: 1,
       endOffset: 1,
       symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
-      prepareSourceEdit: async (request) => ({
-        replacement: `${request.replacement} `,
-        trailingSeparator: ' '
-      })
-    })).resolves.toBe('#sym.alpha ')
+      prepareSourceEdit: async (request) => ({ replacement: request.replacement })
+    })).resolves.toBe('#sym.alpha;')
   })
 
   test('preserves a following newline accepted by the source edit planner', async () => {
@@ -127,7 +124,7 @@ describe('symbol palette Tinymist bridge', () => {
       endOffset: 1,
       symbol: { id: 'sym.alpha', category: 'greek', value: 'α' },
       prepareSourceEdit: keepCandidateReplacement
-    })).resolves.toBe('#sym.alpha')
+    })).resolves.toBe('#sym.alpha;')
   })
 
   test('separates a math symbol from identifiers on both sides', async () => {

@@ -9,6 +9,11 @@ fn token_ended_visual_structures_select_before_crossing_their_terminator() {
     ] {
         let structure_start = source.find(expression).expect("fixture has expression");
         let structure_end = structure_start + expression.len();
+        let atomic_end = if source.as_bytes().get(structure_end) == Some(&b';') {
+            structure_end + 1
+        } else {
+            structure_end
+        };
         let selected_offset = structure_end + 1;
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
         let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
@@ -48,10 +53,40 @@ fn token_ended_visual_structures_select_before_crossing_their_terminator() {
         for target in [target, from_left] {
             assert_eq!(target.kind.as_str(), "visibleStructure");
             assert_eq!(target.range.start.offset, structure_start);
-            assert_eq!(target.range.end.offset, structure_end);
+            assert_eq!(target.range.end.offset, atomic_end);
             assert!(target.open_ended);
         }
     }
+}
+
+#[test]
+fn semicolon_terminated_open_expression_deletes_as_one_source_target() {
+    let source = "#sym.AA;\n";
+    let atomic_end = source.find('\n').expect("fixture has line ending");
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            atomic_end,
+            Some(DocumentTargetContext {
+                selected_start_offset: atomic_end,
+                selected_end_offset: atomic_end,
+                origin_start_offset: Some(atomic_end),
+                origin_end_offset: Some(atomic_end),
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("deletion target query should run")
+        .expect("terminated symbol should remain one deletion target");
+
+    assert_eq!(
+        &source[target.range.start.offset..target.range.end.offset],
+        "#sym.AA;"
+    );
+    assert!(target.open_ended);
 }
 
 #[test]

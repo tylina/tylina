@@ -161,7 +161,10 @@ export function createSymbolInsertionText({
   if (mode === 'math') {
     return separateFromIdentifiers(stripSymbolPrefix(symbol.id), before, after)
   }
-  if (mode === 'markup' || mode === 'comment') {
+  if (mode === 'markup') {
+    return `#${symbol.id};`
+  }
+  if (mode === 'comment') {
     return `#${symbol.id}`
   }
   if (mode === 'code') {

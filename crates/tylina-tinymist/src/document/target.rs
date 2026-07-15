@@ -7,7 +7,10 @@ use super::paired::{
     document_paired_deletion_boundary_target, document_paired_selection_target,
     document_paired_target_for_node,
 };
+use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
 use super::text_slot::is_visible_text_slot_without_rendered_caret;
+
+pub(crate) use super::target_range::document_target_source_range;
 
 use crate::{
     SourceMappingError,
@@ -411,8 +414,17 @@ pub(crate) fn document_target_kind_for_node_range(
         return DocumentTargetKind::InvisibleSource;
     }
 
-    let rendered_boxes =
-        rendered_exact_selection_boxes_for_source_range(doc, source, range.start, range.end);
+    let render_range = if is_open_ended_document_target_node(target_node) {
+        document_target_core_source_range(target_node)
+    } else {
+        range.clone()
+    };
+    let rendered_boxes = rendered_exact_selection_boxes_for_source_range(
+        doc,
+        source,
+        render_range.start,
+        render_range.end,
+    );
     if !rendered_boxes.is_empty() {
         return DocumentTargetKind::VisibleStructure;
     }
@@ -425,8 +437,13 @@ pub(crate) fn document_target_kind_for_node_range(
         return DocumentTargetKind::ProviderCoarse;
     }
 
-    if rendered_containing_selection_boxes_for_source_range(doc, source, range.start, range.end)
-        .is_empty()
+    if rendered_containing_selection_boxes_for_source_range(
+        doc,
+        source,
+        render_range.start,
+        render_range.end,
+    )
+    .is_empty()
     {
         DocumentTargetKind::InvisibleSource
     } else {
@@ -779,7 +796,11 @@ fn collect_document_target_boundary_node<'a>(
             document_target_semantic_node_for_node(&node).unwrap_or_else(|| node.clone());
         let range = document_target_source_range(&semantic_node);
         let is_boundary = match direction {
-            DocumentTargetDirection::Left | DocumentTargetDirection::Up => range.end == cursor,
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+                range.end == cursor
+                    || (range.end > cursor
+                        && document_target_core_source_range(&semantic_node).end == cursor)
+            }
             DocumentTargetDirection::Right | DocumentTargetDirection::Down => range.start == cursor,
         };
 
@@ -901,64 +922,6 @@ fn is_intrinsically_invisible_document_target_node(node: &LinkedNode) -> bool {
             | SyntaxKind::LineComment
             | SyntaxKind::BlockComment
     )
-}
-
-fn is_open_ended_document_target_node(node: &LinkedNode) -> bool {
-    if matches!(
-        node.kind(),
-        SyntaxKind::Ident | SyntaxKind::FieldAccess | SyntaxKind::Ref
-    ) {
-        return true;
-    }
-
-    let range = document_target_source_range(node);
-    node.children().any(|child| {
-        document_target_source_range(&child) == range && is_open_ended_document_target_node(&child)
-    })
-}
-
-fn source_range_with_preceding_hash_leaf(node: &LinkedNode) -> Range<usize> {
-    let range = node.range();
-    let Some(left_leaf) = node.leftmost_leaf() else {
-        return range;
-    };
-    let Some(previous_leaf) = left_leaf.prev_leaf() else {
-        return range;
-    };
-    if previous_leaf.kind() == SyntaxKind::Hash && previous_leaf.range().end == range.start {
-        previous_leaf.range().start..range.end
-    } else {
-        range
-    }
-}
-
-pub(crate) fn document_target_source_range(node: &LinkedNode) -> Range<usize> {
-    let mut range = source_range_with_preceding_hash_leaf(node);
-    extend_document_target_suffix_range(node, &mut range);
-    range
-}
-
-fn extend_document_target_suffix_range(node: &LinkedNode, range: &mut Range<usize>) {
-    let mut current = node.clone();
-
-    while let Some(next) = current.next_sibling() {
-        if next.kind().is_trivia() {
-            current = next;
-            continue;
-        }
-
-        if next.kind() == SyntaxKind::ContentBlock {
-            range.end = next.range().end;
-            current = next;
-            continue;
-        }
-
-        if next.kind() == SyntaxKind::Label {
-            range.end = next.range().end;
-        }
-
-        break;
-    }
 }
 
 pub(crate) fn block_equation_target_range_for_node(node: &LinkedNode) -> Option<Range<usize>> {

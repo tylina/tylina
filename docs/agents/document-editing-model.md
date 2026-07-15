@@ -150,7 +150,7 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 
 ### 结构外部与内部
 
-结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。没有显式右定界符的 identifier、field access 与 ref 都由 provider 标注为 open-ended target：从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生非法邻接 caret。Target 的 exact-visible、provider-coarse 或 invisible 分类仍完全来自同一套 compiled mapping 质量与可见性规则，不能按 identifier、函数名或示例文本改写分类；`openEnded` 只描述边界能力，不改变分类。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
+结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。没有显式右定界符的 identifier、field access 与 ref 都由 provider 标注为 open-ended target：从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生非法邻接 caret。紧邻的分号是 source-only 原子终止符，selection/delete range 包含它；空白与换行仍属于 target 外部。Target 的 exact-visible、provider-coarse 或 invisible 分类仍完全来自同一套 compiled mapping 质量与可见性规则，不能按 identifier、函数名或示例文本改写分类；`openEnded` 只描述边界能力，不改变分类。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
 
 即使 attached content 为空、暂时没有 rendered box（例如通用的 content-bearing call），provider 仍按 syntax-backed attached content 把它归为 visible structure；不能因零几何把它误归为 invisible source，也不能按函数名特判。
 
@@ -358,7 +358,7 @@ Replacement range 在 lens 生命周期内不可由 placeholder、selection boxe
 Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
 - 同一时刻只有一个 foreground compile-input owner。Lens 第一次 draft edit 必须原子接管并关闭用于触发定位的 anchor/composition；禁止让 stale anchor 在 workspace 派生阶段覆盖 Lens draft；
-- 每个有变化的 Lens draft 在 preview 前先请求 Typst-aware `SourceEditPlan`。Plan 以 exact canonical file/range 和完整 candidate replacement 为输入；若 provider 证明 open-ended identifier、field access、reference 或 math identifier 会吞并/附着右侧源码，或停在文件末尾缺少安全退出位，则返回 trailing separator。前端不能按 `#val`、`sym`、函数名或 regex 自行补空格。Planner 使用 single-flight + latest-pending：Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；同一个 exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。Symbol Picker 等 source tool 在 Lens 内先用 exact draft document 向 Tinymist 查询 mode，再作为一次 Lens-local Monaco edit 写入当前 selection，随后由正常 Lens draft/plan/preview 管线处理；工具不得绕过 Lens 直接写 canonical source。闭合表达式与 provider 已确认的合法分隔符保持原样；
+- 每个有变化的 Lens draft 在 preview 前先请求 Typst-aware `SourceEditPlan`。Plan 以 exact canonical file/range 和完整 candidate replacement 为输入；若 provider 证明 open-ended identifier、field access、reference 或 math identifier 会吞并/附着右侧源码，或停在文件末尾缺少安全退出位，则返回 trailing separator。前端不能按 `#val`、函数名或 regex 推断任意用户源码的分隔方式。Planner 使用 single-flight + latest-pending：Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；同一个 exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。Symbol Picker 在 markup 中明确生成 `#sym.name;`，其它 mode 保持各自语法；在 Lens 内先用 exact draft document 向 Tinymist 查询 mode，再作为一次 Lens-local Monaco edit 写入当前 selection，随后由正常 Lens draft/plan/preview 管线处理。工具不得绕过 Lens 直接写 canonical source，也不得改写用户已有的空白、换行或分号风格；
 
 - 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
 - 失败: 保留最近成功 preview，显示轻量错误；
@@ -373,7 +373,7 @@ Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标�
 - Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用，并同步 commit；pending 或失败时保持 Lens，不写 canonical source/history；
 - Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变；
 - 空 Lens 中 Backspace 表示从左边界 finish，与边界 Left 走同一生命周期：exact 空 draft 已成功则确认删除，已失败则取消，pending 则等待；非空时正常删除。只有 Escape/x 无条件取消；
-- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。显式 Escape/x 始终 cancel。
+- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。工具持有键盘焦点时继续显示 Monaco 当前 caret/selection，但 caret 不闪烁且不建立第二个输入 owner；工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。显式 Escape/x 始终 cancel。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 

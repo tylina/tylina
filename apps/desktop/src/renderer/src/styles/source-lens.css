@@ -119,6 +119,15 @@
   background: transparent;
 }
 
+.sourceLens[data-source-lens-owned-tool-active='true']
+  .sourceLensMonacoEditor
+  .cursors-layer
+  > .cursor {
+  visibility: visible !important;
+  opacity: 0.72;
+  animation: none !important;
+}
+
 .sourceLensActions {
   position: absolute;
   top: 0;

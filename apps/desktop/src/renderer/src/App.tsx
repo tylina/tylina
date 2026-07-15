@@ -674,6 +674,7 @@ export function App({
       prefixArea={documentPrefixAreaNode}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
+      sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
       documentFocusRequest={
         sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest +

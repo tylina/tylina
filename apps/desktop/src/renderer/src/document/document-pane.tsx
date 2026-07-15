@@ -36,6 +36,7 @@ export interface DocumentPaneProps {
   prefixArea: ReactNode
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
+  sourceLensOwnedToolActive: boolean
   documentFocusRequest: number
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
@@ -88,6 +89,7 @@ export function DocumentPane({
   prefixArea,
   sourceLensDraft,
   sourceLensHistoryRequest,
+  sourceLensOwnedToolActive,
   documentFocusRequest,
   canCommitSourceLensDraft,
   canOpenSourceLens,
@@ -148,6 +150,7 @@ export function DocumentPane({
       }
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
+      sourceLensOwnedToolActive={sourceLensOwnedToolActive}
       preserveInputBridgePlacement={
         !sourceLensDraft && shouldRetainDocumentInputBridgePlacement(state)
       }

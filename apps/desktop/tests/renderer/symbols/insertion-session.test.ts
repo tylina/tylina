@@ -22,7 +22,7 @@ describe('symbol insertion session', () => {
     const next = advanceSymbolInsertionSession({
       session,
       sourceRevision: 5,
-      insertionText: '#sym.alpha '
+      insertionText: '#sym.alpha;'
     })
 
     expect(next).toEqual({
