@@ -4,8 +4,10 @@ import { dirname, join } from 'node:path'
 import type {
   BibliographyEntry,
   DocumentTarget,
+  SourceCommandPlan,
   SourceEditPlan,
-  SourceRange
+  SourceRange,
+  WorkspaceState
 } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
@@ -18,6 +20,7 @@ import {
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
   type PrepareSourceEditRequest,
+  type PrepareSourceCommandRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
   type IncrementalSvgFrame,
@@ -36,6 +39,15 @@ export interface SidecarProcessOptions {
 
 type SidecarEnvironment = Record<string, string | undefined>
 
+const SOURCE_COMMAND_WORKSPACE: WorkspaceState = {
+  rootPath: '/tylina/source-command',
+  mainFilePath: '/tylina/source-command/main.typ',
+  sourceRevision: 0,
+  renderGeneration: 0,
+  files: {},
+  resources: {}
+}
+
 export interface DocumentIntelligenceService {
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
@@ -43,6 +55,7 @@ export interface DocumentIntelligenceService {
     request: CompileToIncrementalSvgFrameRequest
   ): Promise<IncrementalSvgFrame>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
+  prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -100,6 +113,16 @@ export function createDocumentIntelligenceService(
         startOffset: request.startOffset,
         endOffset: request.endOffset,
         replacement: request.replacement
+      })
+    },
+
+    async prepareSourceCommand(request) {
+      return client.prepareSourceCommand({
+        workspace: SOURCE_COMMAND_WORKSPACE,
+        source: request.source,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset,
+        command: request.command
       })
     },
 
@@ -183,6 +206,9 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, (_event, request) =>
     service.prepareSourceEdit(request as PrepareSourceEditRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, (_event, request) =>
+    service.prepareSourceCommand(request as PrepareSourceCommandRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

@@ -102,6 +102,7 @@ import { usePresenterController } from './presenter/use-presenter-controller'
 import { PresenterSpeakerView } from './presenter/speaker-view'
 import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
+import { executeSourceCommand } from './editor/source-command'
 
 export function App({
   initialEditorState,
@@ -570,22 +571,13 @@ export function App({
       documentSourceCommandsRef.current?.insertMarkup(command)
     },
     onInsertImage: (command) => insertImageCommandRef.current(command),
-    onFormatInline: (command) => {
-      const state = editorStateRef.current
-      if (
-        sourceLensDraftRef.current ||
-        state.activeEditingSurface === 'source' ||
-        state.activeEditingSurface === 'prefix'
-      ) {
-        insertIntoActiveMonacoEditor(command)
-        return
-      }
-      if (command === 'strong-emphasis' || command === 'emphasis') {
-        toggleDocumentInlineStyle(command === 'strong-emphasis' ? 'strong' : 'emph')
-        return
-      }
-      documentSourceCommandsRef.current?.insertMarkup(command)
-    },
+    onFormat: (command) => void executeSourceCommand({
+      api: documentIntelligence,
+      command,
+      state: editorStateRef.current,
+      repository: editorSourceRuntimeRef.current!.repository,
+      documentCommands: documentSourceCommandsRef.current!
+    }),
     onFormatDocument: () => {
       const state = editorStateRef.current
       if (
@@ -931,7 +923,13 @@ export function App({
       shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
       history: (direction) => editorHistoryCommandRef.current(direction),
       sourceCommands: {
-        insertLineBelow: () => documentSourceCommandsRef.current!.insertLineBelow(),
+        execute: (command) => void executeSourceCommand({
+          api: documentIntelligence,
+          command,
+          state: editorStateRef.current,
+          repository: editorSourceRuntimeRef.current!.repository,
+          documentCommands: documentSourceCommandsRef.current!
+        }),
         insertText: documentPlannedInput.insertText,
         wrapSelection: (marker) => documentSourceCommandsRef.current!.wrapSelection(marker)
       },

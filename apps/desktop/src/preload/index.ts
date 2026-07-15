@@ -17,7 +17,7 @@ import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 import {
   EDITOR_COMMAND_CHANNELS,
-  normalizeFormatInlineCommand,
+  normalizeFormatCommand,
   normalizeInsertImageCommand,
   normalizeInsertMarkupCommand
 } from '../shared/editor-commands'
@@ -82,13 +82,13 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.redo, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.redo, listener)
     },
-    onFormatInline(handler) {
+    onFormat(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
-        const command = normalizeFormatInlineCommand(value)
+        const command = normalizeFormatCommand(value)
         if (command) handler(command)
       }
-      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.formatInline, listener)
-      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.formatInline, listener)
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.format, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.format, listener)
     },
     onFormatDocument(handler) {
       const listener = (): void => handler()
@@ -171,6 +171,9 @@ const api: TylinaApi = {
     },
     prepareSourceEdit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, request)
+    },
+    prepareSourceCommand(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, request)
     },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)

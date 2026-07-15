@@ -74,16 +74,6 @@ function createRelativeReplacement(
       return createPairedReplacement(selected, 'strong', '*', '*')
     case 'emphasis':
       return createPairedReplacement(selected, 'emphasis', '_', '_')
-    case 'underline': {
-      const content = selected || 'text'
-      const text = `#underline[${content}]`
-      return selectPlaceholderOrStructure(
-        text,
-        selected,
-        '#underline['.length,
-        content.length
-      )
-    }
     case 'raw-text':
       return createPairedReplacement(selected, 'text', '`', '`')
     case 'inline-math':

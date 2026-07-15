@@ -1,4 +1,5 @@
 import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
+import type { SourceCommandPlan } from '@tylina/document-intelligence'
 import { createInsertMenuEdit } from '../../editor/insert-menu'
 
 interface MonacoPosition {
@@ -168,6 +169,60 @@ export function insertIntoActiveMonacoEditor(command: InsertMarkupCommand): bool
   return true
 }
 
+export function applySourceCommandPlanToActiveMonacoEditor({
+  surface,
+  expectedValue,
+  plan
+}: {
+  surface: MonacoCommandTargetMetadata['surface']
+  expectedValue: string
+  plan: SourceCommandPlan
+}): boolean {
+  const editor = activeTarget?.editor
+  const metadata = activeTarget?.metadata
+  const model = editor?.getModel?.()
+  if (
+    metadata?.surface !== surface ||
+    !editor ||
+    !model ||
+    !editor.executeEdits ||
+    !editor.setSelection ||
+    model.getValue() !== expectedValue ||
+    !isValidSourceCommandPlan(plan, expectedValue.length)
+  ) {
+    return false
+  }
+
+  const edits = plan.edits.map((edit) => {
+    const start = model.getPositionAt(edit.startOffset)
+    const end = model.getPositionAt(edit.endOffset)
+    return {
+      range: {
+        startLineNumber: start.lineNumber,
+        startColumn: start.column,
+        endLineNumber: end.lineNumber,
+        endColumn: end.column
+      },
+      text: edit.replacement,
+      forceMoveMarkers: true
+    }
+  })
+  editor.pushUndoStop?.()
+  if (!editor.executeEdits('tylina.source-command', edits)) return false
+
+  const selectionStart = model.getPositionAt(plan.selectionStartOffset)
+  const selectionEnd = model.getPositionAt(plan.selectionEndOffset)
+  editor.setSelection({
+    startLineNumber: selectionStart.lineNumber,
+    startColumn: selectionStart.column,
+    endLineNumber: selectionEnd.lineNumber,
+    endColumn: selectionEnd.column
+  })
+  editor.pushUndoStop?.()
+  editor.focus()
+  return true
+}
+
 export function applyTextEditToActiveMonacoEditor({
   surface,
   expectedValue,
@@ -233,6 +288,28 @@ export function applyTextEditToActiveMonacoEditor({
       expectedValue.slice(selection.end),
     selection: { start: nextOffset, end: nextOffset }
   }
+}
+
+function isValidSourceCommandPlan(plan: SourceCommandPlan, sourceLength: number): boolean {
+  if (
+    plan.selectionStartOffset < 0 ||
+    plan.selectionEndOffset < plan.selectionStartOffset
+  ) return false
+
+  let previousEnd = -1
+  let resultingLength = sourceLength
+  const edits = [...plan.edits].sort((left, right) => left.startOffset - right.startOffset)
+  for (const edit of edits) {
+    if (
+      edit.startOffset < 0 ||
+      edit.endOffset < edit.startOffset ||
+      edit.endOffset > sourceLength ||
+      edit.startOffset < previousEnd
+    ) return false
+    previousEnd = edit.endOffset
+    resultingLength += edit.replacement.length - (edit.endOffset - edit.startOffset)
+  }
+  return plan.selectionEndOffset <= resultingLength
 }
 
 export function focusActiveMonacoEditor(): boolean {

@@ -95,6 +95,25 @@ describe('document keyboard controller', () => {
       'emph'
     )
   })
+
+  test('routes list Tab, universal line indentation, and page-break shortcuts through provider commands', () => {
+    const controls = createControls()
+
+    routeDocumentKeyboardEvent(keyboardEvent('Tab'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Tab', { shiftKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent(']', { metaKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('[', { ctrlKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Enter', { metaKey: true }), controls)
+
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(1, 'indentList')
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(2, 'outdentList')
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(3, 'indentLines')
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(4, 'outdentLines')
+    expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(
+      5,
+      'insertLineAfterOrPageBreak'
+    )
+  })
 })
 
 function createControls(): DocumentKeyboardControls {
@@ -105,7 +124,7 @@ function createControls(): DocumentKeyboardControls {
     shouldOpenSelectionLensOnEnter: false,
     history: vi.fn(),
     sourceCommands: {
-      insertLineBelow: vi.fn(),
+      execute: vi.fn(),
       insertText: vi.fn(),
       wrapSelection: vi.fn()
     },

@@ -13,7 +13,7 @@ import type {
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
 import { translate, type AppLocale, type LocalePreference } from '../../shared/locale'
 import type {
-  FormatInlineCommand,
+  FormatCommand,
   InsertMarkupCommand
 } from '../../shared/editor-commands'
 import {
@@ -52,7 +52,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter,
   onUndo,
   onRedo,
-  onFormatInline,
+  onFormat,
   onFormatDocument,
   onOpenHistory,
   onToggleTerminalMaximized,
@@ -92,7 +92,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter: () => void
   onUndo: () => void
   onRedo: () => void
-  onFormatInline: (command: FormatInlineCommand) => void
+  onFormat: (command: FormatCommand) => void
   onFormatDocument: () => void
   onOpenHistory: () => void
   onToggleTerminalMaximized: () => void
@@ -205,7 +205,7 @@ export function createApplicationMenuTemplate({
       label: translate(locale, 'menu.format'),
       submenu: createFormatSubmenu({
         locale,
-        onFormatInline,
+        onFormat,
         onFormatDocument
       })
     },
@@ -398,28 +398,37 @@ function createInsertSubmenu({
 
 function createFormatSubmenu({
   locale,
-  onFormatInline,
+  onFormat,
   onFormatDocument
 }: {
   locale: AppLocale
-  onFormatInline: (command: FormatInlineCommand) => void
+  onFormat: (command: FormatCommand) => void
   onFormatDocument: () => void
 }): MenuItemConstructorOptions[] {
-  const formatInline = (
+  const format = (
     key: Parameters<typeof translate>[1],
-    command: FormatInlineCommand,
+    command: FormatCommand,
     accelerator?: string
   ): MenuItemConstructorOptions => ({
     label: translate(locale, key),
     ...(accelerator ? { accelerator } : {}),
-    click: () => onFormatInline(command)
+    click: () => onFormat(command)
   })
 
   return [
-    formatInline('menu.strongEmphasis', 'strong-emphasis', 'CmdOrCtrl+B'),
-    formatInline('menu.emphasis', 'emphasis', 'CmdOrCtrl+I'),
-    formatInline('menu.underline', 'underline', 'CmdOrCtrl+U'),
-    formatInline('menu.rawText', 'raw-text'),
+    format('menu.strongEmphasis', 'toggleStrong', 'CmdOrCtrl+B'),
+    format('menu.emphasis', 'toggleEmphasis', 'CmdOrCtrl+I'),
+    format('menu.underline', 'toggleUnderline', 'CmdOrCtrl+U'),
+    format('menu.rawText', 'toggleRaw'),
+    { type: 'separator' },
+    format('menu.highlight', 'toggleHighlight', 'CmdOrCtrl+H'),
+    format('menu.strikethrough', 'toggleStrikethrough', 'CmdOrCtrl+Shift+U'),
+    { type: 'separator' },
+    format('menu.superscript', 'toggleSuperscript', 'CmdOrCtrl+Shift+='),
+    format('menu.subscript', 'toggleSubscript', 'CmdOrCtrl+Shift+-'),
+    { type: 'separator' },
+    format('menu.increaseHeading', 'increaseHeading', 'CmdOrCtrl+Shift+]'),
+    format('menu.decreaseHeading', 'decreaseHeading', 'CmdOrCtrl+Shift+['),
     { type: 'separator' },
     {
       label: translate(locale, 'menu.formatDocument'),

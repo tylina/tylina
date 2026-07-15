@@ -21,6 +21,7 @@ import type { MonacoWorkspaceSourceRepository } from './monaco-workspace-source-
 import type { WorkspaceSourceEditResult } from './types'
 import { applyDocumentPlaceholderAnchorRange } from '../state/document-targets'
 import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
+import type { SourceCommandPlan } from '@tylina/document-intelligence'
 import { createInsertMenuEdit } from '../insert-menu'
 
 interface AcceptedSelection {
@@ -116,6 +117,68 @@ export class DocumentSourceCommands {
         start: edit.selectionStart,
         end: edit.selectionEnd
       }
+    })
+  }
+
+  applySourceCommandPlan({
+    expectedSource,
+    expectedSelection,
+    plan
+  }: {
+    expectedSource: string
+    expectedSelection: SourceSelection
+    plan: SourceCommandPlan
+  }): WorkspaceSourceEditResult | null {
+    const context = this.#createContext({ allowSemanticTarget: true })
+    if (
+      !context ||
+      context.source !== expectedSource ||
+      !isSameSourceSelection(context.selection, expectedSelection)
+    ) {
+      return null
+    }
+    const nextSource = applySourceCommandEdits(context.source, plan)
+    if (nextSource === null) return null
+    return this.#applyEdits(context, {
+      edits: plan.edits.map((edit) => ({
+        start: edit.startOffset,
+        end: edit.endOffset,
+        insert: edit.replacement
+      })),
+      operation: { kind: 'standalone' },
+      afterSelection: {
+        start: plan.selectionStartOffset,
+        end: plan.selectionEndOffset
+      },
+      nextSource
+    })
+  }
+
+  applySourceCommandPlanPreservingSelection({
+    expectedSource,
+    plan
+  }: {
+    expectedSource: string
+    plan: SourceCommandPlan
+  }): WorkspaceSourceEditResult | null {
+    const context = this.#createContext({ allowSemanticTarget: true })
+    if (!context || context.source !== expectedSource) {
+      return null
+    }
+    const nextSource = applySourceCommandEdits(context.source, plan)
+    if (nextSource === null) return null
+    return this.#applyEdits(context, {
+      edits: plan.edits.map((edit) => ({
+        start: edit.startOffset,
+        end: edit.endOffset,
+        insert: edit.replacement
+      })),
+      operation: {
+        kind: 'typing',
+        text: plan.edits.map((edit) => edit.replacement).join('')
+      },
+      afterSelection: transformSelectionForSourceCommand(context.selection, plan),
+      nextSource
     })
   }
 
@@ -566,20 +629,43 @@ export class DocumentSourceCommands {
       start: edit.start + edit.insert.length,
       end: edit.start + edit.insert.length
     }
+    return this.#applyEdits(context, {
+      edits: [{ start: edit.start, end: edit.end, insert: edit.insert }],
+      operation: edit.operation,
+      afterSelection,
+      nextSource,
+      usePlaceholderAnchor: edit.usePlaceholderAnchor
+    })
+  }
+
+  #applyEdits(
+    context: DocumentSourceCommandContext,
+    edit: {
+      edits: Array<{ start: number; end: number; insert: string }>
+      operation:
+        | { kind: 'typing'; text: string }
+        | { kind: 'delete-left'; crossesLineBoundary?: boolean }
+        | { kind: 'delete-right'; crossesLineBoundary?: boolean }
+        | { kind: 'standalone' }
+      afterSelection: SourceSelection
+      nextSource: string
+      usePlaceholderAnchor?: boolean
+    }
+  ): WorkspaceSourceEditResult {
     const result = context.repository.applyDocumentTextEdit({
       workspaceId: context.workspaceId,
       workspaceRevision: context.workspaceRevision,
       filePath: context.filePath,
       fileVersion: context.fileVersion,
-      edits: [{ start: edit.start, end: edit.end, insert: edit.insert }],
+      edits: edit.edits,
       operation: edit.operation,
       beforeSelection: {
         anchor: context.selection.start,
         head: context.selection.end
       },
       afterSelection: {
-        anchor: afterSelection.start,
-        head: afterSelection.end
+        anchor: edit.afterSelection.start,
+        head: edit.afterSelection.end
       }
     })
 
@@ -592,12 +678,12 @@ export class DocumentSourceCommands {
       workspaceId: result.snapshot.id,
       workspaceRevision: result.snapshot.revision,
       filePath: context.filePath,
-      selection: afterSelection
+      selection: edit.afterSelection
     }
     const selectedSourceRange = createSourceRangeForSelection({
-      source: nextSource,
+      source: edit.nextSource,
       mainFilePath: context.filePath,
-      selection: afterSelection
+      selection: edit.afterSelection
     })
     if (!selectedSourceRange) {
       throw new Error('Expected Document command after-selection to resolve')
@@ -624,6 +710,59 @@ export class DocumentSourceCommands {
     })
     return result
   }
+}
+
+function applySourceCommandEdits(source: string, plan: SourceCommandPlan): string | null {
+  const edits = [...plan.edits].sort((left, right) => right.startOffset - left.startOffset)
+  let nextSource = source
+  let previousStart = source.length + 1
+  for (const edit of edits) {
+    if (
+      edit.startOffset < 0 ||
+      edit.endOffset < edit.startOffset ||
+      edit.endOffset > source.length ||
+      edit.endOffset > previousStart
+    ) return null
+    nextSource =
+      nextSource.slice(0, edit.startOffset) +
+      edit.replacement +
+      nextSource.slice(edit.endOffset)
+    previousStart = edit.startOffset
+  }
+  if (
+    plan.selectionStartOffset < 0 ||
+    plan.selectionEndOffset < plan.selectionStartOffset ||
+    plan.selectionEndOffset > nextSource.length
+  ) return null
+  return nextSource
+}
+
+function transformSelectionForSourceCommand(
+  selection: SourceSelection,
+  plan: SourceCommandPlan
+): SourceSelection {
+  return {
+    start: transformOffsetForSourceCommand(selection.start, plan),
+    end: transformOffsetForSourceCommand(selection.end, plan)
+  }
+}
+
+function transformOffsetForSourceCommand(
+  offset: number,
+  plan: SourceCommandPlan
+): number {
+  let delta = 0
+  for (const edit of [...plan.edits].sort((left, right) => left.startOffset - right.startOffset)) {
+    if (offset < edit.startOffset) break
+    if (offset < edit.endOffset) {
+      return edit.startOffset + delta + Math.min(
+        offset - edit.startOffset,
+        edit.replacement.length
+      )
+    }
+    delta += edit.replacement.length - (edit.endOffset - edit.startOffset)
+  }
+  return offset + delta
 }
 
 function isSameSourceSelection(left: SourceSelection, right: SourceSelection): boolean {

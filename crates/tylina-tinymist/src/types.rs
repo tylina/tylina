@@ -92,6 +92,44 @@ pub struct SourceEditPlan {
     pub replace_end_offset: Option<usize>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SourceCommandKind {
+    ToggleStrong,
+    ToggleEmphasis,
+    ToggleUnderline,
+    ToggleRaw,
+    ToggleHighlight,
+    ToggleStrikethrough,
+    ToggleSuperscript,
+    ToggleSubscript,
+    IncreaseHeading,
+    DecreaseHeading,
+    ContinueList,
+    IndentList,
+    OutdentList,
+    IndentLines,
+    OutdentLines,
+    InsertLineAfterOrPageBreak,
+    NormalizeOrderedLists,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceCommandEdit {
+    pub start_offset: usize,
+    pub end_offset: usize,
+    pub replacement: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourceCommandPlan {
+    pub edits: Vec<SourceCommandEdit>,
+    pub selection_start_offset: usize,
+    pub selection_end_offset: usize,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DocumentTargetKind {

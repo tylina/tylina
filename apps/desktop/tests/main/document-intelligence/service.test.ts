@@ -110,6 +110,7 @@ describe('desktop document intelligence service', () => {
       prepareSourceEdit: vi.fn(async (request) => ({
         replacement: request.replacement
       })),
+      prepareSourceCommand: vi.fn(async () => null),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
@@ -142,6 +143,20 @@ describe('desktop document intelligence service', () => {
       citationSource: '@knuth1984'
     }])
     expect(service.bibliographyEntries).toHaveBeenCalledWith({ workspace })
+
+    const sourceCommandRequest = {
+      source: '#underline[Hello]',
+      startOffset: 0,
+      endOffset: '#underline[Hello]'.length,
+      command: 'toggleUnderline' as const
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand)?.(
+        {},
+        sourceCommandRequest
+      )
+    ).resolves.toBeNull()
+    expect(service.prepareSourceCommand).toHaveBeenCalledWith(sourceCommandRequest)
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit)?.({}, {

@@ -28,6 +28,35 @@ export const TINYMIST_COMPLETION_TRIGGER_CHARACTERS = [
   '@'
 ]
 export const TINYMIST_SIGNATURE_HELP_TRIGGER_CHARACTERS = ['(', ',', ':']
+export const TINYMIST_TYPST_LANGUAGE_CONFIGURATION: monaco.languages.LanguageConfiguration = {
+  comments: {
+    lineComment: '//',
+    blockComment: ['/*', '*/']
+  },
+  brackets: [
+    ['[', ']'],
+    ['{', '}'],
+    ['(', ')']
+  ],
+  autoClosingPairs: [
+    { open: '[', close: ']' },
+    { open: '{', close: '}' },
+    { open: '(', close: ')' },
+    { open: '"', close: '"', notIn: ['string'] },
+    { open: '$', close: '$', notIn: ['string'] }
+  ],
+  autoCloseBefore: ';:.,=}])>$ \n\t',
+  surroundingPairs: [
+    { open: '[', close: ']' },
+    { open: '{', close: '}' },
+    { open: '(', close: ')' },
+    { open: '"', close: '"' },
+    { open: '*', close: '*' },
+    { open: '_', close: '_' },
+    { open: '`', close: '`' },
+    { open: '$', close: '$' }
+  ]
+}
 
 declare global {
   interface Window {
@@ -73,6 +102,10 @@ export function configureMonaco(): void {
     if (!monaco.languages.getLanguages().some((registered) => registered.id === language.id)) {
       monaco.languages.register(language)
     }
+    monaco.languages.setLanguageConfiguration(
+      language.id,
+      TINYMIST_TYPST_LANGUAGE_CONFIGURATION
+    )
     monaco.languages.setTokensProvider(
       language.id,
       createTinymistTextMateTokensProvider({

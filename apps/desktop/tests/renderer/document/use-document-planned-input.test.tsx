@@ -214,6 +214,152 @@ describe('Document provider-planned input', () => {
     await runtime.repository.undo('/untitled/main.typ')
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\n')
   })
+
+  test('continues a real list after synchronous Enter without dropping following text', async () => {
+    const source = '- item'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(source.length)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const firstRequest = {
+      resolve: undefined as ((value: null) => void) | undefined
+    }
+    let continueRequests = 0
+    const prepareSourceCommand = vi.fn(async (request: {
+      command: string
+      source: string
+      startOffset: number
+    }) => {
+      if (request.command !== 'continueList') return null
+      continueRequests += 1
+      if (continueRequests === 1) {
+        return new Promise<null>((resolve) => { firstRequest.resolve = resolve })
+      }
+      return {
+        edits: [{
+          startOffset: request.startOffset,
+          endOffset: request.startOffset,
+          replacement: '- '
+        }],
+        selectionStartOffset: request.startOffset + 2,
+        selectionEndOffset: request.startOffset + 2
+      }
+    })
+    let controller: DocumentPlannedInputController | null = null
+    root = createRoot(document.createElement('div'))
+    await act(async () => {
+      root?.render(
+        <Harness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            prepareSourceEdit: vi.fn(),
+            prepareSourceCommand
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(value) => { controller = value }}
+        />
+      )
+    })
+    const input = controller as DocumentPlannedInputController | null
+    if (!input) throw new Error('planned input controller did not render')
+
+    input.insertText('\n')
+    input.insertText('h')
+    input.insertText('e')
+    input.insertText('l')
+    input.insertText('l')
+    input.insertText('o')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- item\nhello')
+
+    await act(async () => {
+      firstRequest.resolve?.(null)
+      for (let index = 0; index < 8; index += 1) await Promise.resolve()
+    })
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('- item\n- hello')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe('- item\n- hello'.length)
+    expect(continueRequests).toBeGreaterThanOrEqual(2)
+  })
+
+  test.each([
+    {
+      name: 'splits before existing list text',
+      source: '- item',
+      caretOffset: 2,
+      sourceAfterEnter: '- \nitem',
+      plan: {
+        edits: [{ startOffset: 3, endOffset: 3, replacement: '- ' }],
+        selectionStartOffset: 5,
+        selectionEndOffset: 5
+      },
+      expected: '- \n- item',
+      expectedCaret: 5
+    },
+    {
+      name: 'outdents an empty indented item',
+      source: '  - ',
+      caretOffset: 4,
+      sourceAfterEnter: '  - \n',
+      plan: {
+        edits: [{ startOffset: 0, endOffset: 5, replacement: '- ' }],
+        selectionStartOffset: 2,
+        selectionEndOffset: 2
+      },
+      expected: '- ',
+      expectedCaret: 2
+    }
+  ])('$name without delaying the newline edit', async ({
+    source,
+    caretOffset,
+    sourceAfterEnter,
+    plan,
+    expected,
+    expectedCaret
+  }) => {
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      sourceRange(caretOffset)
+    )
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceCommand = vi.fn(async () => plan)
+    let controller: DocumentPlannedInputController | null = null
+    root = createRoot(document.createElement('div'))
+    await act(async () => {
+      root?.render(
+        <Harness
+          stateRef={stateRef}
+          sourceCommands={sourceCommands}
+          documentIntelligence={{
+            prepareSourceEdit: vi.fn(),
+            prepareSourceCommand
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(value) => { controller = value }}
+        />
+      )
+    })
+    const input = controller as DocumentPlannedInputController | null
+    if (!input) throw new Error('planned input controller did not render')
+
+    input.insertText('\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(sourceAfterEnter)
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+
+    expect(prepareSourceCommand).toHaveBeenCalledWith({
+      source: sourceAfterEnter,
+      startOffset: caretOffset + 1,
+      endOffset: caretOffset + 1,
+      command: 'continueList'
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(expected)
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(expectedCaret)
+  })
 })
 
 function createSourceCommands(stateRef: { current: EditorState }): DocumentSourceCommands {

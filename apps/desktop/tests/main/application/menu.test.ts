@@ -23,7 +23,7 @@ describe('application menu', () => {
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
-    const onFormatInline = vi.fn()
+    const onFormat = vi.fn()
     const onFormatDocument = vi.fn()
     const onOpenHistory = vi.fn()
     const onSetSplitView = vi.fn()
@@ -87,7 +87,7 @@ describe('application menu', () => {
       onOpenExportTool,
       onUndo,
       onRedo,
-      onFormatInline,
+      onFormat,
       onFormatDocument,
       onOpenHistory,
       onToggleTerminalMaximized,
@@ -272,6 +272,15 @@ describe('application menu', () => {
       'Underline',
       'Raw Text',
       'separator',
+      'Highlight',
+      'Strikethrough',
+      'separator',
+      'Superscript',
+      'Subscript',
+      'separator',
+      'Increase Heading Level',
+      'Decrease Heading Level',
+      'separator',
       'Format Document'
     ])
     expect(formatItems.slice(0, 4).map((item) => item.accelerator)).toEqual([
@@ -280,14 +289,35 @@ describe('application menu', () => {
       'CmdOrCtrl+U',
       undefined
     ])
-    for (const item of formatItems.slice(0, 4)) {
+    expect(formatItems.filter((item) => item.type !== 'separator').map((item) => (
+      [item.label, item.accelerator]
+    ))).toEqual([
+      ['Strong Emphasis', 'CmdOrCtrl+B'],
+      ['Emphasis', 'CmdOrCtrl+I'],
+      ['Underline', 'CmdOrCtrl+U'],
+      ['Raw Text', undefined],
+      ['Highlight', 'CmdOrCtrl+H'],
+      ['Strikethrough', 'CmdOrCtrl+Shift+U'],
+      ['Superscript', 'CmdOrCtrl+Shift+='],
+      ['Subscript', 'CmdOrCtrl+Shift+-'],
+      ['Increase Heading Level', 'CmdOrCtrl+Shift+]'],
+      ['Decrease Heading Level', 'CmdOrCtrl+Shift+['],
+      ['Format Document', 'Shift+Alt+F']
+    ])
+    for (const item of formatItems.filter((item) => item.type !== 'separator').slice(0, -1)) {
       item.click?.({} as never, undefined as never, {} as never)
     }
-    expect(onFormatInline.mock.calls).toEqual([
-      ['strong-emphasis'],
-      ['emphasis'],
-      ['underline'],
-      ['raw-text']
+    expect(onFormat.mock.calls).toEqual([
+      ['toggleStrong'],
+      ['toggleEmphasis'],
+      ['toggleUnderline'],
+      ['toggleRaw'],
+      ['toggleHighlight'],
+      ['toggleStrikethrough'],
+      ['toggleSuperscript'],
+      ['toggleSubscript'],
+      ['increaseHeading'],
+      ['decreaseHeading']
     ])
     const formatDocumentItem = formatItems.at(-1)
     expect(formatDocumentItem?.accelerator).toBe('Shift+Alt+F')

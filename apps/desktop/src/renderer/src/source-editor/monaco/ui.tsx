@@ -34,6 +34,7 @@ import {
   createMonacoOverflowWidgetsHost
 } from './overflow-widgets'
 import { registerMonacoCommandTarget } from './active-editor-command'
+import { registerTypstEditingCommands } from './typst-editing-commands'
 
 export interface MonacoSourceEditorProps {
   sourceDocument: SourceEditorDocument
@@ -190,6 +191,14 @@ export function MonacoSourceEditor({
     }
 
     const disposables = [
+      ...(sourceDocument.languageId === 'typst'
+        ? registerTypstEditingCommands({
+            editor,
+            model,
+            prepareSourceCommand:
+              window.tylina?.documentIntelligence.prepareSourceCommand
+          })
+        : []),
       ...registerSourceEditorHistoryCommands({
         editor,
         undo: () => onUndoRef.current(),

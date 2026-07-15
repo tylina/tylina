@@ -1,0 +1,399 @@
+use super::*;
+
+#[test]
+fn toggles_function_style_back_to_original_source() {
+    let wrapped =
+        prepare_source_command("中文", 0, "中文".len(), SourceCommandKind::ToggleUnderline)
+            .unwrap()
+            .unwrap();
+    assert_eq!(apply("中文", &wrapped), "#underline[中文]");
+
+    let source = "#underline[中文]";
+    let unwrapped =
+        prepare_source_command(source, 0, source.len(), SourceCommandKind::ToggleUnderline)
+            .unwrap()
+            .unwrap();
+    assert_eq!(apply(source, &unwrapped), "中文");
+    assert_eq!(
+        unwrapped.selection_start_offset..unwrapped.selection_end_offset,
+        0.."中文".len()
+    );
+}
+
+#[test]
+fn toggles_function_style_from_its_content_selection() {
+    let source = "#underline[text]";
+    let plan = prepare_source_command(
+        source,
+        "#underline[".len(),
+        "#underline[text".len(),
+        SourceCommandKind::ToggleUnderline,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(source, &plan), "text");
+}
+
+#[test]
+fn toggles_all_function_backed_companion_styles_in_both_directions() {
+    for (command, name) in [
+        (SourceCommandKind::ToggleUnderline, "underline"),
+        (SourceCommandKind::ToggleHighlight, "highlight"),
+        (SourceCommandKind::ToggleStrikethrough, "strike"),
+        (SourceCommandKind::ToggleSuperscript, "super"),
+        (SourceCommandKind::ToggleSubscript, "sub"),
+    ] {
+        let wrapped = prepare_source_command("text", 0, 4, command)
+            .unwrap()
+            .unwrap();
+        let wrapped_source = format!("#{name}[text]");
+        assert_eq!(apply("text", &wrapped), wrapped_source);
+
+        let unwrapped = prepare_source_command(&wrapped_source, 0, wrapped_source.len(), command)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(&wrapped_source, &unwrapped), "text");
+    }
+}
+
+#[test]
+fn toggles_typst_markup_pairs_without_string_scanning() {
+    for (source, command) in [
+        ("*strong*", SourceCommandKind::ToggleStrong),
+        ("_emph_", SourceCommandKind::ToggleEmphasis),
+        ("`raw`", SourceCommandKind::ToggleRaw),
+    ] {
+        let plan = prepare_source_command(source, 0, source.len(), command)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(source, &plan), &source[1..source.len() - 1]);
+    }
+}
+
+#[test]
+fn continues_typst_list_and_enum_markers_after_native_enter() {
+    for (source, offset, expected) in [
+        ("- item\n", "- item\n".len(), "- item\n- "),
+        ("  - item\n", "  - item\n".len(), "  - item\n  - "),
+        ("  - item\n  ", "  - item\n  ".len(), "  - item\n  - "),
+        ("- \nitem", "- \n".len(), "- \n- item"),
+        ("  - \nitem", "  - \n".len(), "  - \n  - item"),
+        ("+ item\n", "+ item\n".len(), "+ item\n+ "),
+        ("3. item\n", "3. item\n".len(), "3. item\n4. "),
+        ("3. \nitem\n4. next", "3. \n".len(), "3. \n4. item\n5. next"),
+    ] {
+        let plan = prepare_source_command(source, offset, offset, SourceCommandKind::ContinueList)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+    }
+}
+
+#[test]
+fn preserves_plain_source_indentation_after_enter() {
+    let source = "  text\n";
+    let plan = prepare_source_command(
+        source,
+        source.len(),
+        source.len(),
+        SourceCommandKind::ContinueList,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(source, &plan), "  text\n  ");
+}
+
+#[test]
+fn command_enter_continues_nested_lists_or_inserts_a_page_break() {
+    let nested = "  - item";
+    let list_plan = prepare_source_command(
+        nested,
+        nested.len(),
+        nested.len(),
+        SourceCommandKind::InsertLineAfterOrPageBreak,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(nested, &list_plan), "  - item\n  - ");
+
+    let ordered = "3. item\n4. next";
+    let ordered_plan = prepare_source_command(
+        ordered,
+        "3. item".len(),
+        "3. item".len(),
+        SourceCommandKind::InsertLineAfterOrPageBreak,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(ordered, &ordered_plan), "3. item\n4. \n5. next");
+
+    let text = "paragraph";
+    let page_plan = prepare_source_command(
+        text,
+        text.len(),
+        text.len(),
+        SourceCommandKind::InsertLineAfterOrPageBreak,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(text, &page_plan), "paragraph#pagebreak()\n");
+}
+
+#[test]
+fn a_second_enter_removes_an_empty_list_item() {
+    for (source, expected) in [("- item\n- \n", "- item\n\n"), ("- \n", "\n")] {
+        let plan = prepare_source_command(
+            source,
+            source.len(),
+            source.len(),
+            SourceCommandKind::ContinueList,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+    }
+}
+
+#[test]
+fn enter_on_an_empty_nested_item_outdents_one_level_before_exiting() {
+    for (source, expected) in [
+        ("- parent\n  - \n", "- parent\n- "),
+        ("- parent\n    - \n    ", "- parent\n  - "),
+        ("+ parent\n  + \n  ", "+ parent\n+ "),
+        ("  - item\n  - \n  ", "  - item\n- "),
+    ] {
+        let plan = prepare_source_command(
+            source,
+            source.len(),
+            source.len(),
+            SourceCommandKind::ContinueList,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+        assert_eq!(
+            plan.selection_start_offset,
+            expected.len(),
+            "caret should follow the outdented marker for {source:?}",
+        );
+    }
+}
+
+#[test]
+fn indents_and_outdents_only_ast_confirmed_list_lines() {
+    let source = "- first\n- second";
+    let indent = prepare_source_command(source, 2, source.len(), SourceCommandKind::IndentList)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(source, &indent), "  - first\n  - second");
+
+    let nested = "  - nested";
+    let outdent = prepare_source_command(
+        nested,
+        nested.len(),
+        nested.len(),
+        SourceCommandKind::OutdentList,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(nested, &outdent), "- nested");
+
+    let followed_by_text = "- first\n- second\nplain";
+    let plain_start = followed_by_text.find("plain").unwrap();
+    let selected_lines = prepare_source_command(
+        followed_by_text,
+        0,
+        plain_start,
+        SourceCommandKind::IndentList,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        apply(followed_by_text, &selected_lines),
+        "  - first\n  - second\nplain"
+    );
+
+    assert!(
+        prepare_source_command("plain text", 3, 3, SourceCommandKind::IndentList)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn indents_and_outdents_an_empty_list_item_at_its_caret() {
+    let source = "- ";
+    let indent = prepare_source_command(
+        source,
+        source.len(),
+        source.len(),
+        SourceCommandKind::IndentList,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(source, &indent), "  - ");
+    assert_eq!(indent.selection_start_offset, "  - ".len());
+
+    let nested = "  - ";
+    let outdent = prepare_source_command(
+        nested,
+        nested.len(),
+        nested.len(),
+        SourceCommandKind::OutdentList,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(nested, &outdent), "- ");
+    assert_eq!(outdent.selection_start_offset, "- ".len());
+}
+
+#[test]
+fn indents_and_outdents_arbitrary_source_lines() {
+    let source = "#let x = 1\n#show: x";
+    let second_line_caret = source.find("show").unwrap();
+    let indent = prepare_source_command(
+        source,
+        second_line_caret,
+        second_line_caret,
+        SourceCommandKind::IndentLines,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(source, &indent), "#let x = 1\n  #show: x");
+    assert_eq!(
+        indent.selection_start_offset,
+        second_line_caret + 2,
+        "the caret follows the indented line",
+    );
+
+    let first_line_selection = prepare_source_command(
+        source,
+        0,
+        source.find('\n').unwrap(),
+        SourceCommandKind::IndentLines,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        apply(source, &first_line_selection),
+        "  #let x = 1\n#show: x"
+    );
+
+    let indented = "\t#let x = 1\n  #show: x";
+    let outdent =
+        prepare_source_command(indented, 0, indented.len(), SourceCommandKind::OutdentLines)
+            .unwrap()
+            .unwrap();
+    assert_eq!(apply(indented, &outdent), "#let x = 1\n#show: x");
+}
+
+#[test]
+fn line_indent_moves_a_line_start_caret_after_the_new_indentation() {
+    let plan = prepare_source_command("#let x = 1", 0, 0, SourceCommandKind::IndentLines)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply("#let x = 1", &plan), "  #let x = 1");
+    assert_eq!(plan.selection_start_offset, 2);
+    assert_eq!(plan.selection_end_offset, 2);
+}
+
+#[test]
+fn list_indentation_renumbers_only_the_affected_ordered_list_tree() {
+    let source = "1. first\n2. second\n3. third";
+    let second = source.find("second").unwrap();
+    let indent = prepare_source_command(source, second, second, SourceCommandKind::IndentList)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(source, &indent), "1. first\n  1. second\n2. third");
+
+    let nested = "1. first\n  1. second\n2. third";
+    let second = nested.find("second").unwrap();
+    let outdent = prepare_source_command(nested, second, second, SourceCommandKind::OutdentList)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(nested, &outdent), "1. first\n2. second\n3. third");
+}
+
+#[test]
+fn full_line_indentation_keeps_explicit_ordered_list_numbering_semantic() {
+    let source = "1. first\n2. second\n3. third";
+    let second_line_start = source.find('\n').unwrap() + 1;
+    let second_line_end = source[second_line_start..]
+        .find('\n')
+        .map(|offset| second_line_start + offset)
+        .unwrap();
+    let plan = prepare_source_command(
+        source,
+        second_line_start,
+        second_line_end,
+        SourceCommandKind::IndentLines,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(source, &plan), "1. first\n  1. second\n2. third");
+}
+
+#[test]
+fn ordered_list_normalization_is_scoped_to_the_selected_list_block() {
+    let source = "1. untouched\n3. untouched\n\n7. selected\n9. selected";
+    let selected = source.rfind("selected").unwrap();
+    let plan = prepare_source_command(
+        source,
+        selected,
+        selected,
+        SourceCommandKind::NormalizeOrderedLists,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        apply(source, &plan),
+        "1. untouched\n3. untouched\n\n7. selected\n8. selected"
+    );
+}
+
+#[test]
+fn does_not_treat_plain_text_comments_or_raw_as_lists() {
+    for source in ["text\n", "// - item\n", "`- item`\n"] {
+        assert!(
+            prepare_source_command(
+                source,
+                source.len(),
+                source.len(),
+                SourceCommandKind::ContinueList,
+            )
+            .unwrap()
+            .is_none()
+        );
+    }
+}
+
+#[test]
+fn changes_real_heading_markers_and_ignores_raw_heading_text() {
+    let source = "== Heading";
+    let up = prepare_source_command(source, 4, 4, SourceCommandKind::IncreaseHeading)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(source, &up), "=== Heading");
+
+    let down = prepare_source_command(source, 4, 4, SourceCommandKind::DecreaseHeading)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(source, &down), "= Heading");
+
+    let raw = "`= Heading`";
+    assert!(
+        prepare_source_command(raw, 3, 3, SourceCommandKind::IncreaseHeading)
+            .unwrap()
+            .is_none()
+    );
+}
+
+fn apply(source: &str, plan: &SourceCommandPlan) -> String {
+    let mut output = source.to_owned();
+    let mut edits = plan.edits.clone();
+    edits.sort_by_key(|edit| std::cmp::Reverse(edit.start_offset));
+    for edit in edits {
+        output.replace_range(edit.start_offset..edit.end_offset, &edit.replacement);
+    }
+    output
+}

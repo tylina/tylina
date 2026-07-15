@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import type {
   EditorCommandsApi,
-  FormatInlineCommand,
+  FormatCommand,
   InsertImageCommand,
   InsertMarkupCommand
 } from '../../../shared/editor-commands'
@@ -10,7 +10,7 @@ import type {
 interface EditorCommandHandlers {
   onUndo(): void
   onRedo(): void
-  onFormatInline(command: FormatInlineCommand): void
+  onFormat(command: FormatCommand): void
   onFormatDocument(): void
   onInsertMarkup(command: InsertMarkupCommand): void
   onInsertImage(command: InsertImageCommand): void
@@ -30,7 +30,7 @@ export function useEditorCommandSubscriptions(
     const disposers = [
       commands.onUndo(() => handlersRef.current.onUndo()),
       commands.onRedo(() => handlersRef.current.onRedo()),
-      commands.onFormatInline((command) => handlersRef.current.onFormatInline(command)),
+      commands.onFormat((command) => handlersRef.current.onFormat(command)),
       commands.onFormatDocument(() => handlersRef.current.onFormatDocument()),
       commands.onInsertMarkup((command) => handlersRef.current.onInsertMarkup(command)),
       commands.onInsertImage((command) => handlersRef.current.onInsertImage(command)),

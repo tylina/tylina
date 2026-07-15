@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   applyTextEditToActiveMonacoEditor,
+  applySourceCommandPlanToActiveMonacoEditor,
   formatActiveMonacoEditor,
   insertIntoActiveMonacoEditor,
   readActiveMonacoCommandSelection,
@@ -77,34 +78,6 @@ describe('active Monaco menu commands', () => {
     target.dispose()
   })
 
-  test('applies an underline format command to the exact active Monaco selection', () => {
-    let source = 'Text'
-    const editor = {
-      focus: () => undefined,
-      getAction: () => null,
-      getModel: () => ({
-        getValue: () => source,
-        getOffsetAt: (position: { column: number }) => position.column - 1,
-        getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
-      }),
-      getSelection: () => ({
-        getStartPosition: () => ({ lineNumber: 1, column: 1 }),
-        getEndPosition: () => ({ lineNumber: 1, column: source.length + 1 })
-      }),
-      executeEdits: (_owner: string, edits: Array<{ text: string }>) => {
-        source = edits[0].text
-        return true
-      },
-      setSelection: () => undefined
-    }
-    const target = registerMonacoCommandTarget(editor)
-    target.activate()
-
-    expect(insertIntoActiveMonacoEditor('underline')).toBe(true)
-    expect(source).toBe('#underline[Text]')
-    target.dispose()
-  })
-
   test('captures the exact active canonical Monaco surface and selection', () => {
     const editor = {
       focus: () => undefined,
@@ -132,6 +105,58 @@ describe('active Monaco menu commands', () => {
       start: 1,
       end: 4
     })
+    target.dispose()
+  })
+
+  test('applies a provider source command as one active Monaco undo unit', () => {
+    let source = '#underline[Text]'
+    let selection = { start: 0, end: source.length }
+    const pushUndoStop = vi.fn(() => true)
+    const focus = vi.fn()
+    const editor = {
+      focus,
+      getAction: () => null,
+      getModel: () => ({
+        getValue: () => source,
+        getOffsetAt: (position: { column: number }) => position.column - 1,
+        getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+      }),
+      getSelection: () => ({
+        getStartPosition: () => ({ lineNumber: 1, column: selection.start + 1 }),
+        getEndPosition: () => ({ lineNumber: 1, column: selection.end + 1 })
+      }),
+      pushUndoStop,
+      executeEdits: (_owner: string, edits: Array<{ range: {
+        startColumn: number
+        endColumn: number
+      }; text: string }>) => {
+        for (const edit of [...edits].sort((left, right) => right.range.startColumn - left.range.startColumn)) {
+          const start = edit.range.startColumn - 1
+          const end = edit.range.endColumn - 1
+          source = source.slice(0, start) + edit.text + source.slice(end)
+        }
+        return true
+      },
+      setSelection: (next: { startColumn: number; endColumn: number }) => {
+        selection = { start: next.startColumn - 1, end: next.endColumn - 1 }
+      }
+    }
+    const target = registerMonacoCommandTarget(editor, { surface: 'source' })
+    target.activate()
+
+    expect(applySourceCommandPlanToActiveMonacoEditor({
+      surface: 'source',
+      expectedValue: source,
+      plan: {
+        edits: [{ startOffset: 0, endOffset: source.length, replacement: 'Text' }],
+        selectionStartOffset: 0,
+        selectionEndOffset: 4
+      }
+    })).toBe(true)
+    expect(source).toBe('Text')
+    expect(selection).toEqual({ start: 0, end: 4 })
+    expect(pushUndoStop).toHaveBeenCalledTimes(2)
+    expect(focus).toHaveBeenCalledOnce()
     target.dispose()
   })
 

@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from 'react'
+import type { SourceCommandKind } from '@tylina/document-intelligence'
 
 import type { DocumentTargetResolutionController } from './use-document-target-resolution'
 import {
@@ -25,7 +26,7 @@ export interface DocumentKeyboardControls {
   shouldOpenSelectionLensOnEnter: boolean
   history(direction: 'undo' | 'redo'): void
   sourceCommands: {
-    insertLineBelow(): unknown
+    execute(command: SourceCommandKind): unknown
     insertText(text: string): unknown
     wrapSelection(marker: '*' | '_' | '`'): unknown
   }
@@ -75,7 +76,17 @@ export function routeDocumentKeyboardEvent(
   }
   if (isDocumentInsertLineBelowShortcut(event) && controls.hasSourceSelection) {
     event.preventDefault()
-    controls.sourceCommands.insertLineBelow()
+    controls.sourceCommands.execute('insertLineAfterOrPageBreak')
+    return
+  }
+  if (
+    controls.hasSourceSelection &&
+    isDocumentIndentShortcut(event)
+  ) {
+    event.preventDefault()
+    controls.sourceCommands.execute(
+      event.key === '[' ? 'outdentLines' : 'indentLines'
+    )
     return
   }
   if (isExpandSelectionShortcut(event)) {
@@ -121,6 +132,11 @@ export function routeDocumentKeyboardEvent(
     event.metaKey ||
     !controls.hasSourceSelection
   ) {
+    return
+  }
+  if (event.key === 'Tab') {
+    event.preventDefault()
+    controls.sourceCommands.execute(event.shiftKey ? 'outdentList' : 'indentList')
     return
   }
   if (event.key === '<' && !controls.hasSourceLens) {
@@ -177,4 +193,13 @@ export function routeDocumentKeyboardEvent(
     event.preventDefault()
     controls.sourceCommands.insertText(event.key)
   }
+}
+
+function isDocumentIndentShortcut(event: KeyboardEvent<HTMLElement>): boolean {
+  return (
+    !event.altKey &&
+    !event.shiftKey &&
+    (event.metaKey || event.ctrlKey) &&
+    (event.key === '[' || event.key === ']')
+  )
 }

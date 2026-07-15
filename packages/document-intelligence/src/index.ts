@@ -40,6 +40,37 @@ export interface SourceEditPlan {
   replaceEndOffset?: number
 }
 
+export type SourceCommandKind =
+  | 'toggleStrong'
+  | 'toggleEmphasis'
+  | 'toggleUnderline'
+  | 'toggleRaw'
+  | 'toggleHighlight'
+  | 'toggleStrikethrough'
+  | 'toggleSuperscript'
+  | 'toggleSubscript'
+  | 'increaseHeading'
+  | 'decreaseHeading'
+  | 'continueList'
+  | 'indentList'
+  | 'outdentList'
+  | 'indentLines'
+  | 'outdentLines'
+  | 'insertLineAfterOrPageBreak'
+  | 'normalizeOrderedLists'
+
+export interface SourceCommandEdit {
+  startOffset: number
+  endOffset: number
+  replacement: string
+}
+
+export interface SourceCommandPlan {
+  edits: SourceCommandEdit[]
+  selectionStartOffset: number
+  selectionEndOffset: number
+}
+
 export interface BibliographyEntry {
   key: string
   title?: string

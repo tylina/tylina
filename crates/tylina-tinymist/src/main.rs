@@ -10,8 +10,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, CompiledMappingSnapshot, DocumentTarget, DocumentTargetContext,
-    MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceEditPlan,
-    SourceRange, TinymistSourceMapper, TinymistSourceSession, prepare_source_edit,
+    MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
+    SourceCommandPlan, SourceEditPlan, SourceRange, TinymistSourceMapper, TinymistSourceSession,
+    prepare_source_command, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -75,6 +76,15 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         replacement: String,
+    },
+    #[serde(rename = "prepareSourceCommand")]
+    PrepareSourceCommand {
+        source: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        command: SourceCommandKind,
     },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
@@ -153,6 +163,10 @@ enum SidecarResponse {
     SourceEditPlan {
         #[serde(rename = "sourceEditPlan")]
         source_edit_plan: SourceEditPlan,
+    },
+    SourceCommandPlan {
+        #[serde(rename = "sourceCommandPlan")]
+        source_command_plan: Option<SourceCommandPlan>,
     },
     RenderedPositions {
         positions: Vec<PagePoint>,
@@ -250,6 +264,15 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             replacement,
         );
     }
+    if let QueryInput::PrepareSourceCommand {
+        source,
+        start_offset,
+        end_offset,
+        command,
+    } = &request.query
+    {
+        return prepare_source_command_response(source, *start_offset, *end_offset, *command);
+    }
     let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query, source_revision)
@@ -292,6 +315,9 @@ fn run_query(
         }
         QueryInput::PrepareSourceEdit { .. } => {
             Err("prepareSourceEdit must be resolved before compiling the workspace".into())
+        }
+        QueryInput::PrepareSourceCommand { .. } => {
+            Err("prepareSourceCommand must be resolved before compiling the workspace".into())
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
@@ -409,6 +435,15 @@ impl ServeSession {
         workspace: WorkspaceInput,
         query: QueryInput,
     ) -> Result<SidecarResponse, Box<dyn Error>> {
+        if let QueryInput::PrepareSourceCommand {
+            source,
+            start_offset,
+            end_offset,
+            command,
+        } = &query
+        {
+            return prepare_source_command_response(source, *start_offset, *end_offset, *command);
+        }
         self.sync_workspace(workspace)?;
 
         match query {
@@ -435,6 +470,9 @@ impl ServeSession {
                 end_offset,
                 &replacement,
             ),
+            QueryInput::PrepareSourceCommand { .. } => {
+                unreachable!("source command is resolved before workspace synchronization")
+            }
             other_query => {
                 let source_revision = self.source_revision;
                 let snapshot = self.current_snapshot()?;
@@ -593,6 +631,17 @@ fn prepare_source_edit_response(
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceEditPlan {
         source_edit_plan: prepare_source_edit(source, start_offset, end_offset, replacement)?,
+    })
+}
+
+fn prepare_source_command_response(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    command: SourceCommandKind,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_source_command(source, start_offset, end_offset, command)?,
     })
 }
 

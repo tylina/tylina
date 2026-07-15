@@ -24,7 +24,6 @@ import {
   createMonacoOverflowWidgetsHost
 } from '../../source-editor/monaco/overflow-widgets'
 import {
-  applySourceLensTextInput,
   createSourceLensBackspaceKeyIntent,
   createSourceLensEnterKeyIntent,
   shouldApplySourceLensExternalValue,
@@ -40,6 +39,7 @@ import {
   SOURCE_LENS_EDITOR_VERTICAL_PADDING_PX
 } from '../layout'
 import { registerMonacoCommandTarget } from '../../source-editor/monaco/active-editor-command'
+import { registerTypstEditingCommands } from '../../source-editor/monaco/typst-editing-commands'
 
 export interface SourceLensMonacoEditorProps {
   value: string
@@ -80,7 +80,6 @@ export function SourceLensMonacoEditor({
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
   const applyingExternalChangeRef = useRef(false)
-  const pendingSelectionRef = useRef<SourceLensTextSelection | null>(null)
   const autoTriggerSuggestTimeoutRef = useRef<number | null>(null)
   const boundaryArrowFrameRef = useRef<number | null>(null)
   const hasAutoTriggeredSuggestRef = useRef(false)
@@ -256,6 +255,14 @@ export function SourceLensMonacoEditor({
     commandTarget.activate()
 
     const disposables = [
+      ...registerTypstEditingCommands({
+        editor,
+        model,
+        prepareSourceCommand: window.tylina?.documentIntelligence.prepareSourceCommand,
+        continueListOnEnter: false,
+        continueListOnShiftEnter: true,
+        pageBreakShortcut: false
+      }),
       editor.onDidChangeModelContent(() => {
         const nextValue = model.getValue()
         if (shouldPublishSourceLensLocalValue({
@@ -362,16 +369,7 @@ export function SourceLensMonacoEditor({
         browserEvent.stopPropagation()
 
         if (sourceLensEnterIntent === 'insert-newline') {
-          const nextInput = applySourceLensTextInput({
-            value: model.getValue(),
-            selection: createSourceLensSelectionFromMonacoSelection(
-              model,
-              editor.getSelection()
-            ),
-            text: '\n'
-          })
-          pendingSelectionRef.current = nextInput.selection
-          onChangeRef.current(nextInput.value)
+          editor.trigger('source-lens', 'lineBreakInsert', {})
           return
         }
 
@@ -450,18 +448,6 @@ export function SourceLensMonacoEditor({
     } finally {
       applyingExternalChangeRef.current = false
     }
-  }, [value])
-
-  useEffect(() => {
-    const editor = editorRef.current
-    const model = modelRef.current
-    const selection = pendingSelectionRef.current
-    if (!editor || !model || !selection) {
-      return
-    }
-
-    pendingSelectionRef.current = null
-    editor.setSelection(createMonacoSelectionFromSourceLensSelection(model, selection))
   }, [value])
 
   useEffect(() => {

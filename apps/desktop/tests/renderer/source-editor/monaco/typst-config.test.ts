@@ -28,6 +28,8 @@ import { MonacoWorkspaceTextModelFactory } from '../../../../src/renderer/src/ed
 import { initializeTylinaMonacoServices } from '../../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   configureMonaco,
+  TINYMIST_TYPST_LANGUAGE_CONFIGURATION,
+  TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
   TYLINA_TYPST_LANGUAGE_ID
 } from '../../../../src/renderer/src/source-editor/monaco/typst-config'
 
@@ -39,6 +41,7 @@ afterEach(() => {
 
 describe('Typst Monaco bootstrap', () => {
   test('registers Typst after the workspace edit service is initialized', () => {
+    const setLanguageConfiguration = vi.spyOn(monaco.languages, 'setLanguageConfiguration')
     initializeTylinaMonacoServices()
     configureMonaco()
 
@@ -54,6 +57,18 @@ describe('Typst Monaco bootstrap', () => {
       monaco.languages.getLanguages().some(({ id }) => id === TYLINA_TYPST_LANGUAGE_ID)
     ).toBe(true)
     expect(model.getLanguageId()).toBe(TYLINA_TYPST_LANGUAGE_ID)
+    expect(setLanguageConfiguration).toHaveBeenCalledWith(
+      TYLINA_TYPST_LANGUAGE_ID,
+      TINYMIST_TYPST_LANGUAGE_CONFIGURATION
+    )
+    expect(setLanguageConfiguration).toHaveBeenCalledWith(
+      TYLINA_SOURCE_LENS_TYPST_LANGUAGE_ID,
+      TINYMIST_TYPST_LANGUAGE_CONFIGURATION
+    )
+    expect(TINYMIST_TYPST_LANGUAGE_CONFIGURATION.surroundingPairs).toContainEqual({
+      open: '_',
+      close: '_'
+    })
   })
 
   test('registers built-in highlighting modes for canonical text files', () => {
@@ -65,4 +80,5 @@ describe('Typst Monaco bootstrap', () => {
       expect.objectContaining({ id: 'yaml' })
     ]))
   })
+
 })

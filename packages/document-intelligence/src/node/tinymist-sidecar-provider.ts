@@ -10,6 +10,8 @@ import type {
   PagePoint,
   PageSize,
   RenderedHit,
+  SourceCommandKind,
+  SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
   WorkspaceState
@@ -55,6 +57,13 @@ export interface PrepareSourceEditRequest {
   replacement: string
 }
 
+export interface PrepareSourceCommandRequest {
+  source: string
+  startOffset: number
+  endOffset: number
+  command: SourceCommandKind
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -79,6 +88,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   bibliographyEntries(): Promise<BibliographyEntry[]>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
+  prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
@@ -95,6 +105,9 @@ export interface TinymistSidecarClient {
   prepareSourceEdit(request: {
     workspace: WorkspaceState
   } & PrepareSourceEditRequest): Promise<SourceEditPlan>
+  prepareSourceCommand(request: {
+    workspace: WorkspaceState
+  } & PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -150,6 +163,7 @@ type SidecarQuery =
       full: boolean
     }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
+  | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -240,6 +254,18 @@ interface IncrementalSvgFrameResponse {
   incrementalSvgFrame: IncrementalSvgFrame
 }
 
+interface SourceCommandPlanResponse {
+  sourceCommandPlan: {
+    edits: Array<{
+      startOffset: number
+      endOffset: number
+      replacement: string
+    }>
+    selectionStartOffset: number
+    selectionEndOffset: number
+  } | null
+}
+
 interface SidecarServeResponse {
   id: number
   result?: unknown
@@ -285,6 +311,14 @@ export function createTinymistSidecarProvider(
         request.filePath,
         response
       )
+    },
+
+    async prepareSourceCommand(request) {
+      const response = await runQuery({
+        kind: 'prepareSourceCommand',
+        ...request
+      })
+      return convertSourceCommandPlanResponse(request.source, response)
     },
 
     async resolveSourceRangeForHit(hit) {
@@ -474,6 +508,14 @@ export function createTinymistSidecarClient(
       )
     },
 
+    async prepareSourceCommand({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareSourceCommand',
+        ...request
+      })
+      return convertSourceCommandPlanResponse(request.source, response)
+    },
+
     async compileToIncrementalSvgFrame({ workspace, full }) {
       const response = await runQuery(workspace, {
         kind: 'compileToIncrementalSvgFrame',
@@ -610,6 +652,12 @@ function createSidecarRequest(workspace: WorkspaceState, query: SidecarQuery): S
 
 function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
   switch (query.kind) {
+    case 'prepareSourceCommand':
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(query.source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(query.source, query.endOffset)
+      }
     case 'prepareSourceEdit': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
@@ -681,6 +729,54 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     }
     default:
       return query
+  }
+}
+
+function convertSourceCommandPlanResponse(
+  source: string,
+  response: unknown
+): SourceCommandPlan | null {
+  if (!isRecord(response) || !('sourceCommandPlan' in response)) {
+    throw new Error('Tinymist sidecar response did not include a source command plan')
+  }
+  const plan = (response as unknown as SourceCommandPlanResponse).sourceCommandPlan
+  if (plan === null) return null
+  if (
+    !isRecord(plan) ||
+    !Array.isArray(plan.edits) ||
+    typeof plan.selectionStartOffset !== 'number' ||
+    typeof plan.selectionEndOffset !== 'number'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid source command plan')
+  }
+  const rawEdits = plan.edits.map((edit) => {
+    if (
+      !isRecord(edit) ||
+      typeof edit.startOffset !== 'number' ||
+      typeof edit.endOffset !== 'number' ||
+      typeof edit.replacement !== 'string'
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid source command edit')
+    }
+    return edit
+  })
+  let resultingSource = source
+  for (const edit of [...rawEdits].sort((left, right) => right.startOffset - left.startOffset)) {
+    const start = utf8OffsetToUtf16Offset(source, edit.startOffset)
+    const end = utf8OffsetToUtf16Offset(source, edit.endOffset)
+    resultingSource = resultingSource.slice(0, start) + edit.replacement + resultingSource.slice(end)
+  }
+  return {
+    edits: rawEdits.map((edit) => ({
+        startOffset: utf8OffsetToUtf16Offset(source, edit.startOffset),
+        endOffset: utf8OffsetToUtf16Offset(source, edit.endOffset),
+        replacement: edit.replacement
+      })),
+    selectionStartOffset: utf8OffsetToUtf16Offset(
+      resultingSource,
+      plan.selectionStartOffset
+    ),
+    selectionEndOffset: utf8OffsetToUtf16Offset(resultingSource, plan.selectionEndOffset)
   }
 }
 

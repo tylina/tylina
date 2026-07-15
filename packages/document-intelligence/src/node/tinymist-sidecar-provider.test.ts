@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest'
 import {
   createRenderedHit,
   createWorkspaceState,
-  resolveSourceRangeForHit
+  resolveSourceRangeForHit,
+  type SourceCommandPlan
 } from '../index'
 import {
   createTinymistSidecarClient,
@@ -79,6 +80,124 @@ describe('Tinymist sidecar provider', () => {
         selectionOffset: 3,
         replaceStartOffset: headingStart,
         replaceEndOffset: headingStart + 2
+      })
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('prepares AST-backed source commands without compiling and preserves UTF-16 offsets', async () => {
+    const source = '#underline[😀中文]'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: '' }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source,
+        startOffset: 0,
+        endOffset: source.length,
+        command: 'toggleUnderline'
+      })).resolves.toEqual({
+        edits: [{ startOffset: 0, endOffset: source.length, replacement: '😀中文' }],
+        selectionStartOffset: 0,
+        selectionEndOffset: '😀中文'.length
+      })
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: '- \n无序列表项',
+        startOffset: '- \n'.length,
+        endOffset: '- \n'.length,
+        command: 'continueList'
+      })).resolves.toEqual({
+        edits: [{
+          startOffset: '- \n'.length,
+          endOffset: '- \n'.length,
+          replacement: '- '
+        }],
+        selectionStartOffset: '- \n- '.length,
+        selectionEndOffset: '- \n- '.length
+      })
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: '  - \n',
+        startOffset: '  - \n'.length,
+        endOffset: '  - \n'.length,
+        command: 'continueList'
+      })).resolves.toEqual({
+        edits: [{ startOffset: 0, endOffset: '  - \n'.length, replacement: '- ' }],
+        selectionStartOffset: 2,
+        selectionEndOffset: 2
+      })
+      const ordered = '1. first\n2. second\n3. third'
+      const second = ordered.indexOf('second')
+      const indent = await client.prepareSourceCommand({
+        workspace,
+        source: ordered,
+        startOffset: second,
+        endOffset: second,
+        command: 'indentList'
+      })
+      expect(indent).not.toBeNull()
+      expect(applySourceCommandPlan(ordered, indent as SourceCommandPlan)).toBe(
+        '1. first\n  1. second\n2. third'
+      )
+      const code = '#let x = "😀"\n#show: x'
+      const codeCaret = code.indexOf('show')
+      const indentCode = await client.prepareSourceCommand({
+        workspace,
+        source: code,
+        startOffset: codeCaret,
+        endOffset: codeCaret,
+        command: 'indentLines'
+      })
+      expect(indentCode).not.toBeNull()
+      expect(applySourceCommandPlan(code, indentCode as SourceCommandPlan)).toBe(
+        '#let x = "😀"\n  #show: x'
+      )
+      expect(indentCode?.selectionStartOffset).toBe(codeCaret + 2)
+      const selectedLineStart = ordered.indexOf('2.')
+      const selectedLineEnd = ordered.indexOf('\n', selectedLineStart)
+      const selectedLineIndent = await client.prepareSourceCommand({
+        workspace,
+        source: ordered,
+        startOffset: selectedLineStart,
+        endOffset: selectedLineEnd,
+        command: 'indentLines'
+      })
+      expect(selectedLineIndent).not.toBeNull()
+      expect(applySourceCommandPlan(ordered, selectedLineIndent as SourceCommandPlan)).toBe(
+        '1. first\n  1. second\n2. third'
+      )
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: '- ',
+        startOffset: 2,
+        endOffset: 2,
+        command: 'indentList'
+      })).resolves.toEqual({
+        edits: [{ startOffset: 0, endOffset: 0, replacement: '  ' }],
+        selectionStartOffset: 4,
+        selectionEndOffset: 4
+      })
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: '  - ',
+        startOffset: 4,
+        endOffset: 4,
+        command: 'outdentList'
+      })).resolves.toEqual({
+        edits: [{ startOffset: 0, endOffset: 2, replacement: '' }],
+        selectionStartOffset: 2,
+        selectionEndOffset: 2
       })
     } finally {
       client.dispose()
@@ -956,3 +1075,11 @@ After.
     }
   }, 60_000)
 })
+
+function applySourceCommandPlan(source: string, plan: SourceCommandPlan): string {
+  let output = source
+  for (const edit of [...plan.edits].sort((left, right) => right.startOffset - left.startOffset)) {
+    output = output.slice(0, edit.startOffset) + edit.replacement + output.slice(edit.endOffset)
+  }
+  return output
+}

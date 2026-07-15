@@ -17,6 +17,7 @@ import {
 } from '../../source-editor/monaco/diagnostic-marker-registry'
 import { registerSourceEditorHistoryCommands } from '../../source-editor/monaco/history-commands'
 import { registerMonacoCommandTarget } from '../../source-editor/monaco/active-editor-command'
+import { registerTypstEditingCommands } from '../../source-editor/monaco/typst-editing-commands'
 import {
   bindSourceEditorLanguageProviders,
   type SourceEditorLanguageProviderHandle
@@ -302,6 +303,11 @@ export function DocumentPrefixArea({
     })
 
     const disposables = [
+      ...registerTypstEditingCommands({
+        editor,
+        model,
+        prepareSourceCommand: window.tylina?.documentIntelligence.prepareSourceCommand
+      }),
       ...registerSourceEditorHistoryCommands({
         editor,
         undo: () => onUndoRef.current(),

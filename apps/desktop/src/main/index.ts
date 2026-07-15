@@ -340,8 +340,8 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenPresenter: () => showRendererAction(PRESENTER_CHANNELS.show),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
-        onFormatInline: (command) => showRendererAction(
-          EDITOR_COMMAND_CHANNELS.formatInline,
+        onFormat: (command) => showRendererAction(
+          EDITOR_COMMAND_CHANNELS.format,
           command
         ),
         onFormatDocument: () => showRendererAction(

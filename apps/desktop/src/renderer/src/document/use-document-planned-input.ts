@@ -7,7 +7,7 @@ import type { DocumentSourceCommands } from '../editor/source-repository/documen
 
 type PlannedInputProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'prepareSourceEdit'
+  'prepareSourceEdit' | 'prepareSourceCommand'
 >
 
 interface PlannedInputSession {
@@ -18,6 +18,12 @@ interface PlannedInputSession {
   expectedSource: string
   requestedWorkspaceSource: string
   plan: SourceEditPlan | null
+}
+
+interface ListContinuationSession {
+  id: number
+  filePath: string
+  offset: number
 }
 
 const DOCUMENT_PLANNED_MARKER_INPUTS = new Set(['=', '-', '+', '/'])
@@ -45,6 +51,7 @@ export function useDocumentPlannedInput({
   sourceCommands: DocumentSourceCommands
 }): DocumentPlannedInputController {
   const sessionRef = useRef<PlannedInputSession | null>(null)
+  const listContinuationRef = useRef<ListContinuationSession | null>(null)
   const nextSessionIdRef = useRef(0)
 
   function insertText(text: string): unknown {
@@ -52,12 +59,19 @@ export function useDocumentPlannedInput({
       return null
     }
 
+    const beforeState = editorStateRef.current
+    const listContinuationStart = text === '\n'
+      ? createListContinuationStart(beforeState)
+      : null
     const activeSession = sessionRef.current
     if (
       activeSession &&
       (text.includes('\n') || activeSession.initialSource === text)
     ) {
       sessionRef.current = null
+    }
+    if (text.includes('\n')) {
+      listContinuationRef.current = null
     }
 
     const continuingSession = sessionRef.current
@@ -71,6 +85,24 @@ export function useDocumentPlannedInput({
         sessionRef.current = null
       }
       return result
+    }
+
+    if (listContinuationStart && documentIntelligence) {
+      const session: ListContinuationSession = {
+        id: ++nextSessionIdRef.current,
+        filePath: listContinuationStart.filePath,
+        offset: listContinuationStart.offset + 1
+      }
+      listContinuationRef.current = session
+      const source =
+        listContinuationStart.source.slice(0, listContinuationStart.offset) +
+        '\n' +
+        listContinuationStart.source.slice(listContinuationStart.offset)
+      void continueList(session, {
+        source,
+        startOffset: session.offset,
+        endOffset: session.offset
+      })
     }
 
     if (continuingSession) {
@@ -187,12 +219,96 @@ export function useDocumentPlannedInput({
     sessionRef.current = null
   }
 
+  async function continueList(
+    session: ListContinuationSession,
+    current: { source: string; startOffset: number; endOffset: number }
+  ): Promise<void> {
+    if (!documentIntelligence) return
+    let request = current
+    while (listContinuationRef.current?.id === session.id) {
+      const plan = await documentIntelligence.prepareSourceCommand({
+        ...request,
+        command: 'continueList'
+      }).catch(() => null)
+      if (listContinuationRef.current?.id !== session.id) return
+      const latest = readListContinuationState(session, editorStateRef.current)
+      if (!latest) {
+        listContinuationRef.current = null
+        return
+      }
+      if (
+        latest.source !== request.source ||
+        latest.startOffset !== request.startOffset ||
+        latest.endOffset !== request.endOffset
+      ) {
+        request = latest
+        continue
+      }
+      if (!plan) {
+        listContinuationRef.current = null
+        return
+      }
+      const result = sourceCommands.applySourceCommandPlanPreservingSelection({
+        expectedSource: request.source,
+        plan
+      })
+      if (isAppliedSourceEdit(result)) {
+        listContinuationRef.current = null
+        return
+      }
+      const rebased = readListContinuationState(session, editorStateRef.current)
+      if (!rebased || rebased.source === request.source) {
+        listContinuationRef.current = null
+        return
+      }
+      request = rebased
+    }
+  }
+
   return {
     insertText,
     commitComposition,
     cancel() {
       sessionRef.current = null
+      listContinuationRef.current = null
     }
+  }
+}
+
+function createListContinuationStart(
+  state: EditorState
+): { filePath: string; offset: number; source: string } | null {
+  const range = state.selectedSourceRange
+  const source = range ? state.workspace.files[range.filePath]?.contents : undefined
+  if (
+    !range ||
+    source === undefined ||
+    range.start.offset !== range.end.offset ||
+    state.documentComposition ||
+    state.sourceLensPreview
+  ) return null
+  return { filePath: range.filePath, offset: range.start.offset, source }
+}
+
+function readListContinuationState(
+  session: ListContinuationSession,
+  state: EditorState
+): { source: string; startOffset: number; endOffset: number } | null {
+  const range = state.selectedSourceRange
+  const source = state.workspace.files[session.filePath]?.contents
+  if (
+    !range ||
+    source === undefined ||
+    range.filePath !== session.filePath ||
+    range.start.offset !== range.end.offset ||
+    range.end.offset < session.offset ||
+    source.slice(session.offset, range.end.offset).includes('\n') ||
+    source.at(session.offset - 1) !== '\n'
+  ) return null
+  return {
+    source,
+    startOffset: session.offset,
+    endOffset: session.offset
   }
 }
 

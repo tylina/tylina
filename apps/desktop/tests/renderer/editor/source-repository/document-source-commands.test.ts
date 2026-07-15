@@ -167,6 +167,67 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
   })
 
+  test('applies an exact provider source command plan as one Document history edit', async () => {
+    const source = '#underline[Text]'
+    const initial = applySelectedSourceRange(createInitialEditorState(source), {
+      filePath: '/untitled/main.typ',
+      start: { path: '/untitled/main.typ', offset: 0, line: 0, column: 0 },
+      end: { path: '/untitled/main.typ', offset: source.length, line: 0, column: source.length }
+    })
+    const harness = createHarnessFromState(initial)
+
+    expect(harness.commands.applySourceCommandPlan({
+      expectedSource: source,
+      expectedSelection: { start: 0, end: source.length },
+      plan: {
+        edits: [{ startOffset: 0, endOffset: source.length, replacement: 'Text' }],
+        selectionStartOffset: 0,
+        selectionEndOffset: 4
+      }
+    })?.status).toBe('applied')
+
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Text')
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
+  test('rebases a provider continuation before already accepted Document typing', () => {
+    const source = '- item\nhello'
+    const harness = createHarness(source)
+
+    expect(harness.commands.applySourceCommandPlanPreservingSelection({
+      expectedSource: source,
+      plan: {
+        edits: [{ startOffset: '- item\n'.length, endOffset: '- item\n'.length, replacement: '- ' }],
+        selectionStartOffset: '- item\n- '.length,
+        selectionEndOffset: '- item\n- '.length
+      }
+    })?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('- item\n- hello')
+    expect(state.selectedSourceRange?.start.offset).toBe('- item\n- hello'.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('- item\n- hello'.length)
+  })
+
+  test('places an idle Document caret after a provider continuation marker', () => {
+    const source = '- item\n'
+    const harness = createHarness(source)
+
+    expect(harness.commands.applySourceCommandPlanPreservingSelection({
+      expectedSource: source,
+      plan: {
+        edits: [{ startOffset: source.length, endOffset: source.length, replacement: '- ' }],
+        selectionStartOffset: source.length + 2,
+        selectionEndOffset: source.length + 2
+      }
+    })?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('- item\n- ')
+    expect(state.selectedSourceRange?.start.offset).toBe('- item\n- '.length)
+  })
+
   test('applies a provider-planned input slot only to the exact active typing range', async () => {
     const harness = createHarness('/term')
 

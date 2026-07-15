@@ -85,9 +85,7 @@ export function isDocumentInsertLineBelowShortcut(
   event: KeyboardShortcutEvent
 ): boolean {
   return (
-    event.metaKey &&
-    !event.altKey &&
-    !event.ctrlKey &&
+    isPrimaryModifier(event) &&
     !event.shiftKey &&
     event.key === 'Enter'
   )
