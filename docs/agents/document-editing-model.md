@@ -373,7 +373,7 @@ Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标�
 - Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用，并同步 commit；pending 或失败时保持 Lens，不写 canonical source/history；
 - Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变；
 - 空 Lens 中 Backspace 表示从左边界 finish，与边界 Left 走同一生命周期：exact 空 draft 已成功则确认删除，已失败则取消，pending 则等待；非空时正常删除。只有 Escape/x 无条件取消；
-- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。工具持有键盘焦点时继续显示 Monaco 当前 caret/selection，但 caret 不闪烁且不建立第二个输入 owner；工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。显式 Escape/x 始终 cancel。
+- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。工具持有键盘焦点时继续显示 Monaco 当前 caret/selection，caret 保持闪烁但不建立第二个输入 owner；工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。显式 Escape/x 始终 cancel。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 

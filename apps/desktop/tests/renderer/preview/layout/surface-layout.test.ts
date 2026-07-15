@@ -139,7 +139,11 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(
       /\.sourceLens\[data-source-lens-owned-tool-active='true'\][\s\S]*\.cursors-layer[\s\S]*visibility: visible !important;/
     )
-    expect(styles).toContain('animation: none !important;')
+    expect(styles).toContain('@keyframes tylina-source-lens-owned-tool-caret-blink')
+    expect(styles).toContain(
+      'animation: tylina-source-lens-owned-tool-caret-blink 1s steps(1, end) infinite;'
+    )
+    expect(styles).not.toContain('animation: none !important;')
     expect(previewPaneSource).toContain('hasOwnedToolFocus={sourceLensOwnedToolActive}')
     expect(previewPaneSource).toContain(
       'sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset'
