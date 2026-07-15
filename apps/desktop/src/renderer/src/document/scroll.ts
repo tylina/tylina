@@ -93,7 +93,9 @@ export function createDocumentScrollTargetFromClientRects({
 }
 
 export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DOMRect[] {
-  const sourceLens = documentSurface.querySelector<HTMLElement>('[data-testid="source-lens"]')
+  const sourceLens = documentSurface.querySelector<HTMLElement>(
+    '[data-testid="source-lens"][data-source-lens-measured="true"]'
+  )
   if (sourceLens) {
     return [sourceLens.getBoundingClientRect()]
   }

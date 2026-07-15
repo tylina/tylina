@@ -1,11 +1,48 @@
+// @vitest-environment happy-dom
+
 import { describe, expect, test } from 'vitest'
 
 import {
   createDocumentScrollAdjustment,
-  createDocumentScrollTargetFromClientRects
+  createDocumentScrollTargetFromClientRects,
+  queryDocumentScrollTargetRects
 } from '../../../src/renderer/src/document/scroll'
 
 describe('document scroll visibility', () => {
+  test('does not reveal the page-top measurement position of an unlaid-out Source Lens', () => {
+    const documentSurface = document.createElement('section')
+    const sourceLens = document.createElement('form')
+    const selectionBox = document.createElement('div')
+    const measurementRect = DOMRect.fromRect({ x: 24, y: -920, width: 180, height: 32 })
+    const selectionRect = DOMRect.fromRect({ x: 80, y: 120, width: 42, height: 20 })
+
+    sourceLens.dataset.testid = 'source-lens'
+    sourceLens.dataset.sourceLensMeasured = 'false'
+    sourceLens.getBoundingClientRect = () => measurementRect
+    selectionBox.dataset.testid = 'source-selection-box'
+    selectionBox.getBoundingClientRect = () => selectionRect
+    documentSurface.append(sourceLens, selectionBox)
+
+    expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([selectionRect])
+  })
+
+  test('uses a laid-out Source Lens as the active scroll target', () => {
+    const documentSurface = document.createElement('section')
+    const sourceLens = document.createElement('form')
+    const selectionBox = document.createElement('div')
+    const lensRect = DOMRect.fromRect({ x: 24, y: 88, width: 180, height: 32 })
+
+    sourceLens.dataset.testid = 'source-lens'
+    sourceLens.dataset.sourceLensMeasured = 'true'
+    sourceLens.getBoundingClientRect = () => lensRect
+    selectionBox.dataset.testid = 'source-selection-box'
+    selectionBox.getBoundingClientRect = () =>
+      DOMRect.fromRect({ x: 80, y: 120, width: 42, height: 20 })
+    documentSurface.append(sourceLens, selectionBox)
+
+    expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([lensRect])
+  })
+
   test('scrolls only far enough to reveal a caret below the visible viewport', () => {
     const adjustment = createDocumentScrollAdjustment({
       viewport: {

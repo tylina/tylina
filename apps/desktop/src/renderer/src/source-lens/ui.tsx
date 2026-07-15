@@ -230,6 +230,7 @@ export function SourceLensEditor({
     <form
       className="sourceLens"
       data-testid="source-lens"
+      data-source-lens-measured={isSourceLensMeasured ? 'true' : 'false'}
       data-source-lens-horizontal={anchor.horizontalPlacement}
       data-source-lens-size={sourceLensSizing.size}
       data-source-lens-vertical={
