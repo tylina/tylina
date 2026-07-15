@@ -1,0 +1,60 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+
+import type { TylinaApi } from '../../../shared/document-intelligence'
+import type { EditorState } from '../editor/state'
+import { setEditorMode } from '../editor/state'
+import {
+  createInitialWorkspaceSidebarCollapsedState,
+  persistWorkspaceSidebarCollapsedState
+} from '../app/preferences'
+
+export function useWorkspaceViewCommands({
+  applicationMenu,
+  setEditorState
+}: {
+  applicationMenu: TylinaApi['applicationMenu'] | undefined
+  setEditorState: Dispatch<SetStateAction<EditorState>>
+}): {
+  isWorkspaceSidebarCollapsed: boolean
+  setWorkspaceSidebarCollapsed: (isCollapsed: boolean) => void
+  toggleWorkspaceSidebar: () => void
+} {
+  const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
+    createInitialWorkspaceSidebarCollapsedState
+  )
+  const setWorkspaceSidebarCollapsed = useCallback((isCollapsed: boolean) => {
+    setIsWorkspaceSidebarCollapsed(isCollapsed)
+    persistWorkspaceSidebarCollapsedState(isCollapsed)
+  }, [])
+  const toggleWorkspaceSidebar = useCallback(() => {
+    setIsWorkspaceSidebarCollapsed((isCollapsed) => {
+      const nextIsCollapsed = !isCollapsed
+      persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
+      return nextIsCollapsed
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!applicationMenu) return
+    const disposeSplitView = applicationMenu.onSetSplitView((visible) => {
+      setEditorState((currentState) => setEditorMode(
+        currentState,
+        visible ? 'split' : 'document'
+      ))
+    })
+    const disposeSidebar = applicationMenu.onSetSidebarVisible((visible) => {
+      setWorkspaceSidebarCollapsed(!visible)
+    })
+    return () => {
+      disposeSplitView()
+      disposeSidebar()
+    }
+  }, [applicationMenu, setEditorState, setWorkspaceSidebarCollapsed])
+
+  return {
+    isWorkspaceSidebarCollapsed,
+    setWorkspaceSidebarCollapsed,
+    toggleWorkspaceSidebar
+  }
+}

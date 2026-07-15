@@ -65,9 +65,7 @@ import {
 } from './app/chrome'
 import {
   createInitialWhitespaceHintDisplayState,
-  createInitialWorkspaceSidebarCollapsedState,
-  persistWhitespaceHintDisplayState,
-  persistWorkspaceSidebarCollapsedState
+  persistWhitespaceHintDisplayState
 } from './app/preferences'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
 import { DocumentSourceCommands } from './editor/source-repository/document-source-commands'
@@ -77,7 +75,8 @@ import {
 } from './editor/source-repository/editor-state-projection'
 import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
-import { navigateFromWorkspaceSidebarTool } from './workspace/sidebar-tool-navigation'
+import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-navigation'
+import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import {
@@ -170,9 +169,11 @@ export function App({
     useRef<SourceLensExitTargetResolver | null>(null)
   const toggleDocumentPrefixAreaRef = useRef<() => void>(() => undefined)
   const documentTargetSourceSurfaceResolverRef = useRef<SourceEditSurfaceResolver | null>(null)
-  const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
-    createInitialWorkspaceSidebarCollapsedState
-  )
+  const {
+    isWorkspaceSidebarCollapsed,
+    setWorkspaceSidebarCollapsed,
+    toggleWorkspaceSidebar
+  } = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const [whitespaceHintDisplay, setWhitespaceHintDisplay] = useState(
     createInitialWhitespaceHintDisplayState
   )
@@ -218,10 +219,7 @@ export function App({
     replaceEditorState,
     switchEditorMainFile,
     isWorkspaceSidebarCollapsed,
-    onLoadSidebarCollapsed(sidebarCollapsed) {
-      setIsWorkspaceSidebarCollapsed(sidebarCollapsed)
-      persistWorkspaceSidebarCollapsedState(sidebarCollapsed)
-    },
+    onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence)
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
@@ -359,24 +357,6 @@ export function App({
     ]
       .forEach((dispose) => dispose())
   }, [])
-  useEffect(() => {
-    if (!applicationMenu) return
-    const disposeSplitView = applicationMenu.onSetSplitView((visible) => {
-      setEditorState((currentState) => setEditorMode(
-        currentState,
-        visible ? 'split' : 'document'
-      ))
-    })
-    const disposeSidebar = applicationMenu.onSetSidebarVisible((visible) => {
-      const isCollapsed = !visible
-      setIsWorkspaceSidebarCollapsed(isCollapsed)
-      persistWorkspaceSidebarCollapsedState(isCollapsed)
-    })
-    return () => {
-      disposeSplitView()
-      disposeSidebar()
-    }
-  }, [applicationMenu])
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
     editorStateRef,
@@ -483,6 +463,11 @@ export function App({
     setEditorState,
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     restorePrefixFocus: documentPrefixArea.requestFocus
+  })
+  const sidebarToolNavigation = useWorkspaceSidebarToolNavigation({
+    documentIntelligence,
+    editorStateRef,
+    setEditorState
   })
   const exportController = useExportController({
     api: exportApi,
@@ -694,7 +679,8 @@ export function App({
         quiverController.documentFocusRequest +
         bibliographyController.documentFocusRequest +
         imagePasteController.documentFocusRequest +
-        documentPrefixArea.documentFocusRequest
+        documentPrefixArea.documentFocusRequest +
+        sidebarToolNavigation.documentFocusRequest
       }
       canCommitSourceLensDraft={canCommitSourceLensDraft}
       canOpenSourceLens={canOpenSourceLens}
@@ -776,7 +762,7 @@ export function App({
           document: sourcePaneState.document,
           bibliographyApi: documentIntelligence,
           bibliographyInsertionState: bibliographyController.insertionState,
-          onNavigate: handleSidebarToolNavigate,
+          onNavigate: sidebarToolNavigation.navigate,
           onInsertCitation: bibliographyController.insertCitation,
           onCopy: handleCopyWorkspaceText
         }}
@@ -789,7 +775,7 @@ export function App({
           isPresenterAvailable={isPresenterAvailable}
           onStartPresenter={() => void presenterController.start()}
           onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
-          onToggleWorkspaceSidebar={handleToggleWorkspaceSidebar}
+          onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
           onSwitchMode={handleSwitchProductMode}
         />
       ) : null}
@@ -978,27 +964,6 @@ export function App({
 
   function handleActivateSourceSurface(): void {
     setEditorState((currentState) => activateSourceEditingSurface(currentState))
-  }
-
-  function handleToggleWorkspaceSidebar(): void {
-    setIsWorkspaceSidebarCollapsed((isCollapsed) => {
-      const nextIsCollapsed = !isCollapsed
-      persistWorkspaceSidebarCollapsedState(nextIsCollapsed)
-      return nextIsCollapsed
-    })
-  }
-
-  function handleSidebarToolNavigate(
-    filePath: string,
-    selection: SourceSelection
-  ): void {
-    navigateFromWorkspaceSidebarTool({
-      documentIntelligence,
-      editorStateRef,
-      setEditorState,
-      filePath,
-      selection
-    })
   }
 
   function handleSwitchProductMode(mode: Mode): void {

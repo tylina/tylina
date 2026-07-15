@@ -22,13 +22,15 @@ export function navigateFromWorkspaceSidebarTool({
   editorStateRef,
   setEditorState,
   filePath,
-  selection
+  selection,
+  requestDocumentFocus
 }: {
   documentIntelligence: SidebarNavigationProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   filePath: string
   selection: SourceSelection
+  requestDocumentFocus: () => void
 }): void {
   const sourceState = editorStateRef.current
   const source = sourceState.workspace.files[filePath]?.contents
@@ -41,6 +43,16 @@ export function navigateFromWorkspaceSidebarTool({
   if (!range) return
 
   if (documentIntelligence && filePath === sourceState.workspace.mainFilePath) {
+    setEditorState((currentState) => {
+      const selectedState = applySelectedSourceRange(currentState, range)
+      return {
+        ...selectedState,
+        mode: selectedState.mode === 'source' ? 'split' : selectedState.mode,
+        activeEditingSurface: 'document'
+      }
+    })
+    requestDocumentFocus()
+
     const requestKey = createEditorCompileRequestKey(sourceState)
     const workspace = createEditorCompileWorkspace(sourceState)
     void documentIntelligence.documentTargetForSourceOffset({
