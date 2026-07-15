@@ -1,0 +1,298 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tylina_tinymist::{
+    BibliographyEntry, ContentPastePlan, DocumentProgressiveInput, DocumentSetupModel,
+    DocumentTarget, DocumentTargetContext, MarkdownPastePlan, MathConversionMode, MathPlacement,
+    MermaidEditorInspection, MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
+    TableEditorModel,
+};
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SidecarRequest {
+    pub(crate) workspace: WorkspaceInput,
+    pub(crate) query: QueryInput,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ServeRequest {
+    pub(crate) id: Value,
+    pub(crate) workspace: WorkspaceInput,
+    pub(crate) query: QueryInput,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkspaceInput {
+    pub(crate) root_path: String,
+    pub(crate) main_file_path: String,
+    #[serde(default)]
+    pub(crate) source_revision: usize,
+    pub(crate) files: Vec<WorkspaceFileInput>,
+    #[serde(default)]
+    pub(crate) resources: Vec<WorkspaceResourceInput>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct WorkspaceFileInput {
+    pub(crate) path: String,
+    pub(crate) contents: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkspaceResourceInput {
+    pub(crate) path: String,
+    pub(crate) contents_base64: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "kind")]
+pub(crate) enum QueryInput {
+    #[serde(rename = "compileToSvgPages")]
+    CompileToSvgPages,
+    #[serde(rename = "bibliographyEntries")]
+    BibliographyEntries,
+    #[serde(rename = "compileToIncrementalSvgFrame")]
+    CompileToIncrementalSvgFrame { full: bool },
+    #[serde(rename = "prepareSourceEdit")]
+    PrepareSourceEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        replacement: String,
+        #[serde(rename = "documentInput", default)]
+        document_input: Option<DocumentProgressiveInput>,
+    },
+    #[serde(rename = "prepareSourceCommand")]
+    PrepareSourceCommand {
+        source: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        command: SourceCommandKind,
+    },
+    #[serde(rename = "prepareMarkdownPaste")]
+    PrepareMarkdownPaste {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        markdown: String,
+        #[serde(rename = "mathConversionMode", default)]
+        math_conversion_mode: MathConversionMode,
+    },
+    #[serde(rename = "prepareContentPaste")]
+    PrepareContentPaste {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        text: String,
+        #[serde(rename = "mathConversionMode", default)]
+        math_conversion_mode: MathConversionMode,
+    },
+    #[serde(rename = "prepareMathInsertion")]
+    PrepareMathInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        latex: String,
+        placement: MathPlacement,
+        #[serde(rename = "mathConversionMode", default)]
+        math_conversion_mode: MathConversionMode,
+    },
+    #[serde(rename = "inspectTable")]
+    InspectTable {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
+    #[serde(rename = "prepareTableEdit")]
+    PrepareTableEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        model: TableEditorModel,
+    },
+    #[serde(rename = "inspectMermaid")]
+    InspectMermaid {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
+    #[serde(rename = "prepareMermaidEdit")]
+    PrepareMermaidEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        model: MermaidEditorModel,
+    },
+    #[serde(rename = "prepareDocumentSetup")]
+    PrepareDocumentSetup {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        model: DocumentSetupModel,
+    },
+    #[serde(rename = "sourceOffsetToRenderedPositions")]
+    SourceOffsetToRenderedPositions {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        offset: usize,
+    },
+    #[serde(rename = "sourceRangeToRenderedSelectionBoxes")]
+    SourceRangeToRenderedSelectionBoxes {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
+    #[serde(rename = "selectionLadderForSourceRange")]
+    SelectionLadderForSourceRange {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
+    #[serde(rename = "documentTargetForSourceOffset")]
+    DocumentTargetForSourceOffset {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        offset: usize,
+        #[serde(default)]
+        context: Option<DocumentTargetContext>,
+    },
+    #[serde(rename = "documentPrefixRange")]
+    DocumentPrefixRange {
+        #[serde(rename = "filePath")]
+        file_path: String,
+    },
+    #[serde(rename = "labelAttachTargetForSourceOffset")]
+    LabelAttachTargetForSourceOffset {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        offset: usize,
+    },
+    #[serde(rename = "resolveSourceRangeForHit")]
+    ResolveSourceRangeForHit { hit: RenderedHitInput },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RenderedHitInput {
+    pub(crate) page_index: usize,
+    pub(crate) page_point: PagePointInput,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct PagePointInput {
+    pub(crate) x: f64,
+    pub(crate) y: f64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(crate) enum SidecarResponse {
+    RenderedPages {
+        pages: Vec<RenderedSvgPage>,
+    },
+    BibliographyEntries {
+        #[serde(rename = "bibliographyEntries")]
+        bibliography_entries: Vec<BibliographyEntry>,
+    },
+    IncrementalSvgFrame {
+        #[serde(rename = "incrementalSvgFrame")]
+        incremental_svg_frame: IncrementalSvgFrame,
+    },
+    SourceEditPlan {
+        #[serde(rename = "sourceEditPlan")]
+        source_edit_plan: SourceEditPlan,
+    },
+    SourceCommandPlan {
+        #[serde(rename = "sourceCommandPlan")]
+        source_command_plan: Option<SourceCommandPlan>,
+    },
+    MarkdownPastePlan {
+        #[serde(rename = "markdownPastePlan")]
+        markdown_paste_plan: MarkdownPastePlan,
+    },
+    ContentPastePlan {
+        #[serde(rename = "contentPastePlan")]
+        content_paste_plan: ContentPastePlan,
+    },
+    TableEditorInspection {
+        #[serde(rename = "tableEditorInspection")]
+        table_editor_inspection: TableEditorInspection,
+    },
+    MermaidEditorInspection {
+        #[serde(rename = "mermaidEditorInspection")]
+        mermaid_editor_inspection: MermaidEditorInspection,
+    },
+    RenderedPositions {
+        positions: Vec<PagePoint>,
+    },
+    RenderedSelectionBoxes {
+        boxes: Vec<RenderedSelectionBox>,
+    },
+    SourceRanges {
+        ranges: Vec<SourceRange>,
+    },
+    SourceRange {
+        range: Option<SourceRange>,
+    },
+    DocumentTarget {
+        target: Option<DocumentTarget>,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct IncrementalSvgFrame {
+    pub(crate) source_revision: usize,
+    pub(crate) frame_kind: IncrementalSvgFrameKind,
+    pub(crate) byte_length: usize,
+    pub(crate) frame_base64: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum IncrementalSvgFrameKind {
+    New,
+    DiffV1,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub(crate) enum ServeResponse {
+    Success { id: Value, result: SidecarResponse },
+    Error { id: Value, error: String },
+}

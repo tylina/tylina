@@ -4,6 +4,7 @@ import type {
   DocumentTarget,
   IncrementalSvgFrame,
   MarkdownPastePlan,
+  MermaidEditorInspection,
   PagePoint,
   PageSize,
   SourceCommandPlan,
@@ -159,6 +160,31 @@ export function expectTableEditorInspection(
     ...(inspection.issue !== undefined
       ? { issue: inspection.issue as TableEditorInspection['issue'] }
       : {}),
+    ...(range ? { range } : {})
+  }
+}
+
+export function expectMermaidEditorInspection(
+  workspace: WorkspaceState,
+  response: unknown
+): MermaidEditorInspection {
+  if (!isRecord(response) || !isRecord(response.mermaidEditorInspection)) {
+    throw new Error('Tinymist sidecar response did not include a Mermaid editor inspection')
+  }
+  const inspection = response.mermaidEditorInspection
+  if (
+    !isRecord(inspection.model) ||
+    typeof inspection.model.source !== 'string' ||
+    typeof inspection.existing !== 'boolean'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid Mermaid editor inspection')
+  }
+  const range = inspection.range
+    ? convertSourceRangeFromUtf8Offsets(workspace, inspection.range as SourceRange)
+    : undefined
+  return {
+    model: { source: inspection.model.source },
+    existing: inspection.existing,
     ...(range ? { range } : {})
   }
 }

@@ -417,6 +417,7 @@ export function App({
     quiver: quiverController,
     math: mathEditorController,
     table: tableEditorController,
+    mermaid: mermaidEditorController,
     documentSetup: documentSetupController
   } = visualSourceTools
   const bibliographyController = useBibliographyController({
@@ -688,9 +689,14 @@ export function App({
       onContextMenu={handleDocumentContextMenu}
       onActivateDocumentSurface={handleActivateDocumentSurface}
       onOpenSourceLens={handleOpenSourceLens}
-      hasSelectedTable={Boolean(tableEditorController.selectedTableInspection)}
+      selectedVisualStructure={
+        tableEditorController.selectedTableInspection
+          ? 'table'
+          : mermaidEditorController.selectedMermaidInspection ? 'mermaid' : null
+      }
       onFormatSelection={executeCurrentSourceCommand}
       onOpenTableEditor={tableEditorController.open}
+      onOpenMermaidEditor={mermaidEditorController.open}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}
       onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens}
@@ -810,6 +816,7 @@ export function App({
                 isActive={editorState.activeEditingSurface === 'source'}
                 insertionRequest={
                   documentSetupController.sourceInsertionRequest ??
+                  mermaidEditorController.sourceInsertionRequest ??
                   tableEditorController.sourceInsertionRequest ??
                   mathEditorController.sourceInsertionRequest ??
                   quiverController.sourceInsertionRequest ??
@@ -837,6 +844,8 @@ export function App({
                     mathEditorController.acknowledgeSourceInsertion(request.id)
                   } else if (request.owner === 'table-editor') {
                     tableEditorController.acknowledgeSourceInsertion(request.id)
+                  } else if (request.owner === 'mermaid-editor') {
+                    mermaidEditorController.acknowledgeSourceInsertion(request.id)
                   } else if (request.owner === 'document-setup') {
                     documentSetupController.acknowledgeSourceInsertion(request.id)
                   } else {
@@ -984,6 +993,7 @@ export function App({
     quiverController.recordSourceSelection(filePath, selection)
     mathEditorController.recordSourceSelection(filePath, selection)
     tableEditorController.recordSourceSelection(filePath, selection)
+    mermaidEditorController.recordSourceSelection(filePath, selection)
     documentSetupController.recordSourceSelection(filePath, selection)
     bibliographyController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>

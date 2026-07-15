@@ -11,6 +11,8 @@ import { useMathEditorController } from '../math-editor/use-math-editor-controll
 import { MathEditorModal } from '../math-editor/ui'
 import { useTableEditorController } from '../table-editor/use-table-editor-controller'
 import { TableEditorModal } from '../table-editor/ui'
+import { useMermaidEditorController } from '../mermaid-editor/use-mermaid-editor-controller'
+import { MermaidEditorModal } from '../mermaid-editor/ui'
 import { useDocumentSetupController } from '../document-setup/use-document-setup-controller'
 import { DocumentSetupModal } from '../document-setup/ui'
 
@@ -48,17 +50,20 @@ export function useVisualSourceTools({
   const quiver = useQuiverController(shared)
   const math = useMathEditorController({ ...shared, mathConversionMode })
   const table = useTableEditorController(shared)
+  const mermaid = useMermaidEditorController(shared)
   const documentSetup = useDocumentSetupController(shared)
 
   return {
     quiver,
     math,
     table,
+    mermaid,
     documentSetup,
     documentFocusRequest:
       quiver.documentFocusRequest +
       math.documentFocusRequest +
       table.documentFocusRequest +
+      mermaid.documentFocusRequest +
       documentSetup.documentFocusRequest
   }
 }
@@ -68,7 +73,7 @@ export function VisualSourceToolModals({
 }: {
   tools: ReturnType<typeof useVisualSourceTools>
 }): JSX.Element {
-  const { quiver, math, table, documentSetup } = tools
+  const { quiver, math, table, mermaid, documentSetup } = tools
   return (
     <>
       <QuiverToolModal
@@ -104,6 +109,15 @@ export function VisualSourceToolModals({
         onPresetChange={table.setPreset}
         onClose={table.close}
         onInsert={table.insert}
+      />
+      <MermaidEditorModal
+        isOpen={mermaid.isOpen}
+        source={mermaid.model.source}
+        inspectionState={mermaid.inspectionState}
+        state={mermaid.toolState}
+        onSourceChange={mermaid.setSource}
+        onClose={mermaid.close}
+        onInsert={mermaid.insert}
       />
       <DocumentSetupModal
         isOpen={documentSetup.isOpen}

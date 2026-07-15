@@ -132,9 +132,10 @@ export function PreviewPane({
   onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
-  hasSelectedTable,
+  selectedVisualStructure,
   onFormatSelection,
   onOpenTableEditor,
+  onOpenMermaidEditor,
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
@@ -191,9 +192,10 @@ export function PreviewPane({
   onContextMenu?: () => void
   onActivateDocumentSurface?: () => void
   onOpenSourceLens?: () => void
-  hasSelectedTable?: boolean
+  selectedVisualStructure?: 'table' | 'mermaid' | null
   onFormatSelection?: (command: SelectionFormatCommand) => void
   onOpenTableEditor?: () => void
+  onOpenMermaidEditor?: () => void
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
@@ -787,10 +789,11 @@ export function PreviewPane({
                   <DocumentSelectionToolbar
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
-                    hasSelectedTable={Boolean(hasSelectedTable)}
+                    selectedVisualStructure={selectedVisualStructure ?? null}
                     onFormat={onFormatSelection}
                     onOpenSourceLens={onOpenSourceLens}
                     onOpenTableEditor={onOpenTableEditor}
+                    onOpenMermaidEditor={() => onOpenMermaidEditor?.()}
                   />
                 ) : null}
                 {contentPasteSession &&

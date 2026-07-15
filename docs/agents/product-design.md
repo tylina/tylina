@@ -61,11 +61,13 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 
 「格式」是独立的顶层菜单，收纳 Strong Emphasis、Emphasis、Underline、Raw Text、Highlight、Strikethrough、Superscript、Subscript、标题层级与 Format Document，不在「插入」里重复行内样式。每项样式都是 provider-confirmed toggle：第一次包裹当前 caret/selection，完整 wrapper 或其完整 content 再触发时解包，不能把第二次快捷键继续当作插入。Document、Source、Lens 与 Prefix 复用同一 source command 计划并形成一次可撤销 edit。Raw Text 使用 `Cmd/Ctrl+R`，不得抢占已用于终端的 `Control+\``；面向用户的「显示」菜单不暴露 Reload 或 Developer Tools。
 
-Document 中存在非折叠 source-backed selection 时，在选区附近显示紧凑的上下文工具条，而不是常驻 toolbar。普通选区提供 Strong Emphasis、Emphasis、Underline、Raw Text 与打开 Lens，格式按钮复用上述 provider source command；provider 确认选区属于已编译 table 时，行内格式按钮改为可视化表格入口与 Lens。异步结构检查必须绑定 exact workspace revision 和 selection，迟到结果不能迁移到新选区。工具条自己持有 pointer sequence，鼠标操作不得清空选区、触发页面 hit test 或把键盘焦点留在按钮上。
+Document 中存在非折叠 source-backed selection 时，在选区附近显示紧凑的上下文工具条，而不是常驻 toolbar。普通选区提供 Strong Emphasis、Emphasis、Underline、Raw Text 与打开 Lens；格式按钮复用上述 provider source command。provider 确认选区属于已编译 table 或 AST 确认的 Mermaid raw block 时，行内格式按钮改为对应可视化编辑器入口与 Lens。异步结构检查必须绑定 exact workspace revision 和 selection，迟到结果不能迁移到新选区。工具条自己持有 pointer sequence，鼠标操作不得清空选区、触发页面 hit test 或把键盘焦点留在按钮上。
 
 「插入 → 公式转换」持久化选择 MiTeX（保留 LaTeX）或 Tylax（生成原生 Typst）。它是 paste、Import Content 与视觉公式工具的同一偏好，不为每个入口维护独立开关；默认使用 MiTeX 以保留外部 TeX 语义。
 
 「插入 → 数学 → 可视化公式」打开按需 MathLive 工具，打开时固定当前 Document、Source 或 Prefix caret/selection，提供行内/块级选择、可同步修改的 MathLive 与 LaTeX source，以及真实 Typst 编译预览和生成源码。MiTeX 模式由 provider 在 exact insertion scope 复用可见绑定，缺失时使用局部 import；Tylax 模式生成原生 Typst math。只有最新公式对应的 provider plan 编译成功且 target snapshot 未变化时才允许插入，确认形成一次 canonical source transaction；modal、MathLive state 和 preview 都不是文档状态。
+
+「插入 → Mermaid 图表」打开源码驱动的 Mermaid 工具，提供常用图表模板、Mermaid source、生成的 Typst source 与真实编译预览。新图表使用局部 `@preview/merman:0.1.0` import，不修改全局 show rule；编辑既有图表只允许 provider 找到 AST 确认的 block raw 且其语言为 `mermaid`，并只替换该 raw node，保留用户周围的 show、layout 与 package 配置。内容文字、函数名或渲染结果都不能被用来猜测 Mermaid。插入和更新都固定 exact source snapshot，通过一次 canonical source transaction 完成；源自旧 revision 的预览或结构检查不能落地。
 
 ## Window Chrome
 

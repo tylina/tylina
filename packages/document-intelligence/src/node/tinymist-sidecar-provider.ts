@@ -13,6 +13,8 @@ import type {
   MathConversionMode,
   MathPlacement,
   MarkdownPastePlan,
+  MermaidEditorInspection,
+  MermaidEditorModel,
   PagePoint,
   PageSize,
   RenderedHit,
@@ -33,6 +35,7 @@ import {
   expectContentPastePlan,
   expectIncrementalSvgFrame,
   expectMarkdownPastePlan,
+  expectMermaidEditorInspection,
   expectRenderedPositions,
   expectRenderedSelectionBoxes,
   expectRenderedSvgPages,
@@ -121,6 +124,12 @@ export interface PrepareTableEditRequest extends TableEditorRangeRequest {
   model: TableEditorModel
 }
 
+export type MermaidEditorRangeRequest = TableEditorRangeRequest
+
+export interface PrepareMermaidEditRequest extends MermaidEditorRangeRequest {
+  model: MermaidEditorModel
+}
+
 export interface PrepareDocumentSetupRequest {
   filePath: string
   model: DocumentSetupModel
@@ -156,6 +165,8 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
   inspectTable(request: TableEditorRangeRequest): Promise<TableEditorInspection>
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
+  inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
+  prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
@@ -191,6 +202,12 @@ export interface TinymistSidecarClient {
   prepareTableEdit(request: {
     workspace: WorkspaceState
   } & PrepareTableEditRequest): Promise<SourceEditPlan>
+  inspectMermaid(request: {
+    workspace: WorkspaceState
+  } & MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
+  prepareMermaidEdit(request: {
+    workspace: WorkspaceState
+  } & PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: {
     workspace: WorkspaceState
   } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>
@@ -255,6 +272,8 @@ type SidecarQuery =
   | ({ kind: 'prepareMathInsertion' } & PrepareMathInsertionRequest)
   | ({ kind: 'inspectTable' } & TableEditorRangeRequest)
   | ({ kind: 'prepareTableEdit' } & PrepareTableEditRequest)
+  | ({ kind: 'inspectMermaid' } & MermaidEditorRangeRequest)
+  | ({ kind: 'prepareMermaidEdit' } & PrepareMermaidEditRequest)
   | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
@@ -400,6 +419,16 @@ export function createTinymistSidecarProvider(
 
     async prepareTableEdit(request) {
       const response = await runQuery({ kind: 'prepareTableEdit', ...request })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async inspectMermaid(request) {
+      const response = await runQuery({ kind: 'inspectMermaid', ...request })
+      return expectMermaidEditorInspection(options.workspace, response)
+    },
+
+    async prepareMermaidEdit(request) {
+      const response = await runQuery({ kind: 'prepareMermaidEdit', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
@@ -637,6 +666,16 @@ export function createTinymistSidecarClient(
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 
+    async inspectMermaid({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'inspectMermaid', ...request })
+      return expectMermaidEditorInspection(workspace, response)
+    },
+
+    async prepareMermaidEdit({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'prepareMermaidEdit', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
     async prepareDocumentSetup({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'prepareDocumentSetup', ...request })
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
@@ -796,7 +835,9 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     case 'prepareContentPaste':
     case 'prepareMathInsertion':
     case 'inspectTable':
-    case 'prepareTableEdit': {
+    case 'prepareTableEdit':
+    case 'inspectMermaid':
+    case 'prepareMermaidEdit': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

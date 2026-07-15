@@ -69,6 +69,49 @@ describe('Tinymist sidecar provider', () => {
     }
   }, 60_000)
 
+  test('inspects and replaces an AST-confirmed Mermaid raw block with UTF-16 offsets', async () => {
+    const source = '😀\n#show raw.where(lang: "mermaid"): it => rect[Diagram]\n```mermaid\nflowchart TD\n  A --> B\n```\n'
+    const rawOffset = source.indexOf('```mermaid')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const inspection = await client.inspectMermaid({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: rawOffset + 5,
+        endOffset: rawOffset + 5
+      })
+      expect(inspection).toMatchObject({
+        existing: true,
+        model: { source: 'flowchart TD\n  A --> B' }
+      })
+      expect(inspection.range?.start.offset).toBe(rawOffset)
+
+      const plan = await client.prepareMermaidEdit({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: rawOffset + 5,
+        endOffset: rawOffset + 5,
+        model: { source: 'sequenceDiagram\n  A->>B: Hello' }
+      })
+      expect(plan.replaceStartOffset).toBe(rawOffset)
+      expect(plan.replacement).toBe(
+        '```mermaid\nsequenceDiagram\n  A->>B: Hello\n```'
+      )
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('prepares visual formula source through the selected conversion mode', async () => {
     const source = '😀'
     const workspace = createWorkspaceState({

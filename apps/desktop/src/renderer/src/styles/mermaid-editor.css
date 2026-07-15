@@ -1,0 +1,107 @@
+.mermaidEditorOverlay { padding: 24px; }
+
+.mermaidEditorTool {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1120px, calc(100vw - 48px));
+  height: min(760px, calc(100vh - 48px));
+}
+
+.mermaidEditorBody {
+  display: grid;
+  grid-template-columns: minmax(360px, 0.9fr) minmax(390px, 1.1fr);
+  min-height: 0;
+}
+
+.mermaidEditorSourcePane {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 15px 17px 17px;
+}
+
+.mermaidEditorSourcePane > label {
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mermaidEditorSourcePane > textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  resize: none;
+  padding: 13px 14px;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  outline: none;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-subtle);
+  font: 12px/1.55 'SFMono-Regular', Consolas, monospace;
+  tab-size: 2;
+}
+
+.mermaidEditorSourcePane > textarea:focus {
+  border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+
+.mermaidEditorTemplates { display: flex; gap: 6px; flex-wrap: wrap; }
+.mermaidEditorTemplates button {
+  min-height: 27px;
+  padding: 4px 9px;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-raised);
+}
+.mermaidEditorTemplates button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.mermaidEditorPreviewPane {
+  display: grid;
+  grid-template-rows: minmax(0, 1.35fr) minmax(145px, 0.65fr);
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.mermaidEditorPreviewSection { display: flex; flex-direction: column; min-height: 0; }
+.mermaidEditorPreviewSection + .mermaidEditorPreviewSection { border-top: 1px solid var(--tylina-border-subtle); }
+.mermaidEditorPreviewSection h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.mermaidEditorPreviewPages { flex: 1; min-height: 0; overflow: auto; padding: 14px; }
+.mermaidEditorPreviewPages img { display: block; width: 100%; height: auto; background: white; box-shadow: var(--tylina-shadow-raised); }
+.mermaidEditorGeneratedSource pre { flex: 1; min-height: 0; margin: 0; padding: 10px 12px 14px; overflow: auto; color: var(--tylina-text); font: 12px/1.5 'SFMono-Regular', Consolas, monospace; white-space: pre-wrap; }
+.mermaidEditorToolState { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 130px; padding: 20px; color: var(--tylina-text-muted); text-align: center; }
+.mermaidEditorToolState[data-error='true'], .mermaidEditorIssue { color: var(--tylina-danger); }
+
+.mermaidEditorFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 58px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--tylina-border-subtle);
+}
+.mermaidEditorIssue { flex: 1; margin: 0; font-size: 12px; }
+.mermaidEditorFooter .isPrimary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border: 0; border-radius: 8px; color: var(--tylina-accent-contrast, white); background: var(--tylina-accent); }
+.mermaidEditorFooter .isPrimary:disabled { opacity: 0.45; }
+
+@media (max-width: 820px) {
+  .mermaidEditorBody { grid-template-columns: 1fr; }
+  .mermaidEditorPreviewPane { display: none; }
+}

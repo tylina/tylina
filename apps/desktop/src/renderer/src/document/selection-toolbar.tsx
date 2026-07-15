@@ -3,6 +3,7 @@ import {
   IconBraces,
   IconCode,
   IconItalic,
+  IconSitemap,
   IconTable,
   IconUnderline
 } from '@tabler/icons-react'
@@ -20,17 +21,19 @@ export type SelectionFormatCommand = Extract<
 export function DocumentSelectionToolbar({
   anchorBox,
   pageSize,
-  hasSelectedTable,
+  selectedVisualStructure,
   onFormat,
   onOpenSourceLens,
-  onOpenTableEditor
+  onOpenTableEditor,
+  onOpenMermaidEditor
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   pageSize: { width: number; height: number }
-  hasSelectedTable: boolean
+  selectedVisualStructure: 'table' | 'mermaid' | null
   onFormat: (command: SelectionFormatCommand) => void
   onOpenSourceLens: () => void
   onOpenTableEditor: () => void
+  onOpenMermaidEditor: () => void
 }): JSX.Element {
   const { t } = useI18n()
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
@@ -54,9 +57,13 @@ export function DocumentSelectionToolbar({
       }}
       onClick={(event) => event.stopPropagation()}
     >
-      {hasSelectedTable ? (
+      {selectedVisualStructure === 'table' ? (
         <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
           <IconTable size={15} stroke={1.7} />
+        </ToolbarButton>
+      ) : selectedVisualStructure === 'mermaid' ? (
+        <ToolbarButton action="editMermaid" label={t('menu.mermaidDiagram')} onPointerDown={retainSelection} onClick={onOpenMermaidEditor}>
+          <IconSitemap size={15} stroke={1.7} />
         </ToolbarButton>
       ) : (
         <>
@@ -90,7 +97,7 @@ function ToolbarButton({
   onPointerDown,
   onClick
 }: {
-  action: SelectionFormatCommand | 'editTable' | 'editSource'
+  action: SelectionFormatCommand | 'editTable' | 'editMermaid' | 'editSource'
   testId?: string
   label: string
   children: JSX.Element

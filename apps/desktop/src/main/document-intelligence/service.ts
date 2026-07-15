@@ -6,6 +6,7 @@ import type {
   ContentPastePlan,
   DocumentTarget,
   MarkdownPastePlan,
+  MermaidEditorInspection,
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
@@ -27,6 +28,8 @@ import {
   type PrepareContentPasteRequest,
   type PrepareMathInsertionRequest,
   type PrepareTableEditRequest,
+  type InspectMermaidRequest,
+  type PrepareMermaidEditRequest,
   type PrepareDocumentSetupRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
@@ -70,6 +73,8 @@ export interface DocumentIntelligenceService {
   prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
   inspectTable(request: InspectTableRequest): Promise<TableEditorInspection>
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
+  inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
+  prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
@@ -160,6 +165,14 @@ export function createDocumentIntelligenceService(
 
     async prepareTableEdit(request) {
       return client.prepareTableEdit(request)
+    },
+
+    async inspectMermaid(request) {
+      return client.inspectMermaid(request)
+    },
+
+    async prepareMermaidEdit(request) {
+      return client.prepareMermaidEdit(request)
     },
 
     async prepareDocumentSetup(request) {
@@ -264,6 +277,12 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, (_event, request) =>
     service.prepareTableEdit(request as PrepareTableEditRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectMermaid, (_event, request) =>
+    service.inspectMermaid(request as InspectMermaidRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, (_event, request) =>
+    service.prepareMermaidEdit(request as PrepareMermaidEditRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
     service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)

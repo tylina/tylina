@@ -31,7 +31,13 @@ export interface SourceEditorDraftDocument {
 }
 
 export interface SourceEditorInsertionRequest {
-  owner: 'symbol-palette' | 'quiver' | 'math-editor' | 'table-editor' | 'document-setup'
+  owner:
+    | 'symbol-palette'
+    | 'quiver'
+    | 'math-editor'
+    | 'table-editor'
+    | 'mermaid-editor'
+    | 'document-setup'
   id: number
   documentUri: string
   text: string

@@ -43,6 +43,7 @@ export function createApplicationMenuTemplate({
   onOpenQuiver,
   onOpenMathEditor,
   onOpenTableEditor,
+  onOpenMermaidEditor,
   onOpenDocumentSetup,
   onInsertContent,
   onPasteClipboardImage,
@@ -90,6 +91,7 @@ export function createApplicationMenuTemplate({
   onOpenQuiver: () => void
   onOpenMathEditor: () => void
   onOpenTableEditor: () => void
+  onOpenMermaidEditor: () => void
   onOpenDocumentSetup: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
@@ -257,6 +259,7 @@ export function createApplicationMenuTemplate({
         onOpenQuiver,
         onOpenMathEditor,
         onOpenTableEditor,
+        onOpenMermaidEditor,
         mathConversion,
         onSetMathConversion
       })
@@ -364,6 +367,7 @@ function createInsertSubmenu({
   onOpenQuiver,
   onOpenMathEditor,
   onOpenTableEditor,
+  onOpenMermaidEditor,
   mathConversion,
   onSetMathConversion
 }: {
@@ -375,6 +379,7 @@ function createInsertSubmenu({
   onOpenQuiver: () => void
   onOpenMathEditor: () => void
   onOpenTableEditor: () => void
+  onOpenMermaidEditor: () => void
   mathConversion: MathConversionPreference
   onSetMathConversion: (mode: MathConversionPreference) => void
 }): MenuItemConstructorOptions[] {
@@ -460,6 +465,10 @@ function createInsertSubmenu({
     {
       label: translate(locale, 'menu.commutativeDiagram'),
       click: onOpenQuiver
+    },
+    {
+      label: translate(locale, 'menu.mermaidDiagram'),
+      click: onOpenMermaidEditor
     }
   ]
 }

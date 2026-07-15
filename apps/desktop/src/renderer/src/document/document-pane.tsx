@@ -83,9 +83,10 @@ export interface DocumentPaneProps {
   onContextMenu: () => void
   onActivateDocumentSurface: () => void
   onOpenSourceLens: () => void
-  hasSelectedTable: boolean
+  selectedVisualStructure: 'table' | 'mermaid' | null
   onFormatSelection: (command: SelectionFormatCommand) => void
   onOpenTableEditor: () => void
+  onOpenMermaidEditor: () => void
   onChangeSourceLensDraft: (value: string) => void
   onCommitSourceLens: () => void
   onCancelSourceLens: () => void
@@ -136,9 +137,10 @@ export function DocumentPane({
   onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
-  hasSelectedTable,
+  selectedVisualStructure,
   onFormatSelection,
   onOpenTableEditor,
+  onOpenMermaidEditor,
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
@@ -204,9 +206,10 @@ export function DocumentPane({
       onContextMenu={onContextMenu}
       onActivateDocumentSurface={onActivateDocumentSurface}
       onOpenSourceLens={onOpenSourceLens}
-      hasSelectedTable={hasSelectedTable}
+      selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={onFormatSelection}
       onOpenTableEditor={onOpenTableEditor}
+      onOpenMermaidEditor={onOpenMermaidEditor}
       onChangeSourceLensDraft={onChangeSourceLensDraft}
       onCommitSourceLens={onCommitSourceLens}
       onCancelSourceLens={onCancelSourceLens}

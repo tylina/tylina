@@ -175,6 +175,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showTableEditor, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showTableEditor, listener)
     },
+    onShowMermaidEditor(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showMermaidEditor, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showMermaidEditor, listener)
+    },
     onShowDocumentSetup(handler) {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showDocumentSetup, listener)
@@ -225,6 +230,12 @@ const api: TylinaApi = {
     },
     prepareTableEdit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, request)
+    },
+    inspectMermaid(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectMermaid, request)
+    },
+    prepareMermaidEdit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, request)
     },
     prepareDocumentSetup(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, request)

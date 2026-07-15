@@ -7,6 +7,7 @@ mod document_setup;
 mod error;
 mod markdown;
 mod math;
+mod mermaid;
 mod rendered;
 mod session;
 mod source;
@@ -32,6 +33,7 @@ pub use markdown::{
     plan_markdown_paste, prepare_markdown_paste,
 };
 pub use math::{MathPlacement, create_math_insertion_source};
+pub use mermaid::{MermaidEditorInspection, MermaidEditorModel, create_mermaid_source};
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::prepare_source_command;
 pub use source_edit::prepare_source_edit;

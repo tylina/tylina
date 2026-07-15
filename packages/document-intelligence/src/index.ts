@@ -106,6 +106,16 @@ export interface TableEditorInspection {
   range?: SourceRange
 }
 
+export interface MermaidEditorModel {
+  source: string
+}
+
+export interface MermaidEditorInspection {
+  model: MermaidEditorModel
+  existing: boolean
+  range?: SourceRange
+}
+
 export const PAGE_PAPERS = [
   'a4',
   'a5',

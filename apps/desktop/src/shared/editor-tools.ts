@@ -5,6 +5,7 @@ export const EDITOR_TOOLS_CHANNELS = {
   showQuiver: 'tylina:editor-tools:show-quiver',
   showMathEditor: 'tylina:editor-tools:show-math-editor',
   showTableEditor: 'tylina:editor-tools:show-table-editor',
+  showMermaidEditor: 'tylina:editor-tools:show-mermaid-editor',
   showDocumentSetup: 'tylina:editor-tools:show-document-setup',
   showAbout: 'tylina:editor-tools:show-about',
   loadProfilingTrace: 'tylina:editor-tools:load-profiling-trace'
@@ -25,6 +26,7 @@ export interface EditorToolsApi {
   onShowQuiver(handler: () => void): () => void
   onShowMathEditor(handler: () => void): () => void
   onShowTableEditor(handler: () => void): () => void
+  onShowMermaidEditor(handler: () => void): () => void
   onShowDocumentSetup(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
   loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>

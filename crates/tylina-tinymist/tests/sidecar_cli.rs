@@ -195,6 +195,8 @@ mod document_setup;
 mod markdown;
 #[path = "sidecar_cli/math.rs"]
 mod math;
+#[path = "sidecar_cli/mermaid.rs"]
+mod mermaid;
 #[path = "sidecar_cli/package_fixtures.rs"]
 mod package_fixtures;
 #[path = "sidecar_cli/rendered_mapping.rs"]

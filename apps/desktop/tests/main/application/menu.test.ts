@@ -14,6 +14,7 @@ describe('application menu', () => {
     const onOpenQuiver = vi.fn()
     const onOpenMathEditor = vi.fn()
     const onOpenTableEditor = vi.fn()
+    const onOpenMermaidEditor = vi.fn()
     const onOpenDocumentSetup = vi.fn()
     const onInsertContent = vi.fn()
     const onPasteClipboardImage = vi.fn()
@@ -81,6 +82,7 @@ describe('application menu', () => {
       onOpenQuiver,
       onOpenMathEditor,
       onOpenTableEditor,
+      onOpenMermaidEditor,
       onOpenDocumentSetup,
       onInsertContent,
       onPasteClipboardImage,
@@ -165,7 +167,8 @@ describe('application menu', () => {
       'Outline',
       'separator',
       'Symbol Picker…',
-      'Commutative Diagram…'
+      'Commutative Diagram…',
+      'Mermaid Diagram…'
     ])
     const headingItems = expectSubmenuItems(
       insertItems.find((item) => item.label === 'Heading')
@@ -195,6 +198,8 @@ describe('application menu', () => {
     symbolPickerItem?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Commutative Diagram…')
       ?.click?.({} as never, undefined as never, {} as never)
+    insertItems.find((item) => item.label === 'Mermaid Diagram…')
+      ?.click?.({} as never, undefined as never, {} as never)
     expect(onInsertContent.mock.calls).toEqual([
       ['heading-1'],
       ['inline-math'],
@@ -203,6 +208,7 @@ describe('application menu', () => {
     ])
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenQuiver).toHaveBeenCalledOnce()
+    expect(onOpenMermaidEditor).toHaveBeenCalledOnce()
     expect(onOpenMathEditor).toHaveBeenCalledOnce()
     expect(onOpenTableEditor).toHaveBeenCalledOnce()
     expect(onPasteClipboardImage).toHaveBeenCalledOnce()

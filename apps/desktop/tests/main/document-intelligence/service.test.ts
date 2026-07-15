@@ -129,6 +129,11 @@ describe('desktop document intelligence service', () => {
         editable: true
       })),
       prepareTableEdit: vi.fn(async () => ({ replacement: '#table(columns: 1, [])' })),
+      inspectMermaid: vi.fn(async () => ({
+        model: { source: 'flowchart TD\n  A --> B' },
+        existing: false
+      })),
+      prepareMermaidEdit: vi.fn(async () => ({ replacement: '```mermaid\nA --> B\n```' })),
       prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
@@ -263,6 +268,32 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual({ replacement: '$x$' })
     expect(service.prepareMathInsertion).toHaveBeenCalledWith(mathInsertionRequest)
+
+    const mermaidRequest = {
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 0
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.inspectMermaid)?.({}, mermaidRequest)
+    ).resolves.toEqual({
+      model: { source: 'flowchart TD\n  A --> B' },
+      existing: false
+    })
+    expect(service.inspectMermaid).toHaveBeenCalledWith(mermaidRequest)
+
+    const mermaidEditRequest = {
+      ...mermaidRequest,
+      model: { source: 'flowchart TD\n  A --> B' }
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit)?.(
+        {},
+        mermaidEditRequest
+      )
+    ).resolves.toEqual({ replacement: '```mermaid\nA --> B\n```' })
+    expect(service.prepareMermaidEdit).toHaveBeenCalledWith(mermaidEditRequest)
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {

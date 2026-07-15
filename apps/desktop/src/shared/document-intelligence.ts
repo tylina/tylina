@@ -8,6 +8,8 @@ import type {
   IncrementalSvgFrame,
   MathConversionMode,
   MathPlacement,
+  MermaidEditorInspection,
+  MermaidEditorModel,
   MarkdownPastePlan,
   RenderedHit,
   SourceCommandKind,
@@ -45,6 +47,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareMathInsertion: 'tylina:document-intelligence:prepare-math-insertion',
   inspectTable: 'tylina:document-intelligence:inspect-table',
   prepareTableEdit: 'tylina:document-intelligence:prepare-table-edit',
+  inspectMermaid: 'tylina:document-intelligence:inspect-mermaid',
+  prepareMermaidEdit: 'tylina:document-intelligence:prepare-mermaid-edit',
   prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
@@ -157,6 +161,12 @@ export interface PrepareTableEditRequest extends InspectTableRequest {
   model: TableEditorModel
 }
 
+export type InspectMermaidRequest = InspectTableRequest
+
+export interface PrepareMermaidEditRequest extends InspectMermaidRequest {
+  model: MermaidEditorModel
+}
+
 export interface PrepareDocumentSetupRequest {
   workspace: WorkspaceState
   filePath: string
@@ -230,6 +240,8 @@ export interface TylinaApi {
     prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
     inspectTable(request: InspectTableRequest): Promise<TableEditorInspection>
     prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
+    inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
+    prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
     prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest

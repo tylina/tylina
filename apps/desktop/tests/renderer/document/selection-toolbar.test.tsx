@@ -38,15 +38,24 @@ describe('Document selection toolbar', () => {
 
   test('only exposes the visual table action for a provider-confirmed table', async () => {
     const onOpenTableEditor = vi.fn()
-    await renderToolbar({ onOpenTableEditor, hasSelectedTable: false })
+    await renderToolbar({ onOpenTableEditor, selectedVisualStructure: null })
     expect(container!.querySelector('[data-selection-action="editTable"]')).toBeNull()
 
     await act(async () => {
-      root?.render(createToolbar({ onOpenTableEditor, hasSelectedTable: true }))
+      root?.render(createToolbar({ onOpenTableEditor, selectedVisualStructure: 'table' }))
     })
     const table = container!.querySelector<HTMLButtonElement>('[data-selection-action="editTable"]')!
     await click(table)
     expect(onOpenTableEditor).toHaveBeenCalledTimes(1)
+  })
+
+  test('exposes the Mermaid editor only for a provider-confirmed Mermaid diagram', async () => {
+    const onOpenMermaidEditor = vi.fn()
+    await renderToolbar({ onOpenMermaidEditor, selectedVisualStructure: 'mermaid' })
+    const mermaid = container!.querySelector<HTMLButtonElement>('[data-selection-action="editMermaid"]')!
+    await click(mermaid)
+    expect(onOpenMermaidEditor).toHaveBeenCalledTimes(1)
+    expect(container!.querySelector('[data-selection-action="toggleStrong"]')).toBeNull()
   })
 })
 
@@ -61,13 +70,15 @@ function createToolbar({
   onFormat = vi.fn(),
   onOpenSourceLens = vi.fn(),
   onOpenTableEditor = vi.fn(),
-  hasSelectedTable = false,
+  onOpenMermaidEditor = vi.fn(),
+  selectedVisualStructure = null,
   parentPointerDown = vi.fn()
 }: {
   onFormat?: (command: 'toggleStrong' | 'toggleEmphasis' | 'toggleUnderline' | 'toggleRaw') => void
   onOpenSourceLens?: () => void
   onOpenTableEditor?: () => void
-  hasSelectedTable?: boolean
+  onOpenMermaidEditor?: () => void
+  selectedVisualStructure?: 'table' | 'mermaid' | null
   parentPointerDown?: () => void
 } = {}) {
   return (
@@ -75,10 +86,11 @@ function createToolbar({
       <DocumentSelectionToolbar
         anchorBox={{ pageIndex: 0, x: 20, y: 30, width: 40, height: 12 }}
         pageSize={{ width: 100, height: 100 }}
-        hasSelectedTable={hasSelectedTable}
+        selectedVisualStructure={selectedVisualStructure}
         onFormat={onFormat}
         onOpenSourceLens={onOpenSourceLens}
         onOpenTableEditor={onOpenTableEditor}
+        onOpenMermaidEditor={onOpenMermaidEditor}
       />
     </div>
   )
