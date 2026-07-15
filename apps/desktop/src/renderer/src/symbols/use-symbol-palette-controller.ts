@@ -111,17 +111,17 @@ export function useSymbolPaletteController({
     }
     if (insertionSession.activeSurface === 'lens') {
       const context = sourceLensLanguageContextRef.current
+      const activeLens = readActiveMonacoCommandSelection()
       if (
         !context ||
         context.sessionId !== insertionSession.lensSessionId ||
-        context.localText !== insertionSession.value
+        activeLens?.surface !== 'lens' ||
+        context.localText !== activeLens.value
       ) {
         throw new Error('The source lens changed after opening the symbol palette')
       }
-      if (!insertionSession.selection) {
-        throw new Error('Choose an editable position in the source lens first')
-      }
-      const sourceSelection = context.toSourceSelection(insertionSession.selection)
+      const lensSelection = { start: activeLens.start, end: activeLens.end }
+      const sourceSelection = context.toSourceSelection(lensSelection)
       const insertionText = await resolveTinymistSymbolInsertionText({
         session: languageServiceSession,
         workspace: state.workspace,
@@ -131,28 +131,28 @@ export function useSymbolPaletteController({
         symbol
       })
       const currentContext = sourceLensLanguageContextRef.current
+      const currentActiveLens = readActiveMonacoCommandSelection()
       if (
         insertionSessionRef.current !== insertionSession ||
         !currentContext ||
         currentContext.sessionId !== insertionSession.lensSessionId ||
-        currentContext.localText !== insertionSession.value
+        currentActiveLens?.surface !== 'lens' ||
+        currentActiveLens.value !== activeLens.value ||
+        currentActiveLens.start !== activeLens.start ||
+        currentActiveLens.end !== activeLens.end ||
+        currentContext.localText !== currentActiveLens.value
       ) {
         throw new Error('The source lens changed while resolving the symbol insertion')
       }
       const result = applyTextEditToActiveMonacoEditor({
         surface: 'lens',
-        expectedValue: insertionSession.value,
-        selection: insertionSession.selection,
+        expectedValue: activeLens.value,
+        selection: lensSelection,
         text: insertionText,
         source: 'symbol-palette'
       })
       if (!result) {
         throw new Error('The source lens is not ready for the symbol insertion')
-      }
-      insertionSessionRef.current = {
-        ...insertionSession,
-        value: result.value,
-        selection: result.selection
       }
       return
     }
@@ -294,15 +294,7 @@ export function useSymbolPaletteController({
     const snapshot = sourceRepository().getSnapshot()
     const paneState = createSourcePaneState(state)
     const sourceSelectionState = sourceSelectionRef.current
-    const activeMonacoSelection = readActiveMonacoCommandSelection()
     const lensContext = sourceLensLanguageContextRef.current
-    const lensSelection =
-      activeMonacoSelection?.surface === 'lens'
-        ? {
-            start: activeMonacoSelection.start,
-            end: activeMonacoSelection.end
-          }
-        : null
     insertionSessionRef.current =
       hasActiveSourceLens &&
       lensContext
@@ -310,9 +302,7 @@ export function useSymbolPaletteController({
             activeSurface: 'lens',
             rootPath: snapshot.rootPath,
             sourceRevision: snapshot.revision,
-            lensSessionId: lensContext.sessionId,
-            value: lensContext.localText,
-            selection: lensSelection
+            lensSessionId: lensContext.sessionId
           }
         : {
             activeSurface: state.activeEditingSurface,

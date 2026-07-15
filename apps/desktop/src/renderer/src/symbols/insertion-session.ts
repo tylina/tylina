@@ -13,8 +13,6 @@ export interface CanonicalSymbolInsertionSession extends SymbolInsertionSessionB
 export interface LensSymbolInsertionSession extends SymbolInsertionSessionBase {
   activeSurface: 'lens'
   lensSessionId: number
-  value: string
-  selection: { start: number; end: number } | null
 }
 
 export type SymbolInsertionSession =

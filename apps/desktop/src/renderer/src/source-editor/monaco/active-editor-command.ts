@@ -57,6 +57,7 @@ export interface MonacoCommandTargetMetadata {
 export interface ActiveMonacoCommandSelection {
   surface: MonacoCommandTargetMetadata['surface']
   filePath: string | null
+  value: string
   start: number
   end: number
 }
@@ -106,6 +107,7 @@ export function readActiveMonacoCommandSelection(): ActiveMonacoCommandSelection
   return {
     surface: metadata.surface,
     filePath: metadata.getFilePath?.() ?? null,
+    value: model.getValue(),
     start: model.getOffsetAt(selection.getStartPosition()),
     end: model.getOffsetAt(selection.getEndPosition())
   }

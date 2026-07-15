@@ -100,6 +100,7 @@ describe('active Monaco menu commands', () => {
     expect(readActiveMonacoCommandSelection()).toEqual({
       surface: 'prefix',
       filePath: '/project/main.typ',
+      value: 'source',
       start: 1,
       end: 4
     })

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { SymbolPalettePopover } from '../../../src/renderer/src/symbols/ui'
 import type { TypstSymbol } from '../../../src/renderer/src/symbols/model'
+import { isSourceLensOwnedFocusTarget } from '../../../src/renderer/src/source-lens/owned-focus'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -59,6 +60,12 @@ describe('SymbolPalettePopover', () => {
     expect(
       container.querySelector('[data-testid="symbol-palette"]')?.getAttribute('data-placement')
     ).toBe('below')
+    act(() => {
+      container.querySelector('.symbolPaletteBody')?.dispatchEvent(
+        new Event('pointerdown', { bubbles: true })
+      )
+    })
+    expect(isSourceLensOwnedFocusTarget(null)).toBe(true)
     expect(container.textContent).toContain('Greek')
     expect(container.textContent).toContain('alpha')
     expect(container.textContent).toContain('integral')

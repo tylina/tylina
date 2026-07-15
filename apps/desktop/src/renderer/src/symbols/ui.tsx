@@ -21,6 +21,7 @@ import {
   type SymbolPalettePlacement
 } from './placement'
 import { useI18n } from '../app/locale'
+import { markSourceLensOwnedPointerInteraction } from '../source-lens/owned-focus'
 
 type SymbolPaletteTab = 'browse' | 'draw'
 
@@ -206,6 +207,11 @@ export function SymbolPalettePopover({
       role="dialog"
       aria-label={t('symbol.pickerTitle')}
       style={paletteStyle}
+      onPointerDownCapture={() => {
+        if (sourceLensOwned) {
+          markSourceLensOwnedPointerInteraction()
+        }
+      }}
       onPointerDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => event.stopPropagation()}
     >
