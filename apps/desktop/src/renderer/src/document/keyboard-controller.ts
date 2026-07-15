@@ -29,7 +29,8 @@ export interface DocumentKeyboardControls {
   sourceCommands: {
     execute(command: SourceCommandKind): unknown
     insertText(text: string): unknown
-    wrapSelection(marker: '*' | '_' | '`'): unknown
+    isProgressiveInputActive(): boolean
+    deleteProgressiveInputBackward(): boolean
   }
   targetResolution: Pick<
     DocumentTargetResolutionController,
@@ -116,6 +117,7 @@ export function routeDocumentKeyboardEvent(
     !event.altKey &&
     !event.ctrlKey &&
     !event.metaKey &&
+    !controls.sourceCommands.isProgressiveInputActive() &&
     !controls.hasSourceLens &&
     controls.sourceLens.openPendingTrigger(event.key)
   ) {
@@ -141,6 +143,11 @@ export function routeDocumentKeyboardEvent(
     return
   }
   if (event.key === '<' && !controls.hasSourceLens) {
+    if (controls.sourceCommands.isProgressiveInputActive()) {
+      event.preventDefault()
+      controls.sourceCommands.insertText(event.key)
+      return
+    }
     event.preventDefault()
     if (!controls.sourceLens.openLabelTrigger()) {
       controls.targetResolution.resolveLabelAttachTrigger()
@@ -149,6 +156,9 @@ export function routeDocumentKeyboardEvent(
   }
   if (event.key === 'Backspace') {
     event.preventDefault()
+    if (controls.sourceCommands.deleteProgressiveInputBackward()) {
+      return
+    }
     controls.targetResolution.resolveDocumentDeletion('backspace')
     return
   }
@@ -159,6 +169,10 @@ export function routeDocumentKeyboardEvent(
   }
   if (event.key === 'Enter') {
     event.preventDefault()
+    if (controls.sourceCommands.isProgressiveInputActive()) {
+      controls.sourceCommands.insertText('\n')
+      return
+    }
     if (event.shiftKey) {
       controls.sourceCommands.insertText('\n')
       return
@@ -192,7 +206,7 @@ export function routeDocumentKeyboardEvent(
         event.key === '*' ? 'strong' : event.key === '_' ? 'emph' : 'raw'
       )
     } else {
-      controls.sourceCommands.wrapSelection(event.key)
+      controls.sourceCommands.insertText(event.key)
     }
     return
   }

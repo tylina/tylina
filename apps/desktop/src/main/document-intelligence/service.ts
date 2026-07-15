@@ -118,7 +118,8 @@ export function createDocumentIntelligenceService(
         filePath: request.filePath,
         startOffset: request.startOffset,
         endOffset: request.endOffset,
-        replacement: request.replacement
+        replacement: request.replacement,
+        documentInput: request.documentInput
       })
     },
 

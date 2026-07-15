@@ -918,7 +918,8 @@ export function App({
           documentCommands: documentSourceCommandsRef.current!
         }),
         insertText: documentPlannedInput.insertText,
-        wrapSelection: (marker) => documentSourceCommandsRef.current!.wrapSelection(marker)
+        isProgressiveInputActive: documentPlannedInput.isProgressiveInputActive,
+        deleteProgressiveInputBackward: documentPlannedInput.deleteProgressiveInputBackward
       },
       targetResolution: {
         resolveDocumentTargetMove,

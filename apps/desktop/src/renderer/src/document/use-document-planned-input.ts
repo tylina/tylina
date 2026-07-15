@@ -1,4 +1,7 @@
-import type { SourceEditPlan } from '@tylina/document-intelligence'
+import type {
+  DocumentProgressiveInputKind,
+  SourceEditPlan
+} from '@tylina/document-intelligence'
 import { useRef, type MutableRefObject } from 'react'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -26,11 +29,23 @@ interface ListContinuationSession {
   offset: number
 }
 
+interface ProgressiveInputSession {
+  id: number
+  filePath: string
+  startOffset: number
+  kind: DocumentProgressiveInputKind
+  typedText: string
+  expectedSource: string
+  requestId: number
+}
+
 const DOCUMENT_PLANNED_MARKER_INPUTS = new Set(['=', '-', '+', '/'])
 
 export interface DocumentPlannedInputController {
   insertText(text: string): unknown
   commitComposition(text: string): unknown
+  isProgressiveInputActive(): boolean
+  deleteProgressiveInputBackward(): boolean
   cancel(): void
 }
 
@@ -51,6 +66,7 @@ export function useDocumentPlannedInput({
   sourceCommands: DocumentSourceCommands
 }): DocumentPlannedInputController {
   const sessionRef = useRef<PlannedInputSession | null>(null)
+  const progressiveInputRef = useRef<ProgressiveInputSession | null>(null)
   const listContinuationRef = useRef<ListContinuationSession | null>(null)
   const nextSessionIdRef = useRef(0)
 
@@ -60,6 +76,44 @@ export function useDocumentPlannedInput({
     }
 
     const beforeState = editorStateRef.current
+    let progressiveSession = progressiveInputRef.current
+    if (
+      progressiveSession &&
+      !progressiveSessionMatchesCurrentState(progressiveSession, beforeState)
+    ) {
+      progressiveInputRef.current = null
+      progressiveSession = null
+    }
+    const progressiveStart = progressiveSession
+      ? null
+      : createProgressiveInputStart(beforeState, text)
+    if (progressiveSession || progressiveStart) {
+      sessionRef.current = null
+      listContinuationRef.current = null
+      const synchronousText = progressiveSession
+        ? synchronousProgressiveText(progressiveSession.kind, text)
+        : progressiveStart!.synchronousText
+      const result = sourceCommands.insertText(synchronousText)
+      if (!isAppliedSourceEdit(result)) {
+        progressiveInputRef.current = null
+        return result
+      }
+      const session = progressiveSession ?? {
+        id: ++nextSessionIdRef.current,
+        filePath: progressiveStart!.filePath,
+        startOffset: progressiveStart!.startOffset,
+        kind: progressiveStart!.kind,
+        typedText: '',
+        expectedSource: '',
+        requestId: 0
+      }
+      session.typedText += text
+      session.expectedSource += synchronousText
+      progressiveInputRef.current = session
+      requestProgressiveInputPlan(session)
+      return result
+    }
+
     const listContinuationStart = text === '\n'
       ? createListContinuationStart(beforeState)
       : null
@@ -159,6 +213,27 @@ export function useDocumentPlannedInput({
   }
 
   function commitComposition(text: string): unknown {
+    const progressiveSession = progressiveInputRef.current
+    if (
+      progressiveSession &&
+      (progressiveSessionMatchesCurrentState(progressiveSession, editorStateRef.current) ||
+        progressiveSessionMatchesComposition(progressiveSession, editorStateRef.current))
+    ) {
+      const synchronousText = synchronousProgressiveText(progressiveSession.kind, text)
+      const result = sourceCommands.commitComposition(synchronousText)
+      if (!isAppliedSourceEdit(result)) {
+        progressiveInputRef.current = null
+        return result
+      }
+      progressiveSession.typedText += text
+      progressiveSession.expectedSource += synchronousText
+      requestProgressiveInputPlan(progressiveSession)
+      return result
+    }
+    if (progressiveSession) {
+      progressiveInputRef.current = null
+    }
+
     const session = sessionRef.current
     const result = sourceCommands.commitComposition(text)
     if (!session || !isAppliedSourceEdit(result)) {
@@ -219,6 +294,88 @@ export function useDocumentPlannedInput({
     sessionRef.current = null
   }
 
+  function requestProgressiveInputPlan(session: ProgressiveInputSession): void {
+    if (!documentIntelligence) {
+      progressiveInputRef.current = null
+      return
+    }
+    if (!progressiveSessionMatchesCurrentState(session, editorStateRef.current)) {
+      progressiveInputRef.current = null
+      return
+    }
+    const requestId = ++session.requestId
+    const state = editorStateRef.current
+    void documentIntelligence.prepareSourceEdit({
+      workspace: state.workspace,
+      filePath: session.filePath,
+      startOffset: session.startOffset,
+      endOffset: session.startOffset + session.expectedSource.length,
+      replacement: session.typedText,
+      documentInput: {
+        kind: session.kind,
+        typedText: session.typedText
+      }
+    }).then((plan) => {
+      if (
+        progressiveInputRef.current?.id !== session.id ||
+        session.requestId !== requestId
+      ) return
+      applyProgressiveInputPlan(session, plan)
+    }).catch(() => {
+      if (
+        progressiveInputRef.current?.id === session.id &&
+        session.requestId === requestId
+      ) {
+        progressiveInputRef.current = null
+      }
+    })
+  }
+
+  function applyProgressiveInputPlan(
+    session: ProgressiveInputSession,
+    plan: SourceEditPlan
+  ): void {
+    const inputState = plan.documentInputState
+    const selectionOffset = plan.selectionOffset
+    if (
+      !inputState ||
+      selectionOffset === undefined ||
+      plan.replaceStartOffset !== undefined ||
+      plan.replaceEndOffset !== undefined ||
+      editorStateRef.current.documentComposition ||
+      !progressiveSessionMatchesCurrentState(session, editorStateRef.current)
+    ) {
+      if (!editorStateRef.current.documentComposition) {
+        progressiveInputRef.current = null
+      }
+      return
+    }
+
+    if (
+      plan.replacement !== session.expectedSource ||
+      selectionOffset !== session.expectedSource.length
+    ) {
+      const result = sourceCommands.applyPlannedInput({
+        filePath: session.filePath,
+        startOffset: session.startOffset,
+        expectedSource: session.expectedSource,
+        replacement: plan.replacement,
+        selectionOffset
+      })
+      if (!isAppliedSourceEdit(result)) {
+        progressiveInputRef.current = null
+        return
+      }
+    }
+
+    if (inputState === 'continue') {
+      session.expectedSource = plan.replacement
+      progressiveInputRef.current = session
+    } else {
+      progressiveInputRef.current = null
+    }
+  }
+
   async function continueList(
     session: ListContinuationSession,
     current: { source: string; startOffset: number; endOffset: number }
@@ -268,11 +425,155 @@ export function useDocumentPlannedInput({
   return {
     insertText,
     commitComposition,
+    isProgressiveInputActive() {
+      const session = progressiveInputRef.current
+      if (!session) return false
+      if (!progressiveSessionMatchesCurrentState(session, editorStateRef.current)) {
+        progressiveInputRef.current = null
+        return false
+      }
+      return true
+    },
+    deleteProgressiveInputBackward() {
+      const session = progressiveInputRef.current
+      if (
+        !session ||
+        !progressiveSessionMatchesCurrentState(session, editorStateRef.current)
+      ) {
+        progressiveInputRef.current = null
+        return false
+      }
+      const typedCharacters = [...session.typedText]
+      typedCharacters.pop()
+      const typedText = typedCharacters.join('')
+      const replacement = canonicalProgressiveText(session.kind, typedText)
+      const result = sourceCommands.applyPlannedInput({
+        filePath: session.filePath,
+        startOffset: session.startOffset,
+        expectedSource: session.expectedSource,
+        replacement,
+        selectionOffset: replacement.length
+      })
+      if (!isAppliedSourceEdit(result)) {
+        progressiveInputRef.current = null
+        return false
+      }
+      session.requestId += 1
+      if (!typedText) {
+        progressiveInputRef.current = null
+        return true
+      }
+      session.typedText = typedText
+      session.expectedSource = replacement
+      requestProgressiveInputPlan(session)
+      return true
+    },
     cancel() {
       sessionRef.current = null
+      progressiveInputRef.current = null
       listContinuationRef.current = null
     }
   }
+}
+
+function createProgressiveInputStart(
+  state: EditorState,
+  text: string
+): {
+  filePath: string
+  startOffset: number
+  kind: DocumentProgressiveInputKind
+  synchronousText: string
+} | null {
+  const range = state.selectedSourceRange
+  const kind = progressiveInputKind(text)
+  if (
+    !kind ||
+    !range ||
+    range.start.offset !== range.end.offset ||
+    state.documentComposition ||
+    state.sourceLensPreview
+  ) return null
+  return {
+    filePath: range.filePath,
+    startOffset: range.start.offset,
+    kind,
+    synchronousText: synchronousProgressiveText(kind, text)
+  }
+}
+
+function progressiveInputKind(text: string): DocumentProgressiveInputKind | null {
+  if (text === '*') return 'strong'
+  if (text === '_') return 'emph'
+  if (text === '`') return 'raw'
+  if (text === '\\') return 'escape'
+  return null
+}
+
+function synchronousProgressiveText(
+  kind: DocumentProgressiveInputKind,
+  text: string
+): string {
+  if (kind === 'escape') {
+    return text === '\\' ? '\\\\' : text
+  }
+  const delimiter = kind === 'strong'
+    ? '*'
+    : kind === 'emph'
+      ? '_'
+      : kind === 'raw'
+        ? '`'
+        : null
+  if (!delimiter) return text
+  let escaped = ''
+  for (const character of text) {
+    if (character === delimiter) escaped += '\\'
+    escaped += character
+  }
+  return escaped
+}
+
+function canonicalProgressiveText(
+  kind: DocumentProgressiveInputKind,
+  typedText: string
+): string {
+  if (!typedText) return ''
+  if (kind === 'escape') return typedText === '\\' ? '\\\\' : typedText
+  return synchronousProgressiveText(kind, typedText)
+}
+
+function progressiveSessionMatchesCurrentState(
+  session: ProgressiveInputSession,
+  state: EditorState
+): boolean {
+  const range = state.selectedSourceRange
+  const source = state.workspace.files[session.filePath]?.contents
+  const endOffset = session.startOffset + session.expectedSource.length
+  return Boolean(
+    range &&
+      source !== undefined &&
+      range.filePath === session.filePath &&
+      range.start.offset === endOffset &&
+      range.end.offset === endOffset &&
+      source.slice(session.startOffset, endOffset) === session.expectedSource
+  )
+}
+
+function progressiveSessionMatchesComposition(
+  session: ProgressiveInputSession,
+  state: EditorState
+): boolean {
+  const composition = state.documentComposition
+  const endOffset = session.startOffset + session.expectedSource.length
+  return Boolean(
+    composition &&
+      composition.filePath === session.filePath &&
+      composition.sourceRange.filePath === session.filePath &&
+      composition.sourceRange.start.offset === endOffset &&
+      composition.sourceRange.end.offset === endOffset &&
+      composition.originalSource.slice(session.startOffset, endOffset) ===
+        session.expectedSource
+  )
 }
 
 function createListContinuationStart(

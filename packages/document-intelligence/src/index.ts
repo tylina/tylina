@@ -38,6 +38,26 @@ export interface SourceEditPlan {
   /** UTF-16 offsets for an AST-confirmed range that supersedes the requested edit range. */
   replaceStartOffset?: number
   replaceEndOffset?: number
+  /** Provider-owned lifecycle for a progressive Document character input. */
+  documentInputState?: DocumentProgressiveInputState
+}
+
+export const DOCUMENT_PROGRESSIVE_INPUT_KINDS = [
+  'strong',
+  'emph',
+  'raw',
+  'escape'
+] as const
+
+export type DocumentProgressiveInputKind =
+  (typeof DOCUMENT_PROGRESSIVE_INPUT_KINDS)[number]
+
+export type DocumentProgressiveInputState = 'continue' | 'complete' | 'cancel'
+
+export interface DocumentProgressiveInput {
+  kind: DocumentProgressiveInputKind
+  /** Exact characters accepted from the platform before canonical escaping. */
+  typedText: string
 }
 
 export interface MarkdownMathRequirements {

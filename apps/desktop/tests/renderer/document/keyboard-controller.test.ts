@@ -74,7 +74,7 @@ describe('document keyboard controller', () => {
     expect(controls.history).toHaveBeenCalledOnce()
   })
 
-  test('routes paired marker input and inline style shortcuts as atomic commands', () => {
+  test('routes collapsed delimiters through progressive input and keeps style shortcuts', () => {
     const controls = createControls()
 
     routeDocumentKeyboardEvent(keyboardEvent('*'), controls)
@@ -83,9 +83,9 @@ describe('document keyboard controller', () => {
     routeDocumentKeyboardEvent(keyboardEvent('b', { metaKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent('I', { metaKey: true }), controls)
 
-    expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(1, '*')
-    expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(2, '_')
-    expect(controls.sourceCommands.wrapSelection).toHaveBeenNthCalledWith(3, '`')
+    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(1, '*')
+    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(2, '_')
+    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(3, '`')
     expect(controls.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
       1,
       'strong'
@@ -96,7 +96,7 @@ describe('document keyboard controller', () => {
     )
   })
 
-  test('toggles paired styles for expanded marker input and inserts empty pairs at a caret', () => {
+  test('toggles paired styles only for an expanded selection', () => {
     const selected = createControls()
     selected.hasExpandedSourceSelection = true
     routeDocumentKeyboardEvent(keyboardEvent('*'), selected)
@@ -115,11 +115,37 @@ describe('document keyboard controller', () => {
       3,
       'raw'
     )
-    expect(selected.sourceCommands.wrapSelection).not.toHaveBeenCalled()
+    expect(selected.sourceCommands.insertText).not.toHaveBeenCalled()
 
     const caret = createControls()
     routeDocumentKeyboardEvent(keyboardEvent('_'), caret)
-    expect(caret.sourceCommands.wrapSelection).toHaveBeenCalledWith('_')
+    expect(caret.sourceCommands.insertText).toHaveBeenCalledWith('_')
+  })
+
+  test('keeps Lens triggers and Enter inside an active progressive input session', () => {
+    const controls = createControls()
+    controls.sourceCommands.isProgressiveInputActive = vi.fn(() => true)
+
+    routeDocumentKeyboardEvent(keyboardEvent('#'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('<'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+
+    expect(controls.sourceLens.openPendingTrigger).not.toHaveBeenCalled()
+    expect(controls.sourceLens.openLabelTrigger).not.toHaveBeenCalled()
+    expect(controls.sourceLens.openDocumentTarget).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(1, '#')
+    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(2, '<')
+    expect(controls.sourceCommands.insertText).toHaveBeenNthCalledWith(3, '\n')
+  })
+
+  test('lets progressive input consume Backspace before semantic deletion', () => {
+    const controls = createControls()
+    controls.sourceCommands.deleteProgressiveInputBackward = vi.fn(() => true)
+
+    routeDocumentKeyboardEvent(keyboardEvent('Backspace'), controls)
+
+    expect(controls.sourceCommands.deleteProgressiveInputBackward).toHaveBeenCalledOnce()
+    expect(controls.targetResolution.resolveDocumentDeletion).not.toHaveBeenCalled()
   })
 
   test('routes list Tab, universal line indentation, and page-break shortcuts through provider commands', () => {
@@ -153,7 +179,8 @@ function createControls(): DocumentKeyboardControls {
     sourceCommands: {
       execute: vi.fn(),
       insertText: vi.fn(),
-      wrapSelection: vi.fn()
+      isProgressiveInputActive: vi.fn(() => false),
+      deleteProgressiveInputBackward: vi.fn(() => false)
     },
     targetResolution: {
       resolveDocumentTargetMove: vi.fn(),

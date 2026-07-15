@@ -1,6 +1,7 @@
 import type {
   BibliographyEntry,
   ContentPastePlan,
+  DocumentProgressiveInput,
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
@@ -99,6 +100,7 @@ export interface PrepareSourceEditRequest {
   startOffset: number
   endOffset: number
   replacement: string
+  documentInput?: DocumentProgressiveInput
 }
 
 export interface PrepareSourceCommandRequest {

@@ -888,7 +888,9 @@ fn attached_document_target_head_before<'a>(node: &LinkedNode<'a>) -> Option<Lin
 fn should_use_document_target_node(kind: SyntaxKind) -> bool {
     matches!(
         kind,
-        SyntaxKind::Strong
+        SyntaxKind::Escape
+            | SyntaxKind::Linebreak
+            | SyntaxKind::Strong
             | SyntaxKind::Emph
             | SyntaxKind::Heading
             | SyntaxKind::Equation

@@ -2,6 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 mod content_import;
 mod document;
+mod document_input;
 mod error;
 mod markdown;
 mod rendered;
@@ -19,6 +20,7 @@ pub use content_import::{
     ContentInputFormat, ContentPastePlan, detect_content_input_format, escape_plain_text_to_typst,
     prepare_content_paste, prepare_content_paste_with_mode,
 };
+pub use document_input::prepare_document_progressive_input;
 pub use error::SourceMappingError;
 pub use markdown::{
     MarkdownConversion, MarkdownMathBindings, MarkdownMathRequirements, MarkdownPastePlan,

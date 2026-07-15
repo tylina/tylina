@@ -1,4 +1,7 @@
-use tylina_tinymist::prepare_source_edit;
+use tylina_tinymist::{
+    DocumentProgressiveInput, DocumentProgressiveInputKind, DocumentProgressiveInputState,
+    prepare_document_progressive_input, prepare_source_edit,
+};
 
 #[test]
 fn empty_heading_marker_gets_an_editable_text_slot() {
@@ -113,4 +116,121 @@ fn an_open_expression_inside_an_existing_call_keeps_its_delimiter() {
 
     assert_eq!(plan.replacement, "other");
     assert_eq!(plan.trailing_separator, None);
+}
+
+#[test]
+fn document_delimiters_stay_escaped_until_typst_confirms_a_complete_pair() {
+    for (kind, marker) in [
+        (DocumentProgressiveInputKind::Strong, "*"),
+        (DocumentProgressiveInputKind::Emph, "_"),
+        (DocumentProgressiveInputKind::Raw, "`"),
+    ] {
+        let escaped = format!("\\{marker}");
+        let initial = prepare_progressive(&escaped, marker, kind);
+        assert_eq!(initial.replacement, escaped);
+        assert_eq!(
+            initial.document_input_state,
+            Some(DocumentProgressiveInputState::Continue)
+        );
+
+        let typed = format!("{marker}text{marker}");
+        let canonical = format!("\\{marker}text\\{marker}");
+        let complete = prepare_progressive(&canonical, &typed, kind);
+        assert_eq!(complete.replacement, typed);
+        assert_eq!(
+            complete.document_input_state,
+            Some(DocumentProgressiveInputState::Complete)
+        );
+    }
+}
+
+#[test]
+fn whitespace_after_an_opening_delimiter_remains_literal_text() {
+    for (kind, marker) in [
+        (DocumentProgressiveInputKind::Strong, "*"),
+        (DocumentProgressiveInputKind::Emph, "_"),
+        (DocumentProgressiveInputKind::Raw, "`"),
+    ] {
+        let typed = format!("{marker} text{marker}");
+        let canonical = format!("\\{marker} text\\{marker}");
+        let plan = prepare_progressive(&canonical, &typed, kind);
+        assert_eq!(plan.replacement, canonical);
+        assert_eq!(
+            plan.document_input_state,
+            Some(DocumentProgressiveInputState::Cancel)
+        );
+    }
+}
+
+#[test]
+fn fenced_raw_enter_creates_a_complete_block_with_an_inner_caret() {
+    let canonical = "\\`\\`\\`py\n";
+    let plan = prepare_progressive(canonical, "```py\n", DocumentProgressiveInputKind::Raw);
+
+    assert_eq!(plan.replacement, "```py\n\n```");
+    assert_eq!(plan.selection_offset, Some("```py\n".len()));
+    assert_eq!(
+        plan.document_input_state,
+        Some(DocumentProgressiveInputState::Complete)
+    );
+}
+
+#[test]
+fn a_backslash_is_doubled_until_the_following_character_arrives() {
+    let initial = prepare_progressive("\\\\", "\\", DocumentProgressiveInputKind::Escape);
+    assert_eq!(initial.replacement, "\\\\");
+    assert_eq!(
+        initial.document_input_state,
+        Some(DocumentProgressiveInputState::Continue)
+    );
+
+    for typed in ["\\@", "\\ ", "\\\n", "\\中"] {
+        let canonical = format!("\\\\{}", &typed[1..]);
+        let plan = prepare_progressive(&canonical, typed, DocumentProgressiveInputKind::Escape);
+        assert_eq!(plan.replacement, typed);
+        assert_eq!(
+            plan.document_input_state,
+            Some(DocumentProgressiveInputState::Complete)
+        );
+    }
+}
+
+#[test]
+fn progressive_marker_input_does_not_reinterpret_raw_content() {
+    let source = "`a\\*b`";
+    let start = source.find("\\*").expect("escaped marker");
+    let end = start + "\\*".len();
+    let plan = prepare_document_progressive_input(
+        source,
+        start,
+        end,
+        &DocumentProgressiveInput {
+            kind: DocumentProgressiveInputKind::Strong,
+            typed_text: "*".into(),
+        },
+    )
+    .expect("progressive plan");
+
+    assert_eq!(plan.replacement, "*");
+    assert_eq!(
+        plan.document_input_state,
+        Some(DocumentProgressiveInputState::Cancel)
+    );
+}
+
+fn prepare_progressive(
+    canonical: &str,
+    typed_text: &str,
+    kind: DocumentProgressiveInputKind,
+) -> tylina_tinymist::SourceEditPlan {
+    prepare_document_progressive_input(
+        canonical,
+        0,
+        canonical.len(),
+        &DocumentProgressiveInput {
+            kind,
+            typed_text: typed_text.into(),
+        },
+    )
+    .expect("progressive plan")
 }

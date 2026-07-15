@@ -825,6 +825,36 @@ fn resolves_empty_inline_pairs_as_atomic_deletion_targets() {
 }
 
 #[test]
+fn resolves_escaped_document_characters_as_atomic_deletion_targets() {
+    for expression in ["\\*", "\\_", "\\`", "\\@", "\\\\"] {
+        let source = format!("{expression}\n");
+        let caret = expression.len();
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                caret,
+                Some(DocumentTargetContext {
+                    selected_start_offset: caret,
+                    selected_end_offset: caret,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("escaped deletion query should run")
+            .expect("escaped character should resolve atomically");
+
+        assert_ne!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, 0);
+        assert_eq!(target.range.end.offset, expression.len());
+    }
+}
+
+#[test]
 fn protects_nonempty_inline_style_delimiters_at_content_edges() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");

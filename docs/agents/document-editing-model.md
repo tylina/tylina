@@ -301,19 +301,23 @@ Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact sou
 | 输入 | 默认 Document 行为 |
 | --- | --- |
 | `=`, `-`, `+`, `/` | heading/list/enum/term 的直接写作结构，自动维护必要空格，不开 lens |
-| `*`, `_` | strong/emph typing attribute 或 selection style，不开 lens |
-| inline backtick | inline raw typing attribute，不开 lens |
-| fenced raw/code | Document code block surface；语言 tag 独立轻量控件 |
+| `*`, `_` | collapsed caret 先写安全的 `\*`/`\_` 字面输入；完整 pair 经 provider 提升为 strong/emph；expanded selection 仍切换 selection style |
+| inline backtick | collapsed caret 先写安全的 `` \` ``；完整 inline raw 经 provider 提升，不开 lens |
+| fenced raw/code | 连续 3+ backticks 与可选语言 tag 在 Enter 时由 provider 生成完整 fenced raw 和内部 caret；已有 code block 使用 Document code surface |
 | `$` | 自动 math lens，初始 `$|$` |
 | `#` | 自动 code/script lens，初始 `#|` |
 | `@` | 自动 reference/citation lens，使用 completion |
 | attachable `<` | label lens/chip；普通文本 `<` 是字面输入 |
 | `//`, `/*` | provider 确认后进入 invisible Lens；若属于 leading prefix 则进入 Prefix Area |
-| `\` | escape 或 linebreak intent |
+| `\` | 先同步写成 `\\`；下一字符到达后由 provider 收口为对应 escape 或 linebreak |
 
 Escape 抑制 marker，例如 `\#`、`\$`、`\*`、`\_`、`\@`、`\<`。Identifier 内合法的 `_`、`-` 不能误触发 emph/list。
 
-Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。文档不预先规定成对 marker 的字符串算法。空行 `=` 只有在 Typst AST 确认 `HeadingMarker` 时才返回 `= |`；在空 heading slot 再输入 `=` 时，provider 用 AST-confirmed expanded edit range 把 `= =` 收口成 `== |`，后续层级同理。以空行 `/` 为例，provider 只有在 Typst AST 确认它是未完成 `TermMarker` 时才返回 `/ :` 及中间 editable slot。按键始终先同步进入 canonical source；重复的 planned marker 可以开始一个更新的 provider transaction，普通连续文本则 rebase 到 provider slot，再以一次 Monaco typing edit 收口。查询不得阻塞、覆盖或丢弃输入，renderer 也不得自行检查行首、空白形状或 marker 语法。
+Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。Document 对 collapsed `*`、`_`、backtick 只同步编码为安全字面 source，并记录 exact 输入字符/range；provider 把未转义候选重新放回完整 source 后，只有 Typst AST 证明 exact non-empty pair 且 opening 后不是空白时才提升为 structure。未闭合、无效或处于 raw/code 等非-markup context 的候选保持字面输入。三反引号语言 header 的 Enter 也必须由完整 Raw AST 证明后一次生成 opening、内部空行和 closing delimiter。Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider pending 而阻塞随后字符、IME commit 或 Backspace；过期 plan 必须由 session identity 和 exact source snapshot 丢弃。
+
+单个 `\` 同样先同步编码为 `\\`，因此等待 provider 时仍是合法、可撤销的字面反斜杠。下一字符、空格或换行到达后，provider 只在 Typst AST 把候选识别为 `Escape` 或 `Linebreak` 时收口成一个前导反斜杠；raw/code 等其它 context 保留实际输入。整个渐进输入与 provider 收口属于同一个 Monaco typing undo group。
+
+空行 `=` 只有在 Typst AST 确认 `HeadingMarker` 时才返回 `= |`；在空 heading slot 再输入 `=` 时，provider 用 AST-confirmed expanded edit range 把 `= =` 收口成 `== |`，后续层级同理。以空行 `/` 为例，provider 只有在 Typst AST 确认它是未完成 `TermMarker` 时才返回 `/ :` 及中间 editable slot。按键始终先同步进入 canonical source；重复的 planned marker 可以开始一个更新的 provider transaction，普通连续文本则 rebase 到 provider slot，再以一次 Monaco typing edit 收口。查询不得阻塞、覆盖或丢弃输入，renderer 也不得自行检查行首、空白形状或 marker 语法。
 
 ## Placeholder Anchor
 

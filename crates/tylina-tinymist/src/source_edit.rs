@@ -49,6 +49,7 @@ pub fn prepare_source_edit(
         selection_offset: None,
         replace_start_offset: None,
         replace_end_offset: None,
+        document_input_state: None,
     })
 }
 
@@ -112,6 +113,7 @@ fn heading_marker_plan(
         ),
         replace_start_offset: Some(marker_range.start),
         replace_end_offset: Some(replacement_end),
+        document_input_state: None,
     })
 }
 
@@ -138,6 +140,7 @@ fn create_heading_marker_plan(
         trailing_separator: None,
         replace_start_offset: Some(marker_range.start),
         replace_end_offset: Some(requested_range.end),
+        document_input_state: None,
     })
 }
 
@@ -206,6 +209,7 @@ fn incomplete_term_marker_plan(
         trailing_separator: None,
         replace_start_offset: None,
         replace_end_offset: None,
+        document_input_state: None,
     })
 }
 

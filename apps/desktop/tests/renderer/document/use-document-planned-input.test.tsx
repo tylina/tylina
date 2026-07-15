@@ -32,6 +32,185 @@ afterEach(() => {
 })
 
 describe('Document provider-planned input', () => {
+  test('keeps rapid delimiter input escaped until the latest provider plan promotes it', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState('\n'), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const planResolvers: Array<(plan: SourceEditPlan) => void> = []
+    const prepareSourceEdit = vi.fn(
+      () => new Promise<SourceEditPlan>((resolve) => planResolvers.push(resolve))
+    )
+    const input = await renderPlannedInput({
+      stateRef,
+      sourceCommands,
+      prepareSourceEdit
+    })
+
+    for (const character of '*text*') input.insertText(character)
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*text\\*\n')
+    expect(prepareSourceEdit).toHaveBeenCalledTimes('*text*'.length)
+    expect(prepareSourceEdit).toHaveBeenLastCalledWith(expect.objectContaining({
+      startOffset: 0,
+      endOffset: '\\*text\\*'.length,
+      replacement: '*text*',
+      documentInput: { kind: 'strong', typedText: '*text*' }
+    }))
+
+    await act(async () => {
+      planResolvers.at(-1)?.({
+        replacement: '*text*',
+        selectionOffset: '*text*'.length,
+        documentInputState: 'complete'
+      })
+      await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('*text*\n')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe('*text*'.length)
+
+    await act(async () => {
+      planResolvers[0]?.({
+        replacement: '\\*',
+        selectionOffset: 2,
+        documentInputState: 'continue'
+      })
+      await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('*text*\n')
+
+    await runtime.repository.undo('/untitled/main.typ')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\n')
+  })
+
+  test('turns a fenced raw header Enter into a complete editable block', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState(''), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceEdit = vi.fn(async (request: {
+      documentInput?: { typedText: string }
+    }): Promise<SourceEditPlan> => {
+      const typed = request.documentInput?.typedText ?? ''
+      if (typed === '```py\n') {
+        return {
+          replacement: '```py\n\n```',
+          selectionOffset: '```py\n'.length,
+          documentInputState: 'complete'
+        }
+      }
+      const replacement = [...typed].map((character) =>
+        character === '`' ? `\\${character}` : character
+      ).join('')
+      return {
+        replacement,
+        selectionOffset: replacement.length,
+        documentInputState: 'continue'
+      }
+    })
+    const input = await renderPlannedInput({ stateRef, sourceCommands, prepareSourceEdit })
+
+    for (const character of '```py') input.insertText(character)
+    input.insertText('\n')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\`\\`\\`py\n')
+
+    await act(async () => {
+      for (let index = 0; index < 8; index += 1) await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('```py\n\n```')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe('```py\n'.length)
+  })
+
+  test('Backspace removes progressive input as user characters without leaving escapes', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState(''), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceEdit = vi.fn(() => new Promise<SourceEditPlan>(() => undefined))
+    const input = await renderPlannedInput({ stateRef, sourceCommands, prepareSourceEdit })
+
+    input.insertText('*')
+    input.insertText('t')
+    input.insertText('e')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*te')
+
+    expect(input.deleteProgressiveInputBackward()).toBe(true)
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*t')
+    expect(input.deleteProgressiveInputBackward()).toBe(true)
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*')
+    expect(input.deleteProgressiveInputBackward()).toBe(true)
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('')
+    expect(input.deleteProgressiveInputBackward()).toBe(false)
+  })
+
+  test('keeps IME composition synchronous inside a progressive delimiter session', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState(''), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceEdit = vi.fn(async (request: {
+      documentInput?: { typedText: string }
+    }): Promise<SourceEditPlan> => {
+      const typed = request.documentInput?.typedText ?? ''
+      const complete = typed.length > 1 && typed.endsWith('*')
+      const replacement = complete ? typed : typed.replaceAll('*', '\\*')
+      return {
+        replacement,
+        selectionOffset: replacement.length,
+        documentInputState: complete ? 'complete' : 'continue'
+      }
+    })
+    const input = await renderPlannedInput({ stateRef, sourceCommands, prepareSourceEdit })
+
+    input.insertText('*')
+    await act(async () => { await Promise.resolve() })
+    expect(sourceCommands.beginComposition()).toBe(true)
+    sourceCommands.updateComposition('中')
+    expect(input.commitComposition('中')).toEqual(expect.objectContaining({ status: 'applied' }))
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\*中')
+
+    input.insertText('*')
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('*中*')
+  })
+
+  test('collapses a synchronously doubled backslash when the next character arrives', async () => {
+    const initial = applySelectedSourceRange(createInitialEditorState(''), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const prepareSourceEdit = vi.fn(async (request: {
+      documentInput?: { typedText: string }
+    }): Promise<SourceEditPlan> => {
+      const typed = request.documentInput?.typedText ?? ''
+      return typed === '\\'
+        ? {
+            replacement: '\\\\',
+            selectionOffset: 2,
+            documentInputState: 'continue'
+          }
+        : {
+            replacement: typed,
+            selectionOffset: typed.length,
+            documentInputState: 'complete'
+          }
+    })
+    const input = await renderPlannedInput({ stateRef, sourceCommands, prepareSourceEdit })
+
+    input.insertText('\\')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\\')
+    input.insertText('@')
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\\\@')
+
+    await act(async () => {
+      for (let index = 0; index < 4; index += 1) await Promise.resolve()
+    })
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\\@')
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(2)
+  })
+
   test('creates and upgrades an empty heading through provider-owned edit ranges', async () => {
     const initial = applySelectedSourceRange(createInitialEditorState('\n'), sourceRange(0))
     const stateRef = { current: initial }

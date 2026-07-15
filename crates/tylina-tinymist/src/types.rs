@@ -90,6 +90,32 @@ pub struct SourceEditPlan {
     pub replace_start_offset: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub replace_end_offset: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document_input_state: Option<DocumentProgressiveInputState>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentProgressiveInputKind {
+    Strong,
+    Emph,
+    Raw,
+    Escape,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentProgressiveInput {
+    pub kind: DocumentProgressiveInputKind,
+    pub typed_text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentProgressiveInputState {
+    Continue,
+    Complete,
+    Cancel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

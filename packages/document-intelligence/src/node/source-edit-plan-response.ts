@@ -50,6 +50,10 @@ function expectSourceEditPlan(value: unknown): SourceEditPlan {
         !Number.isInteger(plan.selectionOffset) ||
         plan.selectionOffset < 0 ||
         plan.selectionOffset > plan.replacement.length)) ||
+    (plan.documentInputState !== undefined &&
+      plan.documentInputState !== 'continue' &&
+      plan.documentInputState !== 'complete' &&
+      plan.documentInputState !== 'cancel') ||
     !hasValidOptionalOffsetPair(plan, 'replaceStartOffset', 'replaceEndOffset')
   ) {
     throw invalidSourceEditPlan()

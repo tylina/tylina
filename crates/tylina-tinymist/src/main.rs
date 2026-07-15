@@ -9,12 +9,12 @@ use reflexo_vec2svg::IncrSvgDocServer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, CompiledMappingSnapshot, ContentPastePlan, DocumentTarget,
-    DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan, MathConversionMode,
-    MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
-    SourceCommandPlan, SourceEditPlan, SourceRange, TinymistSourceMapper, TinymistSourceSession,
-    convert_markdown_to_typst_with_mode, plan_markdown_paste, prepare_content_paste_with_mode,
-    prepare_source_command, prepare_source_edit,
+    BibliographyEntry, CompiledMappingSnapshot, ContentPastePlan, DocumentProgressiveInput,
+    DocumentTarget, DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan,
+    MathConversionMode, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TinymistSourceMapper,
+    TinymistSourceSession, convert_markdown_to_typst_with_mode, plan_markdown_paste,
+    prepare_content_paste_with_mode, prepare_source_command, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -78,6 +78,8 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         replacement: String,
+        #[serde(rename = "documentInput", default)]
+        document_input: Option<DocumentProgressiveInput>,
     },
     #[serde(rename = "prepareSourceCommand")]
     PrepareSourceCommand {
@@ -289,6 +291,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         start_offset,
         end_offset,
         replacement,
+        document_input,
     } = &request.query
     {
         return prepare_source_edit_response(
@@ -296,6 +299,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             *start_offset,
             *end_offset,
             replacement,
+            document_input.as_ref(),
         );
     }
     if let QueryInput::PrepareSourceCommand {
@@ -509,6 +513,22 @@ impl ServeSession {
         workspace: WorkspaceInput,
         query: QueryInput,
     ) -> Result<SidecarResponse, Box<dyn Error>> {
+        if let QueryInput::PrepareSourceEdit {
+            file_path,
+            start_offset,
+            end_offset,
+            replacement,
+            document_input,
+        } = &query
+        {
+            return prepare_source_edit_response(
+                workspace_source(&workspace, file_path)?,
+                *start_offset,
+                *end_offset,
+                replacement,
+                document_input.as_ref(),
+            );
+        }
         if let QueryInput::PrepareSourceCommand {
             source,
             start_offset,
@@ -565,19 +585,9 @@ impl ServeSession {
                     incremental_svg_frame,
                 })
             }
-            QueryInput::PrepareSourceEdit {
-                file_path,
-                start_offset,
-                end_offset,
-                replacement,
-            } => prepare_source_edit_response(
-                self.files
-                    .get(&file_path)
-                    .ok_or_else(|| format!("source file is not in workspace: {file_path}"))?,
-                start_offset,
-                end_offset,
-                &replacement,
-            ),
+            QueryInput::PrepareSourceEdit { .. } => {
+                unreachable!("source edit is resolved before workspace synchronization")
+            }
             QueryInput::PrepareSourceCommand { .. } => {
                 unreachable!("source command is resolved before workspace synchronization")
             }
@@ -742,9 +752,18 @@ fn prepare_source_edit_response(
     start_offset: usize,
     end_offset: usize,
     replacement: &str,
+    document_input: Option<&DocumentProgressiveInput>,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceEditPlan {
-        source_edit_plan: prepare_source_edit(source, start_offset, end_offset, replacement)?,
+        source_edit_plan: match document_input {
+            Some(input) => tylina_tinymist::prepare_document_progressive_input(
+                source,
+                start_offset,
+                end_offset,
+                input,
+            )?,
+            None => prepare_source_edit(source, start_offset, end_offset, replacement)?,
+        },
     })
 }
 

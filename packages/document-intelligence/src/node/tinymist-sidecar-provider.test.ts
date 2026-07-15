@@ -121,6 +121,26 @@ describe('Tinymist sidecar provider', () => {
         replaceStartOffset: headingStart,
         replaceEndOffset: headingStart + 2
       })
+
+      const progressiveSource = '😀\\*text\\*'
+      const progressiveStart = '😀'.length
+      const progressiveWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: progressiveSource }
+      })
+      await expect(client.prepareSourceEdit({
+        workspace: progressiveWorkspace,
+        filePath: mainFilePath,
+        startOffset: progressiveStart,
+        endOffset: progressiveSource.length,
+        replacement: '*text*',
+        documentInput: { kind: 'strong', typedText: '*text*' }
+      })).resolves.toEqual({
+        replacement: '*text*',
+        selectionOffset: '*text*'.length,
+        documentInputState: 'complete'
+      })
     } finally {
       client.dispose()
     }
