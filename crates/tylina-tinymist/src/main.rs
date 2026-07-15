@@ -11,10 +11,11 @@ use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, CompiledMappingSnapshot, ContentPastePlan, DocumentProgressiveInput,
     DocumentTarget, DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan,
-    MathConversionMode, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox, RenderedSvgPage,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TinymistSourceMapper,
-    TinymistSourceSession, convert_markdown_to_typst_with_mode, plan_markdown_paste,
-    prepare_content_paste_with_mode, prepare_source_command, prepare_source_edit,
+    MathConversionMode, MathPlacement, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox,
+    RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange,
+    TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst_with_mode,
+    plan_markdown_paste, prepare_content_paste_with_mode, prepare_source_command,
+    prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -111,6 +112,19 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         text: String,
+        #[serde(rename = "mathConversionMode", default)]
+        math_conversion_mode: MathConversionMode,
+    },
+    #[serde(rename = "prepareMathInsertion")]
+    PrepareMathInsertion {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        latex: String,
+        placement: MathPlacement,
         #[serde(rename = "mathConversionMode", default)]
         math_conversion_mode: MathConversionMode,
     },
@@ -345,6 +359,25 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             *math_conversion_mode,
         );
     }
+    if let QueryInput::PrepareMathInsertion {
+        file_path,
+        start_offset,
+        end_offset,
+        latex,
+        placement,
+        math_conversion_mode,
+    } = &request.query
+    {
+        return prepare_math_insertion_response(
+            &request.workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            latex,
+            *placement,
+            *math_conversion_mode,
+        );
+    }
     let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query, source_revision)
@@ -396,6 +429,9 @@ fn run_query(
         }
         QueryInput::PrepareContentPaste { .. } => {
             Err("prepareContentPaste must be resolved before compiling the workspace".into())
+        }
+        QueryInput::PrepareMathInsertion { .. } => {
+            Err("prepareMathInsertion must be resolved before compiling the workspace".into())
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
@@ -572,6 +608,25 @@ impl ServeSession {
                 *math_conversion_mode,
             );
         }
+        if let QueryInput::PrepareMathInsertion {
+            file_path,
+            start_offset,
+            end_offset,
+            latex,
+            placement,
+            math_conversion_mode,
+        } = &query
+        {
+            return prepare_math_insertion_response(
+                &workspace,
+                file_path,
+                *start_offset,
+                *end_offset,
+                latex,
+                *placement,
+                *math_conversion_mode,
+            );
+        }
         self.sync_workspace(workspace)?;
 
         match query {
@@ -596,6 +651,9 @@ impl ServeSession {
             }
             QueryInput::PrepareContentPaste { .. } => {
                 unreachable!("content paste is resolved before workspace synchronization")
+            }
+            QueryInput::PrepareMathInsertion { .. } => {
+                unreachable!("math insertion is resolved before workspace synchronization")
             }
             other_query => {
                 let source_revision = self.source_revision;
@@ -829,6 +887,32 @@ fn prepare_content_paste_response(
     Ok(SidecarResponse::ContentPastePlan {
         content_paste_plan: prepare_content_paste_with_mode(text, bindings, math_conversion_mode)?,
     })
+}
+
+fn prepare_math_insertion_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    latex: &str,
+    placement: MathPlacement,
+    math_conversion_mode: MathConversionMode,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source = workspace_source(workspace, file_path)?;
+    validate_paste_range(source, start_offset, end_offset)?;
+    let binding = match placement {
+        MathPlacement::Inline => "mi",
+        MathPlacement::Display => "mitex",
+    };
+    let binding_available = math_conversion_mode == MathConversionMode::Mitex
+        && source_binding_is_available(workspace, file_path, start_offset, end_offset, binding);
+    let replacement = tylina_tinymist::create_math_insertion_source(
+        latex,
+        placement,
+        math_conversion_mode,
+        binding_available,
+    )?;
+    prepare_source_edit_response(source, start_offset, end_offset, &replacement, None)
 }
 
 fn validate_paste_range(

@@ -12,6 +12,7 @@ describe('application menu', () => {
     const onOpenTemplateGallery = vi.fn()
     const onOpenTemplate = vi.fn()
     const onOpenQuiver = vi.fn()
+    const onOpenMathEditor = vi.fn()
     const onInsertContent = vi.fn()
     const onPasteClipboardImage = vi.fn()
     const onInsertLocalImage = vi.fn()
@@ -76,6 +77,7 @@ describe('application menu', () => {
       onOpenTemplateGallery,
       onOpenTemplate,
       onOpenQuiver,
+      onOpenMathEditor,
       onInsertContent,
       onPasteClipboardImage,
       onInsertLocalImage,
@@ -169,6 +171,7 @@ describe('application menu', () => {
     )
     headingItems[0].click?.({} as never, undefined as never, {} as never)
     mathItems[0].click?.({} as never, undefined as never, {} as never)
+    mathItems[3].click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Paragraph Break')
       ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Table')
@@ -195,6 +198,7 @@ describe('application menu', () => {
     ])
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenQuiver).toHaveBeenCalledOnce()
+    expect(onOpenMathEditor).toHaveBeenCalledOnce()
     expect(onPasteClipboardImage).toHaveBeenCalledOnce()
     expect(onInsertLocalImage).toHaveBeenCalledOnce()
 

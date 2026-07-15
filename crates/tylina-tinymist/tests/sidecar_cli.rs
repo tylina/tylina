@@ -191,6 +191,8 @@ fn run_sidecar(request: Value) -> Value {
 mod compile_resources;
 #[path = "sidecar_cli/markdown.rs"]
 mod markdown;
+#[path = "sidecar_cli/math.rs"]
+mod math;
 #[path = "sidecar_cli/package_fixtures.rs"]
 mod package_fixtures;
 #[path = "sidecar_cli/rendered_mapping.rs"]

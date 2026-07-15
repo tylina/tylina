@@ -14,5 +14,7 @@
 @import './styles/editor-tools.css';
 @import './styles/history.css';
 @import './styles/quiver.css';
+@import 'mathlive/fonts.css';
+@import './styles/math-editor.css';
 @import './styles/workspace-terminal.css';
 @import './presenter/styles.css';

@@ -63,6 +63,8 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 
 「插入 → 公式转换」持久化选择 MiTeX（保留 LaTeX）或 Tylax（生成原生 Typst）。它是 paste、Import Content 与视觉公式工具的同一偏好，不为每个入口维护独立开关；默认使用 MiTeX 以保留外部 TeX 语义。
 
+「插入 → 数学 → 可视化公式」打开按需 MathLive 工具，打开时固定当前 Document、Source 或 Prefix caret/selection，提供行内/块级选择、可同步修改的 MathLive 与 LaTeX source，以及真实 Typst 编译预览和生成源码。MiTeX 模式由 provider 在 exact insertion scope 复用可见绑定，缺失时使用局部 import；Tylax 模式生成原生 Typst math。只有最新公式对应的 provider plan 编译成功且 target snapshot 未变化时才允许插入，确认形成一次 canonical source transaction；modal、MathLive state 和 preview 都不是文档状态。
+
 ## Window Chrome
 
 默认窗口接近 Zen mode:

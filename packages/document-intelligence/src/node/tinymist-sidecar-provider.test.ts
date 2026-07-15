@@ -21,6 +21,47 @@ const caretHitPoint = (position: { x: number; y: number; height: number }): { x:
 })
 
 describe('Tinymist sidecar provider', () => {
+  test('prepares visual formula source through the selected conversion mode', async () => {
+    const source = '😀'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const mitex = await client.prepareMathInsertion({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.length,
+        endOffset: source.length,
+        latex: 'E = mc^2',
+        placement: 'inline',
+        mathConversionMode: 'mitex'
+      })
+      expect(mitex.replacement).toContain('@preview/mitex:0.2.7')
+      expect(mitex.replacement).toContain('mi(`E = mc^2`)')
+
+      const native = await client.prepareMathInsertion({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.length,
+        endOffset: source.length,
+        latex: '\\frac{a}{b}',
+        placement: 'display',
+        mathConversionMode: 'native-typst'
+      })
+      expect(native.replacement).toBe('$ a/b $')
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('prepares content import candidates through the real parser boundary', async () => {
     const source = 'Before '
     const workspace = createWorkspaceState({

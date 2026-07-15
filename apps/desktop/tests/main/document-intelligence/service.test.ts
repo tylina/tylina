@@ -122,6 +122,7 @@ describe('desktop document intelligence service', () => {
         typstSource: '# Heading',
         importedMath: { inline: false, display: false }
       })),
+      prepareMathInsertion: vi.fn(async () => ({ replacement: '$x$' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
@@ -209,6 +210,23 @@ describe('desktop document intelligence service', () => {
       endOffset: 0,
       replacement: '#val'
     })
+
+    const mathInsertionRequest = {
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 0,
+      latex: 'x^2',
+      placement: 'inline' as const,
+      mathConversionMode: 'mitex' as const
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMathInsertion)?.(
+        {},
+        mathInsertionRequest
+      )
+    ).resolves.toEqual({ replacement: '$x$' })
+    expect(service.prepareMathInsertion).toHaveBeenCalledWith(mathInsertionRequest)
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {

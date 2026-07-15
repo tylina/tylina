@@ -1,0 +1,384 @@
+import { useCallback, useRef, useState } from 'react'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
+
+import type { RenderedSvgPage, TylinaApi } from '../../../shared/document-intelligence'
+import {
+  createSourcePaneState,
+  type EditorState,
+  type SourceSelection
+} from '../editor/state'
+import { createSourceInsertionTarget } from '../editor/source-insertion-target'
+import { createCollapsedSourceRange } from '../editor/source-text'
+import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import {
+  createSourceEditorDocument,
+  type SourceEditorInsertionRequest
+} from '../source-editor/model'
+import { focusActiveMonacoEditor } from '../source-editor/monaco/active-editor-command'
+import {
+  createSourceToolPlannedEdit,
+  createSourceToolPreviewWorkspace,
+  isCurrentSourceToolInsertionSession,
+  type SourceToolInsertionSession,
+  type SourceToolPlannedEdit
+} from './source-tool-transaction'
+
+export type SourceToolIssue =
+  | { code: 'no-target' | 'finish-lens' | 'stale' }
+  | { code: 'compile'; detail: string }
+
+export interface SourceToolState {
+  stage: 'idle' | 'planning' | 'compiling' | 'ready' | 'inserting' | 'error'
+  issue: SourceToolIssue | null
+  draft: SourceToolPlannedEdit | null
+  pages: RenderedSvgPage[]
+}
+
+interface PendingSourceInsertion {
+  id: number
+  session: SourceToolInsertionSession
+  expectedSource: string
+}
+
+export interface SourceToolPlanContext {
+  workspace: WorkspaceState
+  session: SourceToolInsertionSession
+}
+
+export function useSourceToolTransaction({
+  owner,
+  commandCode,
+  historyLabel,
+  documentIntelligence,
+  hasActiveSourceLens,
+  editorStateRef,
+  setEditorState,
+  sourceRepository,
+  restorePrefixFocus
+}: {
+  owner: SourceEditorInsertionRequest['owner']
+  commandCode: string
+  historyLabel: string
+  documentIntelligence: Pick<
+    TylinaApi['documentIntelligence'],
+    'compileToSvgPages' | 'renderedSelectionBoxesForSourceRange'
+  > | undefined
+  hasActiveSourceLens: boolean
+  editorStateRef: RefObject<EditorState>
+  setEditorState: Dispatch<SetStateAction<EditorState>>
+  sourceRepository(): MonacoWorkspaceSourceRepository
+  restorePrefixFocus(): void
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
+  const [sourceInsertionRequest, setSourceInsertionRequest] =
+    useState<SourceEditorInsertionRequest | null>(null)
+  const [toolState, setToolState] = useState<SourceToolState>({
+    stage: 'idle', issue: null, draft: null, pages: []
+  })
+  const sourceSelectionRef = useRef<{
+    filePath: string
+    selection: SourceSelection
+  } | null>(null)
+  const sessionRef = useRef<SourceToolInsertionSession | null>(null)
+  const pendingSourceInsertionRef = useRef<PendingSourceInsertion | null>(null)
+  const sourceInsertionRequestIdRef = useRef(0)
+  const previewRequestRef = useRef(0)
+  const sourceRepositoryRef = useRef(sourceRepository)
+  const restorePrefixFocusRef = useRef(restorePrefixFocus)
+  sourceRepositoryRef.current = sourceRepository
+  restorePrefixFocusRef.current = restorePrefixFocus
+
+  const restoreFocus = useCallback((surface: SourceToolInsertionSession['activeSurface']): void => {
+    if (surface === 'document') {
+      setDocumentFocusRequest((request) => request + 1)
+    } else if (surface === 'prefix') {
+      restorePrefixFocusRef.current()
+    } else {
+      window.setTimeout(focusActiveMonacoEditor, 0)
+    }
+  }, [])
+
+  const open = useCallback((): void => {
+    const state = editorStateRef.current
+    const snapshot = sourceRepositoryRef.current().getSnapshot()
+    const projectedState =
+      state.workspace.rootPath === snapshot.rootPath &&
+      state.workspace.sourceRevision === snapshot.revision
+        ? state
+        : projectWorkspaceSourceSnapshot(state, snapshot)
+    const pane = createSourcePaneState(projectedState)
+    const recordedSelection = sourceSelectionRef.current
+    const target = createSourceInsertionTarget({
+      activeSurface: state.activeEditingSurface,
+      hasActiveSourceLens,
+      sourceFilePath: pane.filePath,
+      sourceSelection:
+        recordedSelection?.filePath === pane.filePath
+          ? recordedSelection.selection
+          : pane.sourceSelection,
+      documentRange: state.selectedSourceRange
+    })
+    const file = target ? snapshot.files.get(target.filePath) : null
+    const hasTarget = Boolean(target && file && target.filePath.endsWith('.typ'))
+    sessionRef.current = target && file && target.filePath.endsWith('.typ')
+      ? {
+          activeSurface: state.activeEditingSurface,
+          rootPath: snapshot.rootPath,
+          sourceRevision: snapshot.revision,
+          fileVersion: file.version,
+          target
+        }
+      : null
+    previewRequestRef.current += 1
+    setToolState({
+      stage: hasTarget ? 'idle' : 'error',
+      issue: hasActiveSourceLens
+        ? { code: 'finish-lens' }
+        : hasTarget ? null : { code: 'no-target' },
+      draft: null,
+      pages: []
+    })
+    setIsOpen(true)
+  }, [editorStateRef, hasActiveSourceLens])
+
+  const close = useCallback((): void => {
+    if (toolState.stage === 'inserting') return
+    previewRequestRef.current += 1
+    const surface = sessionRef.current?.activeSurface
+    sessionRef.current = null
+    setIsOpen(false)
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    if (surface) restoreFocus(surface)
+  }, [restoreFocus, toolState.stage])
+
+  const clearPreview = useCallback((): void => {
+    previewRequestRef.current += 1
+    if (!sessionRef.current) return
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+  }, [])
+
+  const preview = useCallback(async (
+    prepare: (context: SourceToolPlanContext) => Promise<SourceEditPlan>
+  ): Promise<void> => {
+    const requestId = ++previewRequestRef.current
+    const session = sessionRef.current
+    if (!session) {
+      setToolState({
+        stage: 'error', issue: { code: 'no-target' }, draft: null, pages: []
+      })
+      return
+    }
+    if (!documentIntelligence) {
+      setToolState({
+        stage: 'error',
+        issue: { code: 'compile', detail: 'Tinymist is not ready' },
+        draft: null,
+        pages: []
+      })
+      return
+    }
+    setToolState({ stage: 'planning', issue: null, draft: null, pages: [] })
+
+    try {
+      const repository = sourceRepositoryRef.current()
+      const initialSnapshot = repository.getSnapshot()
+      assertCurrentSession(repository, session)
+      const workspace = projectWorkspaceSourceSnapshot(
+        editorStateRef.current,
+        initialSnapshot
+      ).workspace
+      const plan = await prepare({ workspace, session })
+      assertCurrentSession(repository, session)
+      const edit = createSourceToolPlannedEdit({ workspace, session, plan })
+      const previewWorkspace = createSourceToolPreviewWorkspace(workspace, edit)
+      if (previewRequestRef.current !== requestId) return
+      setToolState({ stage: 'compiling', issue: null, draft: edit, pages: [] })
+      const pages = await documentIntelligence.compileToSvgPages({ workspace: previewWorkspace })
+      const boxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
+        workspace: previewWorkspace,
+        filePath: edit.filePath,
+        startOffset: edit.startOffset,
+        endOffset: edit.startOffset + edit.replacement.length
+      }).catch(() => [])
+      assertCurrentSession(repository, session)
+      if (previewRequestRef.current !== requestId) return
+      const affectedPages = new Set(boxes.map((box) => box.pageIndex))
+      setToolState({
+        stage: 'ready',
+        issue: null,
+        draft: edit,
+        pages: affectedPages.size > 0
+          ? pages.filter((page) => affectedPages.has(page.pageIndex))
+          : pages
+      })
+    } catch (error) {
+      if (previewRequestRef.current !== requestId) return
+      const detail = error instanceof Error ? error.message : String(error)
+      setToolState((current) => ({
+        stage: 'error',
+        issue: detail === 'stale'
+          ? { code: 'stale' }
+          : { code: 'compile', detail },
+        draft: current.draft,
+        pages: []
+      }))
+    }
+  }, [documentIntelligence, editorStateRef])
+
+  const insert = useCallback((): void => {
+    const session = sessionRef.current
+    const edit = toolState.draft
+    if (!session || !edit || toolState.stage !== 'ready') return
+    const repository = sourceRepositoryRef.current()
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(session.target.filePath)
+    if (!file || !isCurrentSourceToolInsertionSession({
+      session,
+      rootPath: snapshot.rootPath,
+      sourceRevision: snapshot.revision,
+      fileVersion: file.version
+    })) {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+
+    setToolState((current) => ({ ...current, stage: 'inserting', issue: null }))
+    if (session.activeSurface === 'source') {
+      const id = ++sourceInsertionRequestIdRef.current
+      pendingSourceInsertionRef.current = {
+        id,
+        session,
+        expectedSource:
+          file.text.getText().slice(0, edit.startOffset) +
+          edit.replacement +
+          file.text.getText().slice(edit.endOffset)
+      }
+      const workspace = projectWorkspaceSourceSnapshot(
+        editorStateRef.current,
+        snapshot
+      ).workspace
+      setSourceInsertionRequest({
+        owner,
+        id,
+        documentUri: createSourceEditorDocument({ workspace, filePath: edit.filePath }).uri,
+        text: edit.replacement,
+        selection: { start: edit.startOffset, end: edit.endOffset }
+      })
+      return
+    }
+
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: historyLabel,
+      code: commandCode,
+      files: [{
+        filePath: edit.filePath,
+        fileVersion: file.version,
+        edits: [{ start: edit.startOffset, end: edit.endOffset, insert: edit.replacement }]
+      }]
+    })
+    if (result.status !== 'applied') {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+    const nextSource = result.snapshot.files.get(edit.filePath)?.text.getText()
+    if (nextSource === undefined) {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+    const selectedSourceRange = createCollapsedSourceRange({
+      source: nextSource,
+      mainFilePath: edit.filePath,
+      offset: edit.startOffset + edit.replacement.length
+    })
+    setEditorState((current) => ({
+      ...projectWorkspaceSourceSnapshot(current, result.snapshot),
+      sourceLensPreview: null,
+      documentComposition: null,
+      documentAnchor: null,
+      compileError: null,
+      selectedSourceRange,
+      selectionLadderStack: [],
+      selectedRenderedPositions: [],
+      selectedRenderedSelectionBoxes: []
+    }))
+    sessionRef.current = null
+    setIsOpen(false)
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    restoreFocus(session.activeSurface)
+  }, [
+    commandCode,
+    editorStateRef,
+    historyLabel,
+    owner,
+    restoreFocus,
+    setEditorState,
+    toolState
+  ])
+
+  const acknowledgeSourceInsertion = useCallback((requestId: number): void => {
+    const pending = pendingSourceInsertionRef.current
+    if (!pending || pending.id !== requestId) return
+    pendingSourceInsertionRef.current = null
+    setSourceInsertionRequest((request) => request?.id === requestId ? null : request)
+    const snapshot = sourceRepositoryRef.current().getSnapshot()
+    const actual = snapshot.files.get(pending.session.target.filePath)?.text.getText()
+    if (
+      snapshot.rootPath !== pending.session.rootPath ||
+      snapshot.revision !== pending.session.sourceRevision + 1 ||
+      actual !== pending.expectedSource
+    ) {
+      setToolState((current) => ({
+        ...current, stage: 'error', issue: { code: 'stale' }
+      }))
+      return
+    }
+    sessionRef.current = null
+    setIsOpen(false)
+    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+  }, [])
+
+  const recordSourceSelection = useCallback((filePath: string, selection: SourceSelection) => {
+    sourceSelectionRef.current = { filePath, selection }
+  }, [])
+
+  return {
+    isOpen,
+    documentFocusRequest,
+    sourceInsertionRequest,
+    toolState,
+    open,
+    close,
+    clearPreview,
+    preview,
+    insert,
+    recordSourceSelection,
+    acknowledgeSourceInsertion
+  }
+}
+
+function assertCurrentSession(
+  repository: MonacoWorkspaceSourceRepository,
+  session: SourceToolInsertionSession
+): void {
+  const snapshot = repository.getSnapshot()
+  const file = snapshot.files.get(session.target.filePath)
+  if (!isCurrentSourceToolInsertionSession({
+    session,
+    rootPath: snapshot.rootPath,
+    sourceRevision: snapshot.revision,
+    fileVersion: file?.version ?? null
+  })) {
+    throw new Error('stale')
+  }
+}

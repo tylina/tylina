@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 use tylax::latex_math_to_typst_with_diagnostics;
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, is_valid_label_literal_id};
 
+use crate::math::{longest_backtick_run, raw_literal};
+
 const MITEX_PACKAGE: &str = "@preview/mitex:0.2.7";
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, Eq, PartialEq, Serialize)]
@@ -447,30 +449,6 @@ fn fenced_raw_block(body: &str, lang: Option<&str>) -> Option<String> {
     let parsed_lang = raw.lang().map(|value| value.get().as_str());
     let expected_lang = lang.filter(|value| !value.is_empty());
     (parsed_lang == expected_lang).then_some(candidate)
-}
-
-fn raw_literal(value: &str) -> String {
-    let longest = longest_backtick_run(value);
-    let delimiter = "`".repeat(if longest == 0 {
-        1
-    } else {
-        (longest + 1).max(3)
-    });
-    format!("{delimiter}{value}{delimiter}")
-}
-
-fn longest_backtick_run(value: &str) -> usize {
-    let mut longest = 0;
-    let mut current = 0;
-    for character in value.chars() {
-        if character == '`' {
-            current += 1;
-            longest = longest.max(current);
-        } else {
-            current = 0;
-        }
-    }
-    longest
 }
 
 #[cfg(test)]

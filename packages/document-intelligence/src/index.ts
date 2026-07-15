@@ -69,6 +69,10 @@ export const MATH_CONVERSION_MODES = ['mitex', 'native-typst'] as const
 
 export type MathConversionMode = (typeof MATH_CONVERSION_MODES)[number]
 
+export const MATH_PLACEMENTS = ['inline', 'display'] as const
+
+export type MathPlacement = (typeof MATH_PLACEMENTS)[number]
+
 export interface MarkdownPastePlan {
   source: string
   importedMath: MarkdownMathRequirements

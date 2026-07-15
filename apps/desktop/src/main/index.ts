@@ -358,6 +358,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenTemplateGallery: () => showTemplateGallery(null),
         onOpenTemplate: (template) => showTemplateGallery({ spec: template.spec }),
         onOpenQuiver: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuiver),
+        onOpenMathEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMathEditor),
         onInsertContent: (command) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.insertMarkup,
           command

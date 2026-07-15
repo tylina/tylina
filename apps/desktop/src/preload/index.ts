@@ -165,6 +165,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showQuiver, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showQuiver, listener)
     },
+    onShowMathEditor(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showMathEditor, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showMathEditor, listener)
+    },
     onShowAbout(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
         const payload = normalizeShowAboutPayload(value)
@@ -201,6 +206,9 @@ const api: TylinaApi = {
     },
     prepareContentPaste(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareContentPaste, request)
+    },
+    prepareMathInsertion(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMathInsertion, request)
     },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)

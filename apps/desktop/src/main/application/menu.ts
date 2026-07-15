@@ -41,6 +41,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplateGallery,
   onOpenTemplate,
   onOpenQuiver,
+  onOpenMathEditor,
   onInsertContent,
   onPasteClipboardImage,
   onInsertLocalImage,
@@ -85,6 +86,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplateGallery: () => void
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenQuiver: () => void
+  onOpenMathEditor: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
   onInsertLocalImage: () => void
@@ -248,6 +250,7 @@ export function createApplicationMenuTemplate({
         onInsertLocalImage,
         onOpenSymbolPalette,
         onOpenQuiver,
+        onOpenMathEditor,
         mathConversion,
         onSetMathConversion
       })
@@ -353,6 +356,7 @@ function createInsertSubmenu({
   onInsertLocalImage,
   onOpenSymbolPalette,
   onOpenQuiver,
+  onOpenMathEditor,
   mathConversion,
   onSetMathConversion
 }: {
@@ -362,6 +366,7 @@ function createInsertSubmenu({
   onInsertLocalImage: () => void
   onOpenSymbolPalette: () => void
   onOpenQuiver: () => void
+  onOpenMathEditor: () => void
   mathConversion: MathConversionPreference
   onSetMathConversion: (mode: MathConversionPreference) => void
 }): MenuItemConstructorOptions[] {
@@ -391,7 +396,12 @@ function createInsertSubmenu({
       label: translate(locale, 'menu.math'),
       submenu: [
         insert('menu.inlineMath', 'inline-math'),
-        insert('menu.blockMath', 'block-math')
+        insert('menu.blockMath', 'block-math'),
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.visualFormula'),
+          click: onOpenMathEditor
+        }
       ]
     },
     {

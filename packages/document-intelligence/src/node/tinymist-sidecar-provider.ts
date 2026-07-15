@@ -10,6 +10,7 @@ import type {
   DocumentIntelligenceProvider,
   IncrementalSvgFrame,
   MathConversionMode,
+  MathPlacement,
   MarkdownPastePlan,
   PagePoint,
   PageSize,
@@ -97,6 +98,15 @@ export interface PrepareContentPasteRequest {
   mathConversionMode?: MathConversionMode
 }
 
+export interface PrepareMathInsertionRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  latex: string
+  placement: MathPlacement
+  mathConversionMode?: MathConversionMode
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -124,6 +134,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
   prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
+  prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
@@ -149,6 +160,9 @@ export interface TinymistSidecarClient {
   prepareContentPaste(request: {
     workspace: WorkspaceState
   } & PrepareContentPasteRequest): Promise<ContentPastePlan>
+  prepareMathInsertion(request: {
+    workspace: WorkspaceState
+  } & PrepareMathInsertionRequest): Promise<SourceEditPlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -207,6 +221,7 @@ type SidecarQuery =
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
   | ({ kind: 'prepareMarkdownPaste' } & PrepareMarkdownPasteRequest)
   | ({ kind: 'prepareContentPaste' } & PrepareContentPasteRequest)
+  | ({ kind: 'prepareMathInsertion' } & PrepareMathInsertionRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -334,6 +349,14 @@ export function createTinymistSidecarProvider(
         ...request
       })
       return expectContentPastePlan(response)
+    },
+
+    async prepareMathInsertion(request) {
+      const response = await runQuery({
+        kind: 'prepareMathInsertion',
+        ...request
+      })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
     async resolveSourceRangeForHit(hit) {
@@ -547,6 +570,14 @@ export function createTinymistSidecarClient(
       return expectContentPastePlan(response)
     },
 
+    async prepareMathInsertion({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareMathInsertion',
+        ...request
+      })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
     async compileToIncrementalSvgFrame({ workspace, full }) {
       const response = await runQuery(workspace, {
         kind: 'compileToIncrementalSvgFrame',
@@ -698,7 +729,8 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
       }
     }
     case 'prepareMarkdownPaste':
-    case 'prepareContentPaste': {
+    case 'prepareContentPaste':
+    case 'prepareMathInsertion': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

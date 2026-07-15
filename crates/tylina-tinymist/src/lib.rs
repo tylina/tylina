@@ -5,6 +5,7 @@ mod document;
 mod document_input;
 mod error;
 mod markdown;
+mod math;
 mod rendered;
 mod session;
 mod source;
@@ -27,6 +28,7 @@ pub use markdown::{
     MathConversionMode, convert_markdown_to_typst, convert_markdown_to_typst_with_mode,
     plan_markdown_paste, prepare_markdown_paste,
 };
+pub use math::{MathPlacement, create_math_insertion_source};
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::prepare_source_command;
 pub use source_edit::prepare_source_edit;

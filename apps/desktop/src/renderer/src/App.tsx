@@ -69,6 +69,8 @@ import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useQuiverController } from './quiver/use-quiver-controller'
 import { QuiverToolModal } from './quiver/ui'
+import { useMathEditorController } from './math-editor/use-math-editor-controller'
+import { MathEditorModal } from './math-editor/ui'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
@@ -402,6 +404,16 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     restorePrefixFocus: documentPrefixArea.requestFocus
   })
+  const mathEditorController = useMathEditorController({
+    showApi: editorTools,
+    documentIntelligence,
+    mathConversionMode,
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    editorStateRef,
+    setEditorState,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    restorePrefixFocus: documentPrefixArea.requestFocus
+  })
   const bibliographyController = useBibliographyController({
     api: documentIntelligence,
     hasActiveSourceLens: Boolean(sourceLensDraft),
@@ -641,6 +653,7 @@ export function App({
         sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest +
         quiverController.documentFocusRequest +
+        mathEditorController.documentFocusRequest +
         bibliographyController.documentFocusRequest +
         imagePasteController.documentFocusRequest +
         documentPrefixArea.documentFocusRequest +
@@ -795,6 +808,7 @@ export function App({
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
                 insertionRequest={
+                  mathEditorController.sourceInsertionRequest ??
                   quiverController.sourceInsertionRequest ??
                   symbolPaletteController.sourceInsertionRequest
                 }
@@ -816,6 +830,8 @@ export function App({
                 onInsertionApplied={(request) => {
                   if (request.owner === 'symbol-palette') {
                     symbolPaletteController.acknowledgeSourceInsertion(request.id)
+                  } else if (request.owner === 'math-editor') {
+                    mathEditorController.acknowledgeSourceInsertion(request.id)
                   } else {
                     quiverController.acknowledgeSourceInsertion(request.id)
                   }
@@ -872,6 +888,17 @@ export function App({
         onPreview={quiverController.preview}
         onInsert={quiverController.insert}
         onBridgeError={quiverController.reportBridgeError}
+      />
+      <MathEditorModal
+        isOpen={mathEditorController.isOpen}
+        state={mathEditorController.toolState}
+        latex={mathEditorController.latex}
+        placement={mathEditorController.placement}
+        mathConversionMode={mathEditorController.mathConversionMode}
+        onLatexChange={mathEditorController.setLatex}
+        onPlacementChange={mathEditorController.setPlacement}
+        onClose={mathEditorController.close}
+        onInsert={mathEditorController.insert}
       />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
@@ -972,6 +999,7 @@ export function App({
     sourceDocumentMirror.recordSourceSelection(filePath, source, selection)
     symbolPaletteController.recordSourceSelection(filePath, selection)
     quiverController.recordSourceSelection(filePath, selection)
+    mathEditorController.recordSourceSelection(filePath, selection)
     bibliographyController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       selectSourceEditorRange(currentState, filePath, source, selection)

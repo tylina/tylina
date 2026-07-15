@@ -37,7 +37,7 @@
 | D8 | 拼写、语法与查找替换 | 分阶段采纳 | 已采纳 workspace 搜索基础版 |
 | D9 | 阅读与无障碍工具 | 后置 | 待决定 |
 | D10 | Quiver 交换图编辑器 | 实验 | 已进入离线实验 |
-| D11 | Matrix、Plot、CeTZ/Fletcher builders | 后置 | 待决定 |
+| D11 | 公式、表格与其它 visual builders | 分项决定 | 已采纳公式与表格，其他待决定 |
 | D12 | Slides 编辑视图 | 实验后采纳 | 待决定 |
 | D13 | Presenter Mode | 独立于 Slides 编辑视图采纳 | 已采纳基础版 |
 | D14 | HTML/PDFPC/PPTX 导出组合 | 分阶段采纳 | 待决定 |
@@ -247,19 +247,25 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 已确定不依赖 Tylina-only metadata comment 识别生成块。插件可以只做 insertion；若支持 reopen/edit existing source，必须由 package-aware provider/codec 识别普通、可维护的 Fletcher source。
 
-### D11: Matrix、Plot、CeTZ/Fletcher Builders
+### D11: 公式、表格与其它 Visual Builders
 
-来源: Hilbert Matrix Studio、Plot Studio、CeTZ Canvas、Feynman builder，以及 MathLive/TyX 等局部输入工具。
+来源: MathLive/TyX、Typst table、Hilbert Matrix Studio、Plot Studio、CeTZ Canvas 与 Feynman builder。
 
-这类工具不能作为一个整体承诺。建议按“生成的 source 是否稳定且可理解”逐个评估:
+这类工具不能作为一个整体承诺，按“生成的 source 是否稳定且可理解”逐个评估。
+
+已采纳:
+
+- MathLive 视觉公式工具只持有临时 LaTeX input，通过统一 MiTeX/Tylax provider policy、真实 Typst preview 与 canonical source transaction 插入；第一版是 insert-only，不把 MathLive state 写入文档；
+- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，输出普通可维护 Typst source，并提供常用表格与三线表等预设；任意动态 cell/style 无法无损 round-trip 时保留 Lens/Split，不用隐藏 metadata 猜测。
+
+仍逐项评估:
 
 - Matrix builder: 范围小，生成原生 math/matrix source，最适合先做；
-- Table builder: 用户价值高，但必须兼容 style、span 和任意 cell content；
 - Plot builder: 依赖表达式、数据、坐标轴和 CeTZ/plot package 版本；
 - CeTZ/Fletcher/Feynman: 交互复杂，source round-trip 成本高；
 - Whiteboard/Excalidraw: 如果只输出图片，会削弱 Typst source 可编辑性。
 
-初步建议: Matrix 可在 Quiver 之后单独评估；其它后置，不进入 Core MVP。
+初步建议: 公式与表格按已确认纵向切片推进；Matrix 可在这些工具之后单独评估，其它后置。
 
 已确定“生成维护良好、脱离 Tylina 仍可编译和继续编辑的 Typst source”是所有 visual builder 的硬门槛。Round-trip existing-source editing 可以按工具后置，但不能用隐藏 metadata 或 Tylina document model 换取。
 

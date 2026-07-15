@@ -6,6 +6,7 @@ import type {
   DocumentTargetContext,
   IncrementalSvgFrame,
   MathConversionMode,
+  MathPlacement,
   MarkdownPastePlan,
   RenderedHit,
   SourceCommandKind,
@@ -38,6 +39,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareSourceCommand: 'tylina:document-intelligence:prepare-source-command',
   prepareMarkdownPaste: 'tylina:document-intelligence:prepare-markdown-paste',
   prepareContentPaste: 'tylina:document-intelligence:prepare-content-paste',
+  prepareMathInsertion: 'tylina:document-intelligence:prepare-math-insertion',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -128,6 +130,16 @@ export interface PrepareContentPasteRequest {
   mathConversionMode?: MathConversionMode
 }
 
+export interface PrepareMathInsertionRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+  latex: string
+  placement: MathPlacement
+  mathConversionMode?: MathConversionMode
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -192,6 +204,7 @@ export interface TylinaApi {
     ): Promise<SourceCommandPlan | null>
     prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
     prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
+    prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

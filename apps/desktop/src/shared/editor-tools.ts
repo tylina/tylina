@@ -3,6 +3,7 @@ export const EDITOR_TOOLS_CHANNELS = {
   showProfiling: 'tylina:editor-tools:show-profiling',
   showStatistics: 'tylina:editor-tools:show-statistics',
   showQuiver: 'tylina:editor-tools:show-quiver',
+  showMathEditor: 'tylina:editor-tools:show-math-editor',
   showAbout: 'tylina:editor-tools:show-about',
   loadProfilingTrace: 'tylina:editor-tools:load-profiling-trace'
 } as const
@@ -20,6 +21,7 @@ export interface EditorToolsApi {
   onShowProfiling(handler: () => void): () => void
   onShowStatistics(handler: () => void): () => void
   onShowQuiver(handler: () => void): () => void
+  onShowMathEditor(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
   loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
 }
