@@ -1,11 +1,25 @@
 import type { SymbolInsertionTarget } from './insertion-target'
 
-export interface SymbolInsertionSession {
-  activeSurface: 'document' | 'source' | 'prefix'
+interface SymbolInsertionSessionBase {
   rootPath: string
   sourceRevision: number
+}
+
+export interface CanonicalSymbolInsertionSession extends SymbolInsertionSessionBase {
+  activeSurface: 'document' | 'source' | 'prefix'
   target: SymbolInsertionTarget | null
 }
+
+export interface LensSymbolInsertionSession extends SymbolInsertionSessionBase {
+  activeSurface: 'lens'
+  lensSessionId: number
+  value: string
+  selection: { start: number; end: number } | null
+}
+
+export type SymbolInsertionSession =
+  | CanonicalSymbolInsertionSession
+  | LensSymbolInsertionSession
 
 export function isCurrentSymbolInsertionSession(
   session: SymbolInsertionSession | null,
@@ -23,10 +37,10 @@ export function advanceSymbolInsertionSession({
   sourceRevision,
   insertionText
 }: {
-  session: SymbolInsertionSession
+  session: CanonicalSymbolInsertionSession
   sourceRevision: number
   insertionText: string
-}): SymbolInsertionSession {
+}): CanonicalSymbolInsertionSession {
   const target = session.target
   if (!target) {
     return { ...session, sourceRevision }

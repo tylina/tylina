@@ -175,8 +175,9 @@ describe('application menu', () => {
     ])
     imageItems[0].click?.({} as never, undefined as never, {} as never)
     imageItems[1].click?.({} as never, undefined as never, {} as never)
-    insertItems.find((item) => item.label === 'Symbol Picker…')
-      ?.click?.({} as never, undefined as never, {} as never)
+    const symbolPickerItem = insertItems.find((item) => item.label === 'Symbol Picker…')
+    expect(symbolPickerItem?.accelerator).toBe('CmdOrCtrl+Shift+P')
+    symbolPickerItem?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Commutative Diagram…')
       ?.click?.({} as never, undefined as never, {} as never)
     expect(onInsertContent.mock.calls).toEqual([

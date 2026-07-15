@@ -1,0 +1,178 @@
+// @vitest-environment happy-dom
+
+import { act, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+
+import { createInitialEditorState, type EditorState } from '../../../src/renderer/src/editor/state'
+import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
+import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
+import { createSourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
+import type { SourceLensLanguageContext } from '../../../src/renderer/src/source-lens/language-context'
+import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
+import {
+  registerMonacoCommandTarget,
+  type MonacoCommandTargetHandle
+} from '../../../src/renderer/src/source-editor/monaco/active-editor-command'
+import { useSymbolPaletteController } from '../../../src/renderer/src/symbols/use-symbol-palette-controller'
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true
+
+let container: HTMLDivElement | null = null
+let root: ReturnType<typeof createRoot> | null = null
+let runtime: EditorSourceRuntime | null = null
+let commandTarget: MonacoCommandTargetHandle | null = null
+let harness: {
+  controller: ReturnType<typeof useSymbolPaletteController>
+  state: EditorState
+} | null = null
+
+beforeAll(() => initializeTylinaMonacoServices())
+
+afterEach(() => {
+  commandTarget?.dispose()
+  act(() => {
+    root?.unmount()
+    container?.remove()
+  })
+  runtime?.dispose()
+  for (const model of monaco.editor.getModels()) model.dispose()
+  commandTarget = null
+  container = null
+  root = null
+  runtime = null
+  harness = null
+})
+
+describe('Symbol Palette controller', () => {
+  test('keeps a Lens-owned picker open and inserts only into the Lens draft', async () => {
+    const initialState = createInitialEditorState('$  $')
+    const originalDocument = createSourceEditorDocument({
+      workspace: initialState.workspace,
+      filePath: initialState.workspace.mainFilePath
+    })
+    const languageContext = createSourceLensLanguageContext({
+      document: originalDocument,
+      replaceRange: { start: 1, end: 3 },
+      value: '  ',
+      selection: { start: 1, end: 1 },
+      version: originalDocument.version + 1,
+      sessionId: 17
+    })
+    const lens = createLensEditor('  ', { start: 1, end: 1 })
+    commandTarget = registerMonacoCommandTarget(lens.editor, { surface: 'lens' })
+    commandTarget.activate()
+    await renderHarness(initialState, languageContext, createLanguageSession())
+
+    act(() => harness?.controller.open())
+    expect(harness?.controller.sourceLensOwned).toBe(true)
+
+    await act(async () => {
+      await harness?.controller.insertSymbol({
+        id: 'sym.alpha',
+        category: 'greek',
+        value: 'α'
+      })
+    })
+
+    expect(lens.readValue()).toBe(' alpha ')
+    expect(readCanonicalSource()).toBe('$  $')
+    expect(harness?.controller.isOpen).toBe(true)
+
+    act(() => harness?.controller.close())
+    await act(async () => new Promise((resolve) => window.setTimeout(resolve, 0)))
+    expect(lens.focus).toHaveBeenCalledOnce()
+  })
+})
+
+async function renderHarness(
+  initialState: EditorState,
+  languageContext: SourceLensLanguageContext,
+  languageServiceSession: SourceEditorLanguageServiceSession
+): Promise<void> {
+  runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
+  container = document.createElement('div')
+  document.body.append(container)
+  root = createRoot(container)
+
+  function Harness(): null {
+    const [state, setState] = useState(initialState)
+    const stateRef = useRef(state)
+    stateRef.current = state
+    const controller = useSymbolPaletteController({
+      api: undefined,
+      hasActiveSourceLens: true,
+      sourceLensLanguageContext: languageContext,
+      languageServiceSession,
+      editorStateRef: stateRef,
+      setEditorState: setState,
+      sourceRepository: () => runtime!.repository,
+      documentIntelligence: undefined
+    })
+    harness = { controller, state }
+    return null
+  }
+
+  await act(async () => root?.render(<Harness />))
+}
+
+function createLanguageSession(): SourceEditorLanguageServiceSession {
+  return {
+    client: {} as never,
+    supportsCompletionItemResolve: () => false,
+    syncDocument: vi.fn(),
+    exportDocument: vi.fn(),
+    executeSyncedCommand: vi.fn(async () => [{ mode: 'math' }]) as never,
+    requestSyncedDocumentSymbols: vi.fn(),
+    requestSyncedWorkspaceSymbols: vi.fn(),
+    closeDocument: vi.fn(),
+    closeWorkspaceDocuments: vi.fn(),
+    dispose: vi.fn()
+  }
+}
+
+function createLensEditor(
+  initialValue: string,
+  initialSelection: { start: number; end: number }
+) {
+  let value = initialValue
+  let selection = initialSelection
+  const focus = vi.fn()
+  const model = {
+    getValue: () => value,
+    getOffsetAt: (position: { column: number }) => position.column - 1,
+    getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+  }
+  const editor = {
+    focus,
+    getAction: () => null,
+    getModel: () => model,
+    getSelection: () => ({
+      getStartPosition: () => ({ lineNumber: 1, column: selection.start + 1 }),
+      getEndPosition: () => ({ lineNumber: 1, column: selection.end + 1 })
+    }),
+    pushUndoStop: () => true,
+    executeEdits: (_source: string, edits: Array<{
+      range: { startColumn: number; endColumn: number }
+      text: string
+    }>) => {
+      const edit = edits[0]
+      const start = edit.range.startColumn - 1
+      const end = edit.range.endColumn - 1
+      value = value.slice(0, start) + edit.text + value.slice(end)
+      return true
+    },
+    setSelection: (next: { startColumn: number; endColumn: number }) => {
+      selection = { start: next.startColumn - 1, end: next.endColumn - 1 }
+    }
+  }
+  return { editor, focus, readValue: () => value }
+}
+
+function readCanonicalSource(): string | undefined {
+  const snapshot = runtime?.repository.getSnapshot()
+  return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+}

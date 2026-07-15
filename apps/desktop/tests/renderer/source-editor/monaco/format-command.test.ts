@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 
 import {
+  applyTextEditToActiveMonacoEditor,
   formatActiveMonacoEditor,
   insertIntoActiveMonacoEditor,
   readActiveMonacoCommandSelection,
@@ -102,6 +103,55 @@ describe('active Monaco menu commands', () => {
       start: 1,
       end: 4
     })
+    target.dispose()
+  })
+
+  test('applies a captured Lens-local tool edit without moving focus out of the tool', () => {
+    let source = 'ab'
+    let selection = { start: 1, end: 1 }
+    const focus = vi.fn()
+    const editor = {
+      focus,
+      getAction: () => null,
+      getModel: () => ({
+        getValue: () => source,
+        getOffsetAt: (position: { column: number }) => position.column - 1,
+        getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+      }),
+      getSelection: () => ({
+        getStartPosition: () => ({ lineNumber: 1, column: selection.start + 1 }),
+        getEndPosition: () => ({ lineNumber: 1, column: selection.end + 1 })
+      }),
+      pushUndoStop: () => true,
+      executeEdits: (_owner: string, edits: Array<{ range: {
+        startColumn: number
+        endColumn: number
+      }; text: string }>) => {
+        const edit = edits[0]
+        const start = edit.range.startColumn - 1
+        const end = edit.range.endColumn - 1
+        source = source.slice(0, start) + edit.text + source.slice(end)
+        return true
+      },
+      setSelection: (next: {
+        startColumn: number
+        endColumn: number
+      }) => {
+        selection = { start: next.startColumn - 1, end: next.endColumn - 1 }
+      }
+    }
+    const target = registerMonacoCommandTarget(editor, { surface: 'lens' })
+    target.activate()
+
+    expect(applyTextEditToActiveMonacoEditor({
+      surface: 'lens',
+      expectedValue: 'ab',
+      selection: { start: 1, end: 1 },
+      text: 'X',
+      source: 'symbol-palette'
+    })).toEqual({ value: 'aXb', selection: { start: 2, end: 2 } })
+    expect(source).toBe('aXb')
+    expect(focus).not.toHaveBeenCalled()
     target.dispose()
   })
 })

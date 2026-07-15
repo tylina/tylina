@@ -27,12 +27,14 @@ type SymbolPaletteTab = 'browse' | 'draw'
 export function SymbolPalettePopover({
   isOpen,
   anchorRect,
+  sourceLensOwned = false,
   loadSymbols,
   onClose,
   onInsert
 }: {
   isOpen: boolean
   anchorRect?: SymbolPaletteAnchorRect | null
+  sourceLensOwned?: boolean
   loadSymbols: () => Promise<TypstSymbol[]>
   onClose: () => void
   onInsert: (symbol: TypstSymbol) => Promise<void>
@@ -199,6 +201,7 @@ export function SymbolPalettePopover({
       ref={paletteRef}
       className="symbolPalette"
       data-testid="symbol-palette"
+      data-source-lens-owned={sourceLensOwned ? 'true' : undefined}
       data-placement={placement?.placement ?? 'below'}
       role="dialog"
       aria-label={t('symbol.pickerTitle')}

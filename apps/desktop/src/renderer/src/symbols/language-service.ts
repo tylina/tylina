@@ -1,8 +1,13 @@
 import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
-import { createSourceEditorDocument } from '../source-editor/model'
-import { resolveTinymistSyntaxModeAt } from '../source-editor/language-service/code-context'
+import {
+  createSourceEditorDocument,
+  type SourceEditorDocument
+} from '../source-editor/model'
+import {
+  resolveTinymistSyntaxModeAtDocument
+} from '../source-editor/language-service/code-context'
 import {
   createSymbolInsertionText,
   normalizeSymbolResource,
@@ -52,19 +57,14 @@ export async function resolveTinymistSymbolInsertion({
     replacement: string
   }): Promise<SourceEditPlan>
 }): Promise<string> {
-  const mode = await resolveTinymistSyntaxModeAt({
+  const document = createSourceEditorDocument({ workspace, filePath })
+  const replacement = await resolveTinymistSymbolInsertionText({
     session,
     workspace,
-    filePath,
-    offset: startOffset
-  })
-  const document = createSourceEditorDocument({ workspace, filePath })
-  const replacement = createSymbolInsertionText({
-    symbol,
-    mode,
-    source: document.text,
+    document,
     startOffset,
-    endOffset
+    endOffset,
+    symbol
   })
   const plan = await prepareSourceEdit({
     workspace,
@@ -74,4 +74,34 @@ export async function resolveTinymistSymbolInsertion({
     replacement
   })
   return plan.replacement
+}
+
+export async function resolveTinymistSymbolInsertionText({
+  session,
+  workspace,
+  document,
+  startOffset,
+  endOffset,
+  symbol
+}: {
+  session: SourceEditorLanguageServiceSession
+  workspace: WorkspaceState
+  document: SourceEditorDocument
+  startOffset: number
+  endOffset: number
+  symbol: TypstSymbol
+}): Promise<string> {
+  const mode = await resolveTinymistSyntaxModeAtDocument({
+    session,
+    workspace,
+    document,
+    offset: startOffset
+  })
+  return createSymbolInsertionText({
+    symbol,
+    mode,
+    source: document.text,
+    startOffset,
+    endOffset
+  })
 }

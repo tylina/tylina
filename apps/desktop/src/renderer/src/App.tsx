@@ -441,6 +441,7 @@ export function App({
   const symbolPaletteController = useSymbolPaletteController({
     api: symbolPalette,
     hasActiveSourceLens: Boolean(sourceLensDraft),
+    sourceLensLanguageContext,
     languageServiceSession: sourceEditorLanguageServiceSession,
     editorStateRef,
     setEditorState,
@@ -907,6 +908,7 @@ export function App({
         <SymbolPalettePopover
           isOpen={symbolPaletteController.isOpen}
           anchorRect={symbolPaletteController.anchorRect}
+          sourceLensOwned={symbolPaletteController.sourceLensOwned}
           loadSymbols={symbolPaletteController.loadSymbols}
           onClose={symbolPaletteController.close}
           onInsert={symbolPaletteController.insertSymbol}

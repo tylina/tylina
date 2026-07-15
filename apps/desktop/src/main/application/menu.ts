@@ -383,6 +383,7 @@ function createInsertSubmenu({
     { type: 'separator' },
     {
       label: translate(locale, 'menu.symbols'),
+      accelerator: 'CmdOrCtrl+Shift+P',
       click: onOpenSymbolPalette
     },
     {

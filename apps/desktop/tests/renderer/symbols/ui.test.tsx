@@ -41,6 +41,7 @@ describe('SymbolPalettePopover', () => {
       root.render(
         <SymbolPalettePopover
           isOpen
+          sourceLensOwned
           loadSymbols={loadSymbols}
           onClose={onClose}
           onInsert={onInsert}
@@ -50,6 +51,10 @@ describe('SymbolPalettePopover', () => {
 
     expect(loadSymbols).toHaveBeenCalledOnce()
     expect(container.querySelector('.symbolPaletteBackdrop')).toBeNull()
+    expect(
+      container.querySelector('[data-testid="symbol-palette"]')
+        ?.getAttribute('data-source-lens-owned')
+    ).toBe('true')
     expect(container.querySelector('[aria-modal="true"]')).toBeNull()
     expect(
       container.querySelector('[data-testid="symbol-palette"]')?.getAttribute('data-placement')

@@ -11,6 +11,12 @@ import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/edit
 import { createCollapsedSourceRange } from '../editor/source-text'
 import { queryDocumentScrollTargetRects } from '../document/scroll'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import type { SourceLensLanguageContext } from '../source-lens/language-context'
+import {
+  applyTextEditToActiveMonacoEditor,
+  focusActiveMonacoEditor,
+  readActiveMonacoCommandSelection
+} from '../source-editor/monaco/active-editor-command'
 import type {
   SourceEditorCaretViewportRect,
   SourceEditorInsertionRequest
@@ -20,11 +26,13 @@ import { createSymbolInsertionTarget } from './insertion-target'
 import {
   advanceSymbolInsertionSession,
   isCurrentSymbolInsertionSession,
+  type CanonicalSymbolInsertionSession,
   type SymbolInsertionSession
 } from './insertion-session'
 import {
   loadTinymistSymbols,
-  resolveTinymistSymbolInsertion
+  resolveTinymistSymbolInsertion,
+  resolveTinymistSymbolInsertionText
 } from './language-service'
 import type { TypstSymbol } from './model'
 import {
@@ -38,7 +46,7 @@ interface SymbolPaletteShowApi {
 
 interface PendingSourceSymbolInsertion {
   id: number
-  session: SymbolInsertionSession
+  session: CanonicalSymbolInsertionSession
   insertionText: string
   expectedSource: string
   resolve(): void
@@ -48,6 +56,7 @@ interface PendingSourceSymbolInsertion {
 export function useSymbolPaletteController({
   api,
   hasActiveSourceLens,
+  sourceLensLanguageContext,
   languageServiceSession,
   editorStateRef,
   setEditorState,
@@ -56,6 +65,7 @@ export function useSymbolPaletteController({
 }: {
   api: SymbolPaletteShowApi | undefined
   hasActiveSourceLens: boolean
+  sourceLensLanguageContext: SourceLensLanguageContext | null
   languageServiceSession: SourceEditorLanguageServiceSession | null
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
@@ -75,6 +85,8 @@ export function useSymbolPaletteController({
   const sourceCaretViewportRectRef = useRef<SourceEditorCaretViewportRect | null>(null)
   const insertionSessionRef = useRef<SymbolInsertionSession | null>(null)
   const pendingSourceInsertionRef = useRef<PendingSourceSymbolInsertion | null>(null)
+  const sourceLensLanguageContextRef = useRef(sourceLensLanguageContext)
+  sourceLensLanguageContextRef.current = sourceLensLanguageContext
 
   const loadSymbols = useCallback(() => {
     if (!languageServiceSession) {
@@ -91,11 +103,62 @@ export function useSymbolPaletteController({
     const insertionSession = insertionSessionRef.current
     const repository = sourceRepository()
     const snapshot = repository.getSnapshot()
-    if (!languageServiceSession || !documentIntelligence) {
+    if (!languageServiceSession) {
       throw new Error('Tinymist is not ready')
     }
     if (!isCurrentSymbolInsertionSession(insertionSession, snapshot)) {
       throw new Error('The document changed after opening the symbol palette')
+    }
+    if (insertionSession.activeSurface === 'lens') {
+      const context = sourceLensLanguageContextRef.current
+      if (
+        !context ||
+        context.sessionId !== insertionSession.lensSessionId ||
+        context.localText !== insertionSession.value
+      ) {
+        throw new Error('The source lens changed after opening the symbol palette')
+      }
+      if (!insertionSession.selection) {
+        throw new Error('Choose an editable position in the source lens first')
+      }
+      const sourceSelection = context.toSourceSelection(insertionSession.selection)
+      const insertionText = await resolveTinymistSymbolInsertionText({
+        session: languageServiceSession,
+        workspace: state.workspace,
+        document: context.document,
+        startOffset: sourceSelection.start,
+        endOffset: sourceSelection.end,
+        symbol
+      })
+      const currentContext = sourceLensLanguageContextRef.current
+      if (
+        insertionSessionRef.current !== insertionSession ||
+        !currentContext ||
+        currentContext.sessionId !== insertionSession.lensSessionId ||
+        currentContext.localText !== insertionSession.value
+      ) {
+        throw new Error('The source lens changed while resolving the symbol insertion')
+      }
+      const result = applyTextEditToActiveMonacoEditor({
+        surface: 'lens',
+        expectedValue: insertionSession.value,
+        selection: insertionSession.selection,
+        text: insertionText,
+        source: 'symbol-palette'
+      })
+      if (!result) {
+        throw new Error('The source lens is not ready for the symbol insertion')
+      }
+      insertionSessionRef.current = {
+        ...insertionSession,
+        value: result.value,
+        selection: result.selection
+      }
+      return
+    }
+
+    if (!documentIntelligence) {
+      throw new Error('Tinymist is not ready')
     }
     const target = insertionSession.target
     if (!target) {
@@ -231,25 +294,45 @@ export function useSymbolPaletteController({
     const snapshot = sourceRepository().getSnapshot()
     const paneState = createSourcePaneState(state)
     const sourceSelectionState = sourceSelectionRef.current
-    insertionSessionRef.current = {
-      activeSurface: state.activeEditingSurface,
-      rootPath: snapshot.rootPath,
-      sourceRevision: snapshot.revision,
-      target:
-        state.activeEditingSurface === 'document' &&
-        state.workspace.sourceRevision !== snapshot.revision
-          ? null
-          : createSymbolInsertionTarget({
-              activeSurface: state.activeEditingSurface,
-              hasActiveSourceLens,
-              sourceFilePath: paneState.filePath,
-              sourceSelection:
-                sourceSelectionState?.filePath === paneState.filePath
-                  ? sourceSelectionState.selection
-                  : paneState.sourceSelection,
-              documentRange: state.selectedSourceRange
-            })
-    }
+    const activeMonacoSelection = readActiveMonacoCommandSelection()
+    const lensContext = sourceLensLanguageContextRef.current
+    const lensSelection =
+      activeMonacoSelection?.surface === 'lens'
+        ? {
+            start: activeMonacoSelection.start,
+            end: activeMonacoSelection.end
+          }
+        : null
+    insertionSessionRef.current =
+      hasActiveSourceLens &&
+      lensContext
+        ? {
+            activeSurface: 'lens',
+            rootPath: snapshot.rootPath,
+            sourceRevision: snapshot.revision,
+            lensSessionId: lensContext.sessionId,
+            value: lensContext.localText,
+            selection: lensSelection
+          }
+        : {
+            activeSurface: state.activeEditingSurface,
+            rootPath: snapshot.rootPath,
+            sourceRevision: snapshot.revision,
+            target:
+              state.activeEditingSurface === 'document' &&
+              state.workspace.sourceRevision !== snapshot.revision
+                ? null
+                : createSymbolInsertionTarget({
+                    activeSurface: state.activeEditingSurface,
+                    hasActiveSourceLens,
+                    sourceFilePath: paneState.filePath,
+                    sourceSelection:
+                      sourceSelectionState?.filePath === paneState.filePath
+                        ? sourceSelectionState.selection
+                        : paneState.sourceSelection,
+                    documentRange: state.selectedSourceRange
+                  })
+          }
     setAnchorRect(
       state.activeEditingSurface === 'source'
         ? sourceCaretViewportRectRef.current
@@ -268,9 +351,12 @@ export function useSymbolPaletteController({
   }, [api, open])
 
   const close = useCallback(() => {
+    const session = insertionSessionRef.current
     setIsOpen(false)
     insertionSessionRef.current = null
-    if (editorStateRef.current.activeEditingSurface === 'document') {
+    if (session?.activeSurface === 'lens') {
+      window.setTimeout(() => focusActiveMonacoEditor(), 0)
+    } else if (editorStateRef.current.activeEditingSurface === 'document') {
       setDocumentFocusRequest((request) => request + 1)
     }
   }, [editorStateRef])
@@ -318,6 +404,7 @@ export function useSymbolPaletteController({
 
   return {
     isOpen,
+    sourceLensOwned: isOpen && insertionSessionRef.current?.activeSurface === 'lens',
     anchorRect,
     documentFocusRequest,
     sourceInsertionRequest,

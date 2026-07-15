@@ -3,9 +3,11 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   loadTinymistSymbols,
-  resolveTinymistSymbolInsertion
+  resolveTinymistSymbolInsertion,
+  resolveTinymistSymbolInsertionText
 } from '../../../src/renderer/src/symbols/language-service'
 import type { SourceEditorLanguageServiceSession } from '../../../src/renderer/src/source-editor/language-service/session'
+import { createSourceEditorDocument } from '../../../src/renderer/src/source-editor/model'
 
 describe('symbol palette Tinymist bridge', () => {
   test('loads real symbol resources through tinymist.getResources', async () => {
@@ -52,6 +54,38 @@ describe('symbol palette Tinymist bridge', () => {
       args: [expect.objectContaining({
         query: [{ kind: 'modeAt', position: { line: 1, character: 2 } }]
       })]
+    }))
+  })
+
+  test('resolves a Lens-local symbol against the exact draft document', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': '$ x $' }
+    })
+    const originalDocument = createSourceEditorDocument({
+      workspace,
+      filePath: workspace.mainFilePath
+    })
+    const document = {
+      ...originalDocument,
+      version: originalDocument.version + 1,
+      text: '$  $'
+    }
+    const session = createSession([{ mode: 'math' }])
+
+    await expect(resolveTinymistSymbolInsertionText({
+      session,
+      workspace,
+      document,
+      startOffset: 2,
+      endOffset: 2,
+      symbol: { id: 'sym.alpha', category: 'greek', value: 'α' }
+    })).resolves.toBe('alpha')
+
+    expect(session.executeSyncedCommand).toHaveBeenCalledWith(expect.objectContaining({
+      document,
+      command: 'tinymist.interactCodeContext'
     }))
   })
 

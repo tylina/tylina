@@ -61,6 +61,14 @@ export interface ActiveMonacoCommandSelection {
   end: number
 }
 
+export interface ActiveMonacoTextEdit {
+  surface: MonacoCommandTargetMetadata['surface']
+  expectedValue: string
+  selection: { start: number; end: number }
+  text: string
+  source: string
+}
+
 export interface MonacoCommandTargetHandle {
   activate(): void
   dispose(): void
@@ -156,6 +164,73 @@ export function insertIntoActiveMonacoEditor(command: InsertMarkupCommand): bool
   editor.pushUndoStop?.()
   editor.focus()
   return true
+}
+
+export function applyTextEditToActiveMonacoEditor({
+  surface,
+  expectedValue,
+  selection,
+  text,
+  source
+}: ActiveMonacoTextEdit): {
+  value: string
+  selection: { start: number; end: number }
+} | null {
+  const editor = activeTarget?.editor
+  const metadata = activeTarget?.metadata
+  const model = editor?.getModel?.()
+  const currentSelection = editor?.getSelection?.()
+  if (
+    metadata?.surface !== surface ||
+    !editor ||
+    !model ||
+    !currentSelection ||
+    !editor.executeEdits ||
+    !editor.setSelection ||
+    model.getValue() !== expectedValue
+  ) {
+    return null
+  }
+
+  const currentStart = model.getOffsetAt(currentSelection.getStartPosition())
+  const currentEnd = model.getOffsetAt(currentSelection.getEndPosition())
+  if (currentStart !== selection.start || currentEnd !== selection.end) {
+    return null
+  }
+
+  const startPosition = model.getPositionAt(selection.start)
+  const endPosition = model.getPositionAt(selection.end)
+  editor.pushUndoStop?.()
+  const applied = editor.executeEdits(`tylina.${source}`, [{
+    range: {
+      startLineNumber: startPosition.lineNumber,
+      startColumn: startPosition.column,
+      endLineNumber: endPosition.lineNumber,
+      endColumn: endPosition.column
+    },
+    text,
+    forceMoveMarkers: true
+  }])
+  if (!applied) {
+    return null
+  }
+
+  const nextOffset = selection.start + text.length
+  const nextPosition = model.getPositionAt(nextOffset)
+  editor.setSelection({
+    startLineNumber: nextPosition.lineNumber,
+    startColumn: nextPosition.column,
+    endLineNumber: nextPosition.lineNumber,
+    endColumn: nextPosition.column
+  })
+  editor.pushUndoStop?.()
+  return {
+    value:
+      expectedValue.slice(0, selection.start) +
+      text +
+      expectedValue.slice(selection.end),
+    selection: { start: nextOffset, end: nextOffset }
+  }
 }
 
 export function focusActiveMonacoEditor(): boolean {

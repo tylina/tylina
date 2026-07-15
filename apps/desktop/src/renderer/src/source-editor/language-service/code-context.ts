@@ -1,6 +1,10 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
-import { createSourceEditorDocument, sourceOffsetToLspPosition } from '../model'
+import {
+  createSourceEditorDocument,
+  sourceOffsetToLspPosition,
+  type SourceEditorDocument
+} from '../model'
 import type { SourceEditorLanguageServiceSession } from './session'
 
 export type TypstSyntaxMode = 'math' | 'markup' | 'code' | 'comment' | 'string' | 'raw'
@@ -17,6 +21,25 @@ export async function resolveTinymistSyntaxModeAt({
   offset: number
 }): Promise<TypstSyntaxMode> {
   const document = createSourceEditorDocument({ workspace, filePath })
+  return resolveTinymistSyntaxModeAtDocument({
+    session,
+    workspace,
+    document,
+    offset
+  })
+}
+
+export async function resolveTinymistSyntaxModeAtDocument({
+  session,
+  workspace,
+  document,
+  offset
+}: {
+  session: SourceEditorLanguageServiceSession
+  workspace: WorkspaceState
+  document: SourceEditorDocument
+  offset: number
+}): Promise<TypstSyntaxMode> {
   const response = await session.executeSyncedCommand<unknown>({
     workspace,
     document,
