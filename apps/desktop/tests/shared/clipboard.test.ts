@@ -11,8 +11,15 @@ describe('editor clipboard payload', () => {
       plainText: '',
       html: '',
       typstSource: '',
-      codeEditor: true
-    })).toEqual({ plainText: '', html: '', typstSource: '', codeEditor: true })
+      codeEditor: true,
+      codeEditorLanguage: 'typst'
+    })).toEqual({
+      plainText: '',
+      html: '',
+      typstSource: '',
+      codeEditor: true,
+      codeEditorLanguage: 'typst'
+    })
   })
 
   test('rejects malformed paste commands at the preload boundary', () => {
@@ -26,6 +33,25 @@ describe('editor clipboard payload', () => {
     expect(normalizeEditorPasteCommand({
       mode: 'guess',
       payload: { plainText: 'Text', html: '' }
+    })).toBeNull()
+  })
+
+  test('preserves bounded textual clipboard representations', () => {
+    expect(normalizeEditorClipboardPayload({
+      plainText: 'Source',
+      html: '<b>Source</b>',
+      representations: [
+        { mimeType: 'text/plain', text: 'Source' },
+        { mimeType: 'text/html', text: '<b>Source</b>' }
+      ]
+    })?.representations).toEqual([
+      { mimeType: 'text/plain', text: 'Source' },
+      { mimeType: 'text/html', text: '<b>Source</b>' }
+    ])
+    expect(normalizeEditorClipboardPayload({
+      plainText: '',
+      html: '',
+      representations: [{ mimeType: '', text: '' }]
     })).toBeNull()
   })
 })

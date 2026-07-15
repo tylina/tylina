@@ -9,11 +9,12 @@ use reflexo_vec2svg::IncrSvgDocServer;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, CompiledMappingSnapshot, DocumentTarget, DocumentTargetContext,
-    MarkdownMathBindings, MarkdownPastePlan, MemoryWorkspace, PageHit, PagePoint,
-    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
-    SourceRange, TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst,
-    plan_markdown_paste, prepare_source_command, prepare_source_edit,
+    BibliographyEntry, CompiledMappingSnapshot, ContentPastePlan, DocumentTarget,
+    DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan, MemoryWorkspace, PageHit,
+    PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan,
+    SourceEditPlan, SourceRange, TinymistSourceMapper, TinymistSourceSession,
+    convert_markdown_to_typst, plan_markdown_paste, prepare_content_paste, prepare_source_command,
+    prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -96,6 +97,16 @@ enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         markdown: String,
+    },
+    #[serde(rename = "prepareContentPaste")]
+    PrepareContentPaste {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        text: String,
     },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
@@ -182,6 +193,10 @@ enum SidecarResponse {
     MarkdownPastePlan {
         #[serde(rename = "markdownPastePlan")]
         markdown_paste_plan: MarkdownPastePlan,
+    },
+    ContentPastePlan {
+        #[serde(rename = "contentPastePlan")]
+        content_paste_plan: ContentPastePlan,
     },
     RenderedPositions {
         positions: Vec<PagePoint>,
@@ -303,6 +318,21 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             markdown,
         );
     }
+    if let QueryInput::PrepareContentPaste {
+        file_path,
+        start_offset,
+        end_offset,
+        text,
+    } = &request.query
+    {
+        return prepare_content_paste_response(
+            &request.workspace,
+            file_path,
+            *start_offset,
+            *end_offset,
+            text,
+        );
+    }
     let workspace = create_memory_workspace(request.workspace)?;
     let snapshot = TinymistSourceMapper::compile(workspace)?;
     run_query(&snapshot, request.query, source_revision)
@@ -351,6 +381,9 @@ fn run_query(
         }
         QueryInput::PrepareMarkdownPaste { .. } => {
             Err("prepareMarkdownPaste must be resolved before compiling the workspace".into())
+        }
+        QueryInput::PrepareContentPaste { .. } => {
+            Err("prepareContentPaste must be resolved before compiling the workspace".into())
         }
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
@@ -492,6 +525,21 @@ impl ServeSession {
                 markdown,
             );
         }
+        if let QueryInput::PrepareContentPaste {
+            file_path,
+            start_offset,
+            end_offset,
+            text,
+        } = &query
+        {
+            return prepare_content_paste_response(
+                &workspace,
+                file_path,
+                *start_offset,
+                *end_offset,
+                text,
+            );
+        }
         self.sync_workspace(workspace)?;
 
         match query {
@@ -523,6 +571,9 @@ impl ServeSession {
             }
             QueryInput::PrepareMarkdownPaste { .. } => {
                 unreachable!("markdown paste is resolved before workspace synchronization")
+            }
+            QueryInput::PrepareContentPaste { .. } => {
+                unreachable!("content paste is resolved before workspace synchronization")
             }
             other_query => {
                 let source_revision = self.source_revision;
@@ -722,6 +773,52 @@ fn prepare_markdown_paste_response(
 
     Ok(SidecarResponse::MarkdownPastePlan {
         markdown_paste_plan,
+    })
+}
+
+fn prepare_content_paste_response(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    text: &str,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    let source = workspace_source(workspace, file_path)?;
+    validate_paste_range(source, start_offset, end_offset)?;
+    let bindings = markdown_math_bindings(workspace, file_path, start_offset, end_offset, text)?;
+    Ok(SidecarResponse::ContentPastePlan {
+        content_paste_plan: prepare_content_paste(text, bindings)?,
+    })
+}
+
+fn validate_paste_range(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+) -> Result<(), Box<dyn Error>> {
+    if start_offset > end_offset
+        || end_offset > source.len()
+        || !source.is_char_boundary(start_offset)
+        || !source.is_char_boundary(end_offset)
+    {
+        return Err("paste range is not a valid UTF-8 source range".into());
+    }
+    Ok(())
+}
+
+fn markdown_math_bindings(
+    workspace: &WorkspaceInput,
+    file_path: &str,
+    start_offset: usize,
+    end_offset: usize,
+    markdown: &str,
+) -> Result<MarkdownMathBindings, Box<dyn Error>> {
+    let conversion = convert_markdown_to_typst(markdown)?;
+    Ok(MarkdownMathBindings {
+        inline: !conversion.math.inline
+            || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mi"),
+        display: !conversion.math.display
+            || source_binding_is_available(workspace, file_path, start_offset, end_offset, "mitex"),
     })
 }
 

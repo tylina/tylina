@@ -10,6 +10,7 @@ path = "src/lib.rs"
 [dependencies]
 base64 = "0.22"
 cmarker-typst = { git = "https://github.com/SabrinaJewson/cmarker.typ.git", rev = "9a977a59aa02f142deaa85bf71afc51009e9287c" }
+pulldown-cmark = { git = "https://github.com/SabrinaJewson/pulldown-cmark.rs", rev = "4203ce5bd8ef79f67357717d2b728579f3dec294", default-features = false, features = ["hashbrown"] }
 reflexo-vec2svg = { version = "0.8.0-rc3", features = ["no-content-hint"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

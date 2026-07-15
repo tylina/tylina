@@ -1,0 +1,506 @@
+.contentImportBackdrop {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 42px;
+  background: color-mix(in srgb, #111827 28%, transparent);
+  backdrop-filter: blur(2px);
+}
+
+.contentImportTool {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1180px, 96vw);
+  height: min(760px, 88vh);
+  overflow: hidden;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 12px;
+  background: var(--tylina-surface-raised);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+  color: var(--tylina-text);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+}
+
+.contentImportHeader,
+.contentImportFooter,
+.contentImportSourceToolbar,
+.contentImportResultTabs {
+  display: flex;
+  align-items: center;
+}
+
+.contentImportHeader {
+  justify-content: space-between;
+  padding: 18px 20px 15px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+}
+
+.contentImportHeader h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.contentImportHeader p {
+  margin: 4px 0 0;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+}
+
+.contentImportIconButton {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  transition: color 100ms ease, background-color 100ms ease;
+}
+
+.contentImportIconButton:hover {
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-text) 7%, transparent);
+}
+
+.contentImportBody {
+  display: grid;
+  min-height: 0;
+  grid-template-columns:
+    210px
+    minmax(400px, 1.05fr)
+    minmax(360px, 0.95fr);
+}
+
+.contentImportSources {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: 40px minmax(0, 1fr);
+  border-right: 0.5px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.contentImportSources > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 12px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  font-weight: 620;
+}
+
+.contentImportSources > header button,
+.contentImportSourceTabClose {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  transition: color 100ms ease, background-color 100ms ease;
+}
+
+.contentImportSources > header button {
+  width: 26px;
+  height: 26px;
+}
+
+.contentImportSourceTabs {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  align-content: start;
+  gap: 2px;
+  overflow: auto;
+  padding: 7px;
+}
+
+.contentImportSourceTab {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 24px;
+  align-items: center;
+  border-radius: 6px;
+}
+
+.contentImportSourceTab:hover,
+.contentImportSourceTab[data-active='true'] {
+  background: var(--tylina-surface-hover);
+}
+
+.contentImportSourceTab[data-active='true'] {
+  background: color-mix(in srgb, var(--tylina-accent) 13%, transparent);
+}
+
+.contentImportSourceTabButton {
+  display: grid;
+  min-width: 0;
+  min-height: 31px;
+  grid-template-columns: 17px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  padding: 5px 2px 5px 7px;
+  border: 0;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+}
+
+.contentImportSourceTab[data-active='true'] .contentImportSourceTabButton {
+  color: var(--tylina-text);
+}
+
+.contentImportSourceTabButton span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contentImportSourceTabClose {
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+}
+
+.contentImportSourceTab:hover .contentImportSourceTabClose,
+.contentImportSourceTab[data-active='true'] .contentImportSourceTabClose,
+.contentImportSourceTabClose:focus-visible {
+  opacity: 1;
+}
+
+.contentImportSources > header button:hover,
+.contentImportSourceTabClose:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.contentImportSourcePane,
+.contentImportResultPane {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-rows: 40px minmax(0, 1fr);
+}
+
+.contentImportSourcePane {
+  border-right: 0.5px solid var(--tylina-border-subtle);
+}
+
+.contentImportSourceToolbar,
+.contentImportResultTabs {
+  gap: 10px;
+  padding: 0 12px;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+}
+
+.contentImportChooseFile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tylina-text);
+  cursor: default;
+  border-radius: 5px;
+  padding: 4px 5px;
+  margin-left: -5px;
+  transition: background-color 100ms ease;
+}
+
+.contentImportChooseFile:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.contentImportClipboardButton {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  transition: background-color 100ms ease;
+}
+
+.contentImportClipboardButton:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.contentImportFormatSelect {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--tylina-text-muted);
+}
+
+.contentImportFormatSelect select {
+  box-sizing: border-box;
+  width: 138px;
+  max-width: 138px;
+  padding: 3px 20px 3px 5px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  outline: 0;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+  font-size: 11px;
+}
+
+.contentImportChooseFile input {
+  display: none;
+}
+
+.contentImportSourcePane textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  padding: 14px;
+  border: 0;
+  outline: 0;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: 12px/1.65 'SFMono-Regular', 'Cascadia Code', 'Fira Code', Menlo, monospace;
+}
+
+.contentImportResultTabs {
+  gap: 2px;
+}
+
+.contentImportResultTabs > div {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.contentImportBlankPreviewOption {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.contentImportBlankPreviewOption input {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--tylina-accent);
+}
+
+.contentImportResultTabs button {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  transition: color 100ms ease, background-color 100ms ease;
+}
+
+.contentImportResultTabs button:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.contentImportResultTabs button[data-active='true'] {
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+
+.contentImportConvertedSource {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: auto;
+  padding: 14px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-subtle);
+  font-family:
+    'SFMono-Regular',
+    'Cascadia Code',
+    'Fira Code',
+    Menlo,
+    monospace;
+  font-size: 12px;
+  line-height: 1.65;
+  scrollbar-color: var(--tylina-scrollbar) transparent;
+  scrollbar-width: thin;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.contentImportPreviewViewport {
+  min-height: 0;
+  overflow: auto;
+  padding: 18px;
+  background: var(--tylina-surface-subtle);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tylina-text) 22%, transparent) transparent;
+}
+
+.contentImportPreviewPage {
+  width: min(100%, 620px);
+  margin: 0 auto;
+  margin-block-end: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.contentImportPreviewPage svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.contentImportStatus {
+  display: grid;
+  min-height: 100%;
+  place-items: center;
+  padding: 24px;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.contentImportStatus-error {
+  color: var(--tylina-danger);
+}
+
+.contentImportFooter {
+  justify-content: space-between;
+  min-height: 54px;
+  padding: 0 18px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+}
+
+.contentImportFooter > div {
+  display: flex;
+  gap: 8px;
+}
+
+.contentImportSecondaryButton,
+.contentImportPrimaryButton {
+  display: inline-flex;
+  min-height: 29px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 12px;
+  transition: color 100ms ease, background-color 100ms ease, border-color 100ms ease;
+}
+
+.contentImportSecondaryButton {
+  color: var(--tylina-text);
+  background: transparent;
+}
+
+.contentImportPrimaryButton {
+  color: #fff;
+  border-color: transparent;
+  background: var(--tylina-accent);
+}
+
+.contentImportSecondaryButton:hover {
+  background: var(--tylina-surface-hover);
+}
+
+.contentImportPrimaryButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tylina-accent) 88%, #000);
+}
+
+.contentImportSecondaryButton:focus-visible,
+.contentImportPrimaryButton:focus-visible,
+.contentImportChooseFile:focus-within,
+.contentImportClipboardButton:focus-visible,
+.contentImportSources button:focus-visible,
+.contentImportFormatSelect select:focus-visible,
+.contentImportBlankPreviewOption input:focus-visible,
+.contentImportIconButton:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.contentImportResultTabs button:focus-visible {
+  outline: 1px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.contentImportPrimaryButton:disabled {
+  opacity: 0.42;
+}
+
+@media (max-width: 1100px) {
+  .contentImportBody {
+    grid-template-columns: 180px minmax(240px, 1fr) minmax(280px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .contentImportSources {
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .contentImportBackdrop {
+    padding: 18px;
+  }
+
+  .contentImportBody {
+    grid-template-columns: 160px minmax(220px, 1fr);
+    grid-template-rows: repeat(2, minmax(180px, 1fr));
+  }
+
+  .contentImportSources {
+    grid-row: 1 / 3;
+  }
+
+  .contentImportSourcePane {
+    border-right: 0;
+    border-bottom: 0.5px solid var(--tylina-border-subtle);
+  }
+
+  .contentImportResultPane {
+    grid-column: 2;
+  }
+}

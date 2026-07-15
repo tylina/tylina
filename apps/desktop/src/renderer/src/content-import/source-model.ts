@@ -1,0 +1,199 @@
+import type { ContentInputFormat } from '@tylina/document-intelligence'
+import {
+  MARKDOWN_CLIPBOARD_MIME,
+  TEX_CLIPBOARD_MIMES,
+  TYLINA_TYPST_SOURCE_MIME,
+  type EditorClipboardPayload,
+  type EditorClipboardRepresentation
+} from '../../../shared/clipboard'
+import { prepareHtmlToMarkdown } from '../clipboard/html-to-markdown'
+
+export interface ContentImportSourceTab {
+  id: string
+  label: string
+  text: string
+  mimeType: string | null
+  formatHint: ContentInputFormat | null
+  selectedFormat: ContentInputFormat
+  codeEditor: boolean
+  codeEditorLanguage?: string
+}
+
+export interface ContentImportTarget {
+  surface: 'document' | 'source' | 'prefix'
+  filePath: string
+  startOffset: number
+  endOffset: number
+  expectedSource: string
+  expectedRevision: number
+}
+
+export function createBlankContentImportSource({
+  id,
+  label
+}: {
+  id: string
+  label: string
+}): ContentImportSourceTab {
+  return {
+    id,
+    label,
+    text: '',
+    mimeType: null,
+    formatHint: null,
+    selectedFormat: 'plain',
+    codeEditor: false
+  }
+}
+
+export function createFileContentImportSource({
+  id,
+  fileName,
+  text,
+  format
+}: {
+  id: string
+  fileName: string
+  text: string
+  format: ContentInputFormat
+}): ContentImportSourceTab {
+  return {
+    id,
+    label: fileName,
+    text,
+    mimeType: null,
+    formatHint: format,
+    selectedFormat: format,
+    codeEditor: false
+  }
+}
+
+export function createClipboardContentImportSources({
+  payload,
+  createId,
+  emptyLabel
+}: {
+  payload: EditorClipboardPayload
+  createId(): string
+  emptyLabel: string
+}): { sources: ContentImportSourceTab[]; activeSourceId: string } {
+  const representations = clipboardRepresentations(payload)
+  const sources = representations.map((representation) => {
+    const formatHint = formatHintForRepresentation(representation.mimeType, payload)
+    return {
+      id: createId(),
+      label: representation.mimeType,
+      text: representation.text,
+      mimeType: representation.mimeType,
+      formatHint,
+      selectedFormat: formatHint ?? 'plain',
+      codeEditor: representation.mimeType === 'text/plain' && Boolean(payload.codeEditor),
+      ...(representation.mimeType === 'text/plain' && payload.codeEditorLanguage
+        ? { codeEditorLanguage: payload.codeEditorLanguage }
+        : {})
+    }
+  })
+  if (sources.length === 0) {
+    const source = createBlankContentImportSource({ id: createId(), label: emptyLabel })
+    return { sources: [source], activeSourceId: source.id }
+  }
+  const active = preferredClipboardRepresentation(payload, sources) ?? sources[0]
+  return { sources, activeSourceId: active.id }
+}
+
+export function clipboardPayloadForContentImportSource(
+  source: ContentImportSourceTab
+): EditorClipboardPayload | null {
+  if (!source.mimeType) return null
+  const base: EditorClipboardPayload = {
+    plainText: source.mimeType === 'text/plain' ? source.text : '',
+    html: source.mimeType === 'text/html' ? source.text : ''
+  }
+  if (source.mimeType === TYLINA_TYPST_SOURCE_MIME) base.typstSource = source.text
+  if (source.mimeType === MARKDOWN_CLIPBOARD_MIME) base.markdownText = source.text
+  if ((TEX_CLIPBOARD_MIMES as readonly string[]).includes(source.mimeType)) {
+    base.texSource = source.text
+  }
+  if (source.codeEditor) base.codeEditor = true
+  if (source.codeEditorLanguage) base.codeEditorLanguage = source.codeEditorLanguage
+  return base
+}
+
+function clipboardRepresentations(
+  payload: EditorClipboardPayload
+): EditorClipboardRepresentation[] {
+  if (payload.representations?.length) return deduplicate(payload.representations)
+  return deduplicate([
+    ...(payload.plainText ? [{ mimeType: 'text/plain', text: payload.plainText }] : []),
+    ...(payload.html ? [{ mimeType: 'text/html', text: payload.html }] : []),
+    ...(payload.typstSource !== undefined
+      ? [{ mimeType: TYLINA_TYPST_SOURCE_MIME, text: payload.typstSource }]
+      : []),
+    ...(payload.markdownText !== undefined
+      ? [{ mimeType: MARKDOWN_CLIPBOARD_MIME, text: payload.markdownText }]
+      : []),
+    ...(payload.texSource !== undefined
+      ? [{ mimeType: TEX_CLIPBOARD_MIMES[0], text: payload.texSource }]
+      : [])
+  ])
+}
+
+function deduplicate(
+  representations: readonly EditorClipboardRepresentation[]
+): EditorClipboardRepresentation[] {
+  const seen = new Set<string>()
+  return representations.filter(({ mimeType }) => {
+    if (seen.has(mimeType)) return false
+    seen.add(mimeType)
+    return true
+  })
+}
+
+function formatHintForRepresentation(
+  mimeType: string,
+  payload: EditorClipboardPayload
+): ContentInputFormat | null {
+  if (mimeType === TYLINA_TYPST_SOURCE_MIME) return 'typst'
+  if (mimeType === MARKDOWN_CLIPBOARD_MIME) return 'markdown'
+  if ((TEX_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'tex'
+  if (mimeType === 'text/html') return 'html'
+  if (mimeType !== 'text/plain') return 'plain'
+  if (payload.codeEditorLanguage === 'typst') return 'typst'
+  if (
+    payload.codeEditorLanguage === 'markdown' ||
+    payload.codeEditorLanguage === 'md'
+  ) {
+    return 'markdown'
+  }
+  if (
+    payload.codeEditorLanguage === 'tex' ||
+    payload.codeEditorLanguage === 'latex'
+  ) {
+    return 'tex'
+  }
+  return payload.codeEditor ? 'plain' : null
+}
+
+function preferredClipboardRepresentation(
+  payload: EditorClipboardPayload,
+  sources: readonly ContentImportSourceTab[]
+): ContentImportSourceTab | undefined {
+  const find = (mimeType: string): ContentImportSourceTab | undefined =>
+    sources.find((source) => source.mimeType === mimeType)
+  if (payload.typstSource !== undefined) return find(TYLINA_TYPST_SOURCE_MIME)
+  if (payload.markdownText !== undefined) return find(MARKDOWN_CLIPBOARD_MIME)
+  if (payload.texSource !== undefined) {
+    return sources.find((source) =>
+      source.mimeType !== null &&
+      (TEX_CLIPBOARD_MIMES as readonly string[]).includes(source.mimeType)
+    )
+  }
+  if (payload.codeEditor) return find('text/plain')
+  if (payload.html) {
+    const prepared = prepareHtmlToMarkdown(payload.html)
+    if (prepared.fidelity === 'lossless' && prepared.hasRichSemantics) {
+      return find('text/html')
+    }
+  }
+  return find('text/plain')
+}

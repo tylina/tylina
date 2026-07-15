@@ -80,6 +80,46 @@ function createHarnessFromState(initialState: EditorState) {
 }
 
 describe('DocumentSourceCommands', () => {
+  test('pastes at a captured Source range after modal focus clears Document selection', () => {
+    const source = 'Before'
+    const initial = createInitialEditorState(source)
+    const harness = createHarnessFromState({
+      ...initial,
+      mode: 'split',
+      activeEditingSurface: 'source',
+      selectedSourceRange: null
+    })
+
+    expect(harness.commands.pasteAtCapturedRange({
+      text: ' inserted ',
+      filePath: initial.workspace.mainFilePath,
+      start: 3,
+      end: 3,
+      expectedSource: source,
+      expectedRevision: initial.workspace.sourceRevision
+    })?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Bef inserted ore')
+    expect(state.selectedSourceRange?.start.offset).toBe(3)
+    expect(state.selectedSourceRange?.end.offset).toBe(13)
+  })
+
+  test('rejects a captured paste after its source revision becomes stale', () => {
+    const source = 'Before'
+    const harness = createHarness(source)
+
+    expect(harness.commands.pasteAtCapturedRange({
+      text: ' inserted ',
+      filePath: harness.getState().workspace.mainFilePath,
+      start: 3,
+      end: 3,
+      expectedSource: source,
+      expectedRevision: harness.getState().workspace.sourceRevision + 1
+    })).toBeNull()
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
   test('selects the complete inserted source after a standalone paste', async () => {
     const harness = createHarness('Before ')
 

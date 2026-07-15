@@ -39,9 +39,20 @@ import {
   type PresenterState
 } from '../shared/presenter'
 import { normalizeEditorPasteCommand } from '../shared/clipboard'
+import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
 
 const api: TylinaApi = {
   platform: process.platform,
+  contentImport: {
+    onShowTool(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(CONTENT_IMPORT_CHANNELS.showTool, listener)
+      return () => ipcRenderer.removeListener(CONTENT_IMPORT_CHANNELS.showTool, listener)
+    },
+    readClipboard() {
+      return ipcRenderer.invoke(CONTENT_IMPORT_CHANNELS.readClipboard)
+    }
+  },
   presenter: {
     start(deck) {
       return ipcRenderer.invoke(PRESENTER_CHANNELS.start, deck)
@@ -186,6 +197,9 @@ const api: TylinaApi = {
     },
     prepareMarkdownPaste(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMarkdownPaste, request)
+    },
+    prepareContentPaste(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareContentPaste, request)
     },
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)

@@ -1,0 +1,267 @@
+import type {
+  BibliographyEntry,
+  ContentPastePlan,
+  DocumentTarget,
+  IncrementalSvgFrame,
+  MarkdownPastePlan,
+  PagePoint,
+  PageSize,
+  SourceCommandPlan,
+  SourceRange,
+  WorkspaceState
+} from '../index'
+import {
+  countLineBreaks,
+  sourceContentsForPath,
+  utf8OffsetToUtf16Offset
+} from './source-offset'
+
+export interface RenderedPositionResponseItem extends PagePoint {
+  pageIndex: number
+  height: number
+  kind: 'text' | 'element'
+}
+
+export interface RenderedSelectionBoxResponseItem {
+  pageIndex: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface RenderedSvgPageResponseItem {
+  pageIndex: number
+  pageSize: PageSize
+  pageOffset?: PagePoint
+  svg: string
+}
+
+export function convertSourceCommandPlanResponse(
+  source: string,
+  response: unknown
+): SourceCommandPlan | null {
+  if (!isRecord(response) || !('sourceCommandPlan' in response)) {
+    throw new Error('Tinymist sidecar response did not include a source command plan')
+  }
+  const plan = response.sourceCommandPlan
+  if (plan === null) return null
+  if (
+    !isRecord(plan) ||
+    !Array.isArray(plan.edits) ||
+    typeof plan.selectionStartOffset !== 'number' ||
+    typeof plan.selectionEndOffset !== 'number'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid source command plan')
+  }
+  const rawEdits = plan.edits.map((edit) => {
+    if (
+      !isRecord(edit) ||
+      typeof edit.startOffset !== 'number' ||
+      typeof edit.endOffset !== 'number' ||
+      typeof edit.replacement !== 'string'
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid source command edit')
+    }
+    return {
+      startOffset: edit.startOffset,
+      endOffset: edit.endOffset,
+      replacement: edit.replacement
+    }
+  })
+  let resultingSource = source
+  for (const edit of [...rawEdits].sort((left, right) => right.startOffset - left.startOffset)) {
+    const start = utf8OffsetToUtf16Offset(source, edit.startOffset)
+    const end = utf8OffsetToUtf16Offset(source, edit.endOffset)
+    resultingSource = resultingSource.slice(0, start) + edit.replacement + resultingSource.slice(end)
+  }
+  return {
+    edits: rawEdits.map((edit) => ({
+      startOffset: utf8OffsetToUtf16Offset(source, edit.startOffset),
+      endOffset: utf8OffsetToUtf16Offset(source, edit.endOffset),
+      replacement: edit.replacement
+    })),
+    selectionStartOffset: utf8OffsetToUtf16Offset(resultingSource, plan.selectionStartOffset),
+    selectionEndOffset: utf8OffsetToUtf16Offset(resultingSource, plan.selectionEndOffset)
+  }
+}
+
+export function expectMarkdownPastePlan(response: unknown): MarkdownPastePlan {
+  if (!isRecord(response) || !isRecord(response.markdownPastePlan)) {
+    throw new Error('Tinymist sidecar response did not include a markdown paste plan')
+  }
+  const plan = response.markdownPastePlan
+  validateMathImport(plan)
+  if (typeof plan.source !== 'string') {
+    throw new Error('Tinymist sidecar returned an invalid markdown paste plan')
+  }
+  return plan as unknown as MarkdownPastePlan
+}
+
+export function expectContentPastePlan(response: unknown): ContentPastePlan {
+  if (!isRecord(response) || !isRecord(response.contentPastePlan)) {
+    throw new Error('Tinymist sidecar response did not include a content paste plan')
+  }
+  const plan = response.contentPastePlan
+  validateMathImport(plan)
+  if (
+    !['plain', 'markdown', 'typst', 'html', 'tex'].includes(String(plan.detectedFormat)) ||
+    typeof plan.plainSource !== 'string' ||
+    typeof plan.markdownSource !== 'string' ||
+    typeof plan.typstSource !== 'string'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid content paste plan')
+  }
+  return plan as unknown as ContentPastePlan
+}
+
+export function expectRenderedPositions(response: unknown): RenderedPositionResponseItem[] {
+  if (!isRecord(response) || !Array.isArray(response.positions)) {
+    throw new Error('Tinymist sidecar response did not include rendered positions')
+  }
+  return response.positions as RenderedPositionResponseItem[]
+}
+
+export function expectBibliographyEntries(response: unknown): BibliographyEntry[] {
+  if (!isRecord(response) || !Array.isArray(response.bibliographyEntries)) {
+    throw new Error('Tinymist sidecar response did not include bibliography entries')
+  }
+  for (const entry of response.bibliographyEntries) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.key !== 'string' ||
+      typeof entry.citationSource !== 'string' ||
+      (entry.title !== undefined && typeof entry.title !== 'string')
+    ) {
+      throw new Error('Tinymist sidecar returned an invalid bibliography entry')
+    }
+  }
+  return response.bibliographyEntries as BibliographyEntry[]
+}
+
+export function expectRenderedSelectionBoxes(
+  response: unknown
+): RenderedSelectionBoxResponseItem[] {
+  if (!isRecord(response) || !Array.isArray(response.boxes)) {
+    throw new Error('Tinymist sidecar response did not include rendered selection boxes')
+  }
+  return response.boxes as RenderedSelectionBoxResponseItem[]
+}
+
+export function convertSourceRangeResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): SourceRange | null {
+  if (!isRecord(response) || !('range' in response)) {
+    throw new Error('Tinymist sidecar response did not include a source range')
+  }
+  return response.range
+    ? convertSourceRangeFromUtf8Offsets(workspace, response.range as SourceRange)
+    : null
+}
+
+export function requireSourceRange(workspace: WorkspaceState, response: unknown): SourceRange {
+  const range = convertSourceRangeResponse(workspace, response)
+  if (!range) throw new Error('Tinymist sidecar did not return a document prefix range')
+  return range
+}
+
+export function convertDocumentTargetResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): DocumentTarget | null {
+  if (!isRecord(response) || !('target' in response)) {
+    throw new Error('Tinymist sidecar response did not include a document target')
+  }
+  const target = response.target as DocumentTarget | null
+  if (!target) return null
+  return {
+    kind: target.kind,
+    range: convertSourceRangeFromUtf8Offsets(workspace, target.range),
+    ...(target.paired
+      ? {
+          paired: {
+            kind: target.paired.kind,
+            contentRange: convertSourceRangeFromUtf8Offsets(workspace, target.paired.contentRange)
+          }
+        }
+      : {}),
+    ...(target.openEnded ? { openEnded: true } : {})
+  }
+}
+
+export function convertSourceRangesResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): SourceRange[] {
+  if (!isRecord(response) || !Array.isArray(response.ranges)) {
+    throw new Error('Tinymist sidecar response did not include source ranges')
+  }
+  return (response.ranges as SourceRange[]).map((range) =>
+    convertSourceRangeFromUtf8Offsets(workspace, range)
+  )
+}
+
+export function expectRenderedSvgPages(response: unknown): RenderedSvgPageResponseItem[] {
+  if (!isRecord(response) || !Array.isArray(response.pages)) {
+    throw new Error('Tinymist sidecar response did not include rendered SVG pages')
+  }
+  return response.pages as RenderedSvgPageResponseItem[]
+}
+
+export function expectIncrementalSvgFrame(response: unknown): IncrementalSvgFrame {
+  if (!isRecord(response) || !isRecord(response.incrementalSvgFrame)) {
+    throw new Error('Tinymist sidecar response did not include an incremental SVG frame')
+  }
+  const frame = response.incrementalSvgFrame
+  if (
+    typeof frame.sourceRevision !== 'number' ||
+    (frame.frameKind !== 'new' && frame.frameKind !== 'diff-v1') ||
+    typeof frame.byteLength !== 'number' ||
+    typeof frame.frameBase64 !== 'string'
+  ) {
+    throw new Error('Tinymist sidecar response included an invalid incremental SVG frame')
+  }
+  return frame as unknown as IncrementalSvgFrame
+}
+
+function convertSourceRangeFromUtf8Offsets(
+  workspace: WorkspaceState,
+  range: SourceRange
+): SourceRange {
+  return {
+    filePath: range.filePath,
+    start: convertSourcePositionFromUtf8Offset(workspace, range.start),
+    end: convertSourcePositionFromUtf8Offset(workspace, range.end)
+  }
+}
+
+function convertSourcePositionFromUtf8Offset(
+  workspace: WorkspaceState,
+  position: SourceRange['start']
+): SourceRange['start'] {
+  const source = sourceContentsForPath(workspace, position.path)
+  const offset = utf8OffsetToUtf16Offset(source, position.offset)
+  const prefix = source.slice(0, offset)
+  const lastLineBreak = prefix.lastIndexOf('\n')
+  return {
+    path: position.path,
+    offset,
+    line: countLineBreaks(prefix),
+    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1
+  }
+}
+
+function validateMathImport(plan: Record<string, unknown>): void {
+  if (
+    !isRecord(plan.importedMath) ||
+    typeof plan.importedMath.inline !== 'boolean' ||
+    typeof plan.importedMath.display !== 'boolean'
+  ) {
+    throw new Error('Tinymist sidecar returned invalid math import metadata')
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}

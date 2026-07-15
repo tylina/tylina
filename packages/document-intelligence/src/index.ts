@@ -50,6 +50,24 @@ export interface MarkdownPastePlan {
   importedMath: MarkdownMathRequirements
 }
 
+export const CONTENT_INPUT_FORMATS = [
+  'plain',
+  'markdown',
+  'typst',
+  'html',
+  'tex'
+] as const
+
+export type ContentInputFormat = (typeof CONTENT_INPUT_FORMATS)[number]
+
+export interface ContentPastePlan {
+  detectedFormat: ContentInputFormat
+  plainSource: string
+  markdownSource: string
+  typstSource: string
+  importedMath: MarkdownMathRequirements
+}
+
 export type SourceCommandKind =
   | 'toggleStrong'
   | 'toggleEmphasis'

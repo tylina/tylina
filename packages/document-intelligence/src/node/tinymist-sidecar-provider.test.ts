@@ -21,6 +21,36 @@ const caretHitPoint = (position: { x: number; y: number; height: number }): { x:
 })
 
 describe('Tinymist sidecar provider', () => {
+  test('prepares content import candidates through the real parser boundary', async () => {
+    const source = 'Before '
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const plan = await client.prepareContentPaste({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.length,
+        endOffset: source.length,
+        text: '# Heading\n\n**Bold**'
+      })
+      expect(plan.detectedFormat).toBe('markdown')
+      expect(plan.plainSource).toContain('\\# Heading')
+      expect(plan.markdownSource).toContain('Heading')
+      expect(plan.typstSource).toBe('# Heading\n\n**Bold**')
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('prepares open-ended source edits without compiling and preserves UTF-16 offsets', async () => {
     const source = 'A😀中文'
     const workspace = createWorkspaceState({

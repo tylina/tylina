@@ -31,8 +31,11 @@ import type {
 } from '../shared/editor-commands'
 import {
   TYLINA_TYPST_SOURCE_MIME,
+  MARKDOWN_CLIPBOARD_MIME,
+  TEX_CLIPBOARD_MIMES,
   VSCODE_COPY_METADATA_MIME,
   VSCODE_EDITOR_DATA_MIME,
+  readCodeEditorLanguage,
   type EditorClipboardPayload
 } from '../shared/clipboard'
 import { createMainWindow } from './application/window'
@@ -76,6 +79,7 @@ import {
 import { createWorkspaceHistoryService } from './workspace-history/service'
 import { registerWorkspaceHistoryIpc } from './workspace-history/ipc'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
+import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
 import {
   createWorkspaceTerminalService,
   registerWorkspaceTerminalIpc
@@ -211,6 +215,7 @@ ipcMain.handle(EDITOR_SETTINGS_CHANNELS.updateLocale, (_event, value: unknown) =
     void refreshApplicationMenu()
   }
 })
+ipcMain.handle(CONTENT_IMPORT_CHANNELS.readClipboard, () => readEditorClipboardPayload())
 ipcMain.handle(
   EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,
   (event, request: DocumentContextMenuRequest) =>
@@ -357,6 +362,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenProfiling: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showProfiling),
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
+        onOpenImportTool: () => showRendererAction(CONTENT_IMPORT_CHANNELS.showTool),
         onTogglePrefixArea: () => showRendererAction(
           EDITOR_COMMAND_CHANNELS.togglePrefixArea
         ),
@@ -412,30 +418,78 @@ async function refreshApplicationMenu(): Promise<void> {
 }
 
 function readEditorClipboardPayload(): EditorClipboardPayload {
-  let typstSource: string | undefined
-  try {
-    if (clipboard.has(TYLINA_TYPST_SOURCE_MIME)) {
-      typstSource = clipboard.readBuffer(TYLINA_TYPST_SOURCE_MIME).toString('utf8')
-    }
-  } catch {
-    typstSource = undefined
+  const plainText = clipboard.readText()
+  const html = clipboard.readHTML()
+  const typstSource = readClipboardCustomText(TYLINA_TYPST_SOURCE_MIME)
+  const markdownText = readClipboardCustomText(MARKDOWN_CLIPBOARD_MIME)
+  let texRepresentation: { mimeType: string; text: string } | undefined
+  for (const mimeType of TEX_CLIPBOARD_MIMES) {
+    const text = readClipboardCustomText(mimeType)
+    if (text === undefined) continue
+    texRepresentation = { mimeType, text }
+    break
   }
+  const editorData = readClipboardCustomText(VSCODE_EDITOR_DATA_MIME)
+  const copyMetadata = readClipboardCustomText(VSCODE_COPY_METADATA_MIME)
+  const codeEditorLanguage = readCodeEditorLanguage(editorData ?? '')
+  const representations = [
+    ...(clipboardHas('text/plain') || plainText
+      ? [{ mimeType: 'text/plain', text: plainText }]
+      : []),
+    ...(clipboardHas('text/html') || html
+      ? [{ mimeType: 'text/html', text: html }]
+      : []),
+    ...(typstSource !== undefined
+      ? [{ mimeType: TYLINA_TYPST_SOURCE_MIME, text: typstSource }]
+      : []),
+    ...(markdownText !== undefined
+      ? [{ mimeType: MARKDOWN_CLIPBOARD_MIME, text: markdownText }]
+      : []),
+    ...(texRepresentation ? [{
+      mimeType: texRepresentation.mimeType,
+      text: texRepresentation.text
+    }] : []),
+    ...(copyMetadata !== undefined
+      ? [{ mimeType: VSCODE_COPY_METADATA_MIME, text: copyMetadata }]
+      : []),
+    ...(editorData !== undefined
+      ? [{ mimeType: VSCODE_EDITOR_DATA_MIME, text: editorData }]
+      : [])
+  ]
   return {
-    plainText: clipboard.readText(),
-    html: clipboard.readHTML(),
+    plainText,
+    html,
     ...(typstSource !== undefined ? { typstSource } : {}),
-    ...([VSCODE_EDITOR_DATA_MIME, VSCODE_COPY_METADATA_MIME].some((mime) => {
-      try {
-        return clipboard.has(mime)
-      } catch {
-        return false
-      }
-    }) ? { codeEditor: true } : {})
+    ...(markdownText !== undefined ? { markdownText } : {}),
+    ...(texRepresentation ? { texSource: texRepresentation.text } : {}),
+    ...(editorData !== undefined || copyMetadata !== undefined ? { codeEditor: true } : {}),
+    ...(codeEditorLanguage ? { codeEditorLanguage } : {}),
+    representations
+  }
+}
+
+function readClipboardCustomText(mime: string): string | undefined {
+  try {
+    if (!clipboardHas(mime)) return undefined
+    return clipboard.readBuffer(mime).toString('utf8')
+  } catch {
+    return undefined
+  }
+}
+
+function clipboardHas(mime: string): boolean {
+  try {
+    return clipboard.has(mime)
+  } catch {
+    return false
   }
 }
 
 function hasClipboardText(payload: EditorClipboardPayload): boolean {
-  return payload.typstSource !== undefined || Boolean(payload.plainText || payload.html)
+  return payload.typstSource !== undefined ||
+    payload.markdownText !== undefined ||
+    payload.texSource !== undefined ||
+    Boolean(payload.plainText || payload.html)
 }
 
 function updateApplicationMenuDisplayChecks(state: ApplicationMenuDisplayState): void {

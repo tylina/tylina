@@ -115,6 +115,13 @@ describe('desktop document intelligence service', () => {
         source: '= Heading',
         importedMath: { inline: false, display: false }
       })),
+      prepareContentPaste: vi.fn(async () => ({
+        detectedFormat: 'markdown' as const,
+        plainSource: 'plain',
+        markdownSource: '= Heading',
+        typstSource: '# Heading',
+        importedMath: { inline: false, display: false }
+      })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({

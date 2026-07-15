@@ -3,6 +3,54 @@ use serde_json::json;
 use super::{MAIN_FILE, run_sidecar, serve_request, serve_workspace_request_with_resources};
 
 #[test]
+fn content_paste_returns_switchable_parser_backed_candidates() {
+    let source = "Before ";
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "text": "# Heading\n\nText with **bold** and [link](https://typst.app)."
+        }),
+    ));
+
+    let plan = &response["contentPastePlan"];
+    assert_eq!(plan["detectedFormat"], "markdown");
+    assert!(
+        plan["plainSource"]
+            .as_str()
+            .unwrap()
+            .starts_with("\\# Heading")
+    );
+    assert!(plan["markdownSource"].as_str().unwrap().contains("Heading"));
+    assert_eq!(
+        plan["typstSource"],
+        "# Heading\n\nText with **bold** and [link](https://typst.app)."
+    );
+}
+
+#[test]
+fn content_paste_recognizes_valid_typst_without_filename_heuristics() {
+    let source = "Before ";
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "text": "#let answer = 42\n\n= Result"
+        }),
+    ));
+
+    assert_eq!(response["contentPastePlan"]["detectedFormat"], "typst");
+}
+
+#[test]
 fn markdown_paste_imports_missing_math_bindings_once() {
     let source = "Document text.";
     let response = run_sidecar(serve_request(

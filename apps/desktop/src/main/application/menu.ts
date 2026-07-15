@@ -46,6 +46,7 @@ export function createApplicationMenuTemplate({
   onOpenProfiling,
   onQuickExportPdf,
   onOpenExportTool,
+  onOpenImportTool,
   onTogglePrefixArea,
   onSetSplitView,
   onSetSidebarVisible,
@@ -87,6 +88,7 @@ export function createApplicationMenuTemplate({
   onOpenProfiling: () => void
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
+  onOpenImportTool: () => void
   onTogglePrefixArea: () => void
   onSetSplitView: (visible: boolean) => void
   onSetSidebarVisible: (visible: boolean) => void
@@ -160,6 +162,11 @@ export function createApplicationMenuTemplate({
     {
       label: translate(locale, 'menu.file'),
       submenu: [
+        {
+          label: translate(locale, 'menu.importTool'),
+          click: onOpenImportTool
+        },
+        { type: 'separator' },
         {
           label: translate(locale, 'menu.export'),
           submenu: [

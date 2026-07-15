@@ -16,6 +16,7 @@ describe('application menu', () => {
     const onInsertLocalImage = vi.fn()
     const onQuickExportPdf = vi.fn()
     const onOpenExportTool = vi.fn()
+    const onOpenImportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
     const onOpenFonts = vi.fn()
     const onOpenProfiling = vi.fn()
@@ -86,6 +87,7 @@ describe('application menu', () => {
       onOpenPresenter,
       onQuickExportPdf,
       onOpenExportTool,
+      onOpenImportTool,
       onUndo,
       onRedo,
       onPaste,
@@ -113,6 +115,8 @@ describe('application menu', () => {
     ])
 
     const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
+    fileItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(onOpenImportTool).toHaveBeenCalledOnce()
     const exportItems = expectSubmenuItems(
       fileItems.find((item) => item.label === 'Export')
     )

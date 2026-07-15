@@ -27,6 +27,11 @@ import {
   type PreviewPagePointerPoint
 } from './preview-pane'
 import type { SourceDocumentMirrorFeedback } from './use-rendered-source-feedback'
+import type {
+  ContentInputFormat,
+  ContentPasteSession
+} from '../clipboard/content-import-model'
+import type { AppLocale } from '../../../shared/locale'
 
 export interface DocumentPaneProps {
   state: EditorState
@@ -37,6 +42,8 @@ export interface DocumentPaneProps {
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
   sourceLensOwnedToolActive: boolean
+  contentPasteSession: ContentPasteSession | null
+  locale: AppLocale
   documentFocusRequest: number
   canCommitSourceLensDraft: boolean
   canOpenSourceLens: boolean
@@ -79,6 +86,7 @@ export interface DocumentPaneProps {
   onCommitSourceLens: () => void
   onCancelSourceLens: () => void
   onRequestSourceLensFinish: (direction?: DocumentArrowDirection) => void
+  onSelectContentPasteFormat: (format: ContentInputFormat) => void
 }
 
 export function DocumentPane({
@@ -90,6 +98,8 @@ export function DocumentPane({
   sourceLensDraft,
   sourceLensHistoryRequest,
   sourceLensOwnedToolActive,
+  contentPasteSession,
+  locale,
   documentFocusRequest,
   canCommitSourceLensDraft,
   canOpenSourceLens,
@@ -125,7 +135,8 @@ export function DocumentPane({
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
-  onRequestSourceLensFinish
+  onRequestSourceLensFinish,
+  onSelectContentPasteFormat
 }: DocumentPaneProps): JSX.Element {
   const isSourceMirrorActive = state.activeEditingSurface === 'source'
   return (
@@ -151,6 +162,8 @@ export function DocumentPane({
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensOwnedToolActive={sourceLensOwnedToolActive}
+      contentPasteSession={contentPasteSession}
+      locale={locale}
       preserveInputBridgePlacement={
         !sourceLensDraft && shouldRetainDocumentInputBridgePlacement(state)
       }
@@ -188,6 +201,7 @@ export function DocumentPane({
       onCommitSourceLens={onCommitSourceLens}
       onCancelSourceLens={onCancelSourceLens}
       onRequestSourceLensFinish={onRequestSourceLensFinish}
+      onSelectContentPasteFormat={onSelectContentPasteFormat}
     />
   )
 }

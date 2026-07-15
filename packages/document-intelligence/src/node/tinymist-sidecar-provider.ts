@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 
 import type {
   BibliographyEntry,
+  ContentPastePlan,
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
@@ -17,12 +18,24 @@ import type {
   SourceRange,
   WorkspaceState
 } from '../index'
+import {
+  convertDocumentTargetResponse,
+  convertSourceCommandPlanResponse,
+  convertSourceRangeResponse,
+  convertSourceRangesResponse,
+  expectBibliographyEntries,
+  expectContentPastePlan,
+  expectIncrementalSvgFrame,
+  expectMarkdownPastePlan,
+  expectRenderedPositions,
+  expectRenderedSelectionBoxes,
+  expectRenderedSvgPages,
+  requireSourceRange
+} from './sidecar-response'
 import { convertSourceEditPlanResponse } from './source-edit-plan-response'
 import {
-  countLineBreaks,
   sourceContentsForPath,
-  utf16OffsetToUtf8Offset,
-  utf8OffsetToUtf16Offset
+  utf16OffsetToUtf8Offset
 } from './source-offset'
 
 export interface RenderedPosition extends PagePoint {
@@ -72,6 +85,13 @@ export interface PrepareMarkdownPasteRequest {
   markdown: string
 }
 
+export interface PrepareContentPasteRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  text: string
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -98,6 +118,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
+  prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
@@ -120,6 +141,9 @@ export interface TinymistSidecarClient {
   prepareMarkdownPaste(request: {
     workspace: WorkspaceState
   } & PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
+  prepareContentPaste(request: {
+    workspace: WorkspaceState
+  } & PrepareContentPasteRequest): Promise<ContentPastePlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -177,6 +201,7 @@ type SidecarQuery =
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
   | ({ kind: 'prepareMarkdownPaste' } & PrepareMarkdownPasteRequest)
+  | ({ kind: 'prepareContentPaste' } & PrepareContentPasteRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -235,54 +260,6 @@ interface SidecarServeRequest extends SidecarRequest {
   id: number
 }
 
-interface RenderedPositionsResponse {
-  positions: RenderedPosition[]
-}
-
-interface RenderedSelectionBoxesResponse {
-  boxes: RenderedSelectionBox[]
-}
-
-interface SourceRangeResponse {
-  range: SourceRange | null
-}
-
-interface DocumentTargetResponse {
-  target: DocumentTarget | null
-}
-
-interface SourceRangesResponse {
-  ranges: SourceRange[]
-}
-
-interface RenderedSvgPagesResponse {
-  pages: RenderedSvgPage[]
-}
-
-interface BibliographyEntriesResponse {
-  bibliographyEntries: BibliographyEntry[]
-}
-
-interface IncrementalSvgFrameResponse {
-  incrementalSvgFrame: IncrementalSvgFrame
-}
-
-interface SourceCommandPlanResponse {
-  sourceCommandPlan: {
-    edits: Array<{
-      startOffset: number
-      endOffset: number
-      replacement: string
-    }>
-    selectionStartOffset: number
-    selectionEndOffset: number
-  } | null
-}
-
-interface MarkdownPastePlanResponse {
-  markdownPastePlan: MarkdownPastePlan
-}
-
 interface SidecarServeResponse {
   id: number
   result?: unknown
@@ -309,12 +286,12 @@ export function createTinymistSidecarProvider(
         kind: 'compileToSvgPages'
       })
 
-      return expectRenderedSvgPagesResponse(response).pages
+      return expectRenderedSvgPages(response)
     },
 
     async bibliographyEntries() {
       const response = await runQuery({ kind: 'bibliographyEntries' })
-      return expectBibliographyEntriesResponse(response).bibliographyEntries
+      return expectBibliographyEntries(response)
     },
 
     async prepareSourceEdit(request) {
@@ -343,7 +320,15 @@ export function createTinymistSidecarProvider(
         kind: 'prepareMarkdownPaste',
         ...request
       })
-      return expectMarkdownPastePlanResponse(response).markdownPastePlan
+      return expectMarkdownPastePlan(response)
+    },
+
+    async prepareContentPaste(request) {
+      const response = await runQuery({
+        kind: 'prepareContentPaste',
+        ...request
+      })
+      return expectContentPastePlan(response)
     },
 
     async resolveSourceRangeForHit(hit) {
@@ -352,7 +337,7 @@ export function createTinymistSidecarProvider(
         hit
       })
 
-      return convertSourceRangeResponse(options.workspace, response).range
+      return convertSourceRangeResponse(options.workspace, response)
     },
 
     async renderedPositionsForSourceOffset(request) {
@@ -362,7 +347,7 @@ export function createTinymistSidecarProvider(
         offset: request.offset
       })
 
-      return expectRenderedPositionsResponse(response).positions
+      return expectRenderedPositions(response)
     },
 
     async documentTargetForSourceOffset(request) {
@@ -373,7 +358,7 @@ export function createTinymistSidecarProvider(
         context: request.context
       })
 
-      return convertDocumentTargetResponse(options.workspace, response).target
+      return convertDocumentTargetResponse(options.workspace, response)
     },
 
     async documentPrefixRange(request) {
@@ -392,7 +377,7 @@ export function createTinymistSidecarProvider(
         offset: request.offset
       })
 
-      return convertDocumentTargetResponse(options.workspace, response).target
+      return convertDocumentTargetResponse(options.workspace, response)
     },
 
     async renderedSelectionBoxesForSourceRange(request) {
@@ -403,7 +388,7 @@ export function createTinymistSidecarProvider(
         endOffset: request.endOffset
       })
 
-      return expectRenderedSelectionBoxesResponse(response).boxes
+      return expectRenderedSelectionBoxes(response)
     },
 
     async selectionLadderForSourceRange(request) {
@@ -414,7 +399,7 @@ export function createTinymistSidecarProvider(
         endOffset: request.endOffset
       })
 
-      return convertSourceRangesResponse(options.workspace, response).ranges
+      return convertSourceRangesResponse(options.workspace, response)
     }
   }
 }
@@ -512,12 +497,12 @@ export function createTinymistSidecarClient(
         kind: 'compileToSvgPages'
       })
 
-      return expectRenderedSvgPagesResponse(response).pages
+      return expectRenderedSvgPages(response)
     },
 
     async bibliographyEntries({ workspace }) {
       const response = await runQuery(workspace, { kind: 'bibliographyEntries' })
-      return expectBibliographyEntriesResponse(response).bibliographyEntries
+      return expectBibliographyEntries(response)
     },
 
     async prepareSourceEdit({ workspace, ...request }) {
@@ -546,7 +531,15 @@ export function createTinymistSidecarClient(
         kind: 'prepareMarkdownPaste',
         ...request
       })
-      return expectMarkdownPastePlanResponse(response).markdownPastePlan
+      return expectMarkdownPastePlan(response)
+    },
+
+    async prepareContentPaste({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareContentPaste',
+        ...request
+      })
+      return expectContentPastePlan(response)
     },
 
     async compileToIncrementalSvgFrame({ workspace, full }) {
@@ -555,7 +548,7 @@ export function createTinymistSidecarClient(
         full
       })
 
-      return expectIncrementalSvgFrameResponse(response).incrementalSvgFrame
+      return expectIncrementalSvgFrame(response)
     },
 
     async resolveSourceRangeForHit({ workspace, hit }) {
@@ -564,7 +557,7 @@ export function createTinymistSidecarClient(
         hit
       })
 
-      return convertSourceRangeResponse(workspace, response).range
+      return convertSourceRangeResponse(workspace, response)
     },
 
     async renderedPositionsForSourceOffset({ workspace, filePath, offset }) {
@@ -574,7 +567,7 @@ export function createTinymistSidecarClient(
         offset
       })
 
-      return expectRenderedPositionsResponse(response).positions
+      return expectRenderedPositions(response)
     },
 
     async documentTargetForSourceOffset({ workspace, filePath, offset, context }) {
@@ -585,7 +578,7 @@ export function createTinymistSidecarClient(
         context
       })
 
-      return convertDocumentTargetResponse(workspace, response).target
+      return convertDocumentTargetResponse(workspace, response)
     },
 
     async documentPrefixRange({ workspace, filePath }) {
@@ -604,7 +597,7 @@ export function createTinymistSidecarClient(
         offset
       })
 
-      return convertDocumentTargetResponse(workspace, response).target
+      return convertDocumentTargetResponse(workspace, response)
     },
 
     async renderedSelectionBoxesForSourceRange({
@@ -620,7 +613,7 @@ export function createTinymistSidecarClient(
         endOffset
       })
 
-      return expectRenderedSelectionBoxesResponse(response).boxes
+      return expectRenderedSelectionBoxes(response)
     },
 
     async selectionLadderForSourceRange({
@@ -636,7 +629,7 @@ export function createTinymistSidecarClient(
         endOffset
       })
 
-      return convertSourceRangesResponse(workspace, response).ranges
+      return convertSourceRangesResponse(workspace, response)
     },
 
     dispose() {
@@ -699,7 +692,8 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
       }
     }
-    case 'prepareMarkdownPaste': {
+    case 'prepareMarkdownPaste':
+    case 'prepareContentPaste': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,
@@ -773,70 +767,6 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
   }
 }
 
-function convertSourceCommandPlanResponse(
-  source: string,
-  response: unknown
-): SourceCommandPlan | null {
-  if (!isRecord(response) || !('sourceCommandPlan' in response)) {
-    throw new Error('Tinymist sidecar response did not include a source command plan')
-  }
-  const plan = (response as unknown as SourceCommandPlanResponse).sourceCommandPlan
-  if (plan === null) return null
-  if (
-    !isRecord(plan) ||
-    !Array.isArray(plan.edits) ||
-    typeof plan.selectionStartOffset !== 'number' ||
-    typeof plan.selectionEndOffset !== 'number'
-  ) {
-    throw new Error('Tinymist sidecar returned an invalid source command plan')
-  }
-  const rawEdits = plan.edits.map((edit) => {
-    if (
-      !isRecord(edit) ||
-      typeof edit.startOffset !== 'number' ||
-      typeof edit.endOffset !== 'number' ||
-      typeof edit.replacement !== 'string'
-    ) {
-      throw new Error('Tinymist sidecar returned an invalid source command edit')
-    }
-    return edit
-  })
-  let resultingSource = source
-  for (const edit of [...rawEdits].sort((left, right) => right.startOffset - left.startOffset)) {
-    const start = utf8OffsetToUtf16Offset(source, edit.startOffset)
-    const end = utf8OffsetToUtf16Offset(source, edit.endOffset)
-    resultingSource = resultingSource.slice(0, start) + edit.replacement + resultingSource.slice(end)
-  }
-  return {
-    edits: rawEdits.map((edit) => ({
-        startOffset: utf8OffsetToUtf16Offset(source, edit.startOffset),
-        endOffset: utf8OffsetToUtf16Offset(source, edit.endOffset),
-        replacement: edit.replacement
-      })),
-    selectionStartOffset: utf8OffsetToUtf16Offset(
-      resultingSource,
-      plan.selectionStartOffset
-    ),
-    selectionEndOffset: utf8OffsetToUtf16Offset(resultingSource, plan.selectionEndOffset)
-  }
-}
-
-function expectMarkdownPastePlanResponse(response: unknown): MarkdownPastePlanResponse {
-  if (!isRecord(response) || !isRecord(response.markdownPastePlan)) {
-    throw new Error('Tinymist sidecar response did not include a markdown paste plan')
-  }
-  const plan = response.markdownPastePlan
-  if (
-    typeof plan.source !== 'string' ||
-    !isRecord(plan.importedMath) ||
-    typeof plan.importedMath.inline !== 'boolean' ||
-    typeof plan.importedMath.display !== 'boolean'
-  ) {
-    throw new Error('Tinymist sidecar returned an invalid markdown paste plan')
-  }
-  return response as unknown as MarkdownPastePlanResponse
-}
-
 function runSidecarProcess({
   command,
   args,
@@ -899,188 +829,6 @@ function runSidecarProcess({
     child.stdin.on('error', fail)
     child.stdin.end(JSON.stringify(request))
   })
-}
-
-function expectRenderedPositionsResponse(response: unknown): RenderedPositionsResponse {
-  if (!isRecord(response) || !Array.isArray(response.positions)) {
-    throw new Error('Tinymist sidecar response did not include rendered positions')
-  }
-
-  return response as unknown as RenderedPositionsResponse
-}
-
-function expectBibliographyEntriesResponse(
-  response: unknown
-): BibliographyEntriesResponse {
-  if (!isRecord(response) || !Array.isArray(response.bibliographyEntries)) {
-    throw new Error('Tinymist sidecar response did not include bibliography entries')
-  }
-  for (const entry of response.bibliographyEntries) {
-    if (
-      !isRecord(entry) ||
-      typeof entry.key !== 'string' ||
-      typeof entry.citationSource !== 'string' ||
-      (entry.title !== undefined && typeof entry.title !== 'string')
-    ) {
-      throw new Error('Tinymist sidecar returned an invalid bibliography entry')
-    }
-  }
-  return response as unknown as BibliographyEntriesResponse
-}
-
-function expectRenderedSelectionBoxesResponse(
-  response: unknown
-): RenderedSelectionBoxesResponse {
-  if (!isRecord(response) || !Array.isArray(response.boxes)) {
-    throw new Error('Tinymist sidecar response did not include rendered selection boxes')
-  }
-
-  return response as unknown as RenderedSelectionBoxesResponse
-}
-
-function expectSourceRangeResponse(response: unknown): SourceRangeResponse {
-  if (!isRecord(response) || !('range' in response)) {
-    throw new Error('Tinymist sidecar response did not include a source range')
-  }
-
-  return response as unknown as SourceRangeResponse
-}
-
-function expectDocumentTargetResponse(response: unknown): DocumentTargetResponse {
-  if (!isRecord(response) || !('target' in response)) {
-    throw new Error('Tinymist sidecar response did not include a document target')
-  }
-
-  return response as unknown as DocumentTargetResponse
-}
-
-function expectSourceRangesResponse(response: unknown): SourceRangesResponse {
-  if (!isRecord(response) || !Array.isArray(response.ranges)) {
-    throw new Error('Tinymist sidecar response did not include source ranges')
-  }
-
-  return response as unknown as SourceRangesResponse
-}
-
-function convertSourceRangeResponse(
-  workspace: WorkspaceState,
-  response: unknown
-): SourceRangeResponse {
-  const { range } = expectSourceRangeResponse(response)
-  if (!range) {
-    return { range }
-  }
-
-  return {
-    range: convertSourceRangeFromUtf8Offsets(workspace, range)
-  }
-}
-
-function requireSourceRange(workspace: WorkspaceState, response: unknown): SourceRange {
-  const range = convertSourceRangeResponse(workspace, response).range
-  if (!range) {
-    throw new Error('Tinymist sidecar did not return a document prefix range')
-  }
-  return range
-}
-
-function convertDocumentTargetResponse(
-  workspace: WorkspaceState,
-  response: unknown
-): DocumentTargetResponse {
-  const { target } = expectDocumentTargetResponse(response)
-  if (!target) {
-    return { target }
-  }
-
-  return {
-    target: {
-      kind: target.kind,
-      range: convertSourceRangeFromUtf8Offsets(workspace, target.range),
-      ...(target.paired
-        ? {
-            paired: {
-              kind: target.paired.kind,
-              contentRange: convertSourceRangeFromUtf8Offsets(
-                workspace,
-                target.paired.contentRange
-              )
-            }
-          }
-        : {}),
-      ...(target.openEnded ? { openEnded: true } : {})
-    }
-  }
-}
-
-function convertSourceRangesResponse(
-  workspace: WorkspaceState,
-  response: unknown
-): SourceRangesResponse {
-  const { ranges } = expectSourceRangesResponse(response)
-
-  return {
-    ranges: ranges.map((range) => convertSourceRangeFromUtf8Offsets(workspace, range))
-  }
-}
-
-function convertSourceRangeFromUtf8Offsets(
-  workspace: WorkspaceState,
-  range: SourceRange
-): SourceRange {
-  return {
-    filePath: range.filePath,
-    start: convertSourcePositionFromUtf8Offset(workspace, range.start),
-    end: convertSourcePositionFromUtf8Offset(workspace, range.end)
-  }
-}
-
-function convertSourcePositionFromUtf8Offset(
-  workspace: WorkspaceState,
-  position: SourceRange['start']
-): SourceRange['start'] {
-  const source = sourceContentsForPath(workspace, position.path)
-  const offset = utf8OffsetToUtf16Offset(source, position.offset)
-  const prefix = source.slice(0, offset)
-  const lastLineBreak = prefix.lastIndexOf('\n')
-
-  return {
-    path: position.path,
-    offset,
-    line: countLineBreaks(prefix),
-    column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1
-  }
-}
-
-function expectRenderedSvgPagesResponse(response: unknown): RenderedSvgPagesResponse {
-  if (!isRecord(response) || !Array.isArray(response.pages)) {
-    throw new Error('Tinymist sidecar response did not include rendered SVG pages')
-  }
-
-  return response as unknown as RenderedSvgPagesResponse
-}
-
-function expectIncrementalSvgFrameResponse(response: unknown): IncrementalSvgFrameResponse {
-  if (!isRecord(response) || !isRecord(response.incrementalSvgFrame)) {
-    throw new Error('Tinymist sidecar response did not include an incremental SVG frame')
-  }
-
-  const { incrementalSvgFrame } = response
-  if (
-    typeof incrementalSvgFrame.sourceRevision !== 'number' ||
-    (incrementalSvgFrame.frameKind !== 'new' &&
-      incrementalSvgFrame.frameKind !== 'diff-v1') ||
-    typeof incrementalSvgFrame.byteLength !== 'number' ||
-    typeof incrementalSvgFrame.frameBase64 !== 'string'
-  ) {
-    throw new Error('Tinymist sidecar response included an invalid incremental SVG frame')
-  }
-
-  return response as unknown as IncrementalSvgFrameResponse
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
 }
 
 function formatExitStatus(code: number | null, signal: string | null): string {

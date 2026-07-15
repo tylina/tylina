@@ -85,7 +85,31 @@ describe('clipboard conversion boundary', () => {
       plainText: 'Visible',
       html: '<b>Visible</b>',
       codeEditor: true,
-      typstSource: '*Visible*'
+      codeEditorLanguage: 'typst',
+      typstSource: '*Visible*',
+      representations: [
+        { mimeType: 'text/plain', text: 'Visible' },
+        { mimeType: 'text/html', text: '<b>Visible</b>' },
+        { mimeType: TYLINA_TYPST_SOURCE_MIME, text: '*Visible*' },
+        { mimeType: 'vscode-editor-data', text: '{"mode":"typst"}' }
+      ]
+    })
+  })
+
+  test('preserves explicit Markdown and TeX clipboard representations', () => {
+    const values = new Map<string, string>([
+      ['text/plain', 'fallback'],
+      ['text/markdown', '# Heading'],
+      ['text/x-tex', '\\frac{1}{2}']
+    ])
+    const data = {
+      types: Array.from(values.keys()),
+      getData: (type: string) => values.get(type) ?? ''
+    } as unknown as DataTransfer
+    expect(createEditorClipboardPayload(data)).toMatchObject({
+      plainText: 'fallback',
+      markdownText: '# Heading',
+      texSource: '\\frac{1}{2}'
     })
   })
 })

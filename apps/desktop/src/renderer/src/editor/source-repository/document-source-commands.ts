@@ -356,6 +356,67 @@ export class DocumentSourceCommands {
     if (!text || resources.length === 0) return this.paste(text)
     const context = this.#createContext({ allowSemanticTarget: true })
     if (!context) return null
+    return this.#pasteWithResources(context, text, resources)
+  }
+
+  pasteAtCapturedRange({
+    text,
+    filePath,
+    start,
+    end,
+    expectedSource,
+    expectedRevision,
+    resources = []
+  }: {
+    text: string
+    filePath: string
+    start: number
+    end: number
+    expectedSource: string
+    expectedRevision: number
+    resources?: readonly WorkspaceSourceResource[]
+  }): WorkspaceSourceEditResult | null {
+    if (
+      !text ||
+      start < 0 ||
+      end < start ||
+      end > expectedSource.length
+    ) return null
+    const repository = this.#repository()
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(filePath)
+    if (
+      snapshot.revision !== expectedRevision ||
+      !file ||
+      file.text.getText() !== expectedSource
+    ) return null
+    const context: DocumentSourceCommandContext = {
+      state: this.#getState(),
+      repository,
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      filePath,
+      fileVersion: file.version,
+      source: expectedSource,
+      selection: { start, end }
+    }
+    if (resources.length > 0) {
+      return this.#pasteWithResources(context, text, resources)
+    }
+    return this.#apply(context, {
+      start,
+      end,
+      insert: text,
+      operation: { kind: 'standalone' },
+      afterSelection: { start, end: start + text.length }
+    })
+  }
+
+  #pasteWithResources(
+    context: DocumentSourceCommandContext,
+    text: string,
+    resources: readonly WorkspaceSourceResource[]
+  ): WorkspaceSourceEditResult | null {
     const afterSelection = {
       start: context.selection.start,
       end: context.selection.start + text.length

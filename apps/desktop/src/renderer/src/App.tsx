@@ -25,17 +25,12 @@ import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
 import { createSourceLensDraftSessionKey } from './source-lens/model'
-import {
-  useSourceLensController,
-  type SourceLensExitTargetResolver
-} from './source-lens/use-source-lens-controller'
+import { useSourceLensController, type SourceLensExitTargetResolver } from './source-lens/use-source-lens-controller'
 import type { SourceEditSurfaceResolver } from './editor/source-edit-surface'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import { SourcePane } from './source-editor/pane-ui'
-import {
-  bindSourceEditorDocumentToModel
-} from './source-editor/model'
+import { bindSourceEditorDocumentToModel } from './source-editor/model'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
 import { useExportController } from './export/use-export-controller'
@@ -46,10 +41,7 @@ import { WorkspaceSidebar } from './workspace/sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useWorkspaceSession } from './workspace/use-workspace-session'
-import {
-  resolveWorkspaceSessionSurfaceKind,
-  WorkspaceSessionRestoringSurface
-} from './workspace/session-surface'
+import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
 import {
   WorkspaceNoMainDocumentSurface,
   type ActiveWhitespaceHintDisplay
@@ -57,31 +49,18 @@ import {
 import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
 import { routeDocumentKeyboardEvent } from './document/keyboard-controller'
-import {
-  AppTitlebar,
-  createWindowDocumentTitle,
-  useAppTitlebarChrome
-} from './app/chrome'
-import {
-  createInitialWhitespaceHintDisplayState,
-  persistWhitespaceHintDisplayState
-} from './app/preferences'
+import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './app/chrome'
+import { createInitialWhitespaceHintDisplayState, persistWhitespaceHintDisplayState } from './app/preferences'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
 import { DocumentSourceCommands } from './editor/source-repository/document-source-commands'
-import {
-  projectWorkspaceSourceChange,
-  projectWorkspaceSourceSnapshot
-} from './editor/source-repository/editor-state-projection'
+import { projectWorkspaceSourceChange, projectWorkspaceSourceSnapshot } from './editor/source-repository/editor-state-projection'
 import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
 import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-navigation'
 import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
-import {
-  formatActiveMonacoEditor,
-  insertIntoActiveMonacoEditor
-} from './source-editor/monaco/active-editor-command'
+import { formatActiveMonacoEditor, insertIntoActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { openDocumentContextMenu } from './document/context-menu'
 import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
@@ -90,10 +69,7 @@ import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useQuiverController } from './quiver/use-quiver-controller'
 import { QuiverToolModal } from './quiver/ui'
 import { useBibliographyController } from './bibliography/use-controller'
-import {
-  useDocumentRenderedFeedbackMapping,
-  useSourceDocumentMirrorFeedback
-} from './document/use-rendered-source-feedback'
+import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
 import { useImagePasteController } from './images/use-image-paste-controller'
 import { ImagePasteNotice } from './images/notice'
@@ -103,6 +79,7 @@ import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
 import { executeSourceCommand } from './editor/source-command'
 import { createEditorClipboardController } from './clipboard/controller'
+import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 
 export function App({
   initialEditorState,
@@ -123,6 +100,7 @@ export function App({
   const workspaceTerminal = window.tylina?.workspaceTerminal
   const applicationMenu = window.tylina?.applicationMenu
   const presenterApi = window.tylina?.presenter
+  const contentImportApi = window.tylina?.contentImport
   const { preference: colorThemePreference, resolvedTheme } =
     useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
@@ -185,12 +163,10 @@ export function App({
     handleAppPointerLeave
   } = useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
-  const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] =
-    useState(false)
+  const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
   const [workspaceHistoryOpenRequestId, setWorkspaceHistoryOpenRequestId] = useState(0)
-  const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] =
-    useState<string | null>(null)
+  const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const {
     workspaceRecentEntries,
     browsingWorkspaceRecord,
@@ -295,6 +271,14 @@ export function App({
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
   })
+  const {
+    session: contentPasteSession,
+    sessionRef: contentPasteSessionRef,
+    updateSession: updateContentPasteSession
+  } = useContentPasteSession({
+    state: editorState,
+    hasSourceLens: Boolean(sourceLensDraft)
+  })
   const editorHistoryCommandRef = useRef<(direction: 'undo' | 'redo') => void>(() => {})
   const insertImageCommandRef = useRef<(command: InsertImageCommand) => void>(() => {})
   editorHistoryCommandRef.current = (direction) => {
@@ -393,7 +377,9 @@ export function App({
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
     documentIntelligence,
     workspacePersistence,
-    sourceRepository: () => editorSourceRuntimeRef.current.repository
+    sourceRepository: () => editorSourceRuntimeRef.current.repository,
+    pasteSession: () => contentPasteSessionRef.current,
+    onPasteSessionChange: updateContentPasteSession
   })
   insertImageCommandRef.current = imagePasteController.insertImage
   const symbolPaletteController = useSymbolPaletteController({
@@ -669,6 +655,8 @@ export function App({
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
+      contentPasteSession={contentPasteSession}
+      locale={locale}
       documentFocusRequest={
         sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest +
@@ -713,6 +701,7 @@ export function App({
       onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}
+      onSelectContentPasteFormat={clipboardController.selectPasteFormat}
     />
   )
 
@@ -878,6 +867,15 @@ export function App({
           onPreview={exportController.previewExport}
         />
       ) : null}
+      <ConnectedContentImportTool
+        api={contentImportApi}
+        documentIntelligence={documentIntelligence}
+        workspacePersistence={workspacePersistence}
+        locale={locale}
+        state={editorState}
+        sourceCommands={documentSourceCommandsRef.current}
+        hasSourceLens={Boolean(sourceLensDraft)}
+      />
       <ConnectedEditorToolsRuntime
         api={editorTools}
         session={sourceEditorLanguageServiceSession}

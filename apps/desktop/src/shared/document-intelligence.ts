@@ -1,5 +1,6 @@
 import type {
   BibliographyEntry,
+  ContentPastePlan,
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
@@ -24,6 +25,7 @@ import type { WorkspaceHistoryApi } from './workspace-history'
 import type { WorkspaceTerminalApi } from './workspace-terminal'
 import type { ApplicationMenuApi } from './application-menu'
 import type { PresenterApi } from './presenter'
+import type { ContentImportApi } from './content-import'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -33,6 +35,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
   prepareSourceCommand: 'tylina:document-intelligence:prepare-source-command',
   prepareMarkdownPaste: 'tylina:document-intelligence:prepare-markdown-paste',
+  prepareContentPaste: 'tylina:document-intelligence:prepare-content-paste',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -112,6 +115,14 @@ export interface PrepareMarkdownPasteRequest {
   markdown: string
 }
 
+export interface PrepareContentPasteRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+  text: string
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -161,6 +172,7 @@ export interface TylinaApi {
   platform: string
   applicationMenu: ApplicationMenuApi
   presenter: PresenterApi
+  contentImport: ContentImportApi
   editorCommands: EditorCommandsApi
   editorTools: EditorToolsApi
   documentIntelligence: {
@@ -174,6 +186,7 @@ export interface TylinaApi {
       request: PrepareSourceCommandRequest
     ): Promise<SourceCommandPlan | null>
     prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
+    prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

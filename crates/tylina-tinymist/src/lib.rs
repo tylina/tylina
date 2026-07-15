@@ -1,5 +1,6 @@
 use std::{collections::BTreeSet, path::Path};
 
+mod content_import;
 mod document;
 mod error;
 mod markdown;
@@ -14,6 +15,10 @@ mod types;
 mod workspace;
 mod world;
 
+pub use content_import::{
+    ContentInputFormat, ContentPastePlan, detect_content_input_format, escape_plain_text_to_typst,
+    prepare_content_paste,
+};
 pub use error::SourceMappingError;
 pub use markdown::{
     MarkdownConversion, MarkdownMathBindings, MarkdownMathRequirements, MarkdownPastePlan,

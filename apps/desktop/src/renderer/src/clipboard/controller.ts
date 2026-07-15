@@ -1,5 +1,6 @@
 import type { ClipboardEvent as ReactClipboardEvent } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
+import type { ContentInputFormat } from '@tylina/document-intelligence'
 
 import type { EditorPasteCommand } from '../../../shared/clipboard'
 import type { TylinaApi } from '../../../shared/document-intelligence'
@@ -30,6 +31,13 @@ import {
   prepareHtmlToMarkdown,
   type PreparedHtmlToMarkdown
 } from './html-to-markdown'
+import {
+  createContentImportCandidates,
+  resolveDetectedContentFormat,
+  resolvePreferredContentFormat,
+  sourceForContentFormat,
+  type ContentPasteSession
+} from './content-import-model'
 
 type ClipboardSurface = 'document' | 'source' | 'prefix' | 'lens'
 
@@ -44,6 +52,7 @@ export interface EditorClipboardController {
   handleCutCapture(event: ReactClipboardEvent<HTMLElement>): boolean
   handlePasteCapture(event: ReactClipboardEvent<HTMLElement>): boolean
   paste(command: EditorPasteCommand): boolean
+  selectPasteFormat(format: ContentInputFormat): boolean
 }
 
 export function createEditorClipboardController({
@@ -52,7 +61,9 @@ export function createEditorClipboardController({
   hasActiveSourceLens,
   documentIntelligence,
   workspacePersistence,
-  sourceRepository
+  sourceRepository,
+  pasteSession = () => null,
+  onPasteSessionChange = () => undefined
 }: {
   editorState(): EditorState
   sourceCommands: DocumentSourceCommands
@@ -60,6 +71,8 @@ export function createEditorClipboardController({
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   workspacePersistence?: WorkspacePersistenceApi
   sourceRepository?(): MonacoWorkspaceSourceRepository
+  pasteSession?(): ContentPasteSession | null
+  onPasteSessionChange?(session: ContentPasteSession | null): void
 }): EditorClipboardController {
   const copyOrCut = (
     event: ReactClipboardEvent<HTMLElement>,
@@ -95,6 +108,26 @@ export function createEditorClipboardController({
         sourceCommands,
         documentIntelligence,
         sourceRepository
+      })
+      return true
+    }
+    if (command.mode === 'smart' && surface === 'document') {
+      const text = command.payload.typstSource ?? command.payload.markdownText ??
+        command.payload.texSource ?? command.payload.plainText
+      if (!text && !command.payload.html) return false
+      if (!documentIntelligence) {
+        return applyPlainFallback(command, surface, editorState(), sourceCommands)
+      }
+      const target = captureMarkdownPasteTarget(surface, editorState())
+      if (!target || target.surface !== 'document') return false
+      void prepareAndApplySmartContentPaste({
+        command,
+        target,
+        editorState,
+        sourceCommands,
+        documentIntelligence,
+        workspacePersistence,
+        onPasteSessionChange
       })
       return true
     }
@@ -150,6 +183,35 @@ export function createEditorClipboardController({
         hasActiveSourceLens: hasActiveSourceLens()
       })
       return pastePayload(command, surface)
+    },
+    selectPasteFormat(format) {
+      const session = pasteSession()
+      if (!session || session.activeFormat === format) return false
+      const source = sourceForContentFormat(session, format)
+      if (source === null) return false
+      const state = editorState()
+      const range = state.selectedSourceRange
+      const file = state.workspace.files[session.filePath]
+      if (
+        !range ||
+        !file ||
+        range.filePath !== session.filePath ||
+        range.start.offset !== session.start ||
+        range.end.offset !== session.end ||
+        file.contents.slice(session.start, session.end) !==
+          session.candidates[session.activeFormat]
+      ) {
+        onPasteSessionChange(null)
+        return false
+      }
+      const result = sourceCommands.paste(source)
+      if (result?.status !== 'applied') return false
+      onPasteSessionChange({
+        ...session,
+        activeFormat: format,
+        end: session.start + source.length
+      })
+      return true
     }
   }
 }
@@ -290,6 +352,154 @@ function workspaceWithSource(
       [filePath]: { path: filePath, contents: source }
     }
   }
+}
+
+async function prepareAndApplySmartContentPaste({
+  command,
+  target,
+  editorState,
+  sourceCommands,
+  documentIntelligence,
+  workspacePersistence,
+  onPasteSessionChange
+}: {
+  command: EditorPasteCommand
+  target: Extract<MarkdownPasteTarget, { surface: 'document' }>
+  editorState(): EditorState
+  sourceCommands: DocumentSourceCommands
+  documentIntelligence: TylinaApi['documentIntelligence']
+  workspacePersistence?: WorkspacePersistenceApi
+  onPasteSessionChange(session: ContentPasteSession | null): void
+}): Promise<void> {
+  let written: WorkspacePastedImageWriteResult[] = []
+  try {
+    const preparedHtml = prepareSmartHtmlCandidate(command)
+    const imagePaths: Array<string | null> = preparedHtml?.images.map(() => null) ?? []
+    if (preparedHtml && preparedHtml.images.length > 0 && workspacePersistence) {
+      const imported = await workspacePersistence.importRichPasteImages({
+        rootPath: target.workspace.rootPath,
+        sourceFilePath: target.filePath,
+        images: preparedHtml.images.map((image, id) => ({ id, url: image.source }))
+      })
+      for (const image of imported.images) {
+        if (image.status !== 'written' || image.id >= imagePaths.length) continue
+        imagePaths[image.id] = image.relativePath
+        written.push({ resource: image.resource, relativePath: image.relativePath })
+      }
+    }
+    if (!isMarkdownPasteTargetCurrent(target, editorState())) {
+      return
+    }
+
+    const htmlMarkdown = preparedHtml
+      ? finishHtmlToMarkdown(preparedHtml, imagePaths).markdown
+      : null
+    const text = (command.payload.typstSource ?? command.payload.markdownText ??
+      command.payload.texSource ?? command.payload.plainText) || htmlMarkdown
+    if (!text) return
+    const request = {
+      workspace: target.workspace,
+      filePath: target.filePath,
+      startOffset: target.start,
+      endOffset: target.end
+    }
+    const [plan, htmlPlan] = await Promise.all([
+      documentIntelligence.prepareContentPaste({ ...request, text }),
+      htmlMarkdown
+        ? documentIntelligence.prepareMarkdownPaste({ ...request, markdown: htmlMarkdown })
+            .catch((error) => {
+              console.error('Rich HTML candidate conversion failed', error)
+              return null
+            })
+        : Promise.resolve(null)
+    ])
+    if (!isMarkdownPasteTargetCurrent(target, editorState())) return
+
+    const candidates = createContentImportCandidates({
+      plan,
+      htmlSource: htmlPlan?.source ?? null
+    })
+    const activeFormat = resolvePreferredContentFormat({
+      plan,
+      candidates,
+      typstSource: command.payload.typstSource,
+      formatHint: command.payload.markdownText !== undefined
+        ? 'markdown'
+        : command.payload.texSource !== undefined
+          ? 'tex'
+          : undefined,
+      codeEditorLanguage: command.payload.codeEditorLanguage,
+      codeEditor: Boolean(command.payload.codeEditor),
+      preferHtml: Boolean(preparedHtml)
+    })
+    const detectedFormat = resolveDetectedContentFormat({
+      plan,
+      typstSource: command.payload.typstSource,
+      formatHint: command.payload.markdownText !== undefined
+        ? 'markdown'
+        : command.payload.texSource !== undefined
+          ? 'tex'
+          : undefined,
+      codeEditorLanguage: command.payload.codeEditorLanguage,
+      codeEditor: Boolean(command.payload.codeEditor),
+      preferHtml: Boolean(preparedHtml)
+    })
+    const source = candidates[activeFormat]
+    if (source === null) return
+    const result = written.length > 0
+      ? sourceCommands.pasteWithResources(
+          source,
+          written.map(({ resource }) => resource)
+        )
+      : sourceCommands.paste(source)
+    if (result?.status !== 'applied') return
+    written = []
+    onPasteSessionChange({
+      filePath: target.filePath,
+      start: target.start,
+      end: target.start + source.length,
+      activeFormat,
+      detectedFormat,
+      candidates,
+      origins: {
+        ...(command.payload.plainText ? { plain: 'text/plain' } : {}),
+        ...(command.payload.markdownText !== undefined
+          ? { markdown: 'text/markdown' }
+          : {}),
+        ...(command.payload.typstSource !== undefined
+          ? { typst: 'application/x-tylina-typst-source' }
+          : command.payload.codeEditorLanguage === 'typst'
+            ? { typst: 'vscode-editor-data · Typst' }
+            : {}),
+        ...(command.payload.html ? { html: 'text/html' } : {}),
+        ...(command.payload.texSource !== undefined ? { tex: 'text/x-tex' } : {})
+      }
+    })
+  } catch (error) {
+    console.error('Smart content paste failed', error)
+  } finally {
+    await discardWrittenRichPasteImages({
+      workspacePersistence,
+      rootPath: target.workspace.rootPath,
+      written
+    })
+  }
+}
+
+function prepareSmartHtmlCandidate(
+  command: EditorPasteCommand
+): PreparedHtmlToMarkdown | null {
+  if (
+    command.payload.typstSource !== undefined ||
+    command.payload.markdownText !== undefined ||
+    command.payload.texSource !== undefined ||
+    command.payload.codeEditor ||
+    !command.payload.html
+  ) {
+    return null
+  }
+  const prepared = prepareHtmlToMarkdown(command.payload.html)
+  return prepared.fidelity === 'lossless' && prepared.hasRichSemantics ? prepared : null
 }
 
 async function prepareAndApplyHtmlPaste({
@@ -520,11 +730,11 @@ async function discardWrittenRichPasteImages({
 }): Promise<void> {
   if (!workspacePersistence || written.length === 0) return
   await Promise.all(written.map(({ resource }) =>
-    workspacePersistence.discardPastedWorkspaceImage({
+    Promise.resolve(workspacePersistence.discardPastedWorkspaceImage({
       rootPath,
       resourcePath: resource.path,
       contentsBase64: resource.contentsBase64 ?? ''
-    }).catch(() => undefined)
+    })).catch(() => undefined)
   ))
 }
 

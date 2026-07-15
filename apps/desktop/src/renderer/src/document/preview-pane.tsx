@@ -10,6 +10,7 @@ import type {
 } from 'react'
 
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
+import type { AppLocale } from '../../../shared/locale'
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceLensLanguageContext } from '../source-lens/language-context'
@@ -19,6 +20,11 @@ import {
   type SourceLensHistoryRequest
 } from '../source-lens/model'
 import { SourceLensButton, SourceLensEditor } from '../source-lens/ui'
+import { ContentImportPicker } from '../clipboard/content-import-picker'
+import type {
+  ContentInputFormat,
+  ContentPasteSession
+} from '../clipboard/content-import-model'
 import type { EditorCompileQueueRequest } from '../compile/flow'
 import {
   type DocumentArrowDirection,
@@ -89,6 +95,8 @@ export function PreviewPane({
   sourceLensDraft,
   sourceLensHistoryRequest,
   sourceLensOwnedToolActive = false,
+  contentPasteSession = null,
+  locale = 'en',
   preserveInputBridgePlacement = false,
   documentFocusRequest = 0,
   canCommitSourceLensDraft,
@@ -123,7 +131,8 @@ export function PreviewPane({
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
-  onRequestSourceLensFinish
+  onRequestSourceLensFinish,
+  onSelectContentPasteFormat
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
@@ -136,6 +145,8 @@ export function PreviewPane({
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
   sourceLensOwnedToolActive?: boolean
+  contentPasteSession?: ContentPasteSession | null
+  locale?: AppLocale
   preserveInputBridgePlacement?: boolean
   documentFocusRequest?: number
   canCommitSourceLensDraft: boolean
@@ -177,6 +188,7 @@ export function PreviewPane({
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
+  onSelectContentPasteFormat?: (format: ContentInputFormat) => void
 }): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
   const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
@@ -757,12 +769,25 @@ export function PreviewPane({
                 })}
                 {canOpenSourceLens &&
                 !sourceLensDraft &&
+                !contentPasteSession &&
                 sourceLensAnchorBox &&
                 onOpenSourceLens ? (
                   <SourceLensButton
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
                     onOpenSourceLens={onOpenSourceLens}
+                  />
+                ) : null}
+                {contentPasteSession &&
+                !sourceLensDraft &&
+                sourceLensAnchorBox &&
+                onSelectContentPasteFormat ? (
+                  <ContentImportPicker
+                    session={contentPasteSession}
+                    anchorBox={sourceLensAnchorBox}
+                    pageSize={page.pageSize}
+                    locale={locale}
+                    onSelect={onSelectContentPasteFormat}
                   />
                 ) : null}
                 {sourceLensDraft &&

@@ -6,6 +6,8 @@
 @import './styles/document-preview.css';
 @import './styles/document-prefix.css';
 @import './styles/source-lens.css';
+@import './styles/content-import.css';
+@import './styles/content-import-tool.css';
 @import './styles/source-editor.css';
 @import './styles/monaco.css';
 @import './styles/dark.css';
