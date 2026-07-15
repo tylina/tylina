@@ -199,3 +199,5 @@ mod package_fixtures;
 mod rendered_mapping;
 #[path = "sidecar_cli/serve.rs"]
 mod serve;
+#[path = "sidecar_cli/table.rs"]
+mod table;

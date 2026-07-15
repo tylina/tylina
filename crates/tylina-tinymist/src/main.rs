@@ -13,9 +13,9 @@ use tylina_tinymist::{
     DocumentTarget, DocumentTargetContext, MarkdownMathBindings, MarkdownPastePlan,
     MathConversionMode, MathPlacement, MemoryWorkspace, PageHit, PagePoint, RenderedSelectionBox,
     RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange,
-    TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst_with_mode,
-    plan_markdown_paste, prepare_content_paste_with_mode, prepare_source_command,
-    prepare_source_edit,
+    TableEditorInspection, TableEditorModel, TinymistSourceMapper, TinymistSourceSession,
+    convert_markdown_to_typst_with_mode, plan_markdown_paste, prepare_content_paste_with_mode,
+    prepare_source_command, prepare_source_edit,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -128,6 +128,25 @@ enum QueryInput {
         #[serde(rename = "mathConversionMode", default)]
         math_conversion_mode: MathConversionMode,
     },
+    #[serde(rename = "inspectTable")]
+    InspectTable {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
+    #[serde(rename = "prepareTableEdit")]
+    PrepareTableEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        model: TableEditorModel,
+    },
     #[serde(rename = "sourceOffsetToRenderedPositions")]
     SourceOffsetToRenderedPositions {
         #[serde(rename = "filePath")]
@@ -217,6 +236,10 @@ enum SidecarResponse {
     ContentPastePlan {
         #[serde(rename = "contentPastePlan")]
         content_paste_plan: ContentPastePlan,
+    },
+    TableEditorInspection {
+        #[serde(rename = "tableEditorInspection")]
+        table_editor_inspection: TableEditorInspection,
     },
     RenderedPositions {
         positions: Vec<PagePoint>,
@@ -433,6 +456,30 @@ fn run_query(
         QueryInput::PrepareMathInsertion { .. } => {
             Err("prepareMathInsertion must be resolved before compiling the workspace".into())
         }
+        QueryInput::InspectTable {
+            file_path,
+            start_offset,
+            end_offset,
+        } => Ok(SidecarResponse::TableEditorInspection {
+            table_editor_inspection: snapshot.inspect_table_for_source_range(
+                file_path,
+                start_offset,
+                end_offset,
+            )?,
+        }),
+        QueryInput::PrepareTableEdit {
+            file_path,
+            start_offset,
+            end_offset,
+            model,
+        } => Ok(SidecarResponse::SourceEditPlan {
+            source_edit_plan: snapshot.prepare_table_edit(
+                file_path,
+                start_offset,
+                end_offset,
+                &model,
+            )?,
+        }),
         QueryInput::SourceOffsetToRenderedPositions { file_path, offset } => {
             let positions = snapshot.rendered_positions_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::RenderedPositions { positions })

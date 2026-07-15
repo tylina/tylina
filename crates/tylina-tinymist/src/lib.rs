@@ -11,6 +11,7 @@ mod session;
 mod source;
 mod source_command;
 mod source_edit;
+mod table;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -32,6 +33,9 @@ pub use math::{MathPlacement, create_math_insertion_source};
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::prepare_source_command;
 pub use source_edit::prepare_source_edit;
+pub use table::{
+    TableEditorInspection, TableEditorIssueCode, TableEditorModel, TablePreset, create_table_source,
+};
 pub use types::*;
 pub use workspace::MemoryWorkspace;
 pub use world::{TylinaCompilerFeat, TylinaPathAccess};

@@ -16,7 +16,10 @@ import {
   createSourceEditorDocument,
   type SourceEditorInsertionRequest
 } from '../source-editor/model'
-import { focusActiveMonacoEditor } from '../source-editor/monaco/active-editor-command'
+import {
+  focusActiveMonacoEditor,
+  readActiveMonacoCommandSelection
+} from '../source-editor/monaco/active-editor-command'
 import {
   createSourceToolPlannedEdit,
   createSourceToolPreviewWorkspace,
@@ -111,14 +114,25 @@ export function useSourceToolTransaction({
         : projectWorkspaceSourceSnapshot(state, snapshot)
     const pane = createSourcePaneState(projectedState)
     const recordedSelection = sourceSelectionRef.current
+    const activeMonacoSelection = readActiveMonacoCommandSelection()
+    const activeSourceSelection =
+      state.activeEditingSurface === 'source' &&
+      activeMonacoSelection?.surface === 'source' &&
+      activeMonacoSelection.filePath === pane.filePath &&
+      activeMonacoSelection.value === snapshot.files.get(pane.filePath)?.text.getText()
+        ? {
+            start: activeMonacoSelection.start,
+            end: activeMonacoSelection.end
+          }
+        : null
     const target = createSourceInsertionTarget({
       activeSurface: state.activeEditingSurface,
       hasActiveSourceLens,
       sourceFilePath: pane.filePath,
       sourceSelection:
-        recordedSelection?.filePath === pane.filePath
+        activeSourceSelection ?? (recordedSelection?.filePath === pane.filePath
           ? recordedSelection.selection
-          : pane.sourceSelection,
+          : pane.sourceSelection),
       documentRange: state.selectedSourceRange
     })
     const file = target ? snapshot.files.get(target.filePath) : null
@@ -159,6 +173,23 @@ export function useSourceToolTransaction({
     if (!sessionRef.current) return
     setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
   }, [])
+
+  const inspect = useCallback(async <T,>(
+    query: (context: SourceToolPlanContext) => Promise<T>
+  ): Promise<T> => {
+    const session = sessionRef.current
+    if (!session) throw new Error('no-target')
+    const repository = sourceRepositoryRef.current()
+    const snapshot = repository.getSnapshot()
+    assertCurrentSession(repository, session)
+    const workspace = projectWorkspaceSourceSnapshot(
+      editorStateRef.current,
+      snapshot
+    ).workspace
+    const result = await query({ workspace, session })
+    assertCurrentSession(repository, session)
+    return result
+  }, [editorStateRef])
 
   const preview = useCallback(async (
     prepare: (context: SourceToolPlanContext) => Promise<SourceEditPlan>
@@ -360,6 +391,7 @@ export function useSourceToolTransaction({
     open,
     close,
     clearPreview,
+    inspect,
     preview,
     insert,
     recordSourceSelection,

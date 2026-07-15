@@ -123,6 +123,12 @@ describe('desktop document intelligence service', () => {
         importedMath: { inline: false, display: false }
       })),
       prepareMathInsertion: vi.fn(async () => ({ replacement: '$x$' })),
+      inspectTable: vi.fn(async () => ({
+        model: { columns: 1, rows: [['']], headerRows: 0, preset: 'plain' as const },
+        existing: false,
+        editable: true
+      })),
+      prepareTableEdit: vi.fn(async () => ({ replacement: '#table(columns: 1, [])' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({

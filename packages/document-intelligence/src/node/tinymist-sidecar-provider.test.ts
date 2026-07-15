@@ -21,6 +21,54 @@ const caretHitPoint = (position: { x: number; y: number; height: number }): { x:
 })
 
 describe('Tinymist sidecar provider', () => {
+  test('inspects and replaces a compiled table with UTF-16 editor offsets', async () => {
+    const source = '😀\n#table(columns: 2, [A], [B])\n'
+    const tableOffset = source.indexOf('#table')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const inspection = await client.inspectTable({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: tableOffset + 2,
+        endOffset: tableOffset + 2
+      })
+      expect(inspection).toMatchObject({
+        existing: true,
+        editable: true,
+        model: { columns: 2, rows: [['A', 'B']], headerRows: 0, preset: 'plain' }
+      })
+      expect(inspection.range?.start.offset).toBe(tableOffset)
+
+      const plan = await client.prepareTableEdit({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: tableOffset + 2,
+        endOffset: tableOffset + 2,
+        model: {
+          columns: 2,
+          rows: [['Changed', 'B']],
+          headerRows: 0,
+          preset: 'striped'
+        }
+      })
+      expect(plan.replaceStartOffset).toBe(tableOffset)
+      expect(plan.replaceEndOffset).toBe(source.indexOf('\n', tableOffset))
+      expect(plan.replacement).toContain('[Changed]')
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('prepares visual formula source through the selected conversion mode', async () => {
     const source = '😀'
     const workspace = createWorkspaceState({

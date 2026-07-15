@@ -2,11 +2,64 @@ use std::path::Path;
 
 use super::*;
 use typst::{
+    foundations::{Content, NativeElement},
     layout::{Frame, FrameItem, Point},
+    model::TableElem,
     syntax::{FileId, Source},
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
+
+#[test]
+fn compiled_table_span_resolves_to_the_native_table_call() {
+    let source = "Before\n\n#table(\n  columns: 2,\n  [A *bold*], [B],\n)\n\nAfter\n";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let document = snapshot
+        .success_document()
+        .expect("fixture should have a document");
+    let tables = document.introspector().query(&TableElem::ELEM.select());
+    let table = tables
+        .iter()
+        .find_map(Content::to_packed::<TableElem>)
+        .expect("compiled document should contain a table");
+    let source = snapshot
+        .artifact
+        .world()
+        .source(table.span().id().expect("table should have a source id"))
+        .expect("table source should resolve");
+    let node = source
+        .find(table.span())
+        .expect("table span should resolve");
+
+    assert_eq!(
+        &source.text()[node.range()],
+        "table(\n  columns: 2,\n  [A *bold*], [B],\n)"
+    );
+    assert_eq!(node.kind(), typst::syntax::SyntaxKind::FuncCall);
+    assert_eq!(
+        table
+            .columns
+            .as_option()
+            .as_ref()
+            .expect("columns should be explicitly set")
+            .0
+            .len(),
+        2
+    );
+    assert_eq!(table.children.len(), 2);
+    let grid = table.grid.as_ref().expect("table should be synthesized");
+    let cell_sources = (0..grid.non_gutter_column_count())
+        .map(|x| {
+            let cell = grid.cell(x, 0).expect("fixture cell should resolve");
+            let node = source
+                .find(cell.body.span())
+                .expect("cell source span should resolve");
+            source.text()[node.range()].to_owned()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(cell_sources, ["[A *bold*]", "B"]);
+}
 
 #[test]
 fn derives_bibliography_entries_and_citation_source_from_the_compiled_document() {

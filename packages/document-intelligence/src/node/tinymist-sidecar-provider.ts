@@ -19,6 +19,8 @@ import type {
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
+  TableEditorInspection,
+  TableEditorModel,
   WorkspaceState
 } from '../index'
 import {
@@ -33,6 +35,7 @@ import {
   expectRenderedPositions,
   expectRenderedSelectionBoxes,
   expectRenderedSvgPages,
+  expectTableEditorInspection,
   requireSourceRange
 } from './sidecar-response'
 import { convertSourceEditPlanResponse } from './source-edit-plan-response'
@@ -107,6 +110,16 @@ export interface PrepareMathInsertionRequest {
   mathConversionMode?: MathConversionMode
 }
 
+export interface TableEditorRangeRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+}
+
+export interface PrepareTableEditRequest extends TableEditorRangeRequest {
+  model: TableEditorModel
+}
+
 export interface RenderedSvgPage {
   pageIndex: number
   pageSize: PageSize
@@ -135,6 +148,8 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
   prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
   prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
+  inspectTable(request: TableEditorRangeRequest): Promise<TableEditorInspection>
+  prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
@@ -163,6 +178,12 @@ export interface TinymistSidecarClient {
   prepareMathInsertion(request: {
     workspace: WorkspaceState
   } & PrepareMathInsertionRequest): Promise<SourceEditPlan>
+  inspectTable(request: {
+    workspace: WorkspaceState
+  } & TableEditorRangeRequest): Promise<TableEditorInspection>
+  prepareTableEdit(request: {
+    workspace: WorkspaceState
+  } & PrepareTableEditRequest): Promise<SourceEditPlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -222,6 +243,8 @@ type SidecarQuery =
   | ({ kind: 'prepareMarkdownPaste' } & PrepareMarkdownPasteRequest)
   | ({ kind: 'prepareContentPaste' } & PrepareContentPasteRequest)
   | ({ kind: 'prepareMathInsertion' } & PrepareMathInsertionRequest)
+  | ({ kind: 'inspectTable' } & TableEditorRangeRequest)
+  | ({ kind: 'prepareTableEdit' } & PrepareTableEditRequest)
   | {
       kind: 'sourceOffsetToRenderedPositions'
       filePath: string
@@ -356,6 +379,16 @@ export function createTinymistSidecarProvider(
         kind: 'prepareMathInsertion',
         ...request
       })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async inspectTable(request) {
+      const response = await runQuery({ kind: 'inspectTable', ...request })
+      return expectTableEditorInspection(options.workspace, response)
+    },
+
+    async prepareTableEdit(request) {
+      const response = await runQuery({ kind: 'prepareTableEdit', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
@@ -578,6 +611,16 @@ export function createTinymistSidecarClient(
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 
+    async inspectTable({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'inspectTable', ...request })
+      return expectTableEditorInspection(workspace, response)
+    },
+
+    async prepareTableEdit({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'prepareTableEdit', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
     async compileToIncrementalSvgFrame({ workspace, full }) {
       const response = await runQuery(workspace, {
         kind: 'compileToIncrementalSvgFrame',
@@ -730,7 +773,9 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     }
     case 'prepareMarkdownPaste':
     case 'prepareContentPaste':
-    case 'prepareMathInsertion': {
+    case 'prepareMathInsertion':
+    case 'inspectTable':
+    case 'prepareTableEdit': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

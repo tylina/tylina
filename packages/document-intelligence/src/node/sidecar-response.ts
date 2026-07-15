@@ -8,8 +8,10 @@ import type {
   PageSize,
   SourceCommandPlan,
   SourceRange,
+  TableEditorInspection,
   WorkspaceState
 } from '../index'
+import { TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
 import {
   countLineBreaks,
   sourceContentsForPath,
@@ -122,6 +124,43 @@ export function expectRenderedPositions(response: unknown): RenderedPositionResp
     throw new Error('Tinymist sidecar response did not include rendered positions')
   }
   return response.positions as RenderedPositionResponseItem[]
+}
+
+export function expectTableEditorInspection(
+  workspace: WorkspaceState,
+  response: unknown
+): TableEditorInspection {
+  if (!isRecord(response) || !isRecord(response.tableEditorInspection)) {
+    throw new Error('Tinymist sidecar response did not include a table editor inspection')
+  }
+  const inspection = response.tableEditorInspection
+  const model = inspection.model
+  if (
+    !isRecord(model) ||
+    typeof model.columns !== 'number' ||
+    typeof model.headerRows !== 'number' ||
+    !TABLE_PRESETS.includes(model.preset as (typeof TABLE_PRESETS)[number]) ||
+    !Array.isArray(model.rows) ||
+    !model.rows.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === 'string')) ||
+    typeof inspection.existing !== 'boolean' ||
+    typeof inspection.editable !== 'boolean' ||
+    (inspection.issue !== undefined &&
+      !TABLE_EDITOR_ISSUE_CODES.includes(inspection.issue as (typeof TABLE_EDITOR_ISSUE_CODES)[number]))
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid table editor inspection')
+  }
+  const range = inspection.range
+    ? convertSourceRangeFromUtf8Offsets(workspace, inspection.range as SourceRange)
+    : undefined
+  return {
+    model: model as unknown as TableEditorInspection['model'],
+    existing: inspection.existing,
+    editable: inspection.editable,
+    ...(inspection.issue !== undefined
+      ? { issue: inspection.issue as TableEditorInspection['issue'] }
+      : {}),
+    ...(range ? { range } : {})
+  }
 }
 
 export function expectBibliographyEntries(response: unknown): BibliographyEntry[] {

@@ -9,6 +9,7 @@ import type {
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
+  TableEditorInspection,
   WorkspaceState
 } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
@@ -21,9 +22,11 @@ import {
   type DocumentTargetForSourceOffsetRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
+  type InspectTableRequest,
   type PrepareMarkdownPasteRequest,
   type PrepareContentPasteRequest,
   type PrepareMathInsertionRequest,
+  type PrepareTableEditRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type RenderedSelectionBox,
@@ -64,6 +67,8 @@ export interface DocumentIntelligenceService {
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
   prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
   prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
+  inspectTable(request: InspectTableRequest): Promise<TableEditorInspection>
+  prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
@@ -145,6 +150,14 @@ export function createDocumentIntelligenceService(
 
     async prepareMathInsertion(request) {
       return client.prepareMathInsertion(request)
+    },
+
+    async inspectTable(request) {
+      return client.inspectTable(request)
+    },
+
+    async prepareTableEdit(request) {
+      return client.prepareTableEdit(request)
     },
 
     async resolveSourceRangeForHit(request) {
@@ -239,6 +252,12 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMathInsertion, (_event, request) =>
     service.prepareMathInsertion(request as PrepareMathInsertionRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTable, (_event, request) =>
+    service.inspectTable(request as InspectTableRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, (_event, request) =>
+    service.prepareTableEdit(request as PrepareTableEditRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)

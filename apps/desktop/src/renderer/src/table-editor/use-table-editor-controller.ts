@@ -1,0 +1,215 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { TableEditorInspection, TableEditorModel, TablePreset } from '@tylina/document-intelligence'
+
+import type { TylinaApi } from '../../../shared/document-intelligence'
+import type { EditorToolsApi } from '../../../shared/editor-tools'
+import type { EditorState } from '../editor/state'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
+
+const PREVIEW_DELAY_MS = 180
+const MAX_COLUMNS = 24
+
+export type TableInspectionState =
+  | { stage: 'idle' | 'loading' }
+  | { stage: 'ready'; inspection: TableEditorInspection }
+  | { stage: 'error'; detail: string }
+
+export function createDefaultTableModel(): TableEditorModel {
+  return {
+    columns: 3,
+    rows: [
+      ['Column 1', 'Column 2', 'Column 3'],
+      ['', '', ''],
+      ['', '', '']
+    ],
+    headerRows: 1,
+    preset: 'header'
+  }
+}
+
+export function useTableEditorController({
+  showApi,
+  documentIntelligence,
+  hasActiveSourceLens,
+  editorStateRef,
+  setEditorState,
+  sourceRepository,
+  restorePrefixFocus
+}: {
+  showApi: Pick<EditorToolsApi, 'onShowTableEditor'> | undefined
+  documentIntelligence: Pick<
+    TylinaApi['documentIntelligence'],
+    | 'inspectTable'
+    | 'prepareTableEdit'
+    | 'compileToSvgPages'
+    | 'renderedSelectionBoxesForSourceRange'
+  > | undefined
+  hasActiveSourceLens: boolean
+  editorStateRef: RefObject<EditorState>
+  setEditorState: Dispatch<SetStateAction<EditorState>>
+  sourceRepository(): MonacoWorkspaceSourceRepository
+  restorePrefixFocus(): void
+}) {
+  const [model, setModel] = useState<TableEditorModel>(createDefaultTableModel)
+  const [inspectionState, setInspectionState] = useState<TableInspectionState>({ stage: 'idle' })
+  const [openGeneration, setOpenGeneration] = useState(0)
+  const transaction = useSourceToolTransaction({
+    owner: 'table-editor',
+    commandCode: 'tylina.table.edit',
+    historyLabel: 'Edit table',
+    documentIntelligence,
+    hasActiveSourceLens,
+    editorStateRef,
+    setEditorState,
+    sourceRepository,
+    restorePrefixFocus
+  })
+
+  const open = useCallback((): void => {
+    setModel(createDefaultTableModel())
+    setInspectionState({ stage: 'loading' })
+    setOpenGeneration((generation) => generation + 1)
+    transaction.open()
+  }, [transaction.open])
+
+  useEffect(() => showApi?.onShowTableEditor(open), [open, showApi])
+
+  useEffect(() => {
+    if (!transaction.isOpen || inspectionState.stage !== 'loading') return
+    let disposed = false
+    void transaction.inspect(async ({ workspace, session }) => {
+      if (!documentIntelligence) throw new Error('Tinymist is not ready')
+      return documentIntelligence.inspectTable({
+        workspace,
+        filePath: session.target.filePath,
+        startOffset: session.target.startOffset,
+        endOffset: session.target.endOffset
+      })
+    }).then((inspection) => {
+      if (disposed) return
+      setModel(inspection.model)
+      setInspectionState({ stage: 'ready', inspection })
+    }).catch((error) => {
+      if (disposed) return
+      setInspectionState({
+        stage: 'error',
+        detail: error instanceof Error ? error.message : String(error)
+      })
+    })
+    return () => { disposed = true }
+  }, [
+    documentIntelligence,
+    inspectionState.stage,
+    openGeneration,
+    transaction.inspect,
+    transaction.isOpen
+  ])
+
+  useEffect(() => {
+    if (
+      !transaction.isOpen ||
+      inspectionState.stage !== 'ready' ||
+      !inspectionState.inspection.editable
+    ) return
+    transaction.clearPreview()
+    const timer = window.setTimeout(() => {
+      void transaction.preview(({ workspace, session }) => {
+        if (!documentIntelligence) return Promise.reject(new Error('Tinymist is not ready'))
+        return documentIntelligence.prepareTableEdit({
+          workspace,
+          filePath: session.target.filePath,
+          startOffset: session.target.startOffset,
+          endOffset: session.target.endOffset,
+          model
+        })
+      })
+    }, PREVIEW_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [
+    documentIntelligence,
+    inspectionState,
+    model,
+    transaction.clearPreview,
+    transaction.isOpen,
+    transaction.preview
+  ])
+
+  const updateCell = useCallback((row: number, column: number, value: string): void => {
+    setModel((current) => ({
+      ...current,
+      rows: current.rows.map((cells, rowIndex) =>
+        rowIndex === row
+          ? cells.map((cell, columnIndex) => columnIndex === column ? value : cell)
+          : cells
+      )
+    }))
+  }, [])
+
+  const addRow = useCallback((): void => {
+    setModel((current) => ({
+      ...current,
+      rows: [...current.rows, Array.from({ length: current.columns }, () => '')]
+    }))
+  }, [])
+
+  const removeRow = useCallback((): void => {
+    setModel((current) => current.rows.length <= 1 ? current : {
+      ...current,
+      rows: current.rows.slice(0, -1),
+      headerRows: Math.min(current.headerRows, current.rows.length - 1)
+    })
+  }, [])
+
+  const addColumn = useCallback((): void => {
+    setModel((current) => current.columns >= MAX_COLUMNS ? current : {
+      ...current,
+      columns: current.columns + 1,
+      rows: current.rows.map((row, rowIndex) => [
+        ...row,
+        rowIndex < current.headerRows ? `Column ${current.columns + 1}` : ''
+      ])
+    })
+  }, [])
+
+  const removeColumn = useCallback((): void => {
+    setModel((current) => current.columns <= 1 ? current : {
+      ...current,
+      columns: current.columns - 1,
+      rows: current.rows.map((row) => row.slice(0, -1))
+    })
+  }, [])
+
+  const setHeader = useCallback((enabled: boolean): void => {
+    setModel((current) => ({
+      ...current,
+      headerRows: enabled ? 1 : 0,
+      preset: !enabled && current.preset === 'header' ? 'plain' : current.preset
+    }))
+  }, [])
+
+  const setPreset = useCallback((preset: TablePreset): void => {
+    setModel((current) => ({
+      ...current,
+      preset,
+      headerRows: preset === 'header' || preset === 'threeLine'
+        ? Math.max(1, current.headerRows)
+        : current.headerRows
+    }))
+  }, [])
+
+  return {
+    ...transaction,
+    model,
+    inspectionState,
+    open,
+    updateCell,
+    addRow,
+    removeRow,
+    addColumn,
+    removeColumn,
+    setHeader,
+    setPreset
+  }
+}

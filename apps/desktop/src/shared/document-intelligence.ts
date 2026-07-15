@@ -13,6 +13,8 @@ import type {
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
+  TableEditorInspection,
+  TableEditorModel,
   WorkspaceState
 } from '@tylina/document-intelligence'
 
@@ -40,6 +42,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareMarkdownPaste: 'tylina:document-intelligence:prepare-markdown-paste',
   prepareContentPaste: 'tylina:document-intelligence:prepare-content-paste',
   prepareMathInsertion: 'tylina:document-intelligence:prepare-math-insertion',
+  inspectTable: 'tylina:document-intelligence:inspect-table',
+  prepareTableEdit: 'tylina:document-intelligence:prepare-table-edit',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
@@ -140,6 +144,17 @@ export interface PrepareMathInsertionRequest {
   mathConversionMode?: MathConversionMode
 }
 
+export interface InspectTableRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+}
+
+export interface PrepareTableEditRequest extends InspectTableRequest {
+  model: TableEditorModel
+}
+
 export type { IncrementalSvgFrame }
 
 export interface ResolveSourceRangeForHitRequest {
@@ -205,6 +220,8 @@ export interface TylinaApi {
     prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
     prepareContentPaste(request: PrepareContentPasteRequest): Promise<ContentPastePlan>
     prepareMathInsertion(request: PrepareMathInsertionRequest): Promise<SourceEditPlan>
+    inspectTable(request: InspectTableRequest): Promise<TableEditorInspection>
+    prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>

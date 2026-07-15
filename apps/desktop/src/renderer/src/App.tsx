@@ -71,6 +71,8 @@ import { useQuiverController } from './quiver/use-quiver-controller'
 import { QuiverToolModal } from './quiver/ui'
 import { useMathEditorController } from './math-editor/use-math-editor-controller'
 import { MathEditorModal } from './math-editor/ui'
+import { useTableEditorController } from './table-editor/use-table-editor-controller'
+import { TableEditorModal } from './table-editor/ui'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
@@ -408,6 +410,15 @@ export function App({
     showApi: editorTools,
     documentIntelligence,
     mathConversionMode,
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    editorStateRef,
+    setEditorState,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    restorePrefixFocus: documentPrefixArea.requestFocus
+  })
+  const tableEditorController = useTableEditorController({
+    showApi: editorTools,
+    documentIntelligence,
     hasActiveSourceLens: Boolean(sourceLensDraft),
     editorStateRef,
     setEditorState,
@@ -808,6 +819,7 @@ export function App({
                 }
                 isActive={editorState.activeEditingSurface === 'source'}
                 insertionRequest={
+                  tableEditorController.sourceInsertionRequest ??
                   mathEditorController.sourceInsertionRequest ??
                   quiverController.sourceInsertionRequest ??
                   symbolPaletteController.sourceInsertionRequest
@@ -832,6 +844,8 @@ export function App({
                     symbolPaletteController.acknowledgeSourceInsertion(request.id)
                   } else if (request.owner === 'math-editor') {
                     mathEditorController.acknowledgeSourceInsertion(request.id)
+                  } else if (request.owner === 'table-editor') {
+                    tableEditorController.acknowledgeSourceInsertion(request.id)
                   } else {
                     quiverController.acknowledgeSourceInsertion(request.id)
                   }
@@ -899,6 +913,21 @@ export function App({
         onPlacementChange={mathEditorController.setPlacement}
         onClose={mathEditorController.close}
         onInsert={mathEditorController.insert}
+      />
+      <TableEditorModal
+        isOpen={tableEditorController.isOpen}
+        model={tableEditorController.model}
+        inspectionState={tableEditorController.inspectionState}
+        state={tableEditorController.toolState}
+        onCellChange={tableEditorController.updateCell}
+        onAddRow={tableEditorController.addRow}
+        onRemoveRow={tableEditorController.removeRow}
+        onAddColumn={tableEditorController.addColumn}
+        onRemoveColumn={tableEditorController.removeColumn}
+        onHeaderChange={tableEditorController.setHeader}
+        onPresetChange={tableEditorController.setPreset}
+        onClose={tableEditorController.close}
+        onInsert={tableEditorController.insert}
       />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
@@ -1000,6 +1029,7 @@ export function App({
     symbolPaletteController.recordSourceSelection(filePath, selection)
     quiverController.recordSourceSelection(filePath, selection)
     mathEditorController.recordSourceSelection(filePath, selection)
+    tableEditorController.recordSourceSelection(filePath, selection)
     bibliographyController.recordSourceSelection(filePath, selection)
     setEditorState((currentState) =>
       selectSourceEditorRange(currentState, filePath, source, selection)

@@ -73,6 +73,39 @@ export const MATH_PLACEMENTS = ['inline', 'display'] as const
 
 export type MathPlacement = (typeof MATH_PLACEMENTS)[number]
 
+export const TABLE_PRESETS = ['plain', 'header', 'threeLine', 'striped'] as const
+
+export type TablePreset = (typeof TABLE_PRESETS)[number]
+
+export const TABLE_EDITOR_ISSUE_CODES = [
+  'unsynthesized',
+  'footer',
+  'sizeLimit',
+  'mergedCells',
+  'generatedCell',
+  'repeatedCells',
+  'perCellFills',
+  'customFills',
+  'customStrokes'
+] as const
+
+export type TableEditorIssueCode = (typeof TABLE_EDITOR_ISSUE_CODES)[number]
+
+export interface TableEditorModel {
+  columns: number
+  rows: string[][]
+  headerRows: number
+  preset: TablePreset
+}
+
+export interface TableEditorInspection {
+  model: TableEditorModel
+  existing: boolean
+  editable: boolean
+  issue?: TableEditorIssueCode
+  range?: SourceRange
+}
+
 export interface MarkdownPastePlan {
   source: string
   importedMath: MarkdownMathRequirements

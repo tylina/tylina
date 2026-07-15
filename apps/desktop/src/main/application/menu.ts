@@ -42,6 +42,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplate,
   onOpenQuiver,
   onOpenMathEditor,
+  onOpenTableEditor,
   onInsertContent,
   onPasteClipboardImage,
   onInsertLocalImage,
@@ -87,6 +88,7 @@ export function createApplicationMenuTemplate({
   onOpenTemplate: (template: TemplateRecentEntry) => void
   onOpenQuiver: () => void
   onOpenMathEditor: () => void
+  onOpenTableEditor: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
   onInsertLocalImage: () => void
@@ -251,6 +253,7 @@ export function createApplicationMenuTemplate({
         onOpenSymbolPalette,
         onOpenQuiver,
         onOpenMathEditor,
+        onOpenTableEditor,
         mathConversion,
         onSetMathConversion
       })
@@ -357,6 +360,7 @@ function createInsertSubmenu({
   onOpenSymbolPalette,
   onOpenQuiver,
   onOpenMathEditor,
+  onOpenTableEditor,
   mathConversion,
   onSetMathConversion
 }: {
@@ -367,6 +371,7 @@ function createInsertSubmenu({
   onOpenSymbolPalette: () => void
   onOpenQuiver: () => void
   onOpenMathEditor: () => void
+  onOpenTableEditor: () => void
   mathConversion: MathConversionPreference
   onSetMathConversion: (mode: MathConversionPreference) => void
 }): MenuItemConstructorOptions[] {
@@ -430,7 +435,16 @@ function createInsertSubmenu({
       ]
     },
     { type: 'separator' },
-    insert('menu.table', 'table'),
+    {
+      label: translate(locale, 'menu.table'),
+      submenu: [
+        insert('menu.basicTable', 'table'),
+        {
+          label: translate(locale, 'menu.visualTable'),
+          click: onOpenTableEditor
+        }
+      ]
+    },
     insert('menu.quote', 'quote'),
     insert('menu.footnote', 'footnote'),
     insert('menu.outline', 'outline'),
