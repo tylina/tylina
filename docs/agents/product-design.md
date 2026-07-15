@@ -59,6 +59,8 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 
 应用菜单中的写作结构使用 Typst 官方概念与名称，例如 Heading、Bullet List、Numbered List、Term List、Paragraph Break、Line Break、Strong Emphasis、Emphasis、Raw Text、Math、Label 与 Reference；不使用 Markdown 或其它编辑器的近似术语替代。Insert 命令只描述确定的 source insertion/包裹操作，并在 Document、Source、Lens 与 Prefix 上复用同一份 exact range/replacement 计划；它不承担需要 Typst 语义判断的 toggle、结构修复或自动改写。
 
+「格式」是独立的顶层菜单，收纳 Strong Emphasis、Emphasis、Underline、Raw Text 与 Format Document，不在「插入」里重复行内样式。Document 中的 Strong Emphasis 与 Emphasis 继续使用 provider-confirmed pair toggle；Source、Lens 与 Prefix 的菜单操作写入当前 Monaco selection，并作为一次可撤销 source edit。不得为 Raw Text 抢占已用于终端的 `Control+\``。
+
 ## Window Chrome
 
 默认窗口接近 Zen mode:

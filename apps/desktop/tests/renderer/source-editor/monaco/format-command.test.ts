@@ -77,6 +77,34 @@ describe('active Monaco menu commands', () => {
     target.dispose()
   })
 
+  test('applies an underline format command to the exact active Monaco selection', () => {
+    let source = 'Text'
+    const editor = {
+      focus: () => undefined,
+      getAction: () => null,
+      getModel: () => ({
+        getValue: () => source,
+        getOffsetAt: (position: { column: number }) => position.column - 1,
+        getPositionAt: (offset: number) => ({ lineNumber: 1, column: offset + 1 })
+      }),
+      getSelection: () => ({
+        getStartPosition: () => ({ lineNumber: 1, column: 1 }),
+        getEndPosition: () => ({ lineNumber: 1, column: source.length + 1 })
+      }),
+      executeEdits: (_owner: string, edits: Array<{ text: string }>) => {
+        source = edits[0].text
+        return true
+      },
+      setSelection: () => undefined
+    }
+    const target = registerMonacoCommandTarget(editor)
+    target.activate()
+
+    expect(insertIntoActiveMonacoEditor('underline')).toBe(true)
+    expect(source).toBe('#underline[Text]')
+    target.dispose()
+  })
+
   test('captures the exact active canonical Monaco surface and selection', () => {
     const editor = {
       focus: () => undefined,

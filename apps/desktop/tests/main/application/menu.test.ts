@@ -23,6 +23,7 @@ describe('application menu', () => {
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
+    const onFormatInline = vi.fn()
     const onFormatDocument = vi.fn()
     const onOpenHistory = vi.fn()
     const onSetSplitView = vi.fn()
@@ -86,6 +87,7 @@ describe('application menu', () => {
       onOpenExportTool,
       onUndo,
       onRedo,
+      onFormatInline,
       onFormatDocument,
       onOpenHistory,
       onToggleTerminalMaximized,
@@ -99,6 +101,7 @@ describe('application menu', () => {
     expect(menu.map((item) => item.label)).toEqual([
       'File',
       'Edit',
+      'Format',
       'Insert',
       'Templates',
       'Tools',
@@ -133,10 +136,6 @@ describe('application menu', () => {
       'separator',
       'Paragraph Break',
       'Line Break',
-      'separator',
-      'Strong Emphasis',
-      'Emphasis',
-      'Raw Text',
       'Math',
       'separator',
       'Link',
@@ -162,8 +161,6 @@ describe('application menu', () => {
     mathItems[0].click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Paragraph Break')
       ?.click?.({} as never, undefined as never, {} as never)
-    insertItems.find((item) => item.label === 'Strong Emphasis')
-      ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Table')
       ?.click?.({} as never, undefined as never, {} as never)
     const imageItems = expectSubmenuItems(
@@ -184,7 +181,6 @@ describe('application menu', () => {
       ['heading-1'],
       ['inline-math'],
       ['paragraph-break'],
-      ['strong-emphasis'],
       ['table']
     ])
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
@@ -267,9 +263,35 @@ describe('application menu', () => {
     editItems[3].click?.({} as never, undefined as never, {} as never)
     expect(editItems[3].label).toBe('Version History…')
     expect(onOpenHistory).toHaveBeenCalledOnce()
-    const formatItem = editItems.find((item) => item.label === 'Format Document')
-    expect(formatItem?.accelerator).toBe('Shift+Alt+F')
-    formatItem?.click?.({} as never, undefined as never, {} as never)
+    expect(editItems.find((item) => item.label === 'Format Document')).toBeUndefined()
+
+    const formatItems = expectSubmenuItems(menu.find((item) => item.label === 'Format'))
+    expect(formatItems.map((item) => item.label ?? item.type)).toEqual([
+      'Strong Emphasis',
+      'Emphasis',
+      'Underline',
+      'Raw Text',
+      'separator',
+      'Format Document'
+    ])
+    expect(formatItems.slice(0, 4).map((item) => item.accelerator)).toEqual([
+      'CmdOrCtrl+B',
+      'CmdOrCtrl+I',
+      'CmdOrCtrl+U',
+      undefined
+    ])
+    for (const item of formatItems.slice(0, 4)) {
+      item.click?.({} as never, undefined as never, {} as never)
+    }
+    expect(onFormatInline.mock.calls).toEqual([
+      ['strong-emphasis'],
+      ['emphasis'],
+      ['underline'],
+      ['raw-text']
+    ])
+    const formatDocumentItem = formatItems.at(-1)
+    expect(formatDocumentItem?.accelerator).toBe('Shift+Alt+F')
+    formatDocumentItem?.click?.({} as never, undefined as never, {} as never)
     expect(onFormatDocument).toHaveBeenCalledOnce()
 
     const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))

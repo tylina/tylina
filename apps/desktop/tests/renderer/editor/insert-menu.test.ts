@@ -9,6 +9,7 @@ describe('Insert menu source edits', () => {
   test.each([
     ['strong-emphasis', '*strong*', 'strong'],
     ['emphasis', '_emphasis_', 'emphasis'],
+    ['underline', '#underline[text]', 'text'],
     ['raw-text', '`text`', 'text'],
     ['inline-math', '$x$', 'x'],
     ['block-math', '$ x $', 'x'],
@@ -30,6 +31,7 @@ describe('Insert menu source edits', () => {
   test.each([
     ['strong-emphasis', '*Selected*'],
     ['emphasis', '_Selected_'],
+    ['underline', '#underline[Selected]'],
     ['raw-text', '`Selected`'],
     ['inline-math', '$Selected$']
   ] as const)('wraps a selected source range as %s', (command, expected) => {

@@ -17,6 +17,7 @@ import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 import {
   EDITOR_COMMAND_CHANNELS,
+  normalizeFormatInlineCommand,
   normalizeInsertImageCommand,
   normalizeInsertMarkupCommand
 } from '../shared/editor-commands'
@@ -80,6 +81,14 @@ const api: TylinaApi = {
       const listener = (): void => handler()
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.redo, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.redo, listener)
+    },
+    onFormatInline(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const command = normalizeFormatInlineCommand(value)
+        if (command) handler(command)
+      }
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.formatInline, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.formatInline, listener)
     },
     onFormatDocument(handler) {
       const listener = (): void => handler()

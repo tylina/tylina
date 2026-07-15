@@ -4,6 +4,7 @@ export type AppLocale = 'en' | 'zh-CN'
 const en = {
   'menu.file': 'File',
   'menu.edit': 'Edit',
+  'menu.format': 'Format',
   'menu.undo': 'Undo',
   'menu.redo': 'Redo',
   'menu.formatDocument': 'Format Document',
@@ -18,6 +19,7 @@ const en = {
   'menu.lineBreak': 'Line Break',
   'menu.strongEmphasis': 'Strong Emphasis',
   'menu.emphasis': 'Emphasis',
+  'menu.underline': 'Underline',
   'menu.rawText': 'Raw Text',
   'menu.math': 'Math',
   'menu.inlineMath': 'Inline Math',
@@ -228,7 +230,7 @@ const en = {
 export type TranslationKey = keyof typeof en
 
 const zh: Record<TranslationKey, string> = {
-  'menu.file': '文件', 'menu.edit': '编辑', 'menu.undo': '撤销', 'menu.redo': '重做',
+  'menu.file': '文件', 'menu.edit': '编辑', 'menu.format': '格式', 'menu.undo': '撤销', 'menu.redo': '重做',
   'menu.formatDocument': '格式化文档',
   'menu.history': '版本历史…',
   'menu.insert': '插入',
@@ -236,7 +238,7 @@ const zh: Record<TranslationKey, string> = {
   'menu.bulletList': '项目符号列表', 'menu.numberedList': '编号列表',
   'menu.termList': '术语列表', 'menu.paragraphBreak': '段落分隔',
   'menu.lineBreak': '换行', 'menu.strongEmphasis': '粗体强调',
-  'menu.emphasis': '强调', 'menu.rawText': '原始文本', 'menu.math': '数学公式',
+  'menu.emphasis': '强调', 'menu.underline': '下划线', 'menu.rawText': '原始文本', 'menu.math': '数学公式',
   'menu.inlineMath': '行内数学公式', 'menu.blockMath': '块级数学公式',
   'menu.link': '链接', 'menu.label': '标签', 'menu.reference': '引用',
   'menu.image': '图像', 'menu.pasteClipboardImage': '粘贴剪贴板图片',

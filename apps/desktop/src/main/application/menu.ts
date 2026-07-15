@@ -12,7 +12,10 @@ import type {
 } from '../../shared/editor-settings'
 import type { TemplateGalleryState, TemplateRecentEntry } from '../../shared/template-gallery'
 import { translate, type AppLocale, type LocalePreference } from '../../shared/locale'
-import type { InsertMarkupCommand } from '../../shared/editor-commands'
+import type {
+  FormatInlineCommand,
+  InsertMarkupCommand
+} from '../../shared/editor-commands'
 import {
   DISPLAY_MENU_ITEM_IDS,
   type ApplicationMenuDisplayState
@@ -49,6 +52,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter,
   onUndo,
   onRedo,
+  onFormatInline,
   onFormatDocument,
   onOpenHistory,
   onToggleTerminalMaximized,
@@ -88,6 +92,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter: () => void
   onUndo: () => void
   onRedo: () => void
+  onFormatInline: (command: FormatInlineCommand) => void
   onFormatDocument: () => void
   onOpenHistory: () => void
   onToggleTerminalMaximized: () => void
@@ -193,14 +198,16 @@ export function createApplicationMenuTemplate({
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        { role: 'selectAll' },
-        { type: 'separator' },
-        {
-          label: translate(locale, 'menu.formatDocument'),
-          accelerator: 'Shift+Alt+F',
-          click: onFormatDocument
-        }
+        { role: 'selectAll' }
       ]
+    },
+    {
+      label: translate(locale, 'menu.format'),
+      submenu: createFormatSubmenu({
+        locale,
+        onFormatInline,
+        onFormatDocument
+      })
     },
     {
       label: translate(locale, 'menu.insert'),
@@ -347,10 +354,6 @@ function createInsertSubmenu({
     { type: 'separator' },
     insert('menu.paragraphBreak', 'paragraph-break'),
     insert('menu.lineBreak', 'line-break'),
-    { type: 'separator' },
-    insert('menu.strongEmphasis', 'strong-emphasis'),
-    insert('menu.emphasis', 'emphasis'),
-    insert('menu.rawText', 'raw-text'),
     {
       label: translate(locale, 'menu.math'),
       submenu: [
@@ -389,6 +392,39 @@ function createInsertSubmenu({
     {
       label: translate(locale, 'menu.commutativeDiagram'),
       click: onOpenQuiver
+    }
+  ]
+}
+
+function createFormatSubmenu({
+  locale,
+  onFormatInline,
+  onFormatDocument
+}: {
+  locale: AppLocale
+  onFormatInline: (command: FormatInlineCommand) => void
+  onFormatDocument: () => void
+}): MenuItemConstructorOptions[] {
+  const formatInline = (
+    key: Parameters<typeof translate>[1],
+    command: FormatInlineCommand,
+    accelerator?: string
+  ): MenuItemConstructorOptions => ({
+    label: translate(locale, key),
+    ...(accelerator ? { accelerator } : {}),
+    click: () => onFormatInline(command)
+  })
+
+  return [
+    formatInline('menu.strongEmphasis', 'strong-emphasis', 'CmdOrCtrl+B'),
+    formatInline('menu.emphasis', 'emphasis', 'CmdOrCtrl+I'),
+    formatInline('menu.underline', 'underline', 'CmdOrCtrl+U'),
+    formatInline('menu.rawText', 'raw-text'),
+    { type: 'separator' },
+    {
+      label: translate(locale, 'menu.formatDocument'),
+      accelerator: 'Shift+Alt+F',
+      click: onFormatDocument
     }
   ]
 }

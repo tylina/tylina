@@ -3,6 +3,7 @@ import { SUPPORTED_IMAGE_MIME_TYPES } from './image-types'
 export const EDITOR_COMMAND_CHANNELS = {
   undo: 'tylina:editor-command:undo',
   redo: 'tylina:editor-command:redo',
+  formatInline: 'tylina:editor-command:format-inline',
   formatDocument: 'tylina:editor-command:format-document',
   insertMarkup: 'tylina:editor-command:insert-markup',
   insertImage: 'tylina:editor-command:insert-image',
@@ -24,6 +25,7 @@ export const INSERT_MARKUP_COMMANDS = [
   'line-break',
   'strong-emphasis',
   'emphasis',
+  'underline',
   'raw-text',
   'inline-math',
   'block-math',
@@ -37,6 +39,15 @@ export const INSERT_MARKUP_COMMANDS = [
 ] as const
 
 export type InsertMarkupCommand = (typeof INSERT_MARKUP_COMMANDS)[number]
+
+export const FORMAT_INLINE_COMMANDS = [
+  'strong-emphasis',
+  'emphasis',
+  'underline',
+  'raw-text'
+] as const satisfies readonly InsertMarkupCommand[]
+
+export type FormatInlineCommand = (typeof FORMAT_INLINE_COMMANDS)[number]
 
 export const INSERT_IMAGE_ERROR_REASONS = [
   'empty-clipboard',
@@ -63,6 +74,13 @@ export function normalizeInsertMarkupCommand(value: unknown): InsertMarkupComman
   return typeof value === 'string' &&
     (INSERT_MARKUP_COMMANDS as readonly string[]).includes(value)
     ? value as InsertMarkupCommand
+    : null
+}
+
+export function normalizeFormatInlineCommand(value: unknown): FormatInlineCommand | null {
+  return typeof value === 'string' &&
+    (FORMAT_INLINE_COMMANDS as readonly string[]).includes(value)
+    ? value as FormatInlineCommand
     : null
 }
 
@@ -110,6 +128,7 @@ export type DocumentContextMenuResult =
 export interface EditorCommandsApi {
   onUndo(handler: () => void): () => void
   onRedo(handler: () => void): () => void
+  onFormatInline(handler: (command: FormatInlineCommand) => void): () => void
   onFormatDocument(handler: () => void): () => void
   onInsertMarkup(handler: (command: InsertMarkupCommand) => void): () => void
   onInsertImage(handler: (command: InsertImageCommand) => void): () => void

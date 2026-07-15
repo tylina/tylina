@@ -101,6 +101,7 @@ import { ImagePasteNotice } from './images/notice'
 import { usePresenterController } from './presenter/use-presenter-controller'
 import { PresenterSpeakerView } from './presenter/speaker-view'
 import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
+import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
 
 export function App({
   initialEditorState,
@@ -314,49 +315,6 @@ export function App({
     }
     void repository[direction](filePath)
   }
-  useEffect(() => {
-    const commands = window.tylina?.editorCommands
-    if (!commands) {
-      return
-    }
-    const disposeUndo = commands.onUndo(() => editorHistoryCommandRef.current('undo'))
-    const disposeRedo = commands.onRedo(() => editorHistoryCommandRef.current('redo'))
-    const disposePrefix = commands.onTogglePrefixArea(() => toggleDocumentPrefixAreaRef.current())
-    const disposeInsert = commands.onInsertMarkup((command) => {
-      const state = editorStateRef.current
-      if (
-        sourceLensDraftRef.current ||
-        state.activeEditingSurface === 'source' ||
-        state.activeEditingSurface === 'prefix'
-      ) {
-        insertIntoActiveMonacoEditor(command)
-        return
-      }
-      documentSourceCommandsRef.current?.insertMarkup(command)
-    })
-    const disposeInsertImage = commands.onInsertImage((command) => {
-      insertImageCommandRef.current(command)
-    })
-    const disposeFormat = commands.onFormatDocument(() => {
-      const state = editorStateRef.current
-      if (
-        sourceLensDraftRef.current ||
-        state.activeEditingSurface === 'source' ||
-        state.activeEditingSurface === 'prefix'
-      ) {
-        formatActiveMonacoEditor()
-      }
-    })
-    return () => [
-      disposeUndo,
-      disposeRedo,
-      disposePrefix,
-      disposeInsert,
-      disposeInsertImage,
-      disposeFormat
-    ]
-      .forEach((dispose) => dispose())
-  }, [])
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
     editorStateRef,
@@ -595,6 +553,50 @@ export function App({
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
   })
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
+  useEditorCommandSubscriptions(window.tylina?.editorCommands, {
+    onUndo: () => editorHistoryCommandRef.current('undo'),
+    onRedo: () => editorHistoryCommandRef.current('redo'),
+    onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current(),
+    onInsertMarkup: (command) => {
+      const state = editorStateRef.current
+      if (
+        sourceLensDraftRef.current ||
+        state.activeEditingSurface === 'source' ||
+        state.activeEditingSurface === 'prefix'
+      ) {
+        insertIntoActiveMonacoEditor(command)
+        return
+      }
+      documentSourceCommandsRef.current?.insertMarkup(command)
+    },
+    onInsertImage: (command) => insertImageCommandRef.current(command),
+    onFormatInline: (command) => {
+      const state = editorStateRef.current
+      if (
+        sourceLensDraftRef.current ||
+        state.activeEditingSurface === 'source' ||
+        state.activeEditingSurface === 'prefix'
+      ) {
+        insertIntoActiveMonacoEditor(command)
+        return
+      }
+      if (command === 'strong-emphasis' || command === 'emphasis') {
+        toggleDocumentInlineStyle(command === 'strong-emphasis' ? 'strong' : 'emph')
+        return
+      }
+      documentSourceCommandsRef.current?.insertMarkup(command)
+    },
+    onFormatDocument: () => {
+      const state = editorStateRef.current
+      if (
+        sourceLensDraftRef.current ||
+        state.activeEditingSurface === 'source' ||
+        state.activeEditingSurface === 'prefix'
+      ) {
+        formatActiveMonacoEditor()
+      }
+    }
+  })
   const selectionLadderController = createDocumentSelectionLadderController({
     api: documentIntelligence,
     state: editorState,
