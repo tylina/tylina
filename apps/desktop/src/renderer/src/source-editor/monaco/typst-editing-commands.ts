@@ -112,7 +112,8 @@ export function registerTypstEditingCommands({
     fallback?: (
       startOffset: number,
       endOffset: number
-    ) => SourceCommandPlan | null
+    ) => SourceCommandPlan | null,
+    applyPlanSelection = false
   ): Promise<void> => {
     const selection = editor.getSelection()
     if (!selection) return
@@ -150,7 +151,7 @@ export function registerTypstEditingCommands({
         model.deltaDecorations([decorationId], [])
         const resolvedPlan = plan ?? fallback?.(startOffset, endOffset) ?? null
         if (resolvedPlan) {
-          applySourceCommandPlan(editor, model, source, resolvedPlan, false)
+          applySourceCommandPlan(editor, model, source, resolvedPlan, applyPlanSelection)
         }
         return
       }
@@ -195,6 +196,23 @@ export function registerTypstEditingCommands({
     }),
     editor.onKeyDown((event) => {
       if (composing || event.browserEvent.isComposing) return
+
+      const pairedMarkerCommand = createPairedMarkerCommand(event.browserEvent.key)
+      const selection = editor.getSelection()
+      if (
+        pairedMarkerCommand &&
+        selection &&
+        !selection.isEmpty() &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !isSuggestWidgetVisible(editor)
+      ) {
+        event.preventDefault()
+        event.stopPropagation()
+        void runTrackedCommand(pairedMarkerCommand, undefined, true)
+        return
+      }
 
       if (
         event.keyCode === monaco.KeyCode.Enter &&
@@ -261,6 +279,16 @@ export function registerTypstEditingCommands({
       trackedCommandDecorations.clear()
     }
   }]
+}
+
+function createPairedMarkerCommand(key: string): SourceCommandKind | null {
+  return key === '*'
+    ? 'toggleStrong'
+    : key === '_'
+      ? 'toggleEmphasis'
+      : key === '`'
+        ? 'toggleRaw'
+        : null
 }
 
 export function applySourceCommandPlan(

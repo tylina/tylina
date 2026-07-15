@@ -2,7 +2,7 @@ import type { DocumentArrowDirection, DocumentMoveGranularity } from '../editor/
 
 export type DocumentArrowKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'
 export type KeyboardShortcutPlatform = 'mac' | 'other'
-export type DocumentInlineStyle = 'strong' | 'emph'
+export type DocumentInlineStyle = 'strong' | 'emph' | 'raw'
 
 export interface KeyboardShortcutEvent {
   key: string

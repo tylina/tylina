@@ -96,6 +96,32 @@ describe('document keyboard controller', () => {
     )
   })
 
+  test('toggles paired styles for expanded marker input and inserts empty pairs at a caret', () => {
+    const selected = createControls()
+    selected.hasExpandedSourceSelection = true
+    routeDocumentKeyboardEvent(keyboardEvent('*'), selected)
+    routeDocumentKeyboardEvent(keyboardEvent('_'), selected)
+    routeDocumentKeyboardEvent(keyboardEvent('`'), selected)
+
+    expect(selected.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
+      1,
+      'strong'
+    )
+    expect(selected.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
+      2,
+      'emph'
+    )
+    expect(selected.targetResolution.toggleDocumentInlineStyle).toHaveBeenNthCalledWith(
+      3,
+      'raw'
+    )
+    expect(selected.sourceCommands.wrapSelection).not.toHaveBeenCalled()
+
+    const caret = createControls()
+    routeDocumentKeyboardEvent(keyboardEvent('_'), caret)
+    expect(caret.sourceCommands.wrapSelection).toHaveBeenCalledWith('_')
+  })
+
   test('routes list Tab, universal line indentation, and page-break shortcuts through provider commands', () => {
     const controls = createControls()
 
@@ -119,6 +145,7 @@ describe('document keyboard controller', () => {
 function createControls(): DocumentKeyboardControls {
   return {
     hasSourceSelection: true,
+    hasExpandedSourceSelection: false,
     hasSourceLens: false,
     canOpenSourceLens: true,
     shouldOpenSelectionLensOnEnter: false,

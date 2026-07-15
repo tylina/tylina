@@ -252,6 +252,8 @@ describe('application menu', () => {
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')
+    expect(displayItems.some((item) => item.role === 'reload')).toBe(false)
+    expect(displayItems.some((item) => item.role === 'toggleDevTools')).toBe(false)
 
     const editItems = expectSubmenuItems(menu.find((item) => item.label === 'Edit'))
     editItems[0].click?.({} as never, undefined as never, {} as never)
@@ -287,7 +289,7 @@ describe('application menu', () => {
       'CmdOrCtrl+B',
       'CmdOrCtrl+I',
       'CmdOrCtrl+U',
-      undefined
+      'CmdOrCtrl+R'
     ])
     expect(formatItems.filter((item) => item.type !== 'separator').map((item) => (
       [item.label, item.accelerator]
@@ -295,7 +297,7 @@ describe('application menu', () => {
       ['Strong Emphasis', 'CmdOrCtrl+B'],
       ['Emphasis', 'CmdOrCtrl+I'],
       ['Underline', 'CmdOrCtrl+U'],
-      ['Raw Text', undefined],
+      ['Raw Text', 'CmdOrCtrl+R'],
       ['Highlight', 'CmdOrCtrl+H'],
       ['Strikethrough', 'CmdOrCtrl+Shift+U'],
       ['Superscript', 'CmdOrCtrl+Shift+='],

@@ -64,6 +64,30 @@ describe('document target resolution commands', () => {
     expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
   })
 
+  test('unwraps a provider-confirmed inline raw pair for marker toggle input', async () => {
+    const state = selectedState('`raw`', 0, 5)
+    const pairRange = sourceRange(state, 0, 5)
+    const contentRange = sourceRange(state, 1, 4)
+    const sourceCommands = commandSpies()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'visibleStructure',
+        range: pairRange,
+        paired: { kind: 'raw', contentRange }
+      }),
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.toggleDocumentInlineStyle('raw')
+      await Promise.resolve()
+    })
+
+    expect(sourceCommands.unwrapPair).toHaveBeenCalledWith(pairRange, contentRange)
+    expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
+  })
+
   test('wraps when the provider does not confirm the requested style', async () => {
     const state = selectedState('text', 0, 4)
     const sourceCommands = commandSpies()

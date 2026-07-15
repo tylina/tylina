@@ -918,6 +918,9 @@ export function App({
   function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
     routeDocumentKeyboardEvent(event, {
       hasSourceSelection: Boolean(sourceSelection),
+      hasExpandedSourceSelection: Boolean(
+        sourceSelection && sourceSelection.start !== sourceSelection.end
+      ),
       hasSourceLens: Boolean(sourceLensDraft),
       canOpenSourceLens,
       shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),

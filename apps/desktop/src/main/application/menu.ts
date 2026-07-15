@@ -297,9 +297,6 @@ export function createApplicationMenuTemplate({
           })
         },
         { type: 'separator' },
-        { role: 'reload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
         { role: 'togglefullscreen' }
       ]
     },
@@ -419,7 +416,7 @@ function createFormatSubmenu({
     format('menu.strongEmphasis', 'toggleStrong', 'CmdOrCtrl+B'),
     format('menu.emphasis', 'toggleEmphasis', 'CmdOrCtrl+I'),
     format('menu.underline', 'toggleUnderline', 'CmdOrCtrl+U'),
-    format('menu.rawText', 'toggleRaw'),
+    format('menu.rawText', 'toggleRaw', 'CmdOrCtrl+R'),
     { type: 'separator' },
     format('menu.highlight', 'toggleHighlight', 'CmdOrCtrl+H'),
     format('menu.strikethrough', 'toggleStrikethrough', 'CmdOrCtrl+Shift+U'),

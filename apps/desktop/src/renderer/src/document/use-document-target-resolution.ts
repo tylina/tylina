@@ -61,7 +61,7 @@ export interface DocumentTargetResolutionController {
     direction: DocumentDeletionDirection,
     granularity?: DocumentDeletionGranularity
   ): void
-  toggleDocumentInlineStyle(style: 'strong' | 'emph'): void
+  toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): void
   resolveLabelAttachTrigger(): void
 }
 
@@ -501,20 +501,20 @@ export function useDocumentTargetResolution({
       .finally(onSettled)
   }
 
-  function toggleDocumentInlineStyle(style: 'strong' | 'emph'): void {
+  function toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): void {
     const sourceState = editorStateRef.current
     const selectedRange = sourceState.selectedSourceRange
     if (!selectedRange) {
       return
     }
     if (!documentIntelligence) {
-      sourceCommands.wrapSelection(style === 'strong' ? '*' : '_')
+      sourceCommands.wrapSelection(style === 'strong' ? '*' : style === 'emph' ? '_' : '`')
       return
     }
 
     const workspace = createDocumentTargetMoveWorkspace(sourceState)
     const requestKey = createEditorCompileRequestKey(sourceState)
-    const marker = style === 'strong' ? '*' : '_'
+    const marker = style === 'strong' ? '*' : style === 'emph' ? '_' : '`'
 
     void documentIntelligence
       .documentTargetForSourceOffset({

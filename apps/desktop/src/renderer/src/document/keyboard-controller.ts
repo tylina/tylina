@@ -21,6 +21,7 @@ import { isPendingAnchoredSourceLensTriggerKey } from '../source-lens/app-bridge
 
 export interface DocumentKeyboardControls {
   hasSourceSelection: boolean
+  hasExpandedSourceSelection: boolean
   hasSourceLens: boolean
   canOpenSourceLens: boolean
   shouldOpenSelectionLensOnEnter: boolean
@@ -186,7 +187,13 @@ export function routeDocumentKeyboardEvent(
   }
   if (event.key === '*' || event.key === '_' || event.key === '`') {
     event.preventDefault()
-    controls.sourceCommands.wrapSelection(event.key)
+    if (controls.hasExpandedSourceSelection) {
+      controls.targetResolution.toggleDocumentInlineStyle(
+        event.key === '*' ? 'strong' : event.key === '_' ? 'emph' : 'raw'
+      )
+    } else {
+      controls.sourceCommands.wrapSelection(event.key)
+    }
     return
   }
   if (event.key.length === 1) {

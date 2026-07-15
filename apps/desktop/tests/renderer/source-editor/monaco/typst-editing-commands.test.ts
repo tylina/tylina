@@ -163,6 +163,69 @@ describe('Typst Monaco editing commands', () => {
     model.dispose()
   })
 
+  test('toggles selected strong, emph, and raw pairs through provider commands', async () => {
+    for (const { marker, command, keyCode } of [
+      { marker: '*', command: 'toggleStrong', keyCode: monaco.KeyCode.Digit8 },
+      { marker: '_', command: 'toggleEmphasis', keyCode: monaco.KeyCode.Minus },
+      { marker: '`', command: 'toggleRaw', keyCode: monaco.KeyCode.Backquote }
+    ] as const) {
+      const model = monaco.editor.createModel('text')
+      let selection = new monaco.Selection(1, 1, 1, 5)
+      const prepareSourceCommand = vi.fn(async (request: {
+        source: string
+        command: string
+      }) => request.source === 'text'
+        ? {
+            edits: [{ startOffset: 0, endOffset: 4, replacement: `${marker}text${marker}` }],
+            selectionStartOffset: 0,
+            selectionEndOffset: 6
+          }
+        : {
+            edits: [{ startOffset: 0, endOffset: 6, replacement: 'text' }],
+            selectionStartOffset: 0,
+            selectionEndOffset: 4
+          })
+      const listeners = createEditorListeners()
+      const editor = createEditor({
+        model,
+        getSelection: () => selection,
+        setSelection: (next) => { selection = next },
+        listeners
+      })
+      const [registration] = registerTypstEditingCommands({
+        editor,
+        model,
+        prepareSourceCommand: prepareSourceCommand as never
+      })
+      const keyEvent = () => createKeyEvent(keyCode, {
+        browserEvent: { isComposing: false, key: marker } as KeyboardEvent,
+        shiftKey: marker !== '`',
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn()
+      })
+
+      const wrapEvent = keyEvent()
+      listeners.keyDown?.(wrapEvent)
+      await flushMicrotasks(8)
+      expect(model.getValue()).toBe(`${marker}text${marker}`)
+      expect(prepareSourceCommand).toHaveBeenLastCalledWith(expect.objectContaining({ command }))
+      expect(wrapEvent.preventDefault).toHaveBeenCalledOnce()
+      expect(model.getOffsetAt(selection.getStartPosition())).toBe(0)
+      expect(model.getOffsetAt(selection.getEndPosition())).toBe(6)
+
+      const unwrapEvent = keyEvent()
+      listeners.keyDown?.(unwrapEvent)
+      await flushMicrotasks(8)
+      expect(model.getValue()).toBe('text')
+      expect(prepareSourceCommand).toHaveBeenLastCalledWith(expect.objectContaining({ command }))
+      expect(model.getOffsetAt(selection.getStartPosition())).toBe(0)
+      expect(model.getOffsetAt(selection.getEndPosition())).toBe(4)
+
+      registration.dispose()
+      model.dispose()
+    }
+  })
+
   test('handles Tab and Shift+Tab as list commands and Cmd+[ / Cmd+] as line commands', async () => {
     const model = monaco.editor.createModel('- item')
     let selection = monaco.Selection.fromPositions(model.getPositionAt(model.getValueLength()))
