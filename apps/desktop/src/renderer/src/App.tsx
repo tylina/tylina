@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import type { SourceCommandKind } from '@tylina/document-intelligence'
 import type { InsertImageCommand } from '../../shared/editor-commands'
 
 import {
@@ -126,6 +127,15 @@ export function App({
       }
     })
   }
+  const executeCurrentSourceCommand = useCallback((command: SourceCommandKind): void => {
+    void executeSourceCommand({
+      api: documentIntelligence,
+      command,
+      state: editorStateRef.current,
+      repository: editorSourceRuntimeRef.current!.repository,
+      documentCommands: documentSourceCommandsRef.current!
+    })
+  }, [documentIntelligence])
   const replaceEditorState = useCallback((nextState: EditorState) => {
     const repository = editorSourceRuntimeRef.current?.syncWorkspace(nextState.workspace)
     documentSourceCommandsRef.current?.reset()
@@ -396,6 +406,7 @@ export function App({
     showApi: editorTools,
     documentIntelligence,
     mathConversionMode,
+    editorState,
     hasActiveSourceLens: Boolean(sourceLensDraft),
     editorStateRef,
     setEditorState,
@@ -564,13 +575,7 @@ export function App({
     },
     onInsertImage: (command) => insertImageCommandRef.current(command),
     onPaste: clipboardController.paste,
-    onFormat: (command) => void executeSourceCommand({
-      api: documentIntelligence,
-      command,
-      state: editorStateRef.current,
-      repository: editorSourceRuntimeRef.current!.repository,
-      documentCommands: documentSourceCommandsRef.current!
-    }),
+    onFormat: executeCurrentSourceCommand,
     onFormatDocument: () => {
       const state = editorStateRef.current
       if (
@@ -683,6 +688,9 @@ export function App({
       onContextMenu={handleDocumentContextMenu}
       onActivateDocumentSurface={handleActivateDocumentSurface}
       onOpenSourceLens={handleOpenSourceLens}
+      hasSelectedTable={Boolean(tableEditorController.selectedTableInspection)}
+      onFormatSelection={executeCurrentSourceCommand}
+      onOpenTableEditor={tableEditorController.open}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}
       onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens}
@@ -918,13 +926,7 @@ export function App({
       shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
       history: (direction) => editorHistoryCommandRef.current(direction),
       sourceCommands: {
-        execute: (command) => void executeSourceCommand({
-          api: documentIntelligence,
-          command,
-          state: editorStateRef.current,
-          repository: editorSourceRuntimeRef.current!.repository,
-          documentCommands: documentSourceCommandsRef.current!
-        }),
+        execute: executeCurrentSourceCommand,
         insertText: documentPlannedInput.insertText,
         isProgressiveInputActive: documentPlannedInput.isProgressiveInputActive,
         deleteProgressiveInputBackward: documentPlannedInput.deleteProgressiveInputBackward

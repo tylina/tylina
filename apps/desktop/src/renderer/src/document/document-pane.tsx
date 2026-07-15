@@ -32,6 +32,7 @@ import type {
   ContentPasteSession
 } from '../clipboard/content-import-model'
 import type { AppLocale } from '../../../shared/locale'
+import type { SelectionFormatCommand } from './selection-toolbar'
 
 export interface DocumentPaneProps {
   state: EditorState
@@ -82,6 +83,9 @@ export interface DocumentPaneProps {
   onContextMenu: () => void
   onActivateDocumentSurface: () => void
   onOpenSourceLens: () => void
+  hasSelectedTable: boolean
+  onFormatSelection: (command: SelectionFormatCommand) => void
+  onOpenTableEditor: () => void
   onChangeSourceLensDraft: (value: string) => void
   onCommitSourceLens: () => void
   onCancelSourceLens: () => void
@@ -132,6 +136,9 @@ export function DocumentPane({
   onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
+  hasSelectedTable,
+  onFormatSelection,
+  onOpenTableEditor,
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
@@ -197,6 +204,9 @@ export function DocumentPane({
       onContextMenu={onContextMenu}
       onActivateDocumentSurface={onActivateDocumentSurface}
       onOpenSourceLens={onOpenSourceLens}
+      hasSelectedTable={hasSelectedTable}
+      onFormatSelection={onFormatSelection}
+      onOpenTableEditor={onOpenTableEditor}
       onChangeSourceLensDraft={onChangeSourceLensDraft}
       onCommitSourceLens={onCommitSourceLens}
       onCancelSourceLens={onCancelSourceLens}

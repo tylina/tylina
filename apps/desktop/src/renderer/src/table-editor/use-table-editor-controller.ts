@@ -7,6 +7,7 @@ import type { EditorToolsApi } from '../../../shared/editor-tools'
 import type { EditorState } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
+import { useSelectedTableInspection } from './use-selected-table-inspection'
 
 const PREVIEW_DELAY_MS = 180
 const MAX_COLUMNS = 24
@@ -32,6 +33,7 @@ export function createDefaultTableModel(): TableEditorModel {
 export function useTableEditorController({
   showApi,
   documentIntelligence,
+  editorState,
   hasActiveSourceLens,
   editorStateRef,
   setEditorState,
@@ -46,12 +48,19 @@ export function useTableEditorController({
     | 'compileToSvgPages'
     | 'renderedSelectionBoxesForSourceRange'
   > | undefined
+  editorState: EditorState
   hasActiveSourceLens: boolean
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
   restorePrefixFocus(): void
 }) {
+  const selectedTableInspection = useSelectedTableInspection({
+    documentIntelligence,
+    editorState,
+    editorStateRef,
+    sourceRepository
+  })
   const [model, setModel] = useState<TableEditorModel>(createDefaultTableModel)
   const [inspectionState, setInspectionState] = useState<TableInspectionState>({ stage: 'idle' })
   const [openGeneration, setOpenGeneration] = useState(0)
@@ -203,6 +212,7 @@ export function useTableEditorController({
     ...transaction,
     model,
     inspectionState,
+    selectedTableInspection,
     open,
     updateCell,
     addRow,

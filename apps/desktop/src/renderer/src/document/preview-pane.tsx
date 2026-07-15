@@ -19,7 +19,11 @@ import {
   type SourceLensDraft,
   type SourceLensHistoryRequest
 } from '../source-lens/model'
-import { SourceLensButton, SourceLensEditor } from '../source-lens/ui'
+import { SourceLensEditor } from '../source-lens/ui'
+import {
+  DocumentSelectionToolbar,
+  type SelectionFormatCommand
+} from './selection-toolbar'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
 import type {
   ContentInputFormat,
@@ -128,6 +132,9 @@ export function PreviewPane({
   onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
+  hasSelectedTable,
+  onFormatSelection,
+  onOpenTableEditor,
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
@@ -184,6 +191,9 @@ export function PreviewPane({
   onContextMenu?: () => void
   onActivateDocumentSurface?: () => void
   onOpenSourceLens?: () => void
+  hasSelectedTable?: boolean
+  onFormatSelection?: (command: SelectionFormatCommand) => void
+  onOpenTableEditor?: () => void
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
@@ -771,11 +781,16 @@ export function PreviewPane({
                 !sourceLensDraft &&
                 !contentPasteSession &&
                 sourceLensAnchorBox &&
-                onOpenSourceLens ? (
-                  <SourceLensButton
+                onOpenSourceLens &&
+                onFormatSelection &&
+                onOpenTableEditor ? (
+                  <DocumentSelectionToolbar
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
+                    hasSelectedTable={Boolean(hasSelectedTable)}
+                    onFormat={onFormatSelection}
                     onOpenSourceLens={onOpenSourceLens}
+                    onOpenTableEditor={onOpenTableEditor}
                   />
                 ) : null}
                 {contentPasteSession &&

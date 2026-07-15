@@ -71,6 +71,50 @@ fn toggles_typst_markup_pairs_without_string_scanning() {
 }
 
 #[test]
+fn uses_function_style_when_native_markup_markers_cannot_form_an_exact_node() {
+    for (command, expected) in [
+        (SourceCommandKind::ToggleStrong, "Nam#strong[e]"),
+        (SourceCommandKind::ToggleEmphasis, "Nam#emph[e]"),
+    ] {
+        let wrapped = prepare_source_command("Name", 3, 4, command)
+            .unwrap()
+            .unwrap();
+        let wrapped_source = apply("Name", &wrapped);
+        assert_eq!(wrapped_source, expected);
+        let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", &wrapped_source);
+        crate::TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("safe inline style should compile: {error}"));
+        assert_eq!(
+            wrapped.selection_start_offset..wrapped.selection_end_offset,
+            3..expected.len()
+        );
+
+        let unwrapped = prepare_source_command(expected, 3, expected.len(), command)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(expected, &unwrapped), "Name");
+        assert_eq!(
+            unwrapped.selection_start_offset..unwrapped.selection_end_offset,
+            3..4
+        );
+    }
+}
+
+#[test]
+fn keeps_native_markup_pairs_when_the_typst_parser_accepts_the_exact_wrapper() {
+    for (command, expected) in [
+        (SourceCommandKind::ToggleStrong, "*Name*"),
+        (SourceCommandKind::ToggleEmphasis, "_Name_"),
+    ] {
+        let plan = prepare_source_command("Name", 0, 4, command)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply("Name", &plan), expected);
+    }
+}
+
+#[test]
 fn continues_typst_list_and_enum_markers_after_native_enter() {
     for (source, offset, expected) in [
         ("- item\n", "- item\n".len(), "- item\n- "),

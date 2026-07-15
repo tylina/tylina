@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, useRef, useState } from 'react'
+import { act, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
@@ -8,6 +8,8 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   activateSourceEditingSurface,
+  applyRenderedSvgPages,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
@@ -27,6 +29,7 @@ let runtime: EditorSourceRuntime | null = null
 let harness: {
   controller: ReturnType<typeof useTableEditorController>
   state: EditorState
+  setState: Dispatch<SetStateAction<EditorState>>
 } | null = null
 
 beforeAll(() => initializeTylinaMonacoServices())
@@ -46,6 +49,53 @@ afterEach(() => {
 })
 
 describe('Table editor controller', () => {
+  test('exposes a contextual action only for a provider-confirmed existing table', async () => {
+    const source = '#table(columns: 1, [Cell])'
+    const initial = createRenderedSelectionState(source, 0, source.length)
+    const api = createApi({
+      inspectTable: vi.fn(async () => ({
+        model: { columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' as const },
+        existing: true,
+        editable: true
+      }))
+    })
+    await renderHarness(initial, api)
+    await act(async () => { await Promise.resolve() })
+
+    expect(harness?.controller.selectedTableInspection).toEqual(
+      expect.objectContaining({ existing: true, editable: true })
+    )
+  })
+
+  test('ignores a table inspection that resolves after the selection changes', async () => {
+    const source = '#table(columns: 1, [Cell]) After'
+    const pending = deferred<Awaited<ReturnType<TylinaApi['documentIntelligence']['inspectTable']>>>()
+    const inspectTable = vi.fn()
+      .mockImplementationOnce(() => pending.promise)
+      .mockResolvedValueOnce({
+        model: { columns: 3, rows: [[], [], []], headerRows: 1, preset: 'header' },
+        existing: false,
+        editable: true
+      })
+    const initial = createRenderedSelectionState(source, 0, source.indexOf(' After'))
+    await renderHarness(initial, createApi({ inspectTable }))
+
+    await act(async () => {
+      harness?.setState(createRenderedSelectionState(source, source.indexOf('After'), source.length))
+      await Promise.resolve()
+    })
+    await act(async () => {
+      pending.resolve({
+        model: { columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' },
+        existing: true,
+        editable: true
+      })
+      await Promise.resolve()
+    })
+
+    expect(harness?.controller.selectedTableInspection).toBeNull()
+  })
+
   test('reads the live Monaco caret when the initial source selection was not emitted', async () => {
     const source = 'Before\n'
     const initial = activateSourceEditingSurface(setEditorMode(
@@ -157,13 +207,14 @@ async function renderHarness(
     const controller = useTableEditorController({
       showApi: undefined,
       documentIntelligence: api,
+      editorState: state,
       hasActiveSourceLens: false,
       editorStateRef: stateRef,
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
       restorePrefixFocus: () => undefined
     })
-    harness = { controller, state }
+    harness = { controller, state, setState }
     return null
   }
   await act(async () => root?.render(<Harness />))
@@ -176,6 +227,32 @@ function createCaretState(source: string, offset: number): EditorState {
     mainFilePath: initial.workspace.mainFilePath,
     selection: { start: offset, end: offset }
   })!)
+}
+
+function createRenderedSelectionState(source: string, start: number, end: number): EditorState {
+  const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+    pageIndex: 0,
+    pageSize: { width: 100, height: 100 },
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+  }])
+  const range = createSourceRangeForSelection({
+    source,
+    mainFilePath: rendered.workspace.mainFilePath,
+    selection: { start, end }
+  })!
+  return applySelectedRenderedSelectionBoxes(
+    applySelectedSourceRange(rendered, range),
+    [{ pageIndex: 0, x: 10, y: 10, width: 40, height: 10 }]
+  )
+}
+
+function deferred<T>(): {
+  promise: Promise<T>
+  resolve(value: T): void
+} {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((accept) => { resolve = accept })
+  return { promise, resolve }
 }
 
 function createApi(overrides: Partial<TylinaApi['documentIntelligence']> = {}): TylinaApi['documentIntelligence'] {

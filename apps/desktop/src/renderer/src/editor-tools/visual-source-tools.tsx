@@ -18,6 +18,7 @@ export function useVisualSourceTools({
   showApi,
   documentIntelligence,
   mathConversionMode,
+  editorState,
   hasActiveSourceLens,
   editorStateRef,
   setEditorState,
@@ -27,6 +28,7 @@ export function useVisualSourceTools({
   showApi: EditorToolsApi | undefined
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   mathConversionMode: MathConversionMode
+  editorState: EditorState
   hasActiveSourceLens: boolean
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
@@ -36,6 +38,7 @@ export function useVisualSourceTools({
   const shared = {
     showApi,
     documentIntelligence,
+    editorState,
     hasActiveSourceLens,
     editorStateRef,
     setEditorState,

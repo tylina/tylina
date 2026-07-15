@@ -49,7 +49,9 @@ describe('Document preview pointer ownership', () => {
       )
     })
 
+    const toolbar = container.querySelector('[data-testid="document-selection-toolbar"]')
     const button = container.querySelector('[data-testid="source-lens-button"]')
+    expect(toolbar).not.toBeNull()
     expect(button).not.toBeNull()
 
     await act(async () => {
@@ -113,6 +115,8 @@ function SelectionLensButtonHarness({
       onPageDragMove={interactions.handlePreviewPageDragMove}
       onPageDragEnd={interactions.handlePreviewPageDragEnd}
       onOpenSourceLens={onOpenSourceLens}
+      onFormatSelection={() => undefined}
+      onOpenTableEditor={() => undefined}
     />
   )
 }

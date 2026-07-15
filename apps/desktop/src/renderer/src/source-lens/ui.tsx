@@ -27,41 +27,6 @@ import type { SourceEditorDiagnosticMarker } from '../source-editor/language-ser
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import { isSourceLensOwnedFocusTarget } from './owned-focus'
 
-export function SourceLensButton({
-  anchorBox,
-  pageSize,
-  onOpenSourceLens
-}: {
-  anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
-  pageSize: { width: number; height: number }
-  onOpenSourceLens: () => void
-}): JSX.Element {
-  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
-
-  return (
-    <button
-      className="sourceLensButton"
-      data-testid="source-lens-button"
-      data-source-lens-horizontal={anchor.horizontalPlacement}
-      data-source-lens-vertical={anchor.verticalPlacement}
-      type="button"
-      title="Edit source range"
-      aria-label="Edit selected source range"
-      style={{
-        left: `${anchor.leftPercent}%`,
-        top: `${anchor.topPercent}%`
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => {
-        event.stopPropagation()
-        onOpenSourceLens()
-      }}
-    >
-      {'{}'}
-    </button>
-  )
-}
-
 export function SourceLensEditor({
   anchorBox,
   selectionBoxes,

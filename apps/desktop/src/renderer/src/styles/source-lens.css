@@ -48,38 +48,62 @@
   pointer-events: none;
 }
 
-.sourceLensButton {
+.documentSelectionToolbar {
   position: absolute;
   z-index: 4;
-  width: 28px;
-  height: 24px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 27px;
+  padding: 2px;
   border: 0.5px solid var(--tylina-border);
-  border-radius: 5px;
+  border-radius: 7px;
   color: var(--tylina-text);
   background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
   box-shadow: var(--tylina-shadow-raised);
-  font-family:
-    ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Monaco,
-    Consolas,
-    'Liberation Mono',
-    monospace;
-  font-size: 12px;
-  line-height: 1;
-  cursor: default;
-  transform: translate(8px, -100%);
+  transform: translate(8px, 6px);
 }
 
-.sourceLensButton:hover {
-  border-color: var(--tylina-border-focus);
-  background: var(--tylina-surface-raised);
+.documentSelectionToolbar > button {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 23px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: transparent;
 }
 
-.sourceLensButton[data-source-lens-horizontal='left'] {
-  transform: translate(calc(-100% - 8px), -100%);
+.documentSelectionToolbar > button:hover,
+.documentSelectionToolbar > button:focus-visible {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.documentSelectionToolbar > button:focus-visible {
+  outline: 1.5px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.documentSelectionToolbarDivider {
+  width: 0.5px;
+  height: 15px;
+  margin: 0 1px;
+  background: var(--tylina-border-subtle);
+}
+
+.documentSelectionToolbar[data-source-lens-horizontal='left'] {
+  transform: translate(calc(-100% - 8px), 6px);
+}
+
+.documentSelectionToolbar[data-source-lens-vertical='above'] {
+  transform: translate(8px, calc(-100% - 6px));
+}
+
+.documentSelectionToolbar[data-source-lens-horizontal='left'][data-source-lens-vertical='above'] {
+  transform: translate(calc(-100% - 8px), calc(-100% - 6px));
 }
 
 .sourceLens {
