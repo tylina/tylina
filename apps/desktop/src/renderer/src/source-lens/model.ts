@@ -318,15 +318,17 @@ export function createSourceLensEnterKeyIntent({
   altKey,
   ctrlKey,
   metaKey,
-  shiftKey
+  shiftKey,
+  suggestWidgetVisible
 }: {
   key: string
   altKey: boolean
   ctrlKey: boolean
   metaKey: boolean
   shiftKey: boolean
+  suggestWidgetVisible: boolean
 }): SourceLensEnterKeyIntent | null {
-  if (key !== 'Enter') {
+  if (key !== 'Enter' || suggestWidgetVisible) {
     return null
   }
 

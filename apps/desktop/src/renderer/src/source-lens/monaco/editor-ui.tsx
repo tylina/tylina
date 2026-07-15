@@ -346,15 +346,20 @@ export function SourceLensMonacoEditor({
           return
         }
 
-        event.preventDefault()
-        browserEvent.stopPropagation()
         const sourceLensEnterIntent = createSourceLensEnterKeyIntent({
           key,
           altKey: browserEvent.altKey,
           ctrlKey: browserEvent.ctrlKey,
           metaKey: browserEvent.metaKey,
-          shiftKey: browserEvent.shiftKey
+          shiftKey: browserEvent.shiftKey,
+          suggestWidgetVisible: isMonacoSuggestWidgetVisible()
         })
+        if (!sourceLensEnterIntent) {
+          return
+        }
+
+        event.preventDefault()
+        browserEvent.stopPropagation()
 
         if (sourceLensEnterIntent === 'insert-newline') {
           const nextInput = applySourceLensTextInput({

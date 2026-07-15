@@ -349,7 +349,8 @@ describe('source lens session boundary', () => {
         altKey: false,
         ctrlKey: false,
         metaKey: false,
-        shiftKey: false
+        shiftKey: false,
+        suggestWidgetVisible: false
       })
     ).toBe('commit')
     expect(
@@ -357,8 +358,19 @@ describe('source lens session boundary', () => {
         key: 'Enter',
         altKey: false,
         ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        suggestWidgetVisible: true
+      })
+    ).toBeNull()
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: false,
         metaKey: true,
-        shiftKey: false
+        shiftKey: false,
+        suggestWidgetVisible: false
       })
     ).toBe('insert-newline')
     expect(
@@ -367,7 +379,8 @@ describe('source lens session boundary', () => {
         altKey: false,
         ctrlKey: false,
         metaKey: false,
-        shiftKey: true
+        shiftKey: true,
+        suggestWidgetVisible: false
       })
     ).toBe('insert-newline')
     expect(
@@ -376,7 +389,8 @@ describe('source lens session boundary', () => {
         altKey: false,
         ctrlKey: true,
         metaKey: false,
-        shiftKey: false
+        shiftKey: false,
+        suggestWidgetVisible: false
       })
     ).toBeNull()
     expect(
@@ -385,7 +399,8 @@ describe('source lens session boundary', () => {
         altKey: false,
         ctrlKey: false,
         metaKey: false,
-        shiftKey: false
+        shiftKey: false,
+        suggestWidgetVisible: false
       })
     ).toBeNull()
   })
