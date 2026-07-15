@@ -293,6 +293,43 @@ describe('editor clipboard controller', () => {
     expect(session).toMatchObject({ origins: { html: 'text/rtf' } })
   })
 
+  test('inserts the provider-converted Typst candidate for explicit TeX MIME', async () => {
+    const state = createCaretState('Before ', 7)
+    let session: Parameters<NonNullable<Parameters<typeof createEditorClipboardController>[0]['onPasteSessionChange']>>[0] = null
+    const rawLatex = '\\section{Introduction}\nEnergy is $E = mc^2$.'
+    const convertedTypst = '== Introduction\n\nEnergy is $E = m c^(2)$.'
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareContentPaste: vi.fn().mockResolvedValue({
+          detectedFormat: 'tex',
+          plainSource: rawLatex,
+          markdownSource: rawLatex,
+          typstSource: rawLatex,
+          texSource: convertedTypst,
+          importedMath: { inline: false, display: false }
+        }),
+        prepareMarkdownPaste: vi.fn()
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      onPasteSessionChange: (next) => { session = next }
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', rawLatex],
+      ['text/x-tex', rawLatex]
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledWith(convertedTypst))
+    expect(session).toMatchObject({
+      activeFormat: 'tex',
+      detectedFormat: 'tex',
+      origins: { tex: 'text/x-tex' }
+    })
+  })
+
   test('uses VS Code language metadata and switches the selected insertion atomically', async () => {
     let state = createCaretState('Before ', 7)
     let session: Parameters<NonNullable<Parameters<typeof createEditorClipboardController>[0]['onPasteSessionChange']>>[0] = null

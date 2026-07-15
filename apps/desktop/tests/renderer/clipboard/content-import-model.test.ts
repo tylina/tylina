@@ -44,4 +44,18 @@ describe('content import model', () => {
       preferHtml: true
     })).toBe('plain')
   })
+
+  test('uses the provider-converted TeX candidate instead of raw LaTeX', () => {
+    const texPlan = { ...plan, texSource: '= Converted' }
+    const candidates = createContentImportCandidates({ plan: texPlan })
+
+    expect(candidates.tex).toBe('= Converted')
+    expect(resolvePreferredContentFormat({
+      plan: texPlan,
+      candidates,
+      formatHint: 'tex',
+      codeEditor: false,
+      preferHtml: false
+    })).toBe('tex')
+  })
 })

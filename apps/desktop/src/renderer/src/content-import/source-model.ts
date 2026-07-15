@@ -1,4 +1,4 @@
-import type { ContentInputFormat } from '@tylina/document-intelligence'
+import { CONTENT_INPUT_FORMATS } from '@tylina/document-intelligence'
 import {
   MARKDOWN_CLIPBOARD_MIME,
   OFFICE_MATHML_CLIPBOARD_MIMES,
@@ -15,11 +15,20 @@ export interface ContentImportSourceTab {
   label: string
   text: string
   mimeType: string | null
-  formatHint: ContentInputFormat | null
-  selectedFormat: ContentInputFormat
+  formatHint: ContentImportSourceFormat | null
+  selectedFormat: ContentImportSourceFormat
   codeEditor: boolean
   codeEditorLanguage?: string
 }
+
+export const CONTENT_IMPORT_SOURCE_FORMATS = [
+  ...CONTENT_INPUT_FORMATS,
+  'rtf',
+  'mathml'
+] as const
+
+export type ContentImportSourceFormat =
+  (typeof CONTENT_IMPORT_SOURCE_FORMATS)[number]
 
 export interface ContentImportTarget {
   surface: 'document' | 'source' | 'prefix'
@@ -57,7 +66,7 @@ export function createFileContentImportSource({
   id: string
   fileName: string
   text: string
-  format: ContentInputFormat
+  format: ContentImportSourceFormat
 }): ContentImportSourceTab {
   return {
     id,
@@ -164,12 +173,12 @@ function deduplicate(
 function formatHintForRepresentation(
   mimeType: string,
   payload: EditorClipboardPayload
-): ContentInputFormat | null {
+): ContentImportSourceFormat | null {
   if (mimeType === TYLINA_TYPST_SOURCE_MIME) return 'typst'
   if (mimeType === MARKDOWN_CLIPBOARD_MIME) return 'markdown'
   if ((TEX_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'tex'
-  if ((OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'html'
-  if (mimeType === RTF_CLIPBOARD_MIME) return 'html'
+  if ((OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'mathml'
+  if (mimeType === RTF_CLIPBOARD_MIME) return 'rtf'
   if (mimeType === 'text/html') return 'html'
   if (mimeType !== 'text/plain') return 'plain'
   if (payload.codeEditorLanguage === 'typst') return 'typst'

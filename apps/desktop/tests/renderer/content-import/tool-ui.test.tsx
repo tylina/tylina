@@ -78,6 +78,17 @@ describe('content import tool', () => {
     ) as HTMLSelectElement
     expect(formatSelect.value).toBe('auto')
     expect(formatSelect.selectedOptions[0].textContent).toBe('Auto · Markdown')
+    expect(Array.from(formatSelect.options).map((option) => option.textContent)).toEqual([
+      'Auto · Markdown',
+      'Plain Text',
+      'Markdown',
+      'Typst',
+      'HTML',
+      'TeX',
+      'RTF',
+      'MathML'
+    ])
+    expect(Array.from(formatSelect.options).every((option) => !option.disabled)).toBe(true)
     expect(Array.from(container.querySelectorAll('.contentImportResultTabs [role="tab"]'))
       .map((tab) => tab.textContent)).toEqual([
       'Preview',
@@ -298,6 +309,20 @@ describe('content import tool', () => {
     await vi.waitFor(() => expect(
       (container?.querySelector('.contentImportFormatSelect select') as HTMLSelectElement).value
     ).toBe('plain'))
+
+    const formatSelect = container.querySelector(
+      '.contentImportFormatSelect select'
+    ) as HTMLSelectElement
+    act(() => {
+      const valueSetter = Object.getOwnPropertyDescriptor(
+        HTMLSelectElement.prototype,
+        'value'
+      )?.set
+      valueSetter?.call(formatSelect, 'html')
+      formatSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await vi.waitFor(() => expect(prepareMarkdownPaste).toHaveBeenCalledTimes(2))
+    expect(formatSelect.value).toBe('html')
     act(() => root.unmount())
   })
 
@@ -396,6 +421,67 @@ describe('content import tool', () => {
     ).toEqual(['text/plain', 'text/html']))
     expect((container?.querySelector('textarea') as HTMLTextAreaElement).value)
       .toBe('Exact source')
+    act(() => root.unmount())
+  })
+
+  test('keeps RTF as a selectable source format and converts it through the semantic parser', async () => {
+    const initial = createInitialEditorState('')
+    const state = applySelectedSourceRange(initial, createSourceRangeForSelection({
+      source: '',
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    }))
+    const rtf = '{\\rtf1\\ansi \\b Bold\\b0 and \\i italic\\i0}'
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '#strong[Bold] and #emph[italic]',
+      importedMath: { inline: false, display: false }
+    })
+    container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <ContentImportTool
+          state={state}
+          documentIntelligence={{
+            prepareContentPaste: vi.fn().mockResolvedValue({
+              detectedFormat: 'plain',
+              plainSource: rtf,
+              markdownSource: rtf,
+              typstSource: rtf,
+              texSource: rtf,
+              importedMath: { inline: false, display: false }
+            }),
+            prepareMarkdownPaste,
+            compileToSvgPages: vi.fn().mockResolvedValue([])
+          } as never}
+          locale="en"
+          readClipboard={vi.fn().mockResolvedValue({
+            plainText: 'Bold and italic',
+            html: '',
+            rtf,
+            representations: [
+              { mimeType: 'text/plain', text: 'Bold and italic' },
+              { mimeType: 'text/rtf', text: rtf }
+            ]
+          })}
+          onClose={vi.fn()}
+          onInsert={vi.fn(() => true)}
+        />
+      )
+    })
+
+    const pasteClipboard = Array.from(container.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Paste clipboard contents'))
+    await act(async () => pasteClipboard?.click())
+
+    await vi.waitFor(() => expect(
+      (container?.querySelector('.contentImportFormatSelect select') as HTMLSelectElement).value
+    ).toBe('rtf'))
+    await vi.waitFor(() => expect(prepareMarkdownPaste).toHaveBeenCalledWith(
+      expect.objectContaining({ markdown: expect.stringContaining('**Bold**') })
+    ))
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe(rtf)
     act(() => root.unmount())
   })
 })

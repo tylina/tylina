@@ -51,6 +51,54 @@ fn content_paste_recognizes_valid_typst_without_filename_heuristics() {
 }
 
 #[test]
+fn content_paste_converts_latex_with_tylax_and_real_typst() {
+    let source = "Before ";
+    let latex = concat!(
+        "\\documentclass{article}\n",
+        "\\begin{document}\n",
+        "\\section{Introduction}\n",
+        "Energy is $E = mc^2$.\n",
+        "\\end{document}"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        source,
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": source.len(),
+            "endOffset": source.len(),
+            "text": latex
+        }),
+    ));
+
+    let plan = &response["contentPastePlan"];
+    assert_eq!(plan["detectedFormat"], "tex");
+    let converted = plan["texSource"]
+        .as_str()
+        .expect("Tylax should return converted Typst source");
+    assert!(converted.contains("= Introduction"));
+    assert!(
+        converted.contains("$E = m c^(2)$"),
+        "converted source: {converted}"
+    );
+
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": converted }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "Tylax output should compile through the real Typst sidecar"
+    );
+}
+
+#[test]
 fn markdown_paste_imports_missing_math_bindings_once() {
     let source = "Document text.";
     let response = run_sidecar(serve_request(

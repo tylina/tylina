@@ -65,6 +65,7 @@ export interface ContentPastePlan {
   plainSource: string
   markdownSource: string
   typstSource: string
+  texSource?: string | null
   importedMath: MarkdownMathRequirements
 }
 

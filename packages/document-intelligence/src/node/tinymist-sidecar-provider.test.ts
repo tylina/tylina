@@ -46,6 +46,16 @@ describe('Tinymist sidecar provider', () => {
       expect(plan.plainSource).toContain('\\# Heading')
       expect(plan.markdownSource).toContain('Heading')
       expect(plan.typstSource).toBe('# Heading\n\n**Bold**')
+
+      const texPlan = await client.prepareContentPaste({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: source.length,
+        endOffset: source.length,
+        text: '\\documentclass{article}\n\\begin{document}\\section{Intro}Text\\end{document}'
+      })
+      expect(texPlan.detectedFormat).toBe('tex')
+      expect(texPlan.texSource).toContain('== Intro')
     } finally {
       client.dispose()
     }

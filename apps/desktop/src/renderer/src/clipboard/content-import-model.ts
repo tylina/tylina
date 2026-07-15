@@ -22,7 +22,7 @@ export interface ContentPasteSession {
 export function createContentImportCandidates({
   plan,
   htmlSource = null,
-  texSource = null
+  texSource = plan.texSource ?? null
 }: {
   plan: ContentPastePlan
   htmlSource?: string | null

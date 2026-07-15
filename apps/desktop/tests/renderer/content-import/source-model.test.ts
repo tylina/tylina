@@ -85,12 +85,40 @@ describe('content import source tabs', () => {
 
     const mathSource = result.sources.find((source) => source.mimeType === 'MathML')!
     const rtfSource = result.sources.find((source) => source.mimeType === 'text/rtf')!
-    expect(mathSource).toMatchObject({ selectedFormat: 'html' })
-    expect(rtfSource).toMatchObject({ selectedFormat: 'html' })
+    expect(mathSource).toMatchObject({ selectedFormat: 'mathml', formatHint: 'mathml' })
+    expect(rtfSource).toMatchObject({ selectedFormat: 'rtf', formatHint: 'rtf' })
     expect(result.activeSourceId).toBe(mathSource.id)
     expect(clipboardPayloadForContentImportSource(mathSource)).toMatchObject({
       officeMathml: mathml
     })
     expect(clipboardPayloadForContentImportSource(rtfSource)).toMatchObject({ rtf })
+  })
+
+  test('keeps explicit TeX as its own preferred source tab and format intent', () => {
+    let id = 0
+    const latex = '\\section{Introduction}\nText'
+    const result = createClipboardContentImportSources({
+      payload: {
+        plainText: 'Introduction\nText',
+        html: '',
+        texSource: latex,
+        representations: [
+          { mimeType: 'text/plain', text: 'Introduction\nText' },
+          { mimeType: 'text/x-tex', text: latex }
+        ]
+      },
+      createId: () => `source-${id++}`,
+      emptyLabel: 'Untitled'
+    })
+
+    const active = result.sources.find((source) => source.id === result.activeSourceId)
+    expect(active).toMatchObject({
+      mimeType: 'text/x-tex',
+      selectedFormat: 'tex',
+      formatHint: 'tex'
+    })
+    expect(clipboardPayloadForContentImportSource(active!)).toMatchObject({
+      texSource: latex
+    })
   })
 })

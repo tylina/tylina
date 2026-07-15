@@ -108,7 +108,9 @@ export function expectContentPastePlan(response: unknown): ContentPastePlan {
     !['plain', 'markdown', 'typst', 'html', 'tex'].includes(String(plan.detectedFormat)) ||
     typeof plan.plainSource !== 'string' ||
     typeof plan.markdownSource !== 'string' ||
-    typeof plan.typstSource !== 'string'
+    typeof plan.typstSource !== 'string' ||
+    (plan.texSource !== undefined && plan.texSource !== null &&
+      typeof plan.texSource !== 'string')
   ) {
     throw new Error('Tinymist sidecar returned an invalid content paste plan')
   }

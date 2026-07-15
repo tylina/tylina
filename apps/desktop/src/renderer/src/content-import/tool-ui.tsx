@@ -13,7 +13,9 @@ import {
   IconEye,
   IconFileImport,
   IconFileText,
+  IconFileTypeTxt,
   IconFolderOpen,
+  IconMath,
   IconPlus,
   IconX
 } from '@tabler/icons-react'
@@ -30,7 +32,6 @@ import type { AppLocale } from '../../../shared/locale'
 import type { EditorClipboardPayload } from '../../../shared/clipboard'
 import type { EditorState } from '../editor/state'
 import {
-  CONTENT_INPUT_FORMATS,
   createContentImportCandidates,
   resolveDetectedContentFormat,
   resolvePreferredContentFormat,
@@ -44,6 +45,8 @@ import {
   createBlankContentImportSource,
   createClipboardContentImportSources,
   createFileContentImportSource,
+  CONTENT_IMPORT_SOURCE_FORMATS,
+  type ContentImportSourceFormat,
   type ContentImportTarget,
   type ContentImportSourceTab
 } from './source-model'
@@ -57,12 +60,39 @@ type ImportStatus =
 
 type ImportResultView = 'source' | 'preview'
 
-const FORMAT_LABELS: Record<ContentInputFormat, string> = {
+type ContentImportToolCandidates = ContentImportCandidates & Record<
+  'rtf' | 'mathml',
+  string | null
+>
+
+const FORMAT_LABELS: Record<ContentImportSourceFormat, string> = {
   plain: 'Plain Text',
   markdown: 'Markdown',
   typst: 'Typst',
   html: 'HTML',
-  tex: 'TeX'
+  tex: 'TeX',
+  rtf: 'RTF',
+  mathml: 'MathML'
+}
+
+function ContentImportFormatIcon({
+  format,
+  size,
+  stroke
+}: {
+  format: ContentImportSourceFormat
+  size: number
+  stroke: number
+}): JSX.Element {
+  if (format === 'rtf') return <IconFileTypeTxt size={size} stroke={stroke} />
+  if (format === 'mathml') return <IconMath size={size} stroke={stroke} />
+  return <ContentFormatIcon format={format} size={size} stroke={stroke} />
+}
+
+function isCoreContentInputFormat(
+  format: ContentImportSourceFormat
+): format is ContentInputFormat {
+  return format !== 'rtf' && format !== 'mathml'
 }
 
 interface ContentImportCopy {
@@ -104,14 +134,14 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     untitledSource: 'Untitled',
     format: 'Format',
     autoFormat: 'Auto',
-    sourcePlaceholder: 'Paste Markdown, Typst, HTML, plain text, or choose a file…',
+    sourcePlaceholder: 'Paste plain text, Markdown, Typst, HTML, RTF, MathML, or TeX…',
     preview: 'Preview',
     convertedSource: 'Converted Typst source',
     previewOnBlankDocument: 'Preview on blank document',
     empty: 'Choose a file or enter content to preview.',
-    converting: 'Converting with Typst and CommonMark parsers…',
+    converting: 'Converting with the selected source parser…',
     compiling: 'Compiling Typst preview…',
-    unavailable: (format) => `${format} conversion is not available yet.`,
+    unavailable: (format) => `This source could not be interpreted as ${format}.`,
     insertAt: (path) => `Insert at ${path}`,
     noTarget: 'Choose a Document, Source, or Prefix caret or selection first.',
     cancel: 'Cancel',
@@ -129,14 +159,14 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     untitledSource: '未命名',
     format: '格式',
     autoFormat: '自动识别',
-    sourcePlaceholder: '粘贴 Markdown、Typst、HTML、纯文本，或选择文件…',
+    sourcePlaceholder: '粘贴纯文本、Markdown、Typst、HTML、RTF、MathML 或 TeX…',
     preview: '预览',
     convertedSource: '转换后的 Typst 源码',
     previewOnBlankDocument: '在空白文档中预览',
     empty: '选择文件或输入内容后即可预览。',
-    converting: '正在使用 Typst 与 CommonMark 解析器转换…',
+    converting: '正在使用所选源格式解析器转换…',
     compiling: '正在编译 Typst 预览…',
-    unavailable: (format) => `尚未提供 ${format} 转换。`,
+    unavailable: (format) => `无法将当前内容按 ${format} 解析。`,
     insertAt: (path) => `插入到 ${path}`,
     noTarget: '请先在 Document、Source 或 Prefix 中选择光标或选区。',
     cancel: '取消',
@@ -178,9 +208,9 @@ export function ContentImportTool({
     createBlankContentImportSource({ id: 'source-0', label: copy.untitledSource })
   ])
   const [activeSourceId, setActiveSourceId] = useState('source-0')
-  const [detectedFormat, setDetectedFormat] = useState<ContentInputFormat | null>(null)
-  const [selectedFormat, setSelectedFormat] = useState<ContentInputFormat>('plain')
-  const [candidates, setCandidates] = useState<ContentImportCandidates | null>(null)
+  const [detectedFormat, setDetectedFormat] = useState<ContentImportSourceFormat | null>(null)
+  const [selectedFormat, setSelectedFormat] = useState<ContentImportSourceFormat>('plain')
+  const [candidates, setCandidates] = useState<ContentImportToolCandidates | null>(null)
   const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' })
   const [resultView, setResultView] = useState<ImportResultView>('preview')
   const [previewOnBlankDocument, setPreviewOnBlankDocument] = useState(false)
@@ -389,7 +419,7 @@ export function ContentImportTool({
     }
   }
 
-  const handleFormat = (format: ContentInputFormat | 'auto'): void => {
+  const handleFormat = (format: ContentImportSourceFormat | 'auto'): void => {
     const nextFormat = format === 'auto'
       ? detectedFormat ?? activeSource?.selectedFormat ?? 'plain'
       : format
@@ -478,7 +508,7 @@ export function ContentImportTool({
                 {copy.chooseFile}
                 <input
                   type="file"
-                  accept=".txt,.md,.markdown,.typ,.html,.htm,.tex,.latex,text/plain,text/markdown,text/html"
+                  accept=".txt,.md,.markdown,.typ,.html,.htm,.rtf,.mml,.mathml,.tex,.latex,text/plain,text/markdown,text/html,text/rtf,application/mathml+xml"
                   onChange={(event) => void handleFile(event)}
                 />
               </label>
@@ -493,13 +523,13 @@ export function ContentImportTool({
                 </button>
               ) : null}
               <label className="contentImportFormatSelect">
-                <ContentFormatIcon format={selectedFormat} size={15} stroke={1.7} />
+                <ContentImportFormatIcon format={selectedFormat} size={15} stroke={1.7} />
                 <span>{copy.format}</span>
                 <select
                   aria-label={copy.format}
                   value={activeSource?.formatHint ?? 'auto'}
                   onChange={(event) => handleFormat(
-                    event.currentTarget.value as ContentInputFormat | 'auto'
+                    event.currentTarget.value as ContentImportSourceFormat | 'auto'
                   )}
                 >
                   <option value="auto">
@@ -507,12 +537,8 @@ export function ContentImportTool({
                       ? ` · ${FORMAT_LABELS[detectedFormat]}`
                       : ''}
                   </option>
-                  {CONTENT_INPUT_FORMATS.map((format) => (
-                    <option
-                      key={format}
-                      value={format}
-                      disabled={Boolean(candidates && candidates[format] === null)}
-                    >
+                  {CONTENT_IMPORT_SOURCE_FORMATS.map((format) => (
+                    <option key={format} value={format}>
                       {FORMAT_LABELS[format]}
                     </option>
                   ))}
@@ -641,7 +667,7 @@ async function prepareCandidates({
   copy
 }: {
   input: string
-  formatHint: ContentInputFormat | null
+  formatHint: ContentImportSourceFormat | null
   clipboardPayload: EditorClipboardPayload | null
   target: ContentImportTarget | null
   state: EditorState
@@ -650,9 +676,9 @@ async function prepareCandidates({
   generation: number
   generationRef: MutableRefObject<number>
   ownedImagesRef: MutableRefObject<WorkspacePastedImageWriteResult[]>
-  setCandidates(value: ContentImportCandidates | null): void
-  setSelectedFormat(value: ContentInputFormat): void
-  setDetectedFormat(value: ContentInputFormat | null): void
+  setCandidates(value: ContentImportToolCandidates | null): void
+  setSelectedFormat(value: ContentImportSourceFormat): void
+  setDetectedFormat(value: ContentImportSourceFormat | null): void
   setStatus(value: ImportStatus): void
   copy: ContentImportCopy
 }): Promise<void> {
@@ -679,22 +705,23 @@ async function prepareCandidates({
         }
       }
     }
-    const planText = clipboardPayload?.plainText || clipboardPayload?.typstSource ||
-      clipboardPayload?.markdownText || clipboardPayload?.texSource || input
     const plan = await documentIntelligence.prepareContentPaste({
       workspace,
       filePath: target.filePath,
       startOffset: target.startOffset,
       endOffset: target.endOffset,
-      text: planText
+      text: input
     })
     if (generationRef.current !== generation) return
-    let htmlSource: string | null = null
-    const htmlInput = clipboardPayload
-      ? resolveRichClipboardHtml(clipboardPayload)?.html ?? ''
-      : formatHint === 'html' ? input : ''
-    const preparedHtml = htmlInput && !clipboardPayload?.codeEditor
-      ? prepareHtmlToMarkdown(htmlInput)
+    let richSource: string | null = null
+    const richInterpretation = resolveRichSourceInterpretation({
+      input,
+      formatHint,
+      clipboardPayload
+    })
+    const suppressAutomaticRichConversion = formatHint === null && clipboardPayload?.codeEditor
+    const preparedHtml = richInterpretation && !suppressAutomaticRichConversion
+      ? prepareHtmlToMarkdown(richInterpretation.html)
       : null
     if (preparedHtml?.fidelity === 'lossless') {
       const imagePaths: Array<string | null> = preparedHtml.images.map(() => null)
@@ -718,53 +745,35 @@ async function prepareCandidates({
         endOffset: target.endOffset,
         markdown
       })
-      htmlSource = htmlPlan.source
+      richSource = htmlPlan.source
     }
     if (generationRef.current !== generation) {
       await discardOwnedImages(workspacePersistence, state.workspace.rootPath, writtenImages)
       return
     }
-    let markdownSource = plan.markdownSource
-    if (clipboardPayload?.markdownText && clipboardPayload.markdownText !== planText) {
-      markdownSource = (await documentIntelligence.prepareMarkdownPaste({
-        workspace,
-        filePath: target.filePath,
-        startOffset: target.startOffset,
-        endOffset: target.endOffset,
-        markdown: clipboardPayload.markdownText
-      })).source
+    const nextCandidates: ContentImportToolCandidates = {
+      ...createContentImportCandidates({ plan }),
+      rtf: null,
+      mathml: null
     }
-    if (generationRef.current !== generation) {
-      await discardOwnedImages(workspacePersistence, state.workspace.rootPath, writtenImages)
-      return
-    }
-    const nextCandidates = {
-      ...createContentImportCandidates({ plan, htmlSource }),
-      markdown: markdownSource,
-      typst: clipboardPayload?.typstSource ?? plan.typstSource
-    }
-    const detected = resolveDetectedContentFormat({
+    if (richInterpretation) nextCandidates[richInterpretation.format] = richSource
+
+    const representationFormat = formatHint ?? formatForClipboardPayload(clipboardPayload)
+    const coreFormatHint = representationFormat && isCoreContentInputFormat(representationFormat)
+      ? representationFormat
+      : undefined
+    const detected = representationFormat ?? resolveDetectedContentFormat({
       plan,
-      typstSource: clipboardPayload?.typstSource,
-      formatHint: clipboardPayload?.markdownText !== undefined
-        ? 'markdown'
-        : clipboardPayload?.texSource !== undefined
-          ? 'tex'
-          : formatHint ?? undefined,
+      formatHint: coreFormatHint,
       codeEditorLanguage: clipboardPayload?.codeEditorLanguage,
       codeEditor: Boolean(clipboardPayload?.codeEditor),
       preferHtml: Boolean(preparedHtml?.hasRichSemantics)
     })
     setDetectedFormat(detected)
-    const preferred = resolvePreferredContentFormat({
+    const preferred = representationFormat ?? resolvePreferredContentFormat({
       plan,
       candidates: nextCandidates,
-      typstSource: clipboardPayload?.typstSource,
-      formatHint: clipboardPayload?.markdownText !== undefined
-        ? 'markdown'
-        : clipboardPayload?.texSource !== undefined
-          ? 'tex'
-          : formatHint ?? undefined,
+      formatHint: coreFormatHint,
       codeEditorLanguage: clipboardPayload?.codeEditorLanguage,
       codeEditor: Boolean(clipboardPayload?.codeEditor),
       preferHtml: Boolean(preparedHtml?.hasRichSemantics)
@@ -782,6 +791,62 @@ async function prepareCandidates({
   }
 }
 
+type RichSourceFormat = Extract<ContentImportSourceFormat, 'html' | 'rtf' | 'mathml'>
+
+function resolveRichSourceInterpretation({
+  input,
+  formatHint,
+  clipboardPayload
+}: {
+  input: string
+  formatHint: ContentImportSourceFormat | null
+  clipboardPayload: EditorClipboardPayload | null
+}): { format: RichSourceFormat; html: string } | null {
+  const explicitRichFormat = formatHint === 'html' || formatHint === 'rtf' || formatHint === 'mathml'
+    ? formatHint
+    : null
+  if (formatHint !== null && !explicitRichFormat) return null
+
+  const format = explicitRichFormat ?? richFormatForClipboardPayload(clipboardPayload)
+  if (!format) return null
+  const payload = explicitRichFormat
+    ? richPayloadForSource(input, explicitRichFormat)
+    : clipboardPayload
+  if (!payload) return null
+  const candidate = resolveRichClipboardHtml(payload)
+  return candidate ? { format, html: candidate.html } : null
+}
+
+function richPayloadForSource(
+  input: string,
+  format: RichSourceFormat
+): EditorClipboardPayload {
+  return {
+    plainText: '',
+    html: format === 'html' ? input : '',
+    ...(format === 'rtf' ? { rtf: input } : {}),
+    ...(format === 'mathml' ? { officeMathml: input } : {})
+  }
+}
+
+function richFormatForClipboardPayload(
+  payload: EditorClipboardPayload | null
+): RichSourceFormat | null {
+  if (payload?.officeMathml !== undefined) return 'mathml'
+  if (payload?.rtf !== undefined) return 'rtf'
+  if (payload?.html) return 'html'
+  return null
+}
+
+function formatForClipboardPayload(
+  payload: EditorClipboardPayload | null
+): ContentImportSourceFormat | null {
+  if (payload?.typstSource !== undefined) return 'typst'
+  if (payload?.markdownText !== undefined) return 'markdown'
+  if (payload?.texSource !== undefined) return 'tex'
+  return richFormatForClipboardPayload(payload)
+}
+
 function createDocumentContentImportTarget(state: EditorState): ContentImportTarget | null {
   const range = state.selectedSourceRange
   if (!range) return null
@@ -797,12 +862,14 @@ function createDocumentContentImportTarget(state: EditorState): ContentImportTar
   }
 }
 
-function formatForFileName(fileName: string): ContentInputFormat {
+function formatForFileName(fileName: string): ContentImportSourceFormat {
   const dot = fileName.lastIndexOf('.')
   const extension = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : ''
   if (extension === 'typ') return 'typst'
   if (extension === 'md' || extension === 'markdown') return 'markdown'
   if (extension === 'html' || extension === 'htm') return 'html'
+  if (extension === 'rtf') return 'rtf'
+  if (extension === 'mml' || extension === 'mathml') return 'mathml'
   if (extension === 'tex' || extension === 'latex') return 'tex'
   return 'plain'
 }

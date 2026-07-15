@@ -1,5 +1,7 @@
+use mitex_parser::syntax::{SyntaxKind as TexSyntaxKind, SyntaxNode as TexSyntaxNode};
 use pulldown_cmark::{Event, Options, Parser, Tag};
 use serde::Serialize;
+use tylax::{core::latex2typst::context::MERGED_SPEC, latex_document_to_typst};
 use typst::syntax::{LinkedNode, Source, SyntaxKind};
 
 use crate::markdown::{
@@ -23,6 +25,7 @@ pub struct ContentPastePlan {
     pub plain_source: String,
     pub markdown_source: String,
     pub typst_source: String,
+    pub tex_source: Option<String>,
     pub imported_math: crate::markdown::MarkdownMathRequirements,
 }
 
@@ -31,6 +34,7 @@ pub fn prepare_content_paste(
     bindings: MarkdownMathBindings,
 ) -> Result<ContentPastePlan, String> {
     let detected_format = detect_content_input_format(text);
+    let tex_source = convert_latex_to_typst(text);
     let MarkdownPastePlan {
         source: markdown_source,
         imported_math,
@@ -41,6 +45,7 @@ pub fn prepare_content_paste(
         plain_source: escape_plain_text_to_typst(text),
         markdown_source,
         typst_source: text.to_owned(),
+        tex_source,
         imported_math,
     })
 }
@@ -56,13 +61,81 @@ pub fn detect_content_input_format(text: &str) -> ContentInputFormat {
     }
 
     let typst = typst_evidence(text);
+    let tex = tex_evidence(text);
+    if tex.has_source_structure {
+        return ContentInputFormat::Tex;
+    }
+    if tex.valid && tex.score > 0 && tex.score > typst.score && tex.score >= markdown.markup {
+        return ContentInputFormat::Tex;
+    }
     if typst.valid && typst.score > 0 && typst.score >= markdown.markup {
         return ContentInputFormat::Typst;
+    }
+    if tex.valid && tex.score > 0 && tex.score >= markdown.markup {
+        return ContentInputFormat::Tex;
     }
     if markdown.markup > 0 {
         return ContentInputFormat::Markdown;
     }
     ContentInputFormat::Plain
+}
+
+fn convert_latex_to_typst(text: &str) -> Option<String> {
+    let source = latex_document_to_typst(text);
+    (!source.trim().is_empty()).then_some(source)
+}
+
+#[derive(Default)]
+struct TexEvidence {
+    valid: bool,
+    score: usize,
+    has_source_structure: bool,
+}
+
+fn tex_evidence(text: &str) -> TexEvidence {
+    let tree = mitex_parser::parse(text, MERGED_SPEC.clone());
+    let mut evidence = TexEvidence {
+        valid: true,
+        score: 0,
+        has_source_structure: false,
+    };
+    collect_tex_evidence(&tree, &mut evidence);
+    evidence
+}
+
+fn collect_tex_evidence(node: &TexSyntaxNode, evidence: &mut TexEvidence) {
+    if node.kind() == TexSyntaxKind::ItemCmd {
+        let command_name = node
+            .children_with_tokens()
+            .filter_map(|element| element.into_token())
+            .find(|token| token.kind() == TexSyntaxKind::ClauseCommandName)
+            .map(|token| token.text().trim_start_matches('\\').to_owned());
+        if command_name
+            .as_deref()
+            .is_some_and(|name| MERGED_SPEC.get(name).is_some())
+        {
+            evidence.score += 4;
+            evidence.has_source_structure = true;
+        }
+    }
+    evidence.score += match node.kind() {
+        TexSyntaxKind::ItemEnv => {
+            evidence.has_source_structure = true;
+            8
+        }
+        TexSyntaxKind::ItemFormula => 3,
+        _ => 0,
+    };
+    for child in node.children() {
+        collect_tex_evidence(&child, evidence);
+    }
+    if node
+        .children_with_tokens()
+        .filter_map(|element| element.into_token())
+        .any(|token| token.kind() == TexSyntaxKind::TokenError)
+    {
+        evidence.valid = false;
+    }
 }
 
 /// Produce markup source that renders the clipboard's text literally.
@@ -205,6 +278,22 @@ mod tests {
             detect_content_input_format("<h1>HTML heading</h1><p>Body</p>"),
             ContentInputFormat::Html
         );
+        assert_eq!(
+            detect_content_input_format(
+                "\\documentclass{article}\n\\begin{document}Hello\\end{document}"
+            ),
+            ContentInputFormat::Tex
+        );
+        assert_eq!(
+            detect_content_input_format(
+                "\\documentclass{article}\n\\usepackage{graphicx}\n\\section{Introduction}"
+            ),
+            ContentInputFormat::Tex
+        );
+        assert_eq!(
+            detect_content_input_format(r"C:\\Users\\orange\\document.typ"),
+            ContentInputFormat::Plain
+        );
     }
 
     #[test]
@@ -212,6 +301,14 @@ mod tests {
         assert_eq!(
             detect_content_input_format("*strong* and _emphasis_"),
             ContentInputFormat::Markdown
+        );
+        let latex_with_markdown_like_body = format!(
+            "\\documentclass{{article}}\n\\begin{{document}}\n{}\\end{{document}}",
+            "Text with _underscores_ and [brackets].\n".repeat(32)
+        );
+        assert_eq!(
+            detect_content_input_format(&latex_with_markdown_like_body),
+            ContentInputFormat::Tex
         );
     }
 
@@ -234,5 +331,33 @@ mod tests {
         );
         assert_eq!(plan.typst_source, "Formula: $x^2$");
         assert_eq!(plan.plain_source, "Formula: \\$x^2\\$");
+    }
+
+    #[test]
+    fn prepares_an_ast_converted_latex_candidate() {
+        let plan = prepare_content_paste(
+            "\\documentclass{article}\n\\begin{document}\\section{Intro}Hello\\end{document}",
+            MarkdownMathBindings::default(),
+        )
+        .unwrap();
+
+        assert_eq!(plan.detected_format, ContentInputFormat::Tex);
+        let source = plan
+            .tex_source
+            .expect("valid LaTeX should produce a Typst candidate");
+        assert!(source.contains("= Intro"), "converted source: {source}");
+        assert!(source.contains("Hello"), "converted source: {source}");
+    }
+
+    #[test]
+    fn keeps_the_converter_result_available_for_diagnostic_preview() {
+        let plan = prepare_content_paste(
+            "\\documentclass{article}\n\\begin{document}",
+            MarkdownMathBindings::default(),
+        )
+        .unwrap();
+
+        assert_eq!(plan.detected_format, ContentInputFormat::Tex);
+        assert!(plan.tex_source.is_some());
     }
 }
