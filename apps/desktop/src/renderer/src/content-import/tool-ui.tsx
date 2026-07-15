@@ -38,6 +38,7 @@ import {
 } from '../clipboard/content-import-model'
 import { ContentFormatIcon } from '../clipboard/content-format-icon'
 import { finishHtmlToMarkdown, prepareHtmlToMarkdown } from '../clipboard/html-to-markdown'
+import { resolveRichClipboardHtml } from '../clipboard/office-rich-text'
 import {
   clipboardPayloadForContentImportSource,
   createBlankContentImportSource,
@@ -689,7 +690,9 @@ async function prepareCandidates({
     })
     if (generationRef.current !== generation) return
     let htmlSource: string | null = null
-    const htmlInput = clipboardPayload?.html || (formatHint === 'html' ? input : '')
+    const htmlInput = clipboardPayload
+      ? resolveRichClipboardHtml(clipboardPayload)?.html ?? ''
+      : formatHint === 'html' ? input : ''
     const preparedHtml = htmlInput && !clipboardPayload?.codeEditor
       ? prepareHtmlToMarkdown(htmlInput)
       : null

@@ -112,4 +112,27 @@ describe('clipboard conversion boundary', () => {
       texSource: '\\frac{1}{2}'
     })
   })
+
+  test('captures Office MathML and RTF representations from a paste event', () => {
+    const mathml = '<math><mi>x</mi></math>'
+    const rtf = '{\\rtf1\\ansi x}'
+    const values = new Map<string, string>([
+      ['text/plain', 'x'],
+      ['MathML', mathml],
+      ['text/rtf', rtf]
+    ])
+    const data = {
+      types: Array.from(values.keys()),
+      getData: (type: string) => values.get(type) ?? ''
+    } as unknown as DataTransfer
+
+    expect(createEditorClipboardPayload(data)).toMatchObject({
+      officeMathml: mathml,
+      rtf,
+      representations: expect.arrayContaining([
+        { mimeType: 'MathML', text: mathml },
+        { mimeType: 'text/rtf', text: rtf }
+      ])
+    })
+  })
 })

@@ -54,4 +54,16 @@ describe('editor clipboard payload', () => {
       representations: [{ mimeType: '', text: '' }]
     })).toBeNull()
   })
+
+  test('preserves Office semantic clipboard sources across IPC', () => {
+    expect(normalizeEditorClipboardPayload({
+      plainText: 'x',
+      html: '',
+      officeMathml: '<math><mi>x</mi></math>',
+      rtf: '{\\rtf1\\ansi x}'
+    })).toMatchObject({
+      officeMathml: '<math><mi>x</mi></math>',
+      rtf: '{\\rtf1\\ansi x}'
+    })
+  })
 })

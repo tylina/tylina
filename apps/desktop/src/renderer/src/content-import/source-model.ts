@@ -1,6 +1,8 @@
 import type { ContentInputFormat } from '@tylina/document-intelligence'
 import {
   MARKDOWN_CLIPBOARD_MIME,
+  OFFICE_MATHML_CLIPBOARD_MIMES,
+  RTF_CLIPBOARD_MIME,
   TEX_CLIPBOARD_MIMES,
   TYLINA_TYPST_SOURCE_MIME,
   type EditorClipboardPayload,
@@ -114,6 +116,10 @@ export function clipboardPayloadForContentImportSource(
   if ((TEX_CLIPBOARD_MIMES as readonly string[]).includes(source.mimeType)) {
     base.texSource = source.text
   }
+  if ((OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(source.mimeType)) {
+    base.officeMathml = source.text
+  }
+  if (source.mimeType === RTF_CLIPBOARD_MIME) base.rtf = source.text
   if (source.codeEditor) base.codeEditor = true
   if (source.codeEditorLanguage) base.codeEditorLanguage = source.codeEditorLanguage
   return base
@@ -134,6 +140,12 @@ function clipboardRepresentations(
       : []),
     ...(payload.texSource !== undefined
       ? [{ mimeType: TEX_CLIPBOARD_MIMES[0], text: payload.texSource }]
+      : []),
+    ...(payload.officeMathml !== undefined
+      ? [{ mimeType: OFFICE_MATHML_CLIPBOARD_MIMES[0], text: payload.officeMathml }]
+      : []),
+    ...(payload.rtf !== undefined
+      ? [{ mimeType: RTF_CLIPBOARD_MIME, text: payload.rtf }]
       : [])
   ])
 }
@@ -156,6 +168,8 @@ function formatHintForRepresentation(
   if (mimeType === TYLINA_TYPST_SOURCE_MIME) return 'typst'
   if (mimeType === MARKDOWN_CLIPBOARD_MIME) return 'markdown'
   if ((TEX_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'tex'
+  if ((OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'html'
+  if (mimeType === RTF_CLIPBOARD_MIME) return 'html'
   if (mimeType === 'text/html') return 'html'
   if (mimeType !== 'text/plain') return 'plain'
   if (payload.codeEditorLanguage === 'typst') return 'typst'
@@ -189,11 +203,18 @@ function preferredClipboardRepresentation(
     )
   }
   if (payload.codeEditor) return find('text/plain')
+  if (payload.officeMathml !== undefined) {
+    return sources.find((source) =>
+      source.mimeType !== null &&
+      (OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(source.mimeType)
+    )
+  }
   if (payload.html) {
     const prepared = prepareHtmlToMarkdown(payload.html)
     if (prepared.fidelity === 'lossless' && prepared.hasRichSemantics) {
       return find('text/html')
     }
   }
+  if (payload.rtf !== undefined) return find(RTF_CLIPBOARD_MIME)
   return find('text/plain')
 }

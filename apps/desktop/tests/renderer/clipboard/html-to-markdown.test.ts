@@ -37,6 +37,24 @@ describe('semantic HTML to Markdown conversion', () => {
     expect(result.markdown).not.toContain('VISUAL DISPLAY DUPLICATE')
   })
 
+  test('converts Microsoft 365 Presentation MathML without a TeX annotation', () => {
+    const result = convertHtmlToMarkdown(`
+      <math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+        <mrow>
+          <mi>x</mi><mo>=</mo>
+          <mfrac>
+            <mrow><mo>−</mo><mi>b</mi><mo>±</mo><msqrt><mrow><msup><mi>b</mi><mn>2</mn></msup><mo>−</mo><mn>4</mn><mi>a</mi><mi>c</mi></mrow></msqrt></mrow>
+            <mrow><mn>2</mn><mi>a</mi></mrow>
+          </mfrac>
+        </mrow>
+      </math>
+    `)
+
+    expect(result.fidelity).toBe('lossless')
+    expect(result.extractedMathCount).toBe(1)
+    expect(result.markdown).toContain('\\frac{- b \\pm \\sqrt{b^{2} - 4 a c}}{2 a}')
+  })
+
   test('rejects rendered-only hidden math instead of inventing TeX from KaTeX layout', () => {
     const result = convertHtmlToMarkdown(`
       <p>Pythagoras:
@@ -69,6 +87,34 @@ describe('semantic HTML to Markdown conversion', () => {
     expect(result.markdown).toContain('---: |')
     expect(result.markdown).toContain('**Alpha**')
     expect(result.markdown).toContain('[1](https://example.com/a)')
+  })
+
+  test('preserves an Excel clipboard table as a GFM table', () => {
+    const result = convertHtmlToMarkdown(`
+      <table xmlns:x="urn:schemas-microsoft-com:office:excel">
+        <tr><th>项目</th><th>数值</th><th>说明</th></tr>
+        <tr><td>Alpha</td><td>1</td><td><strong>已完成</strong></td></tr>
+        <tr><td>Beta</td><td>2</td><td>进行中</td></tr>
+      </table>
+    `)
+
+    expect(result.fidelity).toBe('lossless')
+    expect(result.markdown).toContain('| 项目')
+    expect(result.markdown).toContain('| Alpha')
+    expect(result.markdown).toContain('**已完成**')
+  })
+
+  test('preserves semantic Word and PowerPoint clipboard text', () => {
+    const result = convertHtmlToMarkdown(`
+      <h2>季度总结</h2>
+      <p>这是 <strong>重点</strong>，并包含 <em>说明</em>。</p>
+      <ul><li>第一项</li><li>第二项</li></ul>
+    `)
+
+    expect(result.fidelity).toBe('lossless')
+    expect(result.markdown).toContain('## 季度总结')
+    expect(result.markdown).toContain('这是 **重点**，并包含 *说明*。')
+    expect(result.markdown).toContain('* 第一项')
   })
 
   test('reports table spans that GFM cannot preserve', () => {

@@ -61,4 +61,36 @@ describe('content import source tabs', () => {
       codeEditorLanguage: 'typescript'
     })
   })
+
+  test('keeps Office MathML and RTF as inspectable source tabs and prefers MathML', () => {
+    let id = 0
+    const mathml = '<math><mi>x</mi></math>'
+    const rtf = '{\\rtf1\\ansi x}'
+    const result = createClipboardContentImportSources({
+      payload: {
+        plainText: 'x',
+        html: '<p>x</p>',
+        officeMathml: mathml,
+        rtf,
+        representations: [
+          { mimeType: 'text/plain', text: 'x' },
+          { mimeType: 'text/html', text: '<p>x</p>' },
+          { mimeType: 'MathML', text: mathml },
+          { mimeType: 'text/rtf', text: rtf }
+        ]
+      },
+      createId: () => `source-${id++}`,
+      emptyLabel: 'Untitled'
+    })
+
+    const mathSource = result.sources.find((source) => source.mimeType === 'MathML')!
+    const rtfSource = result.sources.find((source) => source.mimeType === 'text/rtf')!
+    expect(mathSource).toMatchObject({ selectedFormat: 'html' })
+    expect(rtfSource).toMatchObject({ selectedFormat: 'html' })
+    expect(result.activeSourceId).toBe(mathSource.id)
+    expect(clipboardPayloadForContentImportSource(mathSource)).toMatchObject({
+      officeMathml: mathml
+    })
+    expect(clipboardPayloadForContentImportSource(rtfSource)).toMatchObject({ rtf })
+  })
 })

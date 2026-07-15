@@ -3,6 +3,8 @@ export const VSCODE_EDITOR_DATA_MIME = 'vscode-editor-data'
 export const VSCODE_COPY_METADATA_MIME = 'application/vnd.code.copymetadata'
 export const MARKDOWN_CLIPBOARD_MIME = 'text/markdown'
 export const TEX_CLIPBOARD_MIMES = ['text/x-tex', 'text/latex', 'application/x-tex'] as const
+export const RTF_CLIPBOARD_MIME = 'text/rtf'
+export const OFFICE_MATHML_CLIPBOARD_MIMES = ['MathML', 'MathML Presentation'] as const
 
 export const CLIPBOARD_PASTE_MODES = [
   'smart',
@@ -24,6 +26,8 @@ export interface EditorClipboardPayload {
   typstSource?: string
   markdownText?: string
   texSource?: string
+  officeMathml?: string
+  rtf?: string
   codeEditor?: boolean
   codeEditorLanguage?: string
   representations?: EditorClipboardRepresentation[]
@@ -43,6 +47,8 @@ export function normalizeEditorClipboardPayload(value: unknown): EditorClipboard
   }
   if (value.markdownText !== undefined && typeof value.markdownText !== 'string') return null
   if (value.texSource !== undefined && typeof value.texSource !== 'string') return null
+  if (value.officeMathml !== undefined && typeof value.officeMathml !== 'string') return null
+  if (value.rtf !== undefined && typeof value.rtf !== 'string') return null
   if (value.codeEditor !== undefined && typeof value.codeEditor !== 'boolean') {
     return null
   }
@@ -60,6 +66,8 @@ export function normalizeEditorClipboardPayload(value: unknown): EditorClipboard
     ...(value.typstSource !== undefined ? { typstSource: value.typstSource } : {}),
     ...(value.markdownText !== undefined ? { markdownText: value.markdownText } : {}),
     ...(value.texSource !== undefined ? { texSource: value.texSource } : {}),
+    ...(value.officeMathml !== undefined ? { officeMathml: value.officeMathml } : {}),
+    ...(value.rtf !== undefined ? { rtf: value.rtf } : {}),
     ...(value.codeEditor !== undefined ? { codeEditor: value.codeEditor } : {}),
     ...(value.codeEditorLanguage !== undefined
       ? { codeEditorLanguage: value.codeEditorLanguage }

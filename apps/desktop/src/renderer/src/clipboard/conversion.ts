@@ -1,6 +1,8 @@
 import {
   TYLINA_TYPST_SOURCE_MIME,
   MARKDOWN_CLIPBOARD_MIME,
+  OFFICE_MATHML_CLIPBOARD_MIMES,
+  RTF_CLIPBOARD_MIME,
   TEX_CLIPBOARD_MIMES,
   VSCODE_COPY_METADATA_MIME,
   VSCODE_EDITOR_DATA_MIME,
@@ -22,6 +24,10 @@ export function createEditorClipboardPayload(data: DataTransfer): EditorClipboar
   const texSource = TEX_CLIPBOARD_MIMES
     .map((mime) => data.getData(mime))
     .find(Boolean)
+  const officeMathml = OFFICE_MATHML_CLIPBOARD_MIMES
+    .map((mime) => data.getData(mime))
+    .find(Boolean)
+  const rtf = data.getData(RTF_CLIPBOARD_MIME)
   const types = Array.from(data.types ?? [])
   const codeEditor = [VSCODE_EDITOR_DATA_MIME, VSCODE_COPY_METADATA_MIME].some(
     (mime) => types.includes(mime) || Boolean(data.getData(mime))
@@ -33,6 +39,8 @@ export function createEditorClipboardPayload(data: DataTransfer): EditorClipboar
     TYLINA_TYPST_SOURCE_MIME,
     MARKDOWN_CLIPBOARD_MIME,
     ...TEX_CLIPBOARD_MIMES,
+    ...OFFICE_MATHML_CLIPBOARD_MIMES,
+    RTF_CLIPBOARD_MIME,
     VSCODE_COPY_METADATA_MIME,
     VSCODE_EDITOR_DATA_MIME
   ].flatMap((mimeType) => {
@@ -45,6 +53,8 @@ export function createEditorClipboardPayload(data: DataTransfer): EditorClipboar
     ...(typstSource || types.includes(TYLINA_TYPST_SOURCE_MIME) ? { typstSource } : {}),
     ...(markdownText || types.includes(MARKDOWN_CLIPBOARD_MIME) ? { markdownText } : {}),
     ...(texSource ? { texSource } : {}),
+    ...(officeMathml ? { officeMathml } : {}),
+    ...(rtf || types.includes(RTF_CLIPBOARD_MIME) ? { rtf } : {}),
     ...(codeEditor ? { codeEditor: true } : {}),
     ...(codeEditorLanguage ? { codeEditorLanguage } : {}),
     representations

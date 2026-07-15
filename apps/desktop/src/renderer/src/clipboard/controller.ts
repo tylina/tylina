@@ -32,6 +32,10 @@ import {
   type PreparedHtmlToMarkdown
 } from './html-to-markdown'
 import {
+  hasRichClipboardRepresentation,
+  richClipboardHtmlCandidates
+} from './office-rich-text'
+import {
   createContentImportCandidates,
   resolveDetectedContentFormat,
   resolvePreferredContentFormat,
@@ -225,20 +229,18 @@ function resolveHtmlPaste(
     surface === 'document' &&
     command.payload.typstSource === undefined &&
     !command.payload.codeEditor &&
-    Boolean(command.payload.html)
+    hasRichClipboardRepresentation(command.payload)
   )
   if (!shouldConvertHtml) return null
 
-  const prepared = prepareHtmlToMarkdown(command.payload.html)
-  if (prepared.fidelity !== 'lossless') {
+  const candidate = prepareRichClipboardCandidate(command, command.mode === 'smart')
+  if (!candidate) {
     if (command.mode === 'rich-text') {
-      console.error('Rich-text paste cannot be converted without losing semantics',
-        prepared.diagnostics)
+      console.error('Rich-text paste cannot be converted without losing semantics')
     }
     return null
   }
-  if (command.mode === 'smart' && !prepared.hasRichSemantics) return null
-  return prepared
+  return candidate.prepared
 }
 
 function applyPlainFallback(
@@ -373,7 +375,8 @@ async function prepareAndApplySmartContentPaste({
 }): Promise<void> {
   let written: WorkspacePastedImageWriteResult[] = []
   try {
-    const preparedHtml = prepareSmartHtmlCandidate(command)
+    const richCandidate = prepareSmartHtmlCandidate(command)
+    const preparedHtml = richCandidate?.prepared ?? null
     const imagePaths: Array<string | null> = preparedHtml?.images.map(() => null) ?? []
     if (preparedHtml && preparedHtml.images.length > 0 && workspacePersistence) {
       const imported = await workspacePersistence.importRichPasteImages({
@@ -471,7 +474,7 @@ async function prepareAndApplySmartContentPaste({
           : command.payload.codeEditorLanguage === 'typst'
             ? { typst: 'vscode-editor-data · Typst' }
             : {}),
-        ...(command.payload.html ? { html: 'text/html' } : {}),
+        ...(richCandidate ? { html: richCandidate.origin } : {}),
         ...(command.payload.texSource !== undefined ? { tex: 'text/x-tex' } : {})
       }
     })
@@ -488,18 +491,38 @@ async function prepareAndApplySmartContentPaste({
 
 function prepareSmartHtmlCandidate(
   command: EditorPasteCommand
-): PreparedHtmlToMarkdown | null {
+): PreparedRichClipboardCandidate | null {
   if (
     command.payload.typstSource !== undefined ||
     command.payload.markdownText !== undefined ||
     command.payload.texSource !== undefined ||
     command.payload.codeEditor ||
-    !command.payload.html
+    !hasRichClipboardRepresentation(command.payload)
   ) {
     return null
   }
-  const prepared = prepareHtmlToMarkdown(command.payload.html)
-  return prepared.fidelity === 'lossless' && prepared.hasRichSemantics ? prepared : null
+  return prepareRichClipboardCandidate(command, true)
+}
+
+interface PreparedRichClipboardCandidate {
+  prepared: PreparedHtmlToMarkdown
+  origin: string
+}
+
+function prepareRichClipboardCandidate(
+  command: EditorPasteCommand,
+  requireRichSemantics: boolean
+): PreparedRichClipboardCandidate | null {
+  for (const candidate of richClipboardHtmlCandidates(command.payload)) {
+    const prepared = prepareHtmlToMarkdown(candidate.html)
+    if (
+      prepared.fidelity === 'lossless' &&
+      (!requireRichSemantics || prepared.hasRichSemantics)
+    ) {
+      return { prepared, origin: candidate.origin }
+    }
+  }
+  return null
 }
 
 async function prepareAndApplyHtmlPaste({

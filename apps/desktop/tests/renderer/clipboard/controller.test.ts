@@ -229,6 +229,70 @@ describe('editor clipboard controller', () => {
     )
   })
 
+  test('routes Microsoft 365 Presentation MathML through the MiTeX provider path', async () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '#import "@preview/mitex:0.2.7": mi\n\n#mi(`x^2`)',
+      importedMath: { inline: true, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste,
+        prepareContentPaste: vi.fn().mockResolvedValue(contentPastePlan({ text: 'x²' }))
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'x²'],
+      ['text/html', '<p><m:oMath>x²</m:oMath></p>'],
+      ['MathML', '<math><msup><mi>x</mi><mn>2</mn></msup></math>']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith(expect.objectContaining({
+      markdown: '$x^{2}$\n'
+    }))
+    expect(paste).toHaveBeenCalledWith(
+      '#import "@preview/mitex:0.2.7": mi\n\n#mi(`x^2`)'
+    )
+  })
+
+  test('uses semantic RTF when PowerPoint HTML only contains visual styling', async () => {
+    const state = createCaretState('Before ', 7)
+    let session: Parameters<NonNullable<Parameters<typeof createEditorClipboardController>[0]['onPasteSessionChange']>>[0] = null
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: '#strong[Important]',
+      importedMath: { inline: false, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste,
+        prepareContentPaste: vi.fn().mockResolvedValue(contentPastePlan({ text: 'Important' }))
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      onPasteSessionChange: (next) => { session = next }
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Important'],
+      ['text/html', '<div><span style="font-weight: 700">Important</span></div>'],
+      ['text/rtf', '{\\rtf1\\ansi \\b Important\\b0}']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+    expect(prepareMarkdownPaste).toHaveBeenCalledWith(expect.objectContaining({
+      markdown: '**Important**\n'
+    }))
+    expect(session).toMatchObject({ origins: { html: 'text/rtf' } })
+  })
+
   test('uses VS Code language metadata and switches the selected insertion atomically', async () => {
     let state = createCaretState('Before ', 7)
     let session: Parameters<NonNullable<Parameters<typeof createEditorClipboardController>[0]['onPasteSessionChange']>>[0] = null

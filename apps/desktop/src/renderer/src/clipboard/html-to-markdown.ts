@@ -11,7 +11,9 @@ import type {
   Text as MdastText
 } from 'mdast'
 import { fromHtml } from 'hast-util-from-html'
+import { toHtml } from 'hast-util-to-html'
 import { toMdast, type Handle as HastElementHandler } from 'hast-util-to-mdast'
+import { MathMLToLaTeX } from 'mathml-to-latex'
 import { gfmToMarkdown } from 'mdast-util-gfm'
 import {
   mathToMarkdown,
@@ -69,7 +71,7 @@ export function prepareHtmlToMarkdown(html: string): PreparedHtmlToMarkdown {
 
   let extractedMathCount = 0
   const handleMath: HastElementHandler = (state, element) => {
-    const latex = readMathTexAnnotation(element)
+    const latex = readMathLatex(element)
     if (latex === null) return undefined
     extractedMathCount += 1
     const result: MdastInlineMath | MdastMath = isDisplayMath(element)
@@ -127,11 +129,11 @@ function inspectHtmlTree(
   let hasRichSemantics = false
   visitHast(root, (element) => {
     if (RICH_HTML_ELEMENTS.has(element.tagName)) hasRichSemantics = true
-    if (element.tagName === 'math' && readMathTexAnnotation(element) === null) {
+    if (element.tagName === 'math' && readMathLatex(element) === null) {
       diagnostics.push(createDiagnostic(
         'missing-tex-annotation',
         'unsupported',
-        'MathML does not provide an application/x-tex annotation.',
+        'MathML could not be converted to TeX.',
         element
       ))
     }
@@ -212,6 +214,25 @@ function removeHiddenPresentation(
   children.splice(0, children.length, ...visibleChildren)
 }
 
+function readMathLatex(math: HastElement): string | null {
+  const cached = mathLatexCache.get(math)
+  if (cached !== undefined) return cached
+  const annotated = readMathTexAnnotation(math)
+  if (annotated !== null) {
+    mathLatexCache.set(math, annotated)
+    return annotated
+  }
+  try {
+    const latex = MathMLToLaTeX.convert(toHtml(math)).trim()
+    const result = latex || null
+    mathLatexCache.set(math, result)
+    return result
+  } catch {
+    mathLatexCache.set(math, null)
+    return null
+  }
+}
+
 function readMathTexAnnotation(math: HastElement): string | null {
   for (const child of math.children) {
     if (child.type !== 'element' || child.tagName !== 'semantics') continue
@@ -238,7 +259,7 @@ function isDisplayMath(math: HastElement): boolean {
 
 function containsAnnotatedMath(node: HastNode): boolean {
   if (node.type === 'element' && node.tagName === 'math') {
-    return readMathTexAnnotation(node) !== null
+    return readMathLatex(node) !== null
   }
   return 'children' in node && node.children.some((child) => containsAnnotatedMath(child))
 }
@@ -361,3 +382,5 @@ const UNSUPPORTED_HTML_ELEMENTS = new Set([
 ])
 
 const MEANINGFUL_EMPTY_ELEMENTS = new Set(['img', 'input', 'video', 'audio', 'canvas', 'svg'])
+
+const mathLatexCache = new WeakMap<HastElement, string | null>()
