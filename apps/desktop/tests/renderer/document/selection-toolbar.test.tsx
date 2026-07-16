@@ -85,6 +85,7 @@ function createToolbar({
     <div onPointerDown={parentPointerDown}>
       <DocumentSelectionToolbar
         anchorBox={{ pageIndex: 0, x: 20, y: 30, width: 40, height: 12 }}
+        selectionBoxes={[{ pageIndex: 0, x: 20, y: 30, width: 40, height: 12 }]}
         pageSize={{ width: 100, height: 100 }}
         selectedVisualStructure={selectedVisualStructure}
         onFormat={onFormat}

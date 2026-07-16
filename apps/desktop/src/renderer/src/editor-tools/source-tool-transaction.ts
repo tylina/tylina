@@ -58,7 +58,8 @@ export function createSourceToolPlannedEdit({
 
 export function createSourceToolPreviewWorkspace(
   workspace: WorkspaceState,
-  edit: SourceToolPlannedEdit
+  edit: SourceToolPlannedEdit,
+  blankDocument = false
 ): WorkspaceState {
   const file = workspace.files[edit.filePath]
   if (!file) throw new Error('visual tool target file is missing')
@@ -68,10 +69,11 @@ export function createSourceToolPreviewWorkspace(
       ...workspace.files,
       [edit.filePath]: {
         ...file,
-        contents:
-          file.contents.slice(0, edit.startOffset) +
-          edit.replacement +
-          file.contents.slice(edit.endOffset)
+        contents: blankDocument
+          ? edit.replacement
+          : file.contents.slice(0, edit.startOffset) +
+            edit.replacement +
+            file.contents.slice(edit.endOffset)
       }
     },
     sourceRevision: workspace.sourceRevision + 1

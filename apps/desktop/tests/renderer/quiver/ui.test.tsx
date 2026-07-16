@@ -29,8 +29,10 @@ describe('Quiver tool UI', () => {
     const props = {
       isOpen: true,
       state: idleState(),
+      previewOnBlankDocument: false,
       onClose: vi.fn(),
       onPreview,
+      onPreviewOnBlankDocumentChange: vi.fn(),
       onInsert: vi.fn(),
       onBridgeError: vi.fn(),
       editorUrl: 'about:blank'
@@ -115,8 +117,40 @@ describe('Quiver tool UI', () => {
     const buttons = Array.from(
       container.querySelectorAll<HTMLButtonElement>('.quiverToolActions button')
     )
+    expect(buttons[0].disabled).toBe(false)
     expect(buttons[1].disabled).toBe(false)
     expect(container.querySelector('.quiverPreviewPages img')).not.toBeNull()
+    const [, sourceTab] = container.querySelectorAll<HTMLButtonElement>(
+      '.editorToolResultTabs [role="tab"]'
+    )
+    act(() => sourceTab.click())
+    expect(container.querySelector('.quiverPreviewPages')).toBeNull()
+    expect(container.querySelector('.quiverSourcePanel')?.textContent).toContain('#{[diagram]}')
+
+    await act(async () => root.render(
+      <QuiverToolModal
+        {...props}
+        state={{
+          ...idleState(),
+          stage: 'compiling',
+          draft: {
+            edit: {
+              filePath: '/workspace/main.typ',
+              startOffset: 0,
+              endOffset: 0,
+              before: '',
+              replacement: '#{[diagram]}'
+            },
+            incompatibilities: []
+          }
+        }}
+      />
+    ))
+    const compilingButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.quiverToolActions button')
+    )
+    expect(compilingButtons[0].disabled).toBe(false)
+    expect(compilingButtons[1].disabled).toBe(false)
   })
 })
 

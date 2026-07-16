@@ -255,19 +255,6 @@ fn run_query(
                 &model,
             )?,
         }),
-        QueryInput::PrepareChecklistInsertion {
-            file_path,
-            start_offset,
-            end_offset,
-            model,
-        } => Ok(SidecarResponse::SourceEditPlan {
-            source_edit_plan: snapshot.prepare_checklist_insertion(
-                file_path,
-                start_offset,
-                end_offset,
-                &model,
-            )?,
-        }),
         QueryInput::PrepareDocumentSetup { file_path, model } => {
             Ok(SidecarResponse::SourceEditPlan {
                 source_edit_plan: snapshot.prepare_document_setup(file_path, &model)?,

@@ -111,10 +111,10 @@ export function createInitialMathConversionPreference(): MathConversionPreferenc
     return (
       normalizeMathConversionPreference(
         window.localStorage.getItem(MATH_CONVERSION_STORAGE_KEY)
-      ) ?? 'mitex'
+      ) ?? 'native-typst'
     )
   } catch {
-    return 'mitex'
+    return 'native-typst'
   }
 }
 

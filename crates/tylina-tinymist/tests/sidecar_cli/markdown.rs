@@ -133,7 +133,8 @@ fn markdown_paste_imports_missing_math_bindings_once() {
             "filePath": MAIN_FILE,
             "startOffset": source.len(),
             "endOffset": source.len(),
-            "markdown": "Inline $x$.\n\n$$y$$\n\nMore $z$."
+            "markdown": "Inline $x$.\n\n$$y$$\n\nMore $z$.",
+            "mathConversionMode": "mitex"
         }),
     ));
 
@@ -161,7 +162,8 @@ fn markdown_paste_reuses_math_bindings_available_at_the_insertion_point() {
             "filePath": MAIN_FILE,
             "startOffset": source.len(),
             "endOffset": source.len(),
-            "markdown": "$x$\n\n$$y$$"
+            "markdown": "$x$\n\n$$y$$",
+            "mathConversionMode": "mitex"
         }),
     ));
 
@@ -186,7 +188,8 @@ fn markdown_paste_imports_only_the_missing_binding() {
             "filePath": MAIN_FILE,
             "startOffset": source.len(),
             "endOffset": source.len(),
-            "markdown": "$x$\n\n$$y$$"
+            "markdown": "$x$\n\n$$y$$",
+            "mathConversionMode": "mitex"
         }),
     ));
 
@@ -207,7 +210,8 @@ fn markdown_math_paste_plan_compiles_with_real_mitex() {
             "filePath": MAIN_FILE,
             "startOffset": source.len(),
             "endOffset": source.len(),
-            "markdown": "Energy $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$"
+            "markdown": "Energy $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$",
+            "mathConversionMode": "mitex"
         }),
     ));
     let plan = response["markdownPastePlan"]["source"]
@@ -287,7 +291,8 @@ fn normalized_markdown_headings_labels_and_code_fences_compile_with_real_typst()
             "filePath": MAIN_FILE,
             "startOffset": 0,
             "endOffset": 0,
-            "markdown": markdown
+            "markdown": markdown,
+            "mathConversionMode": "mitex"
         }),
     ));
     let plan = response["markdownPastePlan"]["source"]
@@ -344,7 +349,8 @@ fn markdown_paste_checks_math_bindings_in_the_exact_insertion_scope() {
             "filePath": MAIN_FILE,
             "startOffset": inside_offset,
             "endOffset": inside_offset,
-            "markdown": "$x$\n\n$$y$$"
+            "markdown": "$x$\n\n$$y$$",
+            "mathConversionMode": "mitex"
         }),
     ));
     let outside = run_sidecar(serve_request(
@@ -355,7 +361,8 @@ fn markdown_paste_checks_math_bindings_in_the_exact_insertion_scope() {
             "filePath": MAIN_FILE,
             "startOffset": outside_offset,
             "endOffset": outside_offset,
-            "markdown": "$x$\n\n$$y$$"
+            "markdown": "$x$\n\n$$y$$",
+            "mathConversionMode": "mitex"
         }),
     ));
 

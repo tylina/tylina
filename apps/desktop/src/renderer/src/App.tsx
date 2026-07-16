@@ -172,7 +172,10 @@ export function App({
     toggleWorkspaceSidebar
   } = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
-  const mathConversionMode = useMathConversionPreference(editorSettings)
+  const {
+    mode: mathConversionMode,
+    setMode: setMathConversionMode
+  } = useMathConversionPreference(editorSettings)
   const {
     isTitlebarChromeRevealed,
     handleAppPointerMove,
@@ -413,6 +416,7 @@ export function App({
     showApi: editorTools,
     documentIntelligence,
     mathConversionMode,
+    onMathConversionModeChange: setMathConversionMode,
     editorState,
     hasActiveSourceLens: Boolean(sourceLensDraft),
     editorStateRef,
@@ -874,6 +878,7 @@ export function App({
         workspacePersistence={workspacePersistence}
         locale={locale}
         mathConversionMode={mathConversionMode}
+        onMathConversionModeChange={setMathConversionMode}
         state={editorState}
         sourceCommands={documentSourceCommandsRef.current}
         hasSourceLens={Boolean(sourceLensDraft)}

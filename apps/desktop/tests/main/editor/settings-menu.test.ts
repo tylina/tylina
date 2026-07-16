@@ -48,7 +48,7 @@ describe('editor settings menu', () => {
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
   })
 
-  test('offers MiTeX and native Typst formula conversion modes', () => {
+  test('offers native Typst before MiTeX formula conversion mode', () => {
     const onSetMode = vi.fn()
     const submenu = createMathConversionSubmenu({
       selectedMode: 'mitex',
@@ -56,11 +56,11 @@ describe('editor settings menu', () => {
     })
 
     expect(submenu.map((item) => item.label)).toEqual([
-      'MiTeX (preserve LaTeX)',
-      'Native Typst (Tylax)'
+      'Native Typst (Tylax)',
+      'MiTeX (preserve LaTeX)'
     ])
-    expect(submenu.map((item) => item.checked)).toEqual([true, false])
-    submenu[1].click?.({} as never, undefined as never, {} as never)
+    expect(submenu.map((item) => item.checked)).toEqual([false, true])
+    submenu[0].click?.({} as never, undefined as never, {} as never)
     expect(onSetMode).toHaveBeenCalledWith('native-typst')
   })
 })

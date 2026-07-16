@@ -126,7 +126,8 @@ export function createQuiverPlannedEdit({
 
 export function createQuiverPreviewWorkspace(
   workspace: WorkspaceState,
-  edit: QuiverPlannedEdit
+  edit: QuiverPlannedEdit,
+  blankDocument = false
 ): WorkspaceState {
   const file = workspace.files[edit.filePath]
   if (!file) throw new Error('The diagram target file is missing')
@@ -136,10 +137,11 @@ export function createQuiverPreviewWorkspace(
       ...workspace.files,
       [edit.filePath]: {
         ...file,
-        contents:
-          file.contents.slice(0, edit.startOffset) +
-          edit.replacement +
-          file.contents.slice(edit.endOffset)
+        contents: blankDocument
+          ? edit.replacement
+          : file.contents.slice(0, edit.startOffset) +
+            edit.replacement +
+            file.contents.slice(edit.endOffset)
       }
     },
     sourceRevision: workspace.sourceRevision + 1

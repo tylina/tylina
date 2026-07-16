@@ -120,7 +120,7 @@ const presenterService = createPresenterService({
 let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let colorTheme: ColorThemePreference = 'system'
-let mathConversion: MathConversionPreference = 'mitex'
+let mathConversion: MathConversionPreference = 'native-typst'
 let localePreference: LocalePreference = 'system'
 let applicationMenuDisplayState: ApplicationMenuDisplayState = {
   ...DEFAULT_APPLICATION_MENU_DISPLAY_STATE
@@ -361,9 +361,6 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenMathEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMathEditor),
         onOpenTableEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showTableEditor),
         onOpenMermaidEditor: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showMermaidEditor),
-        onOpenChecklistEditor: () => showRendererAction(
-          EDITOR_TOOLS_CHANNELS.showChecklistEditor
-        ),
         onOpenQuickInsert: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuickInsert),
         onOpenDocumentSetup: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showDocumentSetup),
         onInsertContent: (command) => showRendererAction(

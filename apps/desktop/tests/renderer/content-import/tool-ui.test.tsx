@@ -93,10 +93,10 @@ describe('content import tool', () => {
       'MathML'
     ])
     expect(Array.from(formatSelect.options).every((option) => !option.disabled)).toBe(true)
-    expect(Array.from(container.querySelectorAll('.contentImportResultTabs [role="tab"]'))
+    expect(Array.from(container.querySelectorAll('.editorToolResultTabs [role="tab"]'))
       .map((tab) => tab.textContent)).toEqual([
       'Preview',
-      'Converted Typst source'
+      'Source'
     ])
     expect(compileToSvgPages).toHaveBeenCalledWith({
       workspace: expect.objectContaining({
@@ -110,7 +110,7 @@ describe('content import tool', () => {
     })
 
     const blankPreview = container.querySelector(
-      '.contentImportBlankPreviewOption input'
+      '.editorToolBlankDocumentOption input'
     ) as HTMLInputElement
     await act(async () => blankPreview.click())
     await vi.waitFor(() => expect(compileToSvgPages).toHaveBeenCalledTimes(2))
@@ -301,7 +301,7 @@ describe('content import tool', () => {
     ).toBe('html'))
 
     const convertedSource = Array.from(container.querySelectorAll('[role="tab"]'))
-      .find((button) => button.textContent?.includes('Converted Typst source')) as HTMLButtonElement
+      .find((button) => button.textContent?.includes('Source')) as HTMLButtonElement
     act(() => convertedSource.click())
     expect(container.querySelector('.contentImportConvertedSource')?.textContent?.trim())
       .toBe('= Heading')

@@ -34,7 +34,7 @@ pub fn prepare_content_paste(
     text: &str,
     bindings: MarkdownMathBindings,
 ) -> Result<ContentPastePlan, String> {
-    prepare_content_paste_with_mode(text, bindings, MathConversionMode::Mitex)
+    prepare_content_paste_with_mode(text, bindings, MathConversionMode::default())
 }
 
 pub fn prepare_content_paste_with_mode(
@@ -334,8 +334,12 @@ mod tests {
 
     #[test]
     fn prepares_switchable_candidates_and_math_imports() {
-        let plan =
-            prepare_content_paste("Formula: $x^2$", MarkdownMathBindings::default()).unwrap();
+        let plan = prepare_content_paste_with_mode(
+            "Formula: $x^2$",
+            MarkdownMathBindings::default(),
+            MathConversionMode::Mitex,
+        )
+        .unwrap();
         assert_eq!(plan.detected_format, ContentInputFormat::Typst);
         assert!(
             plan.markdown_source

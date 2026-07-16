@@ -36,14 +36,14 @@ const COPY: Record<AppLocale, {
 }> = {
   en: {
     title: 'Clipboard contents',
-    convertedSource: 'Converted Typst source',
+    convertedSource: 'Source',
     converted: 'Converted',
     unavailable: 'Conversion unavailable',
     switchTo: (format) => `Use ${format}`
   },
   'zh-CN': {
     title: '剪贴板内容',
-    convertedSource: '转换后的 Typst 源码',
+    convertedSource: '源码',
     converted: '转换结果',
     unavailable: '暂不支持转换',
     switchTo: (format) => `使用${format}`

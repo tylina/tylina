@@ -7,7 +7,6 @@ export type QuickInsertIcon =
   | 'list'
   | 'math'
   | 'table'
-  | 'checklist'
   | 'diagram'
   | 'code'
   | 'link'
@@ -17,7 +16,7 @@ export type QuickInsertAction =
   | { kind: 'markup'; command: InsertMarkupCommand }
   | {
       kind: 'tool'
-      tool: 'math' | 'table' | 'checklist' | 'mermaid' | 'quiver' | 'document-setup'
+      tool: 'math' | 'table' | 'mermaid' | 'quiver' | 'document-setup'
     }
   | { kind: 'symbols' }
 
@@ -73,7 +72,6 @@ const SPECS: readonly QuickInsertSpec[] = [
   markup('outline', 'menu.outline', 'outline contents toc 目录 大纲', 'structure', 'list', 'outline'),
   tool('visual-formula', 'menu.visualFormula', 'mathlive visual formula 公式 可视化', 'math', 'math'),
   tool('visual-table', 'menu.visualTable', 'table grid spreadsheet 表格 三线表', 'table', 'table'),
-  tool('checklist', 'menu.checklist', 'checklist task todo cheq 任务清单 待办', 'checklist', 'checklist'),
   tool('mermaid', 'menu.mermaidDiagram', 'mermaid flowchart sequence diagram 流程图 时序图', 'diagram', 'mermaid'),
   tool('quiver', 'menu.commutativeDiagram', 'quiver fletcher commutative diagram 交换图', 'diagram', 'quiver'),
   tool('document-setup', 'menu.documentSetup', 'page document setup margin font 页面 文档设置 页边距', 'settings', 'document-setup'),

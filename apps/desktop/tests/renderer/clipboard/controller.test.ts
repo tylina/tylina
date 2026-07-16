@@ -652,7 +652,7 @@ describe('editor clipboard controller', () => {
       startOffset: 1,
       endOffset: 1,
       markdown: '# Heading',
-      mathConversionMode: 'mitex'
+      mathConversionMode: 'native-typst'
     })
     expect(editor.selection).toEqual({ start: 1, end: 10 })
     target.dispose()

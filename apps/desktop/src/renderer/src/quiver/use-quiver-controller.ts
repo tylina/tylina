@@ -73,6 +73,7 @@ export function useQuiverController({
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
   const [sourceInsertionRequest, setSourceInsertionRequest] =
     useState<SourceEditorInsertionRequest | null>(null)
+  const [previewOnBlankDocument, setPreviewOnBlankDocument] = useState(false)
   const [toolState, setToolState] = useState<QuiverToolState>({
     stage: 'idle', issue: null, draft: null, pages: []
   })
@@ -84,20 +85,26 @@ export function useQuiverController({
   const pendingSourceInsertionRef = useRef<PendingQuiverSourceInsertion | null>(null)
   const sourceInsertionRequestIdRef = useRef(0)
   const previewRequestRef = useRef(0)
+  const insertRequestedRef = useRef(false)
+  const lastExportResultRef = useRef<QuiverExportResult | null>(null)
+  const sourceRepositoryRef = useRef(sourceRepository)
+  const restorePrefixFocusRef = useRef(restorePrefixFocus)
+  sourceRepositoryRef.current = sourceRepository
+  restorePrefixFocusRef.current = restorePrefixFocus
 
   const restoreFocus = useCallback((surface: QuiverInsertionSession['activeSurface']): void => {
     if (surface === 'document') {
       setDocumentFocusRequest((request) => request + 1)
     } else if (surface === 'prefix') {
-      restorePrefixFocus()
+      restorePrefixFocusRef.current()
     } else {
       window.setTimeout(focusActiveMonacoEditor, 0)
     }
-  }, [restorePrefixFocus])
+  }, [])
 
   const open = useCallback((): void => {
     const state = editorStateRef.current
-    const snapshot = sourceRepository().getSnapshot()
+    const snapshot = sourceRepositoryRef.current().getSnapshot()
     const projectedState =
       state.workspace.rootPath === snapshot.rootPath &&
       state.workspace.sourceRevision === snapshot.revision
@@ -127,6 +134,9 @@ export function useQuiverController({
         }
       : null
     previewRequestRef.current += 1
+    insertRequestedRef.current = false
+    lastExportResultRef.current = null
+    setPreviewOnBlankDocument(false)
     setToolState({
       stage: hasTarget ? 'idle' : 'error',
       issue: hasActiveSourceLens
@@ -136,13 +146,14 @@ export function useQuiverController({
       pages: []
     })
     setIsOpen(true)
-  }, [editorStateRef, hasActiveSourceLens, sourceRepository])
+  }, [editorStateRef, hasActiveSourceLens])
 
   useEffect(() => showApi?.onShowQuiver(open), [open, showApi])
 
   const close = useCallback((): void => {
     if (toolState.stage === 'inserting') return
     previewRequestRef.current += 1
+    insertRequestedRef.current = false
     const surface = sessionRef.current?.activeSurface
     sessionRef.current = null
     setIsOpen(false)
@@ -151,6 +162,8 @@ export function useQuiverController({
   }, [restoreFocus, toolState.stage])
 
   const preview = useCallback(async (result: QuiverExportResult): Promise<void> => {
+    insertRequestedRef.current = false
+    lastExportResultRef.current = result
     const requestId = ++previewRequestRef.current
     const session = sessionRef.current
     if (!session) {
@@ -168,10 +181,10 @@ export function useQuiverController({
       })
       return
     }
-    setToolState({ stage: 'planning', issue: null, draft: null, pages: [] })
+    setToolState((current) => ({ ...current, stage: 'planning', issue: null }))
 
     try {
-      const repository = sourceRepository()
+      const repository = sourceRepositoryRef.current()
       const initialSnapshot = repository.getSnapshot()
       assertCurrentSession(repository, session)
       const workspace = projectWorkspaceSourceSnapshot(
@@ -189,15 +202,24 @@ export function useQuiverController({
       assertCurrentSession(repository, session)
       const edit = createQuiverPlannedEdit({ workspace, session, plan })
       const draft = { edit, incompatibilities: result.incompatibilities }
-      const previewWorkspace = createQuiverPreviewWorkspace(workspace, edit)
+      const previewWorkspace = createQuiverPreviewWorkspace(
+        workspace,
+        edit,
+        previewOnBlankDocument
+      )
       if (previewRequestRef.current !== requestId) return
-      setToolState({ stage: 'compiling', issue: null, draft, pages: [] })
+      setToolState((current) => ({
+        ...current,
+        stage: 'compiling',
+        issue: null,
+        draft
+      }))
       const pages = await documentIntelligence.compileToSvgPages({ workspace: previewWorkspace })
       const boxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
         workspace: previewWorkspace,
         filePath: edit.filePath,
-        startOffset: edit.startOffset,
-        endOffset: edit.startOffset + edit.replacement.length
+        startOffset: previewOnBlankDocument ? 0 : edit.startOffset,
+        endOffset: (previewOnBlankDocument ? 0 : edit.startOffset) + edit.replacement.length
       }).catch(() => [])
       assertCurrentSession(repository, session)
       if (previewRequestRef.current !== requestId) return
@@ -212,6 +234,7 @@ export function useQuiverController({
       })
     } catch (error) {
       if (previewRequestRef.current !== requestId) return
+      insertRequestedRef.current = false
       const detail = error instanceof Error ? error.message : String(error)
       setToolState((current) => ({
         stage: 'error',
@@ -219,22 +242,35 @@ export function useQuiverController({
           ? { code: 'stale' }
           : { code: 'compile', detail },
         draft: current.draft,
-        pages: []
+        pages: current.pages
       }))
     }
-  }, [documentIntelligence, editorStateRef, sourceRepository])
+  }, [documentIntelligence, editorStateRef, previewOnBlankDocument])
+
+  useEffect(() => {
+    if (!isOpen || !lastExportResultRef.current) return
+    void preview(lastExportResultRef.current)
+  }, [isOpen, preview])
 
   const reportBridgeError = useCallback((detail: string): void => {
-    setToolState({
-      stage: 'error', issue: { code: 'bridge', detail }, draft: null, pages: []
-    })
+    insertRequestedRef.current = false
+    setToolState((current) => ({
+      ...current, stage: 'error', issue: { code: 'bridge', detail }
+    }))
   }, [])
 
   const insert = useCallback((): void => {
     const session = sessionRef.current
     const draft = toolState.draft
-    if (!session || !draft || toolState.stage !== 'ready') return
-    const repository = sourceRepository()
+    if (!session) return
+    if (!draft || toolState.stage !== 'ready') {
+      if (toolState.stage === 'planning' || toolState.stage === 'compiling') {
+        insertRequestedRef.current = true
+      }
+      return
+    }
+    insertRequestedRef.current = false
+    const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(session.target.filePath)
     if (!file || !isCurrentQuiverInsertionSession({
@@ -326,14 +362,19 @@ export function useQuiverController({
     setIsOpen(false)
     setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
     restoreFocus(session.activeSurface)
-  }, [editorStateRef, restoreFocus, setEditorState, sourceRepository, toolState])
+  }, [editorStateRef, restoreFocus, setEditorState, toolState])
+
+  useEffect(() => {
+    if (!insertRequestedRef.current || toolState.stage !== 'ready') return
+    insert()
+  }, [insert, toolState.stage])
 
   const acknowledgeSourceInsertion = useCallback((requestId: number): void => {
     const pending = pendingSourceInsertionRef.current
     if (!pending || pending.id !== requestId) return
     pendingSourceInsertionRef.current = null
     setSourceInsertionRequest((request) => request?.id === requestId ? null : request)
-    const snapshot = sourceRepository().getSnapshot()
+    const snapshot = sourceRepositoryRef.current().getSnapshot()
     const actual = snapshot.files.get(pending.session.target.filePath)?.text.getText()
     if (
       snapshot.rootPath !== pending.session.rootPath ||
@@ -348,7 +389,7 @@ export function useQuiverController({
     sessionRef.current = null
     setIsOpen(false)
     setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
-  }, [sourceRepository])
+  }, [])
 
   const recordSourceSelection = useCallback((filePath: string, selection: SourceSelection) => {
     sourceSelectionRef.current = { filePath, selection }
@@ -356,12 +397,14 @@ export function useQuiverController({
 
   return {
     isOpen,
+    previewOnBlankDocument,
     documentFocusRequest,
     sourceInsertionRequest,
     toolState,
     open,
     close,
     preview,
+    setPreviewOnBlankDocument,
     insert,
     reportBridgeError,
     recordSourceSelection,

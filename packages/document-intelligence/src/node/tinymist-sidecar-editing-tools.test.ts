@@ -139,37 +139,6 @@ describe('Tinymist sidecar editing tools', () => {
     }
   }, 60_000)
 
-  test('prepares a cheq checklist at UTF-16 editor offsets', async () => {
-    const source = '😀\nAfter'
-    const workspace = createWorkspaceState({
-      rootPath: '/workspace',
-      mainFilePath,
-      files: { [mainFilePath]: source }
-    })
-    const client = createTinymistSidecarClient({
-      command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
-      cwd: repoRootPath
-    })
-
-    try {
-      const plan = await client.prepareChecklistInsertion({
-        workspace,
-        filePath: mainFilePath,
-        startOffset: 3,
-        endOffset: 3,
-        model: {
-          items: [{ status: 'inProgress', text: 'Build' }],
-          light: false
-        }
-      })
-      expect(plan.replacement).toContain('@preview/cheq:0.3.0')
-      expect(plan.replacement).toContain('- [/] #text("Build")')
-    } finally {
-      client.dispose()
-    }
-  }, 60_000)
-
   test('prepares content import candidates through the real parser boundary', async () => {
     const source = 'Before '
     const workspace = createWorkspaceState({
@@ -422,4 +391,3 @@ function applySourceCommandPlan(source: string, plan: SourceCommandPlan): string
   }
   return output
 }
-

@@ -1,5 +1,4 @@
 import type {
-  ChecklistEditorModel,
   DocumentSetupModel,
   MathConversionMode,
   MathPlacement,
@@ -29,10 +28,6 @@ export type MermaidEditorRangeRequest = VisualSourceRangeRequest
 
 export interface PrepareMermaidEditRequest extends VisualSourceRangeRequest {
   model: MermaidEditorModel
-}
-
-export interface PrepareChecklistInsertionRequest extends VisualSourceRangeRequest {
-  model: ChecklistEditorModel
 }
 
 export interface PrepareDocumentSetupRequest {

@@ -24,13 +24,6 @@
 .documentSetupNumber input { padding-right: 32px; }
 .documentSetupNumber i { position: absolute; right: 9px; top: 8px; color: var(--tylina-text-faint); font-size: 11px; font-style: normal; pointer-events: none; }
 .documentSetupCheck { display: flex; align-items: center; gap: 7px; margin-top: 10px; color: var(--tylina-text-muted); font-size: 12px; }
-.documentSetupPreviewPane { display: grid; grid-template-rows: minmax(0, 1.35fr) minmax(160px, 0.65fr); min-width: 0; min-height: 0; background: var(--tylina-surface-subtle); }
-.documentSetupPreviewSection { min-height: 0; display: flex; flex-direction: column; }
-.documentSetupPreviewSection + .documentSetupPreviewSection { border-top: 1px solid var(--tylina-border-subtle); }
-.documentSetupPreviewSection h3 { display: flex; align-items: center; gap: 7px; min-height: 40px; margin: 0; padding: 0 12px; color: var(--tylina-text-muted); font-size: 12px; font-weight: 600; }
-.documentSetupPreviewPages { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
-.documentSetupPreviewPages img { display: block; width: 100%; height: auto; background: white; box-shadow: var(--tylina-shadow-raised); }
-.documentSetupSourceSection pre { flex: 1; min-height: 0; margin: 0; padding: 10px 12px 14px; overflow: auto; color: var(--tylina-text); font: 12px/1.5 'SFMono-Regular', Consolas, monospace; white-space: pre-wrap; }
 .documentSetupToolState { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--tylina-text-muted); text-align: center; }
 .documentSetupToolState[data-error='true'] { color: var(--tylina-danger); }
 .documentSetupFooter { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 58px; padding: 10px 14px; border-top: 1px solid var(--tylina-border-subtle); }

@@ -197,11 +197,14 @@ export class DocumentSourceCommands {
   }): WorkspaceSourceEditResult | null {
     const context = this.#createContext()
     const endOffset = startOffset + expectedSource.length
+    const ownsCollapsedCaret =
+      context?.selection.start === endOffset && context.selection.end === endOffset
+    const ownsExactRange =
+      context?.selection.start === startOffset && context.selection.end === endOffset
     if (
       !context ||
       context.filePath !== filePath ||
-      context.selection.start !== endOffset ||
-      context.selection.end !== endOffset ||
+      (!ownsCollapsedCaret && !ownsExactRange) ||
       context.source.slice(startOffset, endOffset) !== expectedSource ||
       selectionOffset < 0 ||
       selectionOffset > replacement.length

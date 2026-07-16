@@ -44,7 +44,6 @@ export function createApplicationMenuTemplate({
   onOpenMathEditor,
   onOpenTableEditor,
   onOpenMermaidEditor,
-  onOpenChecklistEditor,
   onOpenQuickInsert,
   onOpenDocumentSetup,
   onInsertContent,
@@ -94,7 +93,6 @@ export function createApplicationMenuTemplate({
   onOpenMathEditor: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
-  onOpenChecklistEditor: () => void
   onOpenQuickInsert: () => void
   onOpenDocumentSetup: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
@@ -265,7 +263,6 @@ export function createApplicationMenuTemplate({
         onOpenMathEditor,
         onOpenTableEditor,
         onOpenMermaidEditor,
-        onOpenChecklistEditor,
         mathConversion,
         onSetMathConversion
       })
@@ -375,7 +372,6 @@ function createInsertSubmenu({
   onOpenMathEditor,
   onOpenTableEditor,
   onOpenMermaidEditor,
-  onOpenChecklistEditor,
   mathConversion,
   onSetMathConversion
 }: {
@@ -389,7 +385,6 @@ function createInsertSubmenu({
   onOpenMathEditor: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
-  onOpenChecklistEditor: () => void
   mathConversion: MathConversionPreference
   onSetMathConversion: (mode: MathConversionPreference) => void
 }): MenuItemConstructorOptions[] {
@@ -418,10 +413,6 @@ function createInsertSubmenu({
     insert('menu.bulletList', 'bullet-list'),
     insert('menu.numberedList', 'numbered-list'),
     insert('menu.termList', 'term-list'),
-    {
-      label: translate(locale, 'menu.checklist'),
-      click: onOpenChecklistEditor
-    },
     { type: 'separator' },
     insert('menu.paragraphBreak', 'paragraph-break'),
     insert('menu.lineBreak', 'line-break'),

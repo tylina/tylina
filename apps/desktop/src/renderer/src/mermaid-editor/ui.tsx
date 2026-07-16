@@ -1,14 +1,16 @@
-import { useEffect, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import {
   IconCheck,
-  IconCode,
-  IconPhoto,
   IconSitemap,
   IconX
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
+import {
+  BlankDocumentOption,
+  EditorToolResultTabs
+} from '../editor-tools/preview-controls'
 import type { MermaidInspectionState } from './use-mermaid-editor-controller'
 
 const MERMAID_TEMPLATES = [
@@ -23,7 +25,9 @@ export function MermaidEditorModal({
   source,
   inspectionState,
   state,
+  previewOnBlankDocument,
   onSourceChange,
+  onPreviewOnBlankDocumentChange,
   onClose,
   onInsert
 }: {
@@ -31,11 +35,17 @@ export function MermaidEditorModal({
   source: string
   inspectionState: MermaidInspectionState
   state: SourceToolState
+  previewOnBlankDocument: boolean
   onSourceChange(value: string): void
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onInsert(): void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
+  useEffect(() => {
+    if (isOpen) setResultView('preview')
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -83,21 +93,40 @@ export function MermaidEditorModal({
             />
           </section>
 
-          <aside className="mermaidEditorPreviewPane">
-            <section className="mermaidEditorPreviewSection">
-              <h3><IconPhoto size={15} stroke={1.7} />{t('mermaidEditor.preview')}</h3>
+          <aside className="mermaidEditorPreviewPane editorToolResultPane">
+            <EditorToolResultTabs
+              value={resultView}
+              onChange={setResultView}
+              actions={(
+                <BlankDocumentOption
+                  checked={previewOnBlankDocument}
+                  onChange={onPreviewOnBlankDocumentChange}
+                />
+              )}
+            />
+            {resultView === 'preview' ? (
               <MermaidPreview state={state} loading={inspectionState.stage === 'loading'} />
-            </section>
-            <section className="mermaidEditorPreviewSection mermaidEditorGeneratedSource">
-              <h3><IconCode size={15} stroke={1.7} />{t('mermaidEditor.generatedSource')}</h3>
-              <pre>{state.draft?.replacement ?? ''}</pre>
-            </section>
+            ) : (
+              <pre className="mermaidEditorGeneratedSource editorToolGeneratedSource" role="tabpanel">
+                {state.draft?.replacement ?? ''}
+              </pre>
+            )}
           </aside>
         </div>
 
         <footer className="mermaidEditorFooter">
           <MermaidEditorIssue inspectionState={inspectionState} issue={state.issue} />
-          <button className="isPrimary" type="button" disabled={!ready || state.stage !== 'ready'} onClick={onInsert}>
+          <button
+            className="isPrimary"
+            type="button"
+            disabled={
+              !ready ||
+              !source.trim() ||
+              state.stage === 'error' ||
+              state.stage === 'inserting'
+            }
+            onClick={onInsert}
+          >
             <IconCheck size={16} stroke={1.9} />
             {state.stage === 'inserting'
               ? t('mermaidEditor.inserting')
@@ -111,18 +140,20 @@ export function MermaidEditorModal({
 
 function MermaidPreview({ state, loading }: { state: SourceToolState; loading: boolean }): JSX.Element {
   const { t } = useI18n()
+  if (state.pages.length > 0) {
+    return (
+      <div className="mermaidEditorPreviewPages editorToolPreviewPages">
+        {state.pages.map((page) => (
+          <img key={page.pageIndex} alt={`${t('mermaidEditor.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />
+        ))}
+      </div>
+    )
+  }
   if (loading || state.stage === 'planning' || state.stage === 'compiling') {
     return <MermaidToolState text={t('mermaidEditor.compiling')} busy />
   }
   if (state.issue) return <MermaidToolState text={toolIssueLabel(state.issue, t)} error />
-  if (state.pages.length === 0) return <MermaidToolState text={t('mermaidEditor.empty')} />
-  return (
-    <div className="mermaidEditorPreviewPages">
-      {state.pages.map((page) => (
-        <img key={page.pageIndex} alt={`${t('mermaidEditor.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />
-      ))}
-    </div>
-  )
+  return <MermaidToolState text={t('mermaidEditor.empty')} />
 }
 
 function MermaidEditorIssue({

@@ -105,6 +105,70 @@ describe('Math editor controller', () => {
     expect(harness?.controller.toolState.pages[0]?.svg).toContain('new')
     expect(harness?.controller.toolState.draft?.replacement).toContain('new')
   })
+
+  test('retains the last successful page while recompiling a blank-document preview', async () => {
+    vi.useFakeTimers()
+    const initial = createCaretState('Before  After', 7)
+    const deferred = createDeferred<Array<{
+      pageIndex: number
+      pageSize: { width: number; height: number }
+      svg: string
+    }>>()
+    const compileToSvgPages = vi
+      .fn()
+      .mockResolvedValueOnce([svgPage('previous')])
+      .mockImplementationOnce(() => deferred.promise)
+    await renderHarness(initial, createApi({ compileToSvgPages }))
+
+    act(() => harness?.controller.open())
+    act(() => harness?.controller.setLatex('x'))
+    await act(async () => vi.advanceTimersByTimeAsync(220))
+    expect(harness?.controller.toolState.stage).toBe('ready')
+    expect(harness?.controller.toolState.pages[0]?.svg).toContain('previous')
+
+    act(() => harness?.controller.setPreviewOnBlankDocument(true))
+    await act(async () => vi.advanceTimersByTimeAsync(220))
+    expect(harness?.controller.toolState.stage).toBe('compiling')
+    expect(harness?.controller.toolState.pages[0]?.svg).toContain('previous')
+    expect(compileToSvgPages).toHaveBeenLastCalledWith({
+      workspace: expect.objectContaining({
+        files: expect.objectContaining({
+          [initial.workspace.mainFilePath]: expect.objectContaining({
+            contents: '#mi(`x`)'
+          })
+        })
+      })
+    })
+
+    await act(async () => deferred.resolve([svgPage('next')]))
+    expect(harness?.controller.toolState.stage).toBe('ready')
+    expect(harness?.controller.toolState.pages[0]?.svg).toContain('next')
+  })
+
+  test('queues insertion until the current formula draft compiles successfully', async () => {
+    vi.useFakeTimers()
+    const initial = createCaretState('AB', 1)
+    const deferred = createDeferred<Array<{
+      pageIndex: number
+      pageSize: { width: number; height: number }
+      svg: string
+    }>>()
+    await renderHarness(initial, createApi({
+      compileToSvgPages: vi.fn(() => deferred.promise)
+    }))
+
+    act(() => harness?.controller.open())
+    act(() => harness?.controller.setLatex('x'))
+    await act(async () => vi.advanceTimersByTimeAsync(220))
+    expect(harness?.controller.toolState.stage).toBe('compiling')
+
+    act(() => harness?.controller.insert())
+    expect(readSource()).toBe('AB')
+
+    await act(async () => deferred.resolve([svgPage('formula')]))
+    expect(readSource()).toBe('A#mi(`x`)B')
+    expect(harness?.controller.isOpen).toBe(false)
+  })
 })
 
 async function renderHarness(

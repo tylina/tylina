@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import type {
   EditorSettingsApi,
@@ -11,7 +11,10 @@ import {
 
 export function useMathConversionPreference(
   editorSettings?: EditorSettingsApi
-): MathConversionPreference {
+): {
+  mode: MathConversionPreference
+  setMode(mode: MathConversionPreference): void
+} {
   const [mode, setMode] = useState(createInitialMathConversionPreference)
 
   useEffect(() => {
@@ -29,5 +32,10 @@ export function useMathConversionPreference(
     })
   }, [editorSettings])
 
-  return mode
+  const updateMode = useCallback((nextMode: MathConversionPreference): void => {
+    setMode(nextMode)
+    persistMathConversionPreference(nextMode)
+  }, [])
+
+  return { mode, setMode: updateMode }
 }

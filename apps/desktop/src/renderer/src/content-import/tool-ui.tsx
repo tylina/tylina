@@ -9,8 +9,6 @@ import {
 } from 'react'
 import {
   IconClipboardText,
-  IconCode,
-  IconEye,
   IconFileImport,
   IconFileText,
   IconFileTypeTxt,
@@ -41,6 +39,12 @@ import { ContentFormatIcon } from '../clipboard/content-format-icon'
 import { finishHtmlToMarkdown, prepareHtmlToMarkdown } from '../clipboard/html-to-markdown'
 import { resolveRichClipboardHtml } from '../clipboard/office-rich-text'
 import {
+  BlankDocumentOption,
+  EditorToolResultTabs,
+  type EditorToolResultView,
+  FormulaConversionSelect
+} from '../editor-tools/preview-controls'
+import {
   clipboardPayloadForContentImportSource,
   createBlankContentImportSource,
   createClipboardContentImportSources,
@@ -55,10 +59,8 @@ type ImportStatus =
   | { kind: 'idle' }
   | { kind: 'converting'; message: string }
   | { kind: 'previewing'; message: string }
-  | { kind: 'ready'; pages: RenderedSvgPage[] }
+  | { kind: 'ready' }
   | { kind: 'error'; message: string }
-
-type ImportResultView = 'source' | 'preview'
 
 type ContentImportToolCandidates = ContentImportCandidates & Record<
   'rtf' | 'mathml',
@@ -108,9 +110,6 @@ interface ContentImportCopy {
   format: string
   autoFormat: string
   sourcePlaceholder: string
-  preview: string
-  convertedSource: string
-  previewOnBlankDocument: string
   empty: string
   converting: string
   compiling: string
@@ -135,9 +134,6 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     format: 'Format',
     autoFormat: 'Auto',
     sourcePlaceholder: 'Paste plain text, Markdown, Typst, HTML, RTF, MathML, or TeX…',
-    preview: 'Preview',
-    convertedSource: 'Converted Typst source',
-    previewOnBlankDocument: 'Preview on blank document',
     empty: 'Choose a file or enter content to preview.',
     converting: 'Converting with the selected source parser…',
     compiling: 'Compiling Typst preview…',
@@ -160,9 +156,6 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     format: '格式',
     autoFormat: '自动识别',
     sourcePlaceholder: '粘贴纯文本、Markdown、Typst、HTML、RTF、MathML 或 TeX…',
-    preview: '预览',
-    convertedSource: '转换后的 Typst 源码',
-    previewOnBlankDocument: '在空白文档中预览',
     empty: '选择文件或输入内容后即可预览。',
     converting: '正在使用所选源格式解析器转换…',
     compiling: '正在编译 Typst 预览…',
@@ -180,7 +173,8 @@ export function ContentImportTool({
   documentIntelligence,
   workspacePersistence,
   locale,
-  mathConversionMode = 'mitex',
+  mathConversionMode = 'native-typst',
+  onMathConversionModeChange = () => undefined,
   readClipboard,
   onClose,
   onInsert
@@ -191,6 +185,7 @@ export function ContentImportTool({
   workspacePersistence?: WorkspacePersistenceApi
   locale: AppLocale
   mathConversionMode?: MathConversionMode
+  onMathConversionModeChange?(mode: MathConversionMode): void
   readClipboard?: () => Promise<EditorClipboardPayload>
   onClose(): void
   onInsert(source: string, resources: readonly WorkspacePastedImageWriteResult[]): boolean
@@ -214,7 +209,8 @@ export function ContentImportTool({
   const [selectedFormat, setSelectedFormat] = useState<ContentImportSourceFormat>('plain')
   const [candidates, setCandidates] = useState<ContentImportToolCandidates | null>(null)
   const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' })
-  const [resultView, setResultView] = useState<ImportResultView>('preview')
+  const [previewPages, setPreviewPages] = useState<RenderedSvgPage[]>([])
+  const [resultView, setResultView] = useState<EditorToolResultView>('preview')
   const [previewOnBlankDocument, setPreviewOnBlankDocument] = useState(false)
   const candidateGenerationRef = useRef(0)
   const previewGenerationRef = useRef(0)
@@ -252,6 +248,7 @@ export function ContentImportTool({
     setDetectedFormat(null)
     setCandidates(null)
     setStatus({ kind: 'idle' })
+    setPreviewPages([])
   }, [activeSourceId])
 
   useEffect(() => {
@@ -336,7 +333,8 @@ export function ContentImportTool({
     void documentIntelligence.compileToSvgPages({ workspace: previewWorkspace })
       .then((pages) => {
         if (previewGenerationRef.current === generation) {
-          setStatus({ kind: 'ready', pages })
+          setPreviewPages(pages)
+          setStatus({ kind: 'ready' })
         }
       })
       .catch((error) => {
@@ -568,59 +566,58 @@ export function ContentImportTool({
             />
           </section>
 
-          <aside className="contentImportResultPane" aria-label="Typst import result">
-            <div className="contentImportResultTabs">
-              <div role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={resultView === 'preview'}
-                  data-active={resultView === 'preview' ? 'true' : undefined}
-                  onClick={() => setResultView('preview')}
-                >
-                  <IconEye size={14} stroke={1.7} />
-                  {copy.preview}
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={resultView === 'source'}
-                  data-active={resultView === 'source' ? 'true' : undefined}
-                  onClick={() => setResultView('source')}
-                >
-                  <IconCode size={14} stroke={1.7} />
-                  {copy.convertedSource}
-                </button>
-              </div>
-              <label className="contentImportBlankPreviewOption">
-                <input
-                  type="checkbox"
-                  checked={previewOnBlankDocument}
-                  onChange={(event) => setPreviewOnBlankDocument(event.currentTarget.checked)}
-                />
-                <span>{copy.previewOnBlankDocument}</span>
-              </label>
-            </div>
+          <aside
+            className="contentImportResultPane editorToolResultPane"
+            aria-label="Typst import result"
+          >
+            <EditorToolResultTabs
+              value={resultView}
+              onChange={setResultView}
+              actions={(
+                <>
+                  <FormulaConversionSelect
+                    value={mathConversionMode}
+                    onChange={onMathConversionModeChange}
+                  />
+                  <BlankDocumentOption
+                    checked={previewOnBlankDocument}
+                    onChange={setPreviewOnBlankDocument}
+                  />
+                </>
+              )}
+            />
             {resultView === 'source' ? (
-              <pre className="contentImportConvertedSource" role="tabpanel">
+              <pre
+                className="contentImportConvertedSource editorToolGeneratedSource"
+                role="tabpanel"
+              >
                 {activeCandidateSource ?? ''}
               </pre>
             ) : (
               <div className="contentImportPreviewViewport" role="tabpanel">
-                {status.kind === 'ready' ? (
-                  status.pages.map((page) => (
-                    <div
-                      className="contentImportPreviewPage"
-                      key={page.pageIndex}
-                      style={{ aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}` }}
-                      dangerouslySetInnerHTML={{ __html: page.svg }}
-                    />
-                  ))
+                {previewPages.length > 0 ? (
+                  <>
+                    {previewPages.map((page) => (
+                      <div
+                        className="contentImportPreviewPage"
+                        key={page.pageIndex}
+                        style={{ aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}` }}
+                        dangerouslySetInnerHTML={{ __html: page.svg }}
+                      />
+                    ))}
+                    {status.kind === 'error' ? (
+                      <div className="contentImportStatus contentImportStatus-error">
+                        {status.message}
+                      </div>
+                    ) : null}
+                  </>
                 ) : (
                   <div className={`contentImportStatus contentImportStatus-${status.kind}`}>
                     {status.kind === 'idle'
                       ? copy.empty
-                      : status.message}
+                      : status.kind === 'ready'
+                        ? copy.empty
+                        : status.message}
                   </div>
                 )}
               </div>

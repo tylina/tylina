@@ -1,4 +1,4 @@
-import { useEffect, type JSX } from 'react'
+import { useEffect, useState, type JSX } from 'react'
 import {
   TABLE_EDITOR_ISSUE_CODES,
   type TableEditorIssueCode,
@@ -7,10 +7,8 @@ import {
 } from '@tylina/document-intelligence'
 import {
   IconCheck,
-  IconCode,
   IconColumns3,
   IconMinus,
-  IconPhoto,
   IconPlus,
   IconLayoutRows,
   IconTable,
@@ -19,6 +17,10 @@ import {
 
 import { useI18n } from '../app/locale'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
+import {
+  BlankDocumentOption,
+  EditorToolResultTabs
+} from '../editor-tools/preview-controls'
 import type { TableInspectionState } from './use-table-editor-controller'
 
 const PRESETS: TablePreset[] = ['plain', 'header', 'threeLine', 'striped']
@@ -28,6 +30,7 @@ export function TableEditorModal({
   model,
   inspectionState,
   state,
+  previewOnBlankDocument,
   onCellChange,
   onAddRow,
   onRemoveRow,
@@ -35,6 +38,7 @@ export function TableEditorModal({
   onRemoveColumn,
   onHeaderChange,
   onPresetChange,
+  onPreviewOnBlankDocumentChange,
   onClose,
   onInsert
 }: {
@@ -42,6 +46,7 @@ export function TableEditorModal({
   model: TableEditorModel
   inspectionState: TableInspectionState
   state: SourceToolState
+  previewOnBlankDocument: boolean
   onCellChange(row: number, column: number, value: string): void
   onAddRow(): void
   onRemoveRow(): void
@@ -49,10 +54,15 @@ export function TableEditorModal({
   onRemoveColumn(): void
   onHeaderChange(enabled: boolean): void
   onPresetChange(preset: TablePreset): void
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onInsert(): void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
+  useEffect(() => {
+    if (isOpen) setResultView('preview')
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -123,21 +133,39 @@ export function TableEditorModal({
             </div>
           </section>
 
-          <aside className="tableEditorPreviewPane">
-            <section className="tableEditorPreviewSection">
-              <h3><IconPhoto size={15} stroke={1.7} />{t('tableEditor.preview')}</h3>
+          <aside className="tableEditorPreviewPane editorToolResultPane">
+            <EditorToolResultTabs
+              value={resultView}
+              onChange={setResultView}
+              actions={(
+                <BlankDocumentOption
+                  checked={previewOnBlankDocument}
+                  onChange={onPreviewOnBlankDocumentChange}
+                />
+              )}
+            />
+            {resultView === 'preview' ? (
               <TablePreview state={state} loading={inspectionState.stage === 'loading'} />
-            </section>
-            <section className="tableEditorPreviewSection tableEditorSourceSection">
-              <h3><IconCode size={15} stroke={1.7} />{t('tableEditor.source')}</h3>
-              <pre>{state.draft?.replacement ?? ''}</pre>
-            </section>
+            ) : (
+              <pre className="tableEditorSource editorToolGeneratedSource" role="tabpanel">
+                {state.draft?.replacement ?? ''}
+              </pre>
+            )}
           </aside>
         </div>
 
         <footer className="tableEditorFooter">
           <TableEditorIssue issue={inspectionIssue} toolIssue={state.issue} />
-          <button className="isPrimary" type="button" disabled={!editable || state.stage !== 'ready'} onClick={onInsert}>
+          <button
+            className="isPrimary"
+            type="button"
+            disabled={
+              !editable ||
+              state.stage === 'error' ||
+              state.stage === 'inserting'
+            }
+            onClick={onInsert}
+          >
             <IconCheck size={16} stroke={1.9} />
             {state.stage === 'inserting'
               ? t('tableEditor.inserting')
@@ -151,16 +179,18 @@ export function TableEditorModal({
 
 function TablePreview({ state, loading }: { state: SourceToolState; loading: boolean }): JSX.Element {
   const { t } = useI18n()
+  if (state.pages.length > 0) {
+    return (
+      <div className="tableEditorPreviewPages editorToolPreviewPages">
+        {state.pages.map((page) => <img key={page.pageIndex} alt={`${t('tableEditor.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />)}
+      </div>
+    )
+  }
   if (loading || state.stage === 'planning' || state.stage === 'compiling') {
     return <TableToolState text={t('tableEditor.compiling')} busy />
   }
   if (state.issue) return <TableToolState text={toolIssueLabel(state.issue, t)} error />
-  if (state.pages.length === 0) return <TableToolState text={t('tableEditor.empty')} />
-  return (
-    <div className="tableEditorPreviewPages">
-      {state.pages.map((page) => <img key={page.pageIndex} alt={`${t('tableEditor.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />)}
-    </div>
-  )
+  return <TableToolState text={t('tableEditor.empty')} />
 }
 
 function TableEditorIssue({ issue, toolIssue }: { issue: TableEditorIssueCode | string | null; toolIssue: SourceToolIssue | null }): JSX.Element | null {

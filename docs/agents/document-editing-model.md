@@ -313,7 +313,7 @@ Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact sou
 
 Escape 抑制 marker，例如 `\#`、`\$`、`\*`、`\_`、`\@`、`\<`。Identifier 内合法的 `_`、`-` 不能误触发 emph/list。
 
-Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。Document 对 collapsed `*`、`_`、backtick 只同步编码为安全字面 source，并记录 exact 输入字符/range；provider 把未转义候选重新放回完整 source 后，只有 Typst AST 证明 exact non-empty pair 且 opening 后不是空白时才提升为 structure。未闭合、无效或处于 raw/code 等非-markup context 的候选保持字面输入。三反引号语言 header 的 Enter 也必须由完整 Raw AST 证明后一次生成 opening、内部空行和 closing delimiter。Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider pending 而阻塞随后字符、IME commit 或 Backspace；过期 plan 必须由 session identity 和 exact source snapshot 丢弃。
+Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。Document 对 collapsed `*`、`_`、backtick 只同步编码为安全字面 source，并记录 exact 输入字符/range；provider 把未转义候选重新放回完整 source 后，只有 Typst AST 证明 exact non-empty pair 且 opening 后不是空白时才提升为 structure。编译反馈可能在 provider plan 返回前把这段 exact source 重分类为完整 selection；只要 file、snapshot、range 和 source bytes 全部仍由同一 progressive session 持有，该 selection 与末尾 collapsed caret 一样允许原子收口，不能把合法 plan 当成失焦丢弃。未闭合、无效或处于 raw/code 等非-markup context 的候选保持字面输入。三反引号语言 header 的 Enter 也必须由完整 Raw AST 证明后一次生成 opening、内部空行和 closing delimiter。Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider pending 而阻塞随后字符、IME commit 或 Backspace；过期 plan 必须由 session identity 和 exact source snapshot 丢弃。
 
 单个 `\` 同样先同步编码为 `\\`，因此等待 provider 时仍是合法、可撤销的字面反斜杠。下一字符、空格或换行到达后，provider 只在 Typst AST 把候选识别为 `Escape` 或 `Linebreak` 时收口成一个前导反斜杠；raw/code 等其它 context 保留实际输入。整个渐进输入与 provider 收口属于同一个 Monaco typing undo group。
 

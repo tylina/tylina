@@ -73,10 +73,10 @@ describe('app preferences', () => {
   })
 
   test('defaults and persists the math conversion preference', () => {
-    expect(createInitialMathConversionPreference()).toBe('mitex')
-    window.localStorage.setItem(MATH_CONVERSION_STORAGE_KEY, 'invalid')
-    expect(createInitialMathConversionPreference()).toBe('mitex')
-    persistMathConversionPreference('native-typst')
     expect(createInitialMathConversionPreference()).toBe('native-typst')
+    window.localStorage.setItem(MATH_CONVERSION_STORAGE_KEY, 'invalid')
+    expect(createInitialMathConversionPreference()).toBe('native-typst')
+    persistMathConversionPreference('mitex')
+    expect(createInitialMathConversionPreference()).toBe('mitex')
   })
 })

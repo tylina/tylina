@@ -32,14 +32,22 @@ describe('Mermaid editor UI', () => {
         inspection: { model: { source: 'flowchart TD\n  A --> B' }, existing: true }
       }}
       state={readyState()}
+      previewOnBlankDocument={false}
       onSourceChange={onSourceChange}
+      onPreviewOnBlankDocumentChange={vi.fn()}
       onClose={vi.fn()}
       onInsert={onInsert}
     />))
 
     expect(container.querySelectorAll('.mermaidEditorTemplates button')).toHaveLength(4)
     expect(container.querySelector('.mermaidEditorPreviewPages img')).not.toBeNull()
-    expect(container.querySelector('.mermaidEditorGeneratedSource pre')?.textContent)
+    expect(container.querySelector('.mermaidEditorGeneratedSource')).toBeNull()
+    const [, sourceTab] = container.querySelectorAll<HTMLButtonElement>(
+      '.editorToolResultTabs [role="tab"]'
+    )
+    act(() => sourceTab.click())
+    expect(container.querySelector('.mermaidEditorPreviewPages')).toBeNull()
+    expect(container.querySelector('.mermaidEditorGeneratedSource')?.textContent)
       .toContain('@preview/merman:0.1.0')
     act(() => container.querySelectorAll<HTMLButtonElement>('.mermaidEditorTemplates button')[1].click())
     expect(onSourceChange).toHaveBeenCalledWith(expect.stringContaining('sequenceDiagram'))

@@ -8,7 +8,6 @@ import {
   type RefObject
 } from 'react'
 import {
-  IconChecklist,
   IconCode,
   IconLink,
   IconList,
@@ -39,7 +38,7 @@ import {
 
 type VisualTools = Pick<
   ReturnType<typeof useVisualSourceTools>,
-  'math' | 'table' | 'checklist' | 'mermaid' | 'quiver' | 'documentSetup'
+  'math' | 'table' | 'mermaid' | 'quiver' | 'documentSetup'
 >
 
 const CATEGORY_ORDER: readonly QuickInsertCategory[] = ['text', 'structure', 'visual']
@@ -49,7 +48,6 @@ const ICONS: Record<QuickInsertIcon, Icon> = {
   list: IconList,
   math: IconMath,
   table: IconTable,
-  checklist: IconChecklist,
   diagram: IconSitemap,
   code: IconCode,
   link: IconLink,
@@ -256,7 +254,6 @@ function executeQuickInsertAction(
   const tools = {
     math: visualTools.math,
     table: visualTools.table,
-    checklist: visualTools.checklist,
     mermaid: visualTools.mermaid,
     quiver: visualTools.quiver,
     'document-setup': visualTools.documentSetup

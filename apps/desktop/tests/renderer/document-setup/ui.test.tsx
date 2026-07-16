@@ -30,15 +30,23 @@ describe('Document setup UI', () => {
       isOpen
       model={createDefaultDocumentSetupModel()}
       state={readyState()}
+      previewOnBlankDocument={false}
       onChange={onChange}
       onPaperChange={onPaperChange}
+      onPreviewOnBlankDocumentChange={vi.fn()}
       onClose={vi.fn()}
       onApply={onApply}
     />))
 
     expect(container.querySelectorAll('.documentSetupSection')).toHaveLength(3)
     expect(container.querySelector('.documentSetupPreviewPages img')).not.toBeNull()
-    expect(container.querySelector('.documentSetupSourceSection pre')?.textContent)
+    expect(container.querySelector('.documentSetupSource')).toBeNull()
+    const [, sourceTab] = container.querySelectorAll<HTMLButtonElement>(
+      '.editorToolResultTabs [role="tab"]'
+    )
+    act(() => sourceTab.click())
+    expect(container.querySelector('.documentSetupPreviewPages')).toBeNull()
+    expect(container.querySelector('.documentSetupSource')?.textContent)
       .toContain('#set page')
     const paperButtons = Array.from(
       container.querySelectorAll<HTMLButtonElement>('.documentSetupPaperList button')

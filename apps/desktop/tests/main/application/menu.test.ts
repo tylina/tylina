@@ -15,7 +15,6 @@ describe('application menu', () => {
     const onOpenMathEditor = vi.fn()
     const onOpenTableEditor = vi.fn()
     const onOpenMermaidEditor = vi.fn()
-    const onOpenChecklistEditor = vi.fn()
     const onOpenQuickInsert = vi.fn()
     const onOpenDocumentSetup = vi.fn()
     const onInsertContent = vi.fn()
@@ -85,7 +84,6 @@ describe('application menu', () => {
       onOpenMathEditor,
       onOpenTableEditor,
       onOpenMermaidEditor,
-      onOpenChecklistEditor,
       onOpenQuickInsert,
       onOpenDocumentSetup,
       onInsertContent,
@@ -156,7 +154,6 @@ describe('application menu', () => {
       'Bullet List',
       'Numbered List',
       'Term List',
-      'Checklist…',
       'separator',
       'Paragraph Break',
       'Line Break',
@@ -210,8 +207,6 @@ describe('application menu', () => {
       ?.click?.({} as never, undefined as never, {} as never)
     insertItems.find((item) => item.label === 'Mermaid Diagram…')
       ?.click?.({} as never, undefined as never, {} as never)
-    insertItems.find((item) => item.label === 'Checklist…')
-      ?.click?.({} as never, undefined as never, {} as never)
     expect(onInsertContent.mock.calls).toEqual([
       ['heading-1'],
       ['inline-math'],
@@ -221,7 +216,6 @@ describe('application menu', () => {
     expect(onOpenSymbolPalette).toHaveBeenCalledOnce()
     expect(onOpenQuiver).toHaveBeenCalledOnce()
     expect(onOpenMermaidEditor).toHaveBeenCalledOnce()
-    expect(onOpenChecklistEditor).toHaveBeenCalledOnce()
     expect(onOpenMathEditor).toHaveBeenCalledOnce()
     expect(onOpenTableEditor).toHaveBeenCalledOnce()
     expect(onOpenQuickInsert).toHaveBeenCalledOnce()

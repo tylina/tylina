@@ -76,6 +76,7 @@ export function ConnectedContentImportTool({
   workspacePersistence,
   locale,
   mathConversionMode,
+  onMathConversionModeChange,
   state,
   sourceCommands,
   hasSourceLens
@@ -85,6 +86,7 @@ export function ConnectedContentImportTool({
   workspacePersistence?: WorkspacePersistenceApi
   locale: AppLocale
   mathConversionMode: MathConversionMode
+  onMathConversionModeChange(mode: MathConversionMode): void
   state: EditorState
   sourceCommands: DocumentSourceCommands
   hasSourceLens: boolean
@@ -117,6 +119,7 @@ export function ConnectedContentImportTool({
       workspacePersistence={workspacePersistence}
       locale={locale}
       mathConversionMode={mathConversionMode}
+      onMathConversionModeChange={onMathConversionModeChange}
       readClipboard={api?.readClipboard}
       onClose={() => {
         setIsOpen(false)

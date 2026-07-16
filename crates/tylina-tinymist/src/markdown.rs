@@ -12,8 +12,8 @@ const MITEX_PACKAGE: &str = "@preview/mitex:0.2.7";
 #[derive(Debug, Clone, Copy, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum MathConversionMode {
-    #[default]
     Mitex,
+    #[default]
     NativeTypst,
 }
 
@@ -43,7 +43,7 @@ pub struct MarkdownPastePlan {
 }
 
 pub fn convert_markdown_to_typst(markdown: &str) -> Result<MarkdownConversion, String> {
-    convert_markdown_to_typst_with_mode(markdown, MathConversionMode::Mitex)
+    convert_markdown_to_typst_with_mode(markdown, MathConversionMode::default())
 }
 
 pub fn convert_markdown_to_typst_with_mode(
@@ -470,8 +470,9 @@ mod tests {
 
     #[test]
     fn converts_inline_and_display_math_to_mitex_calls() {
-        let converted = convert_markdown_to_typst(
+        let converted = convert_markdown_to_typst_with_mode(
             "Inline $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$",
+            MathConversionMode::Mitex,
         )
         .expect("markdown math should convert");
 
@@ -498,8 +499,8 @@ mod tests {
 
     #[test]
     fn chooses_a_safe_raw_delimiter_for_math() {
-        let converted =
-            convert_markdown_to_typst("$a`b$").expect("math containing a backtick should convert");
+        let converted = convert_markdown_to_typst_with_mode("$a`b$", MathConversionMode::Mitex)
+            .expect("math containing a backtick should convert");
 
         assert_eq!(converted.source, "#mi(```a`b```)");
     }
@@ -548,11 +549,14 @@ mod tests {
 
     #[test]
     fn imports_required_math_bindings_once_per_paste() {
-        let plan = prepare_markdown_paste(
-            "Inline $x$.\n\n$$y$$\n\nMore $z$.",
+        let plan = plan_markdown_paste(
+            convert_markdown_to_typst_with_mode(
+                "Inline $x$.\n\n$$y$$\n\nMore $z$.",
+                MathConversionMode::Mitex,
+            )
+            .expect("markdown math should convert"),
             MarkdownMathBindings::default(),
-        )
-        .expect("markdown math should produce a paste plan");
+        );
 
         assert!(
             plan.source
@@ -572,14 +576,14 @@ mod tests {
 
     #[test]
     fn reuses_available_math_bindings() {
-        let plan = prepare_markdown_paste(
-            "$x$\n\n$$y$$",
+        let plan = plan_markdown_paste(
+            convert_markdown_to_typst_with_mode("$x$\n\n$$y$$", MathConversionMode::Mitex)
+                .expect("markdown math should convert"),
             MarkdownMathBindings {
                 inline: true,
                 display: false,
             },
-        )
-        .expect("available math binding should be reused");
+        );
 
         assert!(
             plan.source

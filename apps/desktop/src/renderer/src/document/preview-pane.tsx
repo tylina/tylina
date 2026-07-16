@@ -788,6 +788,7 @@ export function PreviewPane({
                 onOpenTableEditor ? (
                   <DocumentSelectionToolbar
                     anchorBox={sourceLensAnchorBox}
+                    selectionBoxes={sourceLensAvoidanceBoxes}
                     pageSize={page.pageSize}
                     selectedVisualStructure={selectedVisualStructure ?? null}
                     onFormat={onFormatSelection}

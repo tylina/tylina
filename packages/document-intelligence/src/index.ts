@@ -116,25 +116,6 @@ export interface MermaidEditorInspection {
   range?: SourceRange
 }
 
-export const CHECKLIST_ITEM_STATUSES = [
-  'unchecked',
-  'checked',
-  'inProgress',
-  'canceled'
-] as const
-
-export type ChecklistItemStatus = (typeof CHECKLIST_ITEM_STATUSES)[number]
-
-export interface ChecklistItem {
-  status: ChecklistItemStatus
-  text: string
-}
-
-export interface ChecklistEditorModel {
-  items: ChecklistItem[]
-  light: boolean
-}
-
 export const PAGE_PAPERS = [
   'a4',
   'a5',

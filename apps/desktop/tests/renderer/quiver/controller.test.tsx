@@ -113,6 +113,44 @@ describe('Quiver controller', () => {
       issue: { code: 'stale' }
     } satisfies Partial<QuiverToolState>)
   })
+
+  test('queues insertion until the current diagram draft compiles successfully', async () => {
+    const initial = createCaretState('AB', 1)
+    const deferred = createDeferred<Array<{
+      pageIndex: number
+      pageSize: { width: number; height: number }
+      svg: string
+    }>>()
+    await renderHarness(initial, createApi({
+      compileToSvgPages: vi.fn(() => deferred.promise)
+    }))
+    await act(async () => harness?.controller.open())
+
+    let previewPromise: Promise<void> | undefined
+    await act(async () => {
+      previewPromise = harness?.controller.preview({
+        requestId: 3,
+        source: '#align(center, diagram({}))',
+        incompatibilities: []
+      })
+      await Promise.resolve()
+    })
+    expect(harness?.controller.toolState.stage).toBe('compiling')
+
+    act(() => harness?.controller.insert())
+    expect(readSource()).toBe('AB')
+
+    await act(async () => {
+      deferred.resolve([{
+        pageIndex: 0,
+        pageSize: { width: 100, height: 100 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+      }])
+      await previewPromise
+    })
+    expect(readSource()).toContain('@preview/fletcher:0.5.8')
+    expect(harness?.controller.isOpen).toBe(false)
+  })
 })
 
 async function renderHarness(
@@ -156,17 +194,19 @@ function createCaretState(source: string, offset: number): EditorState {
 function createApi({
   prepareSourceEdit = async (request: { replacement: string }) => ({
     replacement: request.replacement
-  })
+  }),
+  compileToSvgPages = vi.fn(async () => [{
+    pageIndex: 0,
+    pageSize: { width: 100, height: 100 },
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+  }])
 }: {
   prepareSourceEdit?: (request: { replacement: string }) => Promise<{ replacement: string }>
+  compileToSvgPages?: TylinaApi['documentIntelligence']['compileToSvgPages']
 } = {}): TylinaApi['documentIntelligence'] {
   return {
     prepareSourceEdit,
-    compileToSvgPages: vi.fn(async () => [{
-      pageIndex: 0,
-      pageSize: { width: 100, height: 100 },
-      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
-    }]),
+    compileToSvgPages,
     renderedSelectionBoxesForSourceRange: vi.fn(async () => [{
       pageIndex: 0,
       x: 0,
@@ -180,4 +220,15 @@ function createApi({
 function readSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
   return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+}
+
+function createDeferred<T>(): {
+  promise: Promise<T>
+  resolve(value: T): void
+} {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((complete) => {
+    resolve = complete
+  })
+  return { promise, resolve }
 }

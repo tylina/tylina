@@ -7,11 +7,23 @@ import {
   IconTable,
   IconUnderline
 } from '@tabler/icons-react'
-import type { JSX, PointerEvent } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX,
+  type PointerEvent
+} from 'react'
 
 import type { FormatCommand } from '../../../shared/editor-commands'
 import { createSourceLensOverlayAnchor, type EditorState } from '../editor/state'
 import { useI18n } from '../app/locale'
+import {
+  createSourceLensEditorLayout,
+  SOURCE_LENS_DOCUMENT_GAP_PX,
+  SOURCE_LENS_DOCUMENT_MARGIN_PX
+} from '../source-lens/layout'
 
 export type SelectionFormatCommand = Extract<
   FormatCommand,
@@ -20,6 +32,7 @@ export type SelectionFormatCommand = Extract<
 
 export function DocumentSelectionToolbar({
   anchorBox,
+  selectionBoxes,
   pageSize,
   selectedVisualStructure,
   onFormat,
@@ -28,6 +41,7 @@ export function DocumentSelectionToolbar({
   onOpenMermaidEditor
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
+  selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   pageSize: { width: number; height: number }
   selectedVisualStructure: 'table' | 'mermaid' | null
   onFormat: (command: SelectionFormatCommand) => void
@@ -36,11 +50,76 @@ export function DocumentSelectionToolbar({
   onOpenMermaidEditor: () => void
 }): JSX.Element {
   const { t } = useI18n()
+  const toolbarRef = useRef<HTMLDivElement>(null)
   const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
+  const selectionBoxesKey = selectionBoxes
+    .map((box) => `${box.pageIndex}:${box.x}:${box.y}:${box.width}:${box.height}`)
+    .join('|')
   const retainSelection = (event: PointerEvent<HTMLButtonElement>): void => {
     event.preventDefault()
     event.stopPropagation()
   }
+
+  useLayoutEffect(() => {
+    const toolbar = toolbarRef.current
+    const pageElement = toolbar?.parentElement
+    if (!toolbar || !pageElement) return
+
+    const measure = (): void => {
+      const pageRect = pageElement.getBoundingClientRect()
+      const toolbarRect = toolbar.getBoundingClientRect()
+      const documentSurfaceRect =
+        pageElement.closest('.documentSurface')?.getBoundingClientRect() ?? pageRect
+      const layout = createSourceLensEditorLayout({
+        pageRect: { width: pageRect.width, height: pageRect.height },
+        documentViewportRect: {
+          x: documentSurfaceRect.left - pageRect.left,
+          y: documentSurfaceRect.top - pageRect.top,
+          width: documentSurfaceRect.width,
+          height: documentSurfaceRect.height
+        },
+        pageSize,
+        anchorBox,
+        avoidanceBoxes: selectionBoxes,
+        lensSize: { width: toolbarRect.width, height: toolbarRect.height },
+        marginPx: SOURCE_LENS_DOCUMENT_MARGIN_PX,
+        gapPx: SOURCE_LENS_DOCUMENT_GAP_PX
+      })
+      setPosition((current) =>
+        current?.left === layout.leftPx && current.top === layout.topPx
+          ? current
+          : { left: layout.leftPx, top: layout.topPx }
+      )
+    }
+
+    measure()
+    const observer = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(measure)
+    observer?.observe(toolbar)
+    observer?.observe(pageElement)
+    const documentSurface = pageElement.closest('.documentSurface')
+    if (documentSurface instanceof Element) observer?.observe(documentSurface)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [
+    anchorBox.height,
+    anchorBox.width,
+    anchorBox.x,
+    anchorBox.y,
+    pageSize.height,
+    pageSize.width,
+    selectionBoxesKey,
+    selectedVisualStructure
+  ])
+
+  const style: CSSProperties = position
+    ? { left: `${position.left}px`, top: `${position.top}px` }
+    : { left: 0, top: 0, opacity: 0, pointerEvents: 'none' }
 
   return (
     <div
@@ -48,9 +127,10 @@ export function DocumentSelectionToolbar({
       data-testid="document-selection-toolbar"
       data-source-lens-horizontal={anchor.horizontalPlacement}
       data-source-lens-vertical={anchor.verticalPlacement}
+      ref={toolbarRef}
       role="toolbar"
       aria-label={t('selection.toolbar')}
-      style={{ left: `${anchor.leftPercent}%`, top: `${anchor.topPercent}%` }}
+      style={style}
       onPointerDown={(event) => {
         event.preventDefault()
         event.stopPropagation()

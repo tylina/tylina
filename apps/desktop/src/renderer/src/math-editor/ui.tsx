@@ -1,16 +1,19 @@
-import { useEffect, useRef, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import type { MathConversionMode, MathPlacement } from '@tylina/document-intelligence'
 import type { MathfieldElement } from 'mathlive'
 import {
   IconCheck,
-  IconCode,
   IconMathFunction,
-  IconPhoto,
   IconX
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
+import {
+  BlankDocumentOption,
+  EditorToolResultTabs,
+  FormulaConversionSelect
+} from '../editor-tools/preview-controls'
 
 interface MathfieldAdapter extends HTMLElement {
   value: string
@@ -25,8 +28,11 @@ export function MathEditorModal({
   latex,
   placement,
   mathConversionMode,
+  previewOnBlankDocument,
   onLatexChange,
   onPlacementChange,
+  onMathConversionModeChange,
+  onPreviewOnBlankDocumentChange,
   onClose,
   onInsert,
   createMathfield = createProductionMathfield
@@ -36,13 +42,17 @@ export function MathEditorModal({
   latex: string
   placement: MathPlacement
   mathConversionMode: MathConversionMode
+  previewOnBlankDocument: boolean
   onLatexChange(value: string): void
   onPlacementChange(value: MathPlacement): void
+  onMathConversionModeChange(value: MathConversionMode): void
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onInsert(): void
   createMathfield?: CreateMathfield
 }): JSX.Element | null {
   const { t } = useI18n()
+  const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
 
   useEffect(() => {
     if (!isOpen) return
@@ -53,10 +63,16 @@ export function MathEditorModal({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, onClose, state.stage])
 
+  useEffect(() => {
+    if (!isOpen) {
+      hideMathVirtualKeyboard()
+      return
+    }
+    setResultView('preview')
+    return hideMathVirtualKeyboard
+  }, [isOpen])
+
   if (!isOpen) return null
-  const conversionLabel = mathConversionMode === 'mitex'
-    ? 'MiTeX'
-    : 'Tylax → Typst'
 
   return (
     <div className="editorToolOverlay mathEditorOverlay" role="presentation">
@@ -98,7 +114,10 @@ export function MathEditorModal({
                   </button>
                 ))}
               </div>
-              <span>{t('mathEditor.conversion', { mode: conversionLabel })}</span>
+              <FormulaConversionSelect
+                value={mathConversionMode}
+                onChange={onMathConversionModeChange}
+              />
             </div>
             <MathLiveField
               value={latex}
@@ -117,15 +136,24 @@ export function MathEditorModal({
             </label>
           </section>
 
-          <aside className="mathEditorPreviewPane">
-            <section className="mathEditorPreviewSection">
-              <h3><IconPhoto size={15} stroke={1.7} />{t('mathEditor.preview')}</h3>
+          <aside className="mathEditorPreviewPane editorToolResultPane">
+            <EditorToolResultTabs
+              value={resultView}
+              onChange={setResultView}
+              actions={(
+                <BlankDocumentOption
+                  checked={previewOnBlankDocument}
+                  onChange={onPreviewOnBlankDocumentChange}
+                />
+              )}
+            />
+            {resultView === 'preview' ? (
               <MathPreview state={state} />
-            </section>
-            <section className="mathEditorPreviewSection">
-              <h3><IconCode size={15} stroke={1.7} />{t('mathEditor.source')}</h3>
-              <pre>{state.draft?.replacement ?? ''}</pre>
-            </section>
+            ) : (
+              <pre className="mathEditorGeneratedSource editorToolGeneratedSource" role="tabpanel">
+                {state.draft?.replacement ?? ''}
+              </pre>
+            )}
           </aside>
         </div>
 
@@ -134,7 +162,11 @@ export function MathEditorModal({
           <button
             className="isPrimary"
             type="button"
-            disabled={state.stage !== 'ready'}
+            disabled={
+              !latex.trim() ||
+              state.stage === 'error' ||
+              state.stage === 'inserting'
+            }
             onClick={onInsert}
           >
             <IconCheck size={16} stroke={1.9} />
@@ -207,26 +239,33 @@ async function createProductionMathfield(): Promise<MathfieldAdapter> {
 
 function MathPreview({ state }: { state: SourceToolState }): JSX.Element {
   const { t } = useI18n()
+  if (state.pages.length > 0) {
+    return (
+      <div className="mathEditorPreviewPages editorToolPreviewPages">
+        {state.pages.map((page) => (
+          <img
+            key={page.pageIndex}
+            alt={`${t('mathEditor.preview')} ${page.pageIndex + 1}`}
+            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`}
+          />
+        ))}
+      </div>
+    )
+  }
   if (state.stage === 'planning' || state.stage === 'compiling') {
     return <MathToolState text={t('mathEditor.compiling')} busy />
   }
   if (state.issue) {
     return <MathToolState text={issueLabel(state.issue, t)} error />
   }
-  if (state.pages.length === 0) {
-    return <MathToolState text={t('mathEditor.empty')} />
-  }
-  return (
-    <div className="mathEditorPreviewPages">
-      {state.pages.map((page) => (
-        <img
-          key={page.pageIndex}
-          alt={`${t('mathEditor.preview')} ${page.pageIndex + 1}`}
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`}
-        />
-      ))}
-    </div>
-  )
+  return <MathToolState text={t('mathEditor.empty')} />
+}
+
+function hideMathVirtualKeyboard(): void {
+  const keyboard = (window as Window & {
+    mathVirtualKeyboard?: { hide(options?: { animate?: boolean }): void }
+  }).mathVirtualKeyboard
+  keyboard?.hide({ animate: false })
 }
 
 function MathEditorIssue({ issue }: { issue: SourceToolIssue | null }): JSX.Element | null {

@@ -17,6 +17,7 @@ afterEach(() => {
     for (const unmount of mountedRoots.splice(0)) unmount()
   })
   document.body.replaceChildren()
+  Reflect.deleteProperty(window, 'mathVirtualKeyboard')
 })
 
 describe('Math editor UI', () => {
@@ -29,15 +30,25 @@ describe('Math editor UI', () => {
     field.value = ''
     const onLatexChange = vi.fn()
     const onPlacementChange = vi.fn()
+    const onMathConversionModeChange = vi.fn()
+    const onPreviewOnBlankDocumentChange = vi.fn()
     const onInsert = vi.fn()
+    const hideVirtualKeyboard = vi.fn()
+    Object.defineProperty(window, 'mathVirtualKeyboard', {
+      configurable: true,
+      value: { hide: hideVirtualKeyboard }
+    })
     const props = {
       isOpen: true,
       state: readyState(),
       latex: 'x^2',
       placement: 'inline' as const,
       mathConversionMode: 'mitex' as const,
+      previewOnBlankDocument: false,
       onLatexChange,
       onPlacementChange,
+      onMathConversionModeChange,
+      onPreviewOnBlankDocumentChange,
       onClose: vi.fn(),
       onInsert,
       createMathfield: vi.fn(async () => field)
@@ -47,8 +58,33 @@ describe('Math editor UI', () => {
     expect(field.value).toBe('x^2')
     expect(container.textContent).toContain('MiTeX')
     expect(container.querySelector('.mathEditorPreviewPages img')).not.toBeNull()
-    expect(container.querySelector('.mathEditorPreviewSection pre')?.textContent)
+    expect(container.querySelector('.mathEditorGeneratedSource')).toBeNull()
+    const [, sourceTab] = container.querySelectorAll<HTMLButtonElement>(
+      '.editorToolResultTabs [role="tab"]'
+    )
+    act(() => sourceTab.click())
+    expect(container.querySelector('.mathEditorPreviewPages')).toBeNull()
+    expect(container.querySelector('.mathEditorGeneratedSource')?.textContent)
       .toBe('#mi(`x^2`)')
+
+    const formulaConversion = container.querySelector<HTMLSelectElement>(
+      '.editorToolFormulaConversion select'
+    )!
+    expect(formulaConversion.getAttribute('aria-label')).toBe('Formula Conversion')
+    expect(Array.from(formulaConversion.options).map((option) => option.textContent))
+      .toEqual(['Tylax', 'MiTeX'])
+    expect(container.querySelector('.editorToolFormulaConversion span')).toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(
+      formulaConversion,
+      'native-typst'
+    )
+    act(() => formulaConversion.dispatchEvent(new Event('change', { bubbles: true })))
+    expect(onMathConversionModeChange).toHaveBeenCalledWith('native-typst')
+
+    act(() => container.querySelector<HTMLInputElement>(
+      '.editorToolBlankDocumentOption input'
+    )!.click())
+    expect(onPreviewOnBlankDocumentChange).toHaveBeenCalledWith(true)
 
     field.value = '\\sqrt{x}'
     act(() => field.dispatchEvent(new Event('input')))
@@ -72,6 +108,19 @@ describe('Math editor UI', () => {
     expect(insertButton.disabled).toBe(false)
     act(() => insertButton.click())
     expect(onInsert).toHaveBeenCalledTimes(1)
+
+    await act(async () => root.render(
+      <MathEditorModal
+        {...props}
+        state={{ ...readyState(), stage: 'compiling' }}
+      />
+    ))
+    expect(
+      container.querySelector<HTMLButtonElement>('.mathEditorFooter .isPrimary')!.disabled
+    ).toBe(false)
+
+    await act(async () => root.render(<MathEditorModal {...props} isOpen={false} />))
+    expect(hideVirtualKeyboard).toHaveBeenCalledWith({ animate: false })
   })
 })
 

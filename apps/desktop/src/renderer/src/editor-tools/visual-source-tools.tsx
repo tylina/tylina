@@ -13,8 +13,6 @@ import { useTableEditorController } from '../table-editor/use-table-editor-contr
 import { TableEditorModal } from '../table-editor/ui'
 import { useMermaidEditorController } from '../mermaid-editor/use-mermaid-editor-controller'
 import { MermaidEditorModal } from '../mermaid-editor/ui'
-import { useChecklistEditorController } from '../checklist-editor/use-checklist-editor-controller'
-import { ChecklistEditorModal } from '../checklist-editor/ui'
 import { useDocumentSetupController } from '../document-setup/use-document-setup-controller'
 import { DocumentSetupModal } from '../document-setup/ui'
 
@@ -22,6 +20,7 @@ export function useVisualSourceTools({
   showApi,
   documentIntelligence,
   mathConversionMode,
+  onMathConversionModeChange,
   editorState,
   hasActiveSourceLens,
   editorStateRef,
@@ -32,6 +31,7 @@ export function useVisualSourceTools({
   showApi: EditorToolsApi | undefined
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   mathConversionMode: MathConversionMode
+  onMathConversionModeChange(mode: MathConversionMode): void
   editorState: EditorState
   hasActiveSourceLens: boolean
   editorStateRef: RefObject<EditorState>
@@ -53,7 +53,6 @@ export function useVisualSourceTools({
   const math = useMathEditorController({ ...shared, mathConversionMode })
   const table = useTableEditorController(shared)
   const mermaid = useMermaidEditorController(shared)
-  const checklist = useChecklistEditorController(shared)
   const documentSetup = useDocumentSetupController(shared)
 
   return {
@@ -61,14 +60,13 @@ export function useVisualSourceTools({
     math,
     table,
     mermaid,
-    checklist,
     documentSetup,
+    onMathConversionModeChange,
     documentFocusRequest:
       quiver.documentFocusRequest +
       math.documentFocusRequest +
       table.documentFocusRequest +
       mermaid.documentFocusRequest +
-      checklist.documentFocusRequest +
       documentSetup.documentFocusRequest
   }
 }
@@ -78,14 +76,23 @@ export function VisualSourceToolModals({
 }: {
   tools: ReturnType<typeof useVisualSourceTools>
 }): JSX.Element {
-  const { quiver, math, table, mermaid, checklist, documentSetup } = tools
+  const {
+    quiver,
+    math,
+    table,
+    mermaid,
+    documentSetup,
+    onMathConversionModeChange
+  } = tools
   return (
     <>
       <QuiverToolModal
         isOpen={quiver.isOpen}
         state={quiver.toolState}
+        previewOnBlankDocument={quiver.previewOnBlankDocument}
         onClose={quiver.close}
         onPreview={quiver.preview}
+        onPreviewOnBlankDocumentChange={quiver.setPreviewOnBlankDocument}
         onInsert={quiver.insert}
         onBridgeError={quiver.reportBridgeError}
       />
@@ -95,8 +102,11 @@ export function VisualSourceToolModals({
         latex={math.latex}
         placement={math.placement}
         mathConversionMode={math.mathConversionMode}
+        previewOnBlankDocument={math.previewOnBlankDocument}
         onLatexChange={math.setLatex}
         onPlacementChange={math.setPlacement}
+        onMathConversionModeChange={onMathConversionModeChange}
+        onPreviewOnBlankDocumentChange={math.setPreviewOnBlankDocument}
         onClose={math.close}
         onInsert={math.insert}
       />
@@ -105,6 +115,7 @@ export function VisualSourceToolModals({
         model={table.model}
         inspectionState={table.inspectionState}
         state={table.toolState}
+        previewOnBlankDocument={table.previewOnBlankDocument}
         onCellChange={table.updateCell}
         onAddRow={table.addRow}
         onRemoveRow={table.removeRow}
@@ -112,6 +123,7 @@ export function VisualSourceToolModals({
         onRemoveColumn={table.removeColumn}
         onHeaderChange={table.setHeader}
         onPresetChange={table.setPreset}
+        onPreviewOnBlankDocumentChange={table.setPreviewOnBlankDocument}
         onClose={table.close}
         onInsert={table.insert}
       />
@@ -120,28 +132,20 @@ export function VisualSourceToolModals({
         source={mermaid.model.source}
         inspectionState={mermaid.inspectionState}
         state={mermaid.toolState}
+        previewOnBlankDocument={mermaid.previewOnBlankDocument}
         onSourceChange={mermaid.setSource}
+        onPreviewOnBlankDocumentChange={mermaid.setPreviewOnBlankDocument}
         onClose={mermaid.close}
         onInsert={mermaid.insert}
-      />
-      <ChecklistEditorModal
-        isOpen={checklist.isOpen}
-        model={checklist.model}
-        state={checklist.toolState}
-        onItemChange={checklist.updateItem}
-        onAddItem={checklist.addItem}
-        onRemoveItem={checklist.removeItem}
-        onMoveItem={checklist.moveItem}
-        onLightChange={checklist.setLight}
-        onClose={checklist.close}
-        onInsert={checklist.insert}
       />
       <DocumentSetupModal
         isOpen={documentSetup.isOpen}
         model={documentSetup.model}
         state={documentSetup.toolState}
+        previewOnBlankDocument={documentSetup.previewOnBlankDocument}
         onChange={documentSetup.update}
         onPaperChange={documentSetup.applyPaper}
+        onPreviewOnBlankDocumentChange={documentSetup.setPreviewOnBlankDocument}
         onClose={documentSetup.close}
         onApply={documentSetup.insert}
       />

@@ -134,7 +134,6 @@ describe('desktop document intelligence service', () => {
         existing: false
       })),
       prepareMermaidEdit: vi.fn(async () => ({ replacement: '```mermaid\nA --> B\n```' })),
-      prepareChecklistInsertion: vi.fn(async () => ({ replacement: '#show: checklist' })),
       prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       documentPrefixRange: vi.fn(async () => range),
@@ -295,21 +294,6 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual({ replacement: '```mermaid\nA --> B\n```' })
     expect(service.prepareMermaidEdit).toHaveBeenCalledWith(mermaidEditRequest)
-
-    const checklistRequest = {
-      ...mermaidRequest,
-      model: {
-        items: [{ status: 'unchecked' as const, text: 'Plan' }],
-        light: false
-      }
-    }
-    await expect(
-      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareChecklistInsertion)?.(
-        {},
-        checklistRequest
-      )
-    ).resolves.toEqual({ replacement: '#show: checklist' })
-    expect(service.prepareChecklistInsertion).toHaveBeenCalledWith(checklistRequest)
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {

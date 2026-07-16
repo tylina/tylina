@@ -115,16 +115,16 @@ export function createMathConversionSubmenu({
 }): MenuItemConstructorOptions[] {
   return [
     {
-      label: translate(locale, 'menu.mathConversionMitex'),
-      type: 'radio',
-      checked: selectedMode === 'mitex',
-      click: () => onSetMode('mitex')
-    },
-    {
       label: translate(locale, 'menu.mathConversionNative'),
       type: 'radio',
       checked: selectedMode === 'native-typst',
       click: () => onSetMode('native-typst')
+    },
+    {
+      label: translate(locale, 'menu.mathConversionMitex'),
+      type: 'radio',
+      checked: selectedMode === 'mitex',
+      click: () => onSetMode('mitex')
     }
   ]
 }

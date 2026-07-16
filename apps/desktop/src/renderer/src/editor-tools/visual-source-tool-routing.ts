@@ -8,7 +8,6 @@ export function getVisualSourceToolInsertionRequest(
   tools: VisualSourceTools
 ): SourceEditorInsertionRequest | null {
   return tools.documentSetup.sourceInsertionRequest ??
-    tools.checklist.sourceInsertionRequest ??
     tools.mermaid.sourceInsertionRequest ??
     tools.table.sourceInsertionRequest ??
     tools.math.sourceInsertionRequest ??
@@ -32,9 +31,6 @@ export function acknowledgeVisualSourceToolInsertion(
     case 'mermaid-editor':
       tools.mermaid.acknowledgeSourceInsertion(request.id)
       return true
-    case 'checklist-editor':
-      tools.checklist.acknowledgeSourceInsertion(request.id)
-      return true
     case 'document-setup':
       tools.documentSetup.acknowledgeSourceInsertion(request.id)
       return true
@@ -52,6 +48,5 @@ export function recordVisualSourceToolSelection(
   tools.math.recordSourceSelection(filePath, selection)
   tools.table.recordSourceSelection(filePath, selection)
   tools.mermaid.recordSourceSelection(filePath, selection)
-  tools.checklist.recordSourceSelection(filePath, selection)
   tools.documentSetup.recordSourceSelection(filePath, selection)
 }

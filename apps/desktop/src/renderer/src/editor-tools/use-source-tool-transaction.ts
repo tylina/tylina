@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
 
@@ -78,6 +78,7 @@ export function useSourceToolTransaction({
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
   const [sourceInsertionRequest, setSourceInsertionRequest] =
     useState<SourceEditorInsertionRequest | null>(null)
+  const [previewOnBlankDocument, setPreviewOnBlankDocument] = useState(false)
   const [toolState, setToolState] = useState<SourceToolState>({
     stage: 'idle', issue: null, draft: null, pages: []
   })
@@ -89,6 +90,7 @@ export function useSourceToolTransaction({
   const pendingSourceInsertionRef = useRef<PendingSourceInsertion | null>(null)
   const sourceInsertionRequestIdRef = useRef(0)
   const previewRequestRef = useRef(0)
+  const insertRequestedRef = useRef(false)
   const sourceRepositoryRef = useRef(sourceRepository)
   const restorePrefixFocusRef = useRef(restorePrefixFocus)
   sourceRepositoryRef.current = sourceRepository
@@ -147,6 +149,8 @@ export function useSourceToolTransaction({
         }
       : null
     previewRequestRef.current += 1
+    insertRequestedRef.current = false
+    setPreviewOnBlankDocument(false)
     setToolState({
       stage: hasTarget ? 'idle' : 'error',
       issue: hasActiveSourceLens
@@ -161,6 +165,7 @@ export function useSourceToolTransaction({
   const close = useCallback((): void => {
     if (toolState.stage === 'inserting') return
     previewRequestRef.current += 1
+    insertRequestedRef.current = false
     const surface = sessionRef.current?.activeSurface
     sessionRef.current = null
     setIsOpen(false)
@@ -170,8 +175,13 @@ export function useSourceToolTransaction({
 
   const clearPreview = useCallback((): void => {
     previewRequestRef.current += 1
+    insertRequestedRef.current = false
     if (!sessionRef.current) return
-    setToolState({ stage: 'idle', issue: null, draft: null, pages: [] })
+    setToolState((current) => ({
+      ...current,
+      stage: 'idle',
+      issue: null
+    }))
   }, [])
 
   const inspect = useCallback(async <T,>(
@@ -197,12 +207,14 @@ export function useSourceToolTransaction({
     const requestId = ++previewRequestRef.current
     const session = sessionRef.current
     if (!session) {
+      insertRequestedRef.current = false
       setToolState({
         stage: 'error', issue: { code: 'no-target' }, draft: null, pages: []
       })
       return
     }
     if (!documentIntelligence) {
+      insertRequestedRef.current = false
       setToolState({
         stage: 'error',
         issue: { code: 'compile', detail: 'Tinymist is not ready' },
@@ -211,7 +223,11 @@ export function useSourceToolTransaction({
       })
       return
     }
-    setToolState({ stage: 'planning', issue: null, draft: null, pages: [] })
+    setToolState((current) => ({
+      ...current,
+      stage: 'planning',
+      issue: null
+    }))
 
     try {
       const repository = sourceRepositoryRef.current()
@@ -224,15 +240,24 @@ export function useSourceToolTransaction({
       const plan = await prepare({ workspace, session })
       assertCurrentSession(repository, session)
       const edit = createSourceToolPlannedEdit({ workspace, session, plan })
-      const previewWorkspace = createSourceToolPreviewWorkspace(workspace, edit)
+      const previewWorkspace = createSourceToolPreviewWorkspace(
+        workspace,
+        edit,
+        previewOnBlankDocument
+      )
       if (previewRequestRef.current !== requestId) return
-      setToolState({ stage: 'compiling', issue: null, draft: edit, pages: [] })
+      setToolState((current) => ({
+        ...current,
+        stage: 'compiling',
+        issue: null,
+        draft: edit
+      }))
       const pages = await documentIntelligence.compileToSvgPages({ workspace: previewWorkspace })
       const boxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
         workspace: previewWorkspace,
         filePath: edit.filePath,
-        startOffset: edit.startOffset,
-        endOffset: edit.startOffset + edit.replacement.length
+        startOffset: previewOnBlankDocument ? 0 : edit.startOffset,
+        endOffset: (previewOnBlankDocument ? 0 : edit.startOffset) + edit.replacement.length
       }).catch(() => [])
       assertCurrentSession(repository, session)
       if (previewRequestRef.current !== requestId) return
@@ -247,6 +272,7 @@ export function useSourceToolTransaction({
       })
     } catch (error) {
       if (previewRequestRef.current !== requestId) return
+      insertRequestedRef.current = false
       const detail = error instanceof Error ? error.message : String(error)
       setToolState((current) => ({
         stage: 'error',
@@ -254,15 +280,26 @@ export function useSourceToolTransaction({
           ? { code: 'stale' }
           : { code: 'compile', detail },
         draft: current.draft,
-        pages: []
+        pages: current.pages
       }))
     }
-  }, [documentIntelligence, editorStateRef])
+  }, [documentIntelligence, editorStateRef, previewOnBlankDocument])
 
   const insert = useCallback((): void => {
     const session = sessionRef.current
     const edit = toolState.draft
-    if (!session || !edit || toolState.stage !== 'ready') return
+    if (!session) return
+    if (!edit || toolState.stage !== 'ready') {
+      if (
+        toolState.stage === 'idle' ||
+        toolState.stage === 'planning' ||
+        toolState.stage === 'compiling'
+      ) {
+        insertRequestedRef.current = true
+      }
+      return
+    }
+    insertRequestedRef.current = false
     const repository = sourceRepositoryRef.current()
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(session.target.filePath)
@@ -357,6 +394,11 @@ export function useSourceToolTransaction({
     toolState
   ])
 
+  useEffect(() => {
+    if (!insertRequestedRef.current || toolState.stage !== 'ready') return
+    insert()
+  }, [insert, toolState.stage])
+
   const acknowledgeSourceInsertion = useCallback((requestId: number): void => {
     const pending = pendingSourceInsertionRef.current
     if (!pending || pending.id !== requestId) return
@@ -385,12 +427,14 @@ export function useSourceToolTransaction({
 
   return {
     isOpen,
+    previewOnBlankDocument,
     documentFocusRequest,
     sourceInsertionRequest,
     toolState,
     open,
     close,
     clearPreview,
+    setPreviewOnBlankDocument,
     inspect,
     preview,
     insert,

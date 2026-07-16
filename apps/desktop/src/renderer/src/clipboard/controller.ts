@@ -66,7 +66,7 @@ export function createEditorClipboardController({
   documentIntelligence,
   workspacePersistence,
   sourceRepository,
-  mathConversionMode = () => 'mitex',
+  mathConversionMode = () => 'native-typst',
   pasteSession = () => null,
   onPasteSessionChange = () => undefined
 }: {

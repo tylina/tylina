@@ -37,6 +37,7 @@ describe('Table editor UI', () => {
         }
       }}
       state={readyState()}
+      previewOnBlankDocument={false}
       onCellChange={onCellChange}
       onAddRow={vi.fn()}
       onRemoveRow={vi.fn()}
@@ -44,13 +45,20 @@ describe('Table editor UI', () => {
       onRemoveColumn={vi.fn()}
       onHeaderChange={vi.fn()}
       onPresetChange={onPresetChange}
+      onPreviewOnBlankDocumentChange={vi.fn()}
       onClose={vi.fn()}
       onInsert={onInsert}
     />))
 
     expect(container.querySelectorAll('.tableEditorGrid textarea')).toHaveLength(4)
     expect(container.querySelector('.tableEditorPreviewPages img')).not.toBeNull()
-    expect(container.querySelector('.tableEditorSourceSection pre')?.textContent).toContain('#table')
+    expect(container.querySelector('.tableEditorSource')).toBeNull()
+    const [, sourceTab] = container.querySelectorAll<HTMLButtonElement>(
+      '.editorToolResultTabs [role="tab"]'
+    )
+    act(() => sourceTab.click())
+    expect(container.querySelector('.tableEditorPreviewPages')).toBeNull()
+    expect(container.querySelector('.tableEditorSource')?.textContent).toContain('#table')
     const striped = Array.from(container.querySelectorAll<HTMLButtonElement>('.tableEditorPresetList button'))[3]
     act(() => striped.click())
     expect(onPresetChange).toHaveBeenCalledWith('striped')

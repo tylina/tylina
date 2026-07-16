@@ -83,6 +83,45 @@ describe('Document provider-planned input', () => {
     expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe('\n')
   })
 
+  test.each([
+    ['strong', '*text*'],
+    ['emphasis', '_text_']
+  ])('promotes %s input after rendered feedback reclassifies its exact range', async (
+    _name,
+    typed
+  ) => {
+    const initial = applySelectedSourceRange(createInitialEditorState('\n'), sourceRange(0))
+    const stateRef = { current: initial }
+    runtime = new EditorSourceRuntime({ workspace: initial.workspace })
+    const sourceCommands = createSourceCommands(stateRef)
+    const planResolvers: Array<(plan: SourceEditPlan) => void> = []
+    const prepareSourceEdit = vi.fn(
+      () => new Promise<SourceEditPlan>((resolve) => planResolvers.push(resolve))
+    )
+    const input = await renderPlannedInput({ stateRef, sourceCommands, prepareSourceEdit })
+
+    for (const character of typed) input.insertText(character)
+    const marker = typed[0]
+    const escaped = typed.replaceAll(marker, `\\${marker}`)
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(`${escaped}\n`)
+
+    stateRef.current = applySelectedSourceRange(
+      stateRef.current,
+      sourceRange(0, escaped.length)
+    )
+    await act(async () => {
+      planResolvers.at(-1)?.({
+        replacement: typed,
+        selectionOffset: typed.length,
+        documentInputState: 'complete'
+      })
+      await Promise.resolve()
+    })
+
+    expect(runtime.repository.getModel('/untitled/main.typ').getValue()).toBe(`${typed}\n`)
+    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(typed.length)
+  })
+
   test('turns a fenced raw header Enter into a complete editable block', async () => {
     const initial = applySelectedSourceRange(createInitialEditorState(''), sourceRange(0))
     const stateRef = { current: initial }
@@ -601,10 +640,10 @@ function Harness({
   return null
 }
 
-function sourceRange(offset: number) {
+function sourceRange(offset: number, endOffset = offset) {
   return {
     filePath: '/untitled/main.typ',
     start: { path: '/untitled/main.typ', offset, line: 0, column: offset },
-    end: { path: '/untitled/main.typ', offset, line: 0, column: offset }
+    end: { path: '/untitled/main.typ', offset: endOffset, line: 0, column: endOffset }
   }
 }

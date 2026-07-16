@@ -1,4 +1,4 @@
-import { useEffect, type JSX, type ReactNode } from 'react'
+import { useEffect, useState, type JSX, type ReactNode } from 'react'
 import {
   PAGE_PAPERS,
   type DocumentSetupModel,
@@ -7,16 +7,17 @@ import {
 import {
   IconAlignJustified,
   IconCheck,
-  IconCode,
-  IconColumns,
   IconFileSettings,
-  IconPhoto,
   IconTypography,
   IconX
 } from '@tabler/icons-react'
 
 import { useI18n } from '../app/locale'
 import type { SourceToolIssue, SourceToolState } from '../editor-tools/use-source-tool-transaction'
+import {
+  BlankDocumentOption,
+  EditorToolResultTabs
+} from '../editor-tools/preview-controls'
 
 const FONT_SUGGESTIONS = [
   'Libertinus Serif',
@@ -29,20 +30,28 @@ export function DocumentSetupModal({
   isOpen,
   model,
   state,
+  previewOnBlankDocument,
   onChange,
   onPaperChange,
+  onPreviewOnBlankDocumentChange,
   onClose,
   onApply
 }: {
   isOpen: boolean
   model: DocumentSetupModel
   state: SourceToolState
+  previewOnBlankDocument: boolean
   onChange<K extends keyof DocumentSetupModel>(key: K, value: DocumentSetupModel[K]): void
   onPaperChange(paper: PagePaper): void
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onApply(): void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
+  useEffect(() => {
+    if (isOpen) setResultView('preview')
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -53,7 +62,7 @@ export function DocumentSetupModal({
   }, [isOpen, onClose, state.stage])
 
   if (!isOpen) return null
-  const canApply = state.stage === 'ready'
+  const canApply = state.stage !== 'error' && state.stage !== 'inserting'
 
   return (
     <div className="editorToolOverlay documentSetupOverlay" role="presentation">
@@ -133,15 +142,24 @@ export function DocumentSetupModal({
             </SetupSection>
           </div>
 
-          <aside className="documentSetupPreviewPane">
-            <section className="documentSetupPreviewSection">
-              <h3><IconPhoto size={15} stroke={1.7} />{t('documentSetup.preview')}</h3>
+          <aside className="documentSetupPreviewPane editorToolResultPane">
+            <EditorToolResultTabs
+              value={resultView}
+              onChange={setResultView}
+              actions={(
+                <BlankDocumentOption
+                  checked={previewOnBlankDocument}
+                  onChange={onPreviewOnBlankDocumentChange}
+                />
+              )}
+            />
+            {resultView === 'preview' ? (
               <DocumentSetupPreview state={state} />
-            </section>
-            <section className="documentSetupPreviewSection documentSetupSourceSection">
-              <h3><IconCode size={15} stroke={1.7} />{t('documentSetup.source')}</h3>
-              <pre>{state.draft?.replacement.trim() ?? ''}</pre>
-            </section>
+            ) : (
+              <pre className="documentSetupSource editorToolGeneratedSource" role="tabpanel">
+                {state.draft?.replacement.trim() ?? ''}
+              </pre>
+            )}
           </aside>
         </div>
 
@@ -190,10 +208,10 @@ function NumberField({ label, value, min, max, step, suffix, disabled, onChange 
 
 function DocumentSetupPreview({ state }: { state: SourceToolState }): JSX.Element {
   const { t } = useI18n()
+  if (state.pages.length > 0) return <div className="documentSetupPreviewPages editorToolPreviewPages">{state.pages.map((page) => <img key={page.pageIndex} alt={`${t('documentSetup.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />)}</div>
   if (state.issue) return <div className="documentSetupToolState" data-error="true">{toolIssueLabel(state.issue, t)}</div>
   if (state.stage === 'planning' || state.stage === 'compiling') return <div className="documentSetupToolState"><span className="mathEditorSpinner" />{t('documentSetup.compiling')}</div>
-  if (state.pages.length === 0) return <div className="documentSetupToolState">{t('documentSetup.empty')}</div>
-  return <div className="documentSetupPreviewPages">{state.pages.map((page) => <img key={page.pageIndex} alt={`${t('documentSetup.preview')} ${page.pageIndex + 1}`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`} />)}</div>
+  return <div className="documentSetupToolState">{t('documentSetup.empty')}</div>
 }
 
 function toolIssueLabel(issue: SourceToolIssue, t: ReturnType<typeof useI18n>['t']): string {

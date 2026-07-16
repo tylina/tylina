@@ -3,8 +3,6 @@ import {
   IconAlertTriangle,
   IconArrowsExchange,
   IconCheck,
-  IconCode,
-  IconPhoto,
   IconRefresh,
   IconX
 } from '@tabler/icons-react'
@@ -16,20 +14,28 @@ import {
   type QuiverExportResult
 } from './model'
 import type { QuiverToolIssue, QuiverToolState } from './use-quiver-controller'
+import {
+  BlankDocumentOption,
+  EditorToolResultTabs
+} from '../editor-tools/preview-controls'
 
 export function QuiverToolModal({
   isOpen,
   state,
+  previewOnBlankDocument,
   onClose,
   onPreview,
+  onPreviewOnBlankDocumentChange,
   onInsert,
   onBridgeError,
   editorUrl = './quiver/index.html'
 }: {
   isOpen: boolean
   state: QuiverToolState
+  previewOnBlankDocument: boolean
   onClose(): void
   onPreview(result: QuiverExportResult): Promise<void>
+  onPreviewOnBlankDocumentChange(value: boolean): void
   onInsert(): void
   onBridgeError(detail: string): void
   editorUrl?: string
@@ -40,12 +46,14 @@ export function QuiverToolModal({
   const pendingRequestIdRef = useRef<number | null>(null)
   const [isBridgeReady, setIsBridgeReady] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
 
   useEffect(() => {
     if (!isOpen) {
       pendingRequestIdRef.current = null
       setIsBridgeReady(false)
       setIsExporting(false)
+      setResultView('preview')
       return
     }
 
@@ -96,7 +104,6 @@ export function QuiverToolModal({
     }, '*')
   }
 
-  const isBusy = isExporting || state.stage === 'planning' || state.stage === 'compiling'
   const canPreview = isBridgeReady && state.issue?.code !== 'no-target' &&
     state.issue?.code !== 'finish-lens' && state.stage !== 'inserting'
 
@@ -138,15 +145,24 @@ export function QuiverToolModal({
             />
           </div>
 
-          <aside className="quiverPreviewPane">
-            <section className="quiverPreviewSection">
-              <h3><IconPhoto size={15} stroke={1.7} />{t('quiver.typstPreview')}</h3>
+          <aside className="quiverPreviewPane editorToolResultPane">
+            <EditorToolResultTabs
+              value={resultView}
+              onChange={setResultView}
+              actions={(
+                <BlankDocumentOption
+                  checked={previewOnBlankDocument}
+                  onChange={onPreviewOnBlankDocumentChange}
+                />
+              )}
+            />
+            {resultView === 'preview' ? (
               <QuiverPreview state={state} isExporting={isExporting} />
-            </section>
-            <section className="quiverPreviewSection quiverSourceSection">
-              <h3><IconCode size={15} stroke={1.7} />{t('quiver.sourcePatch')}</h3>
-              <SourcePatch state={state} />
-            </section>
+            ) : (
+              <div className="quiverSourcePanel" role="tabpanel">
+                <SourcePatch state={state} />
+              </div>
+            )}
           </aside>
         </div>
 
@@ -155,7 +171,7 @@ export function QuiverToolModal({
           <div className="quiverToolActions">
             <button
               type="button"
-              disabled={!canPreview || isBusy}
+              disabled={!canPreview || isExporting}
               onClick={requestPreview}
             >
               <IconRefresh size={16} stroke={1.8} />
@@ -164,7 +180,11 @@ export function QuiverToolModal({
             <button
               className="isPrimary"
               type="button"
-              disabled={state.stage !== 'ready'}
+              disabled={
+                state.stage === 'idle' ||
+                state.stage === 'error' ||
+                state.stage === 'inserting'
+              }
               onClick={onInsert}
             >
               <IconCheck size={16} stroke={1.9} />
@@ -185,24 +205,25 @@ function QuiverPreview({
   isExporting: boolean
 }): JSX.Element {
   const { t } = useI18n()
+  if (state.pages.length > 0) {
+    return (
+      <div className="quiverPreviewPages editorToolPreviewPages">
+        {state.pages.map((page) => (
+          <img
+            key={page.pageIndex}
+            alt={`${t('quiver.typstPreview')} ${page.pageIndex + 1}`}
+            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`}
+          />
+        ))}
+      </div>
+    )
+  }
   if (isExporting) return <ToolState text={t('quiver.exporting')} busy />
   if (state.stage === 'planning' || state.stage === 'compiling') {
     return <ToolState text={t('quiver.compiling')} busy />
   }
   if (state.issue) return <ToolState text={issueLabel(state.issue, t)} error />
-  if (state.pages.length === 0) return <ToolState text={t('quiver.drawFirst')} />
-
-  return (
-    <div className="quiverPreviewPages">
-      {state.pages.map((page) => (
-        <img
-          key={page.pageIndex}
-          alt={`${t('quiver.typstPreview')} ${page.pageIndex + 1}`}
-          src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page.svg)}`}
-        />
-      ))}
-    </div>
-  )
+  return <ToolState text={t('quiver.drawFirst')} />
 }
 
 function SourcePatch({ state }: { state: QuiverToolState }): JSX.Element {

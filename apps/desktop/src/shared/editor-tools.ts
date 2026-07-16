@@ -6,7 +6,6 @@ export const EDITOR_TOOLS_CHANNELS = {
   showMathEditor: 'tylina:editor-tools:show-math-editor',
   showTableEditor: 'tylina:editor-tools:show-table-editor',
   showMermaidEditor: 'tylina:editor-tools:show-mermaid-editor',
-  showChecklistEditor: 'tylina:editor-tools:show-checklist-editor',
   showDocumentSetup: 'tylina:editor-tools:show-document-setup',
   showQuickInsert: 'tylina:editor-tools:show-quick-insert',
   showAbout: 'tylina:editor-tools:show-about',
@@ -29,7 +28,6 @@ export interface EditorToolsApi {
   onShowMathEditor(handler: () => void): () => void
   onShowTableEditor(handler: () => void): () => void
   onShowMermaidEditor(handler: () => void): () => void
-  onShowChecklistEditor(handler: () => void): () => void
   onShowDocumentSetup(handler: () => void): () => void
   onShowQuickInsert(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void

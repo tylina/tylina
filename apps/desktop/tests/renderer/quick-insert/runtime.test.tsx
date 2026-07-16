@@ -32,7 +32,6 @@ describe('quick insert runtime', () => {
         visualTools={{
           math: { open: openMath },
           table: { open: vi.fn() },
-          checklist: { open: vi.fn() },
           mermaid: { open: vi.fn() },
           quiver: { open: vi.fn() },
           documentSetup: { open: vi.fn() }
@@ -86,7 +85,7 @@ describe('quick insert runtime', () => {
           return () => undefined
         } }}
         visualTools={{
-          math: { open: vi.fn() }, table: { open: vi.fn() }, checklist: { open: vi.fn() },
+          math: { open: vi.fn() }, table: { open: vi.fn() },
           mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
         } as never}
         symbolPalette={{ open: vi.fn() }}

@@ -79,7 +79,7 @@ export function useDocumentPlannedInput({
     let progressiveSession = progressiveInputRef.current
     if (
       progressiveSession &&
-      !progressiveSessionMatchesCurrentState(progressiveSession, beforeState)
+      !progressiveSessionOwnsCurrentState(progressiveSession, beforeState)
     ) {
       progressiveInputRef.current = null
       progressiveSession = null
@@ -93,7 +93,16 @@ export function useDocumentPlannedInput({
       const synchronousText = progressiveSession
         ? synchronousProgressiveText(progressiveSession.kind, text)
         : progressiveStart!.synchronousText
-      const result = sourceCommands.insertText(synchronousText)
+      const result = progressiveSession &&
+        !progressiveSessionMatchesCurrentState(progressiveSession, beforeState)
+        ? sourceCommands.applyPlannedInput({
+            filePath: progressiveSession.filePath,
+            startOffset: progressiveSession.startOffset,
+            expectedSource: progressiveSession.expectedSource,
+            replacement: progressiveSession.expectedSource + synchronousText,
+            selectionOffset: progressiveSession.expectedSource.length + synchronousText.length
+          })
+        : sourceCommands.insertText(synchronousText)
       if (!isAppliedSourceEdit(result)) {
         progressiveInputRef.current = null
         return result
@@ -299,7 +308,7 @@ export function useDocumentPlannedInput({
       progressiveInputRef.current = null
       return
     }
-    if (!progressiveSessionMatchesCurrentState(session, editorStateRef.current)) {
+    if (!progressiveSessionOwnsCurrentState(session, editorStateRef.current)) {
       progressiveInputRef.current = null
       return
     }
@@ -343,7 +352,7 @@ export function useDocumentPlannedInput({
       plan.replaceStartOffset !== undefined ||
       plan.replaceEndOffset !== undefined ||
       editorStateRef.current.documentComposition ||
-      !progressiveSessionMatchesCurrentState(session, editorStateRef.current)
+      !progressiveSessionOwnsCurrentState(session, editorStateRef.current)
     ) {
       if (!editorStateRef.current.documentComposition) {
         progressiveInputRef.current = null
@@ -428,7 +437,7 @@ export function useDocumentPlannedInput({
     isProgressiveInputActive() {
       const session = progressiveInputRef.current
       if (!session) return false
-      if (!progressiveSessionMatchesCurrentState(session, editorStateRef.current)) {
+      if (!progressiveSessionOwnsCurrentState(session, editorStateRef.current)) {
         progressiveInputRef.current = null
         return false
       }
@@ -438,7 +447,7 @@ export function useDocumentPlannedInput({
       const session = progressiveInputRef.current
       if (
         !session ||
-        !progressiveSessionMatchesCurrentState(session, editorStateRef.current)
+        !progressiveSessionOwnsCurrentState(session, editorStateRef.current)
       ) {
         progressiveInputRef.current = null
         return false
@@ -554,6 +563,24 @@ function progressiveSessionMatchesCurrentState(
       source !== undefined &&
       range.filePath === session.filePath &&
       range.start.offset === endOffset &&
+      range.end.offset === endOffset &&
+      source.slice(session.startOffset, endOffset) === session.expectedSource
+  )
+}
+
+function progressiveSessionOwnsCurrentState(
+  session: ProgressiveInputSession,
+  state: EditorState
+): boolean {
+  if (progressiveSessionMatchesCurrentState(session, state)) return true
+  const range = state.selectedSourceRange
+  const source = state.workspace.files[session.filePath]?.contents
+  const endOffset = session.startOffset + session.expectedSource.length
+  return Boolean(
+    range &&
+      source !== undefined &&
+      range.filePath === session.filePath &&
+      range.start.offset === session.startOffset &&
       range.end.offset === endOffset &&
       source.slice(session.startOffset, endOffset) === session.expectedSource
   )

@@ -131,28 +131,9 @@
 .tableEditorGrid textarea:focus { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 60%, transparent); z-index: 1; }
 
 .tableEditorPreviewPane {
-  display: grid;
-  grid-template-rows: minmax(0, 1.25fr) minmax(150px, 0.75fr);
   border-left: 1px solid var(--tylina-border-subtle);
-  background: var(--tylina-surface-subtle);
 }
 
-.tableEditorPreviewSection { min-height: 0; display: flex; flex-direction: column; }
-.tableEditorPreviewSection + .tableEditorPreviewSection { border-top: 1px solid var(--tylina-border-subtle); }
-.tableEditorPreviewSection h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 10px 12px;
-  color: var(--tylina-text-muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.tableEditorPreviewPages { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
-.tableEditorPreviewPages img { display: block; width: 100%; height: auto; background: white; box-shadow: var(--tylina-shadow-raised); }
-.tableEditorSourceSection pre { flex: 1; min-height: 0; margin: 0; padding: 10px 12px 14px; overflow: auto; color: var(--tylina-text); font: 12px/1.5 'SFMono-Regular', Consolas, monospace; white-space: pre-wrap; }
 .tableEditorToolState { flex: 1; min-height: 130px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--tylina-text-muted); text-align: center; }
 .tableEditorToolState[data-error='true'], .tableEditorIssue { color: var(--tylina-danger); }
 .tableEditorFooter { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 58px; padding: 10px 14px; border-top: 1px solid var(--tylina-border-subtle); }
