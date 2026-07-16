@@ -490,7 +490,7 @@ export function applyDocumentCaretMove(
     return state
   }
 
-  return applyDocumentTargetCaretRange(state, selectedSourceRange)
+  return applyDocumentTextCaretRange(state, selectedSourceRange)
 }
 
 export function applyDocumentStructureSelectionRange(
@@ -926,31 +926,6 @@ function createWhitespaceSelectionPlaceholderAnchorRange(
     mainFilePath: state.selectedSourceRange.filePath,
     offset
   })
-}
-
-function applyDocumentTargetCaretRange(
-  state: EditorState,
-  selectedSourceRange: SourceRange
-): EditorState {
-  if (!canDocumentInteractWithSourceRange(state, selectedSourceRange)) {
-    return state
-  }
-
-  return {
-    ...state,
-    activeSourceFilePath: selectedSourceRange.filePath,
-    documentAnchor: null,
-    compileError: null,
-    selectedSourceRange,
-    selectionLadderStack: [],
-    documentStructureSelectionReturnTarget: null,
-    documentInvisibleSourceTarget: null,
-    documentProviderCoarseTarget: null,
-    documentSelectionAnchorOffset: null,
-    documentSelectionFocusOffset: null,
-    selectedRenderedPositions: [],
-    selectedRenderedSelectionBoxes: []
-  }
 }
 
 function applyDocumentTextCaretRange(
