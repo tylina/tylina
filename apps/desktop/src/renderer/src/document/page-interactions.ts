@@ -170,8 +170,8 @@ export function useDocumentPageInteractions({
     requireActiveDrag: boolean
   }): void {
     void Promise.all([
-      resolveSourceRangeForPagePoint(sourceState, anchor),
-      resolveSourceRangeForPagePoint(sourceState, point)
+      resolveSourceRangeForPagePoint(sourceState, anchor, 'nearest'),
+      resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
     ])
       .then(([anchorRange, focusRange]) => {
         if (!anchorRange || !focusRange) {

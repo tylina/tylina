@@ -122,7 +122,7 @@ Document target 在进入状态机前还要经过 workspace 的文件导航策�
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，但不得按 figure、函数名、SVG DOM 或示例结构分支；
-- nearest 只属于普通单击。拖选、双击、hover/context probe 继续使用 exact hit，不能让空白吸附改变它们的边界。
+- nearest 属于普通单击，也可以在拖动超过 click tolerance 后分别解析 drag anchor/focus；因此从页面空白按下并拖过正文时，两个端点仍吸附到同一 physical page 上真实 provider-backed caret/semantic range，并形成 source-backed selection。pointerdown 本身不提前查询或改变 caret，普通点击语义不受影响。双击、hover/context probe 继续使用 exact hit。
 
 Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。
 
@@ -147,7 +147,7 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 ### 双击、拖选与 Shift-click
 
 - 双击选择 provider-confirmed 最小文本单元或最小可编辑语义范围；
-- 拖选以 page hit 解析 anchor/focus，并实时显示 source-backed boxes；
+- 拖选超过 click tolerance 后，以当前 artifact 的 page hit 对 anchor/focus 分别执行上述 nearest 解析，并实时显示 source-backed boxes；
 - Shift-click 从现有 anchor 扩展到新 provider target；
 - 跨页、跨文件或结构边界只能在 provider 明确支持时合并，不能按 DOM 顺序拼接。
 

@@ -241,6 +241,64 @@ describe('Document page interactions', () => {
     )
   })
 
+  test('starts a source-backed drag selection from Document blank space', async () => {
+    const state = renderState(createInitialEditorState('Alpha Omega'))
+    const anchorRange = sourceRange(state, 0, 0)
+    const focusRange = sourceRange(state, 5, 5)
+    const resolveSourceRangeForHit = vi.fn().mockImplementation((request) => {
+      if (request.mode !== 'nearest') return Promise.resolve(null)
+      return Promise.resolve(request.hit.pagePoint.x < 50 ? anchorRange : focusRange)
+    })
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPageDragStart({
+        pageIndex: 0,
+        pagePoint: { x: 10, y: 70 },
+        clientPoint: { x: 10, y: 70 },
+        shiftKey: false
+      })
+      controller?.handlePreviewPageDragMove({
+        pageIndex: 0,
+        pagePoint: { x: 90, y: 20 },
+        clientPoint: { x: 90, y: 20 },
+        shiftKey: false
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
+    expect(resolveSourceRangeForHit).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      mode: 'nearest',
+      allowedFilePaths: [state.workspace.mainFilePath]
+    }))
+    expect(resolveSourceRangeForHit).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      mode: 'nearest',
+      allowedFilePaths: [state.workspace.mainFilePath]
+    }))
+    expect(stateRef.current.selectedSourceRange).toEqual(sourceRange(state, 0, 5))
+    expect(stateRef.current.documentSelectionAnchorOffset).toBe(0)
+    expect(stateRef.current.documentSelectionFocusOffset).toBe(5)
+  })
+
   test('uses the provider point target to select a complete visual structure', async () => {
     const state = renderState(createInitialEditorState('#sym.AA '))
     const pointRange = sourceRange(state, 4, 4)
