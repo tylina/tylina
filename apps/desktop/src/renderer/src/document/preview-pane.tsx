@@ -60,7 +60,10 @@ import {
 import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,
-  createTypstPreviewStackStyle
+  createTypstPreviewStackStyle,
+  createTypstSlidesPageOverlayStyle,
+  createTypstSlidesPreviewStackStyle,
+  createTypstSlidesSvgRootStyle
 } from '../preview/geometry'
 import {
   createIncrementalSvgDomRenderer,
@@ -72,6 +75,8 @@ import {
   DocumentWhitespaceHintOverlay,
   type ActiveWhitespaceHintDisplay
 } from './preview-overlays'
+import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallback'
+import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
@@ -93,6 +98,7 @@ const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
 export function PreviewPane({
   lines,
   svgPages,
+  slidesModeEnabled = false,
   documentWhitespaceHint,
   whitespaceHintDisplay,
   documentPrefixArea,
@@ -156,6 +162,7 @@ export function PreviewPane({
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
+  slidesModeEnabled?: boolean
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   documentPrefixArea?: ReactNode
@@ -301,7 +308,29 @@ export function PreviewPane({
       ? null
       : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
-  const typstPreviewStackStyle = createTypstPreviewStackStyle(typstPreviewDocumentSize)
+  const slidesModeController = useSlidesModeController({
+    enabled: slidesModeEnabled && previewKind === 'typst',
+    pages: svgPages,
+    feedbackPageIndex:
+      activeInputBridgePlacement?.pageIndex ??
+      sourceLensDraft?.anchorBoxes[0]?.pageIndex ??
+      selectedRenderedPositions[0]?.pageIndex ??
+      selectedRenderedSelectionBoxes.at(-1)?.pageIndex ??
+      null
+  })
+  const slidesModePage = slidesModeController.enabled
+    ? slidesModeController.currentPage
+    : null
+  const visibleSvgPages = slidesModePage ? [slidesModePage] : svgPages
+  const typstPreviewStackStyle = slidesModePage
+    ? createTypstSlidesPreviewStackStyle(slidesModePage)
+    : createTypstPreviewStackStyle(typstPreviewDocumentSize)
+  const incrementalSvgRootStyle = slidesModePage && typstPreviewDocumentSize
+    ? createTypstSlidesSvgRootStyle({
+        page: slidesModePage,
+        documentSize: typstPreviewDocumentSize
+      })
+    : undefined
 
   const cancelInputBridgeCompositionRelease = (): void => {
     if (inputBridgeCompositionReleaseFrameRef.current !== null) {
@@ -443,7 +472,7 @@ export function PreviewPane({
   ])
 
   useLayoutEffect(() => {
-    if (previewKind !== 'typst') {
+    if (previewKind !== 'typst' || slidesModeController.enabled) {
       return
     }
 
@@ -493,6 +522,7 @@ export function PreviewPane({
     })
   }, [
     previewKind,
+    slidesModeController.enabled,
     renderedFeedbackScrollAlignment,
     sourceLensDraft,
     selectedRenderedPositions,
@@ -573,6 +603,8 @@ export function PreviewPane({
       aria-label="Document preview"
       data-testid="document-preview"
       data-preview-kind={previewKind}
+      data-slides-mode={slidesModeController.enabled ? 'true' : 'false'}
+      data-slides-page-index={slidesModePage?.pageIndex}
       onKeyDown={(event) => {
         hideContextChrome()
         onKeyDown?.(event)
@@ -616,6 +648,7 @@ export function PreviewPane({
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
       {documentPrefixArea}
+      <div className="documentPreviewStage">
       {shouldMountIncrementalSvgRoot ? (
         <div className="typstPreviewStack" style={typstPreviewStackStyle}>
           {shouldMountIncrementalSvgRoot ? (
@@ -623,10 +656,11 @@ export function PreviewPane({
               className="typstIncrementalSvgRoot"
               data-testid="typst-incremental-svg-root"
               ref={incrementalSvgRootRef}
+              style={incrementalSvgRootStyle}
             />
           ) : null}
           {previewKind === 'typst' && typstPreviewDocumentSize
-            ? svgPages.map((page) => {
+            ? visibleSvgPages.map((page) => {
             const overlaySelectionBoxes =
               sourceLensDraft?.anchorBoxes ?? selectedRenderedSelectionBoxes
             const visibleSelectionBoxes =
@@ -654,10 +688,12 @@ export function PreviewPane({
                 : undefined
             const shouldRenderDocumentInputBridge =
               hasDocumentInputBridge && Boolean(documentInputBridgeStyle)
-            const typstPageStyle = createTypstPageOverlayStyle({
-              page,
-              documentSize: typstPreviewDocumentSize
-            })
+            const typstPageStyle = slidesModePage
+              ? createTypstSlidesPageOverlayStyle()
+              : createTypstPageOverlayStyle({
+                  page,
+                  documentSize: typstPreviewDocumentSize
+                })
 
             return (
               <article
@@ -947,51 +983,14 @@ export function PreviewPane({
             : null}
         </div>
       ) : null}
-      {previewKind === 'typst' ? null : previewKind === 'loading' ? (
-        compileStatus === 'first-render-failed' ? (
-          <article
-            className="previewFirstRenderError"
-            data-testid="preview-first-render-error"
-            role="status"
-          >
-            <strong>Preview failed</strong>
-            <span>{compileError ?? 'Typst could not render this document.'}</span>
-          </article>
-        ) : (
-          <article className="previewLoading" data-testid="preview-loading" role="status">
-            <div className="previewProgress" role="progressbar" aria-label="Loading">
-              <span />
-            </div>
-            <strong>Loading</strong>
-          </article>
-        )
-      ) : (
-        <article className="page">
-          {lines.map((line, index) => {
-            if (line.startsWith('=')) {
-              const depth = line.match(/^=+/)?.[0].length ?? 1
-              const text = line.replace(/^=+\s*/, '')
-              const Heading = depth > 1 ? 'h2' : 'h1'
-              return <Heading key={`${index}-${line}`}>{text}</Heading>
-            }
-
-            if (line.startsWith('- ')) {
-              return <p key={`${index}-${line}`}>• {line.slice(2)}</p>
-            }
-
-            return <p key={`${index}-${line}`}>{line}</p>
-          })}
-        </article>
-      )}
+      </div>
+      <SlidesModeControls controller={slidesModeController} />
+      <PreviewFallback
+        lines={lines}
+        previewKind={previewKind}
+        compileStatus={compileStatus}
+        compileError={compileError}
+      />
     </section>
-  )
-}
-
-function isInteractiveDocumentControl(target: EventTarget): boolean {
-  return (
-    target instanceof Element &&
-    Boolean(target.closest(
-      'button, input, textarea, select, [contenteditable="true"], [data-document-interactive="true"]'
-    ))
   )
 }

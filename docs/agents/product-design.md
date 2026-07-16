@@ -97,6 +97,8 @@ Document 的上下文 chrome 只属于 pointer modality，不是常驻 toolbar�
 - SVG 内部的 Typst 页面边距属于文档本身，Tylina 不裁掉。
 - 语义文本层、`foreignObject` 或调试层不得可见、可选或可交互。
 
+「显示 → 幻灯片模式」默认关闭，只改变 Document 的分页呈现，不进入 Presenter，也不替换 Document 编辑面。开启后，Document 或 Split 右侧一次只显示一个真实物理页面，并在剩余空间内按页面宽高比完整自适应；画布使用中性浅灰，页面没有 fill 时以白纸呈现，并使用轻量纸张投影。底部只保留紧凑的上一页、页码跳转和下一页控制条。只有控制条持有焦点时，左右/上下、Page Up/Down、Space、Enter、Home、End 与 G 使用 Presenter 的翻页语义；正文持有焦点时继续执行完整 Document caret、selection、输入、IME、Lens 和 pointer 编辑语义。Document 或 Source 的真实反馈移动到另一物理页时，当前页随之切换；用户只通过控制条翻页时，未变化的旧反馈不能立即把页面拉回。
+
 Caret 必须清晰但不突兀。默认从实色开始闪烁；颜色应根据背景保持对比，深色内容上可变亮，浅色内容上保持深色。Selection 高度应与当前位置文本和 caret 一致，不只覆盖字形上半部。
 
 当键盘导航把当前反馈移出视口时，Document 只滚动到足以看见新 caret、selection 或 lens 的位置，不把所在页面强制吸到顶部。

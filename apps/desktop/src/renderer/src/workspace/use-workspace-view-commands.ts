@@ -17,12 +17,14 @@ export function useWorkspaceViewCommands({
   setEditorState: Dispatch<SetStateAction<EditorState>>
 }): {
   isWorkspaceSidebarCollapsed: boolean
+  isSlidesModeEnabled: boolean
   setWorkspaceSidebarCollapsed: (isCollapsed: boolean) => void
   toggleWorkspaceSidebar: () => void
 } {
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
     createInitialWorkspaceSidebarCollapsedState
   )
+  const [isSlidesModeEnabled, setIsSlidesModeEnabled] = useState(false)
   const setWorkspaceSidebarCollapsed = useCallback((isCollapsed: boolean) => {
     setIsWorkspaceSidebarCollapsed(isCollapsed)
     persistWorkspaceSidebarCollapsedState(isCollapsed)
@@ -43,17 +45,20 @@ export function useWorkspaceViewCommands({
         visible ? 'split' : 'document'
       ))
     })
+    const disposeSlidesMode = applicationMenu.onSetSlidesMode(setIsSlidesModeEnabled)
     const disposeSidebar = applicationMenu.onSetSidebarVisible((visible) => {
       setWorkspaceSidebarCollapsed(!visible)
     })
     return () => {
       disposeSplitView()
+      disposeSlidesMode()
       disposeSidebar()
     }
   }, [applicationMenu, setEditorState, setWorkspaceSidebarCollapsed])
 
   return {
     isWorkspaceSidebarCollapsed,
+    isSlidesModeEnabled,
     setWorkspaceSidebarCollapsed,
     toggleWorkspaceSidebar
   }

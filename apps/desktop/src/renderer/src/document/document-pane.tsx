@@ -39,6 +39,7 @@ import type { DocumentContext, SourceCommandKind } from '@tylina/document-intell
 
 export interface DocumentPaneProps {
   state: EditorState
+  slidesModeEnabled: boolean
   sourceMirrorFeedback: SourceDocumentMirrorFeedback
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
@@ -113,6 +114,7 @@ export interface DocumentPaneProps {
 
 export function DocumentPane({
   state,
+  slidesModeEnabled,
   sourceMirrorFeedback,
   documentWhitespaceHint,
   whitespaceHintDisplay,
@@ -177,6 +179,7 @@ export function DocumentPane({
     <PreviewPane
       lines={state.preview.lines}
       svgPages={state.preview.svgPages}
+      slidesModeEnabled={slidesModeEnabled}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={whitespaceHintDisplay}
       documentPrefixArea={prefixArea}

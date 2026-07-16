@@ -4,6 +4,9 @@ import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,
   createTypstPreviewStackStyle,
+  createTypstSlidesPageOverlayStyle,
+  createTypstSlidesPreviewStackStyle,
+  createTypstSlidesSvgRootStyle,
   getRenderedSvgPageOffset
 } from '../../../src/renderer/src/preview/geometry'
 
@@ -52,5 +55,31 @@ describe('preview geometry', () => {
 
   test('defaults missing rendered page offsets to the origin', () => {
     expect(getRenderedSvgPageOffset({})).toEqual({ x: 0, y: 0 })
+  })
+
+  test('fits one slide while cropping the shared incremental SVG to its real page offset', () => {
+    const page = {
+      pageSize: { width: 160, height: 90 },
+      pageOffset: { x: 20, y: 185 }
+    }
+
+    expect(createTypstSlidesPreviewStackStyle(page)).toEqual({
+      '--slides-page-aspect': 160 / 90,
+      aspectRatio: '160 / 90'
+    })
+    expect(createTypstSlidesSvgRootStyle({
+      page,
+      documentSize: { width: 200, height: 400 }
+    })).toEqual({
+      left: '-12.5%',
+      top: `${(-185 / 90) * 100}%`,
+      width: '125%'
+    })
+    expect(createTypstSlidesPageOverlayStyle()).toEqual({
+      height: '100%',
+      left: '0%',
+      top: '0%',
+      width: '100%'
+    })
   })
 })

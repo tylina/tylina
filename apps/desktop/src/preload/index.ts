@@ -78,6 +78,9 @@ const api: TylinaApi = {
     onSetSplitView(handler) {
       return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSplitView, handler)
     },
+    onSetSlidesMode(handler) {
+      return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSlidesMode, handler)
+    },
     onSetSidebarVisible(handler) {
       return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSidebarVisible, handler)
     },

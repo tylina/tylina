@@ -46,10 +46,7 @@ import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
 import { useWorkspaceSession } from './workspace/use-workspace-session'
 import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
-import {
-  WorkspaceNoMainDocumentSurface,
-  type ActiveWhitespaceHintDisplay
-} from './document/preview-pane'
+import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
 import { routeDocumentKeyboardEvent } from './document/keyboard-controller'
@@ -74,9 +71,7 @@ import { createDocumentSelectionLadderController } from './document/selection-la
 import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
-import {
-  recordVisualSourceToolSelection
-} from './editor-tools/visual-source-tool-routing'
+import { recordVisualSourceToolSelection } from './editor-tools/visual-source-tool-routing'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
@@ -92,10 +87,7 @@ import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { QuickInsertRuntime } from './quick-insert/runtime'
 
-export function App({
-  initialEditorState,
-  editorSourceRuntime
-}: {
+export function App({ initialEditorState, editorSourceRuntime }: {
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
 }): JSX.Element {
@@ -170,22 +162,19 @@ export function App({
     useRef<SourceLensExitTargetResolver | null>(null)
   const toggleDocumentPrefixAreaRef = useRef<() => void>(() => undefined)
   const documentTargetSourceSurfaceResolverRef = useRef<SourceEditSurfaceResolver | null>(null)
+  const workspaceView = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const {
     isWorkspaceSidebarCollapsed,
+    isSlidesModeEnabled,
     setWorkspaceSidebarCollapsed,
     toggleWorkspaceSidebar
-  } = useWorkspaceViewCommands({ applicationMenu, setEditorState })
+  } = workspaceView
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
   const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
-  const {
-    mode: mathConversionMode,
-    setMode: setMathConversionMode
-  } = useMathConversionPreference(editorSettings)
-  const {
-    isTitlebarChromeRevealed,
-    handleAppPointerMove,
-    handleAppPointerLeave
-  } = useAppTitlebarChrome()
+  const { mode: mathConversionMode, setMode: setMathConversionMode } =
+    useMathConversionPreference(editorSettings)
+  const { isTitlebarChromeRevealed, handleAppPointerMove, handleAppPointerLeave } =
+    useAppTitlebarChrome()
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
@@ -503,12 +492,14 @@ export function App({
   useEffect(() => {
     applicationMenu?.updateDisplayState({
       splitView: shouldShowSplitSurface,
+      slidesMode: isSlidesModeEnabled,
       sidebarVisible: !isWorkspaceSidebarCollapsed,
       terminalVisible: isWorkspaceTerminalOpen
     })
   }, [
     applicationMenu,
     isWorkspaceSidebarCollapsed,
+    isSlidesModeEnabled,
     isWorkspaceTerminalOpen,
     shouldShowSplitSurface
   ])
@@ -674,6 +665,7 @@ export function App({
   const documentPane = (
     <DocumentPane
       state={editorState}
+      slidesModeEnabled={isSlidesModeEnabled}
       sourceMirrorFeedback={sourceDocumentMirror.feedback}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}

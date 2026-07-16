@@ -399,6 +399,10 @@ async function refreshApplicationMenu(): Promise<void> {
           APPLICATION_MENU_CHANNELS.setSplitView,
           visible
         ),
+        onSetSlidesMode: (visible) => showRendererAction(
+          APPLICATION_MENU_CHANNELS.setSlidesMode,
+          visible
+        ),
         onSetSidebarVisible: (visible) => showRendererAction(
           APPLICATION_MENU_CHANNELS.setSidebarVisible,
           visible
@@ -462,9 +466,11 @@ function hasRichClipboardText(payload: EditorClipboardPayload): boolean {
 function updateApplicationMenuDisplayChecks(state: ApplicationMenuDisplayState): void {
   const menu = Menu.getApplicationMenu()
   const splitView = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.splitView)
+  const slidesMode = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.slidesMode)
   const sidebar = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.sidebar)
   const terminal = menu?.getMenuItemById(DISPLAY_MENU_ITEM_IDS.terminal)
   if (splitView) splitView.checked = state.splitView
+  if (slidesMode) slidesMode.checked = state.slidesMode
   if (sidebar) sidebar.checked = state.sidebarVisible
   if (terminal) terminal.checked = state.terminalVisible
 }

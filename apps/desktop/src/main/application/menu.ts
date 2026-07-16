@@ -62,6 +62,7 @@ export function createApplicationMenuTemplate({
   onOpenImportTool,
   onTogglePrefixArea,
   onSetSplitView,
+  onSetSlidesMode,
   onSetSidebarVisible,
   onSetTerminalVisible,
   onOpenPresenter,
@@ -113,6 +114,7 @@ export function createApplicationMenuTemplate({
   onOpenImportTool: () => void
   onTogglePrefixArea: () => void
   onSetSplitView: (visible: boolean) => void
+  onSetSlidesMode: (visible: boolean) => void
   onSetSidebarVisible: (visible: boolean) => void
   onSetTerminalVisible: (visible: boolean) => void
   onOpenPresenter: () => void
@@ -321,6 +323,13 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.prefixArea'),
           accelerator: 'CmdOrCtrl+P',
           click: onTogglePrefixArea
+        },
+        {
+          id: DISPLAY_MENU_ITEM_IDS.slidesMode,
+          label: translate(locale, 'menu.slidesMode'),
+          type: 'checkbox',
+          checked: displayState.slidesMode,
+          click: (item) => onSetSlidesMode(item.checked)
         },
         {
           label: translate(locale, 'menu.presenterMode'),

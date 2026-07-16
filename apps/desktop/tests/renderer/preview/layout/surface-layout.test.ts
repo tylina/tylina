@@ -36,6 +36,24 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).not.toContain('margin: 0 auto 12px;')
   })
 
+  test('fits one editable paper page inside Slides Mode without changing normal scrolling', () => {
+    const styles = readRendererStyles(paths)
+    const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+
+    expect(styles).toMatch(
+      /\.documentSurface\[data-slides-mode='true'\] \{[\s\S]*overflow: hidden;[\s\S]*flex-direction: column;/
+    )
+    expect(styles).toMatch(
+      /\.documentSurface\[data-slides-mode='true'\] \.documentPreviewStage \{[\s\S]*container-type: size;[\s\S]*place-items: center;/
+    )
+    expect(styles).toMatch(
+      /\.documentSurface\[data-slides-mode='true'\] \.typstPreviewStack \{[\s\S]*100cqw[\s\S]*100cqh[\s\S]*background: #fff;[\s\S]*box-shadow:/
+    )
+    expect(previewPaneSource).toContain('visibleSvgPages.map((page) =>')
+    expect(previewPaneSource).toContain('createTypstSlidesSvgRootStyle({')
+    expect(previewPaneSource).toContain('createTypstSlidesPageOverlayStyle()')
+  })
+
   test('keeps Electron remote debugging behind a dev-only environment switch', () => {
     const mainSource = readFileSync(paths.mainIndexPath, 'utf8')
 

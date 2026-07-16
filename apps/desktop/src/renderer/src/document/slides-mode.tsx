@@ -1,0 +1,207 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type JSX,
+  type KeyboardEvent
+} from 'react'
+import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
+
+import {
+  applyPresenterPageAction,
+  clampPresenterPageOrdinal,
+  mapPresenterKeyboardShortcut,
+  presenterPageNumberToOrdinal,
+  type PresenterKeyboardAction
+} from '../presenter/model'
+import { useI18n } from '../app/locale'
+
+export interface SlidesModePage {
+  pageIndex: number
+  pageSize: { width: number; height: number }
+}
+
+export interface SlidesModeController<T extends SlidesModePage> {
+  enabled: boolean
+  currentOrdinal: number
+  currentPage: T | null
+  pageCount: number
+  applyPageAction(action: PresenterKeyboardAction): void
+  jumpToOrdinal(ordinal: number): void
+}
+
+export function useSlidesModeController<T extends SlidesModePage>({
+  enabled,
+  pages,
+  feedbackPageIndex
+}: {
+  enabled: boolean
+  pages: readonly T[]
+  feedbackPageIndex: number | null
+}): SlidesModeController<T> {
+  const [currentOrdinal, setCurrentOrdinal] = useState(0)
+  const wasEnabledRef = useRef(false)
+  const lastFeedbackPageIndexRef = useRef<number | null>(feedbackPageIndex)
+  const pageKey = pages.map((page) => page.pageIndex).join(':')
+  const activeOrdinal = clampPresenterPageOrdinal(currentOrdinal, pages.length)
+
+  useEffect(() => {
+    const wasEnabled = wasEnabledRef.current
+    const feedbackChanged = feedbackPageIndex !== lastFeedbackPageIndexRef.current
+    wasEnabledRef.current = enabled
+    lastFeedbackPageIndexRef.current = feedbackPageIndex
+
+    if (!enabled) {
+      return
+    }
+
+    const feedbackOrdinal = pages.findIndex(
+      (page) => page.pageIndex === feedbackPageIndex
+    )
+    if ((!wasEnabled || feedbackChanged) && feedbackOrdinal >= 0) {
+      setCurrentOrdinal(feedbackOrdinal)
+      return
+    }
+
+    setCurrentOrdinal((ordinal) => clampPresenterPageOrdinal(ordinal, pages.length))
+  }, [enabled, feedbackPageIndex, pageKey])
+
+  return {
+    enabled,
+    currentOrdinal: activeOrdinal,
+    currentPage: pages[activeOrdinal] ?? null,
+    pageCount: pages.length,
+    applyPageAction(action) {
+      setCurrentOrdinal((ordinal) => applyPresenterPageAction({
+        currentOrdinal: ordinal,
+        pageCount: pages.length,
+        action
+      }))
+    },
+    jumpToOrdinal(ordinal) {
+      setCurrentOrdinal(clampPresenterPageOrdinal(ordinal, pages.length))
+    }
+  }
+}
+
+export function SlidesModeControls({
+  controller
+}: {
+  controller: SlidesModeController<SlidesModePage>
+}): JSX.Element | null {
+  const { t } = useI18n()
+  const toolbarRef = useRef<HTMLDivElement>(null)
+  const jumpInputRef = useRef<HTMLInputElement>(null)
+  const [pageJumpOpen, setPageJumpOpen] = useState(false)
+  const [pageJumpValue, setPageJumpValue] = useState('')
+
+  useEffect(() => {
+    if (pageJumpOpen) {
+      jumpInputRef.current?.focus({ preventScroll: true })
+      jumpInputRef.current?.select()
+    }
+  }, [pageJumpOpen])
+
+  if (!controller.enabled || controller.pageCount === 0) {
+    return null
+  }
+
+  const openPageJump = (): void => {
+    setPageJumpValue(String(controller.currentOrdinal + 1))
+    setPageJumpOpen(true)
+  }
+  const closePageJump = (): void => {
+    setPageJumpOpen(false)
+    setPageJumpValue('')
+    toolbarRef.current?.focus({ preventScroll: true })
+  }
+  const submitPageJump = (event?: FormEvent): void => {
+    event?.preventDefault()
+    const pageNumber = Number(pageJumpValue)
+    if (!Number.isFinite(pageNumber) || pageNumber < 1) {
+      return
+    }
+    controller.jumpToOrdinal(
+      presenterPageNumberToOrdinal(pageNumber, controller.pageCount)
+    )
+    closePageJump()
+  }
+  const handleToolbarKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (pageJumpOpen) {
+      return
+    }
+    const action = mapPresenterKeyboardShortcut(event)
+    if (!action || action === 'toggle-fullscreen' || action === 'exit-presenter') {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    if (action === 'open-page-jump') {
+      openPageJump()
+      return
+    }
+    controller.applyPageAction(action)
+  }
+
+  return (
+    <div
+      aria-label={t('menu.slidesMode')}
+      className="slidesModeControls"
+      data-document-interactive="true"
+      data-testid="slides-mode-controls"
+      onKeyDown={handleToolbarKeyDown}
+      ref={toolbarRef}
+      role="toolbar"
+      tabIndex={0}
+    >
+      <button
+        aria-label={t('presenter.previous')}
+        disabled={controller.currentOrdinal === 0}
+        onClick={() => controller.applyPageAction('previous-page')}
+        type="button"
+      >
+        <IconChevronLeft aria-hidden="true" size={16} stroke={1.8} />
+      </button>
+      {pageJumpOpen ? (
+        <form className="slidesModePageJump" onSubmit={submitPageJump}>
+          <input
+            aria-label={t('presenter.goToSlide')}
+            inputMode="numeric"
+            onChange={(event) => setPageJumpValue(event.currentTarget.value)}
+            onKeyDown={(event) => {
+              event.stopPropagation()
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                closePageJump()
+              }
+            }}
+            ref={jumpInputRef}
+            type="text"
+            value={pageJumpValue}
+          />
+          <span>/ {controller.pageCount}</span>
+        </form>
+      ) : (
+        <button
+          aria-label={t('presenter.goToSlide')}
+          className="slidesModePageNumber"
+          onClick={openPageJump}
+          type="button"
+        >
+          <span aria-live="polite">{controller.currentOrdinal + 1}</span>
+          <span>/</span>
+          <span>{controller.pageCount}</span>
+        </button>
+      )}
+      <button
+        aria-label={t('presenter.next')}
+        disabled={controller.currentOrdinal === controller.pageCount - 1}
+        onClick={() => controller.applyPageAction('next-page')}
+        type="button"
+      >
+        <IconChevronRight aria-hidden="true" size={16} stroke={1.8} />
+      </button>
+    </div>
+  )
+}

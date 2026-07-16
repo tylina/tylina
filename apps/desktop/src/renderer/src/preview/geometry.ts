@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react'
+
 export const typstSvgPageGapPt = 5
 
 export interface PreviewGeometryPage {
@@ -27,6 +29,10 @@ export interface TypstPageOverlayStyle {
   width: string
 }
 
+export type TypstSlidesPreviewStackStyle = CSSProperties & {
+  '--slides-page-aspect': number
+}
+
 export function createTypstPreviewDocumentSize(
   svgPages: PreviewGeometryPage[]
 ): TypstPreviewDocumentSize | null {
@@ -53,6 +59,39 @@ export function createTypstPreviewStackStyle(
   return documentSize
     ? { aspectRatio: `${documentSize.width} / ${documentSize.height}` }
     : undefined
+}
+
+export function createTypstSlidesPreviewStackStyle(
+  page: PreviewGeometryPage
+): TypstSlidesPreviewStackStyle {
+  return {
+    '--slides-page-aspect': page.pageSize.width / page.pageSize.height,
+    aspectRatio: `${page.pageSize.width} / ${page.pageSize.height}`
+  }
+}
+
+export function createTypstSlidesSvgRootStyle({
+  page,
+  documentSize
+}: {
+  page: PreviewGeometryPage
+  documentSize: TypstPreviewDocumentSize
+}): CSSProperties {
+  const pageOffset = getRenderedSvgPageOffset(page)
+  return {
+    left: `${(-pageOffset.x / page.pageSize.width) * 100}%`,
+    top: `${(-pageOffset.y / page.pageSize.height) * 100}%`,
+    width: `${(documentSize.width / page.pageSize.width) * 100}%`
+  }
+}
+
+export function createTypstSlidesPageOverlayStyle(): TypstPageOverlayStyle {
+  return {
+    height: '100%',
+    left: '0%',
+    top: '0%',
+    width: '100%'
+  }
 }
 
 export function createTypstPageOverlayStyle({

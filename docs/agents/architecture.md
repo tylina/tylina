@@ -179,6 +179,8 @@ Canvas、PNG 或其它 raster 可以用于缩略图、离屏缓存或专门 view
 
 渲染 root 在 loading、模式切换和 frame 更新间必须稳定。不能把新 frame patch 到已经脱离 DOM 的旧 root，也不能因为只渲染 viewport 而让视窗外页面永久空白。
 
+Slides Mode 复用同一个 long-lived incremental SVG root、真实 page metadata 与 Document overlay 管线：renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载当前页的 interaction overlay，而不是编译第二份 preview、生成页面图片或从可见 DOM 猜页。切页是 renderer-local view state；canonical source、history、workspace active file、mapping identity 与 input state 都不改变。来自 Document/Source feedback 的新 page index 可以切换当前页，控制条单独切页则不伪造 caret 或 selection。
+
 下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、generation guard、idle prefetch 和 cleanup。是否采用 viewport partial rendering 必须由多页滚动测试证明，不先写兼容 fallback。
 
 ## Source Mapping 与 Document Target
