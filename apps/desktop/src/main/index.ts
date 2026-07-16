@@ -364,6 +364,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenChecklistEditor: () => showRendererAction(
           EDITOR_TOOLS_CHANNELS.showChecklistEditor
         ),
+        onOpenQuickInsert: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showQuickInsert),
         onOpenDocumentSetup: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showDocumentSetup),
         onInsertContent: (command) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.insertMarkup,

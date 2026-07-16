@@ -8,6 +8,7 @@ export const EDITOR_TOOLS_CHANNELS = {
   showMermaidEditor: 'tylina:editor-tools:show-mermaid-editor',
   showChecklistEditor: 'tylina:editor-tools:show-checklist-editor',
   showDocumentSetup: 'tylina:editor-tools:show-document-setup',
+  showQuickInsert: 'tylina:editor-tools:show-quick-insert',
   showAbout: 'tylina:editor-tools:show-about',
   loadProfilingTrace: 'tylina:editor-tools:load-profiling-trace'
 } as const
@@ -30,6 +31,7 @@ export interface EditorToolsApi {
   onShowMermaidEditor(handler: () => void): () => void
   onShowChecklistEditor(handler: () => void): () => void
   onShowDocumentSetup(handler: () => void): () => void
+  onShowQuickInsert(handler: () => void): () => void
   onShowAbout(handler: (payload: ShowAboutPayload) => void): () => void
   loadProfilingTrace(request: LoadProfilingTraceRequest): Promise<ArrayBuffer>
 }

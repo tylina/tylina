@@ -16,6 +16,7 @@ describe('application menu', () => {
     const onOpenTableEditor = vi.fn()
     const onOpenMermaidEditor = vi.fn()
     const onOpenChecklistEditor = vi.fn()
+    const onOpenQuickInsert = vi.fn()
     const onOpenDocumentSetup = vi.fn()
     const onInsertContent = vi.fn()
     const onPasteClipboardImage = vi.fn()
@@ -85,6 +86,7 @@ describe('application menu', () => {
       onOpenTableEditor,
       onOpenMermaidEditor,
       onOpenChecklistEditor,
+      onOpenQuickInsert,
       onOpenDocumentSetup,
       onInsertContent,
       onPasteClipboardImage,
@@ -148,6 +150,8 @@ describe('application menu', () => {
 
     const insertItems = expectSubmenuItems(menu.find((item) => item.label === 'Insert'))
     expect(insertItems.map((item) => item.label ?? item.type)).toEqual([
+      'Quick Insert…',
+      'separator',
       'Heading',
       'Bullet List',
       'Numbered List',
@@ -173,6 +177,9 @@ describe('application menu', () => {
       'Commutative Diagram…',
       'Mermaid Diagram…'
     ])
+    const quickInsertItem = insertItems[0]
+    expect(quickInsertItem.accelerator).toBe('CmdOrCtrl+Shift+I')
+    quickInsertItem.click?.({} as never, undefined as never, {} as never)
     const headingItems = expectSubmenuItems(
       insertItems.find((item) => item.label === 'Heading')
     )
@@ -217,6 +224,7 @@ describe('application menu', () => {
     expect(onOpenChecklistEditor).toHaveBeenCalledOnce()
     expect(onOpenMathEditor).toHaveBeenCalledOnce()
     expect(onOpenTableEditor).toHaveBeenCalledOnce()
+    expect(onOpenQuickInsert).toHaveBeenCalledOnce()
     expect(onPasteClipboardImage).toHaveBeenCalledOnce()
     expect(onInsertLocalImage).toHaveBeenCalledOnce()
 

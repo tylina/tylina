@@ -45,6 +45,7 @@ export function createApplicationMenuTemplate({
   onOpenTableEditor,
   onOpenMermaidEditor,
   onOpenChecklistEditor,
+  onOpenQuickInsert,
   onOpenDocumentSetup,
   onInsertContent,
   onPasteClipboardImage,
@@ -94,6 +95,7 @@ export function createApplicationMenuTemplate({
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
   onOpenChecklistEditor: () => void
+  onOpenQuickInsert: () => void
   onOpenDocumentSetup: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
@@ -254,6 +256,7 @@ export function createApplicationMenuTemplate({
       label: translate(locale, 'menu.insert'),
       submenu: createInsertSubmenu({
         locale,
+        onOpenQuickInsert,
         onInsertContent,
         onPasteClipboardImage,
         onInsertLocalImage,
@@ -363,6 +366,7 @@ export function createApplicationMenuTemplate({
 
 function createInsertSubmenu({
   locale,
+  onOpenQuickInsert,
   onInsertContent,
   onPasteClipboardImage,
   onInsertLocalImage,
@@ -376,6 +380,7 @@ function createInsertSubmenu({
   onSetMathConversion
 }: {
   locale: AppLocale
+  onOpenQuickInsert: () => void
   onInsertContent: (command: InsertMarkupCommand) => void
   onPasteClipboardImage: () => void
   onInsertLocalImage: () => void
@@ -397,6 +402,12 @@ function createInsertSubmenu({
   })
 
   return [
+    {
+      label: translate(locale, 'menu.quickInsert'),
+      accelerator: 'CmdOrCtrl+Shift+I',
+      click: onOpenQuickInsert
+    },
+    { type: 'separator' },
     {
       label: translate(locale, 'menu.heading'),
       submenu: ([1, 2, 3, 4, 5, 6] as const).map((level) => ({

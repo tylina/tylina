@@ -71,6 +71,8 @@ Document 中存在非折叠 source-backed selection 时，在选区附近显示�
 
 「插入 → 任务清单」打开基于 `@preview/cheq:0.3.0` 的轻量构建器，支持待办、进行中、完成、取消四种 package 标准状态，项目增删、排序与 light marker 选项。第一版只负责插入，不扫描或猜测已有列表；任务文字作为普通 `text` 内容编码，生成源码使用局部 import 与 show rule，脱离 Tylina 仍可编译和继续编辑。工具固定打开时的 Document、Source 或 Prefix target，生成计划必须通过真实 Typst 编译后才能用一次 canonical source transaction 插入。
 
+「插入 → 快速插入」或 `Cmd/Ctrl+Shift+I` 打开紧凑的可搜索命令面板，聚合已有 markup 插入、Symbol Picker、视觉公式、表格、任务清单和图表等 source-backed 能力。面板只负责检索和调度，不生成、解析或持有 Typst source；选择条目后由原命令或工具重新使用其 provider、target capture、preview 与 canonical transaction。搜索支持中英文名称和常用别名，Up/Down、Home/End、Enter 与 Escape 可完整键盘操作；打开自 Lens 时属于 Lens-owned focus，不能因搜索框获焦提前提交或取消 Lens。第一版不拦截普通 `/` 输入；只有 provider 将来能证明一个 source context 是命令触发位置时，才评估 slash command。
+
 ## Window Chrome
 
 默认窗口接近 Zen mode:

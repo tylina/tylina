@@ -20,5 +20,6 @@
 @import './styles/mermaid-editor.css';
 @import './styles/checklist-editor.css';
 @import './styles/document-setup.css';
+@import './styles/quick-insert.css';
 @import './styles/workspace-terminal.css';
 @import './presenter/styles.css';

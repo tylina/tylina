@@ -190,6 +190,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showDocumentSetup, listener)
       return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showDocumentSetup, listener)
     },
+    onShowQuickInsert(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_TOOLS_CHANNELS.showQuickInsert, listener)
+      return () => ipcRenderer.removeListener(EDITOR_TOOLS_CHANNELS.showQuickInsert, listener)
+    },
     onShowAbout(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
         const payload = normalizeShowAboutPayload(value)

@@ -62,7 +62,7 @@ import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-
 import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
-import { formatActiveMonacoEditor, insertIntoActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
+import { formatActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { openDocumentContextMenu } from './document/context-menu'
 import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
@@ -83,9 +83,11 @@ import { usePresenterController } from './presenter/use-presenter-controller'
 import { PresenterSpeakerView } from './presenter/speaker-view'
 import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
+import { useInsertMarkupAction } from './app/insert-markup'
 import { executeSourceCommand } from './editor/source-command'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
+import { QuickInsertRuntime } from './quick-insert/runtime'
 
 export function App({
   initialEditorState,
@@ -563,22 +565,16 @@ export function App({
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
   })
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
+  const insertMarkup = useInsertMarkupAction({
+    editorStateRef,
+    sourceLensDraftRef,
+    documentSourceCommandsRef
+  })
   useEditorCommandSubscriptions(window.tylina?.editorCommands, {
     onUndo: () => editorHistoryCommandRef.current('undo'),
     onRedo: () => editorHistoryCommandRef.current('redo'),
     onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current(),
-    onInsertMarkup: (command) => {
-      const state = editorStateRef.current
-      if (
-        sourceLensDraftRef.current ||
-        state.activeEditingSurface === 'source' ||
-        state.activeEditingSurface === 'prefix'
-      ) {
-        insertIntoActiveMonacoEditor(command)
-        return
-      }
-      documentSourceCommandsRef.current?.insertMarkup(command)
-    },
+    onInsertMarkup: insertMarkup,
     onInsertImage: (command) => insertImageCommandRef.current(command),
     onPaste: clipboardController.paste,
     onFormat: executeCurrentSourceCommand,
@@ -891,6 +887,13 @@ export function App({
         onCopy={handleCopyWorkspaceText}
       />
       <VisualSourceToolModals tools={visualSourceTools} />
+      <QuickInsertRuntime
+        api={editorTools}
+        visualTools={visualSourceTools}
+        symbolPalette={symbolPaletteController}
+        sourceLensOwned={Boolean(sourceLensDraft)}
+        onInsertMarkup={insertMarkup}
+      />
       <ConnectedWorkspaceHistoryRuntime
         api={workspaceHistory}
         state={editorState}

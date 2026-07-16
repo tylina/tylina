@@ -208,7 +208,7 @@ Right 的下一步可以是 `[|English]`；越出全部内部 text 后才进入�
 
 Strong、emph 与 inline raw 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。Document 不扫描 `*`、`_` 或 backtick，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；恰好选中 strong/emph content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。Inline raw content 仍是可直接点击、移动和输入的 text editing slot。
 
-输入 `*`、`_` 或 inline backtick 时以一次 source action 插入成对 marker，collapsed caret 通过 preview-only placeholder anchor 落在 pair 内，placeholder 不进入 canonical source/history；非折叠 selection 的 marker 输入是对应 strong/emph/raw 的 provider-confirmed toggle，第一次包裹后保持完整 pair 被选中，再输入同一 marker 则解包并选回 content，不能重复套入同类 marker。Pair content 仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
+Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source action 写入安全转义，并由后文的 progressive input session 跟踪用户实际输入；只有 provider 用真实 Typst AST 确认形成完整、非空且可提升的 pair 后，才把该 session 原子收口为 strong/emph/raw。单个 marker、opening 后空白或无效上下文始终保留为字面输入。非折叠 selection 的 marker 输入仍是对应 strong/emph/raw 的 provider-confirmed toggle，第一次包裹后保持完整 pair 被选中，再输入同一 marker 则解包并选回 content，不能重复套入同类 marker。已提升 pair 的 content 仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
 
 Pair content caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；只有 provider 确认 content range 为空时才一次删除整对。
 
