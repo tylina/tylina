@@ -1,6 +1,7 @@
 import type {
   BibliographyEntry,
   ContentPastePlan,
+  DocumentContext,
   DocumentProgressiveInput,
   DocumentSetupModel,
   DocumentTarget,
@@ -59,6 +60,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
     'tylina:document-intelligence:selection-ladder-for-source-range',
   documentTargetForSourceOffset:
     'tylina:document-intelligence:document-target-for-source-offset',
+  inspectDocumentContext:
+    'tylina:document-intelligence:inspect-document-context',
   documentPrefixRange: 'tylina:document-intelligence:document-prefix-range',
   labelAttachTargetForSourceOffset:
     'tylina:document-intelligence:label-attach-target-for-source-offset'
@@ -207,6 +210,13 @@ export interface DocumentTargetForSourceOffsetRequest {
   context?: DocumentTargetContext
 }
 
+export interface InspectDocumentContextRequest {
+  workspace: WorkspaceState
+  filePath: string
+  startOffset: number
+  endOffset: number
+}
+
 export interface DocumentPrefixRangeRequest {
   workspace: WorkspaceState
   filePath: string
@@ -258,6 +268,9 @@ export interface TylinaApi {
     documentTargetForSourceOffset(
       request: DocumentTargetForSourceOffsetRequest
     ): Promise<DocumentTarget | null>
+    inspectDocumentContext(
+      request: InspectDocumentContextRequest
+    ): Promise<DocumentContext | null>
     documentPrefixRange(request: DocumentPrefixRangeRequest): Promise<SourceRange>
     labelAttachTargetForSourceOffset(
       request: LabelAttachTargetForSourceOffsetRequest

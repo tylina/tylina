@@ -432,6 +432,110 @@ fn changes_real_heading_markers_and_ignores_raw_heading_text() {
     );
 }
 
+#[test]
+fn sets_provider_confirmed_block_heading_levels_without_text_guessing() {
+    let heading = "== Heading";
+    let set_four = prepare_source_command(heading, 4, 4, SourceCommandKind::SetHeading4)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(heading, &set_four), "==== Heading");
+
+    let paragraph = prepare_source_command(heading, 4, 4, SourceCommandKind::SetParagraph)
+        .unwrap()
+        .unwrap();
+    assert_eq!(apply(heading, &paragraph), "Heading");
+
+    let text = "First line\nSecond line";
+    let set_three = prepare_source_command(
+        text,
+        "First line\nSec".len(),
+        "First line\nSec".len(),
+        SourceCommandKind::SetHeading3,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(apply(text, &set_three), "First line\n=== Second line");
+
+    assert!(
+        prepare_source_command("`Heading`", 2, 2, SourceCommandKind::SetHeading1)
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
+fn converts_provider_confirmed_typst_block_markers() {
+    for (source, command, expected) in [
+        ("Paragraph", SourceCommandKind::SetBulletList, "- Paragraph"),
+        (
+            "Paragraph",
+            SourceCommandKind::SetNumberedList,
+            "+ Paragraph",
+        ),
+        ("= Heading", SourceCommandKind::SetBulletList, "- Heading"),
+        ("- item", SourceCommandKind::SetNumberedList, "+ item"),
+        ("+ item", SourceCommandKind::SetParagraph, "item"),
+        (
+            "/ Term: detail",
+            SourceCommandKind::SetParagraph,
+            "Term: detail",
+        ),
+    ] {
+        let plan = prepare_source_command(source, 0, source.len(), command)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+    }
+}
+
+#[test]
+fn creates_a_compilable_term_item_from_a_provider_confirmed_block() {
+    let source = "Concept";
+    let plan = prepare_source_command(source, 0, source.len(), SourceCommandKind::SetTermList)
+        .unwrap()
+        .unwrap();
+    let converted = apply(source, &plan);
+    assert_eq!(converted, "/ Concept: ");
+    let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+        .with_file("/workspace/main.typ", &converted);
+    crate::TinymistSourceMapper::compile(workspace)
+        .unwrap_or_else(|error| panic!("term list conversion should compile: {error}"));
+}
+
+#[test]
+fn inserts_a_real_blank_paragraph_below_the_captured_block() {
+    for (source, end, expected, caret) in [
+        ("Paragraph", 9, "Paragraph\n\n", 10),
+        ("Paragraph\nNext", 9, "Paragraph\n\nNext", 10),
+        ("Paragraph\n\nNext", 9, "Paragraph\n\n\nNext", 10),
+    ] {
+        let plan = prepare_source_command(source, 0, end, SourceCommandKind::InsertParagraphBelow)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+        assert_eq!(plan.selection_start_offset, caret);
+        assert_eq!(plan.selection_end_offset, caret);
+    }
+}
+
+#[test]
+fn deletes_a_provider_confirmed_block_with_its_adjacent_paragraph_break() {
+    for (source, start, end, expected, caret) in [
+        ("Alpha\n\nBeta", 0, 5, "Beta", 0),
+        ("Alpha\n\nBeta", 7, 11, "Alpha", 5),
+        ("= Heading\n\nBody", 0, 9, "Body", 0),
+        ("Before\n\n- item\n\nAfter", 8, 14, "Before\n\nAfter", 8),
+        ("Only", 0, 4, "", 0),
+    ] {
+        let plan = prepare_source_command(source, start, end, SourceCommandKind::DeleteBlock)
+            .unwrap()
+            .unwrap();
+        assert_eq!(apply(source, &plan), expected);
+        assert_eq!(plan.selection_start_offset, caret);
+        assert_eq!(plan.selection_end_offset, caret);
+    }
+}
+
 fn apply(source: &str, plan: &SourceCommandPlan) -> String {
     let mut output = source.to_owned();
     let mut edits = plan.edits.clone();

@@ -48,11 +48,14 @@ import {
   readLocalImageInsertCommand
 } from './application/image-insertion'
 import {
+  DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
+  normalizeDocumentBlockControlMode,
   normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
+  type DocumentBlockControlMode,
   type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../shared/editor-settings'
@@ -119,6 +122,7 @@ const presenterService = createPresenterService({
 })
 let editorWindow: BrowserWindow | null = null
 let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
+let documentBlockControlMode: DocumentBlockControlMode = DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
 let colorTheme: ColorThemePreference = 'system'
 let mathConversion: MathConversionPreference = 'native-typst'
 let localePreference: LocalePreference = 'system'
@@ -217,6 +221,16 @@ ipcMain.handle(
     const mode = normalizeMathConversionPreference(value)
     if (mode && mode !== mathConversion) {
       mathConversion = mode
+      void refreshApplicationMenu()
+    }
+  }
+)
+ipcMain.handle(
+  EDITOR_SETTINGS_CHANNELS.updateDocumentBlockControlMode,
+  (_event, value: unknown) => {
+    const mode = normalizeDocumentBlockControlMode(value)
+    if (mode && mode !== documentBlockControlMode) {
+      documentBlockControlMode = mode
       void refreshApplicationMenu()
     }
   }
@@ -346,12 +360,14 @@ async function refreshApplicationMenu(): Promise<void> {
         platform: process.platform,
         templateState: state ?? null,
         whitespaceHintDisplay,
+        documentBlockControlMode,
         colorTheme,
         mathConversion,
         locale,
         localePreference,
         displayState: applicationMenuDisplayState,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
+        onSetDocumentBlockControlMode: setDocumentBlockControlMode,
         onSetColorTheme: setColorTheme,
         onSetMathConversion: setMathConversion,
         onSetLocale: setLocalePreference,
@@ -504,6 +520,16 @@ function setMathConversion(mode: MathConversionPreference): void {
   mathConversion = mode
   const targetWindow = getEditorWindow()
   targetWindow?.webContents.send(EDITOR_SETTINGS_CHANNELS.setMathConversion, mode)
+  void refreshApplicationMenu()
+}
+
+function setDocumentBlockControlMode(mode: DocumentBlockControlMode): void {
+  documentBlockControlMode = mode
+  const targetWindow = getEditorWindow()
+  targetWindow?.webContents.send(
+    EDITOR_SETTINGS_CHANNELS.setDocumentBlockControlMode,
+    mode
+  )
   void refreshApplicationMenu()
 }
 

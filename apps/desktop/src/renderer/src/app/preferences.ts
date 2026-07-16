@@ -1,8 +1,11 @@
 import {
+  DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   normalizeColorThemePreference,
+  normalizeDocumentBlockControlMode,
   normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
+  type DocumentBlockControlMode,
   type MathConversionPreference,
   type WhitespaceHintDisplay
 } from '../../../shared/editor-settings'
@@ -17,6 +20,7 @@ export const WHITESPACE_HINT_DISPLAY_STORAGE_KEY = 'tylina.whitespaceHintDisplay
 export const COLOR_THEME_STORAGE_KEY = 'tylina.colorTheme'
 export const LOCALE_STORAGE_KEY = 'tylina.locale'
 export const MATH_CONVERSION_STORAGE_KEY = 'tylina.mathConversion'
+export const DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY = 'tylina.documentBlockControlMode'
 
 export function createInitialLocalePreference(): LocalePreference {
   try {
@@ -101,6 +105,26 @@ export function persistWhitespaceHintDisplayState(
 ): void {
   try {
     window.localStorage.setItem(WHITESPACE_HINT_DISPLAY_STORAGE_KEY, display)
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
+export function createInitialDocumentBlockControlMode(): DocumentBlockControlMode {
+  try {
+    return normalizeDocumentBlockControlMode(
+      window.localStorage.getItem(DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY)
+    ) ?? DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
+  } catch {
+    return DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
+  }
+}
+
+export function persistDocumentBlockControlMode(
+  mode: DocumentBlockControlMode
+): void {
+  try {
+    window.localStorage.setItem(DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY, mode)
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }

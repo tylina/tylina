@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, ContentPastePlan, DocumentProgressiveInput, DocumentSetupModel,
-    DocumentTarget, DocumentTargetContext, MarkdownPastePlan, MathConversionMode, MathPlacement,
-    MermaidEditorInspection, MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel,
+    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentProgressiveInput,
+    DocumentSetupModel, DocumentTarget, DocumentTargetContext, MarkdownPastePlan,
+    MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TableEditorInspection, TableEditorModel,
 };
 
 #[derive(Debug, Deserialize)]
@@ -191,6 +191,15 @@ pub(crate) enum QueryInput {
         #[serde(default)]
         context: Option<DocumentTargetContext>,
     },
+    #[serde(rename = "inspectDocumentContext")]
+    InspectDocumentContext {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
     #[serde(rename = "documentPrefixRange")]
     DocumentPrefixRange {
         #[serde(rename = "filePath")]
@@ -271,6 +280,10 @@ pub(crate) enum SidecarResponse {
     },
     DocumentTarget {
         target: Option<DocumentTarget>,
+    },
+    DocumentContext {
+        #[serde(rename = "documentContext")]
+        document_context: Option<DocumentContext>,
     },
 }
 

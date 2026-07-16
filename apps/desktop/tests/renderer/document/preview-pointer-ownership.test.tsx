@@ -49,6 +49,17 @@ describe('Document preview pointer ownership', () => {
       )
     })
 
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+    const page = container.querySelector('.typstPage')
+    await act(async () => {
+      page?.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        buttons: 0,
+        clientX: 30,
+        clientY: 35
+      }))
+    })
+
     const toolbar = container.querySelector('[data-testid="document-selection-toolbar"]')
     const button = container.querySelector('[data-testid="source-lens-button"]')
     expect(toolbar).not.toBeNull()
@@ -114,7 +125,9 @@ function SelectionLensButtonHarness({
       onPageDragStart={interactions.handlePreviewPageDragStart}
       onPageDragMove={interactions.handlePreviewPageDragMove}
       onPageDragEnd={interactions.handlePreviewPageDragEnd}
+      contextChromeEnabled
       onOpenSourceLens={onOpenSourceLens}
+      onBlockCommand={() => undefined}
       onFormatSelection={() => undefined}
       onOpenTableEditor={() => undefined}
     />

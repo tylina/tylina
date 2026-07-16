@@ -23,6 +23,13 @@ interface MonacoCommandEditor {
   focus(): void
   getModel?(): MonacoCommandModel | null
   getSelection?(): MonacoSelection | null
+  getPosition?(): MonacoPosition | null
+  getScrolledVisiblePosition?(position: MonacoPosition): {
+    left: number
+    top: number
+    height: number
+  } | null
+  getDomNode?(): HTMLElement | null
   pushUndoStop?(): boolean
   executeEdits?(
     source: string,
@@ -61,6 +68,14 @@ export interface ActiveMonacoCommandSelection {
   value: string
   start: number
   end: number
+}
+
+export interface ActiveMonacoCaretViewportRect {
+  surface: MonacoCommandTargetMetadata['surface']
+  left: number
+  top: number
+  right: number
+  bottom: number
 }
 
 export interface ActiveMonacoTextEdit {
@@ -113,6 +128,25 @@ export function readActiveMonacoCommandSelection(): ActiveMonacoCommandSelection
     value: model.getValue(),
     start: model.getOffsetAt(selection.getStartPosition()),
     end: model.getOffsetAt(selection.getEndPosition())
+  }
+}
+
+export function readActiveMonacoCaretViewportRect(): ActiveMonacoCaretViewportRect | null {
+  const editor = activeTarget?.editor
+  const metadata = activeTarget?.metadata
+  const position = editor?.getPosition?.()
+  const visiblePosition = position ? editor?.getScrolledVisiblePosition?.(position) : null
+  const editorNode = editor?.getDomNode?.()
+  if (!metadata || !visiblePosition || !editorNode) return null
+  const editorRect = editorNode.getBoundingClientRect()
+  const left = editorRect.left + visiblePosition.left
+  const top = editorRect.top + visiblePosition.top
+  return {
+    surface: metadata.surface,
+    left,
+    top,
+    right: left + 2,
+    bottom: top + visiblePosition.height
   }
 }
 

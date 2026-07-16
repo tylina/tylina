@@ -1,11 +1,13 @@
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type JSX,
-  type KeyboardEvent,
-  type RefObject
+  type KeyboardEvent
 } from 'react'
 import {
   IconCode,
@@ -17,7 +19,6 @@ import {
   IconSitemap,
   IconTable,
   IconTypography,
-  IconX,
   type Icon
 } from '@tabler/icons-react'
 
@@ -27,6 +28,8 @@ import { useI18n } from '../app/locale'
 import type { useVisualSourceTools } from '../editor-tools/visual-source-tools'
 import type { useSymbolPaletteController } from '../symbols/use-symbol-palette-controller'
 import { markSourceLensOwnedPointerInteraction } from '../source-lens/owned-focus'
+import { queryDocumentScrollTargetRects } from '../document/scroll'
+import { readActiveMonacoCaretViewportRect } from '../source-editor/monaco/active-editor-command'
 import {
   createQuickInsertItems,
   filterQuickInsertItems,
@@ -35,13 +38,20 @@ import {
   type QuickInsertIcon,
   type QuickInsertItem
 } from './model'
+import {
+  createQuickInsertAnchorRect,
+  createQuickInsertPlacement,
+  type QuickInsertAnchorRect,
+  type QuickInsertPlacement
+} from './placement'
 
 type VisualTools = Pick<
   ReturnType<typeof useVisualSourceTools>,
   'math' | 'table' | 'mermaid' | 'quiver' | 'documentSetup'
 >
+type QuickInsertActiveSurface = 'document' | 'source' | 'prefix'
 
-const CATEGORY_ORDER: readonly QuickInsertCategory[] = ['text', 'structure', 'visual']
+const CATEGORY_ORDER: readonly QuickInsertCategory[] = ['structure', 'text', 'visual']
 
 const ICONS: Record<QuickInsertIcon, Icon> = {
   text: IconTypography,
@@ -56,23 +66,32 @@ const ICONS: Record<QuickInsertIcon, Icon> = {
 
 export function QuickInsertRuntime({
   api,
+  openRequestId = 0,
   visualTools,
   symbolPalette,
   sourceLensOwned,
+  activeSurface = 'document',
   onInsertMarkup
 }: {
   api: Pick<EditorToolsApi, 'onShowQuickInsert'> | undefined
+  openRequestId?: number
   visualTools: VisualTools
   symbolPalette: Pick<ReturnType<typeof useSymbolPaletteController>, 'open'>
   sourceLensOwned: boolean
+  activeSurface?: QuickInsertActiveSurface
   onInsertMarkup(command: InsertMarkupCommand): void
 }): JSX.Element | null {
   const { locale, t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
+  const [anchorRect, setAnchorRect] = useState<QuickInsertAnchorRect | null>(null)
+  const [placement, setPlacement] = useState<QuickInsertPlacement | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const paletteRef = useRef<HTMLElement>(null)
+  const naturalSizeRef = useRef<{ width: number; height: number } | null>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
+  const handledOpenRequestIdRef = useRef(openRequestId)
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
   const items = useMemo(() => createQuickInsertItems(locale), [locale])
   const filteredItems = useMemo(() => filterQuickInsertItems(items, query), [items, query])
@@ -84,14 +103,30 @@ export function QuickInsertRuntime({
     [filteredItems]
   )
 
-  useEffect(() => api?.onShowQuickInsert(() => {
+  const openPalette = useCallback((): void => {
     previousFocusRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null
     setQuery('')
     setActiveIndex(0)
+    setAnchorRect(resolveQuickInsertAnchorRect({ activeSurface, sourceLensOwned }))
+    naturalSizeRef.current = null
+    setPlacement(null)
     setIsOpen(true)
-  }), [api])
+  }, [activeSurface, sourceLensOwned])
+  const close = useCallback((restoreFocus = true): void => {
+    setIsOpen(false)
+    setQuery('')
+    if (restoreFocus) previousFocusRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  useEffect(() => api?.onShowQuickInsert(openPalette), [api, openPalette])
+
+  useEffect(() => {
+    if (handledOpenRequestIdRef.current === openRequestId) return
+    handledOpenRequestIdRef.current = openRequestId
+    openPalette()
+  }, [openPalette, openRequestId])
 
   useEffect(() => {
     if (!isOpen) return
@@ -107,13 +142,46 @@ export function QuickInsertRuntime({
     if (isOpen && item) itemRefs.current.get(item.id)?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex, filteredItems, isOpen])
 
+  useEffect(() => {
+    if (!isOpen) return
+    const handleOutsidePointerDown = (event: PointerEvent): void => {
+      if (event.target instanceof Node && paletteRef.current?.contains(event.target)) return
+      close(false)
+    }
+    window.addEventListener('pointerdown', handleOutsidePointerDown, true)
+    return () => window.removeEventListener('pointerdown', handleOutsidePointerDown, true)
+  }, [close, isOpen])
+
+  useLayoutEffect(() => {
+    const palette = paletteRef.current
+    if (!isOpen || !palette) return
+    const rect = palette.getBoundingClientRect()
+    const naturalSize = {
+      width: Math.max(1, Math.ceil(rect.width || 204)),
+      height: Math.max(1, Math.ceil(rect.height || palette.scrollHeight || 320))
+    }
+    naturalSizeRef.current = naturalSize
+    const placeFromNaturalSize = (): void => {
+      const measuredAnchor = anchorRect ?? fallbackQuickInsertAnchorRect()
+      const next = createQuickInsertPlacement({
+        anchorRect: measuredAnchor,
+        popoverSize: naturalSizeRef.current ?? naturalSize,
+        viewportSize: {
+          width: Math.max(1, window.innerWidth),
+          height: Math.max(1, window.innerHeight)
+        }
+      })
+      setPlacement((current) => isSamePlacement(current, next) ? current : next)
+    }
+    placeFromNaturalSize()
+    window.addEventListener('resize', placeFromNaturalSize)
+    return () => {
+      window.removeEventListener('resize', placeFromNaturalSize)
+    }
+  }, [anchorRect, isOpen, locale])
+
   if (!isOpen) return null
 
-  const close = (restoreFocus = true): void => {
-    setIsOpen(false)
-    setQuery('')
-    if (restoreFocus) previousFocusRef.current?.focus({ preventScroll: true })
-  }
   const run = (item: QuickInsertItem): void => {
     close()
     executeQuickInsertAction(item.action, { visualTools, symbolPalette, onInsertMarkup })
@@ -140,6 +208,21 @@ export function QuickInsertRuntime({
       run(filteredItems[activeIndex])
     }
   }
+  const paletteStyle: CSSProperties = placement
+    ? {
+        left: `${placement.left}px`,
+        top: `${placement.top}px`,
+        width: `${placement.width}px`,
+        height: `${placement.height}px`
+      }
+    : {
+        left: '12px',
+        top: '12px',
+        width: 'max-content',
+        height: 'auto',
+        maxHeight: 'none',
+        visibility: 'hidden'
+      }
 
   return (
     <div
@@ -149,24 +232,19 @@ export function QuickInsertRuntime({
       onPointerDownCapture={() => {
         if (sourceLensOwned) markSourceLensOwnedPointerInteraction()
       }}
-      onPointerDown={() => close()}
     >
       <section
+        ref={paletteRef}
         className="quickInsertPalette"
+        data-placement={placement?.placement}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby="quick-insert-title"
-        onPointerDown={(event) => event.stopPropagation()}
+        style={paletteStyle}
       >
-        <header className="quickInsertHeader">
-          <div>
-            <h2 id="quick-insert-title">{t('quickInsert.title')}</h2>
-            <p>{t('quickInsert.description')}</p>
-          </div>
-          <button type="button" aria-label={t('common.close')} onClick={() => close()}>
-            <IconX size={16} stroke={1.8} />
-          </button>
-        </header>
+        <h2 id="quick-insert-title" className="quickInsertVisuallyHidden">
+          {t('quickInsert.title')}
+        </h2>
         <label className="quickInsertSearch">
           <IconSearch size={16} stroke={1.8} aria-hidden="true" />
           <input
@@ -190,44 +268,119 @@ export function QuickInsertRuntime({
         </label>
         <div id="quick-insert-results" className="quickInsertResults" role="listbox">
           {groups.map((group) => (
-            <div className="quickInsertGroup" key={group.category} role="group" aria-label={group.items[0].categoryLabel}>
+            <div
+              className="quickInsertGroup"
+              data-category={group.category}
+              key={group.category}
+              role="group"
+              aria-label={group.items[0].categoryLabel}
+            >
               <h3>{group.items[0].categoryLabel}</h3>
-              {group.items.map((item) => {
-                const index = filteredItems.indexOf(item)
-                const ItemIcon = ICONS[item.icon]
-                return (
-                  <button
-                    ref={(node) => {
-                      if (node) itemRefs.current.set(item.id, node)
-                      else itemRefs.current.delete(item.id)
-                    }}
-                    id={`quick-insert-${item.id}`}
-                    key={item.id}
-                    type="button"
-                    role="option"
-                    aria-selected={index === activeIndex}
-                    data-active={index === activeIndex}
-                    onPointerMove={() => setActiveIndex(index)}
-                    onClick={() => run(item)}
-                  >
-                    <span><ItemIcon size={17} stroke={1.7} aria-hidden="true" /></span>
-                    <strong>{item.label}</strong>
-                    <small>{item.categoryLabel}</small>
-                  </button>
-                )
-              })}
+              <div className="quickInsertItems">
+                {group.items.map((item) => {
+                  const index = filteredItems.indexOf(item)
+                  const ItemIcon = ICONS[item.icon]
+                  const glyph = structureGlyph(item.id)
+                  return (
+                    <button
+                      ref={(node) => {
+                        if (node) itemRefs.current.set(item.id, node)
+                        else itemRefs.current.delete(item.id)
+                      }}
+                      id={`quick-insert-${item.id}`}
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-label={item.label}
+                      data-tooltip={group.category === 'structure' ? item.label : undefined}
+                      title={group.category === 'structure' ? undefined : item.label}
+                      aria-selected={index === activeIndex}
+                      data-active={index === activeIndex}
+                      onPointerMove={() => setActiveIndex(index)}
+                      onClick={() => run(item)}
+                    >
+                      <span className="quickInsertItemIcon">
+                        {glyph ?? <ItemIcon size={18} stroke={1.65} aria-hidden="true" />}
+                      </span>
+                      <strong>{item.label}</strong>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
           ))}
           {filteredItems.length === 0 ? (
             <p className="quickInsertEmpty">{t('quickInsert.noMatches')}</p>
           ) : null}
         </div>
-        <footer className="quickInsertFooter">
-          <span><kbd>↑</kbd><kbd>↓</kbd>{t('quickInsert.navigate')}</span>
-          <span><kbd>↵</kbd>{t('quickInsert.choose')}</span>
-        </footer>
       </section>
     </div>
+  )
+}
+
+function structureGlyph(id: string): string | null {
+  if (id.startsWith('heading-')) return `H${id.slice('heading-'.length)}`
+  if (id === 'bullet-list') return '•'
+  if (id === 'numbered-list') return '1.'
+  if (id === 'term-list') return '/'
+  if (id === 'quote') return '❝'
+  if (id === 'footnote') return '¹'
+  if (id === 'paragraph-break') return '¶'
+  if (id === 'line-break') return '↵'
+  if (id === 'inline-math') return '∑'
+  if (id === 'block-math') return '∫'
+  return null
+}
+
+function resolveQuickInsertAnchorRect({
+  activeSurface,
+  sourceLensOwned
+}: {
+  activeSurface: QuickInsertActiveSurface
+  sourceLensOwned: boolean
+}): QuickInsertAnchorRect | null {
+  const monacoCaret = readActiveMonacoCaretViewportRect()
+  if (
+    monacoCaret &&
+    (sourceLensOwned || monacoCaret.surface === 'lens' || monacoCaret.surface === 'prefix' ||
+      activeSurface === 'source')
+  ) return monacoCaret
+
+  if (activeSurface === 'document') {
+    const documentSurface = document.querySelector<HTMLElement>('.documentSurface')
+    if (documentSurface) {
+      const documentAnchor = createQuickInsertAnchorRect(
+        queryDocumentScrollTargetRects(documentSurface)
+      )
+      if (documentAnchor) return documentAnchor
+    }
+  }
+  return monacoCaret ?? elementAnchorRect(document.activeElement)
+}
+
+function elementAnchorRect(element: Element | null): QuickInsertAnchorRect | null {
+  if (!(element instanceof HTMLElement)) return null
+  const rect = element.getBoundingClientRect()
+  return rect.width > 0 || rect.height > 0 ? rect : null
+}
+
+function fallbackQuickInsertAnchorRect(): QuickInsertAnchorRect {
+  const left = Math.max(12, Math.min(window.innerWidth - 12, window.innerWidth / 2))
+  const top = Math.max(46, Math.min(window.innerHeight - 46, window.innerHeight / 2))
+  return { left, right: left + 2, top, bottom: top + 18 }
+}
+
+function isSamePlacement(
+  current: QuickInsertPlacement | null,
+  next: QuickInsertPlacement
+): boolean {
+  return Boolean(
+    current &&
+    current.left === next.left &&
+    current.top === next.top &&
+    current.width === next.width &&
+    current.height === next.height &&
+    current.placement === next.placement
   )
 }
 

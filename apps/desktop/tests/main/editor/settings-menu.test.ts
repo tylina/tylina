@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   createColorThemeSubmenu,
+  createDocumentBlockControlModeSubmenu,
   createLocaleSubmenu,
   createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
@@ -62,5 +63,40 @@ describe('editor settings menu', () => {
     expect(submenu.map((item) => item.checked)).toEqual([false, true])
     submenu[0].click?.({} as never, undefined as never, {} as never)
     expect(onSetMode).toHaveBeenCalledWith('native-typst')
+  })
+
+  test('offers caret, immediate hover, delayed hover, and disabled block controls', () => {
+    const onSetMode = vi.fn()
+    const submenu = createDocumentBlockControlModeSubmenu({
+      selectedMode: 'caret',
+      onSetMode
+    })
+
+    expect(submenu.map((item) => item.label)).toEqual([
+      'Off',
+      'Near Current Caret Block',
+      'Hover Immediately',
+      'Hover After 0.5 Seconds'
+    ])
+    expect(submenu.map((item) => item.checked)).toEqual([false, true, false, false])
+    submenu[2].click?.({} as never, undefined as never, {} as never)
+    submenu[3].click?.({} as never, undefined as never, {} as never)
+    submenu[0].click?.({} as never, undefined as never, {} as never)
+    expect(onSetMode.mock.calls).toEqual([['hover'], ['hover-delayed'], ['off']])
+  })
+
+  test('describes block-control behavior naturally in Chinese', () => {
+    const submenu = createDocumentBlockControlModeSubmenu({
+      selectedMode: 'caret',
+      onSetMode: vi.fn(),
+      locale: 'zh-CN'
+    })
+
+    expect(submenu.map((item) => item.label)).toEqual([
+      '关闭',
+      '鼠标靠近光标所在段落时显示',
+      '鼠标经过时显示',
+      '鼠标悬停 0.5 秒后显示'
+    ])
   })
 })

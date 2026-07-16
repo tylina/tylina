@@ -5,6 +5,7 @@ import type { InsertImageCommand } from '../../shared/editor-commands'
 import {
   TYLINA_RENDERED_EVENT,
   activateSourceEditingSurface,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   canAcceptDocumentInput,
   createDocumentWhitespaceHint,
@@ -24,13 +25,15 @@ import {
 import { useDocumentInputHandlers } from './document/use-document-input-handlers'
 import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
+import { useDocumentContextChrome } from './document/use-document-context-chrome'
+import { useDocumentBlockActions } from './document/use-document-block-actions'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
 import { createSourceLensDraftSessionKey } from './source-lens/model'
 import { useSourceLensController, type SourceLensExitTargetResolver } from './source-lens/use-source-lens-controller'
 import type { SourceEditSurfaceResolver } from './editor/source-edit-surface'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
-import { SourcePane } from './source-editor/pane-ui'
+import { ConnectedSourcePane } from './source-editor/connected-pane'
 import { bindSourceEditorDocumentToModel } from './source-editor/model'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
@@ -51,7 +54,9 @@ import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
 import { routeDocumentKeyboardEvent } from './document/keyboard-controller'
 import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './app/chrome'
+import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
+import { useDocumentBlockControlMode } from './app/document-block-controls'
 import { useMathConversionPreference } from './app/math-conversion'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
 import { DocumentSourceCommands } from './editor/source-repository/document-source-commands'
@@ -70,8 +75,6 @@ import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
 import {
-  acknowledgeVisualSourceToolInsertion,
-  getVisualSourceToolInsertionRequest,
   recordVisualSourceToolSelection
 } from './editor-tools/visual-source-tool-routing'
 import { useBibliographyController } from './bibliography/use-controller'
@@ -113,6 +116,7 @@ export function App({
     useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
   const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
+  const [quickInsertOpenRequestId, setQuickInsertOpenRequestId] = useState(0)
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
   const editorSourceRuntimeRef = useRef(editorSourceRuntime)
@@ -172,6 +176,7 @@ export function App({
     toggleWorkspaceSidebar
   } = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
+  const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
   const {
     mode: mathConversionMode,
     setMode: setMathConversionMode
@@ -552,6 +557,26 @@ export function App({
     setEditorState,
     sourceLensDraftRef
   })
+  const documentContextChrome = useDocumentContextChrome({
+    api: documentIntelligence,
+    state: editorState,
+    stateRef: editorStateRef,
+    mode: documentBlockControlMode
+  })
+  const documentBlockActions = useDocumentBlockActions({
+    api: documentIntelligence,
+    state: editorState,
+    stateRef: editorStateRef,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    documentCommands: () => documentSourceCommandsRef.current!,
+    clearHover: documentContextChrome.clearHover,
+    executeCurrentCommand: executeCurrentSourceCommand,
+    selectBlockTarget: (target) => setEditorState((current) =>
+      applySelectedRenderedSelectionBoxes(applySelectedSourceRange(current, target.context.range), target.boxes)),
+    openSourceLensDraft,
+    copyText: handleCopyWorkspaceText,
+    requestQuickInsert: () => setQuickInsertOpenRequestId((requestId) => requestId + 1)
+  })
   const {
     resolveDocumentTargetMove,
     resolveDocumentTargetMoveFromState,
@@ -694,6 +719,13 @@ export function App({
       onContextMenu={handleDocumentContextMenu}
       onActivateDocumentSurface={handleActivateDocumentSurface}
       onOpenSourceLens={handleOpenSourceLens}
+      selectionContext={documentContextChrome.selectionContext}
+      hoverContextTarget={documentContextChrome.hoverTarget}
+      onPageHover={documentContextChrome.inspectHover}
+      onClearHoverContext={documentContextChrome.clearHover}
+      onBlockCommand={documentBlockActions.onCommand}
+      onBlockAction={documentBlockActions.onAction}
+      onOpenQuickInsert={() => setQuickInsertOpenRequestId((requestId) => requestId + 1)}
       selectedVisualStructure={
         tableEditorController.selectedTableInspection
           ? 'table'
@@ -782,24 +814,10 @@ export function App({
           onOpenChange={setIsWorkspaceTerminalOpen}
           onMaximizedChange={setIsWorkspaceTerminalMaximized}
         >
-        {shouldShowCompileNotice ? (
-          <div className="compileNotice" data-testid="compile-notice" role="status">
-            <strong>Compile failed</strong>
-            <span>{editorState.compileError}</span>
-          </div>
-        ) : null}
-
-        {isProviderUnavailable ? (
-          <div
-            className="providerNotice"
-            data-testid="provider-notice"
-            role="status"
-            aria-label="Typst engine unavailable. Real preview and source mapping are disabled."
-          >
-            <strong>Typst engine unavailable.</strong>
-            <span>Real preview and source mapping are disabled.</span>
-          </div>
-        ) : null}
+        <EditorAvailabilityNotices
+          compileError={shouldShowCompileNotice ? editorState.compileError : null}
+          providerUnavailable={isProviderUnavailable}
+        />
 
         {workspaceSessionSurfaceKind === 'restoring' ? (
           <WorkspaceSessionRestoringSurface />
@@ -808,43 +826,19 @@ export function App({
         ) : shouldShowSplitSurface ? (
           <SplitSurface
             sourcePane={
-              <SourcePane
-                sourceDocument={sourcePaneState.document}
+              <ConnectedSourcePane
+                sourcePaneState={sourcePaneState}
                 model={sourcePaneModel}
-                sourceSelection={sourcePaneState.sourceSelection}
                 diagnosticMarkers={sourceEditorDiagnosticMarkers}
                 languageServiceSession={sourceEditorLanguageServiceSession}
-                isLanguageServiceDocumentSynced={
-                  syncedSourceEditorDocument?.uri === sourcePaneState.document.uri &&
-                  syncedSourceEditorDocument.version === sourcePaneState.document.version
-                }
+                syncedDocument={syncedSourceEditorDocument}
                 isActive={editorState.activeEditingSurface === 'source'}
-                insertionRequest={
-                  getVisualSourceToolInsertionRequest(visualSourceTools) ??
-                  symbolPaletteController.sourceInsertionRequest
-                }
+                repository={sourceRepository}
+                visualTools={visualSourceTools}
+                symbolPalette={symbolPaletteController}
                 onActivate={handleActivateSourceSurface}
-                onCompositionStart={() => {
-                  sourceRepository.beginComposition(sourcePaneState.filePath)
-                }}
-                onCompositionEnd={() => {
-                  sourceRepository.endComposition(sourcePaneState.filePath)
-                }}
-                onUndo={() => editorHistoryCommandRef.current('undo')}
-                onRedo={() => editorHistoryCommandRef.current('redo')}
-                onSelectSourceRange={(selection) =>
-                  handleSourceSelection(sourcePaneState.filePath, sourcePaneModel.getValue(), selection)
-                }
-                onCaretViewportRectChange={(rect) => {
-                  symbolPaletteController.recordSourceCaretViewportRect(rect)
-                }}
-                onInsertionApplied={(request) => {
-                  if (request.owner === 'symbol-palette') {
-                    symbolPaletteController.acknowledgeSourceInsertion(request.id)
-                  } else {
-                    acknowledgeVisualSourceToolInsertion(visualSourceTools, request)
-                  }
-                }}
+                onHistory={(direction) => editorHistoryCommandRef.current(direction)}
+                onSelectSourceRange={handleSourceSelection}
               />
             }
             documentPane={documentPane}
@@ -894,9 +888,11 @@ export function App({
       <VisualSourceToolModals tools={visualSourceTools} />
       <QuickInsertRuntime
         api={editorTools}
+        openRequestId={quickInsertOpenRequestId}
         visualTools={visualSourceTools}
         symbolPalette={symbolPaletteController}
         sourceLensOwned={Boolean(sourceLensDraft)}
+        activeSurface={editorState.activeEditingSurface}
         onInsertMarkup={insertMarkup}
       />
       <ConnectedWorkspaceHistoryRuntime

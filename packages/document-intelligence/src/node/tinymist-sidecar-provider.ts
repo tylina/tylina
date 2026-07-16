@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline'
 import type {
   BibliographyEntry,
   ContentPastePlan,
+  DocumentContext,
   DocumentProgressiveInput,
   DocumentTarget,
   DocumentTargetContext,
@@ -39,6 +40,7 @@ export type {
   TableEditorRangeRequest
 } from './visual-source-tool-requests'
 import {
+  convertDocumentContextResponse,
   convertDocumentTargetResponse,
   convertSourceCommandPlanResponse,
   convertSourceRangeResponse,
@@ -151,6 +153,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
+  inspectDocumentContext(request: SourceRangeRequest): Promise<DocumentContext | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
   labelAttachTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   renderedPositionsForSourceOffset(request: SourceOffsetRequest): Promise<RenderedPosition[]>
@@ -212,6 +215,9 @@ export interface TinymistSidecarClient {
     offset: number
     context?: DocumentTargetContext
   }): Promise<DocumentTarget | null>
+  inspectDocumentContext(request: {
+    workspace: WorkspaceState
+  } & SourceRangeRequest): Promise<DocumentContext | null>
   documentPrefixRange(request: {
     workspace: WorkspaceState
     filePath: string
@@ -267,6 +273,12 @@ type SidecarQuery =
       filePath: string
       offset: number
       context?: DocumentTargetContext
+    }
+  | {
+      kind: 'inspectDocumentContext'
+      filePath: string
+      startOffset: number
+      endOffset: number
     }
   | {
       kind: 'documentPrefixRange'
@@ -447,6 +459,11 @@ export function createTinymistSidecarProvider(
       })
 
       return convertDocumentTargetResponse(options.workspace, response)
+    },
+
+    async inspectDocumentContext(request) {
+      const response = await runQuery({ kind: 'inspectDocumentContext', ...request })
+      return convertDocumentContextResponse(options.workspace, response)
     },
 
     async documentPrefixRange(request) {
@@ -702,6 +719,16 @@ export function createTinymistSidecarClient(
       return convertDocumentTargetResponse(workspace, response)
     },
 
+    async inspectDocumentContext({ workspace, filePath, startOffset, endOffset }) {
+      const response = await runQuery(workspace, {
+        kind: 'inspectDocumentContext',
+        filePath,
+        startOffset,
+        endOffset
+      })
+      return convertDocumentContextResponse(workspace, response)
+    },
+
     async documentPrefixRange({ workspace, filePath }) {
       const response = await runQuery(workspace, {
         kind: 'documentPrefixRange',
@@ -872,6 +899,7 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         offset: utf16OffsetToUtf8Offset(source, query.offset)
       }
     }
+    case 'inspectDocumentContext':
     case 'sourceRangeToRenderedSelectionBoxes': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {

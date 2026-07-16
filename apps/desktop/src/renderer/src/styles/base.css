@@ -1,4 +1,11 @@
 :root {
+  --tylina-font-ui:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
   --tylina-surface: #ffffff;
   --tylina-surface-subtle: #f8fafc;
   --tylina-surface-raised: #ffffff;
@@ -20,13 +27,7 @@
   --tylina-shadow-raised: 0 10px 28px rgba(20, 35, 65, 0.15);
   color: var(--tylina-text);
   background: var(--tylina-surface);
-  font-family:
-    ui-serif,
-    Georgia,
-    Cambria,
-    'Times New Roman',
-    Times,
-    serif;
+  font-family: var(--tylina-font-ui);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

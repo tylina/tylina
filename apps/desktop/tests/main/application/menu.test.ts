@@ -6,6 +6,7 @@ import { createApplicationMenuTemplate } from '../../../src/main/application/men
 describe('application menu', () => {
   test('wires template and whitespace actions into the top-level menu', () => {
     const onSetWhitespaceHintDisplay = vi.fn()
+    const onSetDocumentBlockControlMode = vi.fn()
     const onSetColorTheme = vi.fn()
     const onSetMathConversion = vi.fn()
     const onSetLocale = vi.fn()
@@ -65,6 +66,7 @@ describe('application menu', () => {
         ]
       },
       whitespaceHintDisplay: 'symbol',
+      documentBlockControlMode: 'caret',
       colorTheme: 'system',
       mathConversion: 'mitex',
       locale: 'en',
@@ -75,6 +77,7 @@ describe('application menu', () => {
         terminalVisible: false
       },
       onSetWhitespaceHintDisplay,
+      onSetDocumentBlockControlMode,
       onSetColorTheme,
       onSetMathConversion,
       onSetLocale,
@@ -282,7 +285,14 @@ describe('application menu', () => {
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const whitespaceItem = displayItems[10]
+    const blockControlsItem = displayItems[10]
+    const blockControlsSubmenu = expectSubmenuItems(blockControlsItem)
+    blockControlsSubmenu[2].click?.({} as never, undefined as never, {} as never)
+    expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('hover')
+    blockControlsSubmenu[0].click?.({} as never, undefined as never, {} as never)
+    expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('off')
+
+    const whitespaceItem = displayItems[11]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

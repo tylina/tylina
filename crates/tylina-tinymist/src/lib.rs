@@ -2,6 +2,7 @@ use std::{collections::BTreeSet, path::Path};
 
 mod content_import;
 mod document;
+mod document_context;
 mod document_input;
 mod document_setup;
 mod error;
@@ -55,6 +56,7 @@ use document::{
     document_target_leaf_at, document_target_semantic_node_for_node,
     label_attach_target_node_before_offset, non_text_document_target_range_for_node,
 };
+use document_context::inspect_document_context;
 use rendered::{
     collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
     probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
@@ -200,6 +202,20 @@ impl CompiledMappingSnapshot {
         source_offset: usize,
     ) -> Result<Option<DocumentTarget>, SourceMappingError> {
         self.document_target_for_source_offset_with_context(file_path, source_offset, None)
+    }
+
+    pub fn inspect_document_context(
+        &self,
+        file_path: impl AsRef<Path>,
+        start_offset: usize,
+        end_offset: usize,
+    ) -> Result<Option<DocumentContext>, SourceMappingError> {
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path.as_ref())
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        let file_path = path_for_id(world, source.id())?;
+        inspect_document_context(&source, &file_path, start_offset, end_offset)
     }
 
     pub fn document_prefix_range(

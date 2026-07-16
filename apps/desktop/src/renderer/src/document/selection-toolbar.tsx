@@ -2,13 +2,16 @@ import {
   IconBold,
   IconBraces,
   IconCode,
+  IconHighlight,
   IconItalic,
+  IconStrikethrough,
   IconSitemap,
   IconTable,
   IconUnderline
 } from '@tabler/icons-react'
 import {
   useLayoutEffect,
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -17,6 +20,11 @@ import {
 } from 'react'
 
 import type { FormatCommand } from '../../../shared/editor-commands'
+import type {
+  DocumentContext,
+  DocumentContextKind,
+  SourceCommandKind
+} from '@tylina/document-intelligence'
 import { createSourceLensOverlayAnchor, type EditorState } from '../editor/state'
 import { useI18n } from '../app/locale'
 import {
@@ -27,7 +35,12 @@ import {
 
 export type SelectionFormatCommand = Extract<
   FormatCommand,
-  'toggleStrong' | 'toggleEmphasis' | 'toggleUnderline' | 'toggleRaw'
+  | 'toggleStrong'
+  | 'toggleEmphasis'
+  | 'toggleUnderline'
+  | 'toggleRaw'
+  | 'toggleHighlight'
+  | 'toggleStrikethrough'
 >
 
 export function DocumentSelectionToolbar({
@@ -35,7 +48,9 @@ export function DocumentSelectionToolbar({
   selectionBoxes,
   pageSize,
   selectedVisualStructure,
+  context,
   onFormat,
+  onBlockCommand,
   onOpenSourceLens,
   onOpenTableEditor,
   onOpenMermaidEditor
@@ -44,7 +59,9 @@ export function DocumentSelectionToolbar({
   selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   pageSize: { width: number; height: number }
   selectedVisualStructure: 'table' | 'mermaid' | null
+  context: DocumentContext | null
   onFormat: (command: SelectionFormatCommand) => void
+  onBlockCommand: (command: SourceCommandKind) => void
   onOpenSourceLens: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
@@ -137,6 +154,12 @@ export function DocumentSelectionToolbar({
       }}
       onClick={(event) => event.stopPropagation()}
     >
+      <DocumentBlockTypeControl
+        context={context}
+        onCommand={onBlockCommand}
+        onPointerDown={retainSelection}
+      />
+      <span className="documentSelectionToolbarDivider" aria-hidden="true" />
       {selectedVisualStructure === 'table' ? (
         <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
           <IconTable size={15} stroke={1.7} />
@@ -147,17 +170,23 @@ export function DocumentSelectionToolbar({
         </ToolbarButton>
       ) : (
         <>
-          <ToolbarButton action="toggleStrong" label={t('menu.strongEmphasis')} onPointerDown={retainSelection} onClick={() => onFormat('toggleStrong')}>
+          <ToolbarButton action="toggleStrong" active={context?.styles.includes('strong')} label={t('menu.strongEmphasis')} onPointerDown={retainSelection} onClick={() => onFormat('toggleStrong')}>
             <IconBold size={15} stroke={1.9} />
           </ToolbarButton>
-          <ToolbarButton action="toggleEmphasis" label={t('menu.emphasis')} onPointerDown={retainSelection} onClick={() => onFormat('toggleEmphasis')}>
+          <ToolbarButton action="toggleEmphasis" active={context?.styles.includes('emphasis')} label={t('menu.emphasis')} onPointerDown={retainSelection} onClick={() => onFormat('toggleEmphasis')}>
             <IconItalic size={15} stroke={1.9} />
           </ToolbarButton>
           <ToolbarButton action="toggleUnderline" label={t('menu.underline')} onPointerDown={retainSelection} onClick={() => onFormat('toggleUnderline')}>
             <IconUnderline size={15} stroke={1.9} />
           </ToolbarButton>
-          <ToolbarButton action="toggleRaw" label={t('menu.rawText')} onPointerDown={retainSelection} onClick={() => onFormat('toggleRaw')}>
+          <ToolbarButton action="toggleRaw" active={context?.styles.includes('raw')} label={t('menu.rawText')} onPointerDown={retainSelection} onClick={() => onFormat('toggleRaw')}>
             <IconCode size={15} stroke={1.8} />
+          </ToolbarButton>
+          <ToolbarButton action="toggleStrikethrough" label={t('menu.strikethrough')} onPointerDown={retainSelection} onClick={() => onFormat('toggleStrikethrough')}>
+            <IconStrikethrough size={15} stroke={1.8} />
+          </ToolbarButton>
+          <ToolbarButton action="toggleHighlight" label={t('menu.highlight')} onPointerDown={retainSelection} onClick={() => onFormat('toggleHighlight')}>
+            <IconHighlight size={15} stroke={1.8} />
           </ToolbarButton>
         </>
       )}
@@ -169,8 +198,203 @@ export function DocumentSelectionToolbar({
   )
 }
 
+export function DocumentBlockTypeControl({
+  context,
+  showDisclosure = true,
+  onCommand,
+  onPointerDown,
+  onOpenChange,
+  renderMenu
+}: {
+  context: DocumentContext | null
+  showDisclosure?: boolean
+  onCommand: (command: SourceCommandKind) => void
+  onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
+  onOpenChange?: (open: boolean) => void
+  renderMenu?: (close: () => void) => JSX.Element
+}): JSX.Element {
+  const { t } = useI18n()
+  const [isOpen, setIsOpen] = useState(false)
+  const controlRef = useRef<HTMLSpanElement>(null)
+  const contextKey = context
+    ? `${context.kind}:${context.headingLevel ?? 0}:${context.range.start.offset}:${context.range.end.offset}`
+    : 'none'
+  useEffect(() => {
+    if (!isOpen) return
+    setIsOpen(false)
+    onOpenChange?.(false)
+  }, [contextKey])
+  useEffect(() => {
+    if (!isOpen) return
+    const close = (): void => {
+      setIsOpen(false)
+      onOpenChange?.(false)
+    }
+    const closeOutside = (event: globalThis.PointerEvent): void => {
+      if (event.target instanceof Node && controlRef.current?.contains(event.target)) return
+      close()
+    }
+    const closeOnEscape = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === 'Escape') close()
+    }
+    window.addEventListener('pointerdown', closeOutside, true)
+    window.addEventListener('keydown', closeOnEscape, true)
+    window.addEventListener('blur', close)
+    return () => {
+      window.removeEventListener('pointerdown', closeOutside, true)
+      window.removeEventListener('keydown', closeOnEscape, true)
+      window.removeEventListener('blur', close)
+    }
+  }, [isOpen, onOpenChange])
+  const status = blockStatus(context?.kind ?? null, context?.headingLevel)
+
+  return (
+    <span className="documentBlockTypeControl" ref={controlRef}>
+      <button
+        type="button"
+        className="documentBlockTypeButton"
+        data-context-kind={context?.kind ?? 'unknown'}
+        aria-label={t('documentContext.blockType')}
+        aria-expanded={isOpen}
+        data-show-disclosure={showDisclosure ? 'true' : 'false'}
+        title={t('documentContext.blockType')}
+        onPointerDown={onPointerDown}
+        onClick={() => {
+          const nextOpen = !isOpen
+          setIsOpen(nextOpen)
+          onOpenChange?.(nextOpen)
+        }}
+      >
+        <span>{status}</span>
+        {showDisclosure ? (
+          <span className="documentBlockTypeDisclosure" aria-hidden="true">⌄</span>
+        ) : null}
+      </button>
+      {isOpen ? (
+        renderMenu ? renderMenu(() => {
+          setIsOpen(false)
+          onOpenChange?.(false)
+        }) : (
+          <span className="documentBlockTypeMenu" role="menu">
+            <DocumentBlockTypeGrid
+              context={context}
+              onCommand={(command) => {
+                setIsOpen(false)
+                onOpenChange?.(false)
+                onCommand(command)
+              }}
+              onPointerDown={onPointerDown}
+            />
+          </span>
+        )
+      ) : null}
+    </span>
+  )
+}
+
+const BLOCK_TYPE_COMMANDS = [
+  { command: 'setParagraph', status: 'T', label: 'documentContext.paragraph' },
+  ...([1, 2, 3, 4, 5, 6] as const).map((level) => ({
+    command: `setHeading${level}` as const,
+    status: `H${level}`,
+    label: `quickInsert.heading${level}` as const
+  })),
+  { command: 'setBulletList', status: '•', label: 'menu.bulletList' },
+  { command: 'setNumberedList', status: '1.', label: 'menu.numberedList' },
+  { command: 'setTermList', status: '/', label: 'menu.termList' }
+] as const
+
+export function DocumentBlockTypeGrid({
+  context,
+  onCommand,
+  onPointerDown
+}: {
+  context: DocumentContext | null
+  onCommand: (command: SourceCommandKind) => void
+  onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <span className="documentBlockTypeGrid">
+      {BLOCK_TYPE_COMMANDS.map((option) => (
+        <BlockTypeMenuButton
+          key={option.command}
+          command={option.command}
+          label={t(option.label)}
+          status={option.status}
+          active={isBlockCommandActive(context, option.command)}
+          onPointerDown={onPointerDown}
+          onClick={() => onCommand(option.command)}
+        />
+      ))}
+    </span>
+  )
+}
+
+function BlockTypeMenuButton({
+  command,
+  label,
+  status,
+  active,
+  onPointerDown,
+  onClick
+}: {
+  command: SourceCommandKind
+  label: string
+  status: string
+  active: boolean
+  onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
+  onClick: () => void
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      role="menuitemradio"
+      aria-checked={active}
+      data-block-command={command}
+      aria-label={label}
+      data-tooltip={label}
+      data-active={active ? 'true' : undefined}
+      onPointerDown={onPointerDown}
+      onClick={onClick}
+    >
+      <span>{status}</span>
+      <strong>{label}</strong>
+      {active ? <span className="documentBlockTypeCheck" aria-hidden="true">✓</span> : null}
+    </button>
+  )
+}
+
+function isBlockCommandActive(
+  context: DocumentContext | null,
+  command: SourceCommandKind
+): boolean {
+  if (!context) return false
+  if (command === 'setParagraph') return context.kind === 'paragraph'
+  if (command === 'setBulletList') return context.kind === 'bulletList'
+  if (command === 'setNumberedList') return context.kind === 'numberedList'
+  if (command === 'setTermList') return context.kind === 'termList'
+  if (!command.startsWith('setHeading')) return false
+  return context.kind === 'heading' && context.headingLevel === Number(command.slice(10))
+}
+
+function blockStatus(
+  kind: DocumentContextKind | null,
+  headingLevel: number | undefined
+): string {
+  if (kind === 'heading') return `H${headingLevel ?? 1}`
+  if (kind === 'bulletList') return '•'
+  if (kind === 'numberedList') return '1.'
+  if (kind === 'termList') return '/'
+  if (kind === 'raw') return '</>'
+  if (kind === 'math') return '∑'
+  if (kind === 'mixed') return '≡'
+  return 'T'
+}
+
 function ToolbarButton({
   action,
+  active,
   testId,
   label,
   children,
@@ -178,6 +402,7 @@ function ToolbarButton({
   onClick
 }: {
   action: SelectionFormatCommand | 'editTable' | 'editMermaid' | 'editSource'
+  active?: boolean
   testId?: string
   label: string
   children: JSX.Element
@@ -188,6 +413,8 @@ function ToolbarButton({
     <button
       type="button"
       data-selection-action={action}
+      data-active={active ? 'true' : undefined}
+      aria-pressed={active}
       data-testid={testId}
       title={label}
       aria-label={label}

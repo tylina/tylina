@@ -7,6 +7,7 @@ import {
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeColorThemePreference,
+  normalizeDocumentBlockControlMode,
   normalizeMathConversionPreference,
   normalizeWhitespaceHintDisplay
 } from '../shared/editor-settings'
@@ -272,6 +273,12 @@ const api: TylinaApi = {
         request
       )
     },
+    inspectDocumentContext(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext,
+        request
+      )
+    },
     documentPrefixRange(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, request)
     },
@@ -360,6 +367,23 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setMathConversion, listener)
       return () =>
         ipcRenderer.removeListener(EDITOR_SETTINGS_CHANNELS.setMathConversion, listener)
+    },
+    updateDocumentBlockControlMode(mode) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateDocumentBlockControlMode,
+        mode
+      )
+    },
+    onDocumentBlockControlModeChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const mode = normalizeDocumentBlockControlMode(value)
+        if (mode) handler(mode)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setDocumentBlockControlMode, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_SETTINGS_CHANNELS.setDocumentBlockControlMode,
+        listener
+      )
     }
   },
   export: {

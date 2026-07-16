@@ -55,6 +55,22 @@ pub fn prepare_source_command(
         }
         SourceCommandKind::IncreaseHeading => change_heading(source, selection, true),
         SourceCommandKind::DecreaseHeading => change_heading(source, selection, false),
+        SourceCommandKind::SetParagraph => set_block_kind(source, selection, BlockKind::Paragraph),
+        SourceCommandKind::SetHeading1 => set_block_kind(source, selection, BlockKind::Heading(1)),
+        SourceCommandKind::SetHeading2 => set_block_kind(source, selection, BlockKind::Heading(2)),
+        SourceCommandKind::SetHeading3 => set_block_kind(source, selection, BlockKind::Heading(3)),
+        SourceCommandKind::SetHeading4 => set_block_kind(source, selection, BlockKind::Heading(4)),
+        SourceCommandKind::SetHeading5 => set_block_kind(source, selection, BlockKind::Heading(5)),
+        SourceCommandKind::SetHeading6 => set_block_kind(source, selection, BlockKind::Heading(6)),
+        SourceCommandKind::SetBulletList => {
+            set_block_kind(source, selection, BlockKind::BulletList)
+        }
+        SourceCommandKind::SetNumberedList => {
+            set_block_kind(source, selection, BlockKind::NumberedList)
+        }
+        SourceCommandKind::SetTermList => set_block_kind(source, selection, BlockKind::TermList),
+        SourceCommandKind::DeleteBlock => delete_block(source, selection),
+        SourceCommandKind::InsertParagraphBelow => insert_paragraph_below(source, selection),
         SourceCommandKind::ContinueList => continue_list(source, selection.end),
         SourceCommandKind::IndentList => change_list_indent(source, selection, true),
         SourceCommandKind::OutdentList => change_list_indent(source, selection, false),
@@ -66,6 +82,180 @@ pub fn prepare_source_command(
         SourceCommandKind::NormalizeOrderedLists => normalize_ordered_lists(source, selection),
     };
     Ok(plan)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BlockKind {
+    Paragraph,
+    Heading(usize),
+    BulletList,
+    NumberedList,
+    TermList,
+}
+
+fn set_block_kind(
+    source: &str,
+    selection: Range<usize>,
+    target: BlockKind,
+) -> Option<SourceCommandPlan> {
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let leaf = root
+        .leaf_at(selection.start, Side::After)
+        .or_else(|| root.leaf_at(selection.start, Side::Before))?;
+    if is_inside_non_markup(&leaf) {
+        return None;
+    }
+    let block = ancestor_of_any_kind(
+        &leaf,
+        &[
+            SyntaxKind::Heading,
+            SyntaxKind::ListItem,
+            SyntaxKind::EnumItem,
+            SyntaxKind::TermItem,
+        ],
+    );
+    let current = block.as_ref().and_then(block_kind_for_node);
+    if current == Some(target) {
+        return None;
+    }
+    let marker = block.as_ref().and_then(block_marker);
+    let mut edits = vec![];
+    if target == BlockKind::Paragraph {
+        let block = block.as_ref()?;
+        let marker = marker?;
+        let mut end = marker.range().end;
+        if let Some(space) = block
+            .children()
+            .find(|child| child.kind() == SyntaxKind::Space && child.range().start == end)
+        {
+            end = space.range().end;
+        }
+        edits.push(SourceCommandEdit {
+            start_offset: marker.range().start,
+            end_offset: end,
+            replacement: String::new(),
+        });
+    } else {
+        let replacement = block_marker_text(target)?;
+        if let Some(marker) = marker {
+            edits.push(SourceCommandEdit {
+                start_offset: marker.range().start,
+                end_offset: marker.range().end,
+                replacement: replacement.into(),
+            });
+        } else {
+            let line_start = source[..selection.start]
+                .rfind('\n')
+                .map_or(0, |offset| offset + 1);
+            edits.push(SourceCommandEdit {
+                start_offset: line_start,
+                end_offset: line_start,
+                replacement: format!("{replacement} "),
+            });
+        }
+        if target == BlockKind::TermList {
+            let content_end = block
+                .as_ref()
+                .map(|node| node.range().end)
+                .or_else(|| (!selection.is_empty()).then_some(selection.end))
+                .unwrap_or_else(|| {
+                    source[selection.start..]
+                        .find('\n')
+                        .map_or(source.len(), |offset| selection.start + offset)
+                });
+            edits.push(SourceCommandEdit {
+                start_offset: content_end,
+                end_offset: content_end,
+                replacement: ": ".into(),
+            });
+        }
+    }
+    let (start, end) = transform_selection_for_edits(selection, &edits);
+    Some(SourceCommandPlan {
+        edits,
+        selection_start_offset: start,
+        selection_end_offset: end,
+    })
+}
+
+fn block_kind_for_node(node: &LinkedNode) -> Option<BlockKind> {
+    match node.kind() {
+        SyntaxKind::Heading => {
+            let level = node
+                .children()
+                .find(|child| child.kind() == SyntaxKind::HeadingMarker)?
+                .len();
+            Some(BlockKind::Heading(level))
+        }
+        SyntaxKind::ListItem => Some(BlockKind::BulletList),
+        SyntaxKind::EnumItem => Some(BlockKind::NumberedList),
+        SyntaxKind::TermItem => Some(BlockKind::TermList),
+        _ => None,
+    }
+}
+
+fn block_marker<'a>(node: &'a LinkedNode<'a>) -> Option<LinkedNode<'a>> {
+    node.children().find(|child| {
+        matches!(
+            child.kind(),
+            SyntaxKind::HeadingMarker
+                | SyntaxKind::ListMarker
+                | SyntaxKind::EnumMarker
+                | SyntaxKind::TermMarker
+        )
+    })
+}
+
+fn block_marker_text(kind: BlockKind) -> Option<String> {
+    match kind {
+        BlockKind::Paragraph => None,
+        BlockKind::Heading(level) => Some("=".repeat(level)),
+        BlockKind::BulletList => Some("-".into()),
+        BlockKind::NumberedList => Some("+".into()),
+        BlockKind::TermList => Some("/".into()),
+    }
+}
+
+fn insert_paragraph_below(source: &str, selection: Range<usize>) -> Option<SourceCommandPlan> {
+    if selection.start == selection.end || selection.end > source.len() {
+        return None;
+    }
+    let insertion_offset = selection.end;
+    let replacement = if source.as_bytes().get(insertion_offset) == Some(&b'\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    let caret = insertion_offset + 1;
+    Some(single_edit_plan(
+        insertion_offset..insertion_offset,
+        replacement.into(),
+        caret,
+        caret,
+    ))
+}
+
+fn delete_block(source: &str, selection: Range<usize>) -> Option<SourceCommandPlan> {
+    if selection.is_empty() || selection.end > source.len() {
+        return None;
+    }
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let mut deletion = selection.clone();
+    if let Some(following) = root.leaf_at(selection.end, Side::After)
+        && following.kind() == SyntaxKind::Parbreak
+        && following.range().start == selection.end
+    {
+        deletion.end = following.range().end;
+    } else if let Some(preceding) = root.leaf_at(selection.start, Side::Before)
+        && preceding.kind() == SyntaxKind::Parbreak
+        && preceding.range().end == selection.start
+    {
+        deletion.start = preceding.range().start;
+    }
+    let caret = deletion.start;
+    Some(single_edit_plan(deletion, String::new(), caret, caret))
 }
 
 fn change_heading(

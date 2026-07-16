@@ -294,6 +294,17 @@ fn run_query(
                 .document_target_for_source_offset_with_context(file_path, offset, context)?;
             Ok(SidecarResponse::DocumentTarget { target })
         }
+        QueryInput::InspectDocumentContext {
+            file_path,
+            start_offset,
+            end_offset,
+        } => Ok(SidecarResponse::DocumentContext {
+            document_context: snapshot.inspect_document_context(
+                file_path,
+                start_offset,
+                end_offset,
+            )?,
+        }),
         QueryInput::DocumentPrefixRange { file_path } => {
             let range = snapshot.document_prefix_range(file_path)?;
             Ok(SidecarResponse::SourceRange { range: Some(range) })

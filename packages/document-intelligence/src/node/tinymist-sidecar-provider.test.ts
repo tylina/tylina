@@ -152,6 +152,12 @@ describe('Tinymist sidecar provider', () => {
         workspace,
         filePath: mainFilePath
       })
+      const textContext = await client.inspectDocumentContext({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: alphaOffset,
+        endOffset: alphaOffset
+      })
       const textTarget = await client.documentTargetForSourceOffset({
         workspace,
         filePath: mainFilePath,
@@ -175,6 +181,10 @@ describe('Tinymist sidecar provider', () => {
 
       expect(prefixRange.start.offset).toBe(0)
       expect(prefixRange.end.offset).toBe(source.indexOf('Alpha'))
+      expect(textContext?.kind).toBe('paragraph')
+      expect(textContext?.range.filePath).toBe(mainFilePath)
+      expect(textContext?.range.start.offset).toBeLessThanOrEqual(alphaOffset)
+      expect(textContext?.range.end.offset).toBeGreaterThan(alphaOffset)
       expect(textTarget?.kind).toBe('text')
       expect(textTarget?.range.start.offset).toBe(alphaOffset)
       expect(textTarget?.range.end.offset).toBe(alphaOffset)

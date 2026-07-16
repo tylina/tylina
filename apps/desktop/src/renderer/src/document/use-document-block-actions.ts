@@ -1,0 +1,238 @@
+import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import type { SourceCommandKind } from '@tylina/document-intelligence'
+
+import type { TylinaApi } from '../../../shared/document-intelligence'
+import type { DocumentBlockContextAction } from './context-chrome'
+import type { DocumentContextChromeTarget } from './use-document-context-chrome'
+import type { EditorState } from '../editor/state'
+import { createSourceSelectionForRange } from '../editor/state'
+import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
+import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import { executeSourceCommandAtRange } from '../editor/source-command'
+import type { SourceLensDraft } from '../source-lens/model'
+
+interface PendingQuickInsert {
+  sourceRevision: number
+  filePath: string
+  offset: number
+}
+
+export function useDocumentBlockActions({
+  api,
+  state,
+  stateRef,
+  sourceRepository,
+  documentCommands,
+  clearHover,
+  executeCurrentCommand,
+  selectBlockTarget,
+  openSourceLensDraft,
+  copyText,
+  requestQuickInsert
+}: {
+  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
+  state: EditorState
+  stateRef: RefObject<EditorState>
+  sourceRepository(): MonacoWorkspaceSourceRepository
+  documentCommands(): DocumentSourceCommands
+  clearHover(): void
+  executeCurrentCommand(command: SourceCommandKind): void
+  selectBlockTarget(target: DocumentContextChromeTarget): void
+  openSourceLensDraft(draft: SourceLensDraft): void
+  copyText(text: string): void
+  requestQuickInsert(): void
+}) {
+  const pendingQuickInsertRef = useRef<PendingQuickInsert | null>(null)
+
+  const onCommand = useCallback((
+    command: SourceCommandKind,
+    target?: DocumentContextChromeTarget
+  ): void => {
+    clearHover()
+    if (!target) {
+      executeCurrentCommand(command)
+      return
+    }
+    if (!captureBlockTarget({ target, state: stateRef.current, sourceRepository })) return
+    void executeSourceCommandAtRange({
+      api,
+      command,
+      range: target.context.range,
+      state: stateRef.current,
+      repository: sourceRepository(),
+      documentCommands: documentCommands()
+    })
+  }, [
+    api,
+    clearHover,
+    documentCommands,
+    executeCurrentCommand,
+    sourceRepository,
+    stateRef
+  ])
+
+  const onAction = useCallback((
+    action: DocumentBlockContextAction,
+    target: DocumentContextChromeTarget
+  ): void => {
+    const captured = captureBlockTarget({
+      target,
+      state: stateRef.current,
+      sourceRepository
+    })
+    if (!captured) return
+
+    if (action === 'editSource') {
+      clearHover()
+      selectBlockTarget(target)
+      openSourceLensDraft({
+        range: target.context.range,
+        value: captured.text,
+        originalValue: captured.text,
+        anchorBoxes: target.boxes.map((box) => ({ ...box })),
+        sourceRevision: target.sourceRevision,
+        languageVersion: 1
+      })
+      return
+    }
+    if (action === 'copy') {
+      copyText(captured.text)
+      return
+    }
+    if (action === 'cut') copyText(captured.text)
+
+    clearHover()
+    if (action === 'insertBelow') {
+      void applyBlockCommand({
+        api,
+        target,
+        captured,
+        documentCommands: documentCommands(),
+        command: 'insertParagraphBelow',
+        pendingQuickInsertRef
+      })
+      return
+    }
+    void applyBlockCommand({
+      api,
+      target,
+      captured,
+      documentCommands: documentCommands(),
+      command: 'deleteBlock'
+    })
+  }, [
+    api,
+    clearHover,
+    copyText,
+    documentCommands,
+    openSourceLensDraft,
+    selectBlockTarget,
+    sourceRepository,
+    stateRef
+  ])
+
+  useEffect(() => {
+    const pending = pendingQuickInsertRef.current
+    if (!pending) return
+    const range = state.selectedSourceRange
+    if (
+      state.workspace.sourceRevision !== pending.sourceRevision ||
+      !range ||
+      range.filePath !== pending.filePath ||
+      range.start.offset !== pending.offset ||
+      range.end.offset !== pending.offset
+    ) {
+      if (state.workspace.sourceRevision >= pending.sourceRevision) {
+        pendingQuickInsertRef.current = null
+      }
+      return
+    }
+    if (state.compileStatus === 'failed') {
+      pendingQuickInsertRef.current = null
+      return
+    }
+    if (state.selectedRenderedPositions.length === 0) return
+    pendingQuickInsertRef.current = null
+    requestQuickInsert()
+  }, [
+    requestQuickInsert,
+    state.compileStatus,
+    state.selectedRenderedPositions.length,
+    state.selectedSourceRange,
+    state.workspace.sourceRevision
+  ])
+
+  return { onCommand, onAction }
+}
+
+function captureBlockTarget({
+  target,
+  state,
+  sourceRepository
+}: {
+  target: DocumentContextChromeTarget
+  state: EditorState
+  sourceRepository(): MonacoWorkspaceSourceRepository
+}) {
+  if (
+    state.activeEditingSurface !== 'document' ||
+    !(state.mode === 'document' || state.mode === 'split') ||
+    state.workspace.sourceRevision !== target.sourceRevision ||
+    state.workspace.renderGeneration !== target.renderGeneration
+  ) return null
+  const snapshot = sourceRepository().getSnapshot()
+  const filePath = target.context.range.filePath
+  const source = snapshot.files.get(filePath)?.text.getText()
+  if (snapshot.revision !== target.sourceRevision || source === undefined) return null
+  const selection = createSourceSelectionForRange({
+    source,
+    mainFilePath: filePath,
+    selectedSourceRange: target.context.range
+  })
+  if (!selection || selection.start === selection.end) return null
+  return {
+    filePath,
+    source,
+    selection,
+    text: source.slice(selection.start, selection.end)
+  }
+}
+
+async function applyBlockCommand({
+  api,
+  target,
+  captured,
+  documentCommands,
+  command,
+  pendingQuickInsertRef
+}: {
+  api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
+  target: DocumentContextChromeTarget
+  captured: NonNullable<ReturnType<typeof captureBlockTarget>>
+  documentCommands: DocumentSourceCommands
+  command: 'deleteBlock' | 'insertParagraphBelow'
+  pendingQuickInsertRef?: RefObject<PendingQuickInsert | null>
+}): Promise<void> {
+  if (!api) return
+  const plan = await api.prepareSourceCommand({
+    source: captured.source,
+    startOffset: captured.selection.start,
+    endOffset: captured.selection.end,
+    command
+  })
+  if (!plan) return
+  const result = documentCommands.applySourceCommandPlanAtCapturedRange({
+    filePath: captured.filePath,
+    expectedSource: captured.source,
+    expectedRevision: target.sourceRevision,
+    plan,
+    usePlaceholderAnchor: true
+  })
+  if (result?.status !== 'applied') return
+  if (!pendingQuickInsertRef) return
+  pendingQuickInsertRef.current = {
+    sourceRevision: result.snapshot.revision,
+    filePath: captured.filePath,
+    offset: plan.selectionStartOffset
+  }
+}

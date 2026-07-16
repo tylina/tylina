@@ -5,6 +5,7 @@ import {
   applySourceCommandPlanToActiveMonacoEditor,
   formatActiveMonacoEditor,
   insertIntoActiveMonacoEditor,
+  readActiveMonacoCaretViewportRect,
   readActiveMonacoCommandSelection,
   registerMonacoCommandTarget
 } from '../../../../src/renderer/src/source-editor/monaco/active-editor-command'
@@ -104,6 +105,30 @@ describe('active Monaco menu commands', () => {
       value: 'source',
       start: 1,
       end: 4
+    })
+    target.dispose()
+  })
+
+  test('reports the active Monaco caret in viewport coordinates for anchored tools', () => {
+    const domNode = { getBoundingClientRect: () => ({
+      x: 80, y: 120, left: 80, top: 120, right: 480, bottom: 420,
+      width: 400, height: 300, toJSON: () => undefined
+    }) } as HTMLElement
+    const target = registerMonacoCommandTarget({
+      focus: () => undefined,
+      getAction: () => null,
+      getPosition: () => ({ lineNumber: 3, column: 5 }),
+      getScrolledVisiblePosition: () => ({ left: 42, top: 64, height: 20 }),
+      getDomNode: () => domNode
+    }, { surface: 'lens' })
+    target.activate()
+
+    expect(readActiveMonacoCaretViewportRect()).toEqual({
+      surface: 'lens',
+      left: 122,
+      top: 184,
+      right: 124,
+      bottom: 204
     })
     target.dispose()
   })

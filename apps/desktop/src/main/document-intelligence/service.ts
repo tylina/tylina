@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import type {
   BibliographyEntry,
   ContentPastePlan,
+  DocumentContext,
   DocumentTarget,
   MarkdownPastePlan,
   MermaidEditorInspection,
@@ -24,6 +25,7 @@ import {
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
   type InspectTableRequest,
+  type InspectDocumentContextRequest,
   type PrepareMarkdownPasteRequest,
   type PrepareContentPasteRequest,
   type PrepareMathInsertionRequest,
@@ -91,6 +93,7 @@ export interface DocumentIntelligenceService {
   documentTargetForSourceOffset(
     request: DocumentTargetForSourceOffsetRequest
   ): Promise<DocumentTarget | null>
+  inspectDocumentContext(request: InspectDocumentContextRequest): Promise<DocumentContext | null>
   documentPrefixRange(request: DocumentPrefixRangeRequest): Promise<SourceRange>
   labelAttachTargetForSourceOffset(
     request: LabelAttachTargetForSourceOffsetRequest
@@ -221,6 +224,15 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async inspectDocumentContext(request) {
+      return client.inspectDocumentContext({
+        workspace: request.workspace,
+        filePath: request.filePath,
+        startOffset: request.startOffset,
+        endOffset: request.endOffset
+      })
+    },
+
     async documentPrefixRange(request) {
       return client.documentPrefixRange({
         workspace: request.workspace,
@@ -311,6 +323,11 @@ export function registerDocumentIntelligenceIpc(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
     (_event, request) =>
       service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext,
+    (_event, request) =>
+      service.inspectDocumentContext(request as InspectDocumentContextRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, (_event, request) =>
     service.documentPrefixRange(request as DocumentPrefixRangeRequest)

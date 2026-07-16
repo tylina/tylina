@@ -136,6 +136,11 @@ describe('desktop document intelligence service', () => {
       prepareMermaidEdit: vi.fn(async () => ({ replacement: '```mermaid\nA --> B\n```' })),
       prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
+      inspectDocumentContext: vi.fn(async () => ({
+        kind: 'paragraph' as const,
+        range,
+        styles: []
+      })),
       documentPrefixRange: vi.fn(async () => range),
       labelAttachTargetForSourceOffset: vi.fn(async () => ({
         kind: 'visibleStructure' as const,
@@ -189,6 +194,20 @@ describe('desktop document intelligence service', () => {
       })
     ).resolves.toEqual(range)
     expect(service.resolveSourceRangeForHit).toHaveBeenCalledWith({ workspace, hit })
+
+    const contextRequest = {
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 5
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext)?.(
+        {},
+        contextRequest
+      )
+    ).resolves.toEqual({ kind: 'paragraph', range, styles: [] })
+    expect(service.inspectDocumentContext).toHaveBeenCalledWith(contextRequest)
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame)?.({}, {

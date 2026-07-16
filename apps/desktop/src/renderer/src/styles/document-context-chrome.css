@@ -1,0 +1,306 @@
+.documentSelectionToolbar,
+.documentBlockContextHandle {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
+  border: 0.5px solid var(--tylina-border);
+  box-shadow: var(--tylina-shadow-raised);
+  font-family: var(--tylina-font-ui);
+}
+
+.documentSelectionToolbar {
+  gap: 2px;
+  min-height: 30px;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.documentSelectionToolbar > button,
+.documentBlockTypeButton {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  padding: 0;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+}
+
+.documentSelectionToolbar > button {
+  width: 26px;
+}
+
+.documentSelectionToolbar > button:hover,
+.documentSelectionToolbar > button:focus-visible,
+.documentSelectionToolbar > button[data-active='true'],
+.documentBlockTypeButton:hover,
+.documentBlockTypeButton:focus-visible,
+.documentBlockTypeButton[aria-expanded='true'] {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.documentSelectionToolbar > button[data-active='true'] {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+
+.documentSelectionToolbar > button:focus-visible,
+.documentBlockTypeButton:focus-visible,
+.documentBlankLineInsertButton:focus-visible {
+  outline: 1.5px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.documentSelectionToolbarDivider {
+  width: 0.5px;
+  height: 17px;
+  margin: 0 1px;
+  background: var(--tylina-border-subtle);
+}
+
+.documentBlockTypeControl {
+  position: relative;
+  display: inline-flex;
+}
+
+.documentBlockTypeButton {
+  grid-template-columns: minmax(19px, auto) auto;
+  gap: 3px;
+  min-width: 42px;
+  padding: 0 6px;
+  font-family: var(--tylina-font-ui);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.documentBlockTypeDisclosure {
+  color: var(--tylina-text-faint);
+  font-size: 11px;
+  transform: translateY(-1px);
+}
+
+.documentBlockTypeButton[data-show-disclosure='false'] {
+  grid-template-columns: minmax(19px, auto);
+  min-width: 29px;
+  padding: 0 5px;
+}
+
+.documentBlockTypeMenu,
+.documentBlockContextMenu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  z-index: 8;
+  display: grid;
+  padding: 5px;
+  background: var(--tylina-surface-raised);
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 9px;
+  box-shadow: var(--tylina-shadow-raised);
+  font-family: var(--tylina-font-ui);
+}
+
+.documentBlockTypeMenu {
+  width: 214px;
+}
+
+.documentBlockTypeGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.documentBlockTypeGrid > button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 33px;
+  padding: 0;
+  color: var(--tylina-text);
+  font-family: var(--tylina-font-ui);
+  font-size: 14px;
+  line-height: 1;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.documentBlockTypeGrid > button:hover,
+.documentBlockTypeGrid > button:focus-visible {
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.documentBlockTypeGrid > button[data-active='true'] {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 10%, transparent);
+}
+
+.documentBlockTypeGrid > button strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+.documentBlockTypeCheck {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  font-size: 8px;
+}
+
+.documentBlockTypeGrid > button::after {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 3px);
+  left: 50%;
+  padding: 3px 6px;
+  color: var(--tylina-text);
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  content: attr(data-tooltip);
+  pointer-events: none;
+  opacity: 0;
+  background: var(--tylina-surface-raised);
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 4px;
+  box-shadow: var(--tylina-shadow-raised);
+  transform: translateX(-50%) translateY(-2px);
+  transition: opacity 80ms ease 120ms, transform 80ms ease 120ms;
+}
+
+.documentBlockTypeGrid > button:hover::after,
+.documentBlockTypeGrid > button:focus-visible::after {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.documentBlockContextMenu {
+  width: 220px;
+  gap: 5px;
+  padding: 7px;
+  line-height: 1.25;
+}
+
+.documentBlockContextSectionLabel {
+  padding: 1px 5px 2px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  font-weight: 520;
+}
+
+.documentBlockContextMenuSection {
+  display: grid;
+  gap: 1px;
+  padding-top: 5px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.documentBlockContextMenuSection > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  min-height: 29px;
+  padding: 2px 7px;
+  color: var(--tylina-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.documentBlockContextMenuSection > button:hover,
+.documentBlockContextMenuSection > button:focus-visible {
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.documentBlockContextMenuSection > button svg {
+  justify-self: center;
+  color: var(--tylina-text-muted);
+}
+
+.documentBlockContextMenuSection > button strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentBlockContextHandle {
+  flex-direction: row-reverse;
+  gap: 1px;
+  padding: 2px;
+  opacity: 1;
+  border-radius: 7px;
+  transform: translate(-100%, -50%);
+  transition: opacity 120ms ease;
+}
+
+.documentBlockContextHandle[data-visible='false'] {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.documentBlockContextHandle[data-visible='true'],
+.documentBlankLineInsertButton[data-visible='true'] {
+  animation: documentContextChromeFadeIn 120ms ease both;
+}
+
+@keyframes documentContextChromeFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.documentBlockContextHandle > svg {
+  color: var(--tylina-text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .documentBlockContextHandle,
+  .documentBlankLineInsertButton {
+    animation: none;
+    transition: none;
+  }
+}
+
+.documentBlankLineInsertButton {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  opacity: 1;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-raised);
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  box-shadow: var(--tylina-shadow-raised);
+  font-family: var(--tylina-font-ui);
+  transform: translate(calc(-100% - 9px), -25%);
+  transition: opacity 120ms ease;
+}
+
+.documentBlankLineInsertButton[data-visible='false'] {
+  pointer-events: none;
+  opacity: 0;
+}
+
+.documentBlankLineInsertButton:hover {
+  color: var(--tylina-accent);
+  background: var(--tylina-surface-hover);
+}

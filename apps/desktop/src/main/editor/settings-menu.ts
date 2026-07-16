@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 
 import type {
   ColorThemePreference,
+  DocumentBlockControlMode,
   MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
@@ -125,6 +126,43 @@ export function createMathConversionSubmenu({
       type: 'radio',
       checked: selectedMode === 'mitex',
       click: () => onSetMode('mitex')
+    }
+  ]
+}
+
+export function createDocumentBlockControlModeSubmenu({
+  selectedMode,
+  onSetMode,
+  locale = 'en'
+}: {
+  selectedMode: DocumentBlockControlMode
+  onSetMode: (mode: DocumentBlockControlMode) => void
+  locale?: AppLocale
+}): MenuItemConstructorOptions[] {
+  return [
+    {
+      label: translate(locale, 'menu.off'),
+      type: 'radio',
+      checked: selectedMode === 'off',
+      click: () => onSetMode('off')
+    },
+    {
+      label: translate(locale, 'menu.blockControlsCaret'),
+      type: 'radio',
+      checked: selectedMode === 'caret',
+      click: () => onSetMode('caret')
+    },
+    {
+      label: translate(locale, 'menu.blockControlsHover'),
+      type: 'radio',
+      checked: selectedMode === 'hover',
+      click: () => onSetMode('hover')
+    },
+    {
+      label: translate(locale, 'menu.blockControlsHoverDelayed'),
+      type: 'radio',
+      checked: selectedMode === 'hover-delayed',
+      click: () => onSetMode('hover-delayed')
     }
   ]
 }

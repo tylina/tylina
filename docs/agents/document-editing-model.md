@@ -127,6 +127,20 @@ Placeholder active 时，点击其它位置必须先结束旧 anchor preview，�
 
 只有 primary pointerdown 从 Typst page 开始的 pointer sequence 才能产生 Document click 或 drag resolution。浮动按钮、Lens、popover 等 overlay 自己持有的 pointerdown 即使其 pointerup 冒泡到 page，也必须被 Document 忽略，不能重算 selection 或关闭刚打开的编辑面。
 
+### Pointer 上下文 chrome
+
+Document 的选区工具条、普通块类型入口与空段落快速插入按钮是同一套 pointer-owned transient state，不进入 canonical selection、history 或 compile queue。它们只在鼠标移动、单击或拖选建立 pointer modality 后显示；纯键盘建立的 caret/selection 不主动弹出。普通块入口默认关闭；关闭模式不能发起普通块 target probe，也不影响选区工具条与空段落快速插入。设置菜单把关闭放在第一项，并可开启 caret、立即 hover 或停驻 500ms hover 模式。caret 模式缓存当前折叠 caret 的 provider context 与 rendered boxes；缓存只随 caret、source revision 或 render generation 变化，pointer movement 只做本地 boxes proximity 判断，不能触发 provider。两种 hover 模式才通过 rendered hit 选择 block，延迟模式的新 movement 取消 timer 并失效旧 async chain。新的 hover probe 只有解析出另一个有效 source-backed target 时才替换最后一个有效 target；无映射、无结构、空 boxes、pending 或失败的 probe 都保留旧 target。未展开块入口仍由 KeyDown、Input、Paste、CompositionStart 或离开 Document surface 清除；已展开块菜单锁定 captured target，pointer move/leave 不清除，只有 outside pointerdown、Escape、window blur 或执行 action 才解除。普通块入口与正文的水平间距按 Typst 页面坐标定义，并在 renderer 中转换为当前页面宽度百分比；页面缩放时等比变化，不使用固定 CSS 像素。
+
+- 非折叠 selection 使用当前 exact source range，并显示 provider 返回的 block/style 状态；
+- caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
+- 块菜单的类型转换、列表缩进、删除与下方插入都由 provider 产生 AST-backed source plan；复制、剪切与 Lens 只读取同一 captured canonical range，source revision 或 render generation 变化后不重定向到新 block；
+- 「编辑块源码」先把 captured range 与 rendered boxes 建立为当前 Document selection，再用同一 exact range 打开 Lens；它不依赖用户预先建立 selection；
+- 下方插入先提交真实空段落，再等新 revision 的 caret mapping 后打开 Quick Insert；等待期间的 anchor 只属于 compile view，不能进入 canonical source、history、Monaco 或 clipboard；
+- 空段落 `+` 复用 provider/placeholder 已建立的空行 caret，不能从鼠标坐标猜 source insertion offset；
+- provider-confirmed table、Mermaid 等结构可以替换普通格式 action，但 renderer 不能按名称或文本识别；
+- 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。
+- 普通块入口与空段落 `+` 使用 120ms 纯 opacity 渐入渐出，不改变锚点位置或缩放；退场期间禁用 pointer events，并继续压住同位置的 Whitespace Hint。系统启用 reduced motion 时取消过渡。
+
 ### 双击、拖选与 Shift-click
 
 - 双击选择 provider-confirmed 最小文本单元或最小可编辑语义范围；

@@ -76,6 +76,37 @@ pub struct SourceRange {
     pub end: SourcePosition,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentContextKind {
+    Paragraph,
+    Heading,
+    BulletList,
+    NumberedList,
+    TermList,
+    Raw,
+    Math,
+    Mixed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentContextStyle {
+    Strong,
+    Emphasis,
+    Raw,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentContext {
+    pub kind: DocumentContextKind,
+    pub range: SourceRange,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heading_level: Option<usize>,
+    pub styles: Vec<DocumentContextStyle>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SourceEditPlan {
@@ -131,6 +162,18 @@ pub enum SourceCommandKind {
     ToggleSubscript,
     IncreaseHeading,
     DecreaseHeading,
+    SetParagraph,
+    SetHeading1,
+    SetHeading2,
+    SetHeading3,
+    SetHeading4,
+    SetHeading5,
+    SetHeading6,
+    SetBulletList,
+    SetNumberedList,
+    SetTermList,
+    DeleteBlock,
+    InsertParagraphBelow,
     ContinueList,
     IndentList,
     OutdentList,

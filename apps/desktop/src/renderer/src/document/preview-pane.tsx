@@ -8,6 +8,7 @@ import type {
   MouseEvent as ReactMouseEvent,
   ReactNode
 } from 'react'
+import type { DocumentContext, SourceCommandKind } from '@tylina/document-intelligence'
 
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
 import type { AppLocale } from '../../../shared/locale'
@@ -20,10 +21,16 @@ import {
   type SourceLensHistoryRequest
 } from '../source-lens/model'
 import { SourceLensEditor } from '../source-lens/ui'
+import type { SelectionFormatCommand } from './selection-toolbar'
+import type { DocumentBlockContextAction } from './context-chrome'
+import { DocumentContextChromeLayer } from './context-chrome-layer'
+import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import {
-  DocumentSelectionToolbar,
-  type SelectionFormatCommand
-} from './selection-toolbar'
+  createDocumentPointerPagePoint,
+  isDocumentPointNearPosition,
+  useDocumentContextPointer,
+  type DocumentPointerPagePoint
+} from './use-document-context-pointer'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
 import type {
   ContentInputFormat,
@@ -38,8 +45,7 @@ import {
 } from '../editor/state'
 import {
   createPageOverlayCaretBox,
-  createPageOverlaySelectionBox,
-  createPagePointFromClientPoint
+  createPageOverlaySelectionBox
 } from '../editor/state'
 import {
   createDocumentInputBridgePlacement,
@@ -70,10 +76,7 @@ import {
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
 
-export interface PreviewPagePoint {
-  pageIndex: number
-  pagePoint: { x: number; y: number }
-}
+export interface PreviewPagePoint extends DocumentPointerPagePoint {}
 
 export interface PreviewPagePointerPoint extends PreviewPagePoint {
   clientPoint: { x: number; y: number }
@@ -132,6 +135,14 @@ export function PreviewPane({
   onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
+  contextChromeEnabled = false,
+  selectionContext,
+  hoverContextTarget,
+  onPageHover,
+  onClearHoverContext,
+  onBlockCommand,
+  onBlockAction,
+  onOpenQuickInsert,
   selectedVisualStructure,
   onFormatSelection,
   onOpenTableEditor,
@@ -192,6 +203,20 @@ export function PreviewPane({
   onContextMenu?: () => void
   onActivateDocumentSurface?: () => void
   onOpenSourceLens?: () => void
+  contextChromeEnabled?: boolean
+  selectionContext?: DocumentContext | null
+  hoverContextTarget?: DocumentContextChromeTarget | null
+  onPageHover?: (hit: PreviewPagePoint) => void
+  onClearHoverContext?: () => void
+  onBlockCommand?: (
+    command: SourceCommandKind,
+    target?: DocumentContextChromeTarget
+  ) => void
+  onBlockAction?: (
+    action: DocumentBlockContextAction,
+    target: DocumentContextChromeTarget
+  ) => void
+  onOpenQuickInsert?: () => void
   selectedVisualStructure?: 'table' | 'mermaid' | null
   onFormatSelection?: (command: SelectionFormatCommand) => void
   onOpenTableEditor?: () => void
@@ -211,6 +236,7 @@ export function PreviewPane({
   const handledDocumentFocusRequestRef = useRef(0)
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
+  const [isBlockMenuExpanded, setIsBlockMenuExpanded] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
     useState<DocumentInputBridgePlacement | null>(null)
   const hasDocumentInputBridge = Boolean(
@@ -248,8 +274,30 @@ export function PreviewPane({
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
   const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
   const hasSourceLensDraft = sourceLensDraft !== null
+  const blankLinePosition = documentWhitespaceHint?.kind === 'blank-lines'
+    ? (selectedRenderedPositions[0] ?? null)
+    : null
+  const pointerContext = useDocumentContextPointer({
+    enabled: contextChromeEnabled,
+    hasSelectionFeedback: hasDocumentSelectionFeedback,
+    hasSourceLensDraft,
+    hasContentPasteSession: Boolean(contentPasteSession),
+    blankLinePosition,
+    blockTarget: hoverContextTarget ?? null,
+    onClearHoverTarget: onClearHoverContext
+  })
+  const hideContextChrome = (): void => {
+    setIsBlockMenuExpanded(false)
+    pointerContext.hide()
+  }
+  const handleBlockMenuExpandedChange = (expanded: boolean): void => {
+    setIsBlockMenuExpanded(expanded)
+    if (!expanded) onClearHoverContext?.()
+  }
   const whitespaceHintPosition =
-    sourceLensDraft || !documentWhitespaceHint ? null : (selectedRenderedPositions[0] ?? null)
+    sourceLensDraft || !documentWhitespaceHint || pointerContext.hasVisibleChrome
+      ? null
+      : (selectedRenderedPositions[0] ?? null)
   const typstPreviewDocumentSize = createTypstPreviewDocumentSize(svgPages)
   const typstPreviewStackStyle = createTypstPreviewStackStyle(typstPreviewDocumentSize)
 
@@ -523,10 +571,16 @@ export function PreviewPane({
       aria-label="Document preview"
       data-testid="document-preview"
       data-preview-kind={previewKind}
-      onKeyDown={onKeyDown}
+      onKeyDown={(event) => {
+        hideContextChrome()
+        onKeyDown?.(event)
+      }}
       onCopy={onCopy}
       onCut={onCut}
-      onPaste={onPaste}
+      onPaste={(event) => {
+        hideContextChrome()
+        onPaste?.(event)
+      }}
       onContextMenu={(event) => {
         if (isInteractiveDocumentControl(event.target)) {
           return
@@ -535,8 +589,14 @@ export function PreviewPane({
         onActivateDocumentSurface?.()
         onContextMenu?.()
       }}
-      onCompositionStart={onCompositionStart}
+      onCompositionStart={(event) => {
+        hideContextChrome()
+        onCompositionStart?.(event)
+      }}
       onCompositionEnd={onCompositionEnd}
+      onPointerLeave={() => {
+        if (!isBlockMenuExpanded) hideContextChrome()
+      }}
       ref={documentSurfaceRef}
       onPointerDown={(event) => {
         if (isInteractiveDocumentControl(event.target)) {
@@ -609,18 +669,14 @@ export function PreviewPane({
                   }
 
                   event.currentTarget.setPointerCapture(event.pointerId)
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const pagePoint = createPagePointFromClientPoint({
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    pageRect: rect,
-                    pageSize: page.pageSize
-                  })
+                  const hit = createDocumentPointerPagePoint(
+                    event, page.pageIndex, page.pageSize
+                  )
+                  const pagePoint = hit.pagePoint
+                  pointerContext.showAt(hit)
 
                   if (!onPageDragStart) {
-                    onPagePoint?.({
-                      pageIndex: page.pageIndex,
-                      pagePoint
-                    })
+                    onPagePoint?.(hit)
                     return
                   }
 
@@ -632,18 +688,31 @@ export function PreviewPane({
                   })
                 }}
                 onPointerMove={(event) => {
-                  if ((event.buttons & 1) !== 1 || !onPageDragMove) {
+                  if (isInteractiveDocumentControl(event.target)) {
+                    return
+                  }
+                  const hit = createDocumentPointerPagePoint(
+                    event, page.pageIndex, page.pageSize
+                  )
+                  const pagePoint = hit.pagePoint
+                  if ((event.buttons & 1) !== 1) {
+                    pointerContext.showAt(hit)
+                    if (isBlockMenuExpanded) return
+                    const isCurrentPointNearBlankLine =
+                      isDocumentPointNearPosition(hit, blankLinePosition)
+                    if (
+                      contextChromeEnabled &&
+                      !hasDocumentSelectionFeedback &&
+                      !isCurrentPointNearBlankLine
+                    ) {
+                      onPageHover?.(hit)
+                    }
                     return
                   }
 
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const pagePoint = createPagePointFromClientPoint({
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    pageRect: rect,
-                    pageSize: page.pageSize
-                  })
+                  pointerContext.show()
 
-                  onPageDragMove({
+                  onPageDragMove?.({
                     pageIndex: page.pageIndex,
                     pagePoint,
                     clientPoint: { x: event.clientX, y: event.clientY },
@@ -659,18 +728,14 @@ export function PreviewPane({
                     event.currentTarget.releasePointerCapture(event.pointerId)
                   }
 
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const pagePoint = createPagePointFromClientPoint({
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    pageRect: rect,
-                    pageSize: page.pageSize
-                  })
+                  const hit = createDocumentPointerPagePoint(
+                    event, page.pageIndex, page.pageSize
+                  )
+                  const pagePoint = hit.pagePoint
+                  pointerContext.showAt(hit)
 
                   if (!onPageDragEnd) {
-                    onPagePoint?.({
-                      pageIndex: page.pageIndex,
-                      pagePoint
-                    })
+                    onPagePoint?.(hit)
                     return
                   }
 
@@ -686,17 +751,9 @@ export function PreviewPane({
                     return
                   }
 
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  const pagePoint = createPagePointFromClientPoint({
-                    clientPoint: { x: event.clientX, y: event.clientY },
-                    pageRect: rect,
-                    pageSize: page.pageSize
-                  })
-
-                  onPageDoubleClick({
-                    pageIndex: page.pageIndex,
-                    pagePoint
-                  })
+                  onPageDoubleClick(createDocumentPointerPagePoint(
+                    event, page.pageIndex, page.pageSize
+                  ))
                 }}
               >
                 {shouldRenderDocumentInputBridge ? (
@@ -712,6 +769,7 @@ export function PreviewPane({
                     style={documentInputBridgeStyle}
                     onKeyDown={(event) => {
                       event.stopPropagation()
+                      hideContextChrome()
                       onKeyDown?.(event)
                     }}
                     onCopy={(event) => {
@@ -724,10 +782,12 @@ export function PreviewPane({
                     }}
                     onPaste={(event) => {
                       event.stopPropagation()
+                      hideContextChrome()
                       onPaste?.(event)
                     }}
                     onCompositionStart={(event) => {
                       event.stopPropagation()
+                      hideContextChrome()
                       cancelInputBridgeCompositionRelease()
                       event.currentTarget.value = ''
                       setCompositionInputBridgePlacement(activeInputBridgePlacement)
@@ -745,6 +805,7 @@ export function PreviewPane({
                     }}
                     onInput={(event) => {
                       event.stopPropagation()
+                      hideContextChrome()
                       const isComposingInput = (event.nativeEvent as InputEvent).isComposing
                       const isCompositionSessionInput =
                         isInputBridgeComposing || isComposingInput
@@ -779,24 +840,30 @@ export function PreviewPane({
                     />
                   )
                 })}
-                {canOpenSourceLens &&
-                !sourceLensDraft &&
-                !contentPasteSession &&
-                sourceLensAnchorBox &&
-                onOpenSourceLens &&
-                onFormatSelection &&
-                onOpenTableEditor ? (
-                  <DocumentSelectionToolbar
-                    anchorBox={sourceLensAnchorBox}
-                    selectionBoxes={sourceLensAvoidanceBoxes}
-                    pageSize={page.pageSize}
-                    selectedVisualStructure={selectedVisualStructure ?? null}
-                    onFormat={onFormatSelection}
-                    onOpenSourceLens={onOpenSourceLens}
-                    onOpenTableEditor={onOpenTableEditor}
-                    onOpenMermaidEditor={() => onOpenMermaidEditor?.()}
-                  />
-                ) : null}
+                <DocumentContextChromeLayer
+                  pageIndex={page.pageIndex}
+                  pageSize={page.pageSize}
+                  canShowSelection={pointerContext.canShowSelection}
+                  canShowBlock={isBlockMenuExpanded || pointerContext.canShowBlock}
+                  canShowBlankLine={pointerContext.canShowBlankLine}
+                  canOpenSourceLens={canOpenSourceLens}
+                  hasSourceLensDraft={Boolean(sourceLensDraft)}
+                  hasContentPasteSession={Boolean(contentPasteSession)}
+                  selectionAnchorBox={sourceLensAnchorBox}
+                  selectionAvoidanceBoxes={sourceLensAvoidanceBoxes}
+                  selectionContext={selectionContext ?? null}
+                  hoverTarget={hoverContextTarget ?? null}
+                  blankLinePosition={blankLinePosition}
+                  selectedVisualStructure={selectedVisualStructure ?? null}
+                  onOpenSourceLens={onOpenSourceLens}
+                  onFormatSelection={onFormatSelection}
+                  onOpenTableEditor={onOpenTableEditor}
+                  onOpenMermaidEditor={onOpenMermaidEditor}
+                  onBlockCommand={onBlockCommand}
+                  onBlockAction={onBlockAction}
+                  onBlockMenuExpandedChange={handleBlockMenuExpandedChange}
+                  onOpenQuickInsert={onOpenQuickInsert}
+                />
                 {contentPasteSession &&
                 !sourceLensDraft &&
                 sourceLensAnchorBox &&

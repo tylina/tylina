@@ -5,6 +5,9 @@ import type { LocalePreference } from './locale'
 export type WhitespaceHintDisplay = 'off' | 'symbol' | 'color'
 export type ColorThemePreference = 'system' | 'light' | 'dark'
 export type MathConversionPreference = MathConversionMode
+export type DocumentBlockControlMode = 'caret' | 'hover' | 'hover-delayed' | 'off'
+
+export const DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE: DocumentBlockControlMode = 'off'
 
 export const EDITOR_SETTINGS_CHANNELS = {
   setWhitespaceHintDisplay: 'tylina:editor-settings:set-whitespace-hint-display',
@@ -14,7 +17,9 @@ export const EDITOR_SETTINGS_CHANNELS = {
   setLocale: 'tylina:editor-settings:set-locale',
   updateLocale: 'tylina:editor-settings:update-locale',
   setMathConversion: 'tylina:editor-settings:set-math-conversion',
-  updateMathConversion: 'tylina:editor-settings:update-math-conversion'
+  updateMathConversion: 'tylina:editor-settings:update-math-conversion',
+  setDocumentBlockControlMode: 'tylina:editor-settings:set-document-block-control-mode',
+  updateDocumentBlockControlMode: 'tylina:editor-settings:update-document-block-control-mode'
 } as const
 
 export interface EditorSettingsApi {
@@ -28,6 +33,10 @@ export interface EditorSettingsApi {
   onLocaleChange(handler: (locale: LocalePreference) => void): () => void
   updateMathConversion(mode: MathConversionPreference): Promise<void>
   onMathConversionChange(handler: (mode: MathConversionPreference) => void): () => void
+  updateDocumentBlockControlMode(mode: DocumentBlockControlMode): Promise<void>
+  onDocumentBlockControlModeChange(
+    handler: (mode: DocumentBlockControlMode) => void
+  ): () => void
 }
 
 export function normalizeColorThemePreference(
@@ -46,4 +55,12 @@ export function normalizeMathConversionPreference(
   value: unknown
 ): MathConversionPreference | null {
   return value === 'mitex' || value === 'native-typst' ? value : null
+}
+
+export function normalizeDocumentBlockControlMode(
+  value: unknown
+): DocumentBlockControlMode | null {
+  return value === 'caret' || value === 'hover' || value === 'hover-delayed' || value === 'off'
+    ? value
+    : null
 }

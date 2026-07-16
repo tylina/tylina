@@ -179,6 +179,18 @@ export type SourceCommandKind =
   | 'toggleSubscript'
   | 'increaseHeading'
   | 'decreaseHeading'
+  | 'setParagraph'
+  | 'setHeading1'
+  | 'setHeading2'
+  | 'setHeading3'
+  | 'setHeading4'
+  | 'setHeading5'
+  | 'setHeading6'
+  | 'setBulletList'
+  | 'setNumberedList'
+  | 'setTermList'
+  | 'deleteBlock'
+  | 'insertParagraphBelow'
   | 'continueList'
   | 'indentList'
   | 'outdentList'
@@ -231,6 +243,25 @@ export interface DocumentTarget {
   range: SourceRange
   paired?: DocumentPairedTarget
   openEnded?: boolean
+}
+
+export type DocumentContextKind =
+  | 'paragraph'
+  | 'heading'
+  | 'bulletList'
+  | 'numberedList'
+  | 'termList'
+  | 'raw'
+  | 'math'
+  | 'mixed'
+
+export type DocumentContextStyle = 'strong' | 'emphasis' | 'raw'
+
+export interface DocumentContext {
+  kind: DocumentContextKind
+  range: SourceRange
+  headingLevel?: number
+  styles: DocumentContextStyle[]
 }
 
 export interface DocumentIntelligenceProvider {

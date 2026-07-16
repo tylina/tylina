@@ -33,6 +33,9 @@ import type {
 } from '../clipboard/content-import-model'
 import type { AppLocale } from '../../../shared/locale'
 import type { SelectionFormatCommand } from './selection-toolbar'
+import type { DocumentContextChromeTarget } from './use-document-context-chrome'
+import type { DocumentBlockContextAction } from './context-chrome'
+import type { DocumentContext, SourceCommandKind } from '@tylina/document-intelligence'
 
 export interface DocumentPaneProps {
   state: EditorState
@@ -83,6 +86,19 @@ export interface DocumentPaneProps {
   onContextMenu: () => void
   onActivateDocumentSurface: () => void
   onOpenSourceLens: () => void
+  selectionContext: DocumentContext | null
+  hoverContextTarget: DocumentContextChromeTarget | null
+  onPageHover: (hit: PreviewPagePoint) => void
+  onClearHoverContext: () => void
+  onBlockCommand: (
+    command: SourceCommandKind,
+    target?: DocumentContextChromeTarget
+  ) => void
+  onBlockAction: (
+    action: DocumentBlockContextAction,
+    target: DocumentContextChromeTarget
+  ) => void
+  onOpenQuickInsert: () => void
   selectedVisualStructure: 'table' | 'mermaid' | null
   onFormatSelection: (command: SelectionFormatCommand) => void
   onOpenTableEditor: () => void
@@ -137,6 +153,13 @@ export function DocumentPane({
   onContextMenu,
   onActivateDocumentSurface,
   onOpenSourceLens,
+  selectionContext,
+  hoverContextTarget,
+  onPageHover,
+  onClearHoverContext,
+  onBlockCommand,
+  onBlockAction,
+  onOpenQuickInsert,
   selectedVisualStructure,
   onFormatSelection,
   onOpenTableEditor,
@@ -206,6 +229,14 @@ export function DocumentPane({
       onContextMenu={onContextMenu}
       onActivateDocumentSurface={onActivateDocumentSurface}
       onOpenSourceLens={onOpenSourceLens}
+      contextChromeEnabled={!isSourceMirrorActive && canUseDocumentIntelligence}
+      selectionContext={selectionContext}
+      hoverContextTarget={hoverContextTarget}
+      onPageHover={onPageHover}
+      onClearHoverContext={onClearHoverContext}
+      onBlockCommand={onBlockCommand}
+      onBlockAction={onBlockAction}
+      onOpenQuickInsert={onOpenQuickInsert}
       selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={onFormatSelection}
       onOpenTableEditor={onOpenTableEditor}

@@ -1,6 +1,7 @@
 import type {
   BibliographyEntry,
   ContentPastePlan,
+  DocumentContext,
   DocumentTarget,
   IncrementalSvgFrame,
   MarkdownPastePlan,
@@ -256,6 +257,57 @@ export function convertDocumentTargetResponse(
     ...(target.openEnded ? { openEnded: true } : {})
   }
 }
+
+export function convertDocumentContextResponse(
+  workspace: WorkspaceState,
+  response: unknown
+): DocumentContext | null {
+  if (!isRecord(response) || !('documentContext' in response)) {
+    throw new Error('Tinymist sidecar response did not include a document context')
+  }
+  const context = response.documentContext
+  if (context === null) return null
+  if (
+    !isRecord(context) ||
+    !DOCUMENT_CONTEXT_KINDS.has(context.kind as DocumentContext['kind']) ||
+    !isRecord(context.range) ||
+    (context.headingLevel !== undefined && typeof context.headingLevel !== 'number') ||
+    !Array.isArray(context.styles) ||
+    !context.styles.every((style) =>
+      DOCUMENT_CONTEXT_STYLES.has(style as DocumentContext['styles'][number])
+    )
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid document context')
+  }
+  return {
+    kind: context.kind as DocumentContext['kind'],
+    range: convertSourceRangeFromUtf8Offsets(
+      workspace,
+      context.range as unknown as SourceRange
+    ),
+    ...(typeof context.headingLevel === 'number'
+      ? { headingLevel: context.headingLevel }
+      : {}),
+    styles: context.styles as DocumentContext['styles']
+  }
+}
+
+const DOCUMENT_CONTEXT_KINDS = new Set<DocumentContext['kind']>([
+  'paragraph',
+  'heading',
+  'bulletList',
+  'numberedList',
+  'termList',
+  'raw',
+  'math',
+  'mixed'
+])
+
+const DOCUMENT_CONTEXT_STYLES = new Set<DocumentContext['styles'][number]>([
+  'strong',
+  'emphasis',
+  'raw'
+])
 
 export function convertSourceRangesResponse(
   workspace: WorkspaceState,

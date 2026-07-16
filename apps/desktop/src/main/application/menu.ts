@@ -2,6 +2,7 @@ import type { MenuItemConstructorOptions } from 'electron'
 
 import {
   createColorThemeSubmenu,
+  createDocumentBlockControlModeSubmenu,
   createLocaleSubmenu,
   createMathConversionSubmenu,
   createWhitespaceHintDisplaySubmenu
@@ -9,6 +10,7 @@ import {
 import { createTemplateGallerySubmenu } from '../template-gallery/menu'
 import type {
   ColorThemePreference,
+  DocumentBlockControlMode,
   MathConversionPreference,
   WhitespaceHintDisplay
 } from '../../shared/editor-settings'
@@ -29,12 +31,14 @@ export function createApplicationMenuTemplate({
   platform,
   templateState,
   whitespaceHintDisplay,
+  documentBlockControlMode,
   colorTheme,
   mathConversion,
   locale,
   localePreference,
   displayState,
   onSetWhitespaceHintDisplay,
+  onSetDocumentBlockControlMode,
   onSetColorTheme,
   onSetMathConversion,
   onSetLocale,
@@ -78,12 +82,14 @@ export function createApplicationMenuTemplate({
   platform: NodeJS.Platform
   templateState: TemplateGalleryState | null
   whitespaceHintDisplay: WhitespaceHintDisplay
+  documentBlockControlMode: DocumentBlockControlMode
   colorTheme: ColorThemePreference
   mathConversion: MathConversionPreference
   locale: AppLocale
   localePreference: LocalePreference
   displayState: ApplicationMenuDisplayState
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
+  onSetDocumentBlockControlMode: (mode: DocumentBlockControlMode) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
   onSetMathConversion: (mode: MathConversionPreference) => void
   onSetLocale: (locale: LocalePreference) => void
@@ -335,6 +341,14 @@ export function createApplicationMenuTemplate({
           submenu: createLocaleSubmenu({ selectedLocale: localePreference, onSetLocale, locale })
         },
         { type: 'separator' },
+        {
+          label: translate(locale, 'menu.blockControls'),
+          submenu: createDocumentBlockControlModeSubmenu({
+            selectedMode: documentBlockControlMode,
+            onSetMode: onSetDocumentBlockControlMode,
+            locale
+          })
+        },
         {
           label: translate(locale, 'menu.whitespace'),
           submenu: createWhitespaceHintDisplaySubmenu({

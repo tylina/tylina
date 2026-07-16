@@ -48,51 +48,6 @@
   pointer-events: none;
 }
 
-.documentSelectionToolbar {
-  position: absolute;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  min-height: 27px;
-  padding: 2px;
-  border: 0.5px solid var(--tylina-border);
-  border-radius: 7px;
-  color: var(--tylina-text);
-  background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
-  box-shadow: var(--tylina-shadow-raised);
-}
-
-.documentSelectionToolbar > button {
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 23px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  color: var(--tylina-text-muted);
-  background: transparent;
-}
-
-.documentSelectionToolbar > button:hover,
-.documentSelectionToolbar > button:focus-visible {
-  color: var(--tylina-text);
-  background: var(--tylina-surface-hover);
-}
-
-.documentSelectionToolbar > button:focus-visible {
-  outline: 1.5px solid var(--tylina-border-focus);
-  outline-offset: -1px;
-}
-
-.documentSelectionToolbarDivider {
-  width: 0.5px;
-  height: 15px;
-  margin: 0 1px;
-  background: var(--tylina-border-subtle);
-}
-
 .sourceLens {
   position: absolute;
   z-index: 5;

@@ -182,6 +182,68 @@ export class DocumentSourceCommands {
     })
   }
 
+  applySourceCommandPlanAtCapturedRange({
+    filePath,
+    expectedSource,
+    expectedRevision,
+    plan,
+    usePlaceholderAnchor = false
+  }: {
+    filePath: string
+    expectedSource: string
+    expectedRevision: number
+    plan: SourceCommandPlan
+    usePlaceholderAnchor?: boolean
+  }): WorkspaceSourceEditResult | null {
+    const state = this.#getState()
+    if (
+      state.sourceLensPreview ||
+      state.activeEditingSurface !== 'document' ||
+      !(state.mode === 'document' || state.mode === 'split')
+    ) {
+      return null
+    }
+    const repository = this.#repository()
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(filePath)
+    if (
+      snapshot.revision !== expectedRevision ||
+      !file ||
+      file.text.getText() !== expectedSource
+    ) {
+      return null
+    }
+    const nextSource = applySourceCommandEdits(expectedSource, plan)
+    if (nextSource === null) return null
+    const context: DocumentSourceCommandContext = {
+      state,
+      repository,
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      filePath,
+      fileVersion: file.version,
+      source: expectedSource,
+      selection: {
+        start: plan.selectionStartOffset,
+        end: plan.selectionEndOffset
+      }
+    }
+    return this.#applyEdits(context, {
+      edits: plan.edits.map((edit) => ({
+        start: edit.startOffset,
+        end: edit.endOffset,
+        insert: edit.replacement
+      })),
+      operation: { kind: 'standalone' },
+      afterSelection: {
+        start: plan.selectionStartOffset,
+        end: plan.selectionEndOffset
+      },
+      nextSource,
+      usePlaceholderAnchor
+    })
+  }
+
   applyPlannedInput({
     filePath,
     startOffset,

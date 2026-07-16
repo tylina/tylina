@@ -4,15 +4,18 @@ import { beforeEach, describe, expect, test } from 'vitest'
 
 import {
   createInitialWhitespaceHintDisplayState,
+  createInitialDocumentBlockControlMode,
   createInitialColorThemePreference,
   createInitialLocalePreference,
   createInitialMathConversionPreference,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
+  persistDocumentBlockControlMode,
   persistColorThemePreference,
   persistLocalePreference,
   persistMathConversionPreference,
   COLOR_THEME_STORAGE_KEY,
+  DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY,
   LOCALE_STORAGE_KEY,
   MATH_CONVERSION_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
@@ -53,6 +56,21 @@ describe('app preferences', () => {
       'color'
     )
     expect(createInitialWhitespaceHintDisplayState()).toBe('color')
+  })
+
+  test('defaults block controls to off and persists alternate modes', () => {
+    expect(createInitialDocumentBlockControlMode()).toBe('off')
+    window.localStorage.setItem(DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY, 'invalid')
+    expect(createInitialDocumentBlockControlMode()).toBe('off')
+
+    persistDocumentBlockControlMode('hover-delayed')
+    expect(window.localStorage.getItem(DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY))
+      .toBe('hover-delayed')
+    expect(createInitialDocumentBlockControlMode()).toBe('hover-delayed')
+
+    persistDocumentBlockControlMode('off')
+    expect(window.localStorage.getItem(DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY)).toBe('off')
+    expect(createInitialDocumentBlockControlMode()).toBe('off')
   })
 
   test('defaults and persists the color theme preference', () => {

@@ -310,6 +310,74 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
   })
 
+  test('applies a hover-captured command only to its exact source revision', () => {
+    const source = 'Paragraph'
+    const harness = createHarness(source)
+    const revision = harness.runtime.repository.getSnapshot().revision
+
+    expect(harness.commands.applySourceCommandPlanAtCapturedRange({
+      filePath: '/untitled/main.typ',
+      expectedSource: source,
+      expectedRevision: revision,
+      plan: {
+        edits: [{ startOffset: 0, endOffset: 0, replacement: '= ' }],
+        selectionStartOffset: 2,
+        selectionEndOffset: source.length + 2
+      }
+    })?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('= Paragraph')
+    expect(state.selectedSourceRange?.start.offset).toBe(2)
+    expect(state.selectedSourceRange?.end.offset).toBe('= Paragraph'.length)
+  })
+
+  test('keeps a captured blank-paragraph anchor out of canonical source and history', async () => {
+    const source = 'Paragraph'
+    const harness = createHarness(source)
+    const revision = harness.runtime.repository.getSnapshot().revision
+
+    expect(harness.commands.applySourceCommandPlanAtCapturedRange({
+      filePath: '/untitled/main.typ',
+      expectedSource: source,
+      expectedRevision: revision,
+      plan: {
+        edits: [{ startOffset: source.length, endOffset: source.length, replacement: '\n\n' }],
+        selectionStartOffset: source.length + 1,
+        selectionEndOffset: source.length + 1
+      },
+      usePlaceholderAnchor: true
+    })?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Paragraph\n\n')
+    expect(readWorkspaceMainSource(state.workspace)).not.toContain('\u00A0')
+    expect(state.documentAnchor?.selectedSourceRange).toEqual(state.selectedSourceRange)
+    expect(createEditorCompileWorkspace(state).files['/untitled/main.typ']?.contents)
+      .toBe('Paragraph\n\u00A0\n')
+
+    await harness.runtime.repository.undo('/untitled/main.typ')
+    expect(readWorkspaceMainSource(harness.flush().workspace)).toBe(source)
+  })
+
+  test('rejects a hover-captured command after any intervening source edit', () => {
+    const source = 'Paragraph'
+    const harness = createHarness(source)
+    const revision = harness.runtime.repository.getSnapshot().revision
+    expect(harness.commands.insertText('!')?.status).toBe('applied')
+
+    expect(harness.commands.applySourceCommandPlanAtCapturedRange({
+      filePath: '/untitled/main.typ',
+      expectedSource: source,
+      expectedRevision: revision,
+      plan: {
+        edits: [{ startOffset: 0, endOffset: 0, replacement: '= ' }],
+        selectionStartOffset: 2,
+        selectionEndOffset: source.length + 2
+      }
+    })).toBeNull()
+  })
+
   test('rebases a provider continuation before already accepted Document typing', () => {
     const source = '- item\nhello'
     const harness = createHarness(source)

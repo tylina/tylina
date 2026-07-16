@@ -45,7 +45,10 @@ describe('quick insert runtime', () => {
     act(() => show())
     expect(container.querySelector('.quickInsertOverlay')?.getAttribute('data-source-lens-owned'))
       .toBe('true')
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(container.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('false')
+    expect(container.querySelector('.quickInsertHeader')).toBeNull()
+    expect(container.querySelector('#quick-insert-heading-1')?.getAttribute('data-tooltip'))
+      .toBe('Heading 1')
     let input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!
     await enterSearch(input, 'visual formula')
     expect(container.querySelectorAll('[role="option"]')).toHaveLength(1)
@@ -104,6 +107,116 @@ describe('quick insert runtime', () => {
     expect(document.activeElement).toBe(button)
 
     act(() => root.unmount())
+  })
+
+  test('opens from a pointer-owned blank paragraph request without requiring a menu IPC event', async () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    const props = {
+      visualTools: {
+        math: { open: vi.fn() }, table: { open: vi.fn() },
+        mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
+      } as never,
+      symbolPalette: { open: vi.fn() },
+      sourceLensOwned: false,
+      onInsertMarkup: vi.fn()
+    }
+
+    await act(async () => root.render(
+      <QuickInsertRuntime {...props} api={undefined} openRequestId={0} />
+    ))
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+
+    await act(async () => root.render(
+      <QuickInsertRuntime {...props} api={undefined} openRequestId={1} />
+    ))
+    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    act(() => root.unmount())
+  })
+
+  test('closes on an outside pointer without blocking the target interaction', async () => {
+    let show = (): void => undefined
+    const container = document.createElement('div')
+    const outside = document.createElement('button')
+    document.body.append(container, outside)
+    const root = createRoot(container)
+    const onOutsidePointerDown = vi.fn()
+    outside.addEventListener('pointerdown', onOutsidePointerDown)
+
+    await act(async () => root.render(
+      <QuickInsertRuntime
+        api={{ onShowQuickInsert: (handler) => {
+          show = handler
+          return () => undefined
+        } }}
+        visualTools={{
+          math: { open: vi.fn() }, table: { open: vi.fn() },
+          mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
+        } as never}
+        symbolPalette={{ open: vi.fn() }}
+        sourceLensOwned={false}
+        onInsertMarkup={vi.fn()}
+      />
+    ))
+
+    act(() => show())
+    await act(async () => {
+      outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    })
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(onOutsidePointerDown).toHaveBeenCalledOnce()
+    act(() => root.unmount())
+    outside.remove()
+  })
+
+  test('anchors beside the current Document caret instead of using a fixed panel position', async () => {
+    let show = (): void => undefined
+    const documentSurface = document.createElement('section')
+    documentSurface.className = 'documentSurface'
+    const caret = document.createElement('span')
+    caret.dataset.testid = 'source-caret'
+    caret.getBoundingClientRect = () => ({
+      x: 200, y: 120, left: 200, top: 120, right: 202, bottom: 138,
+      width: 2, height: 18, toJSON: () => undefined
+    })
+    documentSurface.append(caret)
+    document.body.append(documentSurface)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+
+    await act(async () => root.render(
+      <QuickInsertRuntime
+        api={{ onShowQuickInsert: (handler) => {
+          show = handler
+          return () => undefined
+        } }}
+        visualTools={{
+          math: { open: vi.fn() }, table: { open: vi.fn() },
+          mermaid: { open: vi.fn() }, quiver: { open: vi.fn() }, documentSetup: { open: vi.fn() }
+        } as never}
+        symbolPalette={{ open: vi.fn() }}
+        sourceLensOwned={false}
+        activeSurface="document"
+        onInsertMarkup={vi.fn()}
+      />
+    ))
+
+    await act(async () => show())
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.dataset.placement).toBe('below')
+    expect(dialog.style.left).toBe('200px')
+    expect(dialog.style.top).toBe('146px')
+    expect(dialog.style.width).toBe('204px')
+    expect(dialog.style.height).toBe('320px')
+
+    const lockedHeight = dialog.style.height
+    const input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!
+    await enterSearch(input, 'visual formula')
+    expect(dialog.style.height).toBe(lockedHeight)
+    act(() => root.unmount())
+    documentSurface.remove()
   })
 })
 
