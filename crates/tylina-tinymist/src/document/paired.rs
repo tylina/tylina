@@ -11,7 +11,7 @@ use crate::{
     source::{nearest_char_boundary, position_for_offset},
     types::{
         DocumentPairedTarget, DocumentPairedTargetKind, DocumentTarget, DocumentTargetContext,
-        DocumentTargetKind, SourceRange,
+        DocumentTargetDirection, DocumentTargetKind, SourceRange,
     },
 };
 
@@ -129,23 +129,39 @@ pub(crate) fn document_paired_selection_target(
     file_path: &str,
     doc: &TypstDocument,
     root: &LinkedNode,
-    selected_range: &Range<usize>,
+    current_range: &Range<usize>,
+    proposed_range: &Range<usize>,
     candidate_offset: usize,
+    direction: DocumentTargetDirection,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let Some(target_node) = document_paired_target_node_crossed_by_selection(root, selected_range)
-    else {
+    if let Some(target_node) =
+        document_paired_target_node_crossed_by_selection(root, current_range, proposed_range)
+    {
+        return document_target_for_semantic_node(
+            source,
+            file_path,
+            doc,
+            &target_node,
+            candidate_offset,
+            true,
+            false,
+        );
+    }
+
+    let Some(boundary) = document_paired_boundary_removed_by_selection(
+        root,
+        current_range,
+        proposed_range,
+        direction,
+    ) else {
         return Ok(None);
     };
-
-    document_target_for_semantic_node(
-        source,
-        file_path,
-        doc,
-        &target_node,
-        candidate_offset,
-        true,
-        false,
-    )
+    Ok(Some(DocumentTarget {
+        kind: DocumentTargetKind::Text,
+        range: collapsed_source_range(source, file_path, boundary)?,
+        paired: None,
+        open_ended: false,
+    }))
 }
 
 pub(crate) fn document_paired_text_entry_target_at_offset(
@@ -240,11 +256,12 @@ fn document_paired_target_node_at_content_boundary<'a>(
 
 fn document_paired_target_node_crossed_by_selection<'a>(
     node: &LinkedNode<'a>,
-    selected_range: &Range<usize>,
+    current_range: &Range<usize>,
+    proposed_range: &Range<usize>,
 ) -> Option<LinkedNode<'a>> {
     for child in node.children() {
         if let Some(target) =
-            document_paired_target_node_crossed_by_selection(&child, selected_range)
+            document_paired_target_node_crossed_by_selection(&child, current_range, proposed_range)
         {
             return Some(target);
         }
@@ -252,12 +269,49 @@ fn document_paired_target_node_crossed_by_selection<'a>(
 
     let (_, content_range) = document_paired_kind_and_content_range(node)?;
     let pair_range = document_target_source_range(node);
+    let current_contains_pair =
+        current_range.start <= pair_range.start && pair_range.end <= current_range.end;
     let overlaps_pair =
-        selected_range.start < pair_range.end && pair_range.start < selected_range.end;
+        proposed_range.start < pair_range.end && pair_range.start < proposed_range.end;
     let stays_inside_content =
-        content_range.start <= selected_range.start && selected_range.end <= content_range.end;
-    if overlaps_pair && !stays_inside_content {
+        content_range.start <= proposed_range.start && proposed_range.end <= content_range.end;
+    if !current_contains_pair && overlaps_pair && !stays_inside_content {
         return Some(node.clone());
+    }
+
+    None
+}
+
+fn document_paired_boundary_removed_by_selection(
+    node: &LinkedNode,
+    current_range: &Range<usize>,
+    proposed_range: &Range<usize>,
+    direction: DocumentTargetDirection,
+) -> Option<usize> {
+    for child in node.children() {
+        if let Some(boundary) = document_paired_boundary_removed_by_selection(
+            &child,
+            current_range,
+            proposed_range,
+            direction,
+        ) {
+            return Some(boundary);
+        }
+    }
+
+    document_paired_kind_and_content_range(node)?;
+    let pair_range = document_target_source_range(node);
+    let current_contains_pair =
+        current_range.start <= pair_range.start && pair_range.end <= current_range.end;
+    let proposed_contains_pair =
+        proposed_range.start <= pair_range.start && pair_range.end <= proposed_range.end;
+    let proposed_overlaps_pair =
+        proposed_range.start < pair_range.end && pair_range.start < proposed_range.end;
+    if current_contains_pair && !proposed_contains_pair && proposed_overlaps_pair {
+        return Some(match direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => pair_range.start,
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => pair_range.end,
+        });
     }
 
     None

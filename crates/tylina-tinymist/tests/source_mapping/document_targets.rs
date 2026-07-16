@@ -662,169 +662,6 @@ fn keeps_intrinsically_invisible_bindings_invisible_when_they_contain_content() 
 }
 
 #[test]
-fn exposes_inline_pairs_as_provider_confirmed_targets() {
-    let source = "_emph_ *strong* `raw`\n";
-    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-    for (expression, content, expected_kind) in [
-        ("_emph_", "emph", DocumentPairedTargetKind::Emph),
-        ("*strong*", "strong", DocumentPairedTargetKind::Strong),
-        ("`raw`", "raw", DocumentPairedTargetKind::Raw),
-    ] {
-        let pair_start = source.find(expression).expect("fixture has paired target");
-        let pair_end = pair_start + expression.len();
-        let content_start = source[pair_start..pair_end]
-            .find(content)
-            .map(|offset| pair_start + offset)
-            .expect("paired target has content");
-        let content_end = content_start + content.len();
-        let target = snapshot
-            .document_target_for_source_offset_with_context(
-                MAIN_FILE,
-                content_start,
-                Some(DocumentTargetContext {
-                    selected_start_offset: content_start,
-                    selected_end_offset: content_end,
-                    origin_start_offset: Some(content_start),
-                    origin_end_offset: Some(content_end),
-                    direction: DocumentTargetDirection::Right,
-                    intent: Some(DocumentTargetIntent::InspectPair),
-                }),
-            )
-            .expect("paired target inspection should run")
-            .expect("paired target should resolve");
-        let paired = target.paired.expect("target should expose paired metadata");
-
-        assert_eq!(target.range.start.offset, pair_start);
-        assert_eq!(target.range.end.offset, pair_end);
-        assert_eq!(paired.kind, expected_kind);
-        assert_eq!(paired.content_range.start.offset, content_start);
-        assert_eq!(paired.content_range.end.offset, content_end);
-    }
-}
-
-#[test]
-fn moves_a_caret_after_an_inline_pair_back_inside_the_closing_marker() {
-    for expression in ["_emph_", "*strong*", "`raw`"] {
-        let source = format!("{expression}\n");
-        let content_end = expression.len() - 1;
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        let target = snapshot
-            .document_target_for_source_offset(MAIN_FILE, expression.len())
-            .expect("paired boundary query should run")
-            .expect("paired boundary should enter text");
-
-        assert_eq!(target.kind.as_str(), "text");
-        assert_eq!(target.range.start.offset, content_end);
-        assert_eq!(target.range.end.offset, content_end);
-    }
-}
-
-#[test]
-fn resolves_inline_style_content_edges_as_complete_navigation_targets() {
-    for expression in ["_emph_", "*strong*", "`raw`"] {
-        let source = format!("{expression}\n");
-        let content_start = 1;
-        let content_end = expression.len() - 1;
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        for (caret, candidate, direction) in [
-            (content_start, 0, DocumentTargetDirection::Left),
-            (
-                content_end,
-                expression.len(),
-                DocumentTargetDirection::Right,
-            ),
-        ] {
-            let target = snapshot
-                .document_target_for_source_offset_with_context(
-                    MAIN_FILE,
-                    candidate,
-                    Some(DocumentTargetContext {
-                        selected_start_offset: caret,
-                        selected_end_offset: caret,
-                        origin_start_offset: Some(caret),
-                        origin_end_offset: Some(caret),
-                        direction,
-                        intent: None,
-                    }),
-                )
-                .expect("paired boundary navigation query should run")
-                .expect("paired boundary should select the complete pair");
-
-            assert_eq!(target.range.start.offset, 0);
-            assert_eq!(target.range.end.offset, expression.len());
-            assert!(target.paired.is_some());
-        }
-    }
-}
-
-#[test]
-fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
-    for expression in ["_emph_", "*strong*", "`raw`"] {
-        let source = format!("{expression}\n");
-        let content_end = expression.len() - 1;
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        let target = snapshot
-            .document_target_for_source_offset_with_context(
-                MAIN_FILE,
-                expression.len(),
-                Some(DocumentTargetContext {
-                    selected_start_offset: 0,
-                    selected_end_offset: expression.len(),
-                    origin_start_offset: Some(content_end),
-                    origin_end_offset: Some(content_end),
-                    direction: DocumentTargetDirection::Right,
-                    intent: None,
-                }),
-            )
-            .expect("selected pair exit query should run");
-
-        assert!(target.is_none());
-    }
-}
-
-#[test]
-fn resolves_empty_inline_pairs_as_atomic_deletion_targets() {
-    for expression in ["**", "__", "``"] {
-        let source = format!("{expression}\n");
-        let caret = 1;
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        let target = snapshot
-            .document_target_for_source_offset_with_context(
-                MAIN_FILE,
-                caret,
-                Some(DocumentTargetContext {
-                    selected_start_offset: caret,
-                    selected_end_offset: caret,
-                    origin_start_offset: None,
-                    origin_end_offset: None,
-                    direction: DocumentTargetDirection::Left,
-                    intent: Some(DocumentTargetIntent::Delete),
-                }),
-            )
-            .expect("empty pair deletion query should run")
-            .expect("empty pair should resolve atomically");
-        let paired = target
-            .paired
-            .expect("empty pair should expose paired metadata");
-
-        assert_eq!(target.range.start.offset, 0);
-        assert_eq!(target.range.end.offset, expression.len());
-        assert_eq!(paired.content_range.start.offset, caret);
-        assert_eq!(paired.content_range.end.offset, caret);
-    }
-}
-
-#[test]
 fn resolves_escaped_document_characters_as_atomic_deletion_targets() {
     for expression in ["\\*", "\\_", "\\`", "\\@", "\\\\"] {
         let source = format!("{expression}\n");
@@ -855,69 +692,60 @@ fn resolves_escaped_document_characters_as_atomic_deletion_targets() {
 }
 
 #[test]
-fn protects_nonempty_inline_style_delimiters_at_content_edges() {
-    for expression in ["_emph_", "*strong*", "`raw`"] {
-        let source = format!("{expression}\n");
-        let content_start = 1;
-        let content_end = expression.len() - 1;
+fn continues_selection_past_already_selected_visible_and_invisible_structures() {
+    for expression in ["#box[Body]", "#pagebreak()"] {
+        let source = format!("First line\n{expression}\nThird line\n");
+        let selected_start = source
+            .find(expression)
+            .expect("fixture has selected structure");
+        let selected_end = selected_start + expression.len();
+        let first_line_probe = source.find("First").expect("fixture has first line") + 3;
+        let third_line_probe = source.find("Third").expect("fixture has third line") + 3;
         let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
         let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
 
-        for (caret, direction) in [
-            (content_start, DocumentTargetDirection::Left),
-            (content_end, DocumentTargetDirection::Right),
+        for (direction, candidate_offset, focus_offset) in [
+            (
+                DocumentTargetDirection::Left,
+                selected_start - 1,
+                selected_start,
+            ),
+            (
+                DocumentTargetDirection::Right,
+                selected_end + 1,
+                selected_end,
+            ),
+            (
+                DocumentTargetDirection::Up,
+                first_line_probe,
+                selected_start,
+            ),
+            (
+                DocumentTargetDirection::Down,
+                third_line_probe,
+                selected_end,
+            ),
         ] {
             let target = snapshot
                 .document_target_for_source_offset_with_context(
                     MAIN_FILE,
-                    caret,
+                    candidate_offset,
                     Some(DocumentTargetContext {
-                        selected_start_offset: caret,
-                        selected_end_offset: caret,
-                        origin_start_offset: None,
-                        origin_end_offset: None,
+                        selected_start_offset: selected_start,
+                        selected_end_offset: selected_end,
+                        origin_start_offset: Some(focus_offset),
+                        origin_end_offset: Some(focus_offset),
                         direction,
-                        intent: Some(DocumentTargetIntent::Delete),
+                        intent: Some(DocumentTargetIntent::Select),
                     }),
                 )
-                .expect("paired deletion boundary query should run")
-                .expect("paired deletion boundary should resolve the complete pair");
+                .expect("selection continuation query should run")
+                .expect("selection should continue after an atomic structure");
 
-            assert_eq!(target.range.start.offset, 0);
-            assert_eq!(target.range.end.offset, expression.len());
-            assert!(target.paired.is_some());
+            assert_eq!(target.kind, DocumentTargetKind::Text);
+            assert_eq!(target.range.start.offset, candidate_offset);
+            assert_eq!(target.range.end.offset, candidate_offset);
         }
-    }
-}
-
-#[test]
-fn expands_selection_across_inline_style_markers_to_the_complete_pair() {
-    for expression in ["_emph_", "*strong*", "`raw`"] {
-        let source = format!("{expression}\n");
-        let content_start = 1;
-        let content_end = expression.len() - 1;
-        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
-        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
-
-        let target = snapshot
-            .document_target_for_source_offset_with_context(
-                MAIN_FILE,
-                expression.len(),
-                Some(DocumentTargetContext {
-                    selected_start_offset: content_start,
-                    selected_end_offset: content_end,
-                    origin_start_offset: Some(content_start),
-                    origin_end_offset: Some(content_end),
-                    direction: DocumentTargetDirection::Right,
-                    intent: Some(DocumentTargetIntent::Select),
-                }),
-            )
-            .expect("paired selection query should run")
-            .expect("crossing a marker should resolve the pair");
-
-        assert_eq!(target.range.start.offset, 0);
-        assert_eq!(target.range.end.offset, expression.len());
-        assert!(target.paired.is_some());
     }
 }
 

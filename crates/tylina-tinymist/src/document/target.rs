@@ -175,14 +175,35 @@ pub(crate) fn document_selection_target_for_context(
     let candidate_offset = nearest_char_boundary(source.text(), candidate_offset);
     let selected_start = nearest_char_boundary(source.text(), context.selected_start_offset);
     let selected_end = nearest_char_boundary(source.text(), context.selected_end_offset);
-    let proposed_range = selected_start.min(candidate_offset)..selected_end.max(candidate_offset);
+    let current_range = selected_start.min(selected_end)..selected_start.max(selected_end);
+    let explicit_focus = match (context.origin_start_offset, context.origin_end_offset) {
+        (Some(start), Some(end)) if start == end => Some(nearest_char_boundary(source.text(), end)),
+        _ => None,
+    };
+    let focus_offset = explicit_focus.unwrap_or_else(|| match context.direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => current_range.start,
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => current_range.end,
+    });
+    let anchor_offset = if focus_offset <= current_range.start {
+        current_range.end
+    } else if focus_offset >= current_range.end {
+        current_range.start
+    } else {
+        match context.direction {
+            DocumentTargetDirection::Left | DocumentTargetDirection::Up => current_range.end,
+            DocumentTargetDirection::Right | DocumentTargetDirection::Down => current_range.start,
+        }
+    };
+    let proposed_range = anchor_offset.min(candidate_offset)..anchor_offset.max(candidate_offset);
     if let Some(target) = document_paired_selection_target(
         source,
         file_path,
         doc,
         root,
+        &current_range,
         &proposed_range,
         candidate_offset,
+        context.direction,
     )? {
         return Ok(Some(target));
     }

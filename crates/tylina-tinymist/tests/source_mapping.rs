@@ -32,6 +32,8 @@ mod document_comments;
 mod document_navigation;
 #[path = "source_mapping/document_open_ended.rs"]
 mod document_open_ended;
+#[path = "source_mapping/document_pair_selection.rs"]
+mod document_pair_selection;
 #[path = "source_mapping/document_prefix.rs"]
 mod document_prefix;
 #[path = "source_mapping/document_targets.rs"]
