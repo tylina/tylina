@@ -24,16 +24,24 @@ describe('Table editor UI', () => {
     mountedRoots.push(() => root.unmount())
     const onCellChange = vi.fn()
     const onPresetChange = vi.fn()
+    const onCaptionChange = vi.fn()
     const onInsert = vi.fn()
     act(() => root.render(<TableEditorModal
       isOpen
-      model={{ columns: 2, rows: [['Name', 'Value'], ['A', '1']], headerRows: 1, preset: 'threeLine' }}
+      model={{
+        columns: 2, rows: [['Name', 'Value'], ['A', '1']], headerRows: 1,
+        preset: 'threeLine', figure: true, caption: 'Results'
+      }}
       inspectionState={{
         stage: 'ready',
         inspection: {
-          model: { columns: 2, rows: [['Name', 'Value'], ['A', '1']], headerRows: 1, preset: 'threeLine' },
+          model: {
+            columns: 2, rows: [['Name', 'Value'], ['A', '1']], headerRows: 1,
+            preset: 'threeLine', figure: true, caption: 'Results'
+          },
           existing: true,
-          editable: true
+          editable: true,
+          captionEditable: true
         }
       }}
       state={readyState()}
@@ -45,12 +53,26 @@ describe('Table editor UI', () => {
       onRemoveColumn={vi.fn()}
       onHeaderChange={vi.fn()}
       onPresetChange={onPresetChange}
+      onFigureChange={vi.fn()}
+      onCaptionChange={onCaptionChange}
       onPreviewOnBlankDocumentChange={vi.fn()}
       onClose={vi.fn()}
       onInsert={onInsert}
     />))
 
     expect(container.querySelectorAll('.tableEditorGrid textarea')).toHaveLength(4)
+    const figureToggle = container.querySelector<HTMLInputElement>(
+      '.tableEditorFigureOptions input[type="checkbox"]'
+    )!
+    expect(figureToggle.checked).toBe(true)
+    expect(figureToggle.disabled).toBe(true)
+    const caption = container.querySelector<HTMLTextAreaElement>(
+      '.tableEditorCaptionField textarea'
+    )!
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+      ?.call(caption, 'Updated results')
+    act(() => caption.dispatchEvent(new Event('input', { bubbles: true })))
+    expect(onCaptionChange).toHaveBeenCalledWith('Updated results')
     expect(container.querySelector('.tableEditorPreviewPages img')).not.toBeNull()
     expect(container.querySelector('.tableEditorSource')).toBeNull()
     const [, sourceTab] = container.querySelectorAll<HTMLButtonElement>(

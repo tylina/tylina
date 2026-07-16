@@ -72,6 +72,55 @@
 .tablePresetSwatch.is-striped i:nth-child(3),
 .tablePresetSwatch.is-striped i:nth-child(4) { background: color-mix(in srgb, var(--tylina-text) 10%, var(--tylina-surface-raised)); }
 
+.tableEditorFigureOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 9px;
+  background: var(--tylina-surface-subtle);
+}
+
+.tableEditorFigureOptions > label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tylina-text-muted);
+  font-size: 13px;
+}
+
+.tableEditorCaptionField {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  color: var(--tylina-text-muted);
+  font-size: 12px;
+}
+
+.tableEditorCaptionField > span { padding-top: 7px; font-weight: 600; }
+.tableEditorCaptionField > textarea {
+  min-width: 0;
+  resize: vertical;
+  padding: 7px 8px;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 6px;
+  outline: none;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+}
+.tableEditorCaptionField > textarea:focus {
+  border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 12%, transparent);
+}
+.tableEditorFigureOptions > p {
+  margin: 0 0 0 6.3rem;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+}
+
 .tableEditorGridToolbar {
   display: flex;
   align-items: center;

@@ -44,12 +44,54 @@ describe('Tinymist sidecar editing tools', () => {
           columns: 2,
           rows: [['Changed', 'B']],
           headerRows: 0,
-          preset: 'striped'
+          preset: 'striped',
+          figure: false,
+          caption: 'Table caption'
         }
       })
       expect(plan.replaceStartOffset).toBe(tableOffset)
       expect(plan.replaceEndOffset).toBe(source.indexOf('\n', tableOffset))
       expect(plan.replacement).toContain('[Changed]')
+
+      const figureSource = '#figure(\n  table(columns: 2, [A], [B]),\n  placement: top,\n  caption: [Original],\n) <results>'
+      const figureWorkspace = createWorkspaceState({
+        rootPath: '/workspace',
+        mainFilePath,
+        files: { [mainFilePath]: figureSource }
+      })
+      const captionOffset = figureSource.indexOf('Original')
+      const figureInspection = await client.inspectTable({
+        workspace: figureWorkspace,
+        filePath: mainFilePath,
+        startOffset: captionOffset,
+        endOffset: captionOffset
+      })
+      expect(figureInspection).toMatchObject({
+        existing: true,
+        editable: true,
+        captionEditable: true,
+        model: {
+          columns: 2,
+          rows: [['A', 'B']],
+          figure: true,
+          caption: 'Original'
+        }
+      })
+      const figurePlan = await client.prepareTableEdit({
+        workspace: figureWorkspace,
+        filePath: mainFilePath,
+        startOffset: captionOffset,
+        endOffset: captionOffset,
+        model: {
+          ...figureInspection.model,
+          rows: [['Changed', 'B']],
+          caption: 'Updated'
+        }
+      })
+      expect(figurePlan.replacement).toContain('placement: top')
+      expect(figurePlan.replacement).toContain('caption: [Updated]')
+      expect(figurePlan.replacement).toContain('[Changed]')
+      expect(figureSource.slice(figurePlan.replaceEndOffset)).toBe(' <results>')
     } finally {
       client.dispose()
     }

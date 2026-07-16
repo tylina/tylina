@@ -26,7 +26,9 @@ export function createDefaultTableModel(): TableEditorModel {
       ['', '', '']
     ],
     headerRows: 1,
-    preset: 'header'
+    preset: 'header',
+    figure: false,
+    caption: 'Table caption'
   }
 }
 
@@ -208,6 +210,18 @@ export function useTableEditorController({
     }))
   }, [])
 
+  const setFigure = useCallback((figure: boolean): void => {
+    setModel((current) => ({
+      ...current,
+      figure,
+      caption: figure && !current.caption ? 'Table caption' : current.caption
+    }))
+  }, [])
+
+  const setCaption = useCallback((caption: string): void => {
+    setModel((current) => ({ ...current, caption }))
+  }, [])
+
   return {
     ...transaction,
     model,
@@ -220,6 +234,8 @@ export function useTableEditorController({
     addColumn,
     removeColumn,
     setHeader,
-    setPreset
+    setPreset,
+    setFigure,
+    setCaption
   }
 }

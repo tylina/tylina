@@ -54,9 +54,13 @@ describe('Table editor controller', () => {
     const initial = createRenderedSelectionState(source, 0, source.length)
     const api = createApi({
       inspectTable: vi.fn(async () => ({
-        model: { columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' as const },
+        model: {
+          columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' as const,
+          figure: false, caption: 'Table caption'
+        },
         existing: true,
-        editable: true
+        editable: true,
+        captionEditable: true
       }))
     })
     await renderHarness(initial, api)
@@ -73,9 +77,13 @@ describe('Table editor controller', () => {
     const inspectTable = vi.fn()
       .mockImplementationOnce(() => pending.promise)
       .mockResolvedValueOnce({
-        model: { columns: 3, rows: [[], [], []], headerRows: 1, preset: 'header' },
+        model: {
+          columns: 3, rows: [[], [], []], headerRows: 1, preset: 'header',
+          figure: false, caption: 'Table caption'
+        },
         existing: false,
-        editable: true
+        editable: true,
+        captionEditable: true
       })
     const initial = createRenderedSelectionState(source, 0, source.indexOf(' After'))
     await renderHarness(initial, createApi({ inspectTable }))
@@ -86,9 +94,13 @@ describe('Table editor controller', () => {
     })
     await act(async () => {
       pending.resolve({
-        model: { columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' },
+        model: {
+          columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain',
+          figure: false, caption: 'Table caption'
+        },
         existing: true,
-        editable: true
+        editable: true,
+        captionEditable: true
       })
       await Promise.resolve()
     })
@@ -137,20 +149,29 @@ describe('Table editor controller', () => {
     act(() => harness?.controller.open())
     await act(async () => { await Promise.resolve() })
     expect(harness?.controller.inspectionState.stage).toBe('ready')
-    act(() => harness?.controller.updateCell(1, 0, 'Alpha'))
+    act(() => {
+      harness?.controller.updateCell(1, 0, 'Alpha')
+      harness?.controller.setFigure(true)
+      harness?.controller.setCaption('Experiment results')
+    })
     await act(async () => vi.advanceTimersByTimeAsync(180))
 
     expect(api.prepareTableEdit).toHaveBeenLastCalledWith(expect.objectContaining({
       filePath: initial.workspace.mainFilePath,
       startOffset: 7,
       endOffset: 7,
-      model: expect.objectContaining({ rows: expect.arrayContaining([expect.arrayContaining(['Alpha'])]) })
+      model: expect.objectContaining({
+        rows: expect.arrayContaining([expect.arrayContaining(['Alpha'])]),
+        figure: true,
+        caption: 'Experiment results'
+      })
     }))
     expect(harness?.controller.toolState.stage).toBe('ready')
 
     act(() => harness?.controller.insert())
-    expect(readSource()).toContain('#table(')
+    expect(readSource()).toContain('#figure(')
     expect(readSource()).toContain('[Alpha]')
+    expect(readSource()).toContain('Experiment results')
     await act(async () => { await runtime?.repository.undo(initial.workspace.mainFilePath) })
     expect(readSource()).toBe('Before\n')
   })
@@ -163,9 +184,13 @@ describe('Table editor controller', () => {
     const initial = createCaretState(source, tableStart + 3)
     const api = createApi({
       inspectTable: vi.fn(async () => ({
-        model: { columns: 1, rows: [['Old']], headerRows: 0, preset: 'plain' as const },
+        model: {
+          columns: 1, rows: [['Old']], headerRows: 0, preset: 'plain' as const,
+          figure: false, caption: 'Table caption'
+        },
         existing: true,
         editable: true,
+        captionEditable: true,
         range: createSourceRangeForSelection({
           source,
           mainFilePath: initial.workspace.mainFilePath,
@@ -262,14 +287,23 @@ function createApi(overrides: Partial<TylinaApi['documentIntelligence']> = {}): 
         columns: 3,
         rows: [['Column 1', 'Column 2', 'Column 3'], ['', '', ''], ['', '', '']],
         headerRows: 1,
-        preset: 'header' as const
+        preset: 'header' as const,
+        figure: false,
+        caption: 'Table caption'
       },
       existing: false,
-      editable: true
+      editable: true,
+      captionEditable: true
     })),
-    prepareTableEdit: vi.fn(async ({ model }) => ({
-      replacement: `#table(\n  columns: ${model.columns},\n${model.rows.flat().map((cell: string) => `  [${cell}],`).join('\n')}\n)`
-    })),
+    prepareTableEdit: vi.fn(async ({ model }) => {
+      const cells = model.rows.flat().map((cell: string) => `  [${cell}],`).join('\n')
+      const table = `table(\n  columns: ${model.columns},\n${cells}\n)`
+      return {
+        replacement: model.figure
+          ? `#figure(\n  ${table},\n  caption: [${model.caption}],\n)`
+          : `#${table}`
+      }
+    }),
     compileToSvgPages: vi.fn(async () => [{
       pageIndex: 0,
       pageSize: { width: 100, height: 100 },

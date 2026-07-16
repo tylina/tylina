@@ -90,7 +90,8 @@ export const TABLE_EDITOR_ISSUE_CODES = [
   'repeatedCells',
   'perCellFills',
   'customFills',
-  'customStrokes'
+  'customStrokes',
+  'generatedCaption'
 ] as const
 
 export type TableEditorIssueCode = (typeof TABLE_EDITOR_ISSUE_CODES)[number]
@@ -100,12 +101,15 @@ export interface TableEditorModel {
   rows: string[][]
   headerRows: number
   preset: TablePreset
+  figure: boolean
+  caption: string
 }
 
 export interface TableEditorInspection {
   model: TableEditorModel
   existing: boolean
   editable: boolean
+  captionEditable: boolean
   issue?: TableEditorIssueCode
   range?: SourceRange
 }

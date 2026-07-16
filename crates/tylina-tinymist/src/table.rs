@@ -2,10 +2,11 @@ use std::{collections::BTreeSet, path::Path};
 
 use serde::{Deserialize, Serialize};
 use typst::{
-    foundations::{Content, NativeElement, Smart},
+    foundations::{Content, NativeElement, Packed, Smart, StyleChain},
+    introspection::Introspector,
     layout::Abs,
-    model::TableElem,
-    syntax::SyntaxKind,
+    model::{FigureElem, TableElem},
+    syntax::{Source, SyntaxKind},
     visualize::{Color, Luma, Paint, ProcessColor, Stroke},
 };
 
@@ -35,6 +36,10 @@ pub struct TableEditorModel {
     pub rows: Vec<Vec<String>>,
     pub header_rows: usize,
     pub preset: TablePreset,
+    #[serde(default)]
+    pub figure: bool,
+    #[serde(default)]
+    pub caption: String,
 }
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
@@ -49,6 +54,7 @@ pub enum TableEditorIssueCode {
     PerCellFills,
     CustomFills,
     CustomStrokes,
+    GeneratedCaption,
 }
 
 impl TableEditorIssueCode {
@@ -65,6 +71,9 @@ impl TableEditorIssueCode {
             Self::PerCellFills => "per-cell table fills remain editable in Lens or Split view",
             Self::CustomFills => "custom table fills remain editable in Lens or Split view",
             Self::CustomStrokes => "custom table strokes remain editable in Lens or Split view",
+            Self::GeneratedCaption => {
+                "the figure caption does not have a stable source-backed content range"
+            }
         }
     }
 }
@@ -88,6 +97,8 @@ impl Default for TableEditorModel {
                 .collect(),
             header_rows: 1,
             preset: TablePreset::Header,
+            figure: false,
+            caption: "Table caption".into(),
         }
     }
 }
@@ -98,10 +109,32 @@ pub struct TableEditorInspection {
     pub model: TableEditorModel,
     pub existing: bool,
     pub editable: bool,
+    pub caption_editable: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub issue: Option<TableEditorIssueCode>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<SourceRange>,
+}
+
+#[derive(Clone)]
+struct TableTarget {
+    table: Packed<TableElem>,
+    table_range: std::ops::Range<usize>,
+    replacement_range: std::ops::Range<usize>,
+    figure: Option<FigureTableTarget>,
+}
+
+#[derive(Clone)]
+struct FigureTableTarget {
+    caption: Option<FigureCaptionTarget>,
+    has_caption: bool,
+}
+
+#[derive(Clone)]
+struct FigureCaptionTarget {
+    range: std::ops::Range<usize>,
+    source: String,
+    content_block: bool,
 }
 
 impl CompiledMappingSnapshot {
@@ -119,54 +152,67 @@ impl CompiledMappingSnapshot {
         validate_range(source.text(), start_offset, end_offset)?;
         let resolved_path = path_for_id(world, source.id())?;
         let document = self.success_document()?;
-
-        let table_contents = document.introspector().query(&TableElem::ELEM.select());
-        let mut candidates = table_contents
-            .iter()
-            .filter_map(Content::to_packed::<TableElem>)
-            .filter_map(|table| {
-                let span = table.span();
-                if span.id() != Some(source.id()) {
-                    return None;
-                }
-                let node = source.find(span)?;
-                let range = source_range_with_leading_code_marker(source.text(), node.range());
-                if range_matches_selection(&range, start_offset, end_offset) {
-                    Some((range, table))
-                } else {
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
-        candidates.sort_by_key(|(range, _)| range.end - range.start);
-
-        let Some((range, table)) = candidates.first() else {
+        let Some(target) =
+            find_table_target(&source, document.introspector(), start_offset, end_offset)
+        else {
             return Ok(TableEditorInspection {
                 model: TableEditorModel::default(),
                 existing: false,
                 editable: true,
+                caption_editable: true,
                 issue: None,
                 range: None,
             });
         };
         let source_range = SourceRange {
             file_path: resolved_path.clone(),
-            start: position_for_offset(&source, &resolved_path, range.start)?,
-            end: position_for_offset(&source, &resolved_path, range.end)?,
+            start: position_for_offset(&source, &resolved_path, target.replacement_range.start)?,
+            end: position_for_offset(&source, &resolved_path, target.replacement_range.end)?,
         };
 
-        match table_model_from_compiled(&source, table) {
-            Ok(model) => Ok(TableEditorInspection {
-                model,
+        if target
+            .figure
+            .as_ref()
+            .is_some_and(|figure| figure.has_caption && figure.caption.is_none())
+        {
+            return Ok(TableEditorInspection {
+                model: TableEditorModel::default(),
                 existing: true,
-                editable: true,
-                issue: None,
+                editable: false,
+                caption_editable: false,
+                issue: Some(TableEditorIssueCode::GeneratedCaption),
                 range: Some(source_range),
-            }),
+            });
+        }
+
+        match table_model_from_compiled(&source, &target.table) {
+            Ok(mut model) => {
+                model.figure = target.figure.is_some();
+                model.caption = match &target.figure {
+                    Some(figure) => figure
+                        .caption
+                        .as_ref()
+                        .map(|caption| caption.source.clone())
+                        .unwrap_or_default(),
+                    None => "Table caption".into(),
+                };
+                Ok(TableEditorInspection {
+                    caption_editable: target
+                        .figure
+                        .as_ref()
+                        .is_none_or(|figure| figure.caption.is_some()),
+                    model,
+                    existing: true,
+                    editable: true,
+                    issue: None,
+                    range: Some(source_range),
+                })
+            }
             Err(issue) => Ok(TableEditorInspection {
                 model: TableEditorModel::default(),
                 existing: true,
                 editable: false,
+                caption_editable: false,
                 issue: Some(issue),
                 range: Some(source_range),
             }),
@@ -180,6 +226,14 @@ impl CompiledMappingSnapshot {
         end_offset: usize,
         model: &TableEditorModel,
     ) -> Result<SourceEditPlan, SourceMappingError> {
+        let file_path = file_path.as_ref();
+        let world = self.artifact.world();
+        let source = world
+            .source_by_path(file_path)
+            .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
+        validate_range(source.text(), start_offset, end_offset)?;
+        let document = self.success_document()?;
+        let target = find_table_target(&source, document.introspector(), start_offset, end_offset);
         let inspection =
             self.inspect_table_for_source_range(file_path, start_offset, end_offset)?;
         if inspection.existing && !inspection.editable {
@@ -190,10 +244,22 @@ impl CompiledMappingSnapshot {
                     .unwrap_or("the selected table cannot be edited visually"),
             ));
         }
-        let replacement = create_table_source(model)?;
-        let (replace_start_offset, replace_end_offset) = inspection
-            .range
-            .map(|range| (Some(range.start.offset), Some(range.end.offset)))
+        let replacement = if let Some(target) = &target {
+            if let Some(figure) = &target.figure {
+                rewrite_existing_figure(&source, target, figure, model)?
+            } else {
+                create_table_source(model)?
+            }
+        } else {
+            create_table_source(model)?
+        };
+        let (replace_start_offset, replace_end_offset) = target
+            .map(|target| {
+                (
+                    Some(target.replacement_range.start),
+                    Some(target.replacement_range.end),
+                )
+            })
             .unwrap_or((None, None));
         Ok(SourceEditPlan {
             replacement,
@@ -206,9 +272,143 @@ impl CompiledMappingSnapshot {
     }
 }
 
-pub fn create_table_source(model: &TableEditorModel) -> Result<String, SourceMappingError> {
+fn find_table_target(
+    source: &Source,
+    introspector: &dyn Introspector,
+    start_offset: usize,
+    end_offset: usize,
+) -> Option<TableTarget> {
+    let figure_contents = introspector.query(&FigureElem::ELEM.select());
+    let table_contents = introspector.query(&TableElem::ELEM.select());
+    let mut candidates = table_contents
+        .iter()
+        .filter_map(Content::to_packed::<TableElem>)
+        .filter_map(|table| {
+            if table.span().id() != Some(source.id()) {
+                return None;
+            }
+            let node = source.find(table.span())?;
+            let table_range = source_range_with_leading_code_marker(source.text(), node.range());
+            let figure = direct_figure_for_table(source, &figure_contents, table);
+            let replacement_range = figure
+                .as_ref()
+                .map(|(range, _)| range.clone())
+                .unwrap_or_else(|| table_range.clone());
+            if !range_matches_selection(&replacement_range, start_offset, end_offset) {
+                return None;
+            }
+            Some(TableTarget {
+                table: table.clone(),
+                table_range,
+                replacement_range,
+                figure: figure.map(|(_, figure)| figure),
+            })
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_by_key(|target| target.replacement_range.end - target.replacement_range.start);
+    candidates.into_iter().next()
+}
+
+fn direct_figure_for_table(
+    source: &Source,
+    figure_contents: &[Content],
+    table: &Packed<TableElem>,
+) -> Option<(std::ops::Range<usize>, FigureTableTarget)> {
+    let figure = figure_contents
+        .iter()
+        .filter_map(Content::to_packed::<FigureElem>)
+        .find(|figure| {
+            figure.span().id() == Some(source.id())
+                && figure
+                    .body
+                    .to_packed::<TableElem>()
+                    .is_some_and(|body| body.span() == table.span())
+        })?;
+    let node = source.find(figure.span())?;
+    let range = source_range_with_leading_code_marker(source.text(), node.range());
+    let compiled_caption = figure.caption.get_cloned(StyleChain::default());
+    let has_caption = compiled_caption.is_some();
+    let caption = compiled_caption.as_ref().and_then(|caption| {
+        let node = source.find(caption.body.span())?;
+        let content_block = node.kind() == SyntaxKind::ContentBlock;
+        let range = node.range();
+        let source_range = if content_block {
+            range.start + 1..range.end.saturating_sub(1)
+        } else {
+            range.clone()
+        };
+        Some(FigureCaptionTarget {
+            range,
+            source: source.text().get(source_range)?.trim().to_owned(),
+            content_block,
+        })
+    });
+    Some((
+        range,
+        FigureTableTarget {
+            caption,
+            has_caption,
+        },
+    ))
+}
+
+fn rewrite_existing_figure(
+    source: &Source,
+    target: &TableTarget,
+    figure: &FigureTableTarget,
+    model: &TableEditorModel,
+) -> Result<String, SourceMappingError> {
     validate_model(model)?;
-    let mut source = String::from("#table(\n");
+    if !model.figure {
+        return Err(SourceMappingError::new(
+            "an existing table figure cannot be unwrapped by the visual editor",
+        ));
+    }
+    if figure.caption.is_none() && !model.caption.is_empty() {
+        return Err(SourceMappingError::new(
+            "this existing figure does not have a stable editable caption",
+        ));
+    }
+    let mut replacement = source
+        .text()
+        .get(target.replacement_range.clone())
+        .ok_or_else(|| SourceMappingError::new("the table figure source range is invalid"))?
+        .to_owned();
+    let mut edits = vec![(target.table_range.clone(), create_table_expression(model)?)];
+    if let Some(caption) = &figure.caption {
+        edits.push((
+            caption.range.clone(),
+            if caption.content_block {
+                create_content_block(&model.caption)
+            } else {
+                model.caption.clone()
+            },
+        ));
+    }
+    edits.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+    for (range, value) in edits {
+        let relative = range.start - target.replacement_range.start
+            ..range.end - target.replacement_range.start;
+        replacement.replace_range(relative, &value);
+    }
+    Ok(replacement)
+}
+
+pub fn create_table_source(model: &TableEditorModel) -> Result<String, SourceMappingError> {
+    let table = create_table_expression(model)?;
+    if !model.figure {
+        return Ok(format!("#{table}"));
+    }
+    Ok(format!(
+        "#figure(\n{},\n  caption: {},\n)",
+        indent_source(&table, 2),
+        create_content_block(&model.caption)
+    ))
+}
+
+fn create_table_expression(model: &TableEditorModel) -> Result<String, SourceMappingError> {
+    validate_model(model)?;
+    let mut source = String::from("table(\n");
     source.push_str(&format!("  columns: {},\n", model.columns));
     match model.preset {
         TablePreset::Plain => {}
@@ -245,6 +445,27 @@ pub fn create_table_source(model: &TableEditorModel) -> Result<String, SourceMap
     }
     source.push(')');
     Ok(source)
+}
+
+fn create_content_block(source: &str) -> String {
+    if !source.contains('\n') {
+        return format!("[{source}]");
+    }
+    let body = source
+        .lines()
+        .map(|line| format!("    {line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!("[\n{body}\n  ]")
+}
+
+fn indent_source(source: &str, spaces: usize) -> String {
+    let indentation = " ".repeat(spaces);
+    source
+        .lines()
+        .map(|line| format!("{indentation}{line}"))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn append_cells(source: &mut String, row: &[String], indent: usize) {
@@ -331,6 +552,8 @@ fn table_model_from_compiled(
         rows,
         header_rows,
         preset,
+        figure: false,
+        caption: String::new(),
     })
 }
 
@@ -529,6 +752,8 @@ mod tests {
             ],
             header_rows: 1,
             preset,
+            figure: false,
+            caption: "Table caption".into(),
         }
     }
 
@@ -575,6 +800,59 @@ mod tests {
             assert_eq!(inspection.model, expected);
             assert_eq!(inspection.range.unwrap().start.offset, 0);
         }
+    }
+
+    #[test]
+    fn generates_and_reopens_a_source_backed_table_figure_with_caption() {
+        let mut expected = model(TablePreset::ThreeLine);
+        expected.figure = true;
+        expected.caption = "Results for *Tylina*".into();
+        let source = create_table_source(&expected).expect("table figure source should generate");
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &source);
+        let snapshot = TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("table figure should compile: {error}\n{source}"));
+        let caption_offset = source.find("Results").unwrap();
+        let inspection = snapshot
+            .inspect_table_for_source_range(MAIN_FILE, caption_offset, caption_offset)
+            .expect("table figure inspection should run");
+
+        assert!(inspection.existing);
+        assert!(inspection.editable, "{:?}", inspection.issue);
+        assert!(inspection.caption_editable);
+        assert_eq!(inspection.model, expected);
+        let range = inspection.range.unwrap();
+        assert_eq!(range.start.offset, 0);
+        assert_eq!(range.end.offset, source.len());
+    }
+
+    #[test]
+    fn edits_table_and_caption_without_normalizing_the_surrounding_figure() {
+        let source = "#figure(\n  table(columns: 2, [A], [B]),\n  placement: top,\n  caption: [Original caption],\n) <results>";
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+        let caption_offset = source.find("Original caption").unwrap();
+        let inspection = snapshot
+            .inspect_table_for_source_range(MAIN_FILE, caption_offset, caption_offset)
+            .expect("table figure inspection should run");
+        assert!(inspection.editable, "{:?}", inspection.issue);
+        let mut edited = inspection.model;
+        edited.rows[0][0] = "Changed".into();
+        edited.caption = "Updated caption".into();
+
+        let plan = snapshot
+            .prepare_table_edit(MAIN_FILE, caption_offset, caption_offset, &edited)
+            .expect("table figure edit should be planned");
+        let start = plan.replace_start_offset.unwrap();
+        let end = plan.replace_end_offset.unwrap();
+        let next = format!("{}{}{}", &source[..start], plan.replacement, &source[end..]);
+
+        assert!(next.contains("placement: top"));
+        assert!(next.contains("caption: [Updated caption]"));
+        assert!(next.contains("[Changed]"));
+        assert!(next.ends_with(" <results>"));
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &next);
+        TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("edited table figure should compile: {error}\n{next}"));
     }
 
     #[test]

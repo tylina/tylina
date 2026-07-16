@@ -142,11 +142,14 @@ export function expectTableEditorInspection(
     !isRecord(model) ||
     typeof model.columns !== 'number' ||
     typeof model.headerRows !== 'number' ||
+    typeof model.figure !== 'boolean' ||
+    typeof model.caption !== 'string' ||
     !TABLE_PRESETS.includes(model.preset as (typeof TABLE_PRESETS)[number]) ||
     !Array.isArray(model.rows) ||
     !model.rows.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === 'string')) ||
     typeof inspection.existing !== 'boolean' ||
     typeof inspection.editable !== 'boolean' ||
+    typeof inspection.captionEditable !== 'boolean' ||
     (inspection.issue !== undefined &&
       !TABLE_EDITOR_ISSUE_CODES.includes(inspection.issue as (typeof TABLE_EDITOR_ISSUE_CODES)[number]))
   ) {
@@ -159,6 +162,7 @@ export function expectTableEditorInspection(
     model: model as unknown as TableEditorInspection['model'],
     existing: inspection.existing,
     editable: inspection.editable,
+    captionEditable: inspection.captionEditable,
     ...(inspection.issue !== undefined
       ? { issue: inspection.issue as TableEditorInspection['issue'] }
       : {}),

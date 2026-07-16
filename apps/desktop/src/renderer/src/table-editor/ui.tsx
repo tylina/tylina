@@ -38,6 +38,8 @@ export function TableEditorModal({
   onRemoveColumn,
   onHeaderChange,
   onPresetChange,
+  onFigureChange,
+  onCaptionChange,
   onPreviewOnBlankDocumentChange,
   onClose,
   onInsert
@@ -54,6 +56,8 @@ export function TableEditorModal({
   onRemoveColumn(): void
   onHeaderChange(enabled: boolean): void
   onPresetChange(preset: TablePreset): void
+  onFigureChange(enabled: boolean): void
+  onCaptionChange(caption: string): void
   onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onInsert(): void
@@ -78,6 +82,10 @@ export function TableEditorModal({
     ? inspectionState.inspection.issue ?? null
     : inspectionState.stage === 'error' ? inspectionState.detail : null
   const editable = inspectionState.stage === 'ready' && inspectionState.inspection.editable
+  const captionEditable = inspectionState.stage === 'ready' &&
+    inspectionState.inspection.captionEditable
+  const existingFigure = existing && inspectionState.stage === 'ready' &&
+    inspectionState.inspection.model.figure
 
   return (
     <div className="editorToolOverlay tableEditorOverlay" role="presentation">
@@ -102,6 +110,33 @@ export function TableEditorModal({
                   {t(`tableEditor.preset.${preset}`)}
                 </button>
               ))}
+            </div>
+
+            <div className="tableEditorFigureOptions">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={model.figure}
+                  disabled={!editable || existingFigure}
+                  onChange={(event) => onFigureChange(event.currentTarget.checked)}
+                />
+                {t('tableEditor.figureCaption')}
+              </label>
+              {model.figure ? (
+                <label className="tableEditorCaptionField">
+                  <span>{t('tableEditor.caption')}</span>
+                  <textarea
+                    rows={2}
+                    value={model.caption}
+                    spellCheck={false}
+                    disabled={!editable || !captionEditable}
+                    onChange={(event) => onCaptionChange(event.currentTarget.value)}
+                  />
+                </label>
+              ) : null}
+              {model.figure && !captionEditable ? (
+                <p>{t('tableEditor.captionUnavailable')}</p>
+              ) : null}
             </div>
 
             <div className="tableEditorGridToolbar">

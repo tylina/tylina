@@ -124,9 +124,13 @@ describe('desktop document intelligence service', () => {
       })),
       prepareMathInsertion: vi.fn(async () => ({ replacement: '$x$' })),
       inspectTable: vi.fn(async () => ({
-        model: { columns: 1, rows: [['']], headerRows: 0, preset: 'plain' as const },
+        model: {
+          columns: 1, rows: [['']], headerRows: 0, preset: 'plain' as const,
+          figure: false, caption: 'Table caption'
+        },
         existing: false,
-        editable: true
+        editable: true,
+        captionEditable: true
       })),
       prepareTableEdit: vi.fn(async () => ({ replacement: '#table(columns: 1, [])' })),
       inspectMermaid: vi.fn(async () => ({

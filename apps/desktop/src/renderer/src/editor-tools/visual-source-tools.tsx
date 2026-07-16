@@ -123,6 +123,8 @@ export function VisualSourceToolModals({
         onRemoveColumn={table.removeColumn}
         onHeaderChange={table.setHeader}
         onPresetChange={table.setPreset}
+        onFigureChange={table.setFigure}
+        onCaptionChange={table.setCaption}
         onPreviewOnBlankDocumentChange={table.setPreviewOnBlankDocument}
         onClose={table.close}
         onInsert={table.insert}

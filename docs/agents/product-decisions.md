@@ -256,7 +256,7 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 已采纳:
 
 - MathLive 视觉公式工具只持有临时 LaTeX input，通过统一 MiTeX/Tylax provider policy、真实 Typst preview 与 canonical source transaction 插入；第一版是 insert-only，不把 MathLive state 写入文档；
-- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，输出普通可维护 Typst source，并提供常用表格与三线表等预设；任意动态 cell/style 无法无损 round-trip 时保留 Lens/Split，不用隐藏 metadata 猜测。
+- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，以及 compiled `FigureElem` 直接包裹同一个 `TableElem` 的 captioned table figure；输出普通可维护 Typst source，并提供常用表格与三线表等预设。既有 figure 更新只替换 provider 证明的 table/caption 子范围并保留 placement、label 与其它 surrounding source；任意动态 cell/style/caption 无法无损 round-trip 时保留 Lens/Split，不用隐藏 metadata 猜测。
 - Mermaid builder 使用局部 merman import 生成普通 Typst source；existing edit 只对 AST 确认的 `mermaid` block raw 开放，并只替换该 raw node。它不从 renderer、函数名或 raw 内容猜测图表身份，预览和落地复用统一 visual source transaction。
 - Document Setup 以绝对页面方向、纸张、边距、分栏、页码、文字与段落参数为临时表单状态，由 provider 转成普通 `#set page/text/par` 源码并插入真实语义 prefix 末尾；预览、确认与撤销复用统一 source-tool transaction，不维护隐藏配置。重复配置通过 prefix 中较后的普通规则覆盖较早规则，已有手写规则仍可在 Prefix/Lens/Split 中继续编辑。
 
