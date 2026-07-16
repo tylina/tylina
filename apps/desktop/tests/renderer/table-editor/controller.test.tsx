@@ -176,6 +176,24 @@ describe('Table editor controller', () => {
     expect(readSource()).toBe('Before\n')
   })
 
+  test('edits around the active cell and accepts rectangular spreadsheet paste', async () => {
+    const initial = createCaretState('', 0)
+    await renderHarness(initial, createApi())
+
+    act(() => harness?.controller.open())
+    await act(async () => { await Promise.resolve() })
+    act(() => {
+      harness?.controller.addRow(1)
+      harness?.controller.addColumn(1)
+      harness?.controller.pasteCells(1, 1, 'A\tB\nC\tD')
+    })
+
+    expect(harness?.controller.model.columns).toBe(4)
+    expect(harness?.controller.model.rows).toHaveLength(4)
+    expect(harness?.controller.model.rows.slice(1, 3).map((row) => row.slice(1, 3)))
+      .toEqual([['A', 'B'], ['C', 'D']])
+  })
+
   test('loads a provider-confirmed existing table and replaces its semantic range', async () => {
     vi.useFakeTimers()
     const source = 'Before #table(columns: 1, [Old]) After'

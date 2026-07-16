@@ -7,10 +7,16 @@ import type { EditorToolsApi } from '../../../shared/editor-tools'
 import type { EditorState } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
+import {
+  insertTableColumn,
+  insertTableRow,
+  pasteTableCells,
+  removeTableColumn,
+  removeTableRow
+} from './model'
 import { useSelectedTableInspection } from './use-selected-table-inspection'
 
 const PREVIEW_DELAY_MS = 180
-const MAX_COLUMNS = 24
 
 export type TableInspectionState =
   | { stage: 'idle' | 'loading' }
@@ -158,38 +164,24 @@ export function useTableEditorController({
     }))
   }, [])
 
-  const addRow = useCallback((): void => {
-    setModel((current) => ({
-      ...current,
-      rows: [...current.rows, Array.from({ length: current.columns }, () => '')]
-    }))
+  const addRow = useCallback((index?: number): void => {
+    setModel((current) => insertTableRow(current, index ?? current.rows.length))
   }, [])
 
-  const removeRow = useCallback((): void => {
-    setModel((current) => current.rows.length <= 1 ? current : {
-      ...current,
-      rows: current.rows.slice(0, -1),
-      headerRows: Math.min(current.headerRows, current.rows.length - 1)
-    })
+  const removeRow = useCallback((index?: number): void => {
+    setModel((current) => removeTableRow(current, index ?? current.rows.length - 1))
   }, [])
 
-  const addColumn = useCallback((): void => {
-    setModel((current) => current.columns >= MAX_COLUMNS ? current : {
-      ...current,
-      columns: current.columns + 1,
-      rows: current.rows.map((row, rowIndex) => [
-        ...row,
-        rowIndex < current.headerRows ? `Column ${current.columns + 1}` : ''
-      ])
-    })
+  const addColumn = useCallback((index?: number): void => {
+    setModel((current) => insertTableColumn(current, index ?? current.columns))
   }, [])
 
-  const removeColumn = useCallback((): void => {
-    setModel((current) => current.columns <= 1 ? current : {
-      ...current,
-      columns: current.columns - 1,
-      rows: current.rows.map((row) => row.slice(0, -1))
-    })
+  const removeColumn = useCallback((index?: number): void => {
+    setModel((current) => removeTableColumn(current, index ?? current.columns - 1))
+  }, [])
+
+  const pasteCells = useCallback((row: number, column: number, value: string): void => {
+    setModel((current) => pasteTableCells(current, row, column, value))
   }, [])
 
   const setHeader = useCallback((enabled: boolean): void => {
@@ -233,6 +225,7 @@ export function useTableEditorController({
     removeRow,
     addColumn,
     removeColumn,
+    pasteCells,
     setHeader,
     setPreset,
     setFigure,

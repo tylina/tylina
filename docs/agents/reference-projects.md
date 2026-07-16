@@ -129,6 +129,13 @@ Monaco 是 source editing surface，不是 Document model。任何 Monaco/Tinymi
 
 仓库内截图位于 `local/images`。参考内容优先、Zen chrome、recent documents、title popover 和低打扰侧栏。不要逐像素复制，也不要把 Markdown 的一一对应假设套到 Typst。
 
+### Mermaid 可视化编辑
+
+- Mermaid Live Editor 是 MIT 的 source + preview 应用，不提供节点拖拽式结构编辑；适合作为源码工具参考，不嵌入整套 Svelte 应用。
+- Mermaid Chart Visual Editor 支持图形与源码同步，但属于需要账户的在线商业平台，不作为 Tylina 离线编辑依赖。
+- draw.io 能把 Mermaid 转为原生图形并保留 source container，但手工几何变化会在重新生成时被覆盖，ungroup 又会删除 Mermaid source；不满足 canonical Mermaid round-trip。
+- React Flow 是 MIT 的可嵌入 node editor 基础，提供拖拽、连接、selection、pan/zoom、Minimap 与 keyboard delete。Tylina 只让它持有临时画布几何；typed graph 语义确定性生成普通 Mermaid source，不能让 React Flow state 或坐标进入 canonical document。
+
 ### Slides 与 PPTX 导出
 
 - [touying-exporter](https://github.com/touying-typ/touying-exporter): HTML 使用 SVG + impress.js，PPTX 使用每页 PNG；两者可以保留 speaker notes，PPTX 偏视觉保真而非内容可编辑。

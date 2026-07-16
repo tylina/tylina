@@ -6,12 +6,15 @@ import {
   type TablePreset
 } from '@tylina/document-intelligence'
 import {
+  IconArrowDown,
+  IconArrowLeft,
+  IconArrowRight,
+  IconArrowUp,
   IconCheck,
   IconColumns3,
-  IconMinus,
-  IconPlus,
   IconLayoutRows,
   IconTable,
+  IconTrash,
   IconX
 } from '@tabler/icons-react'
 
@@ -40,6 +43,7 @@ export function TableEditorModal({
   onPresetChange,
   onFigureChange,
   onCaptionChange,
+  onPasteCells,
   onPreviewOnBlankDocumentChange,
   onClose,
   onInsert
@@ -50,22 +54,27 @@ export function TableEditorModal({
   state: SourceToolState
   previewOnBlankDocument: boolean
   onCellChange(row: number, column: number, value: string): void
-  onAddRow(): void
-  onRemoveRow(): void
-  onAddColumn(): void
-  onRemoveColumn(): void
+  onAddRow(index?: number): void
+  onRemoveRow(index?: number): void
+  onAddColumn(index?: number): void
+  onRemoveColumn(index?: number): void
   onHeaderChange(enabled: boolean): void
   onPresetChange(preset: TablePreset): void
   onFigureChange(enabled: boolean): void
   onCaptionChange(caption: string): void
+  onPasteCells(row: number, column: number, value: string): void
   onPreviewOnBlankDocumentChange(value: boolean): void
   onClose(): void
   onInsert(): void
 }): JSX.Element | null {
   const { t } = useI18n()
   const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
+  const [activeCell, setActiveCell] = useState({ row: 0, column: 0 })
   useEffect(() => {
-    if (isOpen) setResultView('preview')
+    if (isOpen) {
+      setResultView('preview')
+      setActiveCell({ row: 0, column: 0 })
+    }
   }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
@@ -86,6 +95,8 @@ export function TableEditorModal({
     inspectionState.inspection.captionEditable
   const existingFigure = existing && inspectionState.stage === 'ready' &&
     inspectionState.inspection.model.figure
+  const activeRow = Math.min(activeCell.row, model.rows.length - 1)
+  const activeColumn = Math.min(activeCell.column, model.columns - 1)
 
   return (
     <div className="editorToolOverlay tableEditorOverlay" role="presentation">
@@ -145,10 +156,16 @@ export function TableEditorModal({
                 {t('tableEditor.headerRow')}
               </label>
               <span className="tableEditorGridActions">
-                <button type="button" title={t('tableEditor.addColumn')} disabled={!editable || model.columns >= 24} onClick={onAddColumn}><IconColumns3 size={15} /><IconPlus size={12} /></button>
-                <button type="button" title={t('tableEditor.removeColumn')} disabled={!editable || model.columns <= 1} onClick={onRemoveColumn}><IconColumns3 size={15} /><IconMinus size={12} /></button>
-                <button type="button" title={t('tableEditor.addRow')} disabled={!editable} onClick={onAddRow}><IconLayoutRows size={15} /><IconPlus size={12} /></button>
-                <button type="button" title={t('tableEditor.removeRow')} disabled={!editable || model.rows.length <= 1} onClick={onRemoveRow}><IconLayoutRows size={15} /><IconMinus size={12} /></button>
+                <span role="group" aria-label={t('tableEditor.rowActions')}>
+                  <button type="button" title={t('tableEditor.insertRowAbove')} disabled={!editable || model.rows.length >= 200} onClick={() => onAddRow(activeRow)}><IconLayoutRows size={15} /><IconArrowUp size={11} /></button>
+                  <button type="button" title={t('tableEditor.insertRowBelow')} disabled={!editable || model.rows.length >= 200} onClick={() => onAddRow(activeRow + 1)}><IconLayoutRows size={15} /><IconArrowDown size={11} /></button>
+                  <button type="button" title={t('tableEditor.removeRow')} disabled={!editable || model.rows.length <= 1} onClick={() => onRemoveRow(activeRow)}><IconLayoutRows size={15} /><IconTrash size={11} /></button>
+                </span>
+                <span role="group" aria-label={t('tableEditor.columnActions')}>
+                  <button type="button" title={t('tableEditor.insertColumnLeft')} disabled={!editable || model.columns >= 24} onClick={() => onAddColumn(activeColumn)}><IconColumns3 size={15} /><IconArrowLeft size={11} /></button>
+                  <button type="button" title={t('tableEditor.insertColumnRight')} disabled={!editable || model.columns >= 24} onClick={() => onAddColumn(activeColumn + 1)}><IconColumns3 size={15} /><IconArrowRight size={11} /></button>
+                  <button type="button" title={t('tableEditor.removeColumn')} disabled={!editable || model.columns <= 1} onClick={() => onRemoveColumn(activeColumn)}><IconColumns3 size={15} /><IconTrash size={11} /></button>
+                </span>
               </span>
             </div>
 
@@ -162,7 +179,17 @@ export function TableEditorModal({
                   rows={2}
                   spellCheck={false}
                   disabled={!editable}
+                  data-active={rowIndex === activeRow && columnIndex === activeColumn ? 'true' : undefined}
+                  onFocus={() => setActiveCell({ row: rowIndex, column: columnIndex })}
                   onChange={(event) => onCellChange(rowIndex, columnIndex, event.currentTarget.value)}
+                  onPaste={(event) => {
+                    const value = event.clipboardData.getData('text/plain')
+                    if (!value.includes('\t') && !value.includes('\n') && !value.includes('\r')) {
+                      return
+                    }
+                    event.preventDefault()
+                    onPasteCells(rowIndex, columnIndex, value)
+                  }}
                 />
               )))}
             </div>

@@ -25,6 +25,11 @@ describe('Table editor UI', () => {
     const onCellChange = vi.fn()
     const onPresetChange = vi.fn()
     const onCaptionChange = vi.fn()
+    const onAddRow = vi.fn()
+    const onRemoveRow = vi.fn()
+    const onAddColumn = vi.fn()
+    const onRemoveColumn = vi.fn()
+    const onPasteCells = vi.fn()
     const onInsert = vi.fn()
     act(() => root.render(<TableEditorModal
       isOpen
@@ -47,14 +52,15 @@ describe('Table editor UI', () => {
       state={readyState()}
       previewOnBlankDocument={false}
       onCellChange={onCellChange}
-      onAddRow={vi.fn()}
-      onRemoveRow={vi.fn()}
-      onAddColumn={vi.fn()}
-      onRemoveColumn={vi.fn()}
+      onAddRow={onAddRow}
+      onRemoveRow={onRemoveRow}
+      onAddColumn={onAddColumn}
+      onRemoveColumn={onRemoveColumn}
       onHeaderChange={vi.fn()}
       onPresetChange={onPresetChange}
       onFigureChange={vi.fn()}
       onCaptionChange={onCaptionChange}
+      onPasteCells={onPasteCells}
       onPreviewOnBlankDocumentChange={vi.fn()}
       onClose={vi.fn()}
       onInsert={onInsert}
@@ -88,6 +94,27 @@ describe('Table editor UI', () => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(cell, 'Changed')
     act(() => cell.dispatchEvent(new Event('input', { bubbles: true })))
     expect(onCellChange).toHaveBeenCalledWith(0, 0, 'Changed')
+
+    const selectedCell = container.querySelector<HTMLTextAreaElement>(
+      '[aria-label="Row 2, column 2"]'
+    )!
+    act(() => selectedCell.focus())
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[title="Insert row above"]'
+    )!.click())
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[title="Insert column left"]'
+    )!.click())
+    expect(onAddRow).toHaveBeenCalledWith(1)
+    expect(onAddColumn).toHaveBeenCalledWith(1)
+
+    const paste = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(paste, 'clipboardData', {
+      value: { getData: () => '10\tReady\n20\tDone' }
+    })
+    act(() => selectedCell.dispatchEvent(paste))
+    expect(paste.defaultPrevented).toBe(true)
+    expect(onPasteCells).toHaveBeenCalledWith(1, 1, '10\tReady\n20\tDone')
     act(() => container.querySelector<HTMLButtonElement>('.tableEditorFooter .isPrimary')!.click())
     expect(onInsert).toHaveBeenCalledOnce()
   })

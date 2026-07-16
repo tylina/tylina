@@ -37,6 +37,7 @@
     "@tylina/document-intelligence": "workspace:*",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
+    "@xyflow/react": "12.11.2",
     "data-uri-to-buffer": "8.0.0",
     "detypify-service": "0.2.4",
     "hast-util-from-html": "2.0.3",

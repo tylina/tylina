@@ -88,13 +88,37 @@ export function appendMermaidFlowchartEdge(
   model: MermaidFlowchartModel
 ): MermaidFlowchartModel {
   if (model.nodes.length < 2) return model
+  return connectMermaidFlowchartNodes(
+    model,
+    model.nodes[0].id,
+    model.nodes[1].id
+  )
+}
+
+export function connectMermaidFlowchartNodes(
+  model: MermaidFlowchartModel,
+  from: number,
+  to: number
+): MermaidFlowchartModel {
+  const nodeIds = new Set(model.nodes.map((node) => node.id))
+  if (!nodeIds.has(from) || !nodeIds.has(to)) return model
   const id = Math.max(0, ...model.edges.map((edge) => edge.id)) + 1
   return {
     ...model,
     edges: [
       ...model.edges,
-      { id, from: model.nodes[0].id, to: model.nodes[1].id, label: '' }
+      { id, from, to, label: '' }
     ]
+  }
+}
+
+export function removeMermaidFlowchartEdge(
+  model: MermaidFlowchartModel,
+  edgeId: number
+): MermaidFlowchartModel {
+  return {
+    ...model,
+    edges: model.edges.filter((edge) => edge.id !== edgeId)
   }
 }
 

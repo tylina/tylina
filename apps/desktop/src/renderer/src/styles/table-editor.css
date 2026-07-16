@@ -136,7 +136,12 @@
   font-size: 13px;
 }
 
-.tableEditorGridActions { display: flex; gap: 5px; }
+.tableEditorGridActions { display: flex; gap: 8px; }
+.tableEditorGridActions > span { display: flex; gap: 3px; }
+.tableEditorGridActions > span + span {
+  padding-left: 8px;
+  border-left: 1px solid var(--tylina-border-subtle);
+}
 .tableEditorGridActions button {
   display: inline-flex;
   align-items: center;
@@ -177,6 +182,7 @@
 }
 
 .tableEditorGrid textarea[data-header='true'] { font-weight: 600; background: var(--tylina-surface-subtle); }
+.tableEditorGrid textarea[data-active='true'] { z-index: 1; }
 .tableEditorGrid textarea:focus { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 60%, transparent); z-index: 1; }
 
 .tableEditorPreviewPane {

@@ -3,7 +3,9 @@ import { describe, expect, test } from 'vitest'
 import {
   appendMermaidFlowchartEdge,
   appendMermaidFlowchartNode,
+  connectMermaidFlowchartNodes,
   createDefaultMermaidFlowchart,
+  removeMermaidFlowchartEdge,
   removeMermaidFlowchartNode,
   serializeMermaidFlowchart
 } from '../../../src/renderer/src/mermaid-editor/flowchart-model'
@@ -34,5 +36,14 @@ describe('Mermaid flowchart model', () => {
     expect(withEdge.edges.at(-1)).toEqual({ id: 2, from: 1, to: 2, label: '' })
     expect(withoutFirstNode.nodes.map((node) => node.id)).toEqual([2, 3])
     expect(withoutFirstNode.edges).toEqual([])
+  })
+
+  test('creates and removes a connection drawn between exact canvas nodes', () => {
+    const model = appendMermaidFlowchartNode(createDefaultMermaidFlowchart())
+    const connected = connectMermaidFlowchartNodes(model, 3, 1)
+
+    expect(connected.edges.at(-1)).toEqual({ id: 2, from: 3, to: 1, label: '' })
+    expect(removeMermaidFlowchartEdge(connected, 2).edges).toEqual(model.edges)
+    expect(connectMermaidFlowchartNodes(model, 99, 1)).toBe(model)
   })
 })

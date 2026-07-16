@@ -95,17 +95,15 @@
 }
 
 .mermaidFlowchartBuilder {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
+  display: grid;
+  grid-template-rows: auto minmax(250px, 1fr) auto;
+  gap: 8px;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
-  padding-right: 3px;
+  overflow: hidden;
 }
 
-.mermaidFlowchartToolbar,
-.mermaidFlowchartSection > header {
+.mermaidFlowchartToolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -122,10 +120,8 @@
 }
 
 .mermaidFlowchartToolbar select,
-.mermaidFlowchartNode input,
-.mermaidFlowchartNode select,
-.mermaidFlowchartEdge input,
-.mermaidFlowchartEdge select {
+.mermaidFlowchartInspector input,
+.mermaidFlowchartInspector select {
   min-width: 0;
   height: 30px;
   padding: 4px 7px;
@@ -136,10 +132,14 @@
   background: var(--tylina-surface-raised);
 }
 
+.mermaidFlowchartToolbarActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .mermaidFlowchartToolbar button,
-.mermaidFlowchartSection > header button,
-.mermaidFlowchartNode > button,
-.mermaidFlowchartEdge > button {
+.mermaidFlowchartInspector button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -153,79 +153,113 @@
 }
 
 .mermaidFlowchartToolbar button:hover:not(:disabled),
-.mermaidFlowchartSection > header button:hover:not(:disabled),
-.mermaidFlowchartNode > button:hover:not(:disabled),
-.mermaidFlowchartEdge > button:hover:not(:disabled) {
+.mermaidFlowchartInspector button:hover:not(:disabled) {
   color: var(--tylina-text);
   background: var(--tylina-surface-hover);
 }
 
-.mermaidFlowchartSection {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+.mermaidFlowchartCanvas {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--tylina-surface-subtle);
 }
 
-.mermaidFlowchartSection h3 {
-  margin: 0;
-  color: var(--tylina-text-muted);
+.mermaidFlowchartCanvas .react-flow {
+  --xy-background-color: var(--tylina-surface-subtle);
+  --xy-node-border-default: 0;
+  --xy-node-background-color-default: transparent;
+  --xy-node-color-default: var(--tylina-text);
+  --xy-edge-stroke-default: color-mix(in srgb, var(--tylina-text-muted) 72%, transparent);
+  --xy-edge-stroke-selected-default: var(--tylina-accent);
+  --xy-handle-background-color-default: var(--tylina-surface-raised);
+  --xy-handle-border-color-default: var(--tylina-accent);
+}
+
+.mermaidFlowchartCanvasNode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 126px;
+  min-height: 46px;
+  padding: 8px 13px;
+  border: 1.5px solid var(--tylina-border);
+  border-radius: 3px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  box-shadow: 0 2px 7px color-mix(in srgb, var(--tylina-shadow) 12%, transparent);
   font-size: 12px;
-  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.mermaidFlowchartNodeList,
-.mermaidFlowchartEdgeList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.mermaidFlowchartCanvasNode[data-selected='true'] {
+  border-color: var(--tylina-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 14%, transparent);
 }
 
-.mermaidFlowchartNode {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 7rem 30px;
-  align-items: center;
-  gap: 6px;
+.mermaidFlowchartCanvasNode[data-shape='rounded'] { border-radius: 23px; }
+.mermaidFlowchartCanvasNode[data-shape='diamond'] {
+  min-height: 74px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  padding-inline: 25px;
+}
+.mermaidFlowchartCanvasNode[data-shape='circle'] {
+  width: 74px;
+  min-height: 74px;
+  border-radius: 50%;
+  padding: 9px;
 }
 
-.mermaidFlowchartNodeId {
-  min-width: 31px;
+.mermaidFlowchartCanvas .react-flow__minimap {
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tylina-surface-raised) 88%, transparent);
+}
+
+.mermaidFlowchartCanvas .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--tylina-border-subtle);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.mermaidFlowchartCanvas .react-flow__controls-button {
+  border: 0;
+  border-bottom: 1px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font: 11px/1.2 'SFMono-Regular', Consolas, monospace;
+  background: var(--tylina-surface-raised);
 }
 
-.mermaidFlowchartNode > button,
-.mermaidFlowchartEdge > button {
-  width: 30px;
-  padding: 0;
-}
-
-.mermaidFlowchartEdge {
+.mermaidFlowchartInspector {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 30px;
+  grid-template-columns: auto minmax(90px, 1fr) minmax(90px, 0.7fr) auto;
   align-items: center;
   gap: 6px;
-  padding: 8px;
+  min-height: 38px;
+  padding: 4px 6px;
   border: 1px solid var(--tylina-border-subtle);
   border-radius: 7px;
   background: var(--tylina-surface-subtle);
 }
 
-.mermaidFlowchartEdge > input {
-  grid-column: 1 / 4;
-}
-
-.mermaidFlowchartEdge > button {
-  grid-column: 4;
-  grid-row: 1 / 3;
-}
-
-.mermaidFlowchartEdgeList > p {
-  margin: 2px 0;
+.mermaidFlowchartInspector strong,
+.mermaidFlowchartInspector > span {
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 650;
 }
 
-.mermaidFlowchartBuilder :focus-visible {
+.mermaidFlowchartInspector > span { grid-column: 1 / 4; }
+.mermaidFlowchartInspector > button.isDelete {
+  width: 30px;
+  padding: 0;
+}
+
+.mermaidFlowchartBuilder :focus-visible:not(.react-flow__node) {
   border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 12%, transparent);
 }

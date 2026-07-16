@@ -125,6 +125,7 @@ export function VisualSourceToolModals({
         onPresetChange={table.setPreset}
         onFigureChange={table.setFigure}
         onCaptionChange={table.setCaption}
+        onPasteCells={table.pasteCells}
         onPreviewOnBlankDocumentChange={table.setPreviewOnBlankDocument}
         onClose={table.close}
         onInsert={table.insert}
