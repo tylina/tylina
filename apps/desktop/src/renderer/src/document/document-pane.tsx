@@ -35,7 +35,11 @@ import type { AppLocale } from '../../../shared/locale'
 import type { SelectionFormatCommand } from './selection-toolbar'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { DocumentBlockContextAction } from './context-chrome'
-import type { DocumentContext, SourceCommandKind } from '@tylina/document-intelligence'
+import type {
+  DocumentContext,
+  DocumentLinkTarget,
+  SourceCommandKind
+} from '@tylina/document-intelligence'
 
 export interface DocumentPaneProps {
   state: EditorState
@@ -72,6 +76,7 @@ export interface DocumentPaneProps {
   ) => void
   onIncrementalSvgRendererReset: () => void
   onPagePoint: (hit: PreviewPagePoint) => void
+  onPageFollowLink: (hit: PreviewPagePoint) => Promise<DocumentLinkTarget | null>
   onPageDragStart: (hit: PreviewPagePointerPoint) => void
   onPageDragMove: (hit: PreviewPagePointerPoint) => void
   onPageDragEnd: (hit: PreviewPagePointerPoint) => void
@@ -141,6 +146,7 @@ export function DocumentPane({
   onIncrementalSvgRenderError,
   onIncrementalSvgRendererReset,
   onPagePoint,
+  onPageFollowLink,
   onPageDragStart,
   onPageDragMove,
   onPageDragEnd,
@@ -219,6 +225,7 @@ export function DocumentPane({
       onIncrementalSvgRenderError={onIncrementalSvgRenderError}
       onIncrementalSvgRendererReset={onIncrementalSvgRendererReset}
       onPagePoint={canUseDocumentIntelligence ? onPagePoint : undefined}
+      onPageFollowLink={canUseDocumentIntelligence ? onPageFollowLink : undefined}
       onPageDragStart={canUseDocumentIntelligence ? onPageDragStart : undefined}
       onPageDragMove={canUseDocumentIntelligence ? onPageDragMove : undefined}
       onPageDragEnd={canUseDocumentIntelligence ? onPageDragEnd : undefined}

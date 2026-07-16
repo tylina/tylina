@@ -17,6 +17,10 @@ export interface RenderedHit {
   sourceRevision: number
 }
 
+export type DocumentLinkTarget =
+  | { kind: 'url'; url: string }
+  | { kind: 'position'; pageIndex: number; x: number; y: number }
+
 export interface SourcePosition {
   path: string
   offset: number

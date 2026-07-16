@@ -74,6 +74,46 @@ describe('Tinymist sidecar provider', () => {
     expect(resolution.range.end.offset).toBeLessThan(secondRepeatOffset)
   }, 60_000)
 
+  test('resolves a compiled link target while keeping its label source-mappable', async () => {
+    const source = '#set page(margin: 20pt)\n#link("https://example.com/docs")[Editable label]\n'
+    const labelStart = source.indexOf('Editable label')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const provider = createTinymistSidecarProvider({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      cwd: repoRootPath,
+      workspace
+    })
+    const bounds = await provider.renderedSelectionBoxesForSourceRange({
+      filePath: mainFilePath,
+      startOffset: labelStart,
+      endOffset: labelStart + 'Editable label'.length
+    })
+    const hit = createRenderedHit({
+      pageIndex: bounds[0].pageIndex,
+      pagePoint: {
+        x: bounds[0].x + bounds[0].width / 2,
+        y: bounds[0].y - bounds[0].height / 2
+      },
+      pageSize: { width: 595, height: 842 },
+      pageOffset: { x: 0, y: 0 },
+      renderGeneration: workspace.renderGeneration,
+      sourceRevision: workspace.sourceRevision
+    })
+
+    await expect(provider.documentLinkTargetForHit(hit)).resolves.toEqual({
+      kind: 'url',
+      url: 'https://example.com/docs'
+    })
+    const editable = await provider.resolveSourceRangeForHit(hit, 'nearest')
+    expect(editable?.start.offset).toBeGreaterThanOrEqual(labelStart)
+    expect(editable?.end.offset).toBeLessThanOrEqual(labelStart + 'Editable label'.length)
+  }, 60_000)
+
   test('compiles the workspace to real SVG pages through the sidecar', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',

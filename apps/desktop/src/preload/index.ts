@@ -252,6 +252,9 @@ const api: TylinaApi = {
     resolveSourceRangeForHit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, request)
     },
+    documentLinkTargetForHit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, request)
+    },
     renderedPositionsForSourceOffset(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,

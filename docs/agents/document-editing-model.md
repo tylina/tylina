@@ -119,6 +119,7 @@ Document target 在进入状态机前还要经过 workspace 的文件导航策�
 ### 单击
 
 - exact text hit: text caret；
+- link label 的普通单击仍按 text/semantic target 放置 caret 并编辑标签文字；`Cmd/Ctrl+click` 才请求当前 compiled Frame 在该 page-space point 的 `FrameItem::Link` target。URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，但不得按 figure、函数名、SVG DOM 或示例结构分支；

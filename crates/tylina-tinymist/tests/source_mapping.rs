@@ -5,7 +5,7 @@ use std::{
 };
 
 use tylina_tinymist::{
-    CompiledMappingSnapshot, DocumentPairedTargetKind, DocumentTargetContext,
+    CompiledMappingSnapshot, DocumentLinkTarget, DocumentPairedTargetKind, DocumentTargetContext,
     DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind, MemoryWorkspace, PageHit,
     PagePoint, RenderedPositionKind, RenderedSelectionBox, TinymistSourceMapper,
     TinymistSourceSession,
@@ -29,6 +29,8 @@ fn caret_hit_y(position: &PagePoint) -> f64 {
 mod caret;
 #[path = "source_mapping/document_comments.rs"]
 mod document_comments;
+#[path = "source_mapping/document_links.rs"]
+mod document_links;
 #[path = "source_mapping/document_navigation.rs"]
 mod document_navigation;
 #[path = "source_mapping/document_open_ended.rs"]

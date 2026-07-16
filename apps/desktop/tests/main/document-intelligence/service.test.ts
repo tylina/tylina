@@ -147,6 +147,7 @@ describe('desktop document intelligence service', () => {
         range
       })),
       resolveSourceRangeForHit: vi.fn(async () => range),
+      documentLinkTargetForHit: vi.fn(async () => null),
       renderedPositionsForSourceOffset: vi.fn(),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [
         { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
@@ -172,6 +173,25 @@ describe('desktop document intelligence service', () => {
       citationSource: '@knuth1984'
     }])
     expect(service.bibliographyEntries).toHaveBeenCalledWith({ workspace })
+
+    const linkHitRequest = {
+      workspace,
+      hit: {
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 },
+        pageSize: { width: 100, height: 100 },
+        pageOffset: { x: 0, y: 0 },
+        renderGeneration: 1,
+        sourceRevision: 1
+      }
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit)?.(
+        {},
+        linkHitRequest
+      )
+    ).resolves.toBeNull()
+    expect(service.documentLinkTargetForHit).toHaveBeenCalledWith(linkHitRequest)
 
     const sourceCommandRequest = {
       source: '#underline[Hello]',

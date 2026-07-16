@@ -542,11 +542,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   })
   const {
     renderedPositionPreferenceRef,
-    handlePreviewPageDragStart,
-    handlePreviewPageDragMove,
-    handlePreviewPageDragEnd,
-    handlePreviewPageDoubleClick,
-    handlePreviewPagePoint
+    handlePreviewPageDragStart, handlePreviewPageDragMove,
+    handlePreviewPageDragEnd, handlePreviewPageDoubleClick,
+    handlePreviewPagePoint, handlePreviewPageFollowLink
   } = useDocumentPageInteractions({
     documentIntelligence,
     editorStateRef,
@@ -702,6 +700,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
       onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
       onPagePoint={handlePreviewPagePoint}
+      onPageFollowLink={handlePreviewPageFollowLink}
       onPageDragStart={handlePreviewPageDragStart}
       onPageDragMove={handlePreviewPageDragMove}
       onPageDragEnd={handlePreviewPageDragEnd}

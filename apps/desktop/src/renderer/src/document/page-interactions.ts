@@ -31,7 +31,7 @@ import type { DocumentRenderedPositionPreference } from './use-rendered-source-f
 
 type DocumentPageHitProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'resolveSourceRangeForHit' | 'documentTargetForSourceOffset'
+  'resolveSourceRangeForHit' | 'documentLinkTargetForHit' | 'documentTargetForSourceOffset'
 >
 
 interface DocumentDragAnchor extends PreviewPagePointerPoint {
@@ -46,6 +46,9 @@ export interface DocumentPageInteractions {
   handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void
   handlePreviewPageDoubleClick(point: PreviewPagePoint): void
   handlePreviewPagePoint(point: PreviewPagePoint): void
+  handlePreviewPageFollowLink(
+    point: PreviewPagePoint
+  ): ReturnType<TylinaApi['documentIntelligence']['documentLinkTargetForHit']>
 }
 
 export function useDocumentPageInteractions({
@@ -329,6 +332,25 @@ export function useDocumentPageInteractions({
       .catch(() => undefined)
   }
 
+  async function handlePreviewPageFollowLink(point: PreviewPagePoint) {
+    if (sourceLensDraftRef.current || !documentIntelligence) {
+      return null
+    }
+    const sourceState = editorStateRef.current
+    const target = await documentIntelligence.documentLinkTargetForHit({
+      workspace: sourceState.workspace,
+      hit: createRenderedHitForPagePoint(sourceState, point)
+    })
+    const currentState = editorStateRef.current
+    if (
+      currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+      currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+    ) {
+      return null
+    }
+    return target
+  }
+
   function resolveSourceRangeForPagePoint(
     sourceState: EditorState,
     point: PreviewPagePoint,
@@ -414,6 +436,7 @@ export function useDocumentPageInteractions({
     handlePreviewPageDragMove,
     handlePreviewPageDragEnd,
     handlePreviewPageDoubleClick,
-    handlePreviewPagePoint
+    handlePreviewPagePoint,
+    handlePreviewPageFollowLink
   }
 }

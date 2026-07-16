@@ -62,10 +62,10 @@ use document::{
 };
 use document_context::inspect_document_context;
 use rendered::{
-    collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
-    nearest_source_span_offsets, probe_frame_for_source_offset,
-    rendered_caret_positions_for_source_offset, rendered_selection_boxes_for_source_range,
-    selection_ladder_ranges_for_source_range,
+    collect_font_families_for_source_offset, document_link_target_at_point,
+    has_exact_rendered_text_caret_for_source_offset, nearest_source_span_offsets,
+    probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
+    rendered_selection_boxes_for_source_range, selection_ladder_ranges_for_source_range,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -477,6 +477,22 @@ impl CompiledMappingSnapshot {
         };
 
         self.source_range_for_span_offsets(start, end)
+    }
+
+    pub fn document_link_target_at_point(
+        &self,
+        hit: PageHit,
+    ) -> Result<Option<DocumentLinkTarget>, SourceMappingError> {
+        let document = self.paged_document()?;
+        let Some(page) = document.pages().get(hit.page_index) else {
+            return Ok(None);
+        };
+        let click = Point::new(Abs::pt(hit.x), Abs::pt(hit.y));
+        Ok(document_link_target_at_point(
+            &page.frame,
+            click,
+            |location| document.introspector().position(location),
+        ))
     }
 
     pub fn resolve_nearest_source_range_at_point(

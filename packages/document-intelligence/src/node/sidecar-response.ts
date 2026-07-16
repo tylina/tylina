@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentLinkTarget,
   DocumentTarget,
   IncrementalSvgFrame,
   MarkdownPastePlan,
@@ -255,6 +256,36 @@ export function convertDocumentTargetResponse(
         }
       : {}),
     ...(target.openEnded ? { openEnded: true } : {})
+  }
+}
+
+export function expectDocumentLinkTarget(response: unknown): DocumentLinkTarget | null {
+  if (!isRecord(response) || !('documentLinkTarget' in response)) {
+    throw new Error('Tinymist sidecar response did not include a document link target')
+  }
+  const target = response.documentLinkTarget
+  if (target === null) return null
+  if (!isRecord(target) || (target.kind !== 'url' && target.kind !== 'position')) {
+    throw new Error('Tinymist sidecar returned an invalid document link target')
+  }
+  if (target.kind === 'url') {
+    if (typeof target.url !== 'string') {
+      throw new Error('Tinymist sidecar returned an invalid document link URL')
+    }
+    return { kind: 'url', url: target.url }
+  }
+  if (
+    typeof target.pageIndex !== 'number' ||
+    typeof target.x !== 'number' ||
+    typeof target.y !== 'number'
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid document link position')
+  }
+  return {
+    kind: 'position',
+    pageIndex: target.pageIndex,
+    x: target.x,
+    y: target.y
   }
 }
 

@@ -8,7 +8,11 @@ import type {
   MouseEvent as ReactMouseEvent,
   ReactNode
 } from 'react'
-import type { DocumentContext, SourceCommandKind } from '@tylina/document-intelligence'
+import type {
+  DocumentContext,
+  DocumentLinkTarget,
+  SourceCommandKind
+} from '@tylina/document-intelligence'
 
 import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
 import type { AppLocale } from '../../../shared/locale'
@@ -77,6 +81,8 @@ import {
 } from './preview-overlays'
 import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallback'
 import { SlidesModeControls, useSlidesModeController } from './slides-mode'
+import { useDocumentInputFocus } from './use-document-input-focus'
+import { useDocumentLinkNavigation } from './use-document-link-navigation'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
@@ -126,6 +132,7 @@ export function PreviewPane({
   onIncrementalSvgRenderError,
   onIncrementalSvgRendererReset,
   onPagePoint,
+  onPageFollowLink,
   onPageDragStart,
   onPageDragMove,
   onPageDragEnd,
@@ -196,6 +203,7 @@ export function PreviewPane({
   ) => void
   onIncrementalSvgRendererReset?: () => void
   onPagePoint?: (hit: PreviewPagePoint) => void
+  onPageFollowLink?: (hit: PreviewPagePoint) => Promise<DocumentLinkTarget | null>
   onPageDragStart?: (hit: PreviewPagePointerPoint) => void
   onPageDragMove?: (hit: PreviewPagePointerPoint) => void
   onPageDragEnd?: (hit: PreviewPagePointerPoint) => void
@@ -317,6 +325,12 @@ export function PreviewPane({
       selectedRenderedPositions[0]?.pageIndex ??
       selectedRenderedSelectionBoxes.at(-1)?.pageIndex ??
       null
+  })
+  const documentLinkNavigation = useDocumentLinkNavigation({
+    documentSurfaceRef,
+    pages: svgPages,
+    slidesModeController,
+    onPageFollowLink
   })
   const slidesModePage = slidesModeController.enabled
     ? slidesModeController.currentPage
@@ -529,73 +543,17 @@ export function PreviewPane({
     selectedRenderedSelectionBoxes
   ])
 
-  useEffect(() => {
-    if (!hasDocumentInputBridge) {
-      return
-    }
-
-    const hasNewDocumentFocusRequest =
-      handledDocumentFocusRequestRef.current !== documentFocusRequest
-    handledDocumentFocusRequestRef.current = documentFocusRequest
-    if (hasSourceLensDraft) {
-      return
-    }
-
-    if (!activeInputBridgePlacement) {
-      if (hasNewDocumentFocusRequest) {
-        documentSurfaceRef.current?.focus({ preventScroll: true })
-        return
-      }
-      if (!hasDocumentSelectionFeedback) {
-        return
-      }
-
-      const documentSurface = documentSurfaceRef.current
-      if (!documentSurface) {
-        return
-      }
-
-      const activeElement = document.activeElement
-      if (
-        hasNewDocumentFocusRequest ||
-        activeElement === document.body ||
-        !activeElement ||
-        !isInteractiveDocumentControl(activeElement)
-      ) {
-        documentSurface.focus({ preventScroll: true })
-      }
-      return
-    }
-
-    const inputBridge = inputBridgeRef.current
-    if (!inputBridge) {
-      return
-    }
-
-    const activeElement = document.activeElement
-    if (hasNewDocumentFocusRequest) {
-      inputBridge.focus({ preventScroll: true })
-      return
-    }
-
-    if (
-      activeElement === inputBridge ||
-      activeElement === document.body ||
-      !activeElement ||
-      !isInteractiveDocumentControl(activeElement)
-    ) {
-      inputBridge.focus({ preventScroll: true })
-    }
-  }, [
-    hasDocumentInputBridge,
-    inputBridgePageIndex,
-    hasDocumentSelectionFeedback,
+  useDocumentInputFocus({
+    documentSurfaceRef,
+    inputBridgeRef,
+    handledDocumentFocusRequestRef,
     documentFocusRequest,
+    hasDocumentInputBridge,
+    hasDocumentSelectionFeedback,
     hasSourceLensDraft,
-    activeInputBridgePlacement?.style.left,
-    activeInputBridgePlacement?.style.top,
-    activeInputBridgePlacement?.style.height
-  ])
+    inputBridgePageIndex,
+    activeInputBridgePlacement
+  })
 
   return (
     <section
@@ -702,6 +660,7 @@ export function PreviewPane({
                 key={page.pageIndex}
                 style={typstPageStyle}
                 onPointerDown={(event) => {
+                  if (documentLinkNavigation.begin(event)) return
                   if (event.button !== 0 || (!onPagePoint && !onPageDragStart)) {
                     return
                   }
@@ -726,6 +685,7 @@ export function PreviewPane({
                   })
                 }}
                 onPointerMove={(event) => {
+                  if (documentLinkNavigation.owns(event.pointerId)) return
                   if (isInteractiveDocumentControl(event.target)) {
                     return
                   }
@@ -758,6 +718,7 @@ export function PreviewPane({
                   })
                 }}
                 onPointerUp={(event) => {
+                  if (documentLinkNavigation.end(event, page.pageIndex, page.pageSize)) return
                   if (event.button !== 0 || (!onPagePoint && !onPageDragEnd)) {
                     return
                   }
@@ -784,8 +745,9 @@ export function PreviewPane({
                     shiftKey: event.shiftKey
                   })
                 }}
+                onPointerCancel={(event) => documentLinkNavigation.cancel(event.pointerId)}
                 onDoubleClick={(event: ReactMouseEvent<HTMLElement>) => {
-                  if (event.button !== 0 || !onPageDoubleClick) {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || !onPageDoubleClick) {
                     return
                   }
 

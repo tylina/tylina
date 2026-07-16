@@ -3,6 +3,7 @@
 import { act, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { DocumentLinkTarget } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
@@ -13,7 +14,10 @@ import {
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 import { useDocumentPageInteractions } from '../../../src/renderer/src/document/page-interactions'
-import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
+import {
+  PreviewPane,
+  type PreviewPagePoint
+} from '../../../src/renderer/src/document/preview-pane'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -29,6 +33,58 @@ afterEach(() => {
 })
 
 describe('Document preview pointer ownership', () => {
+  test('routes Cmd/Ctrl-click to link following without starting caret interaction', async () => {
+    const onPageFollowLink = vi.fn().mockResolvedValue(null)
+    const resolveSourceRangeForHit = vi.fn()
+    const documentTargetForSourceOffset = vi.fn()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <SelectionLensButtonHarness
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset
+          } as unknown as TylinaApi['documentIntelligence']}
+          onOpenSourceLens={() => undefined}
+          onPageFollowLink={onPageFollowLink}
+        />
+      )
+    })
+
+    const page = container.querySelector<HTMLElement>('.typstPage')
+    if (page) {
+      page.setPointerCapture = vi.fn()
+      page.hasPointerCapture = vi.fn().mockReturnValue(true)
+      page.releasePointerCapture = vi.fn()
+    }
+    await act(async () => {
+      page?.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        clientX: 30,
+        clientY: 35,
+        metaKey: true,
+        pointerId: 9
+      }))
+      page?.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true,
+        button: 0,
+        clientX: 30,
+        clientY: 35,
+        metaKey: true,
+        pointerId: 9
+      }))
+      await Promise.resolve()
+    })
+
+    expect(onPageFollowLink).toHaveBeenCalledOnce()
+    expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+  })
+
   test('opens the selection lens without routing the button pointer up back into the page', async () => {
     const onOpenSourceLens = vi.fn()
     const resolveSourceRangeForHit = vi.fn()
@@ -84,10 +140,12 @@ describe('Document preview pointer ownership', () => {
 
 function SelectionLensButtonHarness({
   documentIntelligence,
-  onOpenSourceLens
+  onOpenSourceLens,
+  onPageFollowLink
 }: {
   documentIntelligence: TylinaApi['documentIntelligence']
   onOpenSourceLens: () => void
+  onPageFollowLink?: (hit: PreviewPagePoint) => Promise<DocumentLinkTarget | null>
 }) {
   const editorStateRef = useRef(createSelectionState())
   const sourceLensDraftRef = useRef(null)
@@ -122,6 +180,7 @@ function SelectionLensButtonHarness({
       compileStatus="success"
       compileError={null}
       onPagePoint={interactions.handlePreviewPagePoint}
+      onPageFollowLink={onPageFollowLink}
       onPageDragStart={interactions.handlePreviewPageDragStart}
       onPageDragMove={interactions.handlePreviewPageDragMove}
       onPageDragEnd={interactions.handlePreviewPageDragEnd}

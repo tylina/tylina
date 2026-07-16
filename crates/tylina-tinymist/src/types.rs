@@ -8,6 +8,20 @@ pub struct PageHit {
     pub y: f64,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind")]
+pub enum DocumentLinkTarget {
+    #[serde(rename = "url")]
+    Url { url: String },
+    #[serde(rename = "position")]
+    Position {
+        #[serde(rename = "pageIndex")]
+        page_index: usize,
+        x: f64,
+        y: f64,
+    },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RenderedPositionKind {

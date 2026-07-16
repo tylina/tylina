@@ -109,6 +109,7 @@ export type SidecarQuery =
       mode?: 'exact' | 'nearest'
       allowedFilePaths?: string[]
     }
+  | { kind: 'documentLinkTargetForHit'; hit: RenderedHit }
 
 export interface SidecarRequest {
   workspace: {

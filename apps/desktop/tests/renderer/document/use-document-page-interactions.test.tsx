@@ -252,6 +252,52 @@ describe('Document page interactions', () => {
     )
   })
 
+  test('resolves a modified click as a compiled link target without moving the caret', async () => {
+    const state = renderState(createInitialEditorState('Editable link label'))
+    const selectedRange = sourceRange(state, 4, 4)
+    const stateRef = { current: applySelectedSourceRange(state, selectedRange) }
+    const documentLinkTargetForHit = vi.fn().mockResolvedValue({
+      kind: 'url',
+      url: 'https://example.com/docs'
+    })
+    const controllerRef: { current: DocumentPageInteractions | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn(),
+            documentLinkTargetForHit,
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controllerRef.current = nextController
+          }}
+        />
+      )
+    })
+
+    const target = await controllerRef.current?.handlePreviewPageFollowLink({
+      pageIndex: 0,
+      pagePoint: { x: 12, y: 16 }
+    })
+
+    expect(target).toEqual({ kind: 'url', url: 'https://example.com/docs' })
+    expect(documentLinkTargetForHit).toHaveBeenCalledWith({
+      workspace: state.workspace,
+      hit: expect.objectContaining({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 },
+        renderGeneration: state.workspace.renderGeneration,
+        sourceRevision: state.workspace.sourceRevision
+      })
+    })
+    expect(stateRef.current.selectedSourceRange).toEqual(selectedRange)
+  })
+
   test('starts a source-backed drag selection from Document blank space', async () => {
     const state = renderState(createInitialEditorState('Alpha Omega'))
     const anchorRange = sourceRange(state, 0, 0)

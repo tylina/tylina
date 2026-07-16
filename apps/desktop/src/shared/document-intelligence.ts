@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentLinkTarget,
   DocumentProgressiveInput,
   DocumentSetupModel,
   DocumentTarget,
@@ -53,6 +54,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareMermaidEdit: 'tylina:document-intelligence:prepare-mermaid-edit',
   prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
+  documentLinkTargetForHit:
+    'tylina:document-intelligence:document-link-target-for-hit',
   renderedPositionsForSourceOffset:
     'tylina:document-intelligence:rendered-positions-for-source-offset',
   renderedSelectionBoxesForSourceRange:
@@ -231,6 +234,11 @@ export interface LabelAttachTargetForSourceOffsetRequest {
   offset: number
 }
 
+export interface DocumentLinkTargetForHitRequest {
+  workspace: WorkspaceState
+  hit: RenderedHit
+}
+
 export interface TylinaApi {
   platform: string
   applicationMenu: ApplicationMenuApi
@@ -259,6 +267,9 @@ export interface TylinaApi {
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest
     ): Promise<SourceRange | null>
+    documentLinkTargetForHit(
+      request: DocumentLinkTargetForHitRequest
+    ): Promise<DocumentLinkTarget | null>
     renderedPositionsForSourceOffset(
       request: RenderedPositionsForSourceOffsetRequest
     ): Promise<RenderedPosition[]>

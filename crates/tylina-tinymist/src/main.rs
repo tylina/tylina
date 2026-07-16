@@ -333,6 +333,16 @@ fn run_query(
             }?;
             Ok(SidecarResponse::SourceRange { range })
         }
+        QueryInput::DocumentLinkTargetForHit { hit } => {
+            let document_link_target = snapshot.document_link_target_at_point(PageHit {
+                page_index: hit.page_index,
+                x: hit.page_point.x,
+                y: hit.page_point.y,
+            })?;
+            Ok(SidecarResponse::DocumentLinkTarget {
+                document_link_target,
+            })
+        }
     }
 }
 

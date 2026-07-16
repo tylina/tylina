@@ -5,6 +5,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentLinkTarget,
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
@@ -44,6 +45,7 @@ import {
   convertSourceRangesResponse,
   expectBibliographyEntries,
   expectContentPastePlan,
+  expectDocumentLinkTarget,
   expectIncrementalSvgFrame,
   expectMarkdownPastePlan,
   expectMermaidEditorInspection,
@@ -123,6 +125,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   inspectDocumentContext(request: SourceRangeRequest): Promise<DocumentContext | null>
   documentPrefixRange(request: { filePath: string }): Promise<SourceRange>
@@ -177,6 +180,10 @@ export interface TinymistSidecarClient {
     mode?: 'exact' | 'nearest'
     allowedFilePaths?: string[]
   }): Promise<SourceRange | null>
+  documentLinkTargetForHit(request: {
+    workspace: WorkspaceState
+    hit: RenderedHit
+  }): Promise<DocumentLinkTarget | null>
   renderedPositionsForSourceOffset(request: {
     workspace: WorkspaceState
     filePath: string
@@ -322,6 +329,11 @@ export function createTinymistSidecarProvider(
       })
 
       return convertSourceRangeResponse(options.workspace, response)
+    },
+
+    async documentLinkTargetForHit(hit) {
+      const response = await runQuery({ kind: 'documentLinkTargetForHit', hit })
+      return expectDocumentLinkTarget(response)
     },
 
     async renderedPositionsForSourceOffset(request) {
@@ -582,6 +594,11 @@ export function createTinymistSidecarClient(
       })
 
       return convertSourceRangeResponse(workspace, response)
+    },
+
+    async documentLinkTargetForHit({ workspace, hit }) {
+      const response = await runQuery(workspace, { kind: 'documentLinkTargetForHit', hit })
+      return expectDocumentLinkTarget(response)
     },
 
     async renderedPositionsForSourceOffset({ workspace, filePath, offset }) {

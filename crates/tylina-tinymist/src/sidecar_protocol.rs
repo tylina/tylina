@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentProgressiveInput,
-    DocumentSetupModel, DocumentTarget, DocumentTargetContext, MarkdownPastePlan,
-    MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel, PagePoint,
-    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
-    SourceRange, TableEditorInspection, TableEditorModel,
+    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentLinkTarget,
+    DocumentProgressiveInput, DocumentSetupModel, DocumentTarget, DocumentTargetContext,
+    MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
+    MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
+    SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
 };
 
 #[derive(Debug, Deserialize)]
@@ -219,6 +219,8 @@ pub(crate) enum QueryInput {
         #[serde(rename = "allowedFilePaths", default)]
         allowed_file_paths: Option<Vec<String>>,
     },
+    #[serde(rename = "documentLinkTargetForHit")]
+    DocumentLinkTargetForHit { hit: RenderedHitInput },
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -298,6 +300,10 @@ pub(crate) enum SidecarResponse {
     DocumentContext {
         #[serde(rename = "documentContext")]
         document_context: Option<DocumentContext>,
+    },
+    DocumentLinkTarget {
+        #[serde(rename = "documentLinkTarget")]
+        document_link_target: Option<DocumentLinkTarget>,
     },
 }
 

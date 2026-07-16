@@ -5,6 +5,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentLinkTarget,
   DocumentTarget,
   MarkdownPastePlan,
   MermaidEditorInspection,
@@ -21,6 +22,7 @@ import {
   type BibliographyEntriesRequest,
   type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
+  type DocumentLinkTargetForHitRequest,
   type DocumentTargetForSourceOffsetRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
@@ -81,6 +83,9 @@ export interface DocumentIntelligenceService {
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
   ): Promise<SourceRange | null>
+  documentLinkTargetForHit(
+    request: DocumentLinkTargetForHitRequest
+  ): Promise<DocumentLinkTarget | null>
   renderedPositionsForSourceOffset(
     request: RenderedPositionsForSourceOffsetRequest
   ): Promise<RenderedPosition[]>
@@ -190,6 +195,13 @@ export function createDocumentIntelligenceService(
         ...(request.allowedFilePaths
           ? { allowedFilePaths: request.allowedFilePaths }
           : {})
+      })
+    },
+
+    async documentLinkTargetForHit(request) {
+      return client.documentLinkTargetForHit({
+        workspace: request.workspace,
+        hit: request.hit
       })
     },
 
@@ -305,6 +317,9 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, (_event, request) =>
+    service.documentLinkTargetForHit(request as DocumentLinkTargetForHitRequest)
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,
