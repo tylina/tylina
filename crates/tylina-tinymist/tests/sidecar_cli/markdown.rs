@@ -33,6 +33,39 @@ fn content_paste_returns_switchable_parser_backed_candidates() {
 }
 
 #[test]
+fn content_paste_keeps_markdown_as_the_container_for_latex_math_delimiters() {
+    let markdown = concat!(
+        "# 数学公式 Markdown 示例\n\n",
+        "## 1. 行内公式\n\n",
+        "爱因斯坦的质能方程为 \\(E=mc^2\\)。\n\n",
+        "## 2. 独立公式\n\n",
+        "\\[\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n\\]\n\n",
+        "$$S=\\pi r^2$$"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "text": markdown,
+            "mathConversionMode": "mitex"
+        }),
+    ));
+
+    let plan = &response["contentPastePlan"];
+    assert_eq!(plan["detectedFormat"], "markdown");
+    let converted = plan["markdownSource"]
+        .as_str()
+        .expect("sidecar should return a Markdown conversion");
+    assert!(converted.contains("#mi(`E=mc^2`)"));
+    assert!(converted.contains("#mitex(`\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n`)"));
+    assert!(converted.contains("#mitex(`S=\\pi r^2`)"));
+}
+
+#[test]
 fn content_paste_uses_the_selected_native_math_conversion() {
     let response = run_sidecar(serve_request(
         1,

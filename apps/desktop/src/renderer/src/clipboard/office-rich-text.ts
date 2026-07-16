@@ -17,6 +17,15 @@ export function resolveRichClipboardHtml(
   return richClipboardHtmlCandidates(payload)[0] ?? null
 }
 
+export function automaticRichClipboardHtmlCandidates(
+  payload: EditorClipboardPayload
+): RichClipboardHtml[] {
+  if (payload.officeMathml) {
+    return [{ html: payload.officeMathml, origin: 'MathML' }]
+  }
+  return payload.html ? [{ html: payload.html, origin: 'text/html' }] : []
+}
+
 export function richClipboardHtmlCandidates(
   payload: EditorClipboardPayload
 ): RichClipboardHtml[] {

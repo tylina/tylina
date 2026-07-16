@@ -480,6 +480,19 @@ describe('content import tool', () => {
     await act(async () => pasteClipboard?.click())
 
     await vi.waitFor(() => expect(
+      Array.from(container?.querySelectorAll('.contentImportSourceTabButton') ?? [])
+        .map((button) => button.textContent)
+    ).toEqual(['text/plain', 'text/rtf']))
+    expect((container.querySelector('textarea') as HTMLTextAreaElement).value)
+      .toBe('Bold and italic')
+    expect(
+      (container.querySelector('.contentImportFormatSelect select') as HTMLSelectElement).value
+    ).not.toBe('rtf')
+
+    const rtfSource = Array.from(container.querySelectorAll('.contentImportSourceTabButton'))
+      .find((button) => button.textContent === 'text/rtf') as HTMLButtonElement
+    act(() => rtfSource.click())
+    await vi.waitFor(() => expect(
       (container?.querySelector('.contentImportFormatSelect select') as HTMLSelectElement).value
     ).toBe('rtf'))
     await vi.waitFor(() => expect(prepareMarkdownPaste).toHaveBeenCalledWith(

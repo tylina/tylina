@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use tylax::latex_math_to_typst_with_diagnostics;
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, is_valid_label_literal_id};
 
+use crate::markdown_math::normalize_markdown_math_delimiters;
 use crate::math::{longest_backtick_run, raw_literal};
 
 const MITEX_PACKAGE: &str = "@preview/mitex:0.2.7";
@@ -50,9 +51,10 @@ pub fn convert_markdown_to_typst_with_mode(
     markdown: &str,
     math_conversion_mode: MathConversionMode,
 ) -> Result<MarkdownConversion, String> {
+    let markdown = normalize_markdown_math_delimiters(markdown);
     let html_tags = HtmlTagMap::new();
     let output = cmarker_typst::run(
-        markdown,
+        &markdown,
         Options {
             html_tags: &html_tags,
             label_prefix: "",
@@ -498,6 +500,36 @@ mod tests {
     }
 
     #[test]
+    fn converts_bracket_and_dollar_markdown_math_delimiters() {
+        let converted = convert_markdown_to_typst_with_mode(
+            concat!(
+                "Inline \\(E = mc^2\\).\n\n",
+                "\\[\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n\\]\n\n",
+                "$$y=\\pi r^2$$"
+            ),
+            MathConversionMode::Mitex,
+        )
+        .expect("all supported Markdown math delimiters should convert");
+
+        assert!(converted.source.contains("#mi(`E = mc^2`)"));
+        assert!(
+            converted
+                .source
+                .contains("#mitex(`\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n`)"),
+            "{}",
+            converted.source
+        );
+        assert!(converted.source.contains("#mitex(`y=\\pi r^2`)"));
+        assert_eq!(
+            converted.math,
+            MarkdownMathRequirements {
+                inline: true,
+                display: true,
+            }
+        );
+    }
+
+    #[test]
     fn chooses_a_safe_raw_delimiter_for_math() {
         let converted = convert_markdown_to_typst_with_mode("$a`b$", MathConversionMode::Mitex)
             .expect("math containing a backtick should convert");
@@ -638,7 +670,7 @@ mod tests {
     #[test]
     fn converts_markdown_math_to_native_typst_with_tylax() {
         let converted = convert_markdown_to_typst_with_mode(
-            "Energy $E = mc^2$.\n\n$$x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$$",
+            "Energy \\(E = mc^2\\).\n\n\\[\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n\\]",
             MathConversionMode::NativeTypst,
         )
         .expect("Tylax math should produce valid native Typst source");

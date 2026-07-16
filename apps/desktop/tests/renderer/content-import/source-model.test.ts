@@ -62,6 +62,35 @@ describe('content import source tabs', () => {
     })
   })
 
+  test('prefers plain text over RTF when Office HTML has no semantic structure', () => {
+    let id = 0
+    const rtf = '{\\\\rtf1\\\\ansi \\\\b Important\\\\b0}'
+    const result = createClipboardContentImportSources({
+      payload: {
+        plainText: 'Important',
+        html: '<div><span style="font-weight: 700">Important</span></div>',
+        rtf,
+        representations: [
+          { mimeType: 'text/plain', text: 'Important' },
+          {
+            mimeType: 'text/html',
+            text: '<div><span style="font-weight: 700">Important</span></div>'
+          },
+          { mimeType: 'text/rtf', text: rtf }
+        ]
+      },
+      createId: () => `source-${id++}`,
+      emptyLabel: 'Untitled'
+    })
+
+    const active = result.sources.find((source) => source.id === result.activeSourceId)
+    expect(active).toMatchObject({
+      mimeType: 'text/plain',
+      selectedFormat: 'plain'
+    })
+    expect(result.sources.some((source) => source.mimeType === 'text/rtf')).toBe(true)
+  })
+
   test('keeps Office MathML and RTF as inspectable source tabs and prefers MathML', () => {
     let id = 0
     const mathml = '<math><mi>x</mi></math>'

@@ -10,6 +10,7 @@ path = "src/lib.rs"
 [dependencies]
 base64 = "0.22"
 cmarker-typst = { git = "https://github.com/SabrinaJewson/cmarker.typ.git", rev = "9a977a59aa02f142deaa85bf71afc51009e9287c" }
+markdown-it = { version = "=0.6.1", default-features = false }
 mitex-parser = "=0.2.4"
 pulldown-cmark = { git = "https://github.com/SabrinaJewson/pulldown-cmark.rs", rev = "4203ce5bd8ef79f67357717d2b728579f3dec294", default-features = false, features = ["hashbrown"] }
 reflexo-vec2svg = { version = "0.8.0-rc3", features = ["no-content-hint"] }

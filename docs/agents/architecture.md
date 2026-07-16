@@ -219,7 +219,7 @@ Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported
 
 图片插入复用 Tinymist `interactCodeContext(modeAt)`，不在 renderer 猜语法环境。剪贴板 paste 与“插入 → 图像”的系统剪贴板/本地文件入口只在输入来源上不同：Electron main 读取用户明确选择的 bytes，preload 传递受限结构，Renderer 捕获 exact canonical target 并提交同一 source/resource mutation。Electron main 是 `assets/` 路径分配、collision-free 写入与失败清理的唯一 owner。真实 workspace 写绝不能通过 folder refresh/baseline replace 冒充 source edit，否则会重置 Monaco history；repository 必须在一个 revision snapshot 中同时发布新 resource 与 image reference。
 
-系统剪贴板经过受限的 `EditorClipboardPayload` IPC/DOM boundary，只暴露 plain text、HTML、RTF、Microsoft 365 的 `MathML`/`MathML Presentation`、显式 Markdown/TeX MIME、Tylina Typst MIME 与代码编辑器 metadata；Import Content 可额外保留这些获准 text MIME 的有序原始 representations，但不能枚举或传递任意 binary/system clipboard flavor。Office MathML 按其 clipboard contract 解码为 UTF-16LE；HTML 是 Word/PowerPoint 正文和 Excel 表格的首选富文本来源，RTF 只在 HTML 缺失或不含可保留语义时由真实 RTF parser 降级使用。格式优先级先看明确 MIME，再看 VS Code/Monaco language metadata，最后才由 provider 使用真实 Typst AST、CommonMark event stream 与 MiTeX parser tree 分类 plain/Markdown/Typst/HTML/TeX；不得从纯文本标记、函数名、CSS class、可见排版文本或正则猜内容语言。代码编辑器 metadata 必须压过语法着色 HTML。Renderer 的 clipboard adapter 决定 smart/plain/rich/Markdown intent，再把 resulting text 交给当前 surface owner。
+系统剪贴板经过受限的 `EditorClipboardPayload` IPC/DOM boundary，只暴露 plain text、HTML、RTF、Microsoft 365 的 `MathML`/`MathML Presentation`、显式 Markdown/TeX MIME、Tylina Typst MIME 与代码编辑器 metadata；Import Content 可额外保留这些获准 text MIME 的有序原始 representations，但不能枚举或传递任意 binary/system clipboard flavor。Office MathML 按其 clipboard contract 解码为 UTF-16LE；HTML 是 Word/PowerPoint 正文和 Excel 表格的唯一自动富文本来源；HTML 缺失、degraded、unsupported 或不含可保留语义时自动回退 exact `text/plain`。RTF 不参与任何 paste 或 Import Content 默认选择，只在用户显式选择 RTF Source/format 时由真实 RTF parser 解释。格式优先级先看明确 MIME，再看 VS Code/Monaco language metadata，最后才由 provider 使用真实 Typst AST、CommonMark event stream 与 MiTeX parser tree 分类 plain/Markdown/Typst/HTML/TeX；不得从纯文本标记、函数名、CSS class、可见排版文本或正则猜内容语言。代码编辑器 metadata 必须压过语法着色 HTML。Renderer 的 clipboard adapter 决定 smart/plain/rich/Markdown intent，再把 resulting text 交给当前 surface owner。
 
 Rich HTML 先由 HTML/HAST parser 转成 MDAST/Markdown，Markdown 再由 sidecar 中固定版本的 cmarker 转成 Typst。带 TeX annotation 的 Web MathML 直接生成 MDAST math；Microsoft 365 的 Presentation MathML 则先由专用 MathML parser 转成 TeX，再进入同一路径。只有渲染 DOM 而没有 TeX/MathML/accessibility 等价项的公式必须报告 unsupported/degraded，不能伪造公式。cmarker 的 math 节点经 Typst AST 转成 MiTeX `mi`/`mitex` 调用，provider 在 exact workspace/range 用真实 Typst 编译探测可用绑定，并在整次 paste 开头至多导入一次缺失项。完整 `.tex` 文本或显式 TeX MIME 由 provider 中精确锁定版本的 Tylax AST converter 生成可切换的 Typst 候选；Tylina 不自行维护正则或命令特判的 TeX 翻译器。HTML image 节点由 Renderer 生成下载计划，Electron main 仅接受 `data:`/public `http(s):`，使用 Chromium 网络栈与系统代理，限制重定向、MIME、单项/总大小并拒绝私网目标；失败图片按项跳过。成功的 `assets/` resource 与 source replacement 通过 repository workspace edit 原子发布，stale/失败则按 exact bytes 清理。
 
@@ -291,6 +291,7 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 - Lens trigger 与 preview 不污染 canonical source、Source Monaco 或 history；
 - Lens replacement range 在打开时固定，placeholder/remap 不得吞掉相邻空行；
+- Import Content 的 CommonMark parser 已确认 heading/list/table 等块结构时，块内 math 节点中的 TeX 命令不能把整份文档重分类为 TeX；
 - 中文 IME preedit 可预览，确认只提交一次，确认后的首个普通字符不丢失；
 - Compile pending 不卸载 input bridge，不丢快速输入；
 - SVG 页面清晰、多页可滚动、模式或项目切换后不白屏；

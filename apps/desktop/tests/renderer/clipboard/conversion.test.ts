@@ -52,7 +52,7 @@ describe('clipboard conversion boundary', () => {
     })).toEqual({ text: source, kind: 'plain-text' })
   })
 
-  test('leaves Markdown and rich text for provider-backed conversion', () => {
+  test('leaves Markdown for provider conversion and keeps a rich-text plain fallback', () => {
     expect(resolveClipboardTextPaste({
       mode: 'markdown',
       payload: { plainText: '# Heading', html: '' }
@@ -60,7 +60,7 @@ describe('clipboard conversion boundary', () => {
     expect(resolveClipboardTextPaste({
       mode: 'rich-text',
       payload: { plainText: 'Heading', html: '<h1>Heading</h1>' }
-    })).toBeNull()
+    })).toEqual({ text: 'Heading', kind: 'plain-text' })
   })
 
   test('lets explicit plain-text paste bypass HTML', () => {

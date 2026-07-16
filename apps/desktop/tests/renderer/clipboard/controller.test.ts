@@ -261,14 +261,10 @@ describe('editor clipboard controller', () => {
     )
   })
 
-  test('uses semantic RTF when PowerPoint HTML only contains visual styling', async () => {
+  test('uses plain text when PowerPoint HTML only contains visual styling', async () => {
     const state = createCaretState('Before ', 7)
-    let session: Parameters<NonNullable<Parameters<typeof createEditorClipboardController>[0]['onPasteSessionChange']>>[0] = null
     const paste = vi.fn(() => ({ status: 'applied' }))
-    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
-      source: '#strong[Important]',
-      importedMath: { inline: false, display: false }
-    })
+    const prepareMarkdownPaste = vi.fn()
     const controller = createEditorClipboardController({
       editorState: () => state,
       sourceCommands: { paste } as unknown as DocumentSourceCommands,
@@ -276,8 +272,7 @@ describe('editor clipboard controller', () => {
       documentIntelligence: {
         prepareMarkdownPaste,
         prepareContentPaste: vi.fn().mockResolvedValue(contentPastePlan({ text: 'Important' }))
-      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
-      onPasteSessionChange: (next) => { session = next }
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
     })
     const event = createClipboardEvent('documentSurface', new Map([
       ['text/plain', 'Important'],
@@ -287,10 +282,33 @@ describe('editor clipboard controller', () => {
 
     expect(controller.handlePasteCapture(event)).toBe(true)
     await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
-    expect(prepareMarkdownPaste).toHaveBeenCalledWith(expect.objectContaining({
-      markdown: '**Important**\n'
-    }))
-    expect(session).toMatchObject({ origins: { html: 'text/rtf' } })
+    expect(paste).toHaveBeenCalledWith('Important')
+    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
+  })
+
+  test('does not use RTF for an explicit rich-text paste', () => {
+    const state = createCaretState('Before ', 7)
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn()
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
+    })
+
+    expect(controller.paste({
+      mode: 'rich-text',
+      payload: {
+        plainText: 'Important',
+        html: '',
+        rtf: '{\\\\rtf1\\\\ansi \\\\b Important\\\\b0}'
+      }
+    })).toBe(true)
+    expect(paste).toHaveBeenCalledWith('Important')
+    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
   })
 
   test('inserts the provider-converted Typst candidate for explicit TeX MIME', async () => {

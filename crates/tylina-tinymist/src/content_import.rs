@@ -8,6 +8,7 @@ use crate::markdown::{
     MarkdownMathBindings, MarkdownPastePlan, MathConversionMode,
     convert_markdown_to_typst_with_mode, plan_markdown_paste,
 };
+use crate::markdown_math::normalize_markdown_math_delimiters;
 
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -74,14 +75,20 @@ pub fn detect_content_input_format(text: &str) -> ContentInputFormat {
 
     let typst = typst_evidence(text);
     let tex = tex_evidence(text);
-    if tex.has_source_structure {
-        return ContentInputFormat::Tex;
+    if markdown.block_structure > 0 {
+        return ContentInputFormat::Markdown;
     }
-    if tex.valid && tex.score > 0 && tex.score > typst.score && tex.score >= markdown.markup {
+    if tex.has_source_structure {
         return ContentInputFormat::Tex;
     }
     if typst.valid && typst.score > 0 && typst.score >= markdown.markup {
         return ContentInputFormat::Typst;
+    }
+    if tex.valid && tex.score > 0 && tex.score > typst.score && tex.score > markdown.markup {
+        return ContentInputFormat::Tex;
+    }
+    if markdown.markup > 0 && markdown.markup >= tex.score {
+        return ContentInputFormat::Markdown;
     }
     if tex.valid && tex.score > 0 && tex.score >= markdown.markup {
         return ContentInputFormat::Tex;
@@ -127,7 +134,6 @@ fn collect_tex_evidence(node: &TexSyntaxNode, evidence: &mut TexEvidence) {
             .is_some_and(|name| MERGED_SPEC.get(name).is_some())
         {
             evidence.score += 4;
-            evidence.has_source_structure = true;
         }
     }
     evidence.score += match node.kind() {
@@ -188,9 +194,11 @@ pub fn escape_plain_text_to_typst(text: &str) -> String {
 struct MarkdownEvidence {
     markup: usize,
     html: usize,
+    block_structure: usize,
 }
 
 fn markdown_evidence(text: &str) -> MarkdownEvidence {
+    let text = normalize_markdown_math_delimiters(text);
     let options = Options::ENABLE_TABLES
         | Options::ENABLE_FOOTNOTES
         | Options::ENABLE_STRIKETHROUGH
@@ -198,29 +206,35 @@ fn markdown_evidence(text: &str) -> MarkdownEvidence {
         | Options::ENABLE_MATH
         | Options::ENABLE_GFM;
     let mut evidence = MarkdownEvidence::default();
-    for event in Parser::new_ext(text, options) {
+    for event in Parser::new_ext(&text, options) {
         match event {
             Event::Start(tag) => {
-                evidence.markup += match tag {
-                    Tag::Heading { .. } | Tag::CodeBlock(_) | Tag::Table(_) => 4,
+                let (markup, block_structure) = match tag {
+                    Tag::Heading { .. } | Tag::CodeBlock(_) | Tag::Table(_) => (4, 4),
                     Tag::BlockQuote(_)
                     | Tag::List(_)
                     | Tag::FootnoteDefinition(_)
-                    | Tag::DefinitionList => 3,
-                    Tag::Link { .. } | Tag::Image { .. } | Tag::Strong => 3,
-                    Tag::Emphasis | Tag::Strikethrough => 2,
+                    | Tag::DefinitionList => (3, 3),
+                    Tag::Link { .. } | Tag::Image { .. } | Tag::Strong => (3, 0),
+                    Tag::Emphasis | Tag::Strikethrough => (2, 0),
                     Tag::HtmlBlock => {
                         evidence.html += 5;
-                        0
+                        (0, 0)
                     }
-                    _ => 0,
+                    _ => (0, 0),
                 };
+                evidence.markup += markup;
+                evidence.block_structure += block_structure;
             }
             Event::Code(_) | Event::InlineMath(_) | Event::DisplayMath(_) => {
                 evidence.markup += 2;
             }
             Event::Html(_) | Event::InlineHtml(_) => evidence.html += 4,
-            Event::FootnoteReference(_) | Event::Rule | Event::TaskListMarker(_) => {
+            Event::Rule => {
+                evidence.markup += 3;
+                evidence.block_structure += 3;
+            }
+            Event::FootnoteReference(_) | Event::TaskListMarker(_) => {
                 evidence.markup += 3;
             }
             _ => {}
@@ -321,6 +335,36 @@ mod tests {
         assert_eq!(
             detect_content_input_format(&latex_with_markdown_like_body),
             ContentInputFormat::Tex
+        );
+    }
+
+    #[test]
+    fn markdown_document_with_latex_math_delimiters_is_not_a_tex_document() {
+        let markdown = concat!(
+            "# 数学公式 Markdown 示例\n\n",
+            "这是一份包含常见数学公式的完整 Markdown 示例。\n\n",
+            "## 1. 行内公式\n\n",
+            "爱因斯坦的质能方程为 \\(E=mc^2\\)。\n\n",
+            "圆的面积公式为 \\(S=\\pi r^2\\)，周长公式为 \\(C=2\\pi r\\)。\n\n",
+            "## 2. 独立公式\n\n",
+            "一元二次方程\n\n",
+            "\\[\nax^2+bx+c=0\n\\]\n\n",
+            "的求根公式为\n\n",
+            "\\[\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n\\]\n\n",
+            "其中 \\(a\\ne 0\\)。\n"
+        );
+
+        let markdown_evidence = markdown_evidence(markdown);
+        let tex_evidence = tex_evidence(markdown);
+        let typst_evidence = typst_evidence(markdown);
+        assert_eq!(
+            detect_content_input_format(markdown),
+            ContentInputFormat::Markdown,
+            "markdown={}, tex={} (structure={}), typst={}",
+            markdown_evidence.markup,
+            tex_evidence.score,
+            tex_evidence.has_source_structure,
+            typst_evidence.score
         );
     }
 

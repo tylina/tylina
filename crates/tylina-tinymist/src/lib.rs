@@ -7,6 +7,7 @@ mod document_input;
 mod document_setup;
 mod error;
 mod markdown;
+mod markdown_math;
 mod math;
 mod mermaid;
 mod rendered;

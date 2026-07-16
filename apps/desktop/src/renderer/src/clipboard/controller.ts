@@ -32,8 +32,8 @@ import {
   type PreparedHtmlToMarkdown
 } from './html-to-markdown'
 import {
-  hasRichClipboardRepresentation,
-  richClipboardHtmlCandidates
+  automaticRichClipboardHtmlCandidates,
+  hasRichClipboardRepresentation
 } from './office-rich-text'
 import {
   createContentImportCandidates,
@@ -239,12 +239,7 @@ function resolveHtmlPaste(
   if (!shouldConvertHtml) return null
 
   const candidate = prepareRichClipboardCandidate(command, command.mode === 'smart')
-  if (!candidate) {
-    if (command.mode === 'rich-text') {
-      console.error('Rich-text paste cannot be converted without losing semantics')
-    }
-    return null
-  }
+  if (!candidate) return null
   return candidate.prepared
 }
 
@@ -524,7 +519,7 @@ function prepareRichClipboardCandidate(
   command: EditorPasteCommand,
   requireRichSemantics: boolean
 ): PreparedRichClipboardCandidate | null {
-  for (const candidate of richClipboardHtmlCandidates(command.payload)) {
+  for (const candidate of automaticRichClipboardHtmlCandidates(command.payload)) {
     const prepared = prepareHtmlToMarkdown(candidate.html)
     if (
       prepared.fidelity === 'lossless' &&

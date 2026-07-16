@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  automaticRichClipboardHtmlCandidates,
   resolveRichClipboardHtml,
   richClipboardHtmlCandidates
 } from '../../../src/renderer/src/clipboard/office-rich-text'
@@ -20,7 +21,7 @@ describe('Office rich clipboard source resolution', () => {
     })
   })
 
-  test('parses RTF semantically only when HTML is unavailable', () => {
+  test('parses RTF when it is explicitly resolved without HTML', () => {
     const result = resolveRichClipboardHtml({
       plainText: 'Bold and italic',
       html: '',
@@ -32,7 +33,7 @@ describe('Office rich clipboard source resolution', () => {
     expect(result?.html).toContain('<em>italic</em>')
   })
 
-  test('keeps RTF as a semantic fallback beside styling-only PowerPoint HTML', () => {
+  test('keeps RTF available for explicit resolution beside Office HTML', () => {
     const candidates = richClipboardHtmlCandidates({
       plainText: 'Important',
       html: '<div><span style="font-weight: 700">Important</span></div>',
@@ -41,5 +42,18 @@ describe('Office rich clipboard source resolution', () => {
 
     expect(candidates.map(({ origin }) => origin)).toEqual(['text/html', 'text/rtf'])
     expect(candidates[1].html).toContain('<strong>Important</strong>')
+  })
+
+  test('excludes RTF from automatic rich clipboard candidates', () => {
+    const candidates = automaticRichClipboardHtmlCandidates({
+      plainText: 'Important',
+      html: '<div><span style="font-weight: 700">Important</span></div>',
+      rtf: '{\\\\rtf1\\\\ansi \\\\b Important\\\\b0}'
+    })
+
+    expect(candidates).toEqual([{
+      html: '<div><span style="font-weight: 700">Important</span></div>',
+      origin: 'text/html'
+    }])
   })
 })

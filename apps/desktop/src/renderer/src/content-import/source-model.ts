@@ -224,6 +224,5 @@ function preferredClipboardRepresentation(
       return find('text/html')
     }
   }
-  if (payload.rtf !== undefined) return find(RTF_CLIPBOARD_MIME)
   return find('text/plain')
 }

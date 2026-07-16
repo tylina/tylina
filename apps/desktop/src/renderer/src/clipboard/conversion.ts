@@ -80,7 +80,7 @@ export function resolveClipboardTextPaste({
   if (mode === 'plain-text') {
     return payload.plainText ? { text: payload.plainText, kind: 'plain-text' } : null
   }
-  if (mode === 'markdown' || mode === 'rich-text') {
+  if (mode === 'markdown') {
     return null
   }
   if (payload.typstSource !== undefined) {
