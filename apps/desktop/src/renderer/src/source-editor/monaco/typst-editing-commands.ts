@@ -168,10 +168,12 @@ export function registerTypstEditingCommands({
 
   const disposables: monaco.IDisposable[] = [
     ...(pageBreakShortcut ? [editor.addAction({
-      id: 'tylina.typst.insert-line-after-or-page-break',
-      label: 'Insert list item or page break',
-      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
-      run: () => runTrackedCommand('insertLineAfterOrPageBreak')
+      id: 'tylina.typst.insert-page-break',
+      label: 'Insert page break',
+      keybindings: [
+        monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter
+      ],
+      run: () => runTrackedCommand('insertPageBreak')
     })] : []),
     editor.addAction({
       id: 'tylina.typst.indent-lines',

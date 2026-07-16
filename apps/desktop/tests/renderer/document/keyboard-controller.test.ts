@@ -148,7 +148,7 @@ describe('document keyboard controller', () => {
     expect(controls.targetResolution.resolveDocumentDeletion).not.toHaveBeenCalled()
   })
 
-  test('routes list Tab, universal line indentation, and page-break shortcuts through provider commands', () => {
+  test('restores Cmd+Enter line insertion and moves page breaks to Shift+Cmd+Enter', () => {
     const controls = createControls()
 
     routeDocumentKeyboardEvent(keyboardEvent('Tab'), controls)
@@ -156,14 +156,19 @@ describe('document keyboard controller', () => {
     routeDocumentKeyboardEvent(keyboardEvent(']', { metaKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent('[', { ctrlKey: true }), controls)
     routeDocumentKeyboardEvent(keyboardEvent('Enter', { metaKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Enter', {
+      metaKey: true,
+      shiftKey: true
+    }), controls)
 
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(1, 'indentList')
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(2, 'outdentList')
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(3, 'indentLines')
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(4, 'outdentLines')
+    expect(controls.sourceCommands.insertLineBelow).toHaveBeenCalledOnce()
     expect(controls.sourceCommands.execute).toHaveBeenNthCalledWith(
       5,
-      'insertLineAfterOrPageBreak'
+      'insertPageBreak'
     )
   })
 })
@@ -178,6 +183,7 @@ function createControls(): DocumentKeyboardControls {
     history: vi.fn(),
     sourceCommands: {
       execute: vi.fn(),
+      insertLineBelow: vi.fn(),
       insertText: vi.fn(),
       isProgressiveInputActive: vi.fn(() => false),
       deleteProgressiveInputBackward: vi.fn(() => false)

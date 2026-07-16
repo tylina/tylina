@@ -260,8 +260,7 @@ export function SourceLensMonacoEditor({
         model,
         prepareSourceCommand: window.tylina?.documentIntelligence.prepareSourceCommand,
         continueListOnEnter: false,
-        continueListOnShiftEnter: true,
-        pageBreakShortcut: false
+        continueListOnShiftEnter: true
       }),
       editor.onDidChangeModelContent(() => {
         const nextValue = model.getValue()
@@ -370,6 +369,11 @@ export function SourceLensMonacoEditor({
 
         if (sourceLensEnterIntent === 'insert-newline') {
           editor.trigger('source-lens', 'lineBreakInsert', {})
+          return
+        }
+
+        if (sourceLensEnterIntent === 'insert-line-after') {
+          editor.trigger('source-lens', 'editor.action.insertLineAfter', {})
           return
         }
 

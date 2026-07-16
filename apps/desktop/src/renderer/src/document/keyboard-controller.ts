@@ -8,6 +8,7 @@ import {
   createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
   isDocumentInsertLineBelowShortcut,
+  isDocumentInsertPageBreakShortcut,
   isDocumentPrimaryArrowShortcut,
   isDocumentWordBackspaceShortcut,
   isExpandSelectionShortcut,
@@ -28,6 +29,7 @@ export interface DocumentKeyboardControls {
   history(direction: 'undo' | 'redo'): void
   sourceCommands: {
     execute(command: SourceCommandKind): unknown
+    insertLineBelow(): unknown
     insertText(text: string): unknown
     isProgressiveInputActive(): boolean
     deleteProgressiveInputBackward(): boolean
@@ -78,7 +80,12 @@ export function routeDocumentKeyboardEvent(
   }
   if (isDocumentInsertLineBelowShortcut(event) && controls.hasSourceSelection) {
     event.preventDefault()
-    controls.sourceCommands.execute('insertLineAfterOrPageBreak')
+    controls.sourceCommands.insertLineBelow()
+    return
+  }
+  if (isDocumentInsertPageBreakShortcut(event) && controls.hasSourceSelection) {
+    event.preventDefault()
+    controls.sourceCommands.execute('insertPageBreak')
     return
   }
   if (

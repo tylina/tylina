@@ -56,7 +56,7 @@ export type SourceLensBoundaryArrowKey =
   | 'ArrowRight'
   | 'ArrowUp'
   | 'ArrowDown'
-export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline'
+export type SourceLensEnterKeyIntent = 'commit' | 'insert-newline' | 'insert-line-after'
 export type SourceLensBackspaceKeyIntent = 'finish-left'
 
 export interface SourceLensTriggerOptions {
@@ -332,7 +332,11 @@ export function createSourceLensEnterKeyIntent({
     return null
   }
 
-  if (!altKey && !ctrlKey && (metaKey || shiftKey)) {
+  if (!altKey && !ctrlKey && metaKey && !shiftKey) {
+    return 'insert-line-after'
+  }
+
+  if (!altKey && !ctrlKey && !metaKey && shiftKey) {
     return 'insert-newline'
   }
 

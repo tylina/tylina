@@ -148,35 +148,24 @@ fn preserves_plain_source_indentation_after_enter() {
 }
 
 #[test]
-fn command_enter_continues_nested_lists_or_inserts_a_page_break() {
+fn shifted_command_enter_inserts_a_page_break_in_text_or_lists() {
     let nested = "  - item";
     let list_plan = prepare_source_command(
         nested,
         nested.len(),
         nested.len(),
-        SourceCommandKind::InsertLineAfterOrPageBreak,
+        SourceCommandKind::InsertPageBreak,
     )
     .unwrap()
     .unwrap();
-    assert_eq!(apply(nested, &list_plan), "  - item\n  - ");
-
-    let ordered = "3. item\n4. next";
-    let ordered_plan = prepare_source_command(
-        ordered,
-        "3. item".len(),
-        "3. item".len(),
-        SourceCommandKind::InsertLineAfterOrPageBreak,
-    )
-    .unwrap()
-    .unwrap();
-    assert_eq!(apply(ordered, &ordered_plan), "3. item\n4. \n5. next");
+    assert_eq!(apply(nested, &list_plan), "  - item#pagebreak()\n");
 
     let text = "paragraph";
     let page_plan = prepare_source_command(
         text,
         text.len(),
         text.len(),
-        SourceCommandKind::InsertLineAfterOrPageBreak,
+        SourceCommandKind::InsertPageBreak,
     )
     .unwrap()
     .unwrap();

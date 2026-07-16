@@ -76,9 +76,7 @@ pub fn prepare_source_command(
         SourceCommandKind::OutdentList => change_list_indent(source, selection, false),
         SourceCommandKind::IndentLines => change_line_indent(source, selection, true),
         SourceCommandKind::OutdentLines => change_line_indent(source, selection, false),
-        SourceCommandKind::InsertLineAfterOrPageBreak => {
-            insert_line_after_or_page_break(source, selection.end)
-        }
+        SourceCommandKind::InsertPageBreak => insert_page_break(source, selection.end),
         SourceCommandKind::NormalizeOrderedLists => normalize_ordered_lists(source, selection),
     };
     Ok(plan)
@@ -594,54 +592,10 @@ fn next_line_start(source: &str, line_start: usize) -> Option<usize> {
         .map(|offset| line_start + offset + 1)
 }
 
-fn insert_line_after_or_page_break(source: &str, offset: usize) -> Option<SourceCommandPlan> {
-    let parsed = Source::detached(source);
-    let root = LinkedNode::new(parsed.root());
-    let leaf = root
-        .leaf_at(offset, Side::Before)
-        .or_else(|| root.leaf_at(offset, Side::After));
-    let in_list = leaf
-        .as_ref()
-        .and_then(|node| ancestor_of_any_kind(node, &[SyntaxKind::ListItem, SyntaxKind::EnumItem]));
+fn insert_page_break(source: &str, offset: usize) -> Option<SourceCommandPlan> {
     let line_end = source[offset..]
         .find('\n')
         .map_or(source.len(), |position| offset + position);
-    if let Some(item) = in_list {
-        let marker = item.children().find(|child| {
-            matches!(
-                child.kind(),
-                SyntaxKind::ListMarker | SyntaxKind::EnumMarker
-            )
-        })?;
-        let marker_text = if marker.kind() == SyntaxKind::ListMarker {
-            "-".into()
-        } else if marker.get().leaf_text() == "+" {
-            "+".into()
-        } else {
-            let number = marker
-                .get()
-                .leaf_text()
-                .trim_end_matches('.')
-                .parse::<u64>()
-                .ok()?;
-            format!("{}.", number + 1)
-        };
-        let item_line_start = source[..marker.range().start]
-            .rfind('\n')
-            .map_or(0, |position| position + 1);
-        let replacement = format!(
-            "\n{}{marker_text} ",
-            &source[item_line_start..marker.range().start]
-        );
-        let caret = line_end + replacement.len();
-        let plan = single_edit_plan(line_end..line_end, replacement, caret, caret);
-        let explicit_ordered = marker.kind() == SyntaxKind::EnumMarker && marker_text != "+";
-        return Some(normalize_explicit_ordered_plan(
-            source,
-            plan,
-            explicit_ordered,
-        ));
-    }
     let replacement = "#pagebreak()\n".to_owned();
     let caret = line_end + replacement.len();
     Some(single_edit_plan(

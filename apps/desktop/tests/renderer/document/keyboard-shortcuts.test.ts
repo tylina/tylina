@@ -7,6 +7,7 @@ import {
   createDocumentPrimaryArrowGranularity,
   isDocumentArrowKey,
   isDocumentInsertLineBelowShortcut,
+  isDocumentInsertPageBreakShortcut,
   isDocumentPrimaryArrowShortcut,
   isDocumentWordBackspaceShortcut,
   isExpandSelectionShortcut,
@@ -78,6 +79,14 @@ describe('document keyboard shortcuts', () => {
       isDocumentInsertLineBelowShortcut(
         event({ key: 'Enter', metaKey: true, shiftKey: true })
       )
+    ).toBe(false)
+    expect(
+      isDocumentInsertPageBreakShortcut(
+        event({ key: 'Enter', metaKey: true, shiftKey: true })
+      )
+    ).toBe(true)
+    expect(
+      isDocumentInsertPageBreakShortcut(event({ key: 'Enter', metaKey: true }))
     ).toBe(false)
   })
 

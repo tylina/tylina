@@ -179,7 +179,7 @@ pub enum SourceCommandKind {
     OutdentList,
     IndentLines,
     OutdentLines,
-    InsertLineAfterOrPageBreak,
+    InsertPageBreak,
     NormalizeOrderedLists,
 }
 

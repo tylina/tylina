@@ -933,6 +933,7 @@ export function App({
       history: (direction) => editorHistoryCommandRef.current(direction),
       sourceCommands: {
         execute: executeCurrentSourceCommand,
+        insertLineBelow: () => documentSourceCommandsRef.current?.insertLineBelow(),
         insertText: documentPlannedInput.insertText,
         isProgressiveInputActive: documentPlannedInput.isProgressiveInputActive,
         deleteProgressiveInputBackward: documentPlannedInput.deleteProgressiveInputBackward

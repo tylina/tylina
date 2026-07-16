@@ -342,7 +342,7 @@ describe('source lens session boundary', () => {
     })
   })
 
-  test('treats bare Enter as commit and modified Enter as lens-local newline input', () => {
+  test('keeps Cmd+Enter as line-below and leaves Shift+Cmd+Enter for page break', () => {
     expect(
       createSourceLensEnterKeyIntent({
         key: 'Enter',
@@ -372,7 +372,7 @@ describe('source lens session boundary', () => {
         shiftKey: false,
         suggestWidgetVisible: false
       })
-    ).toBe('insert-newline')
+    ).toBe('insert-line-after')
     expect(
       createSourceLensEnterKeyIntent({
         key: 'Enter',
@@ -383,6 +383,16 @@ describe('source lens session boundary', () => {
         suggestWidgetVisible: false
       })
     ).toBe('insert-newline')
+    expect(
+      createSourceLensEnterKeyIntent({
+        key: 'Enter',
+        altKey: false,
+        ctrlKey: false,
+        metaKey: true,
+        shiftKey: true,
+        suggestWidgetVisible: false
+      })
+    ).toBeNull()
     expect(
       createSourceLensEnterKeyIntent({
         key: 'Enter',

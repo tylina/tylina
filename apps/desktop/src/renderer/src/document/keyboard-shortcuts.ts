@@ -91,6 +91,12 @@ export function isDocumentInsertLineBelowShortcut(
   )
 }
 
+export function isDocumentInsertPageBreakShortcut(
+  event: KeyboardShortcutEvent
+): boolean {
+  return isPrimaryModifier(event) && event.shiftKey && event.key === 'Enter'
+}
+
 export function isDocumentArrowKey(key: string): key is DocumentArrowKey {
   return key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown'
 }

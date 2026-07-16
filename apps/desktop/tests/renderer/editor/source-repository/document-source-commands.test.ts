@@ -134,6 +134,26 @@ describe('DocumentSourceCommands', () => {
     expect(readWorkspaceMainSource(harness.flush().workspace)).toBe('Before ')
   })
 
+  test('inserts a line below the current source line and moves the caret there', () => {
+    const source = 'Alpha beta\nOmega'
+    const initial = applySelectedSourceRange(
+      createInitialEditorState(source),
+      createCollapsedSourceRange({
+        source,
+        mainFilePath: '/untitled/main.typ',
+        offset: 2
+      })
+    )
+    const harness = createHarnessFromState(initial)
+
+    expect(harness.commands.insertLineBelow()?.status).toBe('applied')
+
+    const state = harness.flush()
+    expect(readWorkspaceMainSource(state.workspace)).toBe('Alpha beta\n\nOmega')
+    expect(state.selectedSourceRange?.start.offset).toBe('Alpha beta\n'.length)
+    expect(state.selectedSourceRange?.end.offset).toBe('Alpha beta\n'.length)
+  })
+
   test('commits rich paste source and image resources in one workspace edit', () => {
     const harness = createHarness('Before ')
     const resource = {
