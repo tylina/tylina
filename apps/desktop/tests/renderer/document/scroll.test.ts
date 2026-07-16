@@ -43,6 +43,24 @@ describe('document scroll visibility', () => {
     expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([lensRect])
   })
 
+  test('scrolls to the primary caret without combining duplicate rendered occurrences', () => {
+    const documentSurface = document.createElement('section')
+    const outlineCaret = document.createElement('span')
+    const bodyCaret = document.createElement('span')
+    const outlineRect = DOMRect.fromRect({ x: 80, y: 120, width: 2, height: 16 })
+    const bodyRect = DOMRect.fromRect({ x: 90, y: 1920, width: 2, height: 22 })
+
+    outlineCaret.dataset.testid = 'source-caret'
+    outlineCaret.dataset.primary = 'false'
+    outlineCaret.getBoundingClientRect = () => outlineRect
+    bodyCaret.dataset.testid = 'source-caret'
+    bodyCaret.dataset.primary = 'true'
+    bodyCaret.getBoundingClientRect = () => bodyRect
+    documentSurface.append(outlineCaret, bodyCaret)
+
+    expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([bodyRect])
+  })
+
   test('scrolls only far enough to reveal a caret below the visible viewport', () => {
     const adjustment = createDocumentScrollAdjustment({
       viewport: {

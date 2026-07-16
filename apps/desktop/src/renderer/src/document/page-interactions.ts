@@ -27,6 +27,7 @@ import {
   isDocumentDragPastClickTolerance
 } from './pointer-interaction'
 import type { PreviewPagePoint, PreviewPagePointerPoint } from './preview-pane'
+import type { DocumentRenderedPositionPreference } from './use-rendered-source-feedback'
 
 type DocumentPageHitProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -39,6 +40,7 @@ interface DocumentDragAnchor extends PreviewPagePointerPoint {
 }
 
 export interface DocumentPageInteractions {
+  renderedPositionPreferenceRef: MutableRefObject<DocumentRenderedPositionPreference | null>
   handlePreviewPageDragStart(point: PreviewPagePointerPoint): void
   handlePreviewPageDragMove(point: PreviewPagePointerPoint): void
   handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void
@@ -58,6 +60,8 @@ export function useDocumentPageInteractions({
   sourceLensDraftRef: MutableRefObject<unknown | null>
 }): DocumentPageInteractions {
   const documentDragAnchorRef = useRef<DocumentDragAnchor | null>(null)
+  const renderedPositionPreferenceRef =
+    useRef<DocumentRenderedPositionPreference | null>(null)
   const documentDragRequestIdRef = useRef(0)
   const documentDragLastAppliedRequestIdRef = useRef(0)
 
@@ -67,6 +71,7 @@ export function useDocumentPageInteractions({
     clientPoint,
     shiftKey
   }: PreviewPagePointerPoint): void {
+    renderedPositionPreferenceRef.current = null
     if (sourceLensDraftRef.current) {
       return
     }
@@ -247,6 +252,7 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
+    renderedPositionPreferenceRef.current = null
     const sourceState = editorStateRef.current
 
     void resolveSourceRangeForPagePoint(sourceState, point)
@@ -270,6 +276,7 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPagePoint(point: PreviewPagePoint): void {
+    renderedPositionPreferenceRef.current = null
     if (sourceLensDraftRef.current) {
       return
     }
@@ -278,6 +285,16 @@ export function useDocumentPageInteractions({
 
     void resolveDocumentPointForPagePoint(sourceState, point)
       .then((resolution) => {
+        if (resolution && !resolution.blocked && resolution.target?.kind === 'text') {
+          renderedPositionPreferenceRef.current = {
+            filePath: resolution.target.range.filePath,
+            offset: resolution.target.range.start.offset,
+            pageIndex: point.pageIndex,
+            pagePoint: { ...point.pagePoint },
+            renderGeneration: sourceState.workspace.renderGeneration,
+            sourceRevision: sourceState.workspace.sourceRevision
+          }
+        }
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
@@ -392,6 +409,7 @@ export function useDocumentPageInteractions({
   }
 
   return {
+    renderedPositionPreferenceRef,
     handlePreviewPageDragStart,
     handlePreviewPageDragMove,
     handlePreviewPageDragEnd,

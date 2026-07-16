@@ -541,6 +541,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     isBrowsingWorkspaceWithoutMain
   })
   const {
+    renderedPositionPreferenceRef,
     handlePreviewPageDragStart,
     handlePreviewPageDragMove,
     handlePreviewPageDragEnd,
@@ -643,6 +644,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     editorState,
     editorStateRef,
     setEditorState,
+    renderedPositionPreferenceRef,
     onDocumentFeedbackTarget: handleDocumentFeedbackTarget
   })
   const sourceDocumentMirror = useSourceDocumentMirrorFeedback({

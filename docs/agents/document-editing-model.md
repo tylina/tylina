@@ -122,6 +122,7 @@ Document target 在进入状态机前还要经过 workspace 的文件导航策�
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，但不得按 figure、函数名、SVG DOM 或示例结构分支；
+- 同一个 source caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping 保留并显示全部真实 caret positions；本次 pointer hit 的 page-space point 只在同 revision/generation、同 file/offset 的一次 mapping 中，把所点击 occurrence 排为 primary。input bridge、滚动与 Slides page follow 使用 primary，其它 occurrence 仍作为次要 caret 显示。排序只比较真实 page index 与 rendered position 距离，不按 outline、heading、页码、DOM 顺序或可见文字识别；
 - nearest 属于普通单击，也可以在拖动超过 click tolerance 后分别解析 drag anchor/focus；因此从页面空白按下并拖过正文时，两个端点仍吸附到同一 physical page 上真实 provider-backed caret/semantic range，并形成 source-backed selection。pointerdown 本身不提前查询或改变 caret，普通点击语义不受影响。双击、hover/context probe 继续使用 exact hit。
 
 Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。

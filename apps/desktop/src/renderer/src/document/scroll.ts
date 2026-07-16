@@ -100,6 +100,16 @@ export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DO
     return [sourceLens.getBoundingClientRect()]
   }
 
+  const primaryCaret = documentSurface.querySelector<HTMLElement>(
+    '[data-testid="source-caret"][data-primary="true"]'
+  )
+  if (primaryCaret) {
+    const primaryCaretRect = primaryCaret.getBoundingClientRect()
+    if (primaryCaretRect.width > 0 || primaryCaretRect.height > 0) {
+      return [primaryCaretRect]
+    }
+  }
+
   const caretRects = queryVisibleElementClientRects(
     documentSurface,
     '[data-testid="source-caret"]'

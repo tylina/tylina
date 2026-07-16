@@ -163,6 +163,7 @@ describe('Document page interactions', () => {
     const resolveSourceRangeForHit = vi.fn().mockResolvedValue(resolvedRange)
     const stateRef = { current: firstRender }
     let controller: DocumentPageInteractions | null = null
+    let readRenderedPositionPreference = (): unknown => null
     const container = document.createElement('div')
     root = createRoot(container)
 
@@ -179,6 +180,8 @@ describe('Document page interactions', () => {
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
+            readRenderedPositionPreference = () =>
+              nextController.renderedPositionPreferenceRef.current
           }}
         />
       )
@@ -190,7 +193,7 @@ describe('Document page interactions', () => {
         pageIndex: 0,
         pagePoint: { x: 12, y: 16 }
       })
-      await Promise.resolve()
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
     })
 
     expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
@@ -202,6 +205,14 @@ describe('Document page interactions', () => {
       })
     )
     expect(stateRef.current.selectedSourceRange).toEqual(resolvedRange)
+    expect(readRenderedPositionPreference()).toEqual({
+      filePath: resolvedRange.filePath,
+      offset: 0,
+      pageIndex: 0,
+      pagePoint: { x: 12, y: 16 },
+      renderGeneration: currentRender.workspace.renderGeneration,
+      sourceRevision: currentRender.workspace.sourceRevision
+    })
   })
 
   test('keeps double-click range resolution in exact-hit mode', async () => {

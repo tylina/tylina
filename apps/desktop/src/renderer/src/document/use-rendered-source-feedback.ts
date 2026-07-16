@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Dispatch, RefObject, SetStateAction } from 'react'
+import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react'
 import type { SourceRange } from '@tylina/document-intelligence'
 
 import type {
@@ -27,6 +27,7 @@ interface DocumentRenderedFeedbackMappingOptions {
   editorState: EditorState
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
+  renderedPositionPreferenceRef: MutableRefObject<DocumentRenderedPositionPreference | null>
   onDocumentFeedbackTarget: (
     state: EditorState,
     target: Awaited<ReturnType<TylinaApi['documentIntelligence']['documentTargetForSourceOffset']>>
@@ -38,9 +39,15 @@ export function useDocumentRenderedFeedbackMapping({
   editorState,
   editorStateRef,
   setEditorState,
+  renderedPositionPreferenceRef,
   onDocumentFeedbackTarget
 }: DocumentRenderedFeedbackMappingOptions): void {
   const onDocumentFeedbackTargetRef = useRef(onDocumentFeedbackTarget)
+  const resolvedCaretMappingIdentityRef = useRef<string | null>(
+    editorState.selectedRenderedPositions.length > 0
+      ? createDocumentCaretMappingIdentity(editorState)
+      : null
+  )
   onDocumentFeedbackTargetRef.current = onDocumentFeedbackTarget
 
   useEffect(() => {
@@ -49,6 +56,13 @@ export function useDocumentRenderedFeedbackMapping({
     const shouldResolveCaret = canResolveSelectedRenderedCaret(editorState)
     const shouldResolveSelection = canResolveSelectedRenderedSelection(editorState)
     if (!shouldResolveCaret && !shouldResolveSelection) return
+    const caretMappingIdentity = createDocumentCaretMappingIdentity(editorState)
+    if (
+      shouldResolveCaret &&
+      editorState.selectedRenderedPositions.length > 0 &&
+      resolvedCaretMappingIdentityRef.current === caretMappingIdentity &&
+      !renderedPositionPreferenceRef.current
+    ) return
 
     const workspace = createEditorCompileWorkspace(editorState)
     const mappingRequestKey = createEditorCompileRequestKey(editorState)
@@ -81,6 +95,26 @@ export function useDocumentRenderedFeedbackMapping({
       .then((result) => {
         if (cancelled) return
 
+        const renderedPositionPreference = renderedPositionPreferenceRef.current
+        const preferredResult = result.kind === 'positions'
+          ? {
+              ...result,
+              positions: prioritizeRenderedPositionsForPoint({
+                positions: result.positions,
+                preference: renderedPositionPreference,
+                selectedRange,
+                renderGeneration: workspace.renderGeneration,
+                sourceRevision: workspace.sourceRevision
+              })
+            }
+          : result
+        if (renderedPositionPreferenceRef.current === renderedPositionPreference) {
+          renderedPositionPreferenceRef.current = null
+        }
+        if (preferredResult.kind === 'positions') {
+          resolvedCaretMappingIdentityRef.current = caretMappingIdentity
+        }
+
         const currentStateBeforeMapping = editorStateRef.current
         const canApplyMappingToCurrentState =
           currentStateBeforeMapping.activeEditingSurface === 'document' &&
@@ -93,8 +127,8 @@ export function useDocumentRenderedFeedbackMapping({
           currentStateBeforeMapping.preview.kind === 'typst' &&
           isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
 
-        if (canApplyMappingToCurrentState && result.kind === 'target') {
-          onDocumentFeedbackTargetRef.current(currentStateBeforeMapping, result.target)
+        if (canApplyMappingToCurrentState && preferredResult.kind === 'target') {
+          onDocumentFeedbackTargetRef.current(currentStateBeforeMapping, preferredResult.target)
         }
 
         setEditorState((currentState) => {
@@ -112,9 +146,9 @@ export function useDocumentRenderedFeedbackMapping({
             return currentState
           }
 
-          return result.kind === 'selection'
-            ? applySelectedRenderedSelectionBoxes(currentState, result.boxes)
-            : applyDocumentCaretMappingResult(currentState, result)
+          return preferredResult.kind === 'selection'
+            ? applySelectedRenderedSelectionBoxes(currentState, preferredResult.boxes)
+            : applyDocumentCaretMappingResult(currentState, preferredResult)
         })
       })
       .catch(() => undefined)
@@ -138,9 +172,76 @@ export function useDocumentRenderedFeedbackMapping({
     editorState.selectedSourceRange?.filePath,
     editorState.selectedSourceRange?.start.offset,
     editorState.selectedSourceRange?.end.offset,
+    editorState.selectedRenderedPositions.length,
     editorStateRef,
     setEditorState
   ])
+}
+
+function createDocumentCaretMappingIdentity(state: EditorState): string | null {
+  const range = state.selectedSourceRange
+  if (!range || range.start.offset !== range.end.offset) return null
+  return [
+    createEditorCompileRequestKey(state),
+    range.filePath,
+    range.start.offset
+  ].join(':')
+}
+
+export interface DocumentRenderedPositionPreference {
+  filePath: string
+  offset: number
+  pageIndex: number
+  pagePoint: { x: number; y: number }
+  renderGeneration: number
+  sourceRevision: number
+}
+
+export function prioritizeRenderedPositionsForPoint({
+  positions,
+  preference,
+  selectedRange,
+  renderGeneration,
+  sourceRevision
+}: {
+  positions: RenderedPosition[]
+  preference: DocumentRenderedPositionPreference | null
+  selectedRange: SourceRange
+  renderGeneration: number
+  sourceRevision: number
+}): RenderedPosition[] {
+  if (
+    !preference ||
+    preference.filePath !== selectedRange.filePath ||
+    preference.offset !== selectedRange.start.offset ||
+    preference.offset !== selectedRange.end.offset ||
+    preference.renderGeneration !== renderGeneration ||
+    preference.sourceRevision !== sourceRevision
+  ) {
+    return positions
+  }
+
+  return positions
+    .map((position, index) => ({ position, index }))
+    .sort((left, right) => {
+      const leftPageRank = left.position.pageIndex === preference.pageIndex ? 0 : 1
+      const rightPageRank = right.position.pageIndex === preference.pageIndex ? 0 : 1
+      if (leftPageRank !== rightPageRank) return leftPageRank - rightPageRank
+
+      const leftDistance = renderedPositionDistanceSquared(left.position, preference.pagePoint)
+      const rightDistance = renderedPositionDistanceSquared(right.position, preference.pagePoint)
+      return leftDistance - rightDistance || left.index - right.index
+    })
+    .map(({ position }) => position)
+}
+
+function renderedPositionDistanceSquared(
+  position: RenderedPosition,
+  point: { x: number; y: number }
+): number {
+  const deltaX = position.x - point.x
+  const deltaY = position.y + position.height / 2 - point.y
+  return deltaX * deltaX + deltaY * deltaY
 }
 
 export interface SourceDocumentMirrorRequest {

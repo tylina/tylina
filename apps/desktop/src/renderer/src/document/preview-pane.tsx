@@ -967,6 +967,7 @@ export function PreviewPane({
                       <span
                         aria-hidden="true"
                         className="sourceCaret"
+                        data-primary={selectedRenderedPositions[0] === position ? 'true' : 'false'}
                         data-testid="source-caret"
                         key={`${position.pageIndex}-${position.x}-${position.y}-${index}`}
                         style={{
