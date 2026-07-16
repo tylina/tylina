@@ -34,6 +34,10 @@ describe('Typst preview layout CSS: workspace split', () => {
     const workspaceViewCommandsSource = readFileSync(paths.workspaceViewCommandsPath, 'utf8')
     const styles = readRendererStyles(paths)
     const workspaceSidebarUiSource = readFileSync(paths.workspaceSidebarUiPath, 'utf8')
+    const workspaceSidebarResizeSource = readFileSync(
+      paths.workspaceSidebarResizePath,
+      'utf8'
+    )
     const workspaceFileTreeSource = readFileSync(paths.workspaceFileTreePath, 'utf8')
     const titlebarButtonStyles =
       styles.match(
@@ -152,8 +156,16 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(styles).toContain('.workspaceSidebar')
     expect(styles).toContain(".app[data-workspace-sidebar-collapsed='false']")
     expect(styles.match(/\.workspaceSidebar \{[\s\S]+?\n\}/)?.[0] ?? '')
-      .toContain('width: 280px;')
-    expect(styles).toContain('grid-template-columns: 280px minmax(0, 1fr);')
+      .toContain('width: 100%;')
+    expect(styles).toContain(
+      'grid-template-columns: var(--workspace-sidebar-width, 280px) minmax(0, 1fr);'
+    )
+    expect(workspaceSidebarUiSource).toContain('<WorkspaceSidebarResizeHandle />')
+    expect(workspaceSidebarResizeSource).toContain('role="separator"')
+    expect(workspaceSidebarResizeSource).toContain('setPointerCapture')
+    expect(workspaceSidebarResizeSource).toContain('WORKSPACE_SIDEBAR_WIDTH_STORAGE_KEY')
+    expect(styles).toContain('.workspaceSidebarResizeHandle')
+    expect(styles).toContain('cursor: col-resize;')
     expect(styles).toContain('.workspaceSidebar[data-collapsed=\'true\']')
     expect(styles).toContain('display: none;')
     expect(styles).toContain('.workspaceSidebarTopToggle')

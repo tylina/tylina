@@ -43,6 +43,7 @@ import {
 import { useI18n } from '../app/locale'
 import { WorkspaceFileTree } from './file-tree'
 import type { WorkspaceTreeEditRequest } from './file-tree-model'
+import { WorkspaceSidebarResizeHandle } from './sidebar-resize-handle'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 
@@ -443,6 +444,7 @@ export function WorkspaceSidebar({
           ) : null}
           </div>
           {tooling ? <WorkspaceSidebarTools tooling={tooling} /> : null}
+          <WorkspaceSidebarResizeHandle />
         </>
       )}
     </aside>

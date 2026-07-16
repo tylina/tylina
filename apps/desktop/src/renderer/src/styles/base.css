@@ -111,7 +111,7 @@ textarea {
 }
 
 .app[data-workspace-sidebar-collapsed='false'] {
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: var(--workspace-sidebar-width, 280px) minmax(0, 1fr);
 }
 
 .editorShell {

@@ -107,6 +107,8 @@ Caret 必须清晰但不突兀。默认从实色开始闪烁；颜色应根据�
 
 Split 默认左 Source、右 Document，分隔线可拖动并记忆比例。
 
+工作区侧边栏展开后也使用右缘的窄分隔线调整宽度，支持 pointer 拖动与键盘左右/Home/End，并记忆上次宽度。宽度必须夹取在可用范围内，窗口变窄时优先给编辑区保留可用空间；分隔线只在 hover、focus-visible 或拖动时显示强调色，不能形成常驻粗边框。
+
 - Source 获焦时遵循普通 Monaco 编辑语义。Document 的结构 selection、placeholder 和自动 lens 规则不能侵入 Source。
 - Document 获焦时，Source 只被动镜像 source caret/range；不能同时显示 Monaco 原生 selection 和 Tylina mirror selection。
 - Source 默认自动折行，滚动条轻且窄。
