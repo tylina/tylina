@@ -739,6 +739,7 @@ export function App({
       onCancelSourceLens={handleCancelSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}
       onSelectContentPasteFormat={clipboardController.selectPasteFormat}
+      onDismissContentPaste={() => updateContentPasteSession(null)}
     />
   )
 

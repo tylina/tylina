@@ -108,6 +108,7 @@ export interface DocumentPaneProps {
   onCancelSourceLens: () => void
   onRequestSourceLensFinish: (direction?: DocumentArrowDirection) => void
   onSelectContentPasteFormat: (format: ContentInputFormat) => void
+  onDismissContentPaste: () => void
 }
 
 export function DocumentPane({
@@ -168,7 +169,8 @@ export function DocumentPane({
   onCommitSourceLens,
   onCancelSourceLens,
   onRequestSourceLensFinish,
-  onSelectContentPasteFormat
+  onSelectContentPasteFormat,
+  onDismissContentPaste
 }: DocumentPaneProps): JSX.Element {
   const isSourceMirrorActive = state.activeEditingSurface === 'source'
   return (
@@ -246,6 +248,7 @@ export function DocumentPane({
       onCancelSourceLens={onCancelSourceLens}
       onRequestSourceLensFinish={onRequestSourceLensFinish}
       onSelectContentPasteFormat={onSelectContentPasteFormat}
+      onDismissContentPaste={onDismissContentPaste}
     />
   )
 }

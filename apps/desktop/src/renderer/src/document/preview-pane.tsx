@@ -151,7 +151,8 @@ export function PreviewPane({
   onCommitSourceLens,
   onCancelSourceLens,
   onRequestSourceLensFinish,
-  onSelectContentPasteFormat
+  onSelectContentPasteFormat,
+  onDismissContentPaste
 }: {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
@@ -226,6 +227,7 @@ export function PreviewPane({
   onCancelSourceLens?: () => void
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
   onSelectContentPasteFormat?: (format: ContentInputFormat) => void
+  onDismissContentPaste?: () => void
 }): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
   const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
@@ -867,13 +869,15 @@ export function PreviewPane({
                 {contentPasteSession &&
                 !sourceLensDraft &&
                 sourceLensAnchorBox &&
-                onSelectContentPasteFormat ? (
+                onSelectContentPasteFormat &&
+                onDismissContentPaste ? (
                   <ContentImportPicker
                     session={contentPasteSession}
                     anchorBox={sourceLensAnchorBox}
                     pageSize={page.pageSize}
                     locale={locale}
                     onSelect={onSelectContentPasteFormat}
+                    onDismiss={onDismissContentPaste}
                   />
                 ) : null}
                 {sourceLensDraft &&

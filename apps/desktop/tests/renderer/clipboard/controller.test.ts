@@ -79,6 +79,40 @@ describe('editor clipboard controller', () => {
     expect(event.stopPropagation).toHaveBeenCalledOnce()
   })
 
+  test('keeps HTML available for plain clipboard text without making it the default', async () => {
+    const state = createCaretState('Before ', 7)
+    let session: Parameters<NonNullable<Parameters<typeof createEditorClipboardController>[0]['onPasteSessionChange']>>[0] = null
+    const paste = vi.fn(() => ({ status: 'applied' }))
+    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
+      source: 'HTML interpretation',
+      importedMath: { inline: false, display: false }
+    })
+    const controller = createEditorClipboardController({
+      editorState: () => state,
+      sourceCommands: { paste } as unknown as DocumentSourceCommands,
+      hasActiveSourceLens: () => false,
+      documentIntelligence: {
+        prepareMarkdownPaste,
+        prepareContentPaste: vi.fn().mockResolvedValue(contentPastePlan({
+          text: 'Full system Typst 4.28±0.60'
+        }))
+      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence'],
+      onPasteSessionChange: (next) => { session = next }
+    })
+    const event = createClipboardEvent('documentSurface', new Map([
+      ['text/plain', 'Full system Typst 4.28±0.60']
+    ]))
+
+    expect(controller.handlePasteCapture(event)).toBe(true)
+    await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
+    expect(prepareMarkdownPaste).toHaveBeenCalledOnce()
+    expect(paste).toHaveBeenCalledWith('Full system Typst 4.28±0.60')
+    expect(session).toMatchObject({
+      activeFormat: 'plain',
+      candidates: { html: 'HTML interpretation' }
+    })
+  })
+
   test('falls back to the complete plain payload when rich HTML lacks formula semantics', async () => {
     const state = createCaretState('Before ', 7)
     const paste = vi.fn(() => ({ status: 'applied' }))
@@ -102,7 +136,7 @@ describe('editor clipboard controller', () => {
     expect(controller.handlePasteCapture(event)).toBe(true)
     await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
     expect(paste).toHaveBeenCalledWith('Pythagoras: a² + b² = c²')
-    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
+    expect(prepareMarkdownPaste).toHaveBeenCalledOnce()
   })
 
   test('falls back to the captured plain payload when lossless smart conversion fails', async () => {
@@ -283,7 +317,7 @@ describe('editor clipboard controller', () => {
     expect(controller.handlePasteCapture(event)).toBe(true)
     await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
     expect(paste).toHaveBeenCalledWith('Important')
-    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
+    expect(prepareMarkdownPaste).toHaveBeenCalledOnce()
   })
 
   test('does not use RTF for an explicit rich-text paste', () => {

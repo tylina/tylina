@@ -377,7 +377,10 @@ async function prepareAndApplySmartContentPaste({
 }): Promise<void> {
   let written: WorkspacePastedImageWriteResult[] = []
   try {
-    const richCandidate = prepareSmartHtmlCandidate(command)
+    const htmlCandidate = prepareHtmlFormatCandidate(command)
+    const richCandidate = shouldPreferSmartHtml(command, htmlCandidate)
+      ? htmlCandidate
+      : null
     const preparedHtml = richCandidate?.prepared ?? null
     const imagePaths: Array<string | null> = preparedHtml?.images.map(() => null) ?? []
     if (preparedHtml && preparedHtml.images.length > 0 && workspacePersistence) {
@@ -396,8 +399,13 @@ async function prepareAndApplySmartContentPaste({
       return
     }
 
-    const htmlMarkdown = preparedHtml
-      ? finishHtmlToMarkdown(preparedHtml, imagePaths).markdown
+    const htmlMarkdown = htmlCandidate
+      ? finishHtmlToMarkdown(
+          htmlCandidate.prepared,
+          richCandidate
+            ? imagePaths
+            : htmlCandidate.prepared.images.map(() => null)
+        ).markdown
       : null
     const text = (command.payload.typstSource ?? command.payload.markdownText ??
       command.payload.texSource ?? command.payload.plainText) || htmlMarkdown
@@ -411,13 +419,13 @@ async function prepareAndApplySmartContentPaste({
     const [plan, htmlPlan] = await Promise.all([
       documentIntelligence.prepareContentPaste({ ...request, text, mathConversionMode }),
       htmlMarkdown
-        ? documentIntelligence.prepareMarkdownPaste({
+        ? Promise.resolve(documentIntelligence.prepareMarkdownPaste({
             ...request,
             markdown: htmlMarkdown,
             mathConversionMode
-          })
+          }))
             .catch((error) => {
-              console.error('Rich HTML candidate conversion failed', error)
+              console.error('HTML candidate conversion failed', error)
               return null
             })
         : Promise.resolve(null)
@@ -426,7 +434,7 @@ async function prepareAndApplySmartContentPaste({
 
     const candidates = createContentImportCandidates({
       plan,
-      htmlSource: htmlPlan?.source ?? null
+      htmlSource: htmlPlan?.source || plan.plainSource
     })
     const activeFormat = resolvePreferredContentFormat({
       plan,
@@ -439,7 +447,7 @@ async function prepareAndApplySmartContentPaste({
           : undefined,
       codeEditorLanguage: command.payload.codeEditorLanguage,
       codeEditor: Boolean(command.payload.codeEditor),
-      preferHtml: Boolean(preparedHtml)
+      preferHtml: Boolean(richCandidate && htmlPlan)
     })
     const detectedFormat = resolveDetectedContentFormat({
       plan,
@@ -451,7 +459,7 @@ async function prepareAndApplySmartContentPaste({
           : undefined,
       codeEditorLanguage: command.payload.codeEditorLanguage,
       codeEditor: Boolean(command.payload.codeEditor),
-      preferHtml: Boolean(preparedHtml)
+      preferHtml: Boolean(richCandidate)
     })
     const source = candidates[activeFormat]
     if (source === null) return
@@ -480,7 +488,7 @@ async function prepareAndApplySmartContentPaste({
           : command.payload.codeEditorLanguage === 'typst'
             ? { typst: 'vscode-editor-data · Typst' }
             : {}),
-        ...(richCandidate ? { html: richCandidate.origin } : {}),
+        ...(htmlCandidate ? { html: htmlCandidate.origin } : {}),
         ...(command.payload.texSource !== undefined ? { tex: 'text/x-tex' } : {})
       }
     })
@@ -495,24 +503,43 @@ async function prepareAndApplySmartContentPaste({
   }
 }
 
-function prepareSmartHtmlCandidate(
-  command: EditorPasteCommand
-): PreparedRichClipboardCandidate | null {
-  if (
-    command.payload.typstSource !== undefined ||
-    command.payload.markdownText !== undefined ||
-    command.payload.texSource !== undefined ||
-    command.payload.codeEditor ||
-    !hasRichClipboardRepresentation(command.payload)
-  ) {
-    return null
-  }
-  return prepareRichClipboardCandidate(command, true)
-}
-
 interface PreparedRichClipboardCandidate {
   prepared: PreparedHtmlToMarkdown
   origin: string
+}
+
+function prepareHtmlFormatCandidate(
+  command: EditorPasteCommand
+): PreparedRichClipboardCandidate | null {
+  const representation = automaticRichClipboardHtmlCandidates(command.payload)[0]
+  const html = representation?.html ?? command.payload.plainText ??
+    command.payload.typstSource ?? command.payload.markdownText ??
+    command.payload.texSource
+  if (!html) return null
+  try {
+    return {
+      prepared: prepareHtmlToMarkdown(html),
+      origin: representation?.origin ?? 'text/plain'
+    }
+  } catch {
+    return null
+  }
+}
+
+function shouldPreferSmartHtml(
+  command: EditorPasteCommand,
+  candidate: PreparedRichClipboardCandidate | null
+): boolean {
+  return Boolean(
+    candidate &&
+    candidate.origin !== 'text/plain' &&
+    command.payload.typstSource === undefined &&
+    command.payload.markdownText === undefined &&
+    command.payload.texSource === undefined &&
+    !command.payload.codeEditor &&
+    candidate.prepared.fidelity === 'lossless' &&
+    candidate.prepared.hasRichSemantics
+  )
 }
 
 function prepareRichClipboardCandidate(

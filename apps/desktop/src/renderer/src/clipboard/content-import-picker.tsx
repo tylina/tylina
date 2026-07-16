@@ -1,8 +1,19 @@
-import type { JSX } from 'react'
-import { IconClipboardText, IconCode } from '@tabler/icons-react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX
+} from 'react'
 
 import type { AppLocale } from '../../../shared/locale'
-import { createSourceLensOverlayAnchor, type EditorState } from '../editor/state'
+import type { EditorState } from '../editor/state'
+import {
+  createSourceLensEditorLayout,
+  SOURCE_LENS_DOCUMENT_GAP_PX,
+  SOURCE_LENS_DOCUMENT_MARGIN_PX
+} from '../source-lens/layout'
 import { ContentFormatIcon } from './content-format-icon'
 import {
   CONTENT_INPUT_FORMATS,
@@ -29,22 +40,16 @@ const FORMAT_LABELS: Record<AppLocale, Record<ContentInputFormat, string>> = {
 
 const COPY: Record<AppLocale, {
   title: string
-  convertedSource: string
-  converted: string
   unavailable: string
   switchTo: (format: string) => string
 }> = {
   en: {
     title: 'Clipboard contents',
-    convertedSource: 'Source',
-    converted: 'Converted',
     unavailable: 'Conversion unavailable',
     switchTo: (format) => `Use ${format}`
   },
   'zh-CN': {
     title: '剪贴板内容',
-    convertedSource: '源码',
-    converted: '转换结果',
     unavailable: '暂不支持转换',
     switchTo: (format) => `使用${format}`
   }
@@ -55,76 +60,142 @@ export function ContentImportPicker({
   anchorBox,
   pageSize,
   locale,
-  onSelect
+  onSelect,
+  onDismiss
 }: {
   session: ContentPasteSession
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   pageSize: { width: number; height: number }
   locale: AppLocale
   onSelect(format: ContentInputFormat): void
+  onDismiss(): void
 }): JSX.Element {
-  const anchor = createSourceLensOverlayAnchor({ box: anchorBox, pageSize })
   const copy = COPY[locale]
   const labels = FORMAT_LABELS[locale]
-  const activeSource = session.candidates[session.activeFormat] ?? ''
-  const sourcePreview = activeSource.length > 4_000
-    ? `${activeSource.slice(0, 4_000)}\n…`
-    : activeSource
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState<{
+    left: number
+    top: number
+    verticalPlacement: 'above' | 'below'
+  } | null>(null)
+
+  useEffect(() => {
+    const isInsidePicker = (target: EventTarget | null): boolean =>
+      target instanceof Node && Boolean(pickerRef.current?.contains(target))
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (!isInsidePicker(event.target)) onDismiss()
+    }
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (!isInsidePicker(event.target)) onDismiss()
+    }
+    document.addEventListener('pointerdown', handlePointerDown, true)
+    document.addEventListener('keydown', handleKeyDown, true)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown, true)
+      document.removeEventListener('keydown', handleKeyDown, true)
+    }
+  }, [onDismiss])
+
+  useLayoutEffect(() => {
+    const picker = pickerRef.current
+    const pageElement = picker?.parentElement
+    if (!picker || !pageElement) return
+
+    const measure = (): void => {
+      const pickerRect = picker.getBoundingClientRect()
+      const pageRect = pageElement.getBoundingClientRect()
+      const documentSurfaceRect =
+        pageElement.closest('.documentSurface')?.getBoundingClientRect() ?? pageRect
+      const layout = createSourceLensEditorLayout({
+        pageRect: { width: pageRect.width, height: pageRect.height },
+        documentViewportRect: {
+          x: documentSurfaceRect.left - pageRect.left,
+          y: documentSurfaceRect.top - pageRect.top,
+          width: documentSurfaceRect.width,
+          height: documentSurfaceRect.height
+        },
+        pageSize,
+        anchorBox,
+        lensSize: { width: pickerRect.width, height: pickerRect.height },
+        marginPx: SOURCE_LENS_DOCUMENT_MARGIN_PX,
+        gapPx: SOURCE_LENS_DOCUMENT_GAP_PX
+      })
+      setPosition((current) =>
+        current?.left === layout.leftPx &&
+        current.top === layout.topPx &&
+        current.verticalPlacement === layout.verticalPlacement
+          ? current
+          : {
+              left: layout.leftPx,
+              top: layout.topPx,
+              verticalPlacement: layout.verticalPlacement
+            }
+      )
+    }
+
+    measure()
+    const observer = typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(measure)
+    observer?.observe(picker)
+    observer?.observe(pageElement)
+    const documentSurface = pageElement.closest('.documentSurface')
+    if (documentSurface instanceof Element) observer?.observe(documentSurface)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [
+    anchorBox.height,
+    anchorBox.width,
+    anchorBox.x,
+    anchorBox.y,
+    pageSize.height,
+    pageSize.width
+  ])
+
+  const style: CSSProperties = position
+    ? { left: `${position.left}px`, top: `${position.top}px` }
+    : { left: 0, top: 0, opacity: 0, pointerEvents: 'none' }
+
   return (
     <div
       className="contentImportPicker"
-      data-content-import-horizontal={anchor.horizontalPlacement}
-      data-content-import-vertical={anchor.verticalPlacement}
+      data-content-import-vertical={position?.verticalPlacement}
       data-testid="content-import-picker"
-      role="dialog"
+      role="toolbar"
       aria-label={copy.title}
-      style={{
-        left: `${anchor.leftPercent}%`,
-        top: `${anchor.topPercent}%`
-      }}
+      ref={pickerRef}
+      style={style}
       onPointerDown={(event) => {
         event.preventDefault()
         event.stopPropagation()
       }}
       onClick={(event) => event.stopPropagation()}
     >
-      <header className="contentImportPickerHeader">
-        <IconClipboardText size={15} stroke={1.7} />
-        <span>{copy.title}</span>
-      </header>
-      <div className="contentImportFormatTabs" role="toolbar" aria-label={copy.title}>
+      <div className="contentImportFormatTabs">
         {CONTENT_INPUT_FORMATS.map((format) => {
           const available = session.candidates[format] !== null
           const active = session.activeFormat === format
-          const origin = session.origins?.[format] ?? copy.converted
+          const description = available ? copy.switchTo(labels[format]) : copy.unavailable
           return (
             <button
               type="button"
               key={format}
               className="contentImportFormatButton"
               data-active={active ? 'true' : undefined}
-              data-detected={session.detectedFormat === format ? 'true' : undefined}
               disabled={!available}
               aria-pressed={active}
-              title={available ? copy.switchTo(labels[format]) : copy.unavailable}
+              aria-label={description}
+              title={description}
               onClick={() => onSelect(format)}
             >
-              <ContentFormatIcon format={format} size={15} stroke={1.65} />
-              <span>
-                <strong>{labels[format]}</strong>
-                <small>{origin}</small>
-              </span>
+              <ContentFormatIcon format={format} size={14} stroke={1.65} />
             </button>
           )
         })}
       </div>
-      <section className="contentImportSourcePreview" aria-label={copy.convertedSource}>
-        <div>
-          <IconCode size={14} stroke={1.7} />
-          <span>{copy.convertedSource}</span>
-        </div>
-        <pre>{sourcePreview}</pre>
-      </section>
     </div>
   )
 }
