@@ -8,6 +8,10 @@ import type { EditorState } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
 import { useSelectedSourceStructureInspection } from '../editor-tools/use-selected-source-structure-inspection'
+import {
+  createDefaultMermaidFlowchart,
+  serializeMermaidFlowchart
+} from './flowchart-model'
 
 const PREVIEW_DELAY_MS = 260
 
@@ -17,7 +21,7 @@ export type MermaidInspectionState =
   | { stage: 'error'; detail: string }
 
 export function createDefaultMermaidModel(): MermaidEditorModel {
-  return { source: 'flowchart TD\n  A[Start] --> B[Finish]' }
+  return { source: serializeMermaidFlowchart(createDefaultMermaidFlowchart()) }
 }
 
 export function useMermaidEditorController({

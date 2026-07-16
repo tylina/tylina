@@ -9,7 +9,7 @@ use crate::{
 };
 
 const MERMAN_PACKAGE: &str = "@preview/merman:0.1.0";
-const DEFAULT_MERMAID_SOURCE: &str = "flowchart TD\n  A[Start] --> B[Finish]";
+const DEFAULT_MERMAID_SOURCE: &str = "flowchart TD\n  N1(\"Start\")\n  N2[\"Finish\"]\n  N1 --> N2";
 const MAX_MERMAID_SOURCE_BYTES: usize = 1_000_000;
 
 #[derive(Debug, Clone, Deserialize, Eq, PartialEq, Serialize)]

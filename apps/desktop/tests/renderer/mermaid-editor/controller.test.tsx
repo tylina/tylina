@@ -149,7 +149,9 @@ function createCaretState(source: string, offset: number): EditorState {
 function createApi(overrides: Partial<TylinaApi['documentIntelligence']> = {}): TylinaApi['documentIntelligence'] {
   return {
     inspectMermaid: vi.fn(async () => ({
-      model: { source: 'flowchart TD\n  A[Start] --> B[Finish]' },
+      model: {
+        source: 'flowchart TD\n  N1("Start")\n  N2["Finish"]\n  N1 --> N2'
+      },
       existing: false
     })),
     prepareMermaidEdit: vi.fn(async ({ model }) => ({

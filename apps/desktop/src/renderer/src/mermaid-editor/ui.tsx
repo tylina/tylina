@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import {
   IconCheck,
   IconSitemap,
@@ -11,13 +11,20 @@ import {
   BlankDocumentOption,
   EditorToolResultTabs
 } from '../editor-tools/preview-controls'
+import { MermaidFlowchartBuilder } from './flowchart-builder'
+import {
+  createDecisionMermaidFlowchart,
+  createDefaultMermaidFlowchart,
+  serializeMermaidFlowchart,
+  type MermaidFlowchartModel
+} from './flowchart-model'
 import type { MermaidInspectionState } from './use-mermaid-editor-controller'
 
 const MERMAID_TEMPLATES = [
-  ['flowchart', 'flowchart TD\n  A[Start] --> B{Decision}\n  B -->|Yes| C[Done]\n  B -->|No| A'],
-  ['sequence', 'sequenceDiagram\n  participant A as Alice\n  participant B as Bob\n  A->>B: Hello\n  B-->>A: Hi'],
-  ['class', 'classDiagram\n  class Document\n  class Editor\n  Editor --> Document'],
-  ['state', 'stateDiagram-v2\n  [*] --> Editing\n  Editing --> Preview\n  Preview --> Editing']
+  { name: 'flowchart', flowchart: createDecisionMermaidFlowchart() },
+  { name: 'sequence', source: 'sequenceDiagram\n  participant A as Alice\n  participant B as Bob\n  A->>B: Hello\n  B-->>A: Hi' },
+  { name: 'class', source: 'classDiagram\n  class Document\n  class Editor\n  Editor --> Document' },
+  { name: 'state', source: 'stateDiagram-v2\n  [*] --> Editing\n  Editing --> Preview\n  Preview --> Editing' }
 ] as const
 
 export function MermaidEditorModal({
@@ -43,9 +50,28 @@ export function MermaidEditorModal({
 }): JSX.Element | null {
   const { t } = useI18n()
   const [resultView, setResultView] = useState<'preview' | 'source'>('preview')
+  const [inputView, setInputView] = useState<'design' | 'source'>('design')
+  const [flowchart, setFlowchart] = useState<MermaidFlowchartModel>(
+    createDefaultMermaidFlowchart
+  )
+  const sourceEditorRef = useRef<HTMLTextAreaElement | null>(null)
+  const inspectedExisting = inspectionState.stage === 'ready' &&
+    inspectionState.inspection.existing
   useEffect(() => {
-    if (isOpen) setResultView('preview')
+    if (!isOpen) return
+    setResultView('preview')
+    setInputView('design')
+    setFlowchart(createDefaultMermaidFlowchart())
   }, [isOpen])
+  useEffect(() => {
+    if (!isOpen || inspectionState.stage !== 'ready') return
+    setInputView(inspectedExisting ? 'source' : 'design')
+  }, [inspectedExisting, inspectionState.stage, isOpen])
+  useEffect(() => {
+    if (isOpen && inspectionState.stage === 'ready' && inputView === 'source') {
+      sourceEditorRef.current?.focus({ preventScroll: true })
+    }
+  }, [inputView, inspectionState.stage, isOpen])
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (event: KeyboardEvent): void => {
@@ -56,8 +82,25 @@ export function MermaidEditorModal({
   }, [isOpen, onClose, state.stage])
 
   if (!isOpen) return null
-  const existing = inspectionState.stage === 'ready' && inspectionState.inspection.existing
+  const existing = inspectedExisting
   const ready = inspectionState.stage === 'ready'
+  const flowchartSource = serializeMermaidFlowchart(flowchart)
+  const canUseVisualEditor = source === flowchartSource
+
+  const applyFlowchart = (next: MermaidFlowchartModel): void => {
+    setFlowchart(next)
+    onSourceChange(serializeMermaidFlowchart(next))
+  }
+
+  const applyTemplate = (template: (typeof MERMAID_TEMPLATES)[number]): void => {
+    if ('flowchart' in template) {
+      applyFlowchart(template.flowchart)
+      setInputView('design')
+      return
+    }
+    onSourceChange(template.source)
+    setInputView('source')
+  }
 
   return (
     <div className="editorToolOverlay mermaidEditorOverlay" role="presentation">
@@ -76,21 +119,54 @@ export function MermaidEditorModal({
         <div className="mermaidEditorBody">
           <section className="mermaidEditorSourcePane">
             <div className="mermaidEditorTemplates" role="group" aria-label={t('mermaidEditor.templates')}>
-              {MERMAID_TEMPLATES.map(([name, value]) => (
-                <button key={name} type="button" disabled={!ready} onClick={() => onSourceChange(value)}>
-                  {t(`mermaidEditor.template.${name}`)}
+              {MERMAID_TEMPLATES.map((template) => (
+                <button key={template.name} type="button" disabled={!ready} onClick={() => applyTemplate(template)}>
+                  {t(`mermaidEditor.template.${template.name}`)}
                 </button>
               ))}
             </div>
-            <label htmlFor="mermaid-editor-source">{t('mermaidEditor.source')}</label>
-            <textarea
-              id="mermaid-editor-source"
-              autoFocus
-              value={source}
-              spellCheck={false}
-              disabled={!ready}
-              onChange={(event) => onSourceChange(event.currentTarget.value)}
-            />
+            <div className="mermaidEditorInputTabs" role="tablist" aria-label={t('mermaidEditor.editMode')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputView === 'design'}
+                data-active={inputView === 'design' ? 'true' : undefined}
+                disabled={!ready || !canUseVisualEditor}
+                title={!canUseVisualEditor ? t('mermaidEditor.visualUnavailable') : undefined}
+                onClick={() => setInputView('design')}
+              >
+                {t('mermaidEditor.design')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={inputView === 'source'}
+                data-active={inputView === 'source' ? 'true' : undefined}
+                disabled={!ready}
+                onClick={() => setInputView('source')}
+              >
+                {t('mermaidEditor.source')}
+              </button>
+            </div>
+            {inputView === 'design' ? (
+              <MermaidFlowchartBuilder
+                model={flowchart}
+                disabled={!ready}
+                onChange={applyFlowchart}
+              />
+            ) : (
+              <label className="mermaidEditorSourceEditor" htmlFor="mermaid-editor-source">
+                <span>{t('mermaidEditor.source')}</span>
+                <textarea
+                  ref={sourceEditorRef}
+                  id="mermaid-editor-source"
+                  value={source}
+                  spellCheck={false}
+                  disabled={!ready}
+                  onChange={(event) => onSourceChange(event.currentTarget.value)}
+                />
+              </label>
+            )}
           </section>
 
           <aside className="mermaidEditorPreviewPane editorToolResultPane">
