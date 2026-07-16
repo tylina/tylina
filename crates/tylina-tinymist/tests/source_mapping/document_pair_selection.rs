@@ -164,6 +164,73 @@ fn resolves_empty_inline_pairs_as_atomic_deletion_targets() {
 }
 
 #[test]
+fn resolves_backspace_that_would_empty_an_inline_pair_as_an_atomic_target() {
+    for expression in ["*t*", "_t_", "`t`", "*中*", "_中_", "`中`"] {
+        let source = format!("{expression}\n");
+        let pair_end = expression.len();
+        let content_end = pair_end - 1;
+        let candidate = source[..content_end]
+            .char_indices()
+            .last()
+            .map(|(offset, _)| offset)
+            .expect("fixture has one content character");
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                candidate,
+                Some(DocumentTargetContext {
+                    selected_start_offset: content_end,
+                    selected_end_offset: content_end,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("single-content pair deletion query should run")
+            .expect("deleting the final content character should resolve the complete pair");
+
+        assert_eq!(target.range.start.offset, 0);
+        assert_eq!(target.range.end.offset, pair_end);
+        assert!(target.paired.is_some());
+    }
+}
+
+#[test]
+fn keeps_backspace_inside_a_multi_character_inline_pair_as_text_deletion() {
+    for expression in ["*text*", "_text_", "`text`"] {
+        let source = format!("{expression}\n");
+        let content_end = expression.len() - 1;
+        let candidate = content_end - 1;
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+        let target = snapshot
+            .document_target_for_source_offset_with_context(
+                MAIN_FILE,
+                candidate,
+                Some(DocumentTargetContext {
+                    selected_start_offset: content_end,
+                    selected_end_offset: content_end,
+                    origin_start_offset: None,
+                    origin_end_offset: None,
+                    direction: DocumentTargetDirection::Left,
+                    intent: Some(DocumentTargetIntent::Delete),
+                }),
+            )
+            .expect("multi-content pair deletion query should run")
+            .expect("ordinary content deletion should resolve as text");
+
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, candidate);
+        assert_eq!(target.range.end.offset, candidate);
+    }
+}
+
+#[test]
 fn protects_nonempty_inline_style_delimiters_at_content_edges() {
     for expression in ["_emph_", "*strong*", "`raw`"] {
         let source = format!("{expression}\n");

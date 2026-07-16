@@ -428,6 +428,65 @@ fn resolves_backspace_at_attached_content_text_start_to_outer_structure() {
 }
 
 #[test]
+fn resolves_backspace_after_an_empty_term_description_to_the_complete_term_item() {
+    let term = "/ text:";
+    let source = format!("{term}\nAfter.\n");
+    let term_end = term.len();
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            term_end - 1,
+            Some(DocumentTargetContext {
+                selected_start_offset: term_end,
+                selected_end_offset: term_end,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("empty term deletion query should run")
+        .expect("backspace after an empty description should resolve the complete term item");
+
+    assert_eq!(target.kind, DocumentTargetKind::VisibleStructure);
+    assert_eq!(target.range.start.offset, 0);
+    assert_eq!(target.range.end.offset, term_end);
+}
+
+#[test]
+fn keeps_backspace_inside_a_nonempty_term_description_as_text_deletion() {
+    let term = "/ text: detail";
+    let source = format!("{term}\nAfter.\n");
+    let caret = term.len();
+    let candidate = caret - 1;
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+
+    let target = snapshot
+        .document_target_for_source_offset_with_context(
+            MAIN_FILE,
+            candidate,
+            Some(DocumentTargetContext {
+                selected_start_offset: caret,
+                selected_end_offset: caret,
+                origin_start_offset: None,
+                origin_end_offset: None,
+                direction: DocumentTargetDirection::Left,
+                intent: Some(DocumentTargetIntent::Delete),
+            }),
+        )
+        .expect("nonempty term deletion query should run")
+        .expect("ordinary description deletion should resolve as text");
+
+    assert_eq!(target.kind, DocumentTargetKind::Text);
+    assert_eq!(target.range.start.offset, candidate);
+    assert_eq!(target.range.end.offset, candidate);
+}
+
+#[test]
 fn resolves_labeled_visible_structures_as_one_document_target() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#figure(\n  rect(width: 80pt, height: 28pt)[Figure text],\n  caption: [中英文 figure caption],\n) <fig:rect>\n\n$ x + y $ <math>\nAfter structures.\n";
     let figure_start = source.find("#figure(").expect("fixture has figure call");

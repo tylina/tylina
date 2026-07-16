@@ -2,6 +2,7 @@ mod paired;
 mod prefix;
 mod target;
 mod target_range;
+mod term;
 mod text_slot;
 
 pub(crate) use paired::{

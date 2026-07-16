@@ -8,7 +8,9 @@ use super::target::{
 };
 use crate::{
     SourceMappingError,
-    source::{nearest_char_boundary, position_for_offset},
+    source::{
+        nearest_char_boundary, next_char_boundary, position_for_offset, previous_char_boundary,
+    },
     types::{
         DocumentPairedTarget, DocumentPairedTargetKind, DocumentTarget, DocumentTargetContext,
         DocumentTargetDirection, DocumentTargetKind, SourceRange,
@@ -42,9 +44,12 @@ pub(crate) fn document_paired_deletion_boundary_target(
     caret_offset: usize,
     direction: crate::types::DocumentTargetDirection,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
-    let Some(target_node) =
-        document_paired_target_node_at_content_boundary(root, caret_offset, direction)
-    else {
+    let Some(target_node) = document_paired_target_node_at_deletion_boundary(
+        root,
+        source.text(),
+        caret_offset,
+        direction,
+    ) else {
         return Ok(None);
     };
 
@@ -57,6 +62,47 @@ pub(crate) fn document_paired_deletion_boundary_target(
         true,
         false,
     )
+}
+
+fn document_paired_target_node_at_deletion_boundary<'a>(
+    node: &LinkedNode<'a>,
+    source: &str,
+    caret_offset: usize,
+    direction: DocumentTargetDirection,
+) -> Option<LinkedNode<'a>> {
+    for child in node.children() {
+        if let Some(target) = document_paired_target_node_at_deletion_boundary(
+            &child,
+            source,
+            caret_offset,
+            direction,
+        ) {
+            return Some(target);
+        }
+    }
+
+    let (_, content_range) = document_paired_kind_and_content_range(node)?;
+    let is_protected_delimiter_boundary = match direction {
+        DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+            caret_offset == content_range.start
+        }
+        DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+            caret_offset == content_range.end
+        }
+    };
+    let would_empty_content = match direction {
+        DocumentTargetDirection::Left => {
+            caret_offset == content_range.end
+                && previous_char_boundary(source, caret_offset) == content_range.start
+        }
+        DocumentTargetDirection::Right => {
+            caret_offset == content_range.start
+                && next_char_boundary(source, caret_offset) == content_range.end
+        }
+        DocumentTargetDirection::Up | DocumentTargetDirection::Down => false,
+    };
+
+    (is_protected_delimiter_boundary || would_empty_content).then(|| node.clone())
 }
 
 pub(crate) fn document_paired_navigation_boundary_target(

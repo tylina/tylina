@@ -131,6 +131,67 @@ describe('document target resolution commands', () => {
   })
 
   test.each([
+    ['`t`', 'raw'],
+    ['*t*', 'strong'],
+    ['_t_', 'emph']
+  ] as const)('deletes %s atomically when Backspace would empty its content', async (
+    source,
+    kind
+  ) => {
+    const state = selectedState(source, source.length - 1, source.length - 1)
+    const pairRange = sourceRange(state, 0, source.length)
+    const contentRange = sourceRange(state, 1, source.length - 1)
+    const sourceCommands = commandSpies()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'visibleStructure',
+        range: pairRange,
+        paired: { kind, contentRange }
+      }),
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await Promise.resolve()
+    })
+
+    expect(sourceCommands.deleteRange).toHaveBeenCalledWith(pairRange)
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+  })
+
+  test('selects an empty-description term before the next Backspace deletes it', async () => {
+    const source = '/ text:'
+    const state = selectedState(source, source.length, source.length)
+    const termRange = sourceRange(state, 0, source.length)
+    const sourceCommands = commandSpies()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'visibleStructure',
+        range: termRange
+      }),
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await Promise.resolve()
+    })
+
+    expect(getState().selectedSourceRange).toEqual(termRange)
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await Promise.resolve()
+    })
+
+    expect(sourceCommands.delete).toHaveBeenCalledWith('backspace', 'character')
+  })
+
+  test.each([
     ['backspace', 1, 0],
     ['delete', 5, 6]
   ] as const)('moves %s across a protected nonempty pair delimiter without deleting it', async (

@@ -444,6 +444,22 @@ export function useDocumentTargetResolution({
           return
         }
 
+        if (
+          target.paired &&
+          previousRange.start.offset === previousRange.end.offset &&
+          previousRange.filePath === target.paired.contentRange.filePath &&
+          (
+            direction === 'backspace'
+              ? previousRange.start.offset === target.paired.contentRange.end.offset &&
+                probeRange.start.offset === target.paired.contentRange.start.offset
+              : previousRange.start.offset === target.paired.contentRange.start.offset &&
+                probeRange.start.offset === target.paired.contentRange.end.offset
+          )
+        ) {
+          sourceCommands.deleteRange(target.range)
+          return
+        }
+
         if (target.paired) {
           const contentBoundary = direction === 'backspace'
             ? target.paired.contentRange.start

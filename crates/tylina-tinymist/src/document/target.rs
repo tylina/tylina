@@ -8,6 +8,7 @@ use super::paired::{
     document_paired_target_for_node,
 };
 use super::target_range::{document_target_core_source_range, is_open_ended_document_target_node};
+use super::term::document_empty_term_item_at_deletion_boundary;
 use super::text_slot::is_visible_text_slot_without_rendered_caret;
 
 pub(crate) use super::target_range::document_target_source_range;
@@ -71,6 +72,20 @@ pub(crate) fn document_deletion_target_for_context(
         context.direction,
     )? {
         return Ok(Some(target));
+    }
+
+    if let Some(target_node) =
+        document_empty_term_item_at_deletion_boundary(root, caret_offset, context.direction)
+    {
+        return document_target_for_semantic_node(
+            source,
+            file_path,
+            doc,
+            &target_node,
+            caret_offset,
+            true,
+            false,
+        );
     }
 
     if let Some(target_node) =
