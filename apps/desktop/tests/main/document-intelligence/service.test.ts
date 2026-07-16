@@ -418,6 +418,7 @@ describe('desktop document intelligence service', () => {
 
       const range = await service.resolveSourceRangeForHit({
         workspace,
+        mode: 'nearest',
         hit: createRenderedHit({
           pageIndex: positions[0].pageIndex,
           pagePoint: caretHitPoint(positions[0]),

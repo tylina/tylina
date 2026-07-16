@@ -203,6 +203,7 @@ export interface TinymistSidecarClient {
   resolveSourceRangeForHit(request: {
     workspace: WorkspaceState
     hit: RenderedHit
+    mode?: 'exact' | 'nearest'
   }): Promise<SourceRange | null>
   renderedPositionsForSourceOffset(request: {
     workspace: WorkspaceState
@@ -304,6 +305,7 @@ type SidecarQuery =
   | {
       kind: 'resolveSourceRangeForHit'
       hit: RenderedHit
+      mode?: 'exact' | 'nearest'
     }
 
 interface SidecarRequest {
@@ -431,10 +433,11 @@ export function createTinymistSidecarProvider(
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
-    async resolveSourceRangeForHit(hit) {
+    async resolveSourceRangeForHit(hit, mode) {
       const response = await runQuery({
         kind: 'resolveSourceRangeForHit',
-        hit
+        hit,
+        mode
       })
 
       return convertSourceRangeResponse(options.workspace, response)
@@ -689,10 +692,11 @@ export function createTinymistSidecarClient(
       return expectIncrementalSvgFrame(response)
     },
 
-    async resolveSourceRangeForHit({ workspace, hit }) {
+    async resolveSourceRangeForHit({ workspace, hit, mode }) {
       const response = await runQuery(workspace, {
         kind: 'resolveSourceRangeForHit',
-        hit
+        hit,
+        mode
       })
 
       return convertSourceRangeResponse(workspace, response)

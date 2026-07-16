@@ -69,7 +69,7 @@ describe('Document page interactions', () => {
     expect(stateRef.current.selectedSourceRange).toEqual(selectedRange)
   })
 
-  test('anchors an unselected semantic blank point at the final source line', async () => {
+  test('keeps the current feedback when a nearest source range has no semantic point target', async () => {
     const source = 'Alpha\nOmega'
     const state = renderState(createInitialEditorState(source))
     const nearestRange = sourceRange(state, 0, 0)
@@ -101,10 +101,8 @@ describe('Document page interactions', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 0))
     })
 
-    expect(stateRef.current.documentAnchor?.selectedSourceRange.start.offset).toBe(
-      source.length
-    )
-    expect(stateRef.current.selectedSourceRange?.start.offset).toBe(source.length)
+    expect(stateRef.current.documentAnchor).toBeNull()
+    expect(stateRef.current.selectedSourceRange).toBeNull()
   })
 
   test('restores the empty-document anchor after Backspace left only an internal range', async () => {
@@ -195,12 +193,50 @@ describe('Document page interactions', () => {
 
     expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
       expect.objectContaining({
+        mode: 'nearest',
         workspace: expect.objectContaining({
           renderGeneration: currentRender.workspace.renderGeneration
         })
       })
     )
     expect(stateRef.current.selectedSourceRange).toEqual(resolvedRange)
+  })
+
+  test('keeps double-click range resolution in exact-hit mode', async () => {
+    const state = renderState(createInitialEditorState('alpha beta'))
+    const resolvedRange = sourceRange(state, 2, 2)
+    const resolveSourceRangeForHit = vi.fn().mockResolvedValue(resolvedRange)
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPageDoubleClick({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 }
+      })
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'exact' })
+    )
   })
 
   test('uses the provider point target to select a complete visual structure', async () => {

@@ -265,8 +265,13 @@ export interface DocumentContext {
 }
 
 export interface DocumentIntelligenceProvider {
-  resolveSourceRangeForHit(hit: RenderedHit): Promise<SourceRange | null> | SourceRange | null
+  resolveSourceRangeForHit(
+    hit: RenderedHit,
+    mode?: RenderedHitResolutionMode
+  ): Promise<SourceRange | null> | SourceRange | null
 }
+
+export type RenderedHitResolutionMode = 'exact' | 'nearest'
 
 export interface WorkspaceFile {
   path: string
@@ -422,11 +427,13 @@ export function createRenderedHit(input: RenderedHitInput): RenderedHit {
 export async function resolveSourceRangeForHit({
   provider,
   hit,
+  mode = 'exact',
   currentRenderGeneration,
   currentSourceRevision
 }: {
   provider: DocumentIntelligenceProvider | null
   hit: RenderedHit
+  mode?: RenderedHitResolutionMode
   currentRenderGeneration: number
   currentSourceRevision: number
 }): Promise<SourceRangeResolution> {
@@ -447,7 +454,7 @@ export async function resolveSourceRangeForHit({
     return { status: 'provider-unavailable' }
   }
 
-  const range = await provider.resolveSourceRangeForHit(hit)
+  const range = await provider.resolveSourceRangeForHit(hit, mode)
 
   if (!range) {
     return { status: 'no-hit' }

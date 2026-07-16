@@ -60,8 +60,9 @@ use document::{
 use document_context::inspect_document_context;
 use rendered::{
     collect_font_families_for_source_offset, has_exact_rendered_text_caret_for_source_offset,
-    probe_frame_for_source_offset, rendered_caret_positions_for_source_offset,
-    rendered_selection_boxes_for_source_range, selection_ladder_ranges_for_source_range,
+    nearest_source_span_offsets, probe_frame_for_source_offset,
+    rendered_caret_positions_for_source_offset, rendered_selection_boxes_for_source_range,
+    selection_ladder_ranges_for_source_range,
 };
 use source::*;
 use tinymist_query::jump_from_click;
@@ -472,6 +473,31 @@ impl CompiledMappingSnapshot {
             return Ok(None);
         };
 
+        self.source_range_for_span_offsets(start, end)
+    }
+
+    pub fn resolve_nearest_source_range_at_point(
+        &self,
+        hit: PageHit,
+    ) -> Result<Option<SourceRange>, SourceMappingError> {
+        let world = self.artifact.world();
+        let doc = self.paged_document()?;
+        let Some(page) = doc.pages().get(hit.page_index) else {
+            return Ok(None);
+        };
+        let click = Point::new(Abs::pt(hit.x), Abs::pt(hit.y));
+        let Some((start, end)) = nearest_source_span_offsets(world, &page.frame, click) else {
+            return Ok(None);
+        };
+
+        self.source_range_for_span_offsets(start, end)
+    }
+
+    fn source_range_for_span_offsets(
+        &self,
+        start: SourceSpanOffset,
+        end: SourceSpanOffset,
+    ) -> Result<Option<SourceRange>, SourceMappingError> {
         let start = self.resolve_span_offset(start)?;
         let end = self.resolve_span_offset(end)?;
         if start.file_path != end.file_path {

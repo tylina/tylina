@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import {
   resolveSourceRangeForHit as resolveHitWithProvider,
   type DocumentTarget,
+  type RenderedHitResolutionMode,
   type SourceRange
 } from '@tylina/document-intelligence'
 
@@ -288,11 +289,16 @@ export function useDocumentPageInteractions({
             return currentState
           }
 
-          if (!resolution || !resolution.target) {
-            const blankPointState = applyDocumentBlankPointPlaceholderAnchor(currentState)
-            if (blankPointState !== currentState || !resolution) {
-              return blankPointState
-            }
+          if (!resolution) {
+            const source =
+              currentState.workspace.files[currentState.activeSourceFilePath]?.contents
+            return source === ''
+              ? applyDocumentBlankPointPlaceholderAnchor(currentState)
+              : currentState
+          }
+
+          if (!resolution.target) {
+            return currentState
           }
 
           return applyDocumentPointTargetResolution(
@@ -307,7 +313,8 @@ export function useDocumentPageInteractions({
 
   function resolveSourceRangeForPagePoint(
     sourceState: EditorState,
-    point: PreviewPagePoint
+    point: PreviewPagePoint,
+    mode: RenderedHitResolutionMode = 'exact'
   ): Promise<SourceRange | null> {
     if (!documentIntelligence) {
       return Promise.resolve(null)
@@ -320,14 +327,16 @@ export function useDocumentPageInteractions({
 
     return resolveHitWithProvider({
       provider: {
-        resolveSourceRangeForHit(providerHit) {
+        resolveSourceRangeForHit(providerHit, resolutionMode) {
           return documentIntelligence.resolveSourceRangeForHit({
             workspace: sourceState.workspace,
-            hit: providerHit
+            hit: providerHit,
+            mode: resolutionMode
           })
         }
       },
       hit,
+      mode,
       currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
       currentSourceRevision: sourceState.preview.snapshot.sourceRevision
     }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))
@@ -341,7 +350,7 @@ export function useDocumentPageInteractions({
     | { blocked: false; range: SourceRange; target: DocumentTarget | null }
     | null
   > {
-    const range = await resolveSourceRangeForPagePoint(sourceState, point)
+    const range = await resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
     if (!range || !documentIntelligence) {
       return null
     }

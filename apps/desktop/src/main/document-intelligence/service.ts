@@ -185,7 +185,8 @@ export function createDocumentIntelligenceService(
     async resolveSourceRangeForHit(request) {
       return client.resolveSourceRangeForHit({
         workspace: request.workspace,
-        hit: request.hit
+        hit: request.hit,
+        mode: request.mode
       })
     },
 

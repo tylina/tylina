@@ -4,7 +4,8 @@ import {
   createRenderedHit,
   resolveSourceRangeForHit,
   type DocumentIntelligenceProvider,
-  type RenderedHit
+  type RenderedHit,
+  type SourceRange
 } from './index'
 
 describe('rendered hit contract', () => {
@@ -65,6 +66,28 @@ describe('source range resolution', () => {
         currentSourceRevision: 5
       })
     ).resolves.toEqual({ status: 'provider-unavailable' })
+  })
+
+  test('forwards the explicit nearest-hit mode without changing hit identity', async () => {
+    const range: SourceRange = {
+      filePath: '/workspace/main.typ',
+      start: { path: '/workspace/main.typ', line: 0, column: 5, offset: 5 },
+      end: { path: '/workspace/main.typ', line: 0, column: 5, offset: 5 }
+    }
+    const provider: DocumentIntelligenceProvider = {
+      resolveSourceRangeForHit: vi.fn().mockResolvedValue(range)
+    }
+
+    await expect(
+      resolveSourceRangeForHit({
+        provider,
+        hit: currentHit,
+        mode: 'nearest',
+        currentRenderGeneration: 3,
+        currentSourceRevision: 5
+      })
+    ).resolves.toEqual({ status: 'resolved', range })
+    expect(provider.resolveSourceRangeForHit).toHaveBeenCalledWith(currentHit, 'nearest')
   })
 
   test('does not call source mapping for stale render generations', async () => {

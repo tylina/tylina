@@ -18,8 +18,8 @@ use tylina_tinymist::{
 mod sidecar_protocol;
 
 use sidecar_protocol::{
-    IncrementalSvgFrame, IncrementalSvgFrameKind, QueryInput, ServeRequest, ServeResponse,
-    SidecarRequest, SidecarResponse, WorkspaceInput,
+    IncrementalSvgFrame, IncrementalSvgFrameKind, QueryInput, RenderedHitResolutionMode,
+    ServeRequest, ServeResponse, SidecarRequest, SidecarResponse, WorkspaceInput,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -313,12 +313,18 @@ fn run_query(
             let target = snapshot.label_attach_target_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::DocumentTarget { target })
         }
-        QueryInput::ResolveSourceRangeForHit { hit } => {
-            let range = snapshot.resolve_source_range_at_point(PageHit {
+        QueryInput::ResolveSourceRangeForHit { hit, mode } => {
+            let hit = PageHit {
                 page_index: hit.page_index,
                 x: hit.page_point.x,
                 y: hit.page_point.y,
-            })?;
+            };
+            let range = match mode {
+                RenderedHitResolutionMode::Exact => snapshot.resolve_source_range_at_point(hit),
+                RenderedHitResolutionMode::Nearest => {
+                    snapshot.resolve_nearest_source_range_at_point(hit)
+                }
+            }?;
             Ok(SidecarResponse::SourceRange { range })
         }
     }

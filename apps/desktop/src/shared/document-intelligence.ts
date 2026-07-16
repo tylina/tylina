@@ -13,6 +13,7 @@ import type {
   MermaidEditorModel,
   MarkdownPastePlan,
   RenderedHit,
+  RenderedHitResolutionMode,
   SourceCommandKind,
   SourceCommandPlan,
   SourceEditPlan,
@@ -181,6 +182,7 @@ export type { IncrementalSvgFrame }
 export interface ResolveSourceRangeForHitRequest {
   workspace: WorkspaceState
   hit: RenderedHit
+  mode?: RenderedHitResolutionMode
 }
 
 export interface RenderedPositionsForSourceOffsetRequest {

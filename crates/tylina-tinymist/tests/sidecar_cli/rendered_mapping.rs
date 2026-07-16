@@ -111,6 +111,35 @@ fn sidecar_maps_source_offset_and_rendered_hit_without_visible_text() {
         end_offset < second_repeat_offset,
         "sidecar resolved end must not drift to the second repeated word: {resolved:?}",
     );
+
+    let nearest = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "resolveSourceRangeForHit",
+            "mode": "nearest",
+            "hit": {
+                "pageIndex": first_position["pageIndex"],
+                "pagePoint": { "x": 500.0, "y": hit_y },
+                "renderGeneration": 1,
+                "sourceRevision": 1,
+                "pageSize": { "width": 595, "height": 842 },
+                "pageOffset": { "x": 0, "y": 0 }
+            }
+        }
+    }));
+
+    assert_eq!(
+        nearest["range"]["start"]["offset"],
+        source.trim_end().len(),
+        "nearest mode should place a right-margin click at the visual line end: {nearest:?}",
+    );
+    assert_eq!(nearest["range"]["end"]["offset"], source.trim_end().len(),);
 }
 
 #[test]

@@ -1,0 +1,366 @@
+use tinymist_world::debug_loc::SourceSpanOffset;
+use typst::{
+    World,
+    layout::{Frame, FrameItem, Point, Size, Transform},
+    syntax::SyntaxKind,
+    visualize::{FillRule, Geometry},
+};
+
+use crate::rendered::text_caret_bottom_y;
+
+#[derive(Debug, Clone, Copy)]
+struct PhysicalPoint {
+    x: f64,
+    y: f64,
+}
+
+impl PhysicalPoint {
+    fn from_typst(point: Point) -> Self {
+        Self {
+            x: point.x.to_pt(),
+            y: point.y.to_pt(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct NearestHit {
+    vertical_distance_squared: f64,
+    distance_squared: f64,
+    start: SourceSpanOffset,
+    end: SourceSpanOffset,
+}
+
+pub(crate) fn nearest_source_span_offsets<W: World>(
+    world: &W,
+    frame: &Frame,
+    click: Point,
+) -> Option<(SourceSpanOffset, SourceSpanOffset)> {
+    if !click.x.to_pt().is_finite() || !click.y.to_pt().is_finite() {
+        return None;
+    }
+
+    let mut nearest = None;
+    find_nearest_in_frame(
+        world,
+        frame,
+        click,
+        PhysicalPoint::from_typst(click),
+        Transform::identity(),
+        &mut nearest,
+    );
+    nearest.map(|hit| (hit.start, hit.end))
+}
+
+fn find_nearest_in_frame<W: World>(
+    world: &W,
+    frame: &Frame,
+    local_click: Point,
+    physical_click: PhysicalPoint,
+    transform: Transform,
+    nearest: &mut Option<NearestHit>,
+) {
+    for &(mut pos, ref item) in frame.items().rev() {
+        match item {
+            FrameItem::Group(group) => {
+                let relative_click = local_click - pos;
+                if let Some(clip) = &group.clip
+                    && !clip.contains(FillRule::NonZero, relative_click)
+                {
+                    // A clipped group cannot safely contribute a nearest target when the
+                    // pointer is outside its visible region. Conservatively leave it out.
+                    continue;
+                }
+                let Some(inverse) = group.transform.invert() else {
+                    continue;
+                };
+                let child_click = relative_click.transform_inf(inverse);
+                let child_transform = transform
+                    .pre_concat(Transform::translate(pos.x, pos.y))
+                    .pre_concat(group.transform);
+                find_nearest_in_frame(
+                    world,
+                    &group.frame,
+                    child_click,
+                    physical_click,
+                    child_transform,
+                    nearest,
+                );
+            }
+            FrameItem::Text(text) => {
+                let caret_bottom = text_caret_bottom_y(text, pos.y);
+                for glyph in &text.glyphs {
+                    let width = glyph.x_advance.at(text.size);
+                    let (span, span_offset) = glyph.span;
+                    let Some(id) = span.id() else {
+                        pos.x += width;
+                        continue;
+                    };
+                    let Ok(source) = world.source(id) else {
+                        pos.x += width;
+                        continue;
+                    };
+                    let Some(node) = source.find(span) else {
+                        pos.x += width;
+                        continue;
+                    };
+
+                    let rect = transformed_rect(
+                        Point::new(pos.x, caret_bottom - text.size),
+                        Size::new(width, text.size),
+                        transform,
+                    );
+                    let distance_squared = distance_squared_to_quad(physical_click, rect);
+                    let is_text = matches!(node.kind(), SyntaxKind::Text | SyntaxKind::MathText);
+                    let start_offset = if is_text { usize::from(span_offset) } else { 0 };
+                    let end_offset = if is_text {
+                        start_offset + glyph.range().len()
+                    } else {
+                        0
+                    };
+                    let start_edge = transformed_segment(
+                        Point::new(pos.x, caret_bottom - text.size),
+                        Point::new(pos.x, caret_bottom),
+                        transform,
+                    );
+                    let end_x = pos.x + width;
+                    let end_edge = transformed_segment(
+                        Point::new(end_x, caret_bottom - text.size),
+                        Point::new(end_x, caret_bottom),
+                        transform,
+                    );
+                    let start_distance =
+                        distance_squared_to_segment(physical_click, start_edge.0, start_edge.1);
+                    let end_distance =
+                        distance_squared_to_segment(physical_click, end_edge.0, end_edge.1);
+                    let offset = if end_distance < start_distance {
+                        end_offset
+                    } else {
+                        start_offset
+                    };
+                    consider_hit(
+                        nearest,
+                        NearestHit {
+                            vertical_distance_squared: vertical_distance_squared_to_quad(
+                                physical_click,
+                                rect,
+                            ),
+                            distance_squared,
+                            start: SourceSpanOffset { span, offset },
+                            end: SourceSpanOffset { span, offset },
+                        },
+                    );
+                    pos.x += width;
+                }
+            }
+            FrameItem::Shape(shape, span) => {
+                let Geometry::Rect(size) = shape.geometry else {
+                    continue;
+                };
+                consider_non_text_hit(world, *span, pos, size, physical_click, transform, nearest);
+            }
+            FrameItem::Image(_, size, span) => {
+                consider_non_text_hit(world, *span, pos, *size, physical_click, transform, nearest);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn consider_non_text_hit<W: World>(
+    world: &W,
+    span: typst::syntax::Span,
+    origin: Point,
+    size: Size,
+    physical_click: PhysicalPoint,
+    transform: Transform,
+    nearest: &mut Option<NearestHit>,
+) {
+    let Some(id) = span.id() else {
+        return;
+    };
+    let Ok(source) = world.source(id) else {
+        return;
+    };
+    if source.find(span).is_none() {
+        return;
+    }
+
+    let rect = transformed_rect(origin, size, transform);
+    consider_hit(
+        nearest,
+        NearestHit {
+            vertical_distance_squared: vertical_distance_squared_to_quad(physical_click, rect),
+            distance_squared: distance_squared_to_quad(physical_click, rect),
+            start: SourceSpanOffset { span, offset: 0 },
+            end: SourceSpanOffset { span, offset: 0 },
+        },
+    );
+}
+
+fn consider_hit(nearest: &mut Option<NearestHit>, candidate: NearestHit) {
+    if !candidate.vertical_distance_squared.is_finite() || !candidate.distance_squared.is_finite() {
+        return;
+    }
+    if nearest.as_ref().is_none_or(|current| {
+        candidate
+            .vertical_distance_squared
+            .total_cmp(&current.vertical_distance_squared)
+            .then_with(|| {
+                candidate
+                    .distance_squared
+                    .total_cmp(&current.distance_squared)
+            })
+            .is_lt()
+    }) {
+        *nearest = Some(candidate);
+    }
+}
+
+fn transformed_rect(origin: Point, size: Size, transform: Transform) -> [PhysicalPoint; 4] {
+    let end = Point::new(origin.x + size.x, origin.y + size.y);
+    [
+        Point::new(origin.x, origin.y),
+        Point::new(end.x, origin.y),
+        Point::new(end.x, end.y),
+        Point::new(origin.x, end.y),
+    ]
+    .map(|point| PhysicalPoint::from_typst(point.transform(transform)))
+}
+
+fn transformed_segment(
+    start: Point,
+    end: Point,
+    transform: Transform,
+) -> (PhysicalPoint, PhysicalPoint) {
+    (
+        PhysicalPoint::from_typst(start.transform(transform)),
+        PhysicalPoint::from_typst(end.transform(transform)),
+    )
+}
+
+fn distance_squared_to_quad(point: PhysicalPoint, quad: [PhysicalPoint; 4]) -> f64 {
+    if point_is_inside_convex_quad(point, quad) {
+        return 0.0;
+    }
+
+    (0..4)
+        .map(|index| distance_squared_to_segment(point, quad[index], quad[(index + 1) % 4]))
+        .fold(f64::INFINITY, f64::min)
+}
+
+fn vertical_distance_squared_to_quad(point: PhysicalPoint, quad: [PhysicalPoint; 4]) -> f64 {
+    let min_y = quad
+        .iter()
+        .map(|corner| corner.y)
+        .fold(f64::INFINITY, f64::min);
+    let max_y = quad
+        .iter()
+        .map(|corner| corner.y)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let distance = if point.y < min_y {
+        min_y - point.y
+    } else if point.y > max_y {
+        point.y - max_y
+    } else {
+        0.0
+    };
+    distance * distance
+}
+
+fn point_is_inside_convex_quad(point: PhysicalPoint, quad: [PhysicalPoint; 4]) -> bool {
+    let twice_area = (0..4)
+        .map(|index| {
+            let start = quad[index];
+            let end = quad[(index + 1) % 4];
+            start.x * end.y - end.x * start.y
+        })
+        .sum::<f64>();
+    if twice_area.abs() <= f64::EPSILON {
+        return false;
+    }
+
+    let mut positive = false;
+    let mut negative = false;
+    for index in 0..4 {
+        let start = quad[index];
+        let end = quad[(index + 1) % 4];
+        let cross =
+            (end.x - start.x) * (point.y - start.y) - (end.y - start.y) * (point.x - start.x);
+        positive |= cross > f64::EPSILON;
+        negative |= cross < -f64::EPSILON;
+        if positive && negative {
+            return false;
+        }
+    }
+    true
+}
+
+fn distance_squared_to_segment(
+    point: PhysicalPoint,
+    start: PhysicalPoint,
+    end: PhysicalPoint,
+) -> f64 {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let length_squared = dx * dx + dy * dy;
+    if length_squared <= f64::EPSILON {
+        return squared_distance(point, start);
+    }
+    let projection =
+        (((point.x - start.x) * dx + (point.y - start.y) * dy) / length_squared).clamp(0.0, 1.0);
+    squared_distance(
+        point,
+        PhysicalPoint {
+            x: start.x + projection * dx,
+            y: start.y + projection * dy,
+        },
+    )
+}
+
+fn squared_distance(left: PhysicalPoint, right: PhysicalPoint) -> f64 {
+    let dx = left.x - right.x;
+    let dy = left.y - right.y;
+    dx * dx + dy * dy
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn degenerate_rendered_bounds_do_not_contain_the_whole_page() {
+        let vertical_line = [
+            PhysicalPoint { x: 10.0, y: 10.0 },
+            PhysicalPoint { x: 10.0, y: 10.0 },
+            PhysicalPoint { x: 10.0, y: 20.0 },
+            PhysicalPoint { x: 10.0, y: 20.0 },
+        ];
+
+        assert_eq!(
+            distance_squared_to_quad(PhysicalPoint { x: 15.0, y: 15.0 }, vertical_line),
+            25.0,
+        );
+    }
+
+    #[test]
+    fn rendered_bounds_use_the_complete_frame_transform() {
+        use typst::layout::{Abs, Angle};
+
+        let transform = Transform::translate(Abs::pt(100.0), Abs::pt(50.0))
+            .pre_concat(Transform::rotate(Angle::deg(90.0)));
+        let rect = transformed_rect(
+            Point::new(Abs::zero(), Abs::zero()),
+            Size::new(Abs::pt(10.0), Abs::pt(20.0)),
+            transform,
+        );
+        let transformed_center =
+            PhysicalPoint::from_typst(Point::new(Abs::pt(5.0), Abs::pt(10.0)).transform(transform));
+
+        assert_eq!(distance_squared_to_quad(transformed_center, rect), 0.0);
+        assert!(
+            distance_squared_to_quad(PhysicalPoint { x: 5.0, y: 10.0 }, rect) > 1.0,
+            "the untransformed local center must not hit the rendered rectangle",
+        );
+    }
+}

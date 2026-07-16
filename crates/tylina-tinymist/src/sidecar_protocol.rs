@@ -212,7 +212,19 @@ pub(crate) enum QueryInput {
         offset: usize,
     },
     #[serde(rename = "resolveSourceRangeForHit")]
-    ResolveSourceRangeForHit { hit: RenderedHitInput },
+    ResolveSourceRangeForHit {
+        hit: RenderedHitInput,
+        #[serde(default)]
+        mode: RenderedHitResolutionMode,
+    },
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum RenderedHitResolutionMode {
+    #[default]
+    Exact,
+    Nearest,
 }
 
 #[derive(Debug, Deserialize)]

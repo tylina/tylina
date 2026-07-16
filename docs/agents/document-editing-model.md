@@ -119,9 +119,10 @@ Provider 能证明一个粗 source range 与当前输出相关，但不能给出
 - exact text hit: text caret；
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
-- Document 空白: 请求语义 target，不直接把坐标换算成任意 source offset；若 provider miss 或近邻 range 没有语义 target，且 Document 当前完全没有 source selection/feedback，则使用 canonical source 末端的 placeholder anchor 作为明确兜底。
+- Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，但不得按 figure、函数名、SVG DOM 或示例结构分支；
+- nearest 只属于普通单击。拖选、双击、hover/context probe 继续使用 exact hit，不能让空白吸附改变它们的边界。
 
-空 source 的末端就是 offset 0，因此任意空白点击都会进入第一行 placeholder。非空文档已有 caret、selection、structure、Lens target 或 anchor 时，provider miss 必须保持现有反馈；文末兜底只负责尚未建立任何 Document selection 的初始空白点击。
+Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。
 
 Placeholder active 时，点击其它位置必须先结束旧 anchor preview，再正常命中新 target；render generation 在 pointer down/up 之间变化不能吞掉仍在 click tolerance 内的点击。
 

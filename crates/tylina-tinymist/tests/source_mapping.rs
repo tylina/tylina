@@ -5,9 +5,10 @@ use std::{
 };
 
 use tylina_tinymist::{
-    DocumentPairedTargetKind, DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent,
-    DocumentTargetKind, MemoryWorkspace, PageHit, PagePoint, RenderedPositionKind,
-    TinymistSourceMapper, TinymistSourceSession,
+    CompiledMappingSnapshot, DocumentPairedTargetKind, DocumentTargetContext,
+    DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind, MemoryWorkspace, PageHit,
+    PagePoint, RenderedPositionKind, RenderedSelectionBox, TinymistSourceMapper,
+    TinymistSourceSession,
 };
 
 const MAIN_FILE: &str = "/workspace/main.typ";
@@ -38,6 +39,8 @@ mod document_pair_selection;
 mod document_prefix;
 #[path = "source_mapping/document_targets.rs"]
 mod document_targets;
+#[path = "source_mapping/nearest_hit.rs"]
+mod nearest_hit;
 #[path = "source_mapping/package_fixtures.rs"]
 mod package_fixtures;
 #[path = "source_mapping/rendered_ranges.rs"]
