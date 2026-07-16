@@ -681,12 +681,20 @@ function createOpenResultFromRecentEntry(
   entry: PersistedRecentEntry,
   updatedAt: number
 ): PersistedWorkspaceOpenResult {
+  const restoredWorkspace = entry.documentFileNavigationPolicy
+    ? {
+        ...workspace,
+        documentFileNavigationPolicy: entry.documentFileNavigationPolicy
+      }
+    : workspace
   return {
-    workspace,
+    workspace: restoredWorkspace,
     recentEntry: {
       ...entry,
       contentSummary: createTypstSourceSummary(
-        workspace.mainFilePath ? workspace.files[workspace.mainFilePath]?.contents : undefined
+        restoredWorkspace.mainFilePath
+          ? restoredWorkspace.files[restoredWorkspace.mainFilePath]?.contents
+          : undefined
       ),
       updatedAt
     }
@@ -861,8 +869,43 @@ function createRenamedRecentEntry({
           path: entry.mainFilePath
         })
       : null,
+    ...createMovedDocumentFileNavigationPolicy({
+      entry,
+      rootPath
+    }),
     label: basename(rootPath),
     updatedAt
+  }
+}
+
+function createMovedDocumentFileNavigationPolicy({
+  entry,
+  rootPath
+}: {
+  entry: PersistedRecentEntry
+  rootPath: string
+}): Pick<PersistedRecentEntry, 'documentFileNavigationPolicy'> | object {
+  const policy = entry.documentFileNavigationPolicy
+  if (!policy) return {}
+  const focusFilePath = policy.focusFilePath
+    ? createMovedWorkspacePath({
+        fromPath: entry.rootPath,
+        toPath: rootPath,
+        path: policy.focusFilePath
+      })
+    : null
+  const visibilityOverrides = Object.fromEntries(
+    Object.entries(policy.visibilityOverrides).flatMap(([path, visibility]) => {
+      const movedPath = createMovedWorkspacePath({
+        fromPath: entry.rootPath,
+        toPath: rootPath,
+        path
+      })
+      return movedPath ? [[movedPath, visibility]] : []
+    })
+  )
+  return {
+    documentFileNavigationPolicy: { focusFilePath, visibilityOverrides }
   }
 }
 

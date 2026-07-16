@@ -38,7 +38,7 @@ html[data-theme='dark'] .workspaceGroupKind,
 html[data-theme='dark'] .workspaceGroupMeta,
 html[data-theme='dark'] .workspaceFolderItem,
 html[data-theme='dark'] .workspaceTreeIcon,
-html[data-theme='dark'] .workspaceFileMain {
+html[data-theme='dark'] .workspaceFileBadge {
   color: var(--tylina-text-muted);
 }
 

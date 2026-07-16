@@ -112,6 +112,8 @@ Provider 能证明一个粗 source range 与当前输出相关，但不能给出
 
 保存 return target 的目的不是复用旧光标坐标，而是表达“从哪个内部语义位置进入了这个结构”。重新进入时仍要让 provider 对当前 revision 解析真实位置。
 
+Document target 在进入状态机前还要经过 workspace 的文件导航策略。Main 只决定编译入口，不自动限制 target；Ignore in Document 拒绝该文件的 text、structure、invisible 与 coarse target，Focus in Document 存在时则只接受该唯一文件的 target。该 gate 统一用于 pointer、hover/context、selection 与方向键跨文件解析。普通单击的 nearest 查询只接受 gate 允许的 managed file paths：允许文件中的 exact hit 仍优先；若 exact hit 属于 Ignore、非 Focus 或 workspace 外文件（包括覆盖整页空白的模板背景 shape/SVG），provider 排除它并在允许文件的真实 rendered geometry 中继续求最近 target。若没有合法候选则保持现有 feedback，renderer 不能自行猜测“第二近”位置。拖选、双击、hover/context 与键盘 target 继续使用未改投的 exact/semantic 解析，拒绝结果不能迁移到其它文件。Source/Split 左侧仍可自由打开这些 workspace 文件。`template.typ`、`lib.typ` 的默认 Ignore 只是文件级产品偏好，不能用于推断 Typst 结构；显式 visible override 优先于默认值。
+
 ## Pointer 行为
 
 ### 单击

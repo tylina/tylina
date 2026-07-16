@@ -55,6 +55,9 @@ export function WorkspaceSidebar({
   onRenameRecentEntry = () => undefined,
   onOpenSourceFile,
   onSwitchMainFile,
+  onToggleMainFile = onSwitchMainFile,
+  onToggleDocumentFileInvisible = () => undefined,
+  onToggleDocumentFileFocus = () => undefined,
   onCreateWorkspaceEntry = () => undefined,
   onRenameWorkspaceEntry = () => undefined,
   onMoveWorkspaceEntry = () => undefined,
@@ -75,6 +78,9 @@ export function WorkspaceSidebar({
   onRenameRecentEntry?: (entry: WorkspaceSidebarRecentEntry, name: string) => void
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
+  onToggleMainFile?: (filePath: string) => void
+  onToggleDocumentFileInvisible?: (filePath: string) => void
+  onToggleDocumentFileFocus?: (filePath: string) => void
   onCreateWorkspaceEntry?: (request: WorkspaceCreateEntryRequest) => void
   onRenameWorkspaceEntry?: (request: WorkspaceRenameEntryRequest) => void
   onMoveWorkspaceEntry?: (request: WorkspaceMoveEntryRequest) => void
@@ -383,6 +389,9 @@ export function WorkspaceSidebar({
                 setIsSearchOpen(true)
                 setFileNameSearchQuery(query)
               }}
+              onToggleMainFile={onToggleMainFile}
+              onToggleDocumentFileInvisible={onToggleDocumentFileInvisible}
+              onToggleDocumentFileFocus={onToggleDocumentFileFocus}
             />
           ) : null}
           {recentContextMenu ? (

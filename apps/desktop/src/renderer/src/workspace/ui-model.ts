@@ -1,8 +1,14 @@
 import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelligence'
 import type {
+  DocumentFileNavigationPolicy,
   PersistedRecentEntry,
   PersistedWorkspaceRecord
 } from '../../../shared/workspace-persistence'
+import {
+  createDefaultDocumentFileNavigationPolicy,
+  isDocumentFileInvisible,
+  normalizeDocumentFileNavigationPolicy
+} from '../editor/state'
 import {
   createDefaultDraftTitle,
   createRecentEntryTitle,
@@ -55,6 +61,8 @@ export interface WorkspaceSidebarFile {
   depth: number
   isMain: boolean
   isActive: boolean
+  isDocumentInvisible?: boolean
+  isDocumentFocus?: boolean
   canOpenAsSource: boolean
   canOpenAsMain: boolean
   fileKind: WorkspaceSidebarFileKind
@@ -93,7 +101,8 @@ export function createWorkspaceSidebarModel({
   recentEntries,
   workspaceFolderPaths,
   isCollapsed = false,
-  locale = 'en'
+  locale = 'en',
+  documentFileNavigationPolicy
 }: {
   workspaces: WorkspaceState[]
   browsingWorkspace?: PersistedWorkspaceRecord | null
@@ -103,11 +112,15 @@ export function createWorkspaceSidebarModel({
   workspaceFolderPaths?: string[]
   isCollapsed?: boolean
   locale?: string
+  documentFileNavigationPolicy?: DocumentFileNavigationPolicy
 }): WorkspaceSidebarModel {
   const activeRootPath =
     activeWorkspaceRootPath ?? browsingWorkspace?.rootPath ?? workspaces[0]?.rootPath
+  const materializedWorkspaces = browsingWorkspace
+    ? workspaces.filter((workspace) => workspace.rootPath !== browsingWorkspace.rootPath)
+    : workspaces
   const sidebarWorkspaces = [
-    ...workspaces.map((workspace) =>
+    ...materializedWorkspaces.map((workspace) =>
       createWorkspaceSidebarWorkspace({
         workspace,
         isActive: workspace.rootPath === activeRootPath,
@@ -116,11 +129,14 @@ export function createWorkspaceSidebarModel({
             ? activeFilePath ?? workspace.mainFilePath
             : undefined,
         folderPaths: workspace.rootPath === activeRootPath ? workspaceFolderPaths : undefined,
+        documentFileNavigationPolicy:
+          workspace.rootPath === activeRootPath
+            ? documentFileNavigationPolicy
+            : undefined,
         locale
       })
     ),
-    ...(browsingWorkspace &&
-    !workspaces.some((workspace) => workspace.rootPath === browsingWorkspace.rootPath)
+    ...(browsingWorkspace
       ? [
           createWorkspaceSidebarWorkspaceFromRecord({
             workspace: browsingWorkspace,
@@ -182,6 +198,10 @@ function createWorkspaceSidebarWorkspaceFromRecord({
       : workspace.activeSourceFilePath && workspace.files[workspace.activeSourceFilePath]
         ? workspace.activeSourceFilePath
         : workspace.mainFilePath ?? undefined
+  const documentFileNavigationPolicy = normalizeDocumentFileNavigationPolicy({
+    policy: workspace.documentFileNavigationPolicy,
+    filePaths: Object.keys(workspace.files)
+  })
 
   return {
     id: workspace.rootPath,
@@ -195,10 +215,16 @@ function createWorkspaceSidebarWorkspaceFromRecord({
     resourceCount: resources.length,
     entryCount: files.length + resources.length,
     mainFilePath: workspace.mainFilePath,
-    files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
+    files: files.map((path) => createWorkspaceSidebarFile({
+      workspace,
+      path,
+      activePath,
+      documentFileNavigationPolicy
+    })),
     treeItems: createWorkspaceSidebarTreeItems({
       workspace: { ...workspace, folders: folderPaths ?? workspace.folders },
-      activePath
+      activePath,
+      documentFileNavigationPolicy
     }),
     resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
   }
@@ -209,12 +235,14 @@ function createWorkspaceSidebarWorkspace({
   isActive,
   activeFilePath,
   folderPaths,
+  documentFileNavigationPolicy = createDefaultDocumentFileNavigationPolicy(),
   locale
 }: {
   workspace: WorkspaceState
   isActive: boolean
   activeFilePath?: string
   folderPaths?: string[]
+  documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   locale: string
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
@@ -239,10 +267,16 @@ function createWorkspaceSidebarWorkspace({
     resourceCount: resources.length,
     entryCount: files.length + resources.length,
     mainFilePath: workspace.mainFilePath,
-    files: files.map((path) => createWorkspaceSidebarFile({ workspace, path, activePath })),
+    files: files.map((path) => createWorkspaceSidebarFile({
+      workspace,
+      path,
+      activePath,
+      documentFileNavigationPolicy
+    })),
     treeItems: createWorkspaceSidebarTreeItems({
       workspace: { ...workspace, folders: folderPaths },
-      activePath
+      activePath,
+      documentFileNavigationPolicy
     }),
     resources: resources.map((resource) => createWorkspaceSidebarResource({ workspace, resource }))
   }
@@ -273,11 +307,13 @@ export function setWorkspaceMainFile(
 function createWorkspaceSidebarFile({
   workspace,
   path,
-  activePath
+  activePath,
+  documentFileNavigationPolicy
 }: {
   workspace: WorkspaceSidebarFileSource
   path: string
   activePath?: string
+  documentFileNavigationPolicy: DocumentFileNavigationPolicy
 }): WorkspaceSidebarFile {
   const relativePath = createWorkspaceRelativePath(workspace.rootPath, path)
 
@@ -288,6 +324,8 @@ function createWorkspaceSidebarFile({
     depth: pathDepth(relativePath),
     isMain: Boolean(workspace.mainFilePath) && path === workspace.mainFilePath,
     isActive: path === activePath,
+    isDocumentInvisible: isDocumentFileInvisible(documentFileNavigationPolicy, path),
+    isDocumentFocus: documentFileNavigationPolicy.focusFilePath === path,
     canOpenAsSource: Boolean(workspace.files[path]),
     canOpenAsMain: Boolean(workspace.files[path]) && path.endsWith('.typ'),
     fileKind: createWorkspaceSidebarFileKind({ workspace, path }),
@@ -297,10 +335,12 @@ function createWorkspaceSidebarFile({
 
 function createWorkspaceSidebarTreeItems({
   workspace,
-  activePath
+  activePath,
+  documentFileNavigationPolicy
 }: {
   workspace: WorkspaceSidebarFileSource
   activePath?: string
+  documentFileNavigationPolicy: DocumentFileNavigationPolicy
 }): WorkspaceSidebarTreeItem[] {
   const items: WorkspaceSidebarTreeItem[] = []
   const emittedFolders = new Set<string>()
@@ -325,7 +365,12 @@ function createWorkspaceSidebarTreeItems({
     }
 
     items.push({
-      ...createWorkspaceSidebarFile({ workspace, path: entry.path, activePath }),
+      ...createWorkspaceSidebarFile({
+        workspace,
+        path: entry.path,
+        activePath,
+        documentFileNavigationPolicy
+      }),
       kind: 'file'
     })
   }

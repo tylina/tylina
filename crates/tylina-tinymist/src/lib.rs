@@ -1,4 +1,7 @@
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::{BTreeSet, HashSet},
+    path::Path,
+};
 
 mod content_import;
 mod document;
@@ -74,7 +77,7 @@ use typst::{
     foundations::Repr,
     layout::{Abs, Point},
     model::BibliographyElem,
-    syntax::{LinkedNode, SyntaxKind, is_valid_label_literal_id},
+    syntax::{FileId, LinkedNode, SyntaxKind, is_valid_label_literal_id},
 };
 use typst_svg::SvgOptions;
 
@@ -480,13 +483,37 @@ impl CompiledMappingSnapshot {
         &self,
         hit: PageHit,
     ) -> Result<Option<SourceRange>, SourceMappingError> {
+        self.resolve_nearest_source_range_at_point_in_files(hit, None)
+    }
+
+    pub fn resolve_nearest_source_range_at_point_in_files(
+        &self,
+        hit: PageHit,
+        allowed_file_paths: Option<&[String]>,
+    ) -> Result<Option<SourceRange>, SourceMappingError> {
+        if let Some(allowed_file_paths) = allowed_file_paths
+            && let Some(exact_range) = self.resolve_source_range_at_point(hit)?
+            && allowed_file_paths.contains(&exact_range.file_path)
+        {
+            return Ok(Some(exact_range));
+        }
+
         let world = self.artifact.world();
         let doc = self.paged_document()?;
         let Some(page) = doc.pages().get(hit.page_index) else {
             return Ok(None);
         };
+        let allowed_source_ids = allowed_file_paths.map(|paths| {
+            paths
+                .iter()
+                .filter_map(|path| world.source_by_path(Path::new(path)).ok())
+                .map(|source| source.id())
+                .collect::<HashSet<FileId>>()
+        });
         let click = Point::new(Abs::pt(hit.x), Abs::pt(hit.y));
-        let Some((start, end)) = nearest_source_span_offsets(world, &page.frame, click) else {
+        let Some((start, end)) =
+            nearest_source_span_offsets(world, &page.frame, click, allowed_source_ids.as_ref())
+        else {
             return Ok(None);
         };
 

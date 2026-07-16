@@ -90,6 +90,34 @@ describe('source range resolution', () => {
     expect(provider.resolveSourceRangeForHit).toHaveBeenCalledWith(currentHit, 'nearest')
   })
 
+  test('forwards provider-backed nearest-hit file candidates without changing hit identity', async () => {
+    const range: SourceRange = {
+      filePath: '/workspace/main.typ',
+      start: { path: '/workspace/main.typ', line: 0, column: 5, offset: 5 },
+      end: { path: '/workspace/main.typ', line: 0, column: 5, offset: 5 }
+    }
+    const provider: DocumentIntelligenceProvider = {
+      resolveSourceRangeForHit: vi.fn().mockResolvedValue(range)
+    }
+    const allowedFilePaths = ['/workspace/main.typ']
+
+    await expect(
+      resolveSourceRangeForHit({
+        provider,
+        hit: currentHit,
+        mode: 'nearest',
+        allowedFilePaths,
+        currentRenderGeneration: 3,
+        currentSourceRevision: 5
+      })
+    ).resolves.toEqual({ status: 'resolved', range })
+    expect(provider.resolveSourceRangeForHit).toHaveBeenCalledWith(
+      currentHit,
+      'nearest',
+      allowedFilePaths
+    )
+  })
+
   test('does not call source mapping for stale render generations', async () => {
     const provider: DocumentIntelligenceProvider = {
       resolveSourceRangeForHit: vi.fn()

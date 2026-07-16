@@ -29,6 +29,11 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
 export type PersistedEditorMode = 'document' | 'split'
 export type PersistedRecentEntryKind = 'untitled' | 'workspace' | 'file'
 export type WorkspaceEntryCreateKind = 'file' | 'folder'
+export type DocumentFileVisibility = 'visible' | 'invisible'
+export interface DocumentFileNavigationPolicy {
+  focusFilePath: string | null
+  visibilityOverrides: Record<string, DocumentFileVisibility>
+}
 export type WorkspaceItemSelection =
   | { kind: 'file'; path: string }
   | { kind: 'workspace'; path: string }
@@ -37,6 +42,7 @@ export interface PersistedWorkspaceRecord {
   rootPath: string
   mainFilePath: string | null
   activeSourceFilePath: string | null
+  documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   folders?: string[]
   files: Record<string, WorkspaceFile>
   resources: Record<string, WorkspaceResource>
@@ -46,6 +52,7 @@ export interface PersistedRecentEntry {
   kind: PersistedRecentEntryKind
   rootPath: string
   mainFilePath: string | null
+  documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   label: string
   contentSummary?: string | null
   updatedAt: number

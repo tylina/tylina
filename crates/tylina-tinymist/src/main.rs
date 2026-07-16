@@ -313,7 +313,11 @@ fn run_query(
             let target = snapshot.label_attach_target_for_source_offset(file_path, offset)?;
             Ok(SidecarResponse::DocumentTarget { target })
         }
-        QueryInput::ResolveSourceRangeForHit { hit, mode } => {
+        QueryInput::ResolveSourceRangeForHit {
+            hit,
+            mode,
+            allowed_file_paths,
+        } => {
             let hit = PageHit {
                 page_index: hit.page_index,
                 x: hit.page_point.x,
@@ -321,9 +325,11 @@ fn run_query(
             };
             let range = match mode {
                 RenderedHitResolutionMode::Exact => snapshot.resolve_source_range_at_point(hit),
-                RenderedHitResolutionMode::Nearest => {
-                    snapshot.resolve_nearest_source_range_at_point(hit)
-                }
+                RenderedHitResolutionMode::Nearest => snapshot
+                    .resolve_nearest_source_range_at_point_in_files(
+                        hit,
+                        allowed_file_paths.as_deref(),
+                    ),
             }?;
             Ok(SidecarResponse::SourceRange { range })
         }

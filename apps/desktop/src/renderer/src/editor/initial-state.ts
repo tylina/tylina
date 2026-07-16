@@ -5,6 +5,7 @@ import {
 import type { EditorState } from './state'
 import type { DocumentInteractionScope } from './types'
 import { createLoadingPreview, createScaffoldPreview } from './preview-state'
+import { createDefaultDocumentFileNavigationPolicy } from './state/document-file-navigation'
 
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
 
@@ -66,6 +67,7 @@ export function createInitialEditorState(source = initialSource): EditorState {
     mode: 'document',
     activeEditingSurface: 'document',
     documentInteractionScope: 'entry',
+    documentFileNavigationPolicy: createDefaultDocumentFileNavigationPolicy(),
     activeSourceFilePath: workspace.mainFilePath,
     workspace: rendered.workspace,
     sourceLensPreview: null,
@@ -99,6 +101,7 @@ export function createInitialEditorStateFromWorkspace(
     mode: 'document',
     activeEditingSurface: 'document',
     documentInteractionScope,
+    documentFileNavigationPolicy: createDefaultDocumentFileNavigationPolicy(),
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: rendered.workspace,
     sourceLensPreview: null,
@@ -132,6 +135,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     mode: 'document',
     activeEditingSurface: 'document',
     documentInteractionScope: 'entry',
+    documentFileNavigationPolicy: createDefaultDocumentFileNavigationPolicy(),
     activeSourceFilePath: workspace.mainFilePath,
     workspace,
     sourceLensPreview: null,
@@ -162,6 +166,7 @@ export function createInitialLoadingEditorStateFromWorkspace(
     mode: 'document',
     activeEditingSurface: 'document',
     documentInteractionScope,
+    documentFileNavigationPolicy: createDefaultDocumentFileNavigationPolicy(),
     activeSourceFilePath: runtimeWorkspace.mainFilePath,
     workspace: runtimeWorkspace,
     sourceLensPreview: null,

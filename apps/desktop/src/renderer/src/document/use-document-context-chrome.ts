@@ -4,7 +4,11 @@ import type { DocumentContext, SourceRange } from '@tylina/document-intelligence
 
 import type { TylinaApi, RenderedSelectionBox } from '../../../shared/document-intelligence'
 import type { DocumentBlockControlMode } from '../../../shared/editor-settings'
-import { createRenderedHitForPagePoint, type EditorState } from '../editor/state'
+import {
+  canDocumentInteractWithSourceRange,
+  createRenderedHitForPagePoint,
+  type EditorState
+} from '../editor/state'
 import type { PreviewPagePoint } from './preview-pane'
 
 const HOVER_DWELL_MS = 500
@@ -72,7 +76,11 @@ export function useDocumentContextChrome({
         workspace,
         hit: createRenderedHitForPagePoint(snapshot, hit)
       })
-      if (!triggerRange || hoverRequestIdRef.current !== requestId) return
+      if (
+        !triggerRange ||
+        !canDocumentInteractWithSourceRange(snapshot, triggerRange) ||
+        hoverRequestIdRef.current !== requestId
+      ) return
       const retainedTarget = hoverTargetRef.current
       if (
         retainedTarget &&
@@ -97,6 +105,7 @@ export function useDocumentContextChrome({
         current.workspace.sourceRevision !== workspace.sourceRevision ||
         current.workspace.renderGeneration !== workspace.renderGeneration ||
         !isDocumentContextAvailable(current) ||
+        !canDocumentInteractWithSourceRange(current, context.range) ||
         boxes.length === 0
       ) return
       const nextTarget = {
@@ -211,6 +220,7 @@ function createCaretInspectionKey(state: EditorState): string | null {
   if (
     !isDocumentContextAvailable(state) ||
     !range ||
+    !canDocumentInteractWithSourceRange(state, range) ||
     range.start.offset !== range.end.offset ||
     state.selectedRenderedPositions.length === 0
   ) return null
@@ -246,6 +256,7 @@ function createSelectionInspectionKey(state: EditorState): string | null {
   if (
     !isDocumentContextAvailable(state) ||
     !range ||
+    !canDocumentInteractWithSourceRange(state, range) ||
     range.start.offset === range.end.offset ||
     state.selectedRenderedSelectionBoxes.length === 0
   ) return null

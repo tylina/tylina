@@ -186,7 +186,10 @@ export function createDocumentIntelligenceService(
       return client.resolveSourceRangeForHit({
         workspace: request.workspace,
         hit: request.hit,
-        mode: request.mode
+        mode: request.mode,
+        ...(request.allowedFilePaths
+          ? { allowedFilePaths: request.allowedFilePaths }
+          : {})
       })
     },
 

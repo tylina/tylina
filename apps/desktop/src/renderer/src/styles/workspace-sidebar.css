@@ -822,11 +822,25 @@
   white-space: nowrap;
 }
 
-.workspaceFileMain {
+.workspaceFileBadges {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.workspaceFileBadge {
   color: #777777;
   font-size: 9px;
   font-weight: 500;
   text-transform: uppercase;
+}
+
+.workspaceFileBadge[data-kind='focus'] {
+  color: #5d6f9f;
+}
+
+.workspaceFileBadge[data-kind='ignore'] {
+  color: #929292;
 }
 
 .workspaceContextMenu {

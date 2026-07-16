@@ -1,7 +1,11 @@
 import { createWorkspaceState, type SourceRange } from '@tylina/document-intelligence'
 import { describe, expect, test } from 'vitest'
 
-import { createInitialEditorStateFromWorkspace } from '../../../src/renderer/src/editor/state'
+import {
+  createInitialEditorStateFromWorkspace,
+  toggleDocumentFileFocus,
+  toggleDocumentFileInvisible
+} from '../../../src/renderer/src/editor/state'
 import { remapEditorWorkspacePaths } from '../../../src/renderer/src/workspace/path-move'
 
 const rootPath = '/project/paper'
@@ -27,7 +31,13 @@ describe('workspace path moves', () => {
     })
     const range = createRange(introFilePath, 2)
     const state = {
-      ...createInitialEditorStateFromWorkspace(workspace),
+      ...toggleDocumentFileFocus(
+        toggleDocumentFileInvisible(
+          createInitialEditorStateFromWorkspace(workspace),
+          introFilePath
+        ),
+        introFilePath
+      ),
       activeSourceFilePath: introFilePath,
       selectedSourceRange: range,
       selectionLadderStack: [range],
@@ -52,6 +62,9 @@ describe('workspace path moves', () => {
     expect(moved.activeSourceFilePath).toBe('/project/thesis/sections/intro.typ')
     expect(moved.selectedSourceRange?.filePath).toBe('/project/thesis/sections/intro.typ')
     expect(moved.documentStructureSelectionReturnTarget?.originRange.filePath).toBe(
+      '/project/thesis/sections/intro.typ'
+    )
+    expect(moved.documentFileNavigationPolicy.focusFilePath).toBe(
       '/project/thesis/sections/intro.typ'
     )
     expect(moved.workspace.sourceRevision).toBe(workspace.sourceRevision + 1)

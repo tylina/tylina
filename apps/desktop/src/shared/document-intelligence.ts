@@ -183,6 +183,7 @@ export interface ResolveSourceRangeForHitRequest {
   workspace: WorkspaceState
   hit: RenderedHit
   mode?: RenderedHitResolutionMode
+  allowedFilePaths?: string[]
 }
 
 export interface RenderedPositionsForSourceOffsetRequest {

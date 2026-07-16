@@ -1,8 +1,10 @@
+use std::collections::HashSet;
+
 use tinymist_world::debug_loc::SourceSpanOffset;
 use typst::{
     World,
     layout::{Frame, FrameItem, Point, Size, Transform},
-    syntax::SyntaxKind,
+    syntax::{FileId, SyntaxKind},
     visualize::{FillRule, Geometry},
 };
 
@@ -35,6 +37,7 @@ pub(crate) fn nearest_source_span_offsets<W: World>(
     world: &W,
     frame: &Frame,
     click: Point,
+    allowed_source_ids: Option<&HashSet<FileId>>,
 ) -> Option<(SourceSpanOffset, SourceSpanOffset)> {
     if !click.x.to_pt().is_finite() || !click.y.to_pt().is_finite() {
         return None;
@@ -47,6 +50,7 @@ pub(crate) fn nearest_source_span_offsets<W: World>(
         click,
         PhysicalPoint::from_typst(click),
         Transform::identity(),
+        allowed_source_ids,
         &mut nearest,
     );
     nearest.map(|hit| (hit.start, hit.end))
@@ -58,6 +62,7 @@ fn find_nearest_in_frame<W: World>(
     local_click: Point,
     physical_click: PhysicalPoint,
     transform: Transform,
+    allowed_source_ids: Option<&HashSet<FileId>>,
     nearest: &mut Option<NearestHit>,
 ) {
     for &(mut pos, ref item) in frame.items().rev() {
@@ -84,6 +89,7 @@ fn find_nearest_in_frame<W: World>(
                     child_click,
                     physical_click,
                     child_transform,
+                    allowed_source_ids,
                     nearest,
                 );
             }
@@ -96,6 +102,10 @@ fn find_nearest_in_frame<W: World>(
                         pos.x += width;
                         continue;
                     };
+                    if allowed_source_ids.is_some_and(|allowed| !allowed.contains(&id)) {
+                        pos.x += width;
+                        continue;
+                    }
                     let Ok(source) = world.source(id) else {
                         pos.x += width;
                         continue;
@@ -157,10 +167,28 @@ fn find_nearest_in_frame<W: World>(
                 let Geometry::Rect(size) = shape.geometry else {
                     continue;
                 };
-                consider_non_text_hit(world, *span, pos, size, physical_click, transform, nearest);
+                consider_non_text_hit(
+                    world,
+                    *span,
+                    pos,
+                    size,
+                    physical_click,
+                    transform,
+                    allowed_source_ids,
+                    nearest,
+                );
             }
             FrameItem::Image(_, size, span) => {
-                consider_non_text_hit(world, *span, pos, *size, physical_click, transform, nearest);
+                consider_non_text_hit(
+                    world,
+                    *span,
+                    pos,
+                    *size,
+                    physical_click,
+                    transform,
+                    allowed_source_ids,
+                    nearest,
+                );
             }
             _ => {}
         }
@@ -174,11 +202,15 @@ fn consider_non_text_hit<W: World>(
     size: Size,
     physical_click: PhysicalPoint,
     transform: Transform,
+    allowed_source_ids: Option<&HashSet<FileId>>,
     nearest: &mut Option<NearestHit>,
 ) {
     let Some(id) = span.id() else {
         return;
     };
+    if allowed_source_ids.is_some_and(|allowed| !allowed.contains(&id)) {
+        return;
+    }
     let Ok(source) = world.source(id) else {
         return;
     };

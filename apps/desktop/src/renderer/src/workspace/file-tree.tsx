@@ -281,6 +281,8 @@ export function WorkspaceFileTree({
         data-workspace-tree-row
         data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
         data-main={item.isMain ? 'true' : 'false'}
+        data-document-invisible={item.isDocumentInvisible ? 'true' : 'false'}
+        data-document-focus={item.isDocumentFocus ? 'true' : 'false'}
         data-can-open-source={item.canOpenAsSource ? 'true' : 'false'}
         data-can-open-main={item.canOpenAsMain ? 'true' : 'false'}
         data-drop-target={dropTargetPath === item.path ? 'true' : 'false'}
@@ -318,7 +320,17 @@ export function WorkspaceFileTree({
           {renderWorkspaceFileIcon(item)}
         </span>
         <span className="workspaceFileName">{item.name}</span>
-        {item.isMain ? <span className="workspaceFileMain">main</span> : null}
+        {item.isMain || item.isDocumentInvisible || item.isDocumentFocus ? (
+          <span className="workspaceFileBadges">
+            {item.isMain ? <span className="workspaceFileBadge" data-kind="main">main</span> : null}
+            {item.isDocumentInvisible ? (
+              <span className="workspaceFileBadge" data-kind="ignore">ignore</span>
+            ) : null}
+            {item.isDocumentFocus ? (
+              <span className="workspaceFileBadge" data-kind="focus">focus</span>
+            ) : null}
+          </span>
+        ) : null}
       </button>
     )
   }

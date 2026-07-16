@@ -16,6 +16,7 @@ import {
   applyDocumentShiftClickSelection,
   canDocumentInteractWithSourceRange,
   canApplyResolvedDocumentDragSelection,
+  createDocumentInteractableFilePaths,
   createRenderedHitForPagePoint,
   createSourceRangeBetweenSourceRanges,
   type EditorState
@@ -324,19 +325,26 @@ export function useDocumentPageInteractions({
       pageIndex: point.pageIndex,
       pagePoint: point.pagePoint
     })
+    const allowedFilePaths = mode === 'nearest'
+      ? createDocumentInteractableFilePaths(sourceState)
+      : undefined
 
     return resolveHitWithProvider({
       provider: {
-        resolveSourceRangeForHit(providerHit, resolutionMode) {
+        resolveSourceRangeForHit(providerHit, resolutionMode, providerAllowedFilePaths) {
           return documentIntelligence.resolveSourceRangeForHit({
             workspace: sourceState.workspace,
             hit: providerHit,
-            mode: resolutionMode
+            mode: resolutionMode,
+            ...(providerAllowedFilePaths
+              ? { allowedFilePaths: [...providerAllowedFilePaths] }
+              : {})
           })
         }
       },
       hit,
       mode,
+      allowedFilePaths,
       currentRenderGeneration: sourceState.preview.snapshot.renderGeneration,
       currentSourceRevision: sourceState.preview.snapshot.sourceRevision
     }).then((resolution) => (resolution.status === 'resolved' ? resolution.range : null))

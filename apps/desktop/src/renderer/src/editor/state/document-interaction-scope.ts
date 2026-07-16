@@ -2,6 +2,23 @@ import type { SourceRange } from '@tylina/document-intelligence'
 
 import type { EditorState } from '../types'
 import { isWorkspaceEditableSourceRange } from './source-selection'
+import { canDocumentFileNavigationPolicyInteractWithFilePath } from './document-file-navigation'
+
+export function createDocumentInteractableFilePaths(state: EditorState): string[] {
+  return Object.keys(state.workspace.files).filter((filePath) =>
+    canDocumentInteractWithFilePath(state, filePath)
+  )
+}
+
+function canDocumentInteractWithFilePath(state: EditorState, filePath: string): boolean {
+  return (
+    canDocumentFileNavigationPolicyInteractWithFilePath(
+      state.documentFileNavigationPolicy,
+      filePath
+    ) &&
+    (state.documentInteractionScope === 'workspace' || filePath === state.workspace.mainFilePath)
+  )
+}
 
 export function canDocumentInteractWithSourceRange(
   state: EditorState,
@@ -11,8 +28,9 @@ export function canDocumentInteractWithSourceRange(
     return false
   }
 
-  return (
-    state.documentInteractionScope === 'workspace' ||
-    range.filePath === state.workspace.mainFilePath
-  )
+  if (!canDocumentInteractWithFilePath(state, range.filePath)) {
+    return false
+  }
+
+  return true
 }

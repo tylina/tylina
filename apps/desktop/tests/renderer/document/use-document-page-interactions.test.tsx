@@ -11,6 +11,8 @@ import {
   applySelectedSourceRange,
   createInitialEditorState,
   createInitialEditorStateFromWorkspace,
+  toggleDocumentFileFocus,
+  toggleDocumentFileInvisible,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 import {
@@ -367,12 +369,12 @@ describe('Document page interactions', () => {
 
   test('allows workspace-scoped Document clicks to navigate to a managed dependency', async () => {
     const mainFilePath = '/project/demo.typ'
-    const dependencyFilePath = '/project/template.typ'
+    const dependencyFilePath = '/project/dependency.typ'
     const workspace = createWorkspaceState({
       rootPath: '/project',
       mainFilePath,
       files: {
-        [mainFilePath]: '#import "template.typ": imported\n#imported\n',
+        [mainFilePath]: '#import "dependency.typ": imported\n#imported\n',
         [dependencyFilePath]: '#let imported = [Imported]\n'
       }
     })
@@ -411,6 +413,177 @@ describe('Document page interactions', () => {
 
     expect(stateRef.current.activeSourceFilePath).toBe(dependencyFilePath)
     expect(stateRef.current.selectedSourceRange).toEqual(dependencyRange)
+  })
+
+  test('keeps workspace-scoped Document clicks out of default Invisible files', async () => {
+    const mainFilePath = '/project/main.typ'
+    const templateFilePath = '/project/template.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: '#import "template.typ": background\n#background',
+        [templateFilePath]: '#let background = [Background]'
+      }
+    })
+    const rendered = renderState(createInitialEditorStateFromWorkspace(workspace, 'workspace'))
+    const mainRange = fileRange(mainFilePath, 0, 0)
+    const stateRef = { current: applySelectedSourceRange(rendered, mainRange) }
+    const documentTargetForSourceOffset = vi.fn()
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn().mockResolvedValue(
+              fileRange(templateFilePath, 4, 4)
+            ),
+            documentTargetForSourceOffset
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 16 }
+      })
+      await Promise.resolve()
+    })
+
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(stateRef.current.activeSourceFilePath).toBe(mainFilePath)
+    expect(stateRef.current.selectedSourceRange).toEqual(mainRange)
+  })
+
+  test('asks nearest blank-space mapping to skip Invisible files and use the Focus file', async () => {
+    const mainFilePath = '/project/main.typ'
+    const templateFilePath = '/project/template.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'Main',
+        [templateFilePath]: 'Template'
+      }
+    })
+    const state = renderState(toggleDocumentFileFocus(
+      createInitialEditorStateFromWorkspace(workspace, 'workspace'),
+      mainFilePath
+    ))
+    const mainRange = fileRange(mainFilePath, 2, 2)
+    const resolveSourceRangeForHit = vi.fn().mockImplementation((request) =>
+      request.mode === 'nearest' && request.allowedFilePaths?.includes(mainFilePath)
+        ? Promise.resolve(mainRange)
+        : Promise.resolve(fileRange(templateFilePath, 2, 2))
+    )
+    const stateRef = { current: state }
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'text',
+              range: mainRange
+            })
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({
+        pageIndex: 0,
+        pagePoint: { x: 12, y: 80 }
+      })
+      await Promise.resolve()
+    })
+
+    expect(resolveSourceRangeForHit).toHaveBeenCalledWith(expect.objectContaining({
+      mode: 'nearest',
+      allowedFilePaths: [mainFilePath]
+    }))
+    expect(stateRef.current.activeSourceFilePath).toBe(mainFilePath)
+    expect(stateRef.current.selectedSourceRange).toEqual(mainRange)
+  })
+
+  test('lets an explicit visible override and Focus policy control cross-file clicks', async () => {
+    const mainFilePath = '/project/main.typ'
+    const templateFilePath = '/project/template.typ'
+    const chapterFilePath = '/project/chapter.typ'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'Main',
+        [templateFilePath]: 'Template',
+        [chapterFilePath]: 'Chapter'
+      }
+    })
+    const visibleTemplate = toggleDocumentFileInvisible(
+      createInitialEditorStateFromWorkspace(workspace, 'workspace'),
+      templateFilePath
+    )
+    const focusedTemplate = renderState(toggleDocumentFileFocus(
+      visibleTemplate,
+      templateFilePath
+    ))
+    const templateRange = fileRange(templateFilePath, 2, 2)
+    const stateRef = { current: focusedTemplate }
+    const resolveSourceRangeForHit = vi.fn()
+      .mockResolvedValueOnce(fileRange(chapterFilePath, 2, 2))
+      .mockResolvedValueOnce(templateRange)
+    let controller: DocumentPageInteractions | null = null
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PageInteractionHarness
+          stateRef={stateRef}
+          documentIntelligence={{
+            resolveSourceRangeForHit,
+            documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+              kind: 'text',
+              range: templateRange
+            })
+          } as unknown as TylinaApi['documentIntelligence']}
+          onController={(nextController) => {
+            controller = nextController
+          }}
+        />
+      )
+    })
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({ pageIndex: 0, pagePoint: { x: 12, y: 16 } })
+      await Promise.resolve()
+    })
+    expect(stateRef.current.activeSourceFilePath).toBe(mainFilePath)
+
+    await act(async () => {
+      controller?.handlePreviewPagePoint({ pageIndex: 0, pagePoint: { x: 20, y: 16 } })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    expect(stateRef.current.activeSourceFilePath).toBe(templateFilePath)
+    expect(stateRef.current.selectedSourceRange).toEqual(templateRange)
   })
 })
 

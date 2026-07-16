@@ -267,7 +267,8 @@ export interface DocumentContext {
 export interface DocumentIntelligenceProvider {
   resolveSourceRangeForHit(
     hit: RenderedHit,
-    mode?: RenderedHitResolutionMode
+    mode?: RenderedHitResolutionMode,
+    allowedFilePaths?: readonly string[]
   ): Promise<SourceRange | null> | SourceRange | null
 }
 
@@ -428,12 +429,14 @@ export async function resolveSourceRangeForHit({
   provider,
   hit,
   mode = 'exact',
+  allowedFilePaths,
   currentRenderGeneration,
   currentSourceRevision
 }: {
   provider: DocumentIntelligenceProvider | null
   hit: RenderedHit
   mode?: RenderedHitResolutionMode
+  allowedFilePaths?: readonly string[]
   currentRenderGeneration: number
   currentSourceRevision: number
 }): Promise<SourceRangeResolution> {
@@ -454,7 +457,9 @@ export async function resolveSourceRangeForHit({
     return { status: 'provider-unavailable' }
   }
 
-  const range = await provider.resolveSourceRangeForHit(hit, mode)
+  const range = allowedFilePaths
+    ? await provider.resolveSourceRangeForHit(hit, mode, allowedFilePaths)
+    : await provider.resolveSourceRangeForHit(hit, mode)
 
   if (!range) {
     return { status: 'no-hit' }

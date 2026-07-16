@@ -1,0 +1,249 @@
+import type {
+  DocumentProgressiveInput,
+  DocumentTargetContext,
+  MathConversionMode,
+  RenderedHit,
+  SourceCommandKind,
+  WorkspaceState
+} from '../index'
+import {
+  sourceContentsForPath,
+  utf16OffsetToUtf8Offset
+} from './source-offset'
+import type {
+  MermaidEditorRangeRequest,
+  PrepareDocumentSetupRequest,
+  PrepareMathInsertionRequest,
+  PrepareMermaidEditRequest,
+  PrepareTableEditRequest,
+  TableEditorRangeRequest
+} from './visual-source-tool-requests'
+
+export interface SourceOffsetRequest {
+  filePath: string
+  offset: number
+  context?: DocumentTargetContext
+}
+
+export interface SourceRangeRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+}
+
+export interface PrepareSourceEditRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  replacement: string
+  documentInput?: DocumentProgressiveInput
+}
+
+export interface PrepareSourceCommandRequest {
+  source: string
+  startOffset: number
+  endOffset: number
+  command: SourceCommandKind
+}
+
+export interface PrepareMarkdownPasteRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  markdown: string
+  mathConversionMode?: MathConversionMode
+}
+
+export interface PrepareContentPasteRequest {
+  filePath: string
+  startOffset: number
+  endOffset: number
+  text: string
+  mathConversionMode?: MathConversionMode
+}
+
+export type SidecarQuery =
+  | { kind: 'compileToSvgPages' }
+  | { kind: 'bibliographyEntries' }
+  | { kind: 'compileToIncrementalSvgFrame'; full: boolean }
+  | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
+  | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)
+  | ({ kind: 'prepareMarkdownPaste' } & PrepareMarkdownPasteRequest)
+  | ({ kind: 'prepareContentPaste' } & PrepareContentPasteRequest)
+  | ({ kind: 'prepareMathInsertion' } & PrepareMathInsertionRequest)
+  | ({ kind: 'inspectTable' } & TableEditorRangeRequest)
+  | ({ kind: 'prepareTableEdit' } & PrepareTableEditRequest)
+  | ({ kind: 'inspectMermaid' } & MermaidEditorRangeRequest)
+  | ({ kind: 'prepareMermaidEdit' } & PrepareMermaidEditRequest)
+  | ({ kind: 'prepareDocumentSetup' } & PrepareDocumentSetupRequest)
+  | { kind: 'sourceOffsetToRenderedPositions'; filePath: string; offset: number }
+  | {
+      kind: 'documentTargetForSourceOffset'
+      filePath: string
+      offset: number
+      context?: DocumentTargetContext
+    }
+  | {
+      kind: 'inspectDocumentContext'
+      filePath: string
+      startOffset: number
+      endOffset: number
+    }
+  | { kind: 'documentPrefixRange'; filePath: string }
+  | { kind: 'labelAttachTargetForSourceOffset'; filePath: string; offset: number }
+  | {
+      kind: 'sourceRangeToRenderedSelectionBoxes'
+      filePath: string
+      startOffset: number
+      endOffset: number
+    }
+  | {
+      kind: 'selectionLadderForSourceRange'
+      filePath: string
+      startOffset: number
+      endOffset: number
+    }
+  | {
+      kind: 'resolveSourceRangeForHit'
+      hit: RenderedHit
+      mode?: 'exact' | 'nearest'
+      allowedFilePaths?: string[]
+    }
+
+export interface SidecarRequest {
+  workspace: {
+    rootPath: string
+    mainFilePath: string
+    sourceRevision: number
+    files: Array<{ path: string; contents: string }>
+    resources: Array<{ path: string; contentsBase64: string }>
+  }
+  query: SidecarQuery
+}
+
+export interface SidecarServeRequest extends SidecarRequest {
+  id: number
+}
+
+export interface SidecarServeResponse {
+  id: number
+  result?: unknown
+  error?: string
+}
+
+export function createSidecarRequest(
+  workspace: WorkspaceState,
+  query: SidecarQuery
+): SidecarRequest {
+  const textResources = Object.values(workspace.files)
+    .filter((file) => !file.path.endsWith('.typ'))
+    .map((file) => ({
+      path: file.path,
+      contentsBase64: Buffer.from(file.contents, 'utf8').toString('base64')
+    }))
+  return {
+    workspace: {
+      rootPath: workspace.rootPath,
+      mainFilePath: workspace.mainFilePath,
+      sourceRevision: workspace.sourceRevision,
+      files: Object.values(workspace.files)
+        .filter((file) => file.path.endsWith('.typ'))
+        .map((file) => ({ path: file.path, contents: file.contents }))
+        .sort((left, right) => left.path.localeCompare(right.path)),
+      resources: [
+        ...Object.values(workspace.resources)
+          .filter((resource) => typeof resource.contentsBase64 === 'string')
+          .map((resource) => ({
+            path: resource.path,
+            contentsBase64: resource.contentsBase64 as string
+          })),
+        ...textResources
+      ].sort((left, right) => left.path.localeCompare(right.path))
+    },
+    query: createRustSidecarQuery(workspace, query)
+  }
+}
+
+function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery): SidecarQuery {
+  switch (query.kind) {
+    case 'prepareSourceCommand':
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(query.source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(query.source, query.endOffset)
+      }
+    case 'prepareSourceEdit': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
+    case 'prepareMarkdownPaste':
+    case 'prepareContentPaste':
+    case 'prepareMathInsertion':
+    case 'inspectTable':
+    case 'prepareTableEdit':
+    case 'inspectMermaid':
+    case 'prepareMermaidEdit': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
+    case 'sourceOffsetToRenderedPositions': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return { ...query, offset: utf16OffsetToUtf8Offset(source, query.offset) }
+    }
+    case 'documentTargetForSourceOffset': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        offset: utf16OffsetToUtf8Offset(source, query.offset),
+        context: query.context
+          ? {
+              selectedStartOffset: utf16OffsetToUtf8Offset(
+                source,
+                query.context.selectedStartOffset
+              ),
+              selectedEndOffset: utf16OffsetToUtf8Offset(
+                source,
+                query.context.selectedEndOffset
+              ),
+              originStartOffset:
+                query.context.originStartOffset === undefined ||
+                query.context.originStartOffset === null
+                  ? undefined
+                  : utf16OffsetToUtf8Offset(source, query.context.originStartOffset),
+              originEndOffset:
+                query.context.originEndOffset === undefined ||
+                query.context.originEndOffset === null
+                  ? undefined
+                  : utf16OffsetToUtf8Offset(source, query.context.originEndOffset),
+              direction: query.context.direction,
+              intent: query.context.intent ?? undefined
+            }
+          : undefined
+      }
+    }
+    case 'labelAttachTargetForSourceOffset': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return { ...query, offset: utf16OffsetToUtf8Offset(source, query.offset) }
+    }
+    case 'inspectDocumentContext':
+    case 'sourceRangeToRenderedSelectionBoxes':
+    case 'selectionLadderForSourceRange': {
+      const source = sourceContentsForPath(workspace, query.filePath)
+      return {
+        ...query,
+        startOffset: utf16OffsetToUtf8Offset(source, query.startOffset),
+        endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
+      }
+    }
+    default:
+      return query
+  }
+}

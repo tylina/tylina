@@ -3,6 +3,7 @@ import type {
   WorkspaceState
 } from '@tylina/document-intelligence'
 import type { RenderedPosition } from '../../../shared/document-intelligence'
+import type { DocumentFileNavigationPolicy } from '../../../shared/workspace-persistence'
 import type { RenderedSelectionBox } from './rendered-overlay'
 import type { PreviewState } from './preview-state'
 
@@ -22,6 +23,7 @@ export interface EditorState {
   mode: Mode
   activeEditingSurface: EditingSurface
   documentInteractionScope: DocumentInteractionScope
+  documentFileNavigationPolicy: DocumentFileNavigationPolicy
   activeSourceFilePath: string
   workspace: WorkspaceState
   sourceLensPreview: SourceLensPreviewPatch | null

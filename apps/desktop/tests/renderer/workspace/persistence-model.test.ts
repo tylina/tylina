@@ -6,7 +6,9 @@ import {
   applyRenderedSvgPages,
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorStateFromWorkspace,
-  switchEditorWorkspaceMainFile
+  switchEditorWorkspaceMainFile,
+  toggleDocumentFileFocus,
+  toggleDocumentFileInvisible
 } from '../../../src/renderer/src/editor/state'
 import {
   createEditorStateFromPersistedWorkspaceSession,
@@ -196,6 +198,45 @@ describe('workspace persistence model', () => {
       contentSummary: 'Semantic Editing',
       updatedAt: 456
     }])
+  })
+
+  test('round-trips explicit Document file navigation preferences', () => {
+    const rootPath = '/project'
+    const mainFilePath = `${rootPath}/main.typ`
+    const templateFilePath = `${rootPath}/template.typ`
+    const chapterFilePath = `${rootPath}/chapter.typ`
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: '= Main',
+        [templateFilePath]: 'Template',
+        [chapterFilePath]: 'Chapter'
+      }
+    })
+    const state = toggleDocumentFileFocus(
+      toggleDocumentFileInvisible(
+        createInitialEditorStateFromWorkspace(workspace),
+        templateFilePath
+      ),
+      chapterFilePath
+    )
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: false,
+      now: 456
+    })
+
+    expect(session.workspaces[0]?.documentFileNavigationPolicy).toEqual({
+      focusFilePath: chapterFilePath,
+      visibilityOverrides: { [templateFilePath]: 'visible' }
+    })
+    expect(createEditorStateFromPersistedWorkspaceSession(session, {
+      hasDocumentIntelligence: false
+    }).documentFileNavigationPolicy).toEqual({
+      focusFilePath: chapterFilePath,
+      visibilityOverrides: { [templateFilePath]: 'visible' }
+    })
   })
 
   test('keeps existing recent entries while refreshing the current entry timestamp', () => {

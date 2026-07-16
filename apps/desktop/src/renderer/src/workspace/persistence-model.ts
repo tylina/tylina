@@ -12,6 +12,7 @@ import {
   createInitialEditorStateFromWorkspace,
   createInitialLoadingEditorState,
   createInitialLoadingEditorStateFromWorkspace,
+  normalizeDocumentFileNavigationPolicy,
   type DocumentInteractionScope,
   type EditorState
 } from '../editor/state'
@@ -32,6 +33,7 @@ export function createPersistedWorkspaceSessionFromEditorState({
   const workspaceRecord = createPersistedWorkspaceRecord({
     workspace: state.workspace,
     activeSourceFilePath: state.activeSourceFilePath,
+    documentFileNavigationPolicy: state.documentFileNavigationPolicy,
     folders
   })
   const currentRecentEntry = createCurrentRecentEntry({
@@ -150,6 +152,10 @@ export function reconcileWorkspaceFolderSnapshot({
     rootPath: current.rootPath,
     mainFilePath,
     activeSourceFilePath,
+    ...createPersistedDocumentFileNavigationPolicy({
+      policy: current.documentFileNavigationPolicy,
+      filePaths: Object.keys(files)
+    }),
     folders: nextDisk.folders ? [...nextDisk.folders] : undefined,
     files,
     resources: Object.fromEntries(
@@ -167,6 +173,10 @@ export function removeDeletedWorkspacePathFromRecord({
   nextDisk: PersistedWorkspaceRecord
   deletedPath: string
 }): PersistedWorkspaceRecord {
+  const {
+    documentFileNavigationPolicy: currentDocumentFileNavigationPolicy,
+    ...currentWithoutDocumentFileNavigationPolicy
+  } = current
   const files = Object.fromEntries(
     Object.entries(current.files).filter(([path]) => !isPathAtOrInside(path, deletedPath))
   )
@@ -180,9 +190,13 @@ export function removeDeletedWorkspacePathFromRecord({
   )
 
   return {
-    ...current,
+    ...currentWithoutDocumentFileNavigationPolicy,
     mainFilePath,
     activeSourceFilePath,
+    ...createPersistedDocumentFileNavigationPolicy({
+      policy: currentDocumentFileNavigationPolicy,
+      filePaths: Object.keys(files)
+    }),
     files
   }
 }
@@ -310,6 +324,10 @@ export function createEditorStateFromPersistedWorkspaceSession(
     ...restoredState,
     mode: session.mode,
     activeEditingSurface: session.mode === 'split' ? 'source' : 'document',
+    documentFileNavigationPolicy: normalizeDocumentFileNavigationPolicy({
+      policy: record.documentFileNavigationPolicy,
+      filePaths: Object.keys(workspace.files)
+    }),
     activeSourceFilePath
   }
 }
@@ -342,7 +360,8 @@ export function applyPersistedWorkspaceOpenResultToState({
   const workspaceRecord = shouldKeepCurrentState
     ? createPersistedWorkspaceRecord({
         workspace: currentState.workspace,
-        activeSourceFilePath: currentState.activeSourceFilePath
+        activeSourceFilePath: currentState.activeSourceFilePath,
+        documentFileNavigationPolicy: currentState.documentFileNavigationPolicy
       })
     : result.workspace
   const session: PersistedWorkspaceSession = {
@@ -432,16 +451,22 @@ function areStringArraysEqual(left: string[], right: string[]): boolean {
 export function createPersistedWorkspaceRecord({
   workspace,
   activeSourceFilePath,
+  documentFileNavigationPolicy,
   folders
 }: {
   workspace: WorkspaceState
   activeSourceFilePath: string
+  documentFileNavigationPolicy?: EditorState['documentFileNavigationPolicy']
   folders?: string[]
 }): PersistedWorkspaceRecord {
   return {
     rootPath: workspace.rootPath,
     mainFilePath: workspace.mainFilePath,
     activeSourceFilePath,
+    ...createPersistedDocumentFileNavigationPolicy({
+      policy: documentFileNavigationPolicy,
+      filePaths: Object.keys(workspace.files)
+    }),
     ...(folders ? { folders: [...folders] } : {}),
     files: Object.fromEntries(
       Object.entries(workspace.files).map(([path, file]) => [
@@ -456,6 +481,19 @@ export function createPersistedWorkspaceRecord({
       ])
     )
   }
+}
+
+function createPersistedDocumentFileNavigationPolicy({
+  policy,
+  filePaths
+}: {
+  policy: EditorState['documentFileNavigationPolicy'] | null | undefined
+  filePaths: Iterable<string>
+}): Pick<PersistedWorkspaceRecord, 'documentFileNavigationPolicy'> | object {
+  const normalized = normalizeDocumentFileNavigationPolicy({ policy, filePaths })
+  return normalized.focusFilePath || Object.keys(normalized.visibilityOverrides).length > 0
+    ? { documentFileNavigationPolicy: normalized }
+    : {}
 }
 
 function createWorkspaceFromPersistedRecord(
@@ -489,6 +527,9 @@ function createRecentEntryFromWorkspaceRecord(
     kind: isUntitled ? 'untitled' : 'workspace',
     rootPath: record.rootPath,
     mainFilePath: record.mainFilePath,
+    ...(record.documentFileNavigationPolicy
+      ? { documentFileNavigationPolicy: record.documentFileNavigationPolicy }
+      : {}),
     label: isUntitled ? 'Untitled' : basename(record.rootPath),
     contentSummary: createTypstSourceSummary(
       record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
@@ -510,15 +551,24 @@ function createCurrentRecentEntry({
     isRecentEntryForWorkspaceRecord(entry, record)
   )
 
-  return existingEntry
-    ? {
-        ...existingEntry,
-        contentSummary: createTypstSourceSummary(
-          record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
-        ),
-        updatedAt
-      }
-    : createRecentEntryFromWorkspaceRecord(record, updatedAt)
+  if (existingEntry) {
+    const {
+      documentFileNavigationPolicy: _existingDocumentFileNavigationPolicy,
+      ...existingWithoutDocumentFileNavigationPolicy
+    } = existingEntry
+    return {
+      ...existingWithoutDocumentFileNavigationPolicy,
+      mainFilePath: record.mainFilePath,
+      ...(record.documentFileNavigationPolicy
+        ? { documentFileNavigationPolicy: record.documentFileNavigationPolicy }
+        : {}),
+      contentSummary: createTypstSourceSummary(
+        record.mainFilePath ? record.files[record.mainFilePath]?.contents : undefined
+      ),
+      updatedAt
+    }
+  }
+  return createRecentEntryFromWorkspaceRecord(record, updatedAt)
 }
 
 function isRecentEntryForWorkspaceRecord(

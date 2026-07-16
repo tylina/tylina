@@ -3,6 +3,7 @@
 import { act, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import type { DocumentBlockControlMode } from '../../../src/shared/editor-settings'
@@ -13,6 +14,8 @@ import {
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createInitialEditorState,
+  createInitialEditorStateFromWorkspace,
+  toggleDocumentFileInvisible,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
 
@@ -187,6 +190,42 @@ describe('useDocumentContextChrome', () => {
     })
   })
 
+  test('clears existing selection chrome when its file becomes Invisible', async () => {
+    const base = createCompiledState('*strong*')
+    const filePath = base.workspace.mainFilePath
+    const range = sourceRange(filePath, 1, 7)
+    const state = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(base, range),
+      [{ pageIndex: 0, x: 12, y: 18, width: 42, height: 10 }]
+    )
+    const inspectDocumentContext = vi.fn().mockResolvedValue({
+      kind: 'paragraph',
+      range,
+      styles: ['strong']
+    })
+    const api = {
+      resolveSourceRangeForHit: vi.fn(),
+      inspectDocumentContext,
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    }
+    await renderHarness(state, api)
+
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent)
+      .toBe('strong')
+
+    await act(async () => {
+      root?.render(
+        <Harness state={toggleDocumentFileInvisible(state, filePath)} api={api} mode="caret" />
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent).toBe('')
+    expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent).toBe('')
+    expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
+  })
+
   test('retains the last valid block when a later Document probe has no semantic target', async () => {
     const state = createCompiledState('Paragraph followed by whitespace')
     const filePath = state.workspace.mainFilePath
@@ -214,6 +253,38 @@ describe('useDocumentContextChrome', () => {
     expect(resolveSourceRangeForHit).toHaveBeenCalledTimes(2)
     expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent)
       .toBe('paragraph')
+  })
+
+  test('does not expose hover controls for an Invisible file', async () => {
+    const mainFilePath = '/project/main.typ'
+    const templateFilePath = '/project/template.typ'
+    const state = applyRenderedSvgPages(createInitialEditorStateFromWorkspace(
+      createWorkspaceState({
+        rootPath: '/project',
+        mainFilePath,
+        files: {
+          [mainFilePath]: 'Main',
+          [templateFilePath]: 'Template'
+        }
+      })
+    ), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+    }])
+    const inspectDocumentContext = vi.fn()
+    await renderHarness(state, {
+      resolveSourceRangeForHit: vi.fn().mockResolvedValue(
+        sourceRange(templateFilePath, 1, 1)
+      ),
+      inspectDocumentContext,
+      renderedSelectionBoxesForSourceRange: vi.fn()
+    }, 'hover')
+
+    await clickWithoutDwell('[data-testid="probe-one"]')
+
+    expect(inspectDocumentContext).not.toHaveBeenCalled()
+    expect(container!.querySelector('[data-testid="hover-kind"]')?.textContent).toBe('')
   })
 })
 

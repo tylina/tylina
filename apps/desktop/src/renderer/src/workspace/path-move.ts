@@ -1,6 +1,7 @@
 import type { SourceRange, WorkspaceResource, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { WorkspacePathMove } from '../../../shared/workspace-persistence'
+import type { DocumentFileNavigationPolicy } from '../../../shared/workspace-persistence'
 import type {
   DocumentCompositionPreviewPatch,
   DocumentAnchorPreviewPatch,
@@ -18,6 +19,10 @@ export function remapEditorWorkspacePaths(
   return {
     ...state,
     activeSourceFilePath: remapWorkspacePath(state.activeSourceFilePath, pathMove),
+    documentFileNavigationPolicy: remapDocumentFileNavigationPolicy(
+      state.documentFileNavigationPolicy,
+      pathMove
+    ),
     workspace: remapWorkspaceStatePaths(state.workspace, pathMove),
     selectedSourceRange: remapSourceRange(state.selectedSourceRange, pathMove),
     selectionLadderStack: state.selectionLadderStack.map((range) => remapSourceRangeValue(range, pathMove)),
@@ -46,6 +51,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
   rootPath: string
   mainFilePath: string | null
   activeSourceFilePath: string | null
+  documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   folders?: string[]
   files: Record<string, { path: string; contents: string }>
   resources: Record<string, WorkspaceResource>
@@ -55,9 +61,27 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
     rootPath: remapWorkspacePath(record.rootPath, pathMove),
     mainFilePath: remapNullableWorkspacePath(record.mainFilePath, pathMove),
     activeSourceFilePath: remapNullableWorkspacePath(record.activeSourceFilePath, pathMove),
+    documentFileNavigationPolicy: record.documentFileNavigationPolicy
+      ? remapDocumentFileNavigationPolicy(record.documentFileNavigationPolicy, pathMove)
+      : undefined,
     folders: record.folders?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(record.files, pathMove),
     resources: remapWorkspaceResources(record.resources, pathMove)
+  }
+}
+
+function remapDocumentFileNavigationPolicy(
+  policy: DocumentFileNavigationPolicy,
+  pathMove: WorkspacePathMove
+): DocumentFileNavigationPolicy {
+  return {
+    focusFilePath: remapNullableWorkspacePath(policy.focusFilePath, pathMove),
+    visibilityOverrides: Object.fromEntries(
+      Object.entries(policy.visibilityOverrides).map(([path, visibility]) => [
+        remapWorkspacePath(path, pathMove),
+        visibility
+      ])
+    )
   }
 }
 

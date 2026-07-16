@@ -203,7 +203,10 @@ export function App({
     handleDeleteRecentEntry,
     handleRenameRecentEntry,
     handleSwitchWorkspaceMainFile,
+    handleToggleWorkspaceMainFile,
     handleOpenWorkspaceSourceFile,
+    handleToggleDocumentFileInvisible,
+    handleToggleDocumentFileFocus,
     handleCreateWorkspaceEntry,
     handleRenameWorkspaceEntry,
     handleMoveWorkspaceEntry,
@@ -493,7 +496,8 @@ export function App({
     recentEntries: workspaceRecentEntries,
     workspaceFolderPaths,
     isCollapsed: isWorkspaceSidebarCollapsed,
-    locale
+    locale,
+    documentFileNavigationPolicy: editorState.documentFileNavigationPolicy
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   useEffect(() => {
@@ -769,6 +773,9 @@ export function App({
         onRenameRecentEntry={handleRenameRecentEntry}
         onOpenSourceFile={handleOpenWorkspaceSourceFile}
         onSwitchMainFile={handleSwitchWorkspaceMainFile}
+        onToggleMainFile={handleToggleWorkspaceMainFile}
+        onToggleDocumentFileInvisible={handleToggleDocumentFileInvisible}
+        onToggleDocumentFileFocus={handleToggleDocumentFileFocus}
         onCreateWorkspaceEntry={handleCreateWorkspaceEntry}
         onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
         onMoveWorkspaceEntry={handleMoveWorkspaceEntry}

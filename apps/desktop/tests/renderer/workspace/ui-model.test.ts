@@ -5,6 +5,40 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createWorkspaceSidebarModel, setWorkspaceMainFile } from '../../../src/renderer/src/workspace/ui-model'
 
 describe('workspace UI model', () => {
+  test('projects default Invisible files and the unique Focus file into Typst tree items', () => {
+    const rootPath = '/project'
+    const mainFilePath = `${rootPath}/main.typ`
+    const templateFilePath = `${rootPath}/template.typ`
+    const chapterFilePath = `${rootPath}/chapter.typ`
+    const workspace = createWorkspaceState({
+      rootPath,
+      mainFilePath,
+      files: {
+        [mainFilePath]: 'Main',
+        [templateFilePath]: 'Template',
+        [chapterFilePath]: 'Chapter'
+      }
+    })
+
+    const model = createWorkspaceSidebarModel({
+      workspaces: [workspace],
+      documentFileNavigationPolicy: {
+        focusFilePath: chapterFilePath,
+        visibilityOverrides: {}
+      }
+    })
+    const files = model.workspaces[0]?.files ?? []
+
+    expect(files.find((file) => file.path === templateFilePath)).toMatchObject({
+      isDocumentInvisible: true,
+      isDocumentFocus: false
+    })
+    expect(files.find((file) => file.path === chapterFilePath)).toMatchObject({
+      isDocumentInvisible: false,
+      isDocumentFocus: true
+    })
+  })
+
   test('creates a Typora-like workspace list model for untitled and project workspaces', () => {
     const untitled = createWorkspaceState({
       rootPath: '/untitled',
@@ -274,8 +308,15 @@ describe('workspace UI model', () => {
   })
 
   test('shows a browsing workspace file tree before a main file is selected', () => {
+    const materializedWorkspace = createWorkspaceState({
+      rootPath: '/Users/example/workspace/book',
+      mainFilePath: '/Users/example/workspace/book/main.typ',
+      files: {
+        '/Users/example/workspace/book/main.typ': '= Previous main\n'
+      }
+    })
     const model = createWorkspaceSidebarModel({
-      workspaces: [],
+      workspaces: [materializedWorkspace],
       browsingWorkspace: {
         rootPath: '/Users/example/workspace/book',
         mainFilePath: null,
@@ -305,6 +346,7 @@ describe('workspace UI model', () => {
     })
 
     expect(model.recentEntries[0]?.isActive).toBe(true)
+    expect(model.workspaces).toHaveLength(1)
     expect(model.workspaces[0]).toEqual(
       expect.objectContaining({
         rootPath: '/Users/example/workspace/book',

@@ -106,7 +106,22 @@ export {
   canApplyDocumentTargetMoveResolution,
   createDocumentTargetMoveWorkspace
 } from './state/document-target-workspace'
-export { canDocumentInteractWithSourceRange } from './state/document-interaction-scope'
+export {
+  canDocumentInteractWithSourceRange,
+  createDocumentInteractableFilePaths
+} from './state/document-interaction-scope'
+export {
+  canDocumentFileNavigationPolicyInteractWithFilePath,
+  canDocumentFileNavigationPolicyInteractWithRange,
+  createDefaultDocumentFileNavigationPolicy,
+  isDocumentFileInvisible,
+  normalizeDocumentFileNavigationPolicy,
+  toggleDocumentFileFocusPolicy,
+  toggleDocumentFileFocus,
+  toggleDocumentFileInvisiblePolicy,
+  toggleDocumentFileInvisible
+} from './state/document-file-navigation'
+export type { DocumentFileNavigationPolicy } from '../../../shared/workspace-persistence'
 export {
   canAcceptDocumentInput,
   shouldRetainDocumentInputBridgePlacement

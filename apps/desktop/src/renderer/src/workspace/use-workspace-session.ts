@@ -3,8 +3,13 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { EditorState } from '../editor/state'
 import {
+  normalizeDocumentFileNavigationPolicy,
   openEditorSourceFile,
-  switchEditorWorkspaceMainFile
+  switchEditorWorkspaceMainFile,
+  toggleDocumentFileFocus,
+  toggleDocumentFileFocusPolicy,
+  toggleDocumentFileInvisible,
+  toggleDocumentFileInvisiblePolicy
 } from '../editor/state'
 import type {
   PersistedRecentEntry,
@@ -45,6 +50,10 @@ import {
   createWorkspaceMainFileOpenResult,
   isBrowsingWorkspaceOpenResult
 } from './open-result'
+import {
+  createNoMainBrowsingWorkspaceRecord,
+  updateRecentDocumentFileNavigationPolicy as createUpdatedRecentDocumentFileNavigationPolicy
+} from './document-file-navigation'
 
 export interface WorkspaceSessionController {
   workspaceRecentEntries: PersistedRecentEntry[]
@@ -58,7 +67,10 @@ export interface WorkspaceSessionController {
   handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
   handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void
   handleSwitchWorkspaceMainFile(filePath: string): void
+  handleToggleWorkspaceMainFile(filePath: string): void
   handleOpenWorkspaceSourceFile(filePath: string): void
+  handleToggleDocumentFileInvisible(filePath: string): void
+  handleToggleDocumentFileFocus(filePath: string): void
   handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void
   handleRenameWorkspaceEntry(request: WorkspaceRenameEntryRequest): void
   handleMoveWorkspaceEntry(request: WorkspaceMoveEntryRequest): void
@@ -189,7 +201,8 @@ export function useWorkspaceSession({
           : currentState.workspace.rootPath === rootPath
             ? createPersistedWorkspaceRecord({
                 workspace: currentState.workspace,
-                activeSourceFilePath: currentState.activeSourceFilePath
+                activeSourceFilePath: currentState.activeSourceFilePath,
+                documentFileNavigationPolicy: currentState.documentFileNavigationPolicy
               })
             : null
       const previousDisk = diskWorkspaceRecordRef.current
@@ -221,7 +234,8 @@ export function useWorkspaceSession({
               : latestState.workspace.rootPath === rootPath
                 ? createPersistedWorkspaceRecord({
                     workspace: latestState.workspace,
-                    activeSourceFilePath: latestState.activeSourceFilePath
+                    activeSourceFilePath: latestState.activeSourceFilePath,
+                    documentFileNavigationPolicy: latestState.documentFileNavigationPolicy
                   })
                 : null
           const latestPreviousDisk = diskWorkspaceRecordRef.current
@@ -321,8 +335,10 @@ export function useWorkspaceSession({
     workspacePersistence,
     hasLoadedWorkspaceSession,
     editorState.workspace,
+    editorState.documentFileNavigationPolicy,
     editorState.mode,
     editorState.activeSourceFilePath,
+    browsingWorkspaceRecord,
     workspaceRecentEntries,
     workspaceFolderPaths,
     isWorkspaceSidebarCollapsed
@@ -508,10 +524,11 @@ export function useWorkspaceSession({
   }
 
   function handleSwitchWorkspaceMainFile(filePath: string): void {
-    if (browsingWorkspaceRecord?.files[filePath]) {
+    const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
+    if (currentBrowsingWorkspace?.files[filePath]) {
       applyPersistedWorkspaceOpenResult(
         createWorkspaceMainFileOpenResult({
-          workspace: browsingWorkspaceRecord,
+          workspace: currentBrowsingWorkspace,
           filePath,
           now: Date.now()
         })
@@ -520,6 +537,40 @@ export function useWorkspaceSession({
     }
 
     switchEditorMainFile(filePath)
+  }
+
+  function handleToggleWorkspaceMainFile(filePath: string): void {
+    const browsingWorkspace = browsingWorkspaceRecordRef.current
+    if (browsingWorkspace) {
+      handleSwitchWorkspaceMainFile(filePath)
+      return
+    }
+
+    const currentState = editorStateRef.current
+    if (currentState.workspace.mainFilePath !== filePath) {
+      handleSwitchWorkspaceMainFile(filePath)
+      return
+    }
+
+    const nextBrowsingWorkspace = createNoMainBrowsingWorkspaceRecord({
+      state: currentState,
+      folders: workspaceFolderPathsRef.current
+    })
+    browsingWorkspaceRecordRef.current = nextBrowsingWorkspace
+    setBrowsingWorkspaceRecord(nextBrowsingWorkspace)
+
+    const currentRecentEntry = workspaceRecentEntriesRef.current.find(
+      (entry) => entry.kind === 'workspace' && entry.rootPath === nextBrowsingWorkspace.rootPath
+    )
+    if (currentRecentEntry) {
+      const nextRecentEntries = replacePersistedRecentEntry(
+        workspaceRecentEntriesRef.current,
+        currentRecentEntry,
+        { ...currentRecentEntry, mainFilePath: null, updatedAt: Date.now() }
+      )
+      workspaceRecentEntriesRef.current = nextRecentEntries
+      setWorkspaceRecentEntries(nextRecentEntries)
+    }
   }
 
   function handleOpenWorkspaceSourceFile(filePath: string): void {
@@ -532,6 +583,91 @@ export function useWorkspaceSession({
     }
 
     setEditorState((currentState) => openEditorSourceFile(currentState, filePath))
+  }
+
+  function handleToggleDocumentFileInvisible(filePath: string): void {
+    const browsingWorkspace = browsingWorkspaceRecordRef.current
+    if (browsingWorkspace?.files[filePath] && filePath.endsWith('.typ')) {
+      updateBrowsingDocumentFileNavigationPolicy(
+        toggleDocumentFileInvisiblePolicy(
+          normalizeDocumentFileNavigationPolicy({
+            policy: browsingWorkspace.documentFileNavigationPolicy,
+            filePaths: Object.keys(browsingWorkspace.files)
+          }),
+          filePath
+        )
+      )
+      return
+    }
+
+    const currentState = editorStateRef.current
+    const nextState = toggleDocumentFileInvisible(currentState, filePath)
+    if (nextState === currentState) return
+    editorStateRef.current = nextState
+    setEditorState(nextState)
+    updateRecentDocumentFileNavigationPolicy(
+      nextState.workspace.rootPath,
+      nextState.documentFileNavigationPolicy
+    )
+  }
+
+  function handleToggleDocumentFileFocus(filePath: string): void {
+    const browsingWorkspace = browsingWorkspaceRecordRef.current
+    if (browsingWorkspace?.files[filePath] && filePath.endsWith('.typ')) {
+      updateBrowsingDocumentFileNavigationPolicy(
+        toggleDocumentFileFocusPolicy(
+          normalizeDocumentFileNavigationPolicy({
+            policy: browsingWorkspace.documentFileNavigationPolicy,
+            filePaths: Object.keys(browsingWorkspace.files)
+          }),
+          filePath
+        )
+      )
+      return
+    }
+
+    const currentState = editorStateRef.current
+    const nextState = toggleDocumentFileFocus(currentState, filePath)
+    if (nextState === currentState) return
+    editorStateRef.current = nextState
+    setEditorState(nextState)
+    updateRecentDocumentFileNavigationPolicy(
+      nextState.workspace.rootPath,
+      nextState.documentFileNavigationPolicy
+    )
+  }
+
+  function updateBrowsingDocumentFileNavigationPolicy(
+    documentFileNavigationPolicy: NonNullable<
+      PersistedWorkspaceRecord['documentFileNavigationPolicy']
+    >
+  ): void {
+    const currentWorkspace = browsingWorkspaceRecordRef.current
+    if (!currentWorkspace) return
+    const nextWorkspace = { ...currentWorkspace, documentFileNavigationPolicy }
+    browsingWorkspaceRecordRef.current = nextWorkspace
+    setBrowsingWorkspaceRecord(nextWorkspace)
+    updateRecentDocumentFileNavigationPolicy(
+      nextWorkspace.rootPath,
+      documentFileNavigationPolicy
+    )
+  }
+
+  function updateRecentDocumentFileNavigationPolicy(
+    rootPath: string,
+    documentFileNavigationPolicy: NonNullable<
+      PersistedWorkspaceRecord['documentFileNavigationPolicy']
+    >
+  ): void {
+    const nextRecentEntries = createUpdatedRecentDocumentFileNavigationPolicy({
+      entries: workspaceRecentEntriesRef.current,
+      rootPath,
+      policy: documentFileNavigationPolicy,
+      updatedAt: Date.now()
+    })
+    if (nextRecentEntries === workspaceRecentEntriesRef.current) return
+    workspaceRecentEntriesRef.current = nextRecentEntries
+    setWorkspaceRecentEntries(nextRecentEntries)
   }
 
   function handleCreateWorkspaceEntry(request: WorkspaceCreateEntryRequest): void {
@@ -646,6 +782,7 @@ export function useWorkspaceSession({
           ? createPersistedWorkspaceRecord({
               workspace: currentState.workspace,
               activeSourceFilePath: currentState.activeSourceFilePath,
+              documentFileNavigationPolicy: currentState.documentFileNavigationPolicy,
               folders: workspaceFolderPathsRef.current
             })
           : null
@@ -740,7 +877,10 @@ export function useWorkspaceSession({
     handleDeleteRecentEntry,
     handleRenameRecentEntry,
     handleSwitchWorkspaceMainFile,
+    handleToggleWorkspaceMainFile,
     handleOpenWorkspaceSourceFile,
+    handleToggleDocumentFileInvisible,
+    handleToggleDocumentFileFocus,
     handleCreateWorkspaceEntry,
     handleRenameWorkspaceEntry,
     handleMoveWorkspaceEntry,
@@ -792,6 +932,10 @@ function applyWorkspaceFolderRefreshToEditorState(
   return {
     ...state,
     activeSourceFilePath,
+    documentFileNavigationPolicy: normalizeDocumentFileNavigationPolicy({
+      policy: record.documentFileNavigationPolicy ?? state.documentFileNavigationPolicy,
+      filePaths: Object.keys(files)
+    }),
     workspace: {
       ...state.workspace,
       mainFilePath,

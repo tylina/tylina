@@ -24,6 +24,79 @@ afterEach(() => {
 })
 
 describe('WorkspaceSidebar context menus', () => {
+  test('shows Typst Document navigation roles and dispatches their toggles', () => {
+    const onSwitchMainFile = vi.fn()
+    const onToggleDocumentFileInvisible = vi.fn()
+    const onToggleDocumentFileFocus = vi.fn()
+    const model = createFileTreeSidebarModel()
+    const intro = model.workspaces[0]?.treeItems.find(
+      (item) => item.kind === 'file' && item.name === 'intro.typ'
+    )
+    if (intro?.kind === 'file') intro.isDocumentInvisible = true
+    const main = model.workspaces[0]?.treeItems.find(
+      (item) => item.kind === 'file' && item.name === 'main.typ'
+    )
+    if (main?.kind === 'file') main.isDocumentFocus = true
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <WorkspaceSidebar
+          model={model}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={onSwitchMainFile}
+          onToggleDocumentFileInvisible={onToggleDocumentFileInvisible}
+          onToggleDocumentFileFocus={onToggleDocumentFileFocus}
+        />
+      )
+    })
+
+    click(container, '[title="chapters"]')
+    expect(
+      container.querySelector('[title="chapters/intro.typ"] [data-kind="ignore"]')?.textContent
+    ).toBe('ignore')
+    expect(container.querySelector('[title="main.typ"] [data-kind="main"]')?.textContent)
+      .toBe('main')
+    expect(container.querySelector('[title="main.typ"] [data-kind="focus"]')?.textContent)
+      .toBe('focus')
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    expect(menuItemByText(container, 'Main file')?.getAttribute('aria-checked')).toBe('false')
+    expect(menuItemByText(container, 'Ignore in Document')?.getAttribute('aria-checked'))
+      .toBe('true')
+    expect(menuItemByText(container, 'Focus in Document')?.getAttribute('aria-checked'))
+      .toBe('false')
+    clickByText(container, 'Main file')
+    expect(onSwitchMainFile).toHaveBeenCalledWith(
+      '/Users/example/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Ignore in Document')
+    expect(onToggleDocumentFileInvisible).toHaveBeenCalledWith(
+      '/Users/example/workspace/paper/chapters/intro.typ'
+    )
+
+    contextMenu(container, '[title="chapters/intro.typ"]')
+    clickByText(container, 'Focus in Document')
+    expect(onToggleDocumentFileFocus).toHaveBeenCalledWith(
+      '/Users/example/workspace/paper/chapters/intro.typ'
+    )
+
+    click(container, '[title="images"]')
+    contextMenu(container, '[title="images/logo.svg"]')
+    expect(screenText(container)).not.toContain('Focus in Document')
+  })
+
   test('opens a file tree context menu with real action callbacks', () => {
     const onCreateWorkspaceEntry = vi.fn()
     const onRenameWorkspaceEntry = vi.fn()
@@ -676,6 +749,12 @@ function clickByText(container: HTMLElement, text: string): void {
   act(() => {
     element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
   })
+}
+
+function menuItemByText(container: HTMLElement, text: string): HTMLElement | undefined {
+  return Array.from(container.querySelectorAll<HTMLElement>('[role^="menuitem"]')).find(
+    (item) => item.textContent?.trim() === text
+  )
 }
 
 async function clickAsync(container: HTMLElement, selector: string): Promise<void> {

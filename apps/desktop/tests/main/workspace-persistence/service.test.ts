@@ -655,6 +655,54 @@ describe('workspace persistence service', () => {
     }
   })
 
+  test('restores Document file navigation preferences when reopening a workspace recent', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-recent-workspace-policy-'))
+    const workspacePath = join(dir, 'paper')
+    const mainFilePath = join(workspacePath, 'main.typ')
+    const templateFilePath = join(workspacePath, 'template.typ')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 100
+    })
+
+    try {
+      await mkdir(workspacePath, { recursive: true })
+      await writeFile(mainFilePath, '= Main\n', 'utf8')
+      await writeFile(templateFilePath, '#let background = [Background]\n', 'utf8')
+
+      await expect(service.openRecentEntry({
+        kind: 'workspace',
+        rootPath: workspacePath,
+        mainFilePath,
+        documentFileNavigationPolicy: {
+          focusFilePath: mainFilePath,
+          visibilityOverrides: { [templateFilePath]: 'visible' }
+        },
+        label: 'paper',
+        updatedAt: 20
+      })).resolves.toMatchObject({
+        workspace: {
+          rootPath: workspacePath,
+          mainFilePath,
+          documentFileNavigationPolicy: {
+            focusFilePath: mainFilePath,
+            visibilityOverrides: { [templateFilePath]: 'visible' }
+          }
+        },
+        recentEntry: {
+          documentFileNavigationPolicy: {
+            focusFilePath: mainFilePath,
+            visibilityOverrides: { [templateFilePath]: 'visible' }
+          }
+        }
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('opens a recent untitled draft from its isolated draft directory', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-open-recent-draft-'))
     const draftsDirPath = join(dir, 'v1', 'drafts')

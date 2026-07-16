@@ -1,6 +1,8 @@
 import { extname } from 'node:path'
 
 import type {
+  DocumentFileNavigationPolicy,
+  DocumentFileVisibility,
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
   PersistedWorkspaceSession
@@ -167,9 +169,47 @@ export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceReco
     rootPath,
     mainFilePath,
     activeSourceFilePath: normalizedActiveSourceFilePath,
+    ...normalizeDocumentFileNavigationPolicy(value.documentFileNavigationPolicy, files),
     ...(folders.length > 0 ? { folders } : {}),
     files,
     resources: normalizeResources(value.resources)
+  }
+}
+
+function normalizeDocumentFileNavigationPolicy(
+  value: unknown,
+  files?: PersistedWorkspaceRecord['files']
+): { documentFileNavigationPolicy?: DocumentFileNavigationPolicy } {
+  if (!isRecord(value)) {
+    return {}
+  }
+
+  const typstFilePaths = files
+    ? new Set(Object.keys(files).filter((filePath) => filePath.endsWith('.typ')))
+    : null
+  const requestedFocusFilePath = asString(value.focusFilePath)
+  const focusFilePath =
+    requestedFocusFilePath &&
+    requestedFocusFilePath.endsWith('.typ') &&
+    (!typstFilePaths || typstFilePaths.has(requestedFocusFilePath))
+      ? requestedFocusFilePath
+      : null
+  const visibilityOverrides: Record<string, DocumentFileVisibility> = {}
+  if (isRecord(value.visibilityOverrides)) {
+    for (const [filePath, visibility] of Object.entries(value.visibilityOverrides)) {
+      if (
+        filePath.endsWith('.typ') &&
+        (!typstFilePaths || typstFilePaths.has(filePath)) &&
+        (filePath !== focusFilePath || visibility === 'visible') &&
+        (visibility === 'visible' || visibility === 'invisible')
+      ) {
+        visibilityOverrides[filePath] = visibility
+      }
+    }
+  }
+
+  return {
+    documentFileNavigationPolicy: { focusFilePath, visibilityOverrides }
   }
 }
 
@@ -198,6 +238,7 @@ export function normalizeRecentEntry(value: unknown): PersistedRecentEntry | nul
     kind,
     rootPath,
     mainFilePath,
+    ...normalizeDocumentFileNavigationPolicy(value.documentFileNavigationPolicy),
     label,
     ...(typeof value.contentSummary === 'string'
       ? { contentSummary: value.contentSummary }

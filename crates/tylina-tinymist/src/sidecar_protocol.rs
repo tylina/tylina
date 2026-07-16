@@ -216,6 +216,8 @@ pub(crate) enum QueryInput {
         hit: RenderedHitInput,
         #[serde(default)]
         mode: RenderedHitResolutionMode,
+        #[serde(rename = "allowedFilePaths", default)]
+        allowed_file_paths: Option<Vec<String>>,
     },
 }
 

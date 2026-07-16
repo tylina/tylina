@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { JSX, RefObject } from 'react'
 import {
+  IconCheck,
   IconCopy,
   IconExternalLink,
   IconFilePlus,
@@ -63,7 +64,10 @@ export function WorkspaceTreeContextMenu({
   onShowInfo,
   onOpenPath,
   onCopyText,
-  onSearch
+  onSearch,
+  onToggleMainFile,
+  onToggleDocumentFileInvisible,
+  onToggleDocumentFileFocus
 }: {
   menuRef: RefObject<HTMLDivElement | null>
   state: WorkspaceContextMenuState
@@ -75,6 +79,9 @@ export function WorkspaceTreeContextMenu({
   onOpenPath: (path: string) => void
   onCopyText: (text: string) => void
   onSearch: (query: string) => void
+  onToggleMainFile: (filePath: string) => void
+  onToggleDocumentFileInvisible: (filePath: string) => void
+  onToggleDocumentFileFocus: (filePath: string) => void
 }): JSX.Element {
   const { workspace, item } = state.item
   const path = item?.path ?? workspace.rootPath
@@ -88,6 +95,7 @@ export function WorkspaceTreeContextMenu({
       ? createWorkspacePathParent(item.path)
       : workspace.rootPath
   const createDepth = item?.kind === 'folder' ? item.depth + 1 : item?.depth ?? 0
+  const typstItem = item?.kind === 'file' && item.fileKind === 'typst' ? item : null
 
   return (
     <div
@@ -129,6 +137,35 @@ export function WorkspaceTreeContextMenu({
           onClose()
         }}
       />
+      {typstItem ? (
+        <>
+          <WorkspaceContextMenuSeparator />
+          <WorkspaceContextMenuButton
+            checked={Boolean(typstItem.isMain)}
+            label="Main file"
+            onClick={() => {
+              onToggleMainFile(typstItem.path)
+              onClose()
+            }}
+          />
+          <WorkspaceContextMenuButton
+            checked={Boolean(typstItem.isDocumentInvisible)}
+            label="Ignore in Document"
+            onClick={() => {
+              onToggleDocumentFileInvisible(typstItem.path)
+              onClose()
+            }}
+          />
+          <WorkspaceContextMenuButton
+            checked={Boolean(typstItem.isDocumentFocus)}
+            label="Focus in Document"
+            onClick={() => {
+              onToggleDocumentFileFocus(typstItem.path)
+              onClose()
+            }}
+          />
+        </>
+      ) : null}
       {item ? (
         <>
           <WorkspaceContextMenuSeparator />
@@ -442,24 +479,30 @@ export function WorkspaceDeleteDialog({
 function WorkspaceContextMenuButton({
   icon,
   label,
+  checked,
   destructive = false,
   onClick
 }: {
-  icon: JSX.Element
+  icon?: JSX.Element
   label: string
+  checked?: boolean
   destructive?: boolean
   onClick: () => void
 }): JSX.Element {
   return (
     <button
       className="workspaceContextMenuButton"
+      aria-checked={checked === undefined ? undefined : checked}
+      data-checked={checked === undefined ? undefined : checked ? 'true' : 'false'}
       data-destructive={destructive ? 'true' : 'false'}
-      role="menuitem"
+      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
       type="button"
       onClick={onClick}
     >
       <span className="workspaceContextMenuIcon" aria-hidden="true">
-        {icon}
+        {checked === undefined
+          ? icon
+          : <IconCheck size={15} stroke={2} style={{ opacity: checked ? 1 : 0 }} />}
       </span>
       <span>{label}</span>
     </button>

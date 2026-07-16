@@ -202,6 +202,8 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 
 外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件入口仍把父目录加载为完整 canonical compilation workspace，使相对 import 与资源使用同一 revision；它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。
 
+显式文件夹 workspace 还可持有 app-data-only 的 Document file navigation policy：一个可空 Focus path 与逐文件 visible/invisible override。Renderer 在 workspace editable-range 检查之后统一应用该 gate。Provider/sidecar 不接收或解释 Main、Ignore、Focus 等产品角色；普通单击的 nearest query 只接收 renderer 已投影出的 allowed managed file paths。Sidecar 先保留 allowed path 中的 exact hit；exact 属于其它文件或不存在时，再在真实 frame geometry 遍历中只比较 allowed candidates。该规则也覆盖带 source span 的整页模板背景，不需要按函数名、尺寸或结构类型识别“背景”。拖选、双击、hover/context 与键盘 semantic query 不传 allowed paths，仍返回原始 exact file/range，由 renderer gate 接受或拒绝，不能改投其它文件。Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ignore 只比较文件 basename，是用户明确要求的文件角色默认值，不参与 syntax/semantic 分类。
+
 ## Monaco 与 LSP 生命周期
 
 - 每个 materialized Source document 有稳定 URI 与 Monaco model；model 由 workspace source repository 持有，Source view 只 attach/detach，不能在 mode switch/unmount 时 dispose 或用 prop `setValue` 重建。
@@ -249,6 +251,8 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
 打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
+
+Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 
 主进程扫描真实 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。可安全解码且不含二进制控制字节的 UTF-8 文件进入 canonical text files，已知二进制格式或无法安全解码的内容进入 byte resources。Renderer/Monaco 可以打开全部 canonical text；发给 Typst/Tinymist 时只有 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，不能在 workspace 内保留第二份可写副本。
 
