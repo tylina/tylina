@@ -21,6 +21,7 @@ import type {
 } from '../../../shared/workspace-persistence'
 import { useI18n } from '../app/locale'
 import type {
+  WorkspaceSidebarTreeFile,
   WorkspaceSidebarTreeItem,
   WorkspaceSidebarWorkspace
 } from './ui-model'
@@ -50,6 +51,8 @@ interface PendingWorkspaceTransfer {
   moveRequest?: WorkspaceMoveEntryRequest
   importRequest?: WorkspaceImportEntriesRequest
 }
+
+const WORKSPACE_FILE_SINGLE_CLICK_DELAY_MS = 200
 
 export function WorkspaceFileTree({
   workspace,
@@ -93,6 +96,14 @@ export function WorkspaceFileTree({
   const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
   const [pendingTransfer, setPendingTransfer] =
     useState<PendingWorkspaceTransfer | null>(null)
+  const [pendingSourceOpenPath, setPendingSourceOpenPath] = useState<string | null>(null)
+  const pendingSourceOpenTimerRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (pendingSourceOpenTimerRef.current !== null) {
+      window.clearTimeout(pendingSourceOpenTimerRef.current)
+    }
+  }, [])
   const visibleTreeItems = createVisibleWorkspaceTreeItems({
     treeItems: workspace.treeItems,
     expandedFolderPaths,
@@ -110,6 +121,39 @@ export function WorkspaceFileTree({
   const mutationBase = {
     rootPath: workspace.rootPath,
     currentMainFilePath: workspace.mainFilePath
+  }
+
+  const cancelPendingSourceOpen = (): void => {
+    if (pendingSourceOpenTimerRef.current !== null) {
+      window.clearTimeout(pendingSourceOpenTimerRef.current)
+      pendingSourceOpenTimerRef.current = null
+    }
+    setPendingSourceOpenPath(null)
+  }
+
+  const handleFileClick = (
+    event: MouseEvent<HTMLButtonElement>,
+    item: WorkspaceSidebarTreeFile
+  ): void => {
+    cancelPendingSourceOpen()
+    if (!item.canOpenAsSource || event.detail > 1) return
+
+    if (!item.canOpenAsMain || event.detail === 0) {
+      onOpenSourceFile(item.path)
+      return
+    }
+
+    setPendingSourceOpenPath(item.path)
+    pendingSourceOpenTimerRef.current = window.setTimeout(() => {
+      pendingSourceOpenTimerRef.current = null
+      setPendingSourceOpenPath(null)
+      onOpenSourceFile(item.path)
+    }, WORKSPACE_FILE_SINGLE_CLICK_DELAY_MS)
+  }
+
+  const handleFileDoubleClick = (item: WorkspaceSidebarTreeFile): void => {
+    cancelPendingSourceOpen()
+    if (item.canOpenAsMain) onSwitchMainFile(item.path)
   }
 
   const requestCreate = (kind: 'file' | 'folder', parentPath: string, depth: number): void => {
@@ -247,7 +291,10 @@ export function WorkspaceFileTree({
             style={createWorkspaceTreeIndentStyle(item.depth)}
             type="button"
             title={item.relativePath}
-            onClick={() => onToggleFolder(item.path)}
+            onClick={() => {
+              cancelPendingSourceOpen()
+              onToggleFolder(item.path)
+            }}
             onContextMenu={(event) => onContextMenu(event, item)}
             onDragStart={(event) => startWorkspaceEntryDrag(event, workspace, item)}
             onDragEnd={() => setDropTargetPath(null)}
@@ -279,7 +326,9 @@ export function WorkspaceFileTree({
       <button
         className="workspaceFileButton"
         data-workspace-tree-row
-        data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
+        data-active={
+          (pendingSourceOpenPath ?? activeTreeItemPath) === item.path ? 'true' : 'false'
+        }
         data-main={item.isMain ? 'true' : 'false'}
         data-document-invisible={item.isDocumentInvisible ? 'true' : 'false'}
         data-document-focus={item.isDocumentFocus ? 'true' : 'false'}
@@ -291,8 +340,8 @@ export function WorkspaceFileTree({
         style={createWorkspaceTreeIndentStyle(item.depth)}
         type="button"
         title={item.relativePath}
-        onClick={() => item.canOpenAsSource && onOpenSourceFile(item.path)}
-        onDoubleClick={() => item.canOpenAsMain && onSwitchMainFile(item.path)}
+        onClick={(event) => handleFileClick(event, item)}
+        onDoubleClick={() => handleFileDoubleClick(item)}
         onContextMenu={(event) => onContextMenu(event, item)}
         onDragStart={(event) => startWorkspaceEntryDrag(event, workspace, item)}
         onDragEnd={() => setDropTargetPath(null)}

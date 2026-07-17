@@ -16,6 +16,7 @@ import type {
 let mountedRoots: Array<() => void> = []
 
 afterEach(() => {
+  vi.useRealTimers()
   act(() => {
     for (const unmount of mountedRoots.splice(0)) {
       unmount()
@@ -125,6 +126,7 @@ describe('WorkspaceSidebar', () => {
   })
 
   test('uses icon rows and separates source-file open from main-file switch in Files view', () => {
+    vi.useFakeTimers()
     const onOpenSourceFile = vi.fn()
     const onSwitchMainFile = vi.fn()
     const container = document.createElement('div')
@@ -247,12 +249,20 @@ describe('WorkspaceSidebar', () => {
       'data-can-open-source'
     )).toBe('true')
     click(container, '[title="chapters/intro.typ"]')
+    expect(container.querySelector('[title="chapters/intro.typ"]')?.getAttribute(
+      'data-active'
+    )).toBe('true')
+    expect(onOpenSourceFile).not.toHaveBeenCalled()
+    act(() => vi.runOnlyPendingTimers())
     expect(onOpenSourceFile).toHaveBeenCalledWith(
       '/Users/example/workspace/paper/chapters/intro.typ'
     )
     expect(onSwitchMainFile).not.toHaveBeenCalled()
 
+    const sourceOpenCallCount = onOpenSourceFile.mock.calls.length
     doubleClick(container, '[title="chapters/intro.typ"]')
+    act(() => vi.runOnlyPendingTimers())
+    expect(onOpenSourceFile).toHaveBeenCalledTimes(sourceOpenCallCount)
     expect(onSwitchMainFile).toHaveBeenCalledWith(
       '/Users/example/workspace/paper/chapters/intro.typ'
     )
@@ -848,7 +858,7 @@ function click(container: HTMLElement, selector: string): void {
   const element = container.querySelector<HTMLElement>(selector)
   expect(element).toBeTruthy()
   act(() => {
-    element?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
   })
 }
 
@@ -856,6 +866,8 @@ function doubleClick(container: HTMLElement, selector: string): void {
   const element = container.querySelector<HTMLElement>(selector)
   expect(element).toBeTruthy()
   act(() => {
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    element?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }))
     element?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
   })
 }

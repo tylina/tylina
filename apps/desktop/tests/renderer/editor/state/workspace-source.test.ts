@@ -292,6 +292,8 @@ describe('desktop editor workspace source state', () => {
 
     const switched = switchEditorWorkspaceMainFile(rendered, chapterPath)
 
+    expect(switched.mode).toBe(rendered.mode)
+    expect(switched.activeEditingSurface).toBe(rendered.activeEditingSurface)
     expect(switched.workspace.mainFilePath).toBe(chapterPath)
     expect(readEditorMainSource(switched)).toBe(chapterSource)
     expect(switched.workspace.files[chapterPath]?.contents).toBe(chapterSource)
@@ -305,6 +307,12 @@ describe('desktop editor workspace source state', () => {
       filePath: chapterPath,
       source: chapterSource
     })
+
+    const split = activateSourceEditingSurface(setEditorMode(rendered, 'split'))
+    const switchedFromSplit = switchEditorWorkspaceMainFile(split, chapterPath)
+
+    expect(switchedFromSplit.mode).toBe('split')
+    expect(switchedFromSplit.activeEditingSurface).toBe('source')
   })
 
   test('does not switch the workspace main file to missing or non-Typst entries', () => {
