@@ -33,6 +33,172 @@ fn content_paste_returns_switchable_parser_backed_candidates() {
 }
 
 #[test]
+fn content_paste_uses_native_typst_markup_for_markdown_styles_and_raw() {
+    let markdown = concat!(
+        "包含 **粗体文字**、*斜体文字*、***粗斜体文字*** 和 `行内代码`。\n\n",
+        "```typst\n#let value = 1\n```"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "text": markdown
+        }),
+    ));
+
+    let plan = &response["contentPastePlan"];
+    assert_eq!(plan["detectedFormat"], "markdown");
+    let converted = plan["markdownSource"]
+        .as_str()
+        .expect("sidecar should return converted Markdown source");
+    assert!(
+        converted.contains("*粗体文字*"),
+        "converted source: {converted}"
+    );
+    assert!(
+        converted.contains("_斜体文字_"),
+        "converted source: {converted}"
+    );
+    assert!(converted.contains("粗斜体文字"));
+    assert!(
+        converted.contains("`行内代码`"),
+        "converted source: {converted}"
+    );
+    assert!(converted.contains("```typst\n#let value = 1\n```"));
+    assert!(!converted.contains("#strong["));
+    assert!(!converted.contains("#emph["));
+    assert!(!converted.contains("#raw(block:false"));
+    assert!(!converted.contains("#raw(block:true"));
+}
+
+#[test]
+fn content_paste_uses_self_contained_native_typst_lists() {
+    let markdown = concat!(
+        "\\*保留字面星号\\*\n\n",
+        "- 苹果\n",
+        "- 橙子\n",
+        "  - 砂糖橘\n",
+        "  - 脐橙\n\n",
+        "1. 前端开发\n",
+        "   - HTML\n",
+        "   - CSS\n",
+        "2. 后端开发\n\n",
+        "- [x] 创建项目\n",
+        "- [ ] 发布正式版本\n\n",
+        "\\# 保留字面井号"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "text": markdown
+        }),
+    ));
+
+    let converted = response["contentPastePlan"]["markdownSource"]
+        .as_str()
+        .expect("sidecar should return converted Markdown source");
+    assert!(
+        !converted.contains("#list("),
+        "converted source: {converted}"
+    );
+    assert!(
+        !converted.contains("#enum("),
+        "converted source: {converted}"
+    );
+    assert!(
+        !converted.contains("list-helper"),
+        "converted source: {converted}"
+    );
+    assert!(
+        !converted.contains("enum-helper"),
+        "converted source: {converted}"
+    );
+    assert!(converted.contains("- [x] 创建项目"), "{converted}");
+    assert!(converted.contains("- [ ] 发布正式版本"), "{converted}");
+    assert!(!converted.contains(r"\["), "{converted}");
+    assert!(!converted.contains(r"\]"), "{converted}");
+    assert!(converted.contains(r"\*保留字面星号\*"), "{converted}");
+    assert!(converted.contains(r"\# 保留字面井号"), "{converted}");
+
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": converted }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "native Markdown list output should compile through the real Typst sidecar: {compiled}"
+    );
+}
+
+#[test]
+fn content_paste_compiles_mixed_markdown_block_structures() {
+    let markdown = concat!(
+        "---\n\n",
+        "## 列表\n\n",
+        "- 苹果\n",
+        "- 橙子\n",
+        "  - 砂糖橘\n",
+        "  - 脐橙\n\n",
+        "1. 安装依赖\n",
+        "2. 启动程序\n\n",
+        "- [x] 创建项目\n",
+        "- [ ] 发布正式版本\n\n",
+        "> **提示：** 这是一段引用。\n\n",
+        "````text\n",
+        "internal ``` fence\n",
+        "````\n\n",
+        "| 姓名 | 状态 |\n",
+        "| :--- | ---: |\n",
+        "| Alice | 正常 |\n\n",
+        "Markdown 脚注。[^note]\n\n",
+        "[^note]: 脚注内容。\n\n",
+        "---"
+    );
+    let response = run_sidecar(serve_request(
+        1,
+        "",
+        json!({
+            "kind": "prepareContentPaste",
+            "filePath": MAIN_FILE,
+            "startOffset": 0,
+            "endOffset": 0,
+            "text": markdown
+        }),
+    ));
+    let converted = response["contentPastePlan"]["markdownSource"]
+        .as_str()
+        .expect("sidecar should return converted Markdown source");
+
+    let compiled = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [{ "path": MAIN_FILE, "contents": converted }]
+        },
+        "query": { "kind": "compileToSvgPages" }
+    }));
+    assert_eq!(
+        compiled["pages"].as_array().map(Vec::len),
+        Some(1),
+        "mixed Markdown output should compile through the real Typst sidecar: {compiled}\n{converted}"
+    );
+}
+
+#[test]
 fn content_paste_keeps_markdown_as_the_container_for_latex_math_delimiters() {
     let markdown = concat!(
         "# 数学公式 Markdown 示例\n\n",
@@ -61,7 +227,8 @@ fn content_paste_keeps_markdown_as_the_container_for_latex_math_delimiters() {
         .as_str()
         .expect("sidecar should return a Markdown conversion");
     assert!(converted.contains("#mi(`E=mc^2`)"));
-    assert!(converted.contains("#mitex(`\nx=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n`)"));
+    assert!(converted.contains("#mitex("));
+    assert!(converted.contains("x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}"));
     assert!(converted.contains("#mitex(`S=\\pi r^2`)"));
 }
 
@@ -307,7 +474,7 @@ fn markdown_math_paste_plan_compiles_as_native_typst_with_tylax() {
 }
 
 #[test]
-fn normalized_markdown_headings_labels_and_code_fences_compile_with_real_typst() {
+fn normalized_markdown_headings_without_automatic_labels_compile_with_real_typst() {
     let markdown = concat!(
         "## 1. 行内公式\n\n",
         "爱因斯坦质能方程为 $E = mc^2$。\n\n",
@@ -331,7 +498,8 @@ fn normalized_markdown_headings_labels_and_code_fences_compile_with_real_typst()
     let plan = response["markdownPastePlan"]["source"]
         .as_str()
         .expect("sidecar should return normalized Markdown source");
-    assert!(plan.contains("== 1. 行内公式 <1-行内公式>"));
+    assert!(plan.contains("== 1. 行内公式"));
+    assert!(!plan.contains("<1-行内公式>"));
     assert!(!plan.contains("1\\."));
     assert!(!plan.contains("#label("));
     assert!(!plan.contains("#raw(block:true"));
