@@ -61,6 +61,24 @@ describe('document scroll visibility', () => {
     expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([bodyRect])
   })
 
+  test('scrolls to the primary selection without combining its outline occurrence', () => {
+    const documentSurface = document.createElement('section')
+    const outlineSelection = document.createElement('span')
+    const bodySelection = document.createElement('span')
+    const outlineRect = DOMRect.fromRect({ x: 80, y: 120, width: 80, height: 16 })
+    const bodyRect = DOMRect.fromRect({ x: 90, y: 1920, width: 160, height: 22 })
+
+    outlineSelection.dataset.testid = 'source-selection-box'
+    outlineSelection.dataset.primary = 'false'
+    outlineSelection.getBoundingClientRect = () => outlineRect
+    bodySelection.dataset.testid = 'source-selection-box'
+    bodySelection.dataset.primary = 'true'
+    bodySelection.getBoundingClientRect = () => bodyRect
+    documentSurface.append(outlineSelection, bodySelection)
+
+    expect(queryDocumentScrollTargetRects(documentSurface)).toEqual([bodyRect])
+  })
+
   test('scrolls only far enough to reveal a caret below the visible viewport', () => {
     const adjustment = createDocumentScrollAdjustment({
       viewport: {

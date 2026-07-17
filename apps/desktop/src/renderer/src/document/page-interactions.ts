@@ -74,7 +74,6 @@ export function useDocumentPageInteractions({
     clientPoint,
     shiftKey
   }: PreviewPagePointerPoint): void {
-    renderedPositionPreferenceRef.current = null
     if (sourceLensDraftRef.current) {
       return
     }
@@ -199,6 +198,7 @@ export function useDocumentPageInteractions({
         }
 
         documentDragLastAppliedRequestIdRef.current = requestId
+        recordRenderedOccurrencePreference(sourceState, focusRange, point)
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
@@ -239,6 +239,7 @@ export function useDocumentPageInteractions({
           return
         }
 
+        recordRenderedOccurrencePreference(sourceState, focusRange, point)
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
@@ -255,7 +256,6 @@ export function useDocumentPageInteractions({
   }
 
   function handlePreviewPageDoubleClick(point: PreviewPagePoint): void {
-    renderedPositionPreferenceRef.current = null
     const sourceState = editorStateRef.current
 
     void resolveSourceRangeForPagePoint(sourceState, point)
@@ -264,6 +264,7 @@ export function useDocumentPageInteractions({
           return
         }
 
+        recordRenderedOccurrencePreference(sourceState, focusRange, point)
         setEditorState((currentState) => {
           if (
             currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
@@ -331,6 +332,30 @@ export function useDocumentPageInteractions({
         })
       })
       .catch(() => undefined)
+  }
+
+  function recordRenderedOccurrencePreference(
+    sourceState: EditorState,
+    range: SourceRange,
+    point: PreviewPagePoint
+  ): void {
+    const currentState = editorStateRef.current
+    if (
+      currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
+      currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision
+    ) {
+      return
+    }
+
+    renderedPositionPreferenceRef.current = {
+      workspaceRootPath: sourceState.workspace.rootPath,
+      filePath: range.filePath,
+      offset: range.start.offset,
+      pageIndex: point.pageIndex,
+      pagePoint: { ...point.pagePoint },
+      renderGeneration: sourceState.workspace.renderGeneration,
+      sourceRevision: sourceState.workspace.sourceRevision
+    }
   }
 
   async function handlePreviewPageFollowLink(point: PreviewPagePoint) {

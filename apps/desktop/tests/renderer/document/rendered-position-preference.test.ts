@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest'
 
-import { prioritizeRenderedPositionsForPoint } from '../../../src/renderer/src/document/use-rendered-source-feedback'
+import {
+  prioritizeRenderedPositionsForPoint,
+  prioritizeRenderedSelectionBoxesForPoint
+} from '../../../src/renderer/src/document/use-rendered-source-feedback'
 
 const selectedRange = {
   filePath: '/project/main.typ',
@@ -67,5 +70,29 @@ describe('Document rendered position preference', () => {
       renderGeneration: 8,
       sourceRevision: 4
     })).toBe(positions)
+  })
+
+  test('keeps every duplicate selection box but makes the clicked page occurrence primary', () => {
+    const outlineBox = { pageIndex: 0, x: 30, y: 60, width: 90, height: 12 }
+    const bodyBox = { pageIndex: 1, x: 50, y: 80, width: 120, height: 20 }
+
+    expect(prioritizeRenderedSelectionBoxesForPoint({
+      boxes: [outlineBox, bodyBox],
+      preference: {
+        workspaceRootPath: '/project',
+        filePath: '/project/main.typ',
+        offset: 14,
+        pageIndex: 1,
+        pagePoint: { x: 90, y: 90 },
+        renderGeneration: 7,
+        sourceRevision: 4
+      },
+      selectedRange: {
+        ...selectedRange,
+        start: { ...selectedRange.start, offset: 10 },
+        end: { ...selectedRange.end, offset: 18 }
+      },
+      workspaceRootPath: '/project'
+    })).toEqual([bodyBox, outlineBox])
   })
 })

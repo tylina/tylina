@@ -338,7 +338,7 @@ export function PreviewPane({
       activeInputBridgePlacement?.pageIndex ??
       sourceLensDraft?.anchorBoxes[0]?.pageIndex ??
       selectedRenderedPositions[0]?.pageIndex ??
-      selectedRenderedSelectionBoxes.at(-1)?.pageIndex ??
+      selectedRenderedSelectionBoxes[0]?.pageIndex ??
       null
   })
   const documentLinkNavigation = useDocumentLinkNavigation({
@@ -844,6 +844,7 @@ export function PreviewPane({
                     <span
                       aria-hidden="true"
                       className="sourceSelectionBox"
+                      data-primary={visibleSelectionBoxes[0] === box ? 'true' : 'false'}
                       data-testid="source-selection-box"
                       key={`${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
                       style={{

@@ -60,9 +60,8 @@ export function useDocumentRenderedFeedbackMapping({
       (
         editorState.activeEditingSurface !== 'document' ||
         !currentSelectedRange ||
-        currentSelectedRange.start.offset !== currentSelectedRange.end.offset ||
         retainedPreference.workspaceRootPath !== editorState.workspace.rootPath ||
-        retainedPreference.filePath !== currentSelectedRange.filePath
+        !doesRenderedPreferenceBelongToRange(retainedPreference, currentSelectedRange)
       )
     ) {
       renderedPositionPreferenceRef.current = null
@@ -130,7 +129,17 @@ export function useDocumentRenderedFeedbackMapping({
                 sourceRevision: workspace.sourceRevision
               })
             }
-          : result
+          : result.kind === 'selection'
+            ? {
+                ...result,
+                boxes: prioritizeRenderedSelectionBoxesForPoint({
+                  boxes: result.boxes,
+                  preference: renderedPositionPreference,
+                  selectedRange,
+                  workspaceRootPath: workspace.rootPath
+                })
+              }
+            : result
         const currentStateBeforeMapping = editorStateRef.current
         const canApplyMappingToCurrentState =
           currentStateBeforeMapping.activeEditingSurface === 'document' &&
@@ -158,8 +167,18 @@ export function useDocumentRenderedFeedbackMapping({
             resolvedPositionPreferenceRef.current = nextPreference
           }
         } else if (canApplyMappingToCurrentState && preferredResult.kind === 'selection') {
-          renderedPositionPreferenceRef.current = null
-          resolvedPositionPreferenceRef.current = null
+          if (renderedPositionPreferenceRef.current === renderedPositionPreference) {
+            const nextPreference = updateDocumentRenderedSelectionPreference({
+              preference: renderedPositionPreference,
+              primaryBox: preferredResult.boxes[0] ?? null,
+              selectedRange,
+              workspaceRootPath: workspace.rootPath,
+              renderGeneration: workspace.renderGeneration,
+              sourceRevision: workspace.sourceRevision
+            })
+            renderedPositionPreferenceRef.current = nextPreference
+            resolvedPositionPreferenceRef.current = nextPreference
+          }
         }
 
         if (canApplyMappingToCurrentState && preferredResult.kind === 'target') {
@@ -271,6 +290,46 @@ export function prioritizeRenderedPositionsForPoint({
     .map(({ position }) => position)
 }
 
+export function prioritizeRenderedSelectionBoxesForPoint({
+  boxes,
+  preference,
+  selectedRange,
+  workspaceRootPath
+}: {
+  boxes: RenderedSelectionBox[]
+  preference: DocumentRenderedPositionPreference | null
+  selectedRange: SourceRange
+  workspaceRootPath: string
+}): RenderedSelectionBox[] {
+  if (
+    !preference ||
+    preference.workspaceRootPath !== workspaceRootPath ||
+    selectedRange.start.offset === selectedRange.end.offset ||
+    !doesRenderedPreferenceBelongToRange(preference, selectedRange)
+  ) {
+    return boxes
+  }
+
+  return boxes
+    .map((box, index) => ({ box, index }))
+    .sort((left, right) => {
+      const leftPageRank = Math.abs(left.box.pageIndex - preference.pageIndex)
+      const rightPageRank = Math.abs(right.box.pageIndex - preference.pageIndex)
+      if (leftPageRank !== rightPageRank) return leftPageRank - rightPageRank
+
+      const leftDistance = renderedSelectionBoxDistanceSquared(
+        left.box,
+        preference.pagePoint
+      )
+      const rightDistance = renderedSelectionBoxDistanceSquared(
+        right.box,
+        preference.pagePoint
+      )
+      return leftDistance - rightDistance || left.index - right.index
+    })
+    .map(({ box }) => box)
+}
+
 function updateDocumentRenderedPositionPreference({
   preference,
   primaryPosition,
@@ -310,12 +369,69 @@ function updateDocumentRenderedPositionPreference({
   }
 }
 
+function updateDocumentRenderedSelectionPreference({
+  preference,
+  primaryBox,
+  selectedRange,
+  workspaceRootPath,
+  renderGeneration,
+  sourceRevision
+}: {
+  preference: DocumentRenderedPositionPreference | null
+  primaryBox: RenderedSelectionBox | null
+  selectedRange: SourceRange
+  workspaceRootPath: string
+  renderGeneration: number
+  sourceRevision: number
+}): DocumentRenderedPositionPreference | null {
+  if (
+    !preference ||
+    !primaryBox ||
+    preference.workspaceRootPath !== workspaceRootPath ||
+    !doesRenderedPreferenceBelongToRange(preference, selectedRange)
+  ) {
+    return preference
+  }
+
+  return {
+    ...preference,
+    pageIndex: primaryBox.pageIndex,
+    pagePoint: {
+      x: primaryBox.x + primaryBox.width / 2,
+      y: primaryBox.y + primaryBox.height / 2
+    },
+    renderGeneration,
+    sourceRevision
+  }
+}
+
+function doesRenderedPreferenceBelongToRange(
+  preference: DocumentRenderedPositionPreference,
+  selectedRange: SourceRange
+): boolean {
+  if (preference.filePath !== selectedRange.filePath) return false
+  if (selectedRange.start.offset === selectedRange.end.offset) return true
+
+  const start = Math.min(selectedRange.start.offset, selectedRange.end.offset)
+  const end = Math.max(selectedRange.start.offset, selectedRange.end.offset)
+  return start <= preference.offset && preference.offset <= end
+}
+
 function renderedPositionDistanceSquared(
   position: RenderedPosition,
   point: { x: number; y: number }
 ): number {
   const deltaX = position.x - point.x
   const deltaY = position.y + position.height / 2 - point.y
+  return deltaX * deltaX + deltaY * deltaY
+}
+
+function renderedSelectionBoxDistanceSquared(
+  box: RenderedSelectionBox,
+  point: { x: number; y: number }
+): number {
+  const deltaX = box.x + box.width / 2 - point.x
+  const deltaY = box.y + box.height / 2 - point.y
   return deltaX * deltaX + deltaY * deltaY
 }
 

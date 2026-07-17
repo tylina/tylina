@@ -118,6 +118,16 @@ export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DO
     return caretRects
   }
 
+  const primarySelection = documentSurface.querySelector<HTMLElement>(
+    '[data-testid="source-selection-box"][data-primary="true"]'
+  )
+  if (primarySelection) {
+    const primarySelectionRect = primarySelection.getBoundingClientRect()
+    if (primarySelectionRect.width > 0 || primarySelectionRect.height > 0) {
+      return [primarySelectionRect]
+    }
+  }
+
   return queryVisibleElementClientRects(
     documentSurface,
     '[data-testid="source-selection-box"]'

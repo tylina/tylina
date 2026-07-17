@@ -222,6 +222,7 @@ describe('Document page interactions', () => {
     const resolveSourceRangeForHit = vi.fn().mockResolvedValue(resolvedRange)
     const stateRef = { current: state }
     let controller: DocumentPageInteractions | null = null
+    let readRenderedPositionPreference = (): unknown => null
     const container = document.createElement('div')
     root = createRoot(container)
 
@@ -235,6 +236,8 @@ describe('Document page interactions', () => {
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController
+            readRenderedPositionPreference = () =>
+              nextController.renderedPositionPreferenceRef.current
           }}
         />
       )
@@ -242,7 +245,7 @@ describe('Document page interactions', () => {
 
     await act(async () => {
       controller?.handlePreviewPageDoubleClick({
-        pageIndex: 0,
+        pageIndex: 1,
         pagePoint: { x: 12, y: 16 }
       })
       await Promise.resolve()
@@ -251,6 +254,15 @@ describe('Document page interactions', () => {
     expect(resolveSourceRangeForHit).toHaveBeenCalledWith(
       expect.objectContaining({ mode: 'exact' })
     )
+    expect(readRenderedPositionPreference()).toEqual({
+      workspaceRootPath: state.workspace.rootPath,
+      filePath: resolvedRange.filePath,
+      offset: resolvedRange.start.offset,
+      pageIndex: 1,
+      pagePoint: { x: 12, y: 16 },
+      renderGeneration: state.workspace.renderGeneration,
+      sourceRevision: state.workspace.sourceRevision
+    })
   })
 
   test('resolves a modified click as a compiled link target without moving the caret', async () => {
@@ -729,6 +741,11 @@ function renderState(state: EditorState): EditorState {
   return applyRenderedSvgPages(state, [
     {
       pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
+    },
+    {
+      pageIndex: 1,
       pageSize: { width: 100, height: 100 },
       svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
     }
