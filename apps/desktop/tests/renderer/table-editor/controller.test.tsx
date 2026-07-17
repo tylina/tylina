@@ -71,6 +71,38 @@ describe('Table editor controller', () => {
     )
   })
 
+  test('promotes a cell text selection to the provider-confirmed table before opening', async () => {
+    const source = '#table(columns: 1, [Cell])'
+    const cellStart = source.indexOf('Cell')
+    const tableRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: createInitialEditorState(source).workspace.mainFilePath,
+      selection: { start: 0, end: source.length }
+    })!
+    const inspectTable = vi.fn(async () => ({
+      model: {
+        columns: 1, rows: [['Cell']], headerRows: 0, preset: 'plain' as const,
+        figure: false, caption: 'Table caption'
+      },
+      existing: true,
+      editable: true,
+      captionEditable: true,
+      range: tableRange
+    }))
+    const initial = createRenderedSelectionState(source, cellStart, cellStart + 2)
+    await renderHarness(initial, createApi({ inspectTable }))
+    await act(async () => { await Promise.resolve() })
+
+    act(() => harness?.controller.openSelectedTable())
+    await act(async () => { await Promise.resolve() })
+
+    expect(harness?.state.selectedSourceRange).toEqual(tableRange)
+    expect(inspectTable).toHaveBeenLastCalledWith(expect.objectContaining({
+      startOffset: 0,
+      endOffset: source.length
+    }))
+  })
+
   test('ignores a table inspection that resolves after the selection changes', async () => {
     const source = '#table(columns: 1, [Cell]) After'
     const pending = deferred<Awaited<ReturnType<TylinaApi['documentIntelligence']['inspectTable']>>>()

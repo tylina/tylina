@@ -83,6 +83,7 @@ import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
 import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
 import { useInsertMarkupAction } from './app/insert-markup'
 import { executeSourceCommand } from './editor/source-command'
+import { isSameSourceRange } from './editor/source-range'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { QuickInsertRuntime } from './quick-insert/runtime'
@@ -725,11 +726,25 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       onOpenQuickInsert={() => setQuickInsertOpenRequestId((requestId) => requestId + 1)}
       selectedVisualStructure={
         tableEditorController.selectedTableInspection
-          ? 'table'
-          : mermaidEditorController.selectedMermaidInspection ? 'mermaid' : null
+          ? {
+              kind: 'table',
+              wholeSelection: isSameSourceRange(
+                editorState.selectedSourceRange,
+                tableEditorController.selectedTableInspection.range ?? null
+              )
+            }
+          : mermaidEditorController.selectedMermaidInspection
+            ? {
+                kind: 'mermaid',
+                wholeSelection: isSameSourceRange(
+                  editorState.selectedSourceRange,
+                  mermaidEditorController.selectedMermaidInspection.range ?? null
+                )
+              }
+            : null
       }
       onFormatSelection={executeCurrentSourceCommand}
-      onOpenTableEditor={tableEditorController.open}
+      onOpenTableEditor={tableEditorController.openSelectedTable}
       onOpenMermaidEditor={mermaidEditorController.open}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}
       onCommitSourceLens={handleCommitSourceLens}

@@ -5,6 +5,7 @@ import type { TableEditorInspection, TableEditorModel, TablePreset } from '@tyli
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorToolsApi } from '../../../shared/editor-tools'
 import type { EditorState } from '../editor/state'
+import { applySelectedSourceRange } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { useSourceToolTransaction } from '../editor-tools/use-source-tool-transaction'
 import {
@@ -90,6 +91,19 @@ export function useTableEditorController({
     setOpenGeneration((generation) => generation + 1)
     transaction.open()
   }, [transaction.open])
+
+  const openSelectedTable = useCallback((): void => {
+    const range = selectedTableInspection?.range
+    if (!range) {
+      open()
+      return
+    }
+    setEditorState((current) => applySelectedSourceRange(current, range))
+    setModel(createDefaultTableModel())
+    setInspectionState({ stage: 'loading' })
+    setOpenGeneration((generation) => generation + 1)
+    transaction.open({ documentRange: range })
+  }, [open, selectedTableInspection, setEditorState, transaction.open])
 
   useEffect(() => showApi?.onShowTableEditor(open), [open, showApi])
 
@@ -220,6 +234,7 @@ export function useTableEditorController({
     inspectionState,
     selectedTableInspection,
     open,
+    openSelectedTable,
     updateCell,
     addRow,
     removeRow,

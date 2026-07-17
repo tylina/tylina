@@ -46,16 +46,32 @@ describe('Document selection toolbar', () => {
     expect(container!.querySelector('[data-selection-action="editTable"]')).toBeNull()
 
     await act(async () => {
-      root?.render(createToolbar({ onOpenTableEditor, selectedVisualStructure: 'table' }))
+      root?.render(createToolbar({
+        onOpenTableEditor,
+        selectedVisualStructure: { kind: 'table', wholeSelection: true }
+      }))
     })
     const table = container!.querySelector<HTMLButtonElement>('[data-selection-action="editTable"]')!
     await click(table)
     expect(onOpenTableEditor).toHaveBeenCalledTimes(1)
   })
 
+  test('keeps inline formatting beside the table action for text selected inside a table', async () => {
+    await renderToolbar({
+      selectedVisualStructure: { kind: 'table', wholeSelection: false }
+    })
+
+    expect(container!.querySelector('[data-selection-action="toggleStrong"]')).not.toBeNull()
+    expect(container!.querySelector('[data-selection-action="toggleEmphasis"]')).not.toBeNull()
+    expect(container!.querySelector('[data-selection-action="editTable"]')).not.toBeNull()
+  })
+
   test('exposes the Mermaid editor only for a provider-confirmed Mermaid diagram', async () => {
     const onOpenMermaidEditor = vi.fn()
-    await renderToolbar({ onOpenMermaidEditor, selectedVisualStructure: 'mermaid' })
+    await renderToolbar({
+      onOpenMermaidEditor,
+      selectedVisualStructure: { kind: 'mermaid', wholeSelection: true }
+    })
     const mermaid = container!.querySelector<HTMLButtonElement>('[data-selection-action="editMermaid"]')!
     await click(mermaid)
     expect(onOpenMermaidEditor).toHaveBeenCalledTimes(1)
@@ -141,7 +157,7 @@ function createToolbar({
   onOpenSourceLens?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
-  selectedVisualStructure?: 'table' | 'mermaid' | null
+  selectedVisualStructure?: Parameters<typeof DocumentSelectionToolbar>[0]['selectedVisualStructure']
   parentPointerDown?: () => void
 } = {}) {
   return (

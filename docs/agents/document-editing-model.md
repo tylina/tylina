@@ -143,7 +143,7 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 - 「编辑块源码」先把 captured range 与 rendered boxes 建立为当前 Document selection，再用同一 exact range 打开 Lens；它不依赖用户预先建立 selection；
 - 下方插入先提交真实空段落，再等新 revision 的 caret mapping 后打开 Quick Insert；等待期间的 anchor 只属于 compile view，不能进入 canonical source、history、Monaco 或 clipboard；
 - 空段落 `+` 复用 provider/placeholder 已建立的空行 caret，不能从鼠标坐标猜 source insertion offset；
-- provider-confirmed table、Mermaid 等结构可以替换普通格式 action，但 renderer 不能按名称或文本识别；
+- provider-confirmed table inspection 同时返回完整结构 range；局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
 - 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。
 - 普通块入口与空段落 `+` 使用 120ms 纯 opacity 渐入渐出，不改变锚点位置或缩放；退场期间禁用 pointer events，并继续压住同位置的 Whitespace Hint。系统启用 reduced motion 时取消过渡。
 

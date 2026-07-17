@@ -32,7 +32,10 @@ import type {
   ContentPasteSession
 } from '../clipboard/content-import-model'
 import type { AppLocale } from '../../../shared/locale'
-import type { SelectionFormatCommand } from './selection-toolbar'
+import type {
+  SelectedVisualStructure,
+  SelectionFormatCommand
+} from './selection-toolbar'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { DocumentBlockContextAction } from './context-chrome'
 import type { useDocumentLinkEditor } from './use-document-link-editor'
@@ -110,7 +113,7 @@ export interface DocumentPaneProps {
     target: DocumentContextChromeTarget
   ) => void
   onOpenQuickInsert: () => void
-  selectedVisualStructure: 'table' | 'mermaid' | null
+  selectedVisualStructure: SelectedVisualStructure | null
   onFormatSelection: (command: SelectionFormatCommand) => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void

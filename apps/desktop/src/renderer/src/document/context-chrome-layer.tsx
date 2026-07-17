@@ -13,6 +13,7 @@ import {
 } from './context-chrome'
 import {
   DocumentSelectionToolbar,
+  type SelectedVisualStructure,
   type SelectionFormatCommand
 } from './selection-toolbar'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
@@ -64,7 +65,7 @@ export function DocumentContextChromeLayer({
   hoverTarget: DocumentContextChromeTarget | null
   linkEditorTarget: DocumentLinkEditorTarget | null
   blankLinePosition: EditorState['selectedRenderedPositions'][number] | null
-  selectedVisualStructure: 'table' | 'mermaid' | null
+  selectedVisualStructure: SelectedVisualStructure | null
   onOpenSourceLens?: () => void
   onFormatSelection?: (command: SelectionFormatCommand) => void
   onOpenTableEditor?: () => void

@@ -25,7 +25,10 @@ import {
   type SourceLensHistoryRequest
 } from '../source-lens/model'
 import { SourceLensEditor } from '../source-lens/ui'
-import type { SelectionFormatCommand } from './selection-toolbar'
+import type {
+  SelectedVisualStructure,
+  SelectionFormatCommand
+} from './selection-toolbar'
 import type { DocumentBlockContextAction } from './context-chrome'
 import { DocumentContextChromeLayer } from './context-chrome-layer'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
@@ -244,7 +247,7 @@ export function PreviewPane({
   ) => void
   onCommitLinkEdit?: (model: DocumentLinkEditorTarget['inspection']['model']) => Promise<boolean>
   onOpenQuickInsert?: () => void
-  selectedVisualStructure?: 'table' | 'mermaid' | null
+  selectedVisualStructure?: SelectedVisualStructure | null
   onFormatSelection?: (command: SelectionFormatCommand) => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void

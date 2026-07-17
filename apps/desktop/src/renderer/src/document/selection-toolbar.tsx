@@ -43,6 +43,11 @@ export type SelectionFormatCommand = Extract<
   | 'toggleStrikethrough'
 >
 
+export interface SelectedVisualStructure {
+  kind: 'table' | 'mermaid'
+  wholeSelection: boolean
+}
+
 export function DocumentSelectionToolbar({
   anchorBox,
   selectionBoxes,
@@ -58,7 +63,7 @@ export function DocumentSelectionToolbar({
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   pageSize: { width: number; height: number }
-  selectedVisualStructure: 'table' | 'mermaid' | null
+  selectedVisualStructure: SelectedVisualStructure | null
   context: DocumentContext | null
   onFormat: (command: SelectionFormatCommand) => void
   onBlockCommand: (command: SourceCommandKind) => void
@@ -160,11 +165,11 @@ export function DocumentSelectionToolbar({
         onPointerDown={retainSelection}
       />
       <span className="documentSelectionToolbarDivider" aria-hidden="true" />
-      {selectedVisualStructure === 'table' ? (
+      {selectedVisualStructure?.kind === 'table' && selectedVisualStructure.wholeSelection ? (
         <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
           <IconTable size={15} stroke={1.7} />
         </ToolbarButton>
-      ) : selectedVisualStructure === 'mermaid' ? (
+      ) : selectedVisualStructure?.kind === 'mermaid' ? (
         <ToolbarButton action="editMermaid" label={t('menu.mermaidDiagram')} onPointerDown={retainSelection} onClick={onOpenMermaidEditor}>
           <IconSitemap size={15} stroke={1.7} />
         </ToolbarButton>
@@ -188,6 +193,14 @@ export function DocumentSelectionToolbar({
           <ToolbarButton action="toggleHighlight" label={t('menu.highlight')} onPointerDown={retainSelection} onClick={() => onFormat('toggleHighlight')}>
             <IconHighlight size={15} stroke={1.8} />
           </ToolbarButton>
+          {selectedVisualStructure?.kind === 'table' ? (
+            <>
+              <span className="documentSelectionToolbarDivider" aria-hidden="true" />
+              <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
+                <IconTable size={15} stroke={1.7} />
+              </ToolbarButton>
+            </>
+          ) : null}
         </>
       )}
       <span className="documentSelectionToolbarDivider" aria-hidden="true" />

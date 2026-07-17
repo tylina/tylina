@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
+import type { SourceEditPlan, SourceRange, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { RenderedSvgPage, TylinaApi } from '../../../shared/document-intelligence'
 import {
@@ -106,7 +106,7 @@ export function useSourceToolTransaction({
     }
   }, [])
 
-  const open = useCallback((): void => {
+  const open = useCallback((options?: { documentRange?: SourceRange }): void => {
     const state = editorStateRef.current
     const snapshot = sourceRepositoryRef.current().getSnapshot()
     const projectedState =
@@ -135,7 +135,7 @@ export function useSourceToolTransaction({
         activeSourceSelection ?? (recordedSelection?.filePath === pane.filePath
           ? recordedSelection.selection
           : pane.sourceSelection),
-      documentRange: state.selectedSourceRange
+      documentRange: options?.documentRange ?? state.selectedSourceRange
     })
     const file = target ? snapshot.files.get(target.filePath) : null
     const hasTarget = Boolean(target && file && target.filePath.endsWith('.typ'))
