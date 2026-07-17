@@ -21,7 +21,7 @@
 
 .workspaceSidebarTopToggle,
 .historyButton,
-.presenterButton,
+.slidesModeButton,
 .modeButton {
   display: grid;
   width: 30px;
@@ -48,9 +48,9 @@
 .app[data-titlebar-revealed='true'] .historyButton:not(:disabled),
 .historyButton:not(:disabled):hover,
 .historyButton:not(:disabled):focus-visible,
-.app[data-titlebar-revealed='true'] .presenterButton,
-.presenterButton:hover,
-.presenterButton:focus-visible,
+.app[data-titlebar-revealed='true'] .slidesModeButton,
+.slidesModeButton:hover,
+.slidesModeButton:focus-visible,
 .app[data-titlebar-revealed='true'] .modeButton,
 .modeButton:hover,
 .modeButton:focus-visible {
@@ -59,6 +59,12 @@
   box-shadow: var(--tylina-shadow-raised);
   opacity: 1;
   pointer-events: auto;
+}
+
+.slidesModeButton[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--tylina-accent) 42%, var(--tylina-border));
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 9%, var(--tylina-surface-raised));
 }
 
 html[data-theme='dark'] .compileNotice {
@@ -77,7 +83,7 @@ html[data-theme='dark'] .providerNotice {
 
 .workspaceSidebarTopToggle svg,
 .historyButton svg,
-.presenterButton svg,
+.slidesModeButton svg,
 .modeButton svg {
   flex: 0 0 auto;
 }

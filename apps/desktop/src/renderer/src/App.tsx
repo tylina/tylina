@@ -796,8 +796,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           editorMode={editorState.mode}
           isWorkspaceSidebarCollapsed={isWorkspaceSidebarCollapsed}
           isWorkspaceHistoryAvailable={isWorkspaceHistoryAvailable}
-          isPresenterAvailable={isPresenterAvailable}
-          onStartPresenter={() => void presenterController.start()}
+          isSlidesModeEnabled={isSlidesModeEnabled}
+          onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
           onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
           onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
           onSwitchMode={handleSwitchProductMode}

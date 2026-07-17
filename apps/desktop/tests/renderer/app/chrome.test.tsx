@@ -32,8 +32,8 @@ describe('App titlebar chrome', () => {
             editorMode="document"
             isWorkspaceSidebarCollapsed={false}
             isWorkspaceHistoryAvailable
-            isPresenterAvailable={false}
-            onStartPresenter={vi.fn()}
+            isSlidesModeEnabled={false}
+            onToggleSlidesMode={vi.fn()}
             onShowWorkspaceHistory={onShowWorkspaceHistory}
             onToggleWorkspaceSidebar={vi.fn()}
             onSwitchMode={vi.fn()}
@@ -44,13 +44,12 @@ describe('App titlebar chrome', () => {
 
     const button = container.querySelector<HTMLButtonElement>('[aria-label="Version History"]')
     expect(button?.disabled).toBe(false)
-    expect(container.querySelector('.appTitlebarControls button')).toBe(button)
     act(() => button?.click())
     expect(onShowWorkspaceHistory).toHaveBeenCalledOnce()
   })
 
-  test('places the contextual Presenter action before Version History', () => {
-    const onStartPresenter = vi.fn()
+  test('places the Slides Mode toggle before Version History', () => {
+    const onToggleSlidesMode = vi.fn()
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -62,8 +61,8 @@ describe('App titlebar chrome', () => {
             editorMode="document"
             isWorkspaceSidebarCollapsed
             isWorkspaceHistoryAvailable
-            isPresenterAvailable
-            onStartPresenter={onStartPresenter}
+            isSlidesModeEnabled
+            onToggleSlidesMode={onToggleSlidesMode}
             onShowWorkspaceHistory={vi.fn()}
             onToggleWorkspaceSidebar={vi.fn()}
             onSwitchMode={vi.fn()}
@@ -75,9 +74,10 @@ describe('App titlebar chrome', () => {
     const buttons = container.querySelectorAll<HTMLButtonElement>(
       '.appTitlebarControls button'
     )
-    expect(buttons[0]?.getAttribute('aria-label')).toBe('Presenter Mode')
+    expect(buttons[0]?.getAttribute('aria-label')).toBe('Exit Slides Mode')
+    expect(buttons[0]?.getAttribute('aria-pressed')).toBe('true')
     expect(buttons[1]?.getAttribute('aria-label')).toBe('Version History')
     act(() => buttons[0]?.click())
-    expect(onStartPresenter).toHaveBeenCalledOnce()
+    expect(onToggleSlidesMode).toHaveBeenCalledOnce()
   })
 })
