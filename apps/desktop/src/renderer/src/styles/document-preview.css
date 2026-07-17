@@ -110,6 +110,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.slidesModeControlsSeparator {
+  width: 1px;
+  height: 15px;
+  margin: 0 2px;
+  background: var(--tylina-border-subtle);
+}
+
 .slidesModePageJump {
   display: flex;
   height: 25px;

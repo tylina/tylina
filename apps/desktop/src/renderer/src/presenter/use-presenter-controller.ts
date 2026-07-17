@@ -26,7 +26,7 @@ export interface PresenterControllerState {
 }
 
 export interface PresenterController extends PresenterControllerState {
-  start(): Promise<void>
+  start(initialPage?: number): Promise<void>
   closeError(): void
   command(command: PresenterCommand): void
   stop(): void
@@ -61,7 +61,7 @@ export function usePresenterController({
   const presenterStateRef = useRef<PresenterState | null>(null)
   presenterStateRef.current = controllerState.presenterState
 
-  const start = useCallback(async (): Promise<void> => {
+  const start = useCallback(async (initialPage = 0): Promise<void> => {
     const requestId = ++requestRef.current
     if (!api || !documentIntelligence || !languageServiceSession) {
       setControllerState({
@@ -113,7 +113,23 @@ export function usePresenterController({
         await api.stop(presenterState.sessionId)
         return
       }
-      setControllerState({ stage: 'active', deck, presenterState, error: null })
+      const requestedPage = Math.min(
+        Math.max(0, Math.floor(initialPage)),
+        pages.length - 1
+      )
+      const activePresenterState = requestedPage === 0
+        ? presenterState
+        : await api.command({
+            sessionId: presenterState.sessionId,
+            command: { kind: 'jump', page: requestedPage }
+          }) ?? presenterState
+      if (requestRef.current !== requestId) {
+        await api.stop(activePresenterState.sessionId)
+        return
+      }
+      setControllerState({
+        stage: 'active', deck, presenterState: activePresenterState, error: null
+      })
     } catch (error) {
       if (requestRef.current !== requestId) return
       setControllerState({

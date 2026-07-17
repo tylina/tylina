@@ -138,6 +138,15 @@ describe('desktop document intelligence service', () => {
         existing: false
       })),
       prepareMermaidEdit: vi.fn(async () => ({ replacement: '```mermaid\nA --> B\n```' })),
+      inspectLink: vi.fn(async () => ({
+        model: {
+          destinationKind: 'url' as const,
+          destination: 'https://example.com',
+          title: 'Example'
+        },
+        range
+      })),
+      prepareLinkEdit: vi.fn(async () => ({ replacement: '#link("url")[title]' })),
       prepareDocumentSetup: vi.fn(async () => ({ replacement: '#set page(paper: "a4")' })),
       documentTargetForSourceOffset: vi.fn(async () => ({ kind: 'text' as const, range })),
       inspectDocumentContext: vi.fn(async () => ({
@@ -337,6 +346,37 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual({ replacement: '```mermaid\nA --> B\n```' })
     expect(service.prepareMermaidEdit).toHaveBeenCalledWith(mermaidEditRequest)
+
+    const linkRequest = {
+      workspace,
+      filePath: mainFilePath,
+      startOffset: 0,
+      endOffset: 5
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink)?.({}, linkRequest)
+    ).resolves.toEqual({
+      model: {
+        destinationKind: 'url',
+        destination: 'https://example.com',
+        title: 'Example'
+      },
+      range
+    })
+    expect(service.inspectLink).toHaveBeenCalledWith(linkRequest)
+
+    const linkEditRequest = {
+      ...linkRequest,
+      model: {
+        destinationKind: 'url' as const,
+        destination: 'https://typst.app',
+        title: 'Typst'
+      }
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareLinkEdit)?.({}, linkEditRequest)
+    ).resolves.toEqual({ replacement: '#link("url")[title]' })
+    expect(service.prepareLinkEdit).toHaveBeenCalledWith(linkEditRequest)
 
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange)?.({}, {

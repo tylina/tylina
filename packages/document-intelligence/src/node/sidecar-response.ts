@@ -3,6 +3,7 @@ import type {
   ContentPastePlan,
   DocumentContext,
   DocumentLinkTarget,
+  LinkEditorInspection,
   DocumentTarget,
   IncrementalSvgFrame,
   MarkdownPastePlan,
@@ -290,6 +291,39 @@ export function expectDocumentLinkTarget(response: unknown): DocumentLinkTarget 
     pageIndex: target.pageIndex,
     x: target.x,
     y: target.y
+  }
+}
+
+export function expectLinkEditorInspection(
+  workspace: WorkspaceState,
+  response: unknown
+): LinkEditorInspection | null {
+  if (!isRecord(response) || !('linkEditorInspection' in response)) {
+    throw new Error('Tinymist sidecar response did not include a link editor inspection')
+  }
+  const inspection = response.linkEditorInspection
+  if (inspection === null) return null
+  if (
+    !isRecord(inspection) ||
+    !isRecord(inspection.model) ||
+    (inspection.model.destinationKind !== 'url' &&
+      inspection.model.destinationKind !== 'label') ||
+    typeof inspection.model.destination !== 'string' ||
+    typeof inspection.model.title !== 'string' ||
+    !isRecord(inspection.range)
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid link editor inspection')
+  }
+  return {
+    model: {
+      destinationKind: inspection.model.destinationKind,
+      destination: inspection.model.destination,
+      title: inspection.model.title
+    },
+    range: convertSourceRangeFromUtf8Offsets(
+      workspace,
+      inspection.range as unknown as SourceRange
+    )
   }
 }
 

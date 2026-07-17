@@ -206,6 +206,7 @@ describe('Document page interactions', () => {
     )
     expect(stateRef.current.selectedSourceRange).toEqual(resolvedRange)
     expect(readRenderedPositionPreference()).toEqual({
+      workspaceRootPath: currentRender.workspace.rootPath,
       filePath: resolvedRange.filePath,
       offset: 0,
       pageIndex: 0,

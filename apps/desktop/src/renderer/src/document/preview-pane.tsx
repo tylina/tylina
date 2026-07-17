@@ -29,6 +29,7 @@ import type { SelectionFormatCommand } from './selection-toolbar'
 import type { DocumentBlockContextAction } from './context-chrome'
 import { DocumentContextChromeLayer } from './context-chrome-layer'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
+import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 import {
   createDocumentPointerPagePoint,
   isDocumentPointNearPosition,
@@ -105,6 +106,9 @@ export function PreviewPane({
   lines,
   svgPages,
   slidesModeEnabled = false,
+  slidesModePresenterAvailable = false,
+  onEnterSlidesPresenter,
+  onExitSlidesMode,
   documentWhitespaceHint,
   whitespaceHintDisplay,
   documentPrefixArea,
@@ -151,10 +155,12 @@ export function PreviewPane({
   contextChromeEnabled = false,
   selectionContext,
   hoverContextTarget,
+  linkEditorTarget,
   onPageHover,
   onClearHoverContext,
   onBlockCommand,
   onBlockAction,
+  onCommitLinkEdit,
   onOpenQuickInsert,
   selectedVisualStructure,
   onFormatSelection,
@@ -170,6 +176,9 @@ export function PreviewPane({
   lines: string[]
   svgPages: EditorState['preview']['svgPages']
   slidesModeEnabled?: boolean
+  slidesModePresenterAvailable?: boolean
+  onEnterSlidesPresenter?: (pageOrdinal: number) => void
+  onExitSlidesMode?: () => void
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   documentPrefixArea?: ReactNode
@@ -222,6 +231,7 @@ export function PreviewPane({
   contextChromeEnabled?: boolean
   selectionContext?: DocumentContext | null
   hoverContextTarget?: DocumentContextChromeTarget | null
+  linkEditorTarget?: DocumentLinkEditorTarget | null
   onPageHover?: (hit: PreviewPagePoint) => void
   onClearHoverContext?: () => void
   onBlockCommand?: (
@@ -232,6 +242,7 @@ export function PreviewPane({
     action: DocumentBlockContextAction,
     target: DocumentContextChromeTarget
   ) => void
+  onCommitLinkEdit?: (model: DocumentLinkEditorTarget['inspection']['model']) => Promise<boolean>
   onOpenQuickInsert?: () => void
   selectedVisualStructure?: 'table' | 'mermaid' | null
   onFormatSelection?: (command: SelectionFormatCommand) => void
@@ -254,6 +265,7 @@ export function PreviewPane({
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
   const [isBlockMenuExpanded, setIsBlockMenuExpanded] = useState(false)
+  const [isLinkEditorExpanded, setIsLinkEditorExpanded] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
     useState<DocumentInputBridgePlacement | null>(null)
   const hasDocumentInputBridge = Boolean(
@@ -301,10 +313,13 @@ export function PreviewPane({
     hasContentPasteSession: Boolean(contentPasteSession),
     blankLinePosition,
     blockTarget: hoverContextTarget ?? null,
+    linkTarget: linkEditorTarget ?? null,
+    linkEditorExpanded: isLinkEditorExpanded,
     onClearHoverTarget: onClearHoverContext
   })
   const hideContextChrome = (): void => {
     setIsBlockMenuExpanded(false)
+    setIsLinkEditorExpanded(false)
     pointerContext.hide()
   }
   const handleBlockMenuExpandedChange = (expanded: boolean): void => {
@@ -587,7 +602,7 @@ export function PreviewPane({
       }}
       onCompositionEnd={onCompositionEnd}
       onPointerLeave={() => {
-        if (!isBlockMenuExpanded) hideContextChrome()
+        if (!isBlockMenuExpanded && !isLinkEditorExpanded) hideContextChrome()
       }}
       ref={documentSurfaceRef}
       onPointerDown={(event) => {
@@ -695,7 +710,7 @@ export function PreviewPane({
                   const pagePoint = hit.pagePoint
                   if ((event.buttons & 1) !== 1) {
                     pointerContext.showAt(hit)
-                    if (isBlockMenuExpanded) return
+                    if (isBlockMenuExpanded || isLinkEditorExpanded) return
                     const isCurrentPointNearBlankLine =
                       isDocumentPointNearPosition(hit, blankLinePosition)
                     if (
@@ -846,6 +861,7 @@ export function PreviewPane({
                   canShowSelection={pointerContext.canShowSelection}
                   canShowBlock={isBlockMenuExpanded || pointerContext.canShowBlock}
                   canShowBlankLine={pointerContext.canShowBlankLine}
+                  canShowLink={pointerContext.canShowLink}
                   canOpenSourceLens={canOpenSourceLens}
                   hasSourceLensDraft={Boolean(sourceLensDraft)}
                   hasContentPasteSession={Boolean(contentPasteSession)}
@@ -853,6 +869,7 @@ export function PreviewPane({
                   selectionAvoidanceBoxes={sourceLensAvoidanceBoxes}
                   selectionContext={selectionContext ?? null}
                   hoverTarget={hoverContextTarget ?? null}
+                  linkEditorTarget={linkEditorTarget ?? null}
                   blankLinePosition={blankLinePosition}
                   selectedVisualStructure={selectedVisualStructure ?? null}
                   onOpenSourceLens={onOpenSourceLens}
@@ -862,6 +879,8 @@ export function PreviewPane({
                   onBlockCommand={onBlockCommand}
                   onBlockAction={onBlockAction}
                   onBlockMenuExpandedChange={handleBlockMenuExpandedChange}
+                  onCommitLinkEdit={onCommitLinkEdit}
+                  onLinkEditorExpandedChange={setIsLinkEditorExpanded}
                   onOpenQuickInsert={onOpenQuickInsert}
                 />
                 {contentPasteSession &&
@@ -947,7 +966,12 @@ export function PreviewPane({
         </div>
       ) : null}
       </div>
-      <SlidesModeControls controller={slidesModeController} />
+      <SlidesModeControls
+        controller={slidesModeController}
+        presenterAvailable={slidesModePresenterAvailable}
+        onEnterPresenter={onEnterSlidesPresenter}
+        onExit={onExitSlidesMode}
+      />
       <PreviewFallback
         lines={lines}
         previewKind={previewKind}

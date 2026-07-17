@@ -290,6 +290,7 @@ export function useDocumentPageInteractions({
       .then((resolution) => {
         if (resolution && !resolution.blocked && resolution.target?.kind === 'text') {
           renderedPositionPreferenceRef.current = {
+            workspaceRootPath: sourceState.workspace.rootPath,
             filePath: resolution.target.range.filePath,
             offset: resolution.target.range.start.offset,
             pageIndex: point.pageIndex,

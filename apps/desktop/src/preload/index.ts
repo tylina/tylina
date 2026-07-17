@@ -246,6 +246,12 @@ const api: TylinaApi = {
     prepareMermaidEdit(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, request)
     },
+    inspectLink(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, request)
+    },
+    prepareLinkEdit(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareLinkEdit, request)
+    },
     prepareDocumentSetup(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, request)
     },

@@ -83,6 +83,7 @@ describe('Document rendered position mapping', () => {
 
     await act(async () => {
       controlRef.current?.clickOccurrence({
+        workspaceRootPath: rendered.workspace.rootPath,
         filePath: range.filePath,
         offset: range.start.offset,
         pageIndex: 2,
@@ -98,12 +99,36 @@ describe('Document rendered position mapping', () => {
       bodyPosition,
       outlinePosition
     ])
+
+    const editedSource = '= H!eading'
+    const editedRange = createSourceRangeForSelection({
+      source: editedSource,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 4, end: 4 }
+    })!
+    const editedOutlinePosition = { ...outlinePosition, x: 34 }
+    const editedBodyPosition = { ...bodyPosition, x: 86 }
+    renderedPositionsForSourceOffset.mockResolvedValue([
+      editedOutlinePosition,
+      editedBodyPosition
+    ])
+
+    await act(async () => {
+      controlRef.current?.applyCompiledEdit(editedSource, editedRange)
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(controlRef.current?.state.selectedRenderedPositions).toEqual([
+      editedBodyPosition,
+      editedOutlinePosition
+    ])
   })
 })
 
 interface MappingHarnessControl {
   state: EditorState
   clickOccurrence(preference: DocumentRenderedPositionPreference): void
+  applyCompiledEdit(source: string, range: NonNullable<EditorState['selectedSourceRange']>): void
 }
 
 function MappingHarness({
@@ -131,6 +156,20 @@ function MappingHarness({
         range,
         { kind: 'text', range }
       ))
+    },
+    applyCompiledEdit(source, nextRange) {
+      setState((currentState) => applyRenderedSvgPages({
+        ...currentState,
+        workspace: {
+          ...currentState.workspace,
+          sourceRevision: currentState.workspace.sourceRevision + 1,
+          files: {
+            ...currentState.workspace.files,
+            [nextRange.filePath]: { path: nextRange.filePath, contents: source }
+          }
+        },
+        selectedSourceRange: nextRange
+      }, currentState.preview.svgPages))
     }
   }
 

@@ -2,6 +2,7 @@ import type {
   DocumentSetupModel,
   MathConversionMode,
   MathPlacement,
+  LinkEditorModel,
   MermaidEditorModel,
   TableEditorModel
 } from '../index'
@@ -28,6 +29,12 @@ export type MermaidEditorRangeRequest = VisualSourceRangeRequest
 
 export interface PrepareMermaidEditRequest extends VisualSourceRangeRequest {
   model: MermaidEditorModel
+}
+
+export type LinkEditorRangeRequest = VisualSourceRangeRequest
+
+export interface PrepareLinkEditRequest extends VisualSourceRangeRequest {
+  model: LinkEditorModel
 }
 
 export interface PrepareDocumentSetupRequest {

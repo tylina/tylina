@@ -48,25 +48,47 @@ export function useDocumentRenderedFeedbackMapping({
       ? createDocumentCaretMappingIdentity(editorState)
       : null
   )
+  const resolvedPositionPreferenceRef =
+    useRef<DocumentRenderedPositionPreference | null>(null)
   onDocumentFeedbackTargetRef.current = onDocumentFeedbackTarget
 
   useEffect(() => {
+    const currentSelectedRange = editorState.selectedSourceRange
+    const retainedPreference = renderedPositionPreferenceRef.current
+    if (
+      retainedPreference &&
+      (
+        editorState.activeEditingSurface !== 'document' ||
+        !currentSelectedRange ||
+        currentSelectedRange.start.offset !== currentSelectedRange.end.offset ||
+        retainedPreference.workspaceRootPath !== editorState.workspace.rootPath ||
+        retainedPreference.filePath !== currentSelectedRange.filePath
+      )
+    ) {
+      renderedPositionPreferenceRef.current = null
+      resolvedPositionPreferenceRef.current = null
+    }
     if (!documentIntelligence) return
 
     const shouldResolveCaret = canResolveSelectedRenderedCaret(editorState)
     const shouldResolveSelection = canResolveSelectedRenderedSelection(editorState)
     if (!shouldResolveCaret && !shouldResolveSelection) return
+    const selectedRange = editorState.selectedSourceRange
     const caretMappingIdentity = createDocumentCaretMappingIdentity(editorState)
+    const renderedPositionPreference = renderedPositionPreferenceRef.current
+    const hasUnresolvedPositionPreference = Boolean(
+      renderedPositionPreference &&
+      renderedPositionPreference !== resolvedPositionPreferenceRef.current
+    )
     if (
       shouldResolveCaret &&
       editorState.selectedRenderedPositions.length > 0 &&
       resolvedCaretMappingIdentityRef.current === caretMappingIdentity &&
-      !renderedPositionPreferenceRef.current
+      !hasUnresolvedPositionPreference
     ) return
 
     const workspace = createEditorCompileWorkspace(editorState)
     const mappingRequestKey = createEditorCompileRequestKey(editorState)
-    const selectedRange = editorState.selectedSourceRange
     const selectedSource =
       workspace.files[selectedRange.filePath]?.contents ??
       editorState.workspace.files[editorState.workspace.mainFilePath]?.contents ??
@@ -103,18 +125,12 @@ export function useDocumentRenderedFeedbackMapping({
                 positions: result.positions,
                 preference: renderedPositionPreference,
                 selectedRange,
+                workspaceRootPath: workspace.rootPath,
                 renderGeneration: workspace.renderGeneration,
                 sourceRevision: workspace.sourceRevision
               })
             }
           : result
-        if (renderedPositionPreferenceRef.current === renderedPositionPreference) {
-          renderedPositionPreferenceRef.current = null
-        }
-        if (preferredResult.kind === 'positions') {
-          resolvedCaretMappingIdentityRef.current = caretMappingIdentity
-        }
-
         const currentStateBeforeMapping = editorStateRef.current
         const canApplyMappingToCurrentState =
           currentStateBeforeMapping.activeEditingSurface === 'document' &&
@@ -126,6 +142,25 @@ export function useDocumentRenderedFeedbackMapping({
           currentStateBeforeMapping.compileStatus === 'success' &&
           currentStateBeforeMapping.preview.kind === 'typst' &&
           isSameSourceRange(currentStateBeforeMapping.selectedSourceRange, selectedRange)
+
+        if (canApplyMappingToCurrentState && preferredResult.kind === 'positions') {
+          resolvedCaretMappingIdentityRef.current = caretMappingIdentity
+          if (renderedPositionPreferenceRef.current === renderedPositionPreference) {
+            const nextPreference = updateDocumentRenderedPositionPreference({
+              preference: renderedPositionPreference,
+              primaryPosition: preferredResult.positions[0] ?? null,
+              selectedRange,
+              workspaceRootPath: workspace.rootPath,
+              renderGeneration: workspace.renderGeneration,
+              sourceRevision: workspace.sourceRevision
+            })
+            renderedPositionPreferenceRef.current = nextPreference
+            resolvedPositionPreferenceRef.current = nextPreference
+          }
+        } else if (canApplyMappingToCurrentState && preferredResult.kind === 'selection') {
+          renderedPositionPreferenceRef.current = null
+          resolvedPositionPreferenceRef.current = null
+        }
 
         if (canApplyMappingToCurrentState && preferredResult.kind === 'target') {
           onDocumentFeedbackTargetRef.current(currentStateBeforeMapping, preferredResult.target)
@@ -189,6 +224,7 @@ function createDocumentCaretMappingIdentity(state: EditorState): string | null {
 }
 
 export interface DocumentRenderedPositionPreference {
+  workspaceRootPath: string
   filePath: string
   offset: number
   pageIndex: number
@@ -201,22 +237,22 @@ export function prioritizeRenderedPositionsForPoint({
   positions,
   preference,
   selectedRange,
+  workspaceRootPath,
   renderGeneration,
   sourceRevision
 }: {
   positions: RenderedPosition[]
   preference: DocumentRenderedPositionPreference | null
   selectedRange: SourceRange
+  workspaceRootPath: string
   renderGeneration: number
   sourceRevision: number
 }): RenderedPosition[] {
   if (
     !preference ||
+    preference.workspaceRootPath !== workspaceRootPath ||
     preference.filePath !== selectedRange.filePath ||
-    preference.offset !== selectedRange.start.offset ||
-    preference.offset !== selectedRange.end.offset ||
-    preference.renderGeneration !== renderGeneration ||
-    preference.sourceRevision !== sourceRevision
+    selectedRange.start.offset !== selectedRange.end.offset
   ) {
     return positions
   }
@@ -224,8 +260,8 @@ export function prioritizeRenderedPositionsForPoint({
   return positions
     .map((position, index) => ({ position, index }))
     .sort((left, right) => {
-      const leftPageRank = left.position.pageIndex === preference.pageIndex ? 0 : 1
-      const rightPageRank = right.position.pageIndex === preference.pageIndex ? 0 : 1
+      const leftPageRank = Math.abs(left.position.pageIndex - preference.pageIndex)
+      const rightPageRank = Math.abs(right.position.pageIndex - preference.pageIndex)
       if (leftPageRank !== rightPageRank) return leftPageRank - rightPageRank
 
       const leftDistance = renderedPositionDistanceSquared(left.position, preference.pagePoint)
@@ -233,6 +269,45 @@ export function prioritizeRenderedPositionsForPoint({
       return leftDistance - rightDistance || left.index - right.index
     })
     .map(({ position }) => position)
+}
+
+function updateDocumentRenderedPositionPreference({
+  preference,
+  primaryPosition,
+  selectedRange,
+  workspaceRootPath,
+  renderGeneration,
+  sourceRevision
+}: {
+  preference: DocumentRenderedPositionPreference | null
+  primaryPosition: RenderedPosition | null
+  selectedRange: SourceRange
+  workspaceRootPath: string
+  renderGeneration: number
+  sourceRevision: number
+}): DocumentRenderedPositionPreference | null {
+  if (
+    !preference ||
+    !primaryPosition ||
+    preference.workspaceRootPath !== workspaceRootPath ||
+    preference.filePath !== selectedRange.filePath ||
+    selectedRange.start.offset !== selectedRange.end.offset
+  ) {
+    return preference
+  }
+
+  return {
+    workspaceRootPath,
+    filePath: selectedRange.filePath,
+    offset: selectedRange.start.offset,
+    pageIndex: primaryPosition.pageIndex,
+    pagePoint: {
+      x: primaryPosition.x,
+      y: primaryPosition.y + primaryPosition.height / 2
+    },
+    renderGeneration,
+    sourceRevision
+  }
 }
 
 function renderedPositionDistanceSquared(

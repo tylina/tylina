@@ -8,6 +8,7 @@ import {
 } from 'react'
 
 import { createPagePointFromClientPoint, type EditorState } from '../editor/state'
+import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 
 export interface DocumentPointerPagePoint {
@@ -24,6 +25,8 @@ export function useDocumentContextPointer({
   hasContentPasteSession,
   blankLinePosition,
   blockTarget,
+  linkTarget,
+  linkEditorExpanded,
   onClearHoverTarget
 }: {
   enabled: boolean
@@ -32,6 +35,8 @@ export function useDocumentContextPointer({
   hasContentPasteSession: boolean
   blankLinePosition: EditorState['selectedRenderedPositions'][number] | null
   blockTarget: DocumentContextChromeTarget | null
+  linkTarget: DocumentLinkEditorTarget | null
+  linkEditorExpanded: boolean
   onClearHoverTarget?: () => void
 }) {
   const [visible, setVisible] = useState(false)
@@ -60,7 +65,13 @@ export function useDocumentContextPointer({
     enabled && visible && !hasSelectionFeedback && !isNearBlankLine &&
     Boolean(blockTarget) && isNearCaretBlock && !isObscured
   const canShowBlankLine = enabled && isNearBlankLine
-  const hasActiveChrome = canShowSelection || canShowBlock || canShowBlankLine
+  const canShowLink = enabled && !hasSelectionFeedback && !isObscured && Boolean(
+    linkTarget && (
+      linkEditorExpanded ||
+      (visible && isDocumentPointNearLinkBoxes(lastPoint, linkTarget.boxes))
+    )
+  )
+  const hasActiveChrome = canShowSelection || canShowBlock || canShowBlankLine || canShowLink
   const [hasExitingChrome, setHasExitingChrome] = useState(false)
   const hadActiveChromeRef = useRef(false)
 
@@ -86,8 +97,25 @@ export function useDocumentContextPointer({
     canShowSelection,
     canShowBlock,
     canShowBlankLine,
+    canShowLink,
     hasVisibleChrome: hasActiveChrome || hasExitingChrome
   }
+}
+
+export function isDocumentPointNearLinkBoxes(
+  hit: DocumentPointerPagePoint | null,
+  boxes: DocumentLinkEditorTarget['boxes']
+): boolean {
+  if (!hit) return false
+  return boxes.some((box) => {
+    if (box.pageIndex !== hit.pageIndex) return false
+    const horizontalMargin = Math.max(12, box.height * 1.25)
+    const verticalMargin = Math.max(12, box.height * 1.5)
+    return hit.pagePoint.x >= box.x - horizontalMargin &&
+      hit.pagePoint.x <= box.x + box.width + horizontalMargin &&
+      hit.pagePoint.y >= box.y - verticalMargin &&
+      hit.pagePoint.y <= box.y + box.height + verticalMargin
+  })
 }
 
 export function isDocumentPointNearBoxes(

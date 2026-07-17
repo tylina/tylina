@@ -343,6 +343,30 @@ fn run_query(
                 document_link_target,
             })
         }
+        QueryInput::InspectLink {
+            file_path,
+            start_offset,
+            end_offset,
+        } => Ok(SidecarResponse::LinkEditorInspection {
+            link_editor_inspection: snapshot.inspect_link_for_source_range(
+                file_path,
+                start_offset,
+                end_offset,
+            )?,
+        }),
+        QueryInput::PrepareLinkEdit {
+            file_path,
+            start_offset,
+            end_offset,
+            model,
+        } => Ok(SidecarResponse::SourceEditPlan {
+            source_edit_plan: snapshot.prepare_link_edit(
+                file_path,
+                start_offset,
+                end_offset,
+                &model,
+            )?,
+        }),
     }
 }
 

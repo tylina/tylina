@@ -329,6 +329,7 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.slidesMode'),
           type: 'checkbox',
           checked: displayState.slidesMode,
+          accelerator: 'CmdOrCtrl+F5',
           click: (item) => onSetSlidesMode(item.checked)
         },
         {

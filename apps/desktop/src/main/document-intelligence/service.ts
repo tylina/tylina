@@ -7,6 +7,7 @@ import type {
   DocumentContext,
   DocumentLinkTarget,
   DocumentTarget,
+  LinkEditorInspection,
   MarkdownPastePlan,
   MermaidEditorInspection,
   SourceCommandPlan,
@@ -34,6 +35,8 @@ import {
   type PrepareTableEditRequest,
   type InspectMermaidRequest,
   type PrepareMermaidEditRequest,
+  type InspectLinkRequest,
+  type PrepareLinkEditRequest,
   type PrepareDocumentSetupRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
@@ -79,6 +82,8 @@ export interface DocumentIntelligenceService {
   prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
   inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
+  inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
+  prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
   resolveSourceRangeForHit(
     request: ResolveSourceRangeForHitRequest
@@ -181,6 +186,14 @@ export function createDocumentIntelligenceService(
 
     async prepareMermaidEdit(request) {
       return client.prepareMermaidEdit(request)
+    },
+
+    async inspectLink(request) {
+      return client.inspectLink(request)
+    },
+
+    async prepareLinkEdit(request) {
+      return client.prepareLinkEdit(request)
     },
 
     async prepareDocumentSetup(request) {
@@ -311,6 +324,12 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, (_event, request) =>
     service.prepareMermaidEdit(request as PrepareMermaidEditRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, (_event, request) =>
+    service.inspectLink(request as InspectLinkRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareLinkEdit, (_event, request) =>
+    service.prepareLinkEdit(request as PrepareLinkEditRequest)
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
     service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)

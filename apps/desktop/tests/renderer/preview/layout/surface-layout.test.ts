@@ -7,6 +7,20 @@ import { createLayoutTestPaths, readRendererStyles } from './helpers'
 const paths = createLayoutTestPaths()
 
 describe('Typst preview layout CSS: surface layout', () => {
+  test('bounds the editor row to the window when sidebar content is taller', () => {
+    const styles = readRendererStyles(paths)
+
+    expect(styles).toMatch(
+      /\.app \{[\s\S]*grid-template-rows: minmax\(0, 1fr\);[\s\S]*height: 100%;/
+    )
+    expect(styles).toMatch(
+      /\.editorShell \{[\s\S]*min-width: 0;[\s\S]*min-height: 0;[\s\S]*height: 100%;/
+    )
+    expect(styles).toMatch(
+      /\.workspaceSidebar \{[\s\S]*min-height: 0;[\s\S]*height: 100%;/
+    )
+  })
+
   test('keeps rendered SVG pages flush with the viewport except page gaps', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')

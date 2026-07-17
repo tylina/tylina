@@ -18,6 +18,7 @@ export function useWorkspaceViewCommands({
 }): {
   isWorkspaceSidebarCollapsed: boolean
   isSlidesModeEnabled: boolean
+  setSlidesModeEnabled: (isEnabled: boolean) => void
   setWorkspaceSidebarCollapsed: (isCollapsed: boolean) => void
   toggleWorkspaceSidebar: () => void
 } {
@@ -59,6 +60,7 @@ export function useWorkspaceViewCommands({
   return {
     isWorkspaceSidebarCollapsed,
     isSlidesModeEnabled,
+    setSlidesModeEnabled: setIsSlidesModeEnabled,
     setWorkspaceSidebarCollapsed,
     toggleWorkspaceSidebar
   }

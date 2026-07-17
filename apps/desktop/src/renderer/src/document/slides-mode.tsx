@@ -6,7 +6,12 @@ import {
   type JSX,
   type KeyboardEvent
 } from 'react'
-import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconPresentation,
+  IconX
+} from '@tabler/icons-react'
 
 import {
   applyPresenterPageAction,
@@ -86,9 +91,15 @@ export function useSlidesModeController<T extends SlidesModePage>({
 }
 
 export function SlidesModeControls({
-  controller
+  controller,
+  presenterAvailable = false,
+  onEnterPresenter,
+  onExit
 }: {
   controller: SlidesModeController<SlidesModePage>
+  presenterAvailable?: boolean
+  onEnterPresenter?: (pageOrdinal: number) => void
+  onExit?: () => void
 }): JSX.Element | null {
   const { t } = useI18n()
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -132,11 +143,19 @@ export function SlidesModeControls({
       return
     }
     const action = mapPresenterKeyboardShortcut(event)
-    if (!action || action === 'toggle-fullscreen' || action === 'exit-presenter') {
+    if (!action) {
       return
     }
     event.preventDefault()
     event.stopPropagation()
+    if (action === 'toggle-fullscreen') {
+      if (presenterAvailable) onEnterPresenter?.(controller.currentOrdinal)
+      return
+    }
+    if (action === 'exit-presenter') {
+      onExit?.()
+      return
+    }
     if (action === 'open-page-jump') {
       openPageJump()
       return
@@ -202,6 +221,28 @@ export function SlidesModeControls({
       >
         <IconChevronRight aria-hidden="true" size={16} stroke={1.8} />
       </button>
+      {onEnterPresenter || onExit ? <span aria-hidden="true" className="slidesModeControlsSeparator" /> : null}
+      {onEnterPresenter ? (
+        <button
+          aria-label={t('slides.enterPresenter')}
+          disabled={!presenterAvailable}
+          onClick={() => onEnterPresenter(controller.currentOrdinal)}
+          title={t('slides.enterPresenter')}
+          type="button"
+        >
+          <IconPresentation aria-hidden="true" size={15} stroke={1.8} />
+        </button>
+      ) : null}
+      {onExit ? (
+        <button
+          aria-label={t('slides.exit')}
+          onClick={onExit}
+          title={t('slides.exit')}
+          type="button"
+        >
+          <IconX aria-hidden="true" size={15} stroke={1.8} />
+        </button>
+      ) : null}
     </div>
   )
 }

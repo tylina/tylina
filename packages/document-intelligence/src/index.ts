@@ -124,6 +124,19 @@ export interface MermaidEditorInspection {
   range?: SourceRange
 }
 
+export type LinkEditorDestinationKind = 'url' | 'label'
+
+export interface LinkEditorModel {
+  destinationKind: LinkEditorDestinationKind
+  destination: string
+  title: string
+}
+
+export interface LinkEditorInspection {
+  model: LinkEditorModel
+  range: SourceRange
+}
+
 export const PAGE_PAPERS = [
   'a4',
   'a5',

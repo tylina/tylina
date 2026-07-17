@@ -279,7 +279,8 @@ describe('application menu', () => {
     expect(displayItems[5]).toMatchObject({
       label: 'Slides Mode',
       type: 'checkbox',
-      checked: false
+      checked: false,
+      accelerator: 'CmdOrCtrl+F5'
     })
     displayItems[5].click?.({ checked: true } as never, undefined as never, {} as never)
     expect(onSetSlidesMode).toHaveBeenCalledWith(true)

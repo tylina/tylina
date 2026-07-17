@@ -1,6 +1,7 @@
 import type {
   DocumentProgressiveInput,
   DocumentTargetContext,
+  LinkEditorModel,
   MathConversionMode,
   RenderedHit,
   SourceCommandKind,
@@ -110,6 +111,19 @@ export type SidecarQuery =
       allowedFilePaths?: string[]
     }
   | { kind: 'documentLinkTargetForHit'; hit: RenderedHit }
+  | {
+      kind: 'inspectLink'
+      filePath: string
+      startOffset: number
+      endOffset: number
+    }
+  | {
+      kind: 'prepareLinkEdit'
+      filePath: string
+      startOffset: number
+      endOffset: number
+      model: LinkEditorModel
+    }
 
 export interface SidecarRequest {
   workspace: {
@@ -187,7 +201,9 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
     case 'inspectTable':
     case 'prepareTableEdit':
     case 'inspectMermaid':
-    case 'prepareMermaidEdit': {
+    case 'prepareMermaidEdit':
+    case 'inspectLink':
+    case 'prepareLinkEdit': {
       const source = sourceContentsForPath(workspace, query.filePath)
       return {
         ...query,

@@ -17,6 +17,7 @@ describe('Document rendered position preference', () => {
     expect(prioritizeRenderedPositionsForPoint({
       positions: [outlinePosition, headingStart, clickedHeading],
       preference: {
+        workspaceRootPath: '/project',
         filePath: '/project/main.typ',
         offset: 12,
         pageIndex: 2,
@@ -25,17 +26,19 @@ describe('Document rendered position preference', () => {
         sourceRevision: 4
       },
       selectedRange,
+      workspaceRootPath: '/project',
       renderGeneration: 7,
       sourceRevision: 4
     })).toEqual([clickedHeading, headingStart, outlinePosition])
   })
 
-  test('does not reuse a pointer preference for another source or artifact', () => {
+  test('retains the physical occurrence across edits but not across workspace or file boundaries', () => {
     const positions = [
       { pageIndex: 0, x: 40, y: 80, height: 12, kind: 'text' as const },
       { pageIndex: 2, x: 110, y: 120, height: 18, kind: 'text' as const }
     ]
     const preference = {
+      workspaceRootPath: '/project',
       filePath: '/project/main.typ',
       offset: 12,
       pageIndex: 2,
@@ -52,13 +55,15 @@ describe('Document rendered position preference', () => {
         start: { ...selectedRange.start, offset: 13 },
         end: { ...selectedRange.end, offset: 13 }
       },
-      renderGeneration: 7,
-      sourceRevision: 4
-    })).toBe(positions)
+      workspaceRootPath: '/project',
+      renderGeneration: 8,
+      sourceRevision: 5
+    })).toEqual([positions[1], positions[0]])
     expect(prioritizeRenderedPositionsForPoint({
       positions,
       preference,
       selectedRange,
+      workspaceRootPath: '/another-project',
       renderGeneration: 8,
       sourceRevision: 4
     })).toBe(positions)

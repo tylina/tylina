@@ -3,9 +3,10 @@ use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentLinkTarget,
     DocumentProgressiveInput, DocumentSetupModel, DocumentTarget, DocumentTargetContext,
-    MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
-    MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
-    SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
+    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
+    MermaidEditorInspection, MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
+    TableEditorModel,
 };
 
 #[derive(Debug, Deserialize)]
@@ -221,6 +222,25 @@ pub(crate) enum QueryInput {
     },
     #[serde(rename = "documentLinkTargetForHit")]
     DocumentLinkTargetForHit { hit: RenderedHitInput },
+    #[serde(rename = "inspectLink")]
+    InspectLink {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+    },
+    #[serde(rename = "prepareLinkEdit")]
+    PrepareLinkEdit {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "startOffset")]
+        start_offset: usize,
+        #[serde(rename = "endOffset")]
+        end_offset: usize,
+        model: LinkEditorModel,
+    },
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -304,6 +324,10 @@ pub(crate) enum SidecarResponse {
     DocumentLinkTarget {
         #[serde(rename = "documentLinkTarget")]
         document_link_target: Option<DocumentLinkTarget>,
+    },
+    LinkEditorInspection {
+        #[serde(rename = "linkEditorInspection")]
+        link_editor_inspection: Option<LinkEditorInspection>,
     },
 }
 

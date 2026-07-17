@@ -142,6 +142,38 @@ describe('Slides Mode document navigation', () => {
     })
     expect(currentPage()).toBe('1')
   })
+
+  test('enters Presenter from the current page and exits only from the focused controls', async () => {
+    const onEnterPresenter = vi.fn()
+    const onExit = vi.fn()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => {
+      root?.render(
+        <Harness
+          feedbackPageIndex={1}
+          onEnterPresenter={onEnterPresenter}
+          onExit={onExit}
+        />
+      )
+    })
+
+    const controls = container.querySelector('[data-testid="slides-mode-controls"]')!
+    await act(async () => {
+      container!.querySelector<HTMLButtonElement>('[aria-label="Present from this slide"]')?.click()
+    })
+    expect(onEnterPresenter).toHaveBeenLastCalledWith(1)
+
+    await pressKey(controls, 'f')
+    expect(onEnterPresenter).toHaveBeenLastCalledWith(1)
+    expect(onEnterPresenter).toHaveBeenCalledTimes(2)
+
+    await pressKey(container.querySelector('[data-testid="outside-control"]')!, 'Escape')
+    expect(onExit).not.toHaveBeenCalled()
+    await pressKey(controls, 'Escape')
+    expect(onExit).toHaveBeenCalledOnce()
+  })
 })
 
 async function renderHarness(feedbackPageIndex: number | null): Promise<void> {
@@ -155,7 +187,15 @@ async function renderHarness(feedbackPageIndex: number | null): Promise<void> {
   })
 }
 
-function Harness({ feedbackPageIndex }: { feedbackPageIndex: number | null }) {
+function Harness({
+  feedbackPageIndex,
+  onEnterPresenter,
+  onExit
+}: {
+  feedbackPageIndex: number | null
+  onEnterPresenter?: (pageOrdinal: number) => void
+  onExit?: () => void
+}) {
   const controller = useSlidesModeController({
     enabled: true,
     pages,
@@ -165,7 +205,12 @@ function Harness({ feedbackPageIndex }: { feedbackPageIndex: number | null }) {
     <div>
       <button data-testid="outside-control" type="button">Outside</button>
       <output data-testid="current-page">{controller.currentPage?.pageIndex}</output>
-      <SlidesModeControls controller={controller} />
+      <SlidesModeControls
+        controller={controller}
+        presenterAvailable={Boolean(onEnterPresenter)}
+        onEnterPresenter={onEnterPresenter}
+        onExit={onExit}
+      />
     </div>
   )
 }

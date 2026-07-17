@@ -1,5 +1,9 @@
 import { useEffect, useState, type JSX } from 'react'
-import type { DocumentContext, SourceCommandKind } from '@tylina/document-intelligence'
+import type {
+  DocumentContext,
+  LinkEditorModel,
+  SourceCommandKind
+} from '@tylina/document-intelligence'
 
 import type { EditorState } from '../editor/state'
 import {
@@ -12,6 +16,8 @@ import {
   type SelectionFormatCommand
 } from './selection-toolbar'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
+import { DocumentLinkEditorControl } from './link-editor'
+import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 
 const CONTEXT_CHROME_EXIT_MS = 120
 
@@ -21,6 +27,7 @@ export function DocumentContextChromeLayer({
   canShowSelection,
   canShowBlock,
   canShowBlankLine,
+  canShowLink,
   canOpenSourceLens,
   hasSourceLensDraft,
   hasContentPasteSession,
@@ -28,6 +35,7 @@ export function DocumentContextChromeLayer({
   selectionAvoidanceBoxes,
   selectionContext,
   hoverTarget,
+  linkEditorTarget,
   blankLinePosition,
   selectedVisualStructure,
   onOpenSourceLens,
@@ -37,6 +45,8 @@ export function DocumentContextChromeLayer({
   onBlockCommand,
   onBlockAction,
   onBlockMenuExpandedChange,
+  onCommitLinkEdit,
+  onLinkEditorExpandedChange,
   onOpenQuickInsert
 }: {
   pageIndex: number
@@ -44,6 +54,7 @@ export function DocumentContextChromeLayer({
   canShowSelection: boolean
   canShowBlock: boolean
   canShowBlankLine: boolean
+  canShowLink: boolean
   canOpenSourceLens: boolean
   hasSourceLensDraft: boolean
   hasContentPasteSession: boolean
@@ -51,6 +62,7 @@ export function DocumentContextChromeLayer({
   selectionAvoidanceBoxes: EditorState['selectedRenderedSelectionBoxes']
   selectionContext: DocumentContext | null
   hoverTarget: DocumentContextChromeTarget | null
+  linkEditorTarget: DocumentLinkEditorTarget | null
   blankLinePosition: EditorState['selectedRenderedPositions'][number] | null
   selectedVisualStructure: 'table' | 'mermaid' | null
   onOpenSourceLens?: () => void
@@ -66,6 +78,8 @@ export function DocumentContextChromeLayer({
     target: DocumentContextChromeTarget
   ) => void
   onBlockMenuExpandedChange?: (expanded: boolean) => void
+  onCommitLinkEdit?: (model: LinkEditorModel) => Promise<boolean>
+  onLinkEditorExpandedChange?: (expanded: boolean) => void
   onOpenQuickInsert?: () => void
 }): JSX.Element {
   const [presentedBlockTarget, setPresentedBlockTarget] =
@@ -74,6 +88,9 @@ export function DocumentContextChromeLayer({
   const [presentedBlankLinePosition, setPresentedBlankLinePosition] =
     useState<EditorState['selectedRenderedPositions'][number] | null>(null)
   const [isBlankLineVisible, setIsBlankLineVisible] = useState(false)
+  const [presentedLinkTarget, setPresentedLinkTarget] =
+    useState<DocumentLinkEditorTarget | null>(null)
+  const [isLinkVisible, setIsLinkVisible] = useState(false)
 
   useEffect(() => {
     if (canShowBlock && hoverTarget) {
@@ -104,6 +121,31 @@ export function DocumentContextChromeLayer({
     )
     return () => window.clearTimeout(timer)
   }, [blankLinePosition, canShowBlankLine, presentedBlankLinePosition])
+
+  useEffect(() => {
+    if (canShowLink && linkEditorTarget) {
+      setPresentedLinkTarget(linkEditorTarget)
+      setIsLinkVisible(true)
+      return
+    }
+    setIsLinkVisible(false)
+    onLinkEditorExpandedChange?.(false)
+    if (!linkEditorTarget) {
+      setPresentedLinkTarget(null)
+      return
+    }
+    if (!presentedLinkTarget) return
+    const timer = window.setTimeout(
+      () => setPresentedLinkTarget(null),
+      CONTEXT_CHROME_EXIT_MS
+    )
+    return () => window.clearTimeout(timer)
+  }, [
+    canShowLink,
+    linkEditorTarget,
+    onLinkEditorExpandedChange,
+    presentedLinkTarget
+  ])
 
   return (
     <>
@@ -147,6 +189,17 @@ export function DocumentContextChromeLayer({
           visible={isBlankLineVisible}
           pageSize={pageSize}
           onOpenQuickInsert={onOpenQuickInsert}
+        />
+      ) : null}
+      {presentedLinkTarget?.boxes[0]?.pageIndex === pageIndex &&
+      onCommitLinkEdit &&
+      onLinkEditorExpandedChange ? (
+        <DocumentLinkEditorControl
+          target={presentedLinkTarget}
+          visible={isLinkVisible}
+          pageSize={pageSize}
+          onCommit={onCommitLinkEdit}
+          onExpandedChange={onLinkEditorExpandedChange}
         />
       ) : null}
     </>

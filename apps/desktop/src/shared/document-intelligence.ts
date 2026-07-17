@@ -8,6 +8,8 @@ import type {
   DocumentTarget,
   DocumentTargetContext,
   IncrementalSvgFrame,
+  LinkEditorInspection,
+  LinkEditorModel,
   MathConversionMode,
   MathPlacement,
   MermaidEditorInspection,
@@ -52,6 +54,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   prepareTableEdit: 'tylina:document-intelligence:prepare-table-edit',
   inspectMermaid: 'tylina:document-intelligence:inspect-mermaid',
   prepareMermaidEdit: 'tylina:document-intelligence:prepare-mermaid-edit',
+  inspectLink: 'tylina:document-intelligence:inspect-link',
+  prepareLinkEdit: 'tylina:document-intelligence:prepare-link-edit',
   prepareDocumentSetup: 'tylina:document-intelligence:prepare-document-setup',
   resolveSourceRangeForHit: 'tylina:document-intelligence:resolve-source-range-for-hit',
   documentLinkTargetForHit:
@@ -174,6 +178,12 @@ export interface PrepareMermaidEditRequest extends InspectMermaidRequest {
   model: MermaidEditorModel
 }
 
+export type InspectLinkRequest = InspectTableRequest
+
+export interface PrepareLinkEditRequest extends InspectLinkRequest {
+  model: LinkEditorModel
+}
+
 export interface PrepareDocumentSetupRequest {
   workspace: WorkspaceState
   filePath: string
@@ -263,6 +273,8 @@ export interface TylinaApi {
     prepareTableEdit(request: PrepareTableEditRequest): Promise<SourceEditPlan>
     inspectMermaid(request: InspectMermaidRequest): Promise<MermaidEditorInspection>
     prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
+    inspectLink(request: InspectLinkRequest): Promise<LinkEditorInspection | null>
+    prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
     prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
     resolveSourceRangeForHit(
       request: ResolveSourceRangeForHitRequest

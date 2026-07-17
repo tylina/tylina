@@ -10,6 +10,7 @@ import type {
   DocumentTargetContext,
   DocumentIntelligenceProvider,
   IncrementalSvgFrame,
+  LinkEditorInspection,
   MarkdownPastePlan,
   MermaidEditorInspection,
   PagePoint,
@@ -23,6 +24,8 @@ import type {
 } from '../index'
 import type {
   MermaidEditorRangeRequest,
+  LinkEditorRangeRequest,
+  PrepareLinkEditRequest,
   PrepareDocumentSetupRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
@@ -31,6 +34,8 @@ import type {
 } from './visual-source-tool-requests'
 export type {
   MermaidEditorRangeRequest,
+  LinkEditorRangeRequest,
+  PrepareLinkEditRequest,
   PrepareDocumentSetupRequest,
   PrepareMathInsertionRequest,
   PrepareMermaidEditRequest,
@@ -47,6 +52,7 @@ import {
   expectContentPastePlan,
   expectDocumentLinkTarget,
   expectIncrementalSvgFrame,
+  expectLinkEditorInspection,
   expectMarkdownPastePlan,
   expectMermaidEditorInspection,
   expectRenderedPositions,
@@ -125,6 +131,8 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   inspectMermaid(request: MermaidEditorRangeRequest): Promise<MermaidEditorInspection>
   prepareMermaidEdit(request: PrepareMermaidEditRequest): Promise<SourceEditPlan>
   prepareDocumentSetup(request: PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  inspectLink(request: LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
+  prepareLinkEdit(request: PrepareLinkEditRequest): Promise<SourceEditPlan>
   documentLinkTargetForHit(hit: RenderedHit): Promise<DocumentLinkTarget | null>
   documentTargetForSourceOffset(request: SourceOffsetRequest): Promise<DocumentTarget | null>
   inspectDocumentContext(request: SourceRangeRequest): Promise<DocumentContext | null>
@@ -170,6 +178,12 @@ export interface TinymistSidecarClient {
   prepareDocumentSetup(request: {
     workspace: WorkspaceState
   } & PrepareDocumentSetupRequest): Promise<SourceEditPlan>
+  inspectLink(request: {
+    workspace: WorkspaceState
+  } & LinkEditorRangeRequest): Promise<LinkEditorInspection | null>
+  prepareLinkEdit(request: {
+    workspace: WorkspaceState
+  } & PrepareLinkEditRequest): Promise<SourceEditPlan>
   compileToIncrementalSvgFrame(request: {
     workspace: WorkspaceState
     full: boolean
@@ -317,6 +331,16 @@ export function createTinymistSidecarProvider(
 
     async prepareDocumentSetup(request) {
       const response = await runQuery({ kind: 'prepareDocumentSetup', ...request })
+      return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
+    },
+
+    async inspectLink(request) {
+      const response = await runQuery({ kind: 'inspectLink', ...request })
+      return expectLinkEditorInspection(options.workspace, response)
+    },
+
+    async prepareLinkEdit(request) {
+      const response = await runQuery({ kind: 'prepareLinkEdit', ...request })
       return convertSourceEditPlanResponse(options.workspace, request.filePath, response)
     },
 
@@ -573,6 +597,16 @@ export function createTinymistSidecarClient(
 
     async prepareDocumentSetup({ workspace, ...request }) {
       const response = await runQuery(workspace, { kind: 'prepareDocumentSetup', ...request })
+      return convertSourceEditPlanResponse(workspace, request.filePath, response)
+    },
+
+    async inspectLink({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'inspectLink', ...request })
+      return expectLinkEditorInspection(workspace, response)
+    },
+
+    async prepareLinkEdit({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'prepareLinkEdit', ...request })
       return convertSourceEditPlanResponse(workspace, request.filePath, response)
     },
 

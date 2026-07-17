@@ -123,7 +123,7 @@ Document target 在进入状态机前还要经过 workspace 的文件导航策�
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，但不得按 figure、函数名、SVG DOM 或示例结构分支；
-- 同一个 source caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping 保留并显示全部真实 caret positions；本次 pointer hit 的 page-space point 只在同 revision/generation、同 file/offset 的一次 mapping 中，把所点击 occurrence 排为 primary。input bridge、滚动与 Slides page follow 使用 primary，其它 occurrence 仍作为次要 caret 显示。排序只比较真实 page index 与 rendered position 距离，不按 outline、heading、页码、DOM 顺序或可见文字识别；
+- 同一个 source caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping 保留并显示全部真实 caret positions；本次 pointer hit 建立当前 Document caret 的 physical occurrence affinity，在同 workspace/file 内的后续输入、source revision 与 render generation 中持续把最接近该 page-space occurrence 的真实位置排为 primary，直到 pointer 重新定位、形成非折叠 selection、离开 Document 编辑面或切换文件。每次成功 forward mapping 都用新的真实 primary position 更新 affinity，不复用旧坐标作为 caret。input bridge、滚动与 Slides page follow 使用 primary，其它 occurrence 仍作为次要 caret 显示。排序只比较真实 page index 与 rendered position 距离，不按 outline、heading、页码、DOM 顺序或可见文字识别；
 - nearest 属于普通单击，也可以在拖动超过 click tolerance 后分别解析 drag anchor/focus；因此从页面空白按下并拖过正文时，两个端点仍吸附到同一 physical page 上真实 provider-backed caret/semantic range，并形成 source-backed selection。pointerdown 本身不提前查询或改变 caret，普通点击语义不受影响。双击、hover/context probe 继续使用 exact hit。
 
 Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。
@@ -138,6 +138,7 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 
 - 非折叠 selection 使用当前 exact source range，并显示 provider 返回的 block/style 状态；
 - caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
+- 折叠 caret 位于 provider 通过当前 compiled `LinkElem` 与 source AST 共同确认的可直接编辑链接时，缓存链接模型、完整 source range 与 rendered boxes；pointer movement 只在缓存 boxes 附近做本地二维 proximity 判断并显示轻量编辑入口，不能重复请求 provider。普通单击仍只移动/编辑正文 caret，`Cmd/Ctrl+click` 仍只导航。编辑面板可改标题的原始 Typst 源码和同种 destination，renderer 不自行解析或简化；面板展开后不随 pointer move/leave 消失，由 outside pointerdown、Escape、window blur、提交或 target/revision 变化关闭；提交必须用捕获的 exact source、revision 与 provider edit plan 原子应用，并保留原调用 callee/别名和其它格式。动态生成或无法由编译语义与 AST range 稳定对应的链接不显示入口，renderer 不解析 `link` 名称、参数、SVG 或可见文字；
 - 块菜单的类型转换、列表缩进、删除与下方插入都由 provider 产生 AST-backed source plan；复制、剪切与 Lens 只读取同一 captured canonical range，source revision 或 render generation 变化后不重定向到新 block；
 - 「编辑块源码」先把 captured range 与 rendered boxes 建立为当前 Document selection，再用同一 exact range 打开 Lens；它不依赖用户预先建立 selection；
 - 下方插入先提交真实空段落，再等新 revision 的 caret mapping 后打开 Quick Insert；等待期间的 anchor 只属于 compile view，不能进入 canonical source、history、Monaco 或 clipboard；

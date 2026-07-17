@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { PreviewPane } from '../../../src/renderer/src/document/preview-pane'
+import type { DocumentLinkEditorTarget } from '../../../src/renderer/src/document/use-document-link-editor'
 import type { DocumentContextChromeTarget } from '../../../src/renderer/src/document/use-document-context-chrome'
 import type { EditorState } from '../../../src/renderer/src/editor/state'
 
@@ -178,6 +179,41 @@ describe('Document context chrome', () => {
     expect(onClearHoverContext).toHaveBeenCalledTimes(2)
     expect(container!.querySelector('[data-testid="document-block-context-menu"]')).toBeNull()
   })
+
+  test('reveals the current caret link locally and keeps its compact editor open off target', async () => {
+    const onCommitLinkEdit = vi.fn().mockResolvedValue(true)
+    await renderPreview({
+      linkEditorTarget: createLinkTarget(),
+      onCommitLinkEdit
+    })
+
+    await movePointerToPage(90, 90)
+    expect(container!.querySelector('[data-testid="document-link-edit-button"]')).toBeNull()
+
+    await movePointerToPage(50, 34)
+    const editButton = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="document-link-edit-button"]'
+    )!
+    expect(editButton).not.toBeNull()
+    await click(editButton)
+    expect(container!.querySelector('[data-testid="document-link-editor"]')).not.toBeNull()
+
+    await movePointerToPage(90, 90)
+    container!.querySelector('.documentSurface')?.dispatchEvent(
+      new PointerEvent('pointerleave', { bubbles: true })
+    )
+    expect(container!.querySelector('[data-testid="document-link-editor"]')).not.toBeNull()
+
+    await setInputValue('[data-testid="document-link-title"]', 'Typst docs')
+    await setInputValue('[data-testid="document-link-destination"]', 'https://typst.app/docs')
+    await click(container!.querySelector<HTMLButtonElement>('[data-testid="document-link-apply"]')!)
+    expect(onCommitLinkEdit).toHaveBeenCalledWith({
+      destinationKind: 'url',
+      destination: 'https://typst.app/docs',
+      title: 'Typst docs'
+    })
+    expect(container!.querySelector('[data-testid="document-link-editor"]')).toBeNull()
+  })
 })
 
 async function renderPreview({
@@ -187,6 +223,8 @@ async function renderPreview({
   onOpenQuickInsert = vi.fn(),
   onBlockCommand = vi.fn(),
   onBlockAction = vi.fn(),
+  linkEditorTarget = null,
+  onCommitLinkEdit = vi.fn(),
   onPageHover = vi.fn(),
   onClearHoverContext = vi.fn()
 }: {
@@ -196,6 +234,8 @@ async function renderPreview({
   onOpenQuickInsert?: () => void
   onBlockCommand?: (command: Parameters<NonNullable<Parameters<typeof PreviewPane>[0]['onBlockCommand']>>[0]) => void
   onBlockAction?: NonNullable<Parameters<typeof PreviewPane>[0]['onBlockAction']>
+  linkEditorTarget?: DocumentLinkEditorTarget | null
+  onCommitLinkEdit?: (model: Parameters<NonNullable<Parameters<typeof PreviewPane>[0]['onCommitLinkEdit']>>[0]) => Promise<boolean>
   onPageHover?: NonNullable<Parameters<typeof PreviewPane>[0]['onPageHover']>
   onClearHoverContext?: NonNullable<Parameters<typeof PreviewPane>[0]['onClearHoverContext']>
 } = {}): Promise<void> {
@@ -231,6 +271,8 @@ async function renderPreview({
         onClearHoverContext={onClearHoverContext}
         onBlockCommand={onBlockCommand}
         onBlockAction={onBlockAction}
+        linkEditorTarget={linkEditorTarget}
+        onCommitLinkEdit={onCommitLinkEdit}
         onOpenQuickInsert={onOpenQuickInsert}
       />
     )
@@ -267,6 +309,14 @@ async function click(button: HTMLButtonElement): Promise<void> {
   })
 }
 
+async function setInputValue(selector: string, value: string): Promise<void> {
+  await act(async () => {
+    const input = container!.querySelector<HTMLInputElement>(selector)!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+  })
+}
+
 async function finishChromeExit(): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => window.setTimeout(resolve, 150))
@@ -289,5 +339,36 @@ function createParagraphTarget(
     sourceRevision: 1,
     renderGeneration: 1,
     boxes: [{ pageIndex: 0, x: 30, y: 30, width: 45, height: 12 }]
+  }
+}
+
+function createLinkTarget(): DocumentLinkEditorTarget {
+  const filePath = '/workspace/main.typ'
+  const range = {
+    filePath,
+    start: { path: filePath, offset: 0, line: 0, column: 0 },
+    end: { path: filePath, offset: 37, line: 0, column: 37 }
+  }
+  return {
+    inspection: {
+      model: {
+        destinationKind: 'url',
+        destination: 'https://example.com',
+        title: 'Example'
+      },
+      range
+    },
+    boxes: [{ pageIndex: 0, x: 30, y: 30, width: 30, height: 8 }],
+    workspace: {
+      rootPath: '/workspace',
+      mainFilePath: filePath,
+      files: {},
+      resources: {},
+      sourceRevision: 1,
+      renderGeneration: 1
+    },
+    expectedSource: '#link("https://example.com")[Example]',
+    expectedRevision: 1,
+    inspectionKey: '/workspace:1:1:/workspace/main.typ:32'
   }
 }

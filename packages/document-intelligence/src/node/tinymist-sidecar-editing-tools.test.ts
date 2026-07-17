@@ -7,6 +7,60 @@ const repoRootPath = decodeURIComponent(new URL('../../../../', import.meta.url)
 const mainFilePath = '/workspace/main.typ'
 
 describe('Tinymist sidecar editing tools', () => {
+  test('inspects and rewrites a compiled link through stable source ranges', async () => {
+    const source = '😀\n#link("https://example.com")[\\ github.com\\/aburousan\\/hilbert\\-editor]\n'
+    const linkOffset = source.indexOf('#link')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const inspection = await client.inspectLink({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: linkOffset,
+        endOffset: linkOffset
+      })
+      expect(inspection).toEqual({
+        model: {
+          destinationKind: 'url',
+          destination: 'https://example.com',
+          title: '\\ github.com\\/aburousan\\/hilbert\\-editor'
+        },
+        range: expect.objectContaining({
+          filePath: mainFilePath,
+          start: expect.objectContaining({ offset: linkOffset })
+        })
+      })
+
+      const plan = await client.prepareLinkEdit({
+        workspace,
+        filePath: mainFilePath,
+        startOffset: linkOffset,
+        endOffset: linkOffset,
+        model: {
+          destinationKind: 'url',
+          destination: 'https://typst.app/docs',
+          title: 'Typst _docs_'
+        }
+      })
+      expect(plan).toMatchObject({
+        replaceStartOffset: linkOffset,
+        replacement: '#link("https://typst.app/docs")[Typst _docs_]'
+      })
+      expect(plan.replaceEndOffset).toBe(source.indexOf('\n', linkOffset))
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
   test('inspects and replaces a compiled table with UTF-16 editor offsets', async () => {
     const source = '😀\n#table(columns: 2, [A], [B])\n'
     const tableOffset = source.indexOf('#table')

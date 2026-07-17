@@ -35,6 +35,7 @@ import type { AppLocale } from '../../../shared/locale'
 import type { SelectionFormatCommand } from './selection-toolbar'
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { DocumentBlockContextAction } from './context-chrome'
+import type { useDocumentLinkEditor } from './use-document-link-editor'
 import type {
   DocumentContext,
   DocumentLinkTarget,
@@ -44,6 +45,9 @@ import type {
 export interface DocumentPaneProps {
   state: EditorState
   slidesModeEnabled: boolean
+  slidesModePresenterAvailable: boolean
+  onEnterSlidesPresenter: (pageOrdinal: number) => void
+  onExitSlidesMode: () => void
   sourceMirrorFeedback: SourceDocumentMirrorFeedback
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
@@ -94,6 +98,7 @@ export interface DocumentPaneProps {
   onOpenSourceLens: () => void
   selectionContext: DocumentContext | null
   hoverContextTarget: DocumentContextChromeTarget | null
+  documentLinkEditor: ReturnType<typeof useDocumentLinkEditor>
   onPageHover: (hit: PreviewPagePoint) => void
   onClearHoverContext: () => void
   onBlockCommand: (
@@ -120,6 +125,9 @@ export interface DocumentPaneProps {
 export function DocumentPane({
   state,
   slidesModeEnabled,
+  slidesModePresenterAvailable,
+  onEnterSlidesPresenter,
+  onExitSlidesMode,
   sourceMirrorFeedback,
   documentWhitespaceHint,
   whitespaceHintDisplay,
@@ -164,6 +172,7 @@ export function DocumentPane({
   onOpenSourceLens,
   selectionContext,
   hoverContextTarget,
+  documentLinkEditor,
   onPageHover,
   onClearHoverContext,
   onBlockCommand,
@@ -186,6 +195,9 @@ export function DocumentPane({
       lines={state.preview.lines}
       svgPages={state.preview.svgPages}
       slidesModeEnabled={slidesModeEnabled}
+      slidesModePresenterAvailable={slidesModePresenterAvailable}
+      onEnterSlidesPresenter={onEnterSlidesPresenter}
+      onExitSlidesMode={onExitSlidesMode}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={whitespaceHintDisplay}
       documentPrefixArea={prefixArea}
@@ -244,10 +256,12 @@ export function DocumentPane({
       contextChromeEnabled={!isSourceMirrorActive && canUseDocumentIntelligence}
       selectionContext={selectionContext}
       hoverContextTarget={hoverContextTarget}
+      linkEditorTarget={documentLinkEditor.target}
       onPageHover={onPageHover}
       onClearHoverContext={onClearHoverContext}
       onBlockCommand={onBlockCommand}
       onBlockAction={onBlockAction}
+      onCommitLinkEdit={documentLinkEditor.commit}
       onOpenQuickInsert={onOpenQuickInsert}
       selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={onFormatSelection}

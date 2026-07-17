@@ -9,6 +9,7 @@ mod document_context;
 mod document_input;
 mod document_setup;
 mod error;
+mod link_editor;
 mod markdown;
 mod markdown_math;
 mod math;
@@ -32,6 +33,7 @@ pub use content_import::{
 pub use document_input::prepare_document_progressive_input;
 pub use document_setup::{DocumentSetupModel, PagePaper, create_document_setup_source};
 pub use error::SourceMappingError;
+pub use link_editor::{LinkEditorDestinationKind, LinkEditorInspection, LinkEditorModel};
 pub use markdown::{
     MarkdownConversion, MarkdownMathBindings, MarkdownMathRequirements, MarkdownPastePlan,
     MathConversionMode, convert_markdown_to_typst, convert_markdown_to_typst_with_mode,

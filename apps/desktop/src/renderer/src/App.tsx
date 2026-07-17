@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 import type { InsertImageCommand } from '../../shared/editor-commands'
-
 import {
   TYLINA_RENDERED_EVENT,
   activateSourceEditingSurface,
@@ -27,6 +26,7 @@ import { useDocumentPlannedInput } from './document/use-document-planned-input'
 import { useDocumentPageInteractions } from './document/page-interactions'
 import { useDocumentContextChrome } from './document/use-document-context-chrome'
 import { useDocumentBlockActions } from './document/use-document-block-actions'
+import { useDocumentLinkEditor } from './document/use-document-link-editor'
 import { useDocumentTargetResolution } from './document/use-document-target-resolution'
 import { createSourceLensDraftSessionKey } from './source-lens/model'
 import { useSourceLensController, type SourceLensExitTargetResolver } from './source-lens/use-source-lens-controller'
@@ -165,8 +165,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const workspaceView = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const {
     isWorkspaceSidebarCollapsed,
-    isSlidesModeEnabled,
-    setWorkspaceSidebarCollapsed,
+    isSlidesModeEnabled, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,
     toggleWorkspaceSidebar
   } = workspaceView
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
@@ -557,6 +556,10 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     stateRef: editorStateRef,
     mode: documentBlockControlMode
   })
+  const documentLinkEditor = useDocumentLinkEditor({
+    api: documentIntelligence, state: editorState, stateRef: editorStateRef,
+    repository: editorSourceRuntimeRef.current!.repository, documentCommands: documentSourceCommandsRef.current!
+  })
   const documentBlockActions = useDocumentBlockActions({
     api: documentIntelligence,
     state: editorState,
@@ -665,7 +668,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const documentPane = (
     <DocumentPane
       state={editorState}
-      slidesModeEnabled={isSlidesModeEnabled}
+      slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
+      onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
       sourceMirrorFeedback={sourceDocumentMirror.feedback}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
@@ -674,16 +678,12 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
       contentPasteSession={contentPasteSession}
+      documentLinkEditor={documentLinkEditor}
       locale={locale}
-      documentFocusRequest={
-        sourceLensFocusReturnRequest +
-        symbolPaletteController.documentFocusRequest +
-        visualSourceTools.documentFocusRequest +
-        bibliographyController.documentFocusRequest +
-        imagePasteController.documentFocusRequest +
-        documentPrefixArea.documentFocusRequest +
-        sidebarToolNavigation.documentFocusRequest
-      }
+      documentFocusRequest={sourceLensFocusReturnRequest +
+        symbolPaletteController.documentFocusRequest + visualSourceTools.documentFocusRequest +
+        bibliographyController.documentFocusRequest + imagePasteController.documentFocusRequest +
+        documentPrefixArea.documentFocusRequest + sidebarToolNavigation.documentFocusRequest}
       canCommitSourceLensDraft={canCommitSourceLensDraft}
       canOpenSourceLens={canOpenSourceLens}
       sourceLensLanguageContext={sourceLensLanguageContext}
