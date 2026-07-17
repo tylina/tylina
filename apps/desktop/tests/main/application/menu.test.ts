@@ -45,6 +45,9 @@ describe('application menu', () => {
     const onCloseActiveTerminal = vi.fn()
     const onNextTerminal = vi.fn()
     const onPreviousTerminal = vi.fn()
+    const onOpenHelpDocument = vi.fn()
+    const onOpenWebsite = vi.fn()
+    const onOpenFeedback = vi.fn()
     const onOpenAbout = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
@@ -118,6 +121,9 @@ describe('application menu', () => {
       onCloseActiveTerminal,
       onNextTerminal,
       onPreviousTerminal,
+      onOpenHelpDocument,
+      onOpenWebsite,
+      onOpenFeedback,
       onOpenAbout
     })
 
@@ -403,7 +409,38 @@ describe('application menu', () => {
     expect(onFormatDocument).toHaveBeenCalledOnce()
 
     const helpItems = expectSubmenuItems(menu.find((item) => item.label === 'Help'))
-    helpItems[0].click?.({} as never, undefined as never, {} as never)
+    expect(helpItems.map((item) => item.label ?? item.type)).toEqual([
+      'What\'s New…',
+      'Quick Start',
+      'Typst Reference',
+      'Workspaces and Files',
+      'Images and Resources',
+      'Visual Tools',
+      'More Topics…',
+      'separator',
+      'Credits',
+      'Change Log',
+      'Privacy Policy',
+      'separator',
+      'Website',
+      'Feedback',
+      'separator',
+      'About Tylina'
+    ])
+    helpItems[1].click?.({} as never, undefined as never, {} as never)
+    helpItems.find((item) => item.label === 'Credits')
+      ?.click?.({} as never, undefined as never, {} as never)
+    helpItems.find((item) => item.label === 'Website')
+      ?.click?.({} as never, undefined as never, {} as never)
+    helpItems.find((item) => item.label === 'Feedback')
+      ?.click?.({} as never, undefined as never, {} as never)
+    helpItems.at(-1)?.click?.({} as never, undefined as never, {} as never)
+    expect(onOpenHelpDocument.mock.calls).toEqual([
+      ['quick-start'],
+      ['credits']
+    ])
+    expect(onOpenWebsite).toHaveBeenCalledOnce()
+    expect(onOpenFeedback).toHaveBeenCalledOnce()
     expect(onOpenAbout).toHaveBeenCalledOnce()
   })
 })

@@ -81,6 +81,8 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 
 Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。Tinymist profiling 返回的 loopback trace URL 也由 main 读取：IPC 只接受无凭据的 `http://127.0.0.1`，禁止重定向，保留 Tinymist trace server 要求的 `vscode-webview://` Origin 协议头，并把原始 buffer 交还 renderer。不能让 Chromium renderer 跨域 `fetch` 本机 trace server，也不能把这条边界扩大成通用网络代理。
 
+内置帮助文档遵守同一边界：发行包把 English 与简体中文 `.typ` 工作区作为 Electron resources 打包；开发与发行路径都只由 main 根据固定 catalog id 和当前 locale 解析。Main 用正常 workspace scanner 读取完整帮助工作区，再通过受限 IPC 发送普通 `PersistedWorkspaceOpenResult`；renderer 只复用既有 workspace apply 边界，不接收 resources root、任意路径打开或专用帮助文档状态。Help 中的网站与反馈也只由 main 打开编译期固定的项目 URL，renderer 不接收通用 external-open IPC。
+
 工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。没有用户 shell profile 时，Windows 依次选择可用的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
@@ -257,6 +259,8 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
 打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
+
+Help 菜单打开的 locale-specific 内置资源目录也是普通显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile、recent 与 view-preserving workspace open 生命周期。
 
 Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 

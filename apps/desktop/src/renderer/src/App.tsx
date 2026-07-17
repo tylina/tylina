@@ -44,7 +44,7 @@ import { useSymbolPaletteController } from './symbols/use-symbol-palette-control
 import { WorkspaceSidebar } from './workspace/sidebar-ui'
 import { createWorkspaceSidebarModel } from './workspace/ui-model'
 import { createActiveWorkspaceTitle } from './workspace/current-entry'
-import { useWorkspaceSession } from './workspace/use-workspace-session'
+import { useHelpDocumentOpen, useWorkspaceSession } from './workspace/session-hooks'
 import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } from './workspace/session-surface'
 import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
@@ -86,7 +86,6 @@ import { executeSourceCommand } from './editor/source-command'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { QuickInsertRuntime } from './quick-insert/runtime'
-
 export function App({ initialEditorState, editorSourceRuntime }: {
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
@@ -215,6 +214,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence)
   })
+  useHelpDocumentOpen(window.tylina?.helpDocuments, hasLoadedWorkspaceSession, applyPersistedWorkspaceOpenResult)
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isWorkspaceHistoryAvailable = Boolean(
     workspaceHistory && hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain

@@ -15,7 +15,10 @@ import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '../shared/source-editor
 import { EXPORT_CHANNELS } from '../shared/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '../shared/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '../shared/symbol-palette'
-import { WORKSPACE_PERSISTENCE_CHANNELS } from '../shared/workspace-persistence'
+import {
+  WORKSPACE_PERSISTENCE_CHANNELS,
+  type PersistedWorkspaceOpenResult
+} from '../shared/workspace-persistence'
 import { WORKSPACE_HISTORY_CHANNELS } from '../shared/workspace-history'
 import {
   EDITOR_COMMAND_CHANNELS,
@@ -42,9 +45,19 @@ import {
 } from '../shared/presenter'
 import { normalizeEditorPasteCommand } from '../shared/clipboard'
 import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
+import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
 
 const api: TylinaApi = {
   platform: process.platform,
+  helpDocuments: {
+    onOpen(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        handler(value as PersistedWorkspaceOpenResult)
+      }
+      ipcRenderer.on(HELP_DOCUMENT_CHANNELS.open, listener)
+      return () => ipcRenderer.removeListener(HELP_DOCUMENT_CHANNELS.open, listener)
+    }
+  },
   contentImport: {
     onShowTool(handler) {
       const listener = (): void => handler()

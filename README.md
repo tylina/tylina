@@ -1,13 +1,73 @@
 # Tylina
 
-Tylina is a Typora-like editor for Typst. The current project shape is desktop-first: a Web UI inside Electron, backed by a native Typst/Tinymist sidecar.
+Tylina is a desktop editor for [Typst](https://typst.app/). It lets you write on the typeset page and open the complete Typst source beside it whenever you need it. Visit the [Tylina website](https://tylina.github.io/) for product information.
+
+> Tylina is under active development. Core writing and project workflows are usable, but releases should still be treated as pre-stable.
+
+Tylina is proprietary software. This repository is not an open-source distribution.
+
+## Highlights
+
+- **Write on the document** — click, type, and select content on the typeset page.
+- **Document and Split views** — open a full source editor beside the document when you want to work directly with Typst code.
+- **Typst editing support** — compilation, diagnostics, completion, formatting, navigation, symbols, fonts, and export are provided through Typst and Tinymist.
+- **Local workspaces** — open a draft, one `.typ` file, or a complete folder containing multiple source files and resources.
+- **Visual tools** — build formulas and tables, edit Mermaid and Quiver diagrams, browse symbols, and import content from common formats.
+- **Writing and presentation workflows** — version history, workspace terminal, Slides Mode, Presenter Mode, and multi-format export.
+- **English and Simplified Chinese UI** — including a bundled Typst help workspace available from the Help menu.
+
+## Editing views
+
+Tylina has two primary views:
+
+- **Document** is the default writing surface.
+- **Split** places the complete source editor beside the same Document surface.
+
+Use Source Lens for a short section near the current selection, the Prefix Area for imports and document settings, and Split for unrestricted source editing.
 
 ## Development
 
+Development requires pnpm (the repository pins `pnpm@11.9.0`) and a Rust/Cargo toolchain. The first development or package run prepares the pinned Tinymist LSP and builds the native Tylina sidecar.
+
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Agent-maintained planning documents live in `docs/agents/`.
+Useful repository-level commands:
 
+```bash
+pnpm typecheck          # TypeScript checks across the workspace
+pnpm test               # TypeScript/Vitest suites
+pnpm build              # Build packages and the Electron application
+pnpm test:lsp-smoke     # Real pinned Tinymist LSP smoke tests
+pnpm package:dir        # Unpacked application for a local smoke check
+pnpm package            # Package the current platform into release/
+```
+
+Native distributables must be built on their target operating system because the Rust sidecar, Tinymist LSP, and `node-pty` are platform-specific. See [docs/releasing.md](docs/releasing.md) for the release matrix and signing inputs.
+
+## Repository layout
+
+```text
+apps/desktop/                   Electron main, preload, renderer, tests, and resources
+packages/document-intelligence/ TypeScript provider contracts and editing boundary
+crates/tylina-tinymist/         Native Typst/Tinymist sidecar
+scripts/                        Runtime preparation and benchmarks
+docs/agents/                    Product, architecture, roadmap, and acceptance contracts
+local/                          Optional local reference checkouts (not runtime dependencies)
+```
+
+The bundled Help menu documents live in `apps/desktop/resources/help/`. They are ordinary localized `.typ` workspaces and are packaged beside the native runtime resources.
+
+## Project contracts
+
+The durable product and implementation constraints are documented in:
+
+- [Product design](docs/agents/product-design.md)
+- [Document editing model](docs/agents/document-editing-model.md)
+- [Architecture](docs/agents/architecture.md)
+- [Roadmap](docs/agents/roadmap.md)
+- [Current tasks](docs/agents/todos.md)
+
+These documents define the expected product behavior and implementation boundaries. Read the relevant contract before changing a feature.

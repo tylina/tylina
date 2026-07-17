@@ -108,6 +108,7 @@
 
 ## P3: 产品化
 
+- [x] 提供随应用语言切换的内置 Typst 帮助工作区，并从 Help 菜单直接打开对应真实 `.typ` 文档。
 - [ ] 用真实 macOS/Windows/Linux 窗口和单/双显示器验收 Presenter 的 audience 全屏、speaker controls、全部快捷键、PDFPC notes、关闭/崩溃清理与 packaged preload。
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。
 - [ ] 迁移 Templates、Export、workspace dialogs 等次级界面的遗留固定英文。

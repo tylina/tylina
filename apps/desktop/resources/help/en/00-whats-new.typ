@@ -1,0 +1,42 @@
+#set page(paper: "a4", margin: (x: 2.2cm, y: 1.9cm), numbering: "1")
+#set text(size: 10.5pt, fill: rgb("#252936"))
+#set par(leading: 0.72em, spacing: 0.82em)
+#show link: set text(fill: rgb("#176b91"))
+#show heading.where(level: 1): set text(size: 22pt, fill: rgb("#173b57"))
+#show heading.where(level: 2): set text(size: 15pt, fill: rgb("#245877"))
+#show raw.where(block: true): body => block(width: 100%, fill: rgb("#f0f0f0"), inset: 8pt, radius: 4pt, body)
+
+= What's New
+
+_Tylina 0.1.0 development preview_
+
+This is the first preview of Tylina. It includes the main writing, project, and presentation features planned for the desktop editor.
+
+== Writing
+
+- Write directly on the typeset page in Document view.
+- Open Split view whenever you want the complete Typst source beside the document.
+- Use Source Lens for a short piece of source, or the Prefix Area for imports and document settings.
+- Insert headings, lists, links, references, math, images, tables, quotes, and footnotes from the menus or Quick Insert.
+
+== Files and projects
+
+- Start with a draft, open one `.typ` file, or open a folder as a workspace.
+- Browse source files, images, fonts, data, and other resources in the file sidebar.
+- Choose a main file for compilation while keeping another file open in the source editor.
+- Reopen recent work, browse local version history, and use the terminal in the current workspace.
+
+== Tools
+
+- Create formulas and tables with visual editors.
+- Find symbols and fonts, or make Mermaid and commutative diagrams.
+- Import text, Markdown, HTML, TeX, MathML, and images.
+- Export to PDF and other formats supported by Tinymist.
+
+== Presentations
+
+Slides Mode shows one page at a time while you edit. Presenter Mode opens a separate presentation window with speaker notes and controls.
+
+#block(width: 100%, fill: rgb("#edf6fb"), inset: 8pt, radius: 4pt)[
+  Open the file sidebar to read Quick Start, Typst Reference, and the other Help documents.
+]

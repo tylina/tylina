@@ -25,6 +25,11 @@ import {
   type ApplicationMenuDisplayState
 } from '../../shared/application-menu'
 import type { ClipboardPasteMode } from '../../shared/clipboard'
+import {
+  HELP_GUIDE_DOCUMENTS,
+  HELP_PRODUCT_DOCUMENTS,
+  type HelpDocumentId
+} from '../../shared/help-documents'
 
 export function createApplicationMenuTemplate({
   appName,
@@ -77,6 +82,9 @@ export function createApplicationMenuTemplate({
   onCloseActiveTerminal,
   onNextTerminal,
   onPreviousTerminal,
+  onOpenHelpDocument,
+  onOpenWebsite,
+  onOpenFeedback,
   onOpenAbout
 }: {
   appName: string
@@ -129,6 +137,9 @@ export function createApplicationMenuTemplate({
   onCloseActiveTerminal: () => void
   onNextTerminal: () => void
   onPreviousTerminal: () => void
+  onOpenHelpDocument: (documentId: HelpDocumentId) => void
+  onOpenWebsite: () => void
+  onOpenFeedback: () => void
   onOpenAbout: () => void
 }): MenuItemConstructorOptions[] {
   const templatesSubmenu = createTemplateGallerySubmenu({
@@ -377,10 +388,31 @@ export function createApplicationMenuTemplate({
     },
     {
       label: translate(locale, 'menu.help'),
-      submenu: [{
-        label: translate(locale, 'menu.about'),
-        click: onOpenAbout
-      }]
+      submenu: [
+        ...HELP_GUIDE_DOCUMENTS.map((document) => ({
+          label: translate(locale, document.menuLabelKey),
+          click: () => onOpenHelpDocument(document.id)
+        })),
+        { type: 'separator' as const },
+        ...HELP_PRODUCT_DOCUMENTS.map((document) => ({
+          label: translate(locale, document.menuLabelKey),
+          click: () => onOpenHelpDocument(document.id)
+        })),
+        { type: 'separator' as const },
+        {
+          label: translate(locale, 'help.website'),
+          click: onOpenWebsite
+        },
+        {
+          label: translate(locale, 'help.feedback'),
+          click: onOpenFeedback
+        },
+        { type: 'separator' as const },
+        {
+          label: translate(locale, 'menu.about'),
+          click: onOpenAbout
+        }
+      ]
     }
   ]
 }

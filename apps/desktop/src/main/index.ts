@@ -92,6 +92,15 @@ import {
 } from '../shared/application-menu'
 import { createPresenterService, registerPresenterIpc } from './presenter/service'
 import { PRESENTER_CHANNELS } from '../shared/presenter'
+import {
+  createHelpDocumentOpenResult,
+  resolveHelpDocumentsRootPath
+} from './help-documents/service'
+import {
+  HELP_DOCUMENT_CHANNELS,
+  HELP_EXTERNAL_URLS,
+  type HelpDocumentId
+} from '../shared/help-documents'
 
 const isDev = !app.isPackaged
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
@@ -441,6 +450,11 @@ async function refreshApplicationMenu(): Promise<void> {
         onPreviousTerminal: () => showRendererAction(
           WORKSPACE_TERMINAL_CHANNELS.previousSession
         ),
+        onOpenHelpDocument: (documentId) => {
+          void openHelpDocument(documentId, locale)
+        },
+        onOpenWebsite: () => openHelpExternalUrl('website'),
+        onOpenFeedback: () => openHelpExternalUrl('feedback'),
         onOpenAbout: () => showRendererAction(
           EDITOR_TOOLS_CHANNELS.showAbout,
           { version: app.getVersion() }
@@ -448,6 +462,34 @@ async function refreshApplicationMenu(): Promise<void> {
       })
     )
   )
+}
+
+function openHelpExternalUrl(target: keyof typeof HELP_EXTERNAL_URLS): void {
+  void shell.openExternal(HELP_EXTERNAL_URLS[target]).catch((error) => {
+    console.error(`Open Help ${target} URL failed`, error)
+  })
+}
+
+async function openHelpDocument(
+  documentId: HelpDocumentId,
+  locale: AppLocale
+): Promise<void> {
+  const rootPath = resolveHelpDocumentsRootPath({
+    isPackaged: app.isPackaged,
+    appPath: app.getAppPath(),
+    resourcesPath: process.resourcesPath,
+    locale
+  })
+  const result = await createHelpDocumentOpenResult({
+    rootPath,
+    documentId,
+    workspaceLabel: translate(locale, 'help.workspaceLabel')
+  })
+  if (result) {
+    showRendererAction(HELP_DOCUMENT_CHANNELS.open, result)
+  } else {
+    console.error(`Open bundled help document failed: ${documentId}`)
+  }
 }
 
 function hasClipboardText(payload: EditorClipboardPayload): boolean {

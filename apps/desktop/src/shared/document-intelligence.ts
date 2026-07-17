@@ -39,6 +39,7 @@ import type { WorkspaceTerminalApi } from './workspace-terminal'
 import type { ApplicationMenuApi } from './application-menu'
 import type { PresenterApi } from './presenter'
 import type { ContentImportApi } from './content-import'
+import type { HelpDocumentsApi } from './help-documents'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
@@ -251,6 +252,7 @@ export interface DocumentLinkTargetForHitRequest {
 
 export interface TylinaApi {
   platform: string
+  helpDocuments: HelpDocumentsApi
   applicationMenu: ApplicationMenuApi
   presenter: PresenterApi
   contentImport: ContentImportApi

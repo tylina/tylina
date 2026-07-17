@@ -1,6 +1,8 @@
 import type { JSX } from 'react'
 import { IconInfoCircle, IconX } from '@tabler/icons-react'
 
+import appIconUrl from '../../../../resources/icons/app.svg?url'
+import { HELP_EXTERNAL_URLS } from '../../../shared/help-documents'
 import { useI18n } from '../app/locale'
 
 export function AboutModal({
@@ -30,8 +32,20 @@ export function AboutModal({
           </button>
         </header>
         <div className="aboutBody">
-          <div className="aboutMark" aria-hidden="true">T</div>
-          <div><strong>Tylina</strong><p>{t('about.description')}</p></div>
+          <img className="aboutIcon" src={appIconUrl} alt="" aria-hidden="true" />
+          <div className="aboutDetails">
+            <strong>Tylina</strong>
+            <p>{t('about.description')}</p>
+            <p className="aboutCopyright">{t('about.copyright')}</p>
+            <nav className="aboutLinks" aria-label={t('menu.about')}>
+              <a href={HELP_EXTERNAL_URLS.website} target="_blank" rel="noreferrer">
+                {t('help.website')}
+              </a>
+              <a href={HELP_EXTERNAL_URLS.feedback} target="_blank" rel="noreferrer">
+                {t('help.feedback')}
+              </a>
+            </nav>
+          </div>
         </div>
       </section>
     </div>
