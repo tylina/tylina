@@ -80,7 +80,9 @@ describe('Document deletion command queue', () => {
           sourceCommands={sourceCommands}
           documentIntelligence={{
             documentTargetForSourceOffset,
-            labelAttachTargetForSourceOffset: vi.fn()
+            labelAttachTargetForSourceOffset: vi.fn(),
+            validateWorkspace: vi.fn().mockResolvedValue({ valid: true }),
+            renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
           } as unknown as TylinaApi['documentIntelligence']}
           onController={(nextController) => {
             controller = nextController

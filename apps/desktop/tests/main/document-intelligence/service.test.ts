@@ -95,6 +95,7 @@ describe('desktop document intelligence service', () => {
       sourceRevision: workspace.sourceRevision
     })
     const service = {
+      validateWorkspace: vi.fn(async () => ({ valid: true })),
       compileToSvgPages: vi.fn(),
       bibliographyEntries: vi.fn(async () => [{
         key: 'knuth1984',

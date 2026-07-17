@@ -21,7 +21,7 @@
 
 ### Delete、Enter 与 history
 
-- [ ] 完整实现相邻 visible structure 的 Backspace/Delete: 第一次选中，第二次删除；删除失败恢复原 target。
+- [ ] 完整实现相邻 visible structure 的 Backspace/Delete: 第一次选中，第二次校验并删除；失败时在受影响行打开 Lens。
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 empty heading/list/enum/term/style/raw 的退化、合并与连续删除，不留下坏 marker。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。

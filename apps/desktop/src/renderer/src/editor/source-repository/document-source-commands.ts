@@ -1,9 +1,6 @@
 import {
   createCollapsedSourceRange,
-  lineEndOffset,
-  nextSourceOffset,
-  previousDocumentWordBoundaryOffset,
-  previousSourceOffset
+  lineEndOffset
 } from '../source-text'
 import {
   createSourceRangeForSelection,
@@ -23,6 +20,7 @@ import { applyDocumentPlaceholderAnchorRange } from '../state/document-targets'
 import type { InsertMarkupCommand } from '../../../../shared/editor-commands'
 import type { SourceCommandPlan } from '@tylina/document-intelligence'
 import { createInsertMenuEdit } from '../insert-menu'
+import { createDocumentSourceDeletionEdit } from './document-source-deletion'
 
 interface AcceptedSelection {
   workspaceId: string
@@ -541,49 +539,30 @@ export class DocumentSourceCommands {
       return null
     }
     const { selection, source } = context
-    if (selection.start !== selection.end) {
-      return this.#apply(context, {
-        start: selection.start,
-        end: selection.end,
-        insert: '',
-        operation: { kind: 'standalone' }
-      })
-    }
+    const edit = createDocumentSourceDeletionEdit({
+      source,
+      selection,
+      direction,
+      granularity
+    })
+    if (!edit) return null
 
-    if (direction === 'backspace') {
-      if (selection.start === 0) {
-        return null
-      }
-      const start =
-        granularity === 'word'
-          ? previousDocumentWordBoundaryOffset(source, selection.start)
-          : previousSourceOffset(source, selection.start)
-      return this.#apply(context, {
-        start,
-        end: selection.end,
-        insert: '',
-        operation:
-          granularity === 'word'
-            ? { kind: 'standalone' }
-            : {
-                kind: 'delete-left',
-                crossesLineBoundary: source.slice(start, selection.end).includes('\n')
-              }
-      })
-    }
-
-    if (selection.end === source.length) {
-      return null
-    }
-    const end = nextSourceOffset(source, selection.end)
     return this.#apply(context, {
-      start: selection.start,
-      end,
+      start: edit.start,
+      end: edit.end,
       insert: '',
-      operation: {
-        kind: 'delete-right',
-        crossesLineBoundary: source.slice(selection.start, end).includes('\n')
-      }
+      operation:
+        selection.start !== selection.end || granularity === 'word'
+          ? { kind: 'standalone' }
+          : direction === 'backspace'
+            ? {
+                kind: 'delete-left',
+                crossesLineBoundary: source.slice(edit.start, edit.end).includes('\n')
+              }
+            : {
+                kind: 'delete-right',
+                crossesLineBoundary: source.slice(edit.start, edit.end).includes('\n')
+              }
     })
   }
 

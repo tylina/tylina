@@ -20,6 +20,7 @@ mod sidecar_protocol;
 use sidecar_protocol::{
     IncrementalSvgFrame, IncrementalSvgFrameKind, QueryInput, RenderedHitResolutionMode,
     ServeRequest, ServeResponse, SidecarRequest, SidecarResponse, WorkspaceInput,
+    WorkspaceValidation,
 };
 
 const DIFF_V1_PREFIX: &[u8] = b"diff-v1,";
@@ -153,7 +154,11 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         );
     }
     let workspace = create_memory_workspace(request.workspace)?;
-    let snapshot = TinymistSourceMapper::compile(workspace)?;
+    let snapshot = TinymistSourceMapper::compile(workspace);
+    if matches!(&request.query, QueryInput::ValidateWorkspace) {
+        return Ok(workspace_validation_response(snapshot.as_ref().map(|_| ())));
+    }
+    let snapshot = snapshot?;
     run_query(&snapshot, request.query, source_revision)
 }
 
@@ -174,6 +179,12 @@ fn run_query(
     source_revision: usize,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     match query {
+        QueryInput::ValidateWorkspace => Ok(SidecarResponse::WorkspaceValidation {
+            workspace_validation: WorkspaceValidation {
+                valid: true,
+                error: None,
+            },
+        }),
         QueryInput::CompileToSvgPages => {
             let pages = snapshot.render_svg_pages()?;
             Ok(SidecarResponse::RenderedPages { pages })
@@ -511,9 +522,20 @@ impl ServeSession {
                 *math_conversion_mode,
             );
         }
+        if matches!(&query, QueryInput::ValidateWorkspace) {
+            let validation = match self.sync_workspace(workspace) {
+                Ok(()) => self.current_snapshot().map(|_| ()),
+                Err(err) => Err(err),
+            };
+            return Ok(workspace_validation_response(validation));
+        }
+
         self.sync_workspace(workspace)?;
 
         match query {
+            QueryInput::ValidateWorkspace => {
+                unreachable!("workspace validation is resolved before the query match")
+            }
             QueryInput::CompileToSvgPages => {
                 let pages = self.render_current_svg_pages()?;
                 Ok(SidecarResponse::RenderedPages { pages })
@@ -674,6 +696,23 @@ impl ServeSession {
         };
 
         Ok(create_incremental_svg_frame(source_revision, frame))
+    }
+}
+
+fn workspace_validation_response<E: std::fmt::Display>(result: Result<(), E>) -> SidecarResponse {
+    match result {
+        Ok(()) => SidecarResponse::WorkspaceValidation {
+            workspace_validation: WorkspaceValidation {
+                valid: true,
+                error: None,
+            },
+        },
+        Err(err) => SidecarResponse::WorkspaceValidation {
+            workspace_validation: WorkspaceValidation {
+                valid: false,
+                error: Some(err.to_string()),
+            },
+        },
     }
 }
 

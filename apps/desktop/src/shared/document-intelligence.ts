@@ -23,7 +23,8 @@ import type {
   SourceRange,
   TableEditorInspection,
   TableEditorModel,
-  WorkspaceState
+  WorkspaceState,
+  WorkspaceValidation
 } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceApi } from './source-editor-language-service'
@@ -42,6 +43,7 @@ import type { ContentImportApi } from './content-import'
 import type { HelpDocumentsApi } from './help-documents'
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
+  validateWorkspace: 'tylina:document-intelligence:validate-workspace',
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   compileToIncrementalSvgFrame:
@@ -108,6 +110,8 @@ export interface RenderedSelectionBox {
 export interface CompileToSvgPagesRequest {
   workspace: WorkspaceState
 }
+
+export type ValidateWorkspaceRequest = CompileToSvgPagesRequest
 
 export interface BibliographyEntriesRequest {
   workspace: WorkspaceState
@@ -259,6 +263,7 @@ export interface TylinaApi {
   editorCommands: EditorCommandsApi
   editorTools: EditorToolsApi
   documentIntelligence: {
+    validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
     compileToIncrementalSvgFrame(

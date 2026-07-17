@@ -10,6 +10,8 @@ import {
   applyDocumentStructureSelectionReturnMove,
   applyResolvedDocumentSelectionMove,
   applyDocumentTargetMoveIntent,
+  applySelectedRenderedSelectionBoxes,
+  applySelectedSourceRange,
   canApplyDocumentEditTargetResolution,
   canApplyDocumentTargetMoveResolution,
   createDocumentCaretMoveTargetRange,
@@ -21,7 +23,10 @@ import {
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
+  createCompileErrorSummary,
   createEditorCompileRequestKey,
+  createSourceSelectionForRange,
+  markEditorCompileFailed,
   type DocumentArrowDirection,
   type DocumentDeletionGranularity,
   type DocumentDeletionDirection,
@@ -31,15 +36,27 @@ import {
 import { isSameSourceRange } from '../editor/source-range'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import {
+  createDocumentSourceDeletionEdit,
+  type DocumentSourceDeletionEdit
+} from '../editor/source-repository/document-source-deletion'
+import {
   createLabelAttachTargetSourceLensDraft,
   type SourceLensDraft
 } from '../source-lens/model'
+import {
+  createDocumentDeletionFailureLensDraft,
+  createDocumentDeletionFallbackAnchorBoxes,
+  createDocumentDeletionValidationWorkspace,
+  sourceRangeForDocumentDeletionFailure
+} from './document-deletion-preflight'
 
 type DocumentTargetResolutionProvider = Pick<
   TylinaApi['documentIntelligence'],
   | 'documentTargetForSourceOffset'
   | 'labelAttachTargetForSourceOffset'
   | 'prepareSourceEdit'
+  | 'renderedSelectionBoxesForSourceRange'
+  | 'validateWorkspace'
 >
 
 export interface DocumentTargetResolutionController {
@@ -388,25 +405,44 @@ export function useDocumentTargetResolution({
     onSettled: () => void
   ): void {
     if (!documentIntelligence) {
-      sourceCommands.delete(direction, granularity)
       onSettled()
       return
     }
 
     const sourceState = editorStateRef.current
-    const probeRange = createDocumentDeletionTargetProbeRange(sourceState, direction)
-    const context = createDocumentDeletionTargetContext(sourceState, direction)
-    if (!probeRange || !context || !sourceState.selectedSourceRange) {
+    const deletionEdit = createDeletionEditForState(sourceState, direction, granularity)
+    if (!deletionEdit) {
       const boundaryState = applyDocumentDeletionBoundaryAnchor(sourceState, direction)
       if (boundaryState) {
         updateEditorStateSynchronously((currentState) =>
           applyDocumentDeletionBoundaryAnchor(currentState, direction) ?? currentState
         )
-        onSettled()
-        return
       }
-      sourceCommands.delete(direction, granularity)
       onSettled()
+      return
+    }
+
+    if (
+      sourceState.selectedSourceRange &&
+      sourceState.selectedSourceRange.start.offset !==
+        sourceState.selectedSourceRange.end.offset
+    ) {
+      void validateAndApplyDocumentDeletion({
+        sourceState,
+        edit: deletionEdit,
+        apply: () => sourceCommands.delete(direction, granularity)
+      }).finally(onSettled)
+      return
+    }
+
+    const probeRange = createDocumentDeletionTargetProbeRange(sourceState, direction)
+    const context = createDocumentDeletionTargetContext(sourceState, direction)
+    if (!probeRange || !context || !sourceState.selectedSourceRange) {
+      void validateAndApplyDocumentDeletion({
+        sourceState,
+        edit: deletionEdit,
+        apply: () => sourceCommands.delete(direction, granularity)
+      }).finally(onSettled)
       return
     }
 
@@ -431,8 +467,11 @@ export function useDocumentTargetResolution({
           return
         }
         if (!target || target.kind === 'text') {
-          sourceCommands.delete(direction, granularity)
-          return
+          return validateAndApplyDocumentDeletion({
+            sourceState: currentState,
+            edit: deletionEdit,
+            apply: () => sourceCommands.delete(direction, granularity)
+          })
         }
 
         if (
@@ -440,8 +479,14 @@ export function useDocumentTargetResolution({
           target.paired.contentRange.start.offset === target.paired.contentRange.end.offset &&
           isSameSourceRange(previousRange, target.paired.contentRange)
         ) {
-          sourceCommands.deleteRange(target.range)
-          return
+          const pairEdit = createDeletionEditForRange(currentState, target.range)
+          return pairEdit
+            ? validateAndApplyDocumentDeletion({
+                sourceState: currentState,
+                edit: pairEdit,
+                apply: () => sourceCommands.deleteRange(target.range)
+              })
+            : undefined
         }
 
         if (
@@ -456,8 +501,14 @@ export function useDocumentTargetResolution({
                 probeRange.start.offset === target.paired.contentRange.end.offset
           )
         ) {
-          sourceCommands.deleteRange(target.range)
-          return
+          const pairEdit = createDeletionEditForRange(currentState, target.range)
+          return pairEdit
+            ? validateAndApplyDocumentDeletion({
+                sourceState: currentState,
+                edit: pairEdit,
+                apply: () => sourceCommands.deleteRange(target.range)
+              })
+            : undefined
         }
 
         if (target.paired) {
@@ -513,8 +564,153 @@ export function useDocumentTargetResolution({
           )
         })
       })
-      .catch(() => undefined)
+      .catch((error) =>
+        reportDocumentDeletionProviderError({
+          error,
+          requestKey,
+          workspace,
+          previousRange
+        })
+      )
       .finally(onSettled)
+  }
+
+  function validateAndApplyDocumentDeletion({
+    sourceState,
+    edit,
+    apply
+  }: {
+    sourceState: EditorState
+    edit: DocumentSourceDeletionEdit
+    apply(): void
+  }): Promise<void> {
+    if (!documentIntelligence || !sourceState.selectedSourceRange) {
+      return Promise.resolve()
+    }
+
+    const workspace = createDocumentTargetMoveWorkspace(sourceState)
+    const validationWorkspace = createDocumentDeletionValidationWorkspace({
+      workspace,
+      filePath: sourceState.selectedSourceRange.filePath,
+      edit
+    })
+    if (!validationWorkspace) return Promise.resolve()
+
+    const requestKey = createEditorCompileRequestKey(sourceState)
+    const previousRange = sourceState.selectedSourceRange
+    return documentIntelligence.validateWorkspace({ workspace: validationWorkspace }).then(
+      (validation) => {
+        if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          return
+        }
+        if (validation.valid) {
+          apply()
+          return
+        }
+        return openDocumentDeletionFailureLens({
+          sourceState,
+          edit,
+          requestKey,
+          workspace,
+          previousRange
+        })
+      },
+      (error) =>
+        reportDocumentDeletionProviderError({
+          error,
+          requestKey,
+          workspace,
+          previousRange
+        })
+    )
+  }
+
+  async function openDocumentDeletionFailureLens({
+    sourceState,
+    edit,
+    requestKey,
+    workspace,
+    previousRange
+  }: {
+    sourceState: EditorState
+    edit: DocumentSourceDeletionEdit
+    requestKey: string
+    workspace: ReturnType<typeof createDocumentTargetMoveWorkspace>
+    previousRange: NonNullable<EditorState['selectedSourceRange']>
+  }): Promise<void> {
+    if (!documentIntelligence) return
+    const failureRange = sourceRangeForDocumentDeletionFailure({ state: sourceState, edit })
+    if (!failureRange) return
+
+    const fallbackBoxes = createDocumentDeletionFallbackAnchorBoxes(sourceState)
+    let anchorBoxes = fallbackBoxes
+    try {
+      const resolvedBoxes = await documentIntelligence.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: failureRange.filePath,
+        startOffset: failureRange.start.offset,
+        endOffset: failureRange.end.offset
+      })
+      if (resolvedBoxes.length > 0) anchorBoxes = resolvedBoxes
+    } catch {
+      // The existing rendered caret or selection remains a valid Lens anchor.
+    }
+
+    if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
+      requestKey,
+      workspace,
+      previousRange
+    })) {
+      return
+    }
+    const draft = createDocumentDeletionFailureLensDraft({
+      state: sourceState,
+      edit,
+      anchorBoxes
+    })
+    if (!draft) return
+
+    updateEditorStateSynchronously((currentState) => {
+      if (!canApplyDocumentEditTargetResolution(currentState, {
+        requestKey,
+        workspace,
+        previousRange
+      })) {
+        return currentState
+      }
+      const selectedState = applySelectedSourceRange(currentState, draft.range)
+      return anchorBoxes.length > 0
+        ? applySelectedRenderedSelectionBoxes(selectedState, anchorBoxes)
+        : selectedState
+    })
+    openSourceLensDraft(draft)
+  }
+
+  function reportDocumentDeletionProviderError({
+    error,
+    requestKey,
+    workspace,
+    previousRange
+  }: {
+    error: unknown
+    requestKey: string
+    workspace: ReturnType<typeof createDocumentTargetMoveWorkspace>
+    previousRange: NonNullable<EditorState['selectedSourceRange']>
+  }): void {
+    updateEditorStateSynchronously((currentState) => {
+      if (!canApplyDocumentEditTargetResolution(currentState, {
+        requestKey,
+        workspace,
+        previousRange
+      })) {
+        return currentState
+      }
+      return markEditorCompileFailed(currentState, createCompileErrorSummary(error))
+    })
   }
 
   function toggleDocumentInlineStyle(style: 'strong' | 'emph' | 'raw'): void {
@@ -642,4 +838,41 @@ export function useDocumentTargetResolution({
     toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   }
+}
+
+function createDeletionEditForState(
+  state: EditorState,
+  direction: DocumentDeletionDirection,
+  granularity: DocumentDeletionGranularity
+): DocumentSourceDeletionEdit | null {
+  const selectedRange = state.selectedSourceRange
+  if (!selectedRange) return null
+  const source = state.workspace.files[selectedRange.filePath]?.contents
+  if (source === undefined) return null
+  const selection = createSourceSelectionForRange({
+    source,
+    mainFilePath: selectedRange.filePath,
+    selectedSourceRange: selectedRange
+  })
+  if (!selection) return null
+
+  return createDocumentSourceDeletionEdit({
+    source,
+    selection,
+    direction,
+    granularity
+  })
+}
+
+function createDeletionEditForRange(
+  state: EditorState,
+  range: NonNullable<EditorState['selectedSourceRange']>
+): DocumentSourceDeletionEdit | null {
+  const source = state.workspace.files[range.filePath]?.contents
+  if (source === undefined) return null
+  return createSourceSelectionForRange({
+    source,
+    mainFilePath: range.filePath,
+    selectedSourceRange: range
+  })
 }

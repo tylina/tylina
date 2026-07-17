@@ -96,6 +96,7 @@ Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描�
 - provider contract；
 - UTF-16 editor offset 与 UTF-8 Typst byte offset 转换；
 - long-lived sidecar client；
+- 不生成 SVG frame 的完整 workspace compile validation；
 - workspace files/resources 请求；
 - rendered hit、source range、target、caret 和 selection box 映射。
 - 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达。
@@ -161,6 +162,8 @@ input intent
 ```
 
 这不是时间延迟式 debounce。中间 compile request 可以合并，中间用户编辑不能合并丢失。
+
+Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
 
 必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。慢编译时 input bridge 与当前 editing surface 不能被卸载。
 

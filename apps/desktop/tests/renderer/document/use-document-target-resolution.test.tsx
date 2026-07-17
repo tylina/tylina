@@ -11,6 +11,7 @@ import {
   applyDocumentTargetMoveIntent,
   applyRenderedSvgPages,
   applySelectedRenderedPositions,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createInitialEditorState,
   createSourceRangeForSelection,
@@ -22,6 +23,7 @@ import {
   useDocumentTargetResolution,
   type DocumentTargetResolutionController
 } from '../../../src/renderer/src/document/use-document-target-resolution'
+import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -189,6 +191,130 @@ describe('document target resolution commands', () => {
     })
 
     expect(sourceCommands.delete).toHaveBeenCalledWith('backspace', 'character')
+  })
+
+  test('validates an expanded selection before deleting it', async () => {
+    const state = selectedState('before selected after', 7, 15)
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    const sourceCommands = commandSpies()
+    const documentTargetForSourceOffset = vi.fn()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      validateWorkspace,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await vi.waitFor(() => expect(sourceCommands.delete).toHaveBeenCalled())
+    })
+
+    expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
+    expect(validateWorkspace).toHaveBeenCalledTimes(1)
+    const request = validateWorkspace.mock.calls[0][0]
+    expect(request.workspace.files[state.workspace.mainFilePath].contents).toBe(
+      'before  after'
+    )
+  })
+
+  test('opens Lens on an expanded selection when its deletion does not compile', async () => {
+    const selectionBox = { pageIndex: 0, x: 20, y: 40, width: 80, height: 16 }
+    const baseState = selectedState('before selected after', 7, 15)
+    const state = applySelectedRenderedSelectionBoxes(baseState, [selectionBox])
+    const sourceCommands = commandSpies()
+    const openSourceLensDraft = vi.fn()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      validateWorkspace: vi.fn().mockResolvedValue({
+        valid: false,
+        error: 'failed to compile Typst source'
+      }),
+      renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([selectionBox]),
+      openSourceLensDraft,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalled())
+    })
+
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+    expect(openSourceLensDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        value: 'selected',
+        originalValue: 'selected',
+        initialSelection: { start: 0, end: 8 }
+      })
+    )
+    expect(getState().selectedSourceRange).toEqual(sourceRange(state, 7, 15))
+  })
+
+  test('opens a line Lens at the original caret when deletion does not compile', async () => {
+    const source = 'before\n#rect[test]\nafter'
+    const caret = source.indexOf('\nafter')
+    const selected = selectedState(source, caret, caret)
+    const state = applySelectedRenderedPositions(selected, [
+      { pageIndex: 0, x: 30, y: 60, height: 16, kind: 'text' }
+    ])
+    const sourceCommands = commandSpies()
+    const openSourceLensDraft = vi.fn()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'text',
+        range: sourceRange(state, caret - 1, caret)
+      }),
+      validateWorkspace: vi.fn().mockResolvedValue({ valid: false }),
+      renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([
+        { pageIndex: 0, x: 10, y: 60, width: 100, height: 16 }
+      ]),
+      openSourceLensDraft,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalled())
+    })
+
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+    expect(openSourceLensDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        value: '#rect[test]',
+        initialSelection: { start: 11, end: 11 }
+      })
+    )
+    expect(getState().selectedSourceRange?.start.offset).toBe(7)
+    expect(getState().selectedSourceRange?.end.offset).toBe(caret)
+  })
+
+  test('selects an adjacent structure without validating on the first Backspace', async () => {
+    const source = '#rect[test]'
+    const state = selectedState(source, source.length, source.length)
+    const structureRange = sourceRange(state, 0, source.length)
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: true })
+    const sourceCommands = commandSpies()
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'visibleStructure',
+        range: structureRange
+      }),
+      validateWorkspace,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await Promise.resolve()
+    })
+
+    expect(getState().selectedSourceRange).toEqual(structureRange)
+    expect(validateWorkspace).not.toHaveBeenCalled()
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -562,6 +688,9 @@ async function renderController({
   state,
   documentTargetForSourceOffset,
   prepareSourceEdit = vi.fn().mockImplementation(({ replacement }) => ({ replacement })),
+  validateWorkspace = vi.fn().mockResolvedValue({ valid: true }),
+  renderedSelectionBoxesForSourceRange = vi.fn().mockResolvedValue([]),
+  openSourceLensDraft = () => undefined,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove,
   sourceCommands
@@ -569,6 +698,9 @@ async function renderController({
   state: EditorState
   documentTargetForSourceOffset: ReturnType<typeof vi.fn>
   prepareSourceEdit?: ReturnType<typeof vi.fn>
+  validateWorkspace?: ReturnType<typeof vi.fn>
+  renderedSelectionBoxesForSourceRange?: ReturnType<typeof vi.fn>
+  openSourceLensDraft?: (draft: SourceLensDraft) => void
   openDocumentPrefixForBoundaryMove?: (
     candidateRange: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
@@ -595,9 +727,12 @@ async function renderController({
         documentIntelligence={{
           documentTargetForSourceOffset,
           labelAttachTargetForSourceOffset: vi.fn(),
-          prepareSourceEdit
+          prepareSourceEdit,
+          validateWorkspace,
+          renderedSelectionBoxesForSourceRange
         } as unknown as TylinaApi['documentIntelligence']}
         sourceCommands={sourceCommands as unknown as DocumentSourceCommands}
+        openSourceLensDraft={openSourceLensDraft}
         openDocumentPrefixForBoundaryMove={openDocumentPrefixForBoundaryMove}
         openDocumentPrefixForMove={openDocumentPrefixForMove}
         onController={(next) => {
@@ -623,6 +758,7 @@ function ControllerHarness({
   initialState,
   documentIntelligence,
   sourceCommands,
+  openSourceLensDraft,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove,
   onController,
@@ -631,6 +767,7 @@ function ControllerHarness({
   initialState: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
   sourceCommands: DocumentSourceCommands
+  openSourceLensDraft: (draft: SourceLensDraft) => void
   openDocumentPrefixForBoundaryMove?: (
     candidateRange: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
@@ -651,7 +788,7 @@ function ControllerHarness({
     editorStateRef: stateRef,
     setEditorState: setState,
     sourceCommands,
-    openSourceLensDraft: vi.fn(),
+    openSourceLensDraft,
     openDocumentPrefixForBoundaryMove,
     openDocumentPrefixForMove
   }))

@@ -220,6 +220,9 @@ const api: TylinaApi = {
     }
   },
   documentIntelligence: {
+    validateWorkspace(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, request)
+    },
     compileToSvgPages(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)
     },

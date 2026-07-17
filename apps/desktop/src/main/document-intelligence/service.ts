@@ -14,7 +14,8 @@ import type {
   SourceEditPlan,
   SourceRange,
   TableEditorInspection,
-  WorkspaceState
+  WorkspaceState,
+  WorkspaceValidation
 } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
@@ -47,7 +48,8 @@ import {
   type RenderedPosition,
   type RenderedSvgPage,
   type ResolveSourceRangeForHitRequest,
-  type SelectionLadderForSourceRangeRequest
+  type SelectionLadderForSourceRangeRequest,
+  type ValidateWorkspaceRequest
 } from '../../shared/document-intelligence'
 
 export interface SidecarProcessOptions {
@@ -68,6 +70,7 @@ const SOURCE_COMMAND_WORKSPACE: WorkspaceState = {
 }
 
 export interface DocumentIntelligenceService {
+  validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
   compileToIncrementalSvgFrame(
@@ -124,6 +127,10 @@ export function createDocumentIntelligenceService(
   const client = createTinymistSidecarClient(sidecar)
 
   return {
+    async validateWorkspace(request) {
+      return client.validateWorkspace({ workspace: request.workspace })
+    },
+
     async compileToSvgPages(request) {
       return client.compileToSvgPages({ workspace: request.workspace })
     },
@@ -287,6 +294,9 @@ export function registerDocumentIntelligenceIpc(
   ipcMain: IpcMainLike,
   service: DocumentIntelligenceService
 ): void {
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, (_event, request) =>
+    service.validateWorkspace(request as ValidateWorkspaceRequest)
+  )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
     service.compileToSvgPages(request as CompileToSvgPagesRequest)
   )

@@ -52,6 +52,8 @@ pub(crate) struct WorkspaceResourceInput {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind")]
 pub(crate) enum QueryInput {
+    #[serde(rename = "validateWorkspace")]
+    ValidateWorkspace,
     #[serde(rename = "compileToSvgPages")]
     CompileToSvgPages,
     #[serde(rename = "bibliographyEntries")]
@@ -267,6 +269,10 @@ pub(crate) struct PagePointInput {
 #[derive(Debug, Serialize)]
 #[serde(untagged)]
 pub(crate) enum SidecarResponse {
+    WorkspaceValidation {
+        #[serde(rename = "workspaceValidation")]
+        workspace_validation: WorkspaceValidation,
+    },
     RenderedPages {
         pages: Vec<RenderedSvgPage>,
     },
@@ -329,6 +335,14 @@ pub(crate) enum SidecarResponse {
         #[serde(rename = "linkEditorInspection")]
         link_editor_inspection: Option<LinkEditorInspection>,
     },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WorkspaceValidation {
+    pub(crate) valid: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

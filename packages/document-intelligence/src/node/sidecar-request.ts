@@ -64,6 +64,7 @@ export interface PrepareContentPasteRequest {
 }
 
 export type SidecarQuery =
+  | { kind: 'validateWorkspace' }
   | { kind: 'compileToSvgPages' }
   | { kind: 'bibliographyEntries' }
   | { kind: 'compileToIncrementalSvgFrame'; full: boolean }

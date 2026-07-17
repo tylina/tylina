@@ -43,6 +43,28 @@ export interface RenderedSvgPageResponseItem {
   svg: string
 }
 
+export function expectWorkspaceValidation(response: unknown): {
+  valid: boolean
+  error?: string
+} {
+  if (
+    !isRecord(response) ||
+    !isRecord(response.workspaceValidation) ||
+    typeof response.workspaceValidation.valid !== 'boolean' ||
+    (response.workspaceValidation.error !== undefined &&
+      typeof response.workspaceValidation.error !== 'string')
+  ) {
+    throw new Error('Tinymist sidecar response did not include workspace validation')
+  }
+
+  return {
+    valid: response.workspaceValidation.valid,
+    ...(response.workspaceValidation.error
+      ? { error: response.workspaceValidation.error }
+      : {})
+  }
+}
+
 export function convertSourceCommandPlanResponse(
   source: string,
   response: unknown

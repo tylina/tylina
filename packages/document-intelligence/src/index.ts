@@ -334,6 +334,11 @@ export interface IncrementalSvgFrame {
   frameBase64: string
 }
 
+export interface WorkspaceValidation {
+  valid: boolean
+  error?: string
+}
+
 export type SourceRangeResolution =
   | { status: 'resolved'; range: SourceRange }
   | { status: 'no-hit' }

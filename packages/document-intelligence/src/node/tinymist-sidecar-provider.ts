@@ -20,7 +20,8 @@ import type {
   SourceEditPlan,
   SourceRange,
   TableEditorInspection,
-  WorkspaceState
+  WorkspaceState,
+  WorkspaceValidation
 } from '../index'
 import type {
   MermaidEditorRangeRequest,
@@ -59,6 +60,7 @@ import {
   expectRenderedSelectionBoxes,
   expectRenderedSvgPages,
   expectTableEditorInspection,
+  expectWorkspaceValidation,
   requireSourceRange
 } from './sidecar-response'
 import {
@@ -146,6 +148,7 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
 }
 
 export interface TinymistSidecarClient {
+  validateWorkspace(request: { workspace: WorkspaceState }): Promise<WorkspaceValidation>
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
   bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
   prepareSourceEdit(request: {
@@ -517,6 +520,11 @@ export function createTinymistSidecarClient(
   }
 
   return {
+    async validateWorkspace({ workspace }) {
+      const response = await runQuery(workspace, { kind: 'validateWorkspace' })
+      return expectWorkspaceValidation(response)
+    },
+
     async compileToSvgPages({ workspace }) {
       const response = await runQuery(workspace, {
         kind: 'compileToSvgPages'

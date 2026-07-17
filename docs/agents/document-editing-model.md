@@ -17,9 +17,9 @@ Document 编辑维护以下边界:
 - successful preview: 最近一次成功编译且带 revision/generation 的 artifact；
 - history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
-普通 Document 输入、删除、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
+普通 Document 输入、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。Document 删除先对 exact candidate workspace 做一次不更新 preview 的 draft compile；只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
 
-编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。active compile 期间到达的每次输入、Backspace/Delete 与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。active request 结束后立即编译最新 pending revision，中间 revision 可以不编译，但任何 source edit 都不能被合并、替换或丢弃。等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
+Preview 编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。active compile 期间到达的每次普通输入与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exact candidate，不能跳过、重排或拿较新的 selection 替代旧 intent。等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
 
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
 
@@ -269,6 +269,10 @@ Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed rang
 
 ## Backspace 与 Delete
 
+任何会实际移除 source bytes 的 Document Backspace/Delete 都先编译删除后的完整 workspace draft，但不生成或应用 preview frame。成功后才提交同一个 exact range；Typst 编译失败时 canonical source/history 不变，并打开受影响 source 行的 Lens。若原本已有 selection，Lens 保持并选中该 exact range；若原本是 caret，Lens 光标停在原删除位置。Provider/sidecar 最终不可用时同样不能删除，并显示错误。
+
+只改变反馈状态、不移除 source 的第一步不编译。例如 caret 紧邻 visible structure 时，第一次 Backspace/Delete 只选中结构；下一次删除该 selection 时才走上述 draft compile。
+
 ### Text caret
 
 - 删除相邻可见文本；
@@ -278,7 +282,7 @@ Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed rang
 
 ### Text selection
 
-删除当前 source range后立即把 source selection 折叠到 replacement 边界；新的 rendered caret/anchor 等 exact compile/mapping result，不复用旧 geometry。
+先编译移除当前 source range 的 workspace draft。成功后把 source selection 折叠到 replacement 边界；新的 rendered caret/anchor 等 exact compile/mapping result，不复用旧 geometry。失败时保持 source，并用 exact selection 打开 Lens。
 
 ### 邻接结构
 
@@ -292,7 +296,7 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 
 ### Structure selection
 
-删除完整 structure range 后立即提交 canonical source edit 并折叠 source selection；随后只用 exact 新 revision 解析相邻 rendered target。Compile 失败保留 source、selection、错误和 undo，不从旧 preview 恢复。Trailing label 属于外层 structure 时一同删除。
+删除完整 structure range 前先编译 candidate workspace；成功后提交 canonical source edit 并折叠 source selection，随后只用 exact 新 revision 解析相邻 rendered target。失败时不创建 history entry，并在受影响行打开 Lens；不能从旧 preview 恢复或提交未通过校验的 source。Trailing label 属于外层 structure 时一同删除。
 
 ### Empty style/marker
 
