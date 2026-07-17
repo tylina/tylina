@@ -93,7 +93,7 @@ export function followDocumentLinkTarget<T extends SlidesModePage>({
   slidesModeController: SlidesModeController<T>
 }): void {
   if (target.kind === 'url') {
-    window.open(target.url, '_blank', 'noopener,noreferrer')
+    openDocumentExternalUrl(target.url)
     return
   }
 
@@ -124,6 +124,10 @@ export function followDocumentLinkTarget<T extends SlidesModePage>({
     }
   })
   documentSurface.scrollTo({ left: destination.left, top: destination.top, behavior: 'auto' })
+}
+
+export function openDocumentExternalUrl(url: string): void {
+  window.open(url, '_blank', 'noopener,noreferrer')
 }
 
 export function createDocumentLinkScrollDestination({

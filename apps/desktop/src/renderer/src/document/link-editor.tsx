@@ -1,5 +1,6 @@
 import {
   IconCheck,
+  IconExternalLink,
   IconLink,
   IconX
 } from '@tabler/icons-react'
@@ -18,6 +19,7 @@ import type { LinkEditorModel } from '@tylina/document-intelligence'
 import { useI18n } from '../app/locale'
 import { createPageOverlaySelectionBox } from '../editor/state'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
+import { openDocumentExternalUrl } from './use-document-link-navigation'
 
 type LinkEditorIssue = 'stale' | 'invalid'
 
@@ -168,6 +170,18 @@ export function DocumentLinkEditorControl({
             {issue ? t(`linkEditor.${issue}`) : ''}
           </span>
           <span className="documentLinkEditorActions">
+            {model.destinationKind === 'url' ? (
+              <button
+                aria-label={t('linkEditor.open')}
+                data-testid="document-link-open"
+                disabled={saving || model.destination.length === 0}
+                onClick={() => openDocumentExternalUrl(model.destination)}
+                title={t('linkEditor.open')}
+                type="button"
+              >
+                <IconExternalLink aria-hidden="true" size={14} stroke={1.8} />
+              </button>
+            ) : null}
             <button
               aria-label={t('linkEditor.cancel')}
               disabled={saving}
