@@ -1,7 +1,6 @@
 import {
   MARKDOWN_CLIPBOARD_MIME,
   OFFICE_MATHML_CLIPBOARD_MIMES,
-  RTF_CLIPBOARD_MIME,
   TEX_CLIPBOARD_MIMES,
   TYLINA_TYPST_SOURCE_MIME,
   VSCODE_COPY_METADATA_MIME,
@@ -14,7 +13,6 @@ import {
 interface ClipboardReader {
   readText(): string
   readHTML(): string
-  readRTF(): string
   has(format: string): boolean
   readBuffer(format: string): Buffer
 }
@@ -26,7 +24,6 @@ export function readEditorClipboardPayload(clipboard: ClipboardReader): EditorCl
   const markdownText = readClipboardUtf8(clipboard, MARKDOWN_CLIPBOARD_MIME)
   const texRepresentation = readFirstUtf8Representation(clipboard, TEX_CLIPBOARD_MIMES)
   const mathmlRepresentation = readFirstMathmlRepresentation(clipboard)
-  const rtf = readClipboardRtf(clipboard)
   const editorData = readClipboardUtf8(clipboard, VSCODE_EDITOR_DATA_MIME)
   const copyMetadata = readClipboardUtf8(clipboard, VSCODE_COPY_METADATA_MIME)
   const codeEditorLanguage = readCodeEditorLanguage(editorData ?? '')
@@ -45,7 +42,6 @@ export function readEditorClipboardPayload(clipboard: ClipboardReader): EditorCl
       : []),
     ...(texRepresentation ? [texRepresentation] : []),
     ...(mathmlRepresentation ? [mathmlRepresentation] : []),
-    ...(rtf !== undefined ? [{ mimeType: RTF_CLIPBOARD_MIME, text: rtf }] : []),
     ...(copyMetadata !== undefined
       ? [{ mimeType: VSCODE_COPY_METADATA_MIME, text: copyMetadata }]
       : []),
@@ -60,7 +56,6 @@ export function readEditorClipboardPayload(clipboard: ClipboardReader): EditorCl
     ...(markdownText !== undefined ? { markdownText } : {}),
     ...(texRepresentation ? { texSource: texRepresentation.text } : {}),
     ...(mathmlRepresentation ? { officeMathml: mathmlRepresentation.text } : {}),
-    ...(rtf !== undefined ? { rtf } : {}),
     ...(editorData !== undefined || copyMetadata !== undefined ? { codeEditor: true } : {}),
     ...(codeEditorLanguage ? { codeEditorLanguage } : {}),
     representations
@@ -95,15 +90,6 @@ function readFirstMathmlRepresentation(
 
 function normalizeOfficeMathml(value: string): string {
   return value.replace(/^\uFEFF/, '').replace(/\0+$/u, '')
-}
-
-function readClipboardRtf(clipboard: ClipboardReader): string | undefined {
-  try {
-    const rtf = clipboard.readRTF()
-    return clipboardHas(clipboard, RTF_CLIPBOARD_MIME) || rtf ? rtf : undefined
-  } catch {
-    return undefined
-  }
 }
 
 function readClipboardUtf8(clipboard: ClipboardReader, mimeType: string): string | undefined {

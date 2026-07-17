@@ -310,39 +310,13 @@ describe('editor clipboard controller', () => {
     })
     const event = createClipboardEvent('documentSurface', new Map([
       ['text/plain', 'Important'],
-      ['text/html', '<div><span style="font-weight: 700">Important</span></div>'],
-      ['text/rtf', '{\\rtf1\\ansi \\b Important\\b0}']
+      ['text/html', '<div><span style="font-weight: 700">Important</span></div>']
     ]))
 
     expect(controller.handlePasteCapture(event)).toBe(true)
     await vi.waitFor(() => expect(paste).toHaveBeenCalledOnce())
     expect(paste).toHaveBeenCalledWith('Important')
     expect(prepareMarkdownPaste).toHaveBeenCalledOnce()
-  })
-
-  test('does not use RTF for an explicit rich-text paste', () => {
-    const state = createCaretState('Before ', 7)
-    const paste = vi.fn(() => ({ status: 'applied' }))
-    const prepareMarkdownPaste = vi.fn()
-    const controller = createEditorClipboardController({
-      editorState: () => state,
-      sourceCommands: { paste } as unknown as DocumentSourceCommands,
-      hasActiveSourceLens: () => false,
-      documentIntelligence: {
-        prepareMarkdownPaste
-      } as unknown as Parameters<typeof createEditorClipboardController>[0]['documentIntelligence']
-    })
-
-    expect(controller.paste({
-      mode: 'rich-text',
-      payload: {
-        plainText: 'Important',
-        html: '',
-        rtf: '{\\\\rtf1\\\\ansi \\\\b Important\\\\b0}'
-      }
-    })).toBe(true)
-    expect(paste).toHaveBeenCalledWith('Important')
-    expect(prepareMarkdownPaste).not.toHaveBeenCalled()
   })
 
   test('inserts the provider-converted Typst candidate for explicit TeX MIME', async () => {

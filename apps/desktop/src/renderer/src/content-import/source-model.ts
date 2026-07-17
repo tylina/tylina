@@ -2,9 +2,10 @@ import { CONTENT_INPUT_FORMATS } from '@tylina/document-intelligence'
 import {
   MARKDOWN_CLIPBOARD_MIME,
   OFFICE_MATHML_CLIPBOARD_MIMES,
-  RTF_CLIPBOARD_MIME,
   TEX_CLIPBOARD_MIMES,
   TYLINA_TYPST_SOURCE_MIME,
+  VSCODE_COPY_METADATA_MIME,
+  VSCODE_EDITOR_DATA_MIME,
   type EditorClipboardPayload,
   type EditorClipboardRepresentation
 } from '../../../shared/clipboard'
@@ -23,7 +24,6 @@ export interface ContentImportSourceTab {
 
 export const CONTENT_IMPORT_SOURCE_FORMATS = [
   ...CONTENT_INPUT_FORMATS,
-  'rtf',
   'mathml'
 ] as const
 
@@ -128,7 +128,6 @@ export function clipboardPayloadForContentImportSource(
   if ((OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(source.mimeType)) {
     base.officeMathml = source.text
   }
-  if (source.mimeType === RTF_CLIPBOARD_MIME) base.rtf = source.text
   if (source.codeEditor) base.codeEditor = true
   if (source.codeEditorLanguage) base.codeEditorLanguage = source.codeEditorLanguage
   return base
@@ -137,7 +136,9 @@ export function clipboardPayloadForContentImportSource(
 function clipboardRepresentations(
   payload: EditorClipboardPayload
 ): EditorClipboardRepresentation[] {
-  if (payload.representations?.length) return deduplicate(payload.representations)
+  if (payload.representations?.length) {
+    return deduplicate(payload.representations.filter(isContentImportRepresentation))
+  }
   return deduplicate([
     ...(payload.plainText ? [{ mimeType: 'text/plain', text: payload.plainText }] : []),
     ...(payload.html ? [{ mimeType: 'text/html', text: payload.html }] : []),
@@ -152,11 +153,22 @@ function clipboardRepresentations(
       : []),
     ...(payload.officeMathml !== undefined
       ? [{ mimeType: OFFICE_MATHML_CLIPBOARD_MIMES[0], text: payload.officeMathml }]
-      : []),
-    ...(payload.rtf !== undefined
-      ? [{ mimeType: RTF_CLIPBOARD_MIME, text: payload.rtf }]
       : [])
   ])
+}
+
+function isContentImportRepresentation(
+  representation: EditorClipboardRepresentation
+): boolean {
+  const { mimeType } = representation
+  return mimeType === 'text/plain' ||
+    mimeType === 'text/html' ||
+    mimeType === TYLINA_TYPST_SOURCE_MIME ||
+    mimeType === MARKDOWN_CLIPBOARD_MIME ||
+    mimeType === VSCODE_COPY_METADATA_MIME ||
+    mimeType === VSCODE_EDITOR_DATA_MIME ||
+    (TEX_CLIPBOARD_MIMES as readonly string[]).includes(mimeType) ||
+    (OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)
 }
 
 function deduplicate(
@@ -178,7 +190,6 @@ function formatHintForRepresentation(
   if (mimeType === MARKDOWN_CLIPBOARD_MIME) return 'markdown'
   if ((TEX_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'tex'
   if ((OFFICE_MATHML_CLIPBOARD_MIMES as readonly string[]).includes(mimeType)) return 'mathml'
-  if (mimeType === RTF_CLIPBOARD_MIME) return 'rtf'
   if (mimeType === 'text/html') return 'html'
   if (mimeType !== 'text/plain') return 'plain'
   if (payload.codeEditorLanguage === 'typst') return 'typst'

@@ -59,11 +59,9 @@ describe('editor clipboard payload', () => {
     expect(normalizeEditorClipboardPayload({
       plainText: 'x',
       html: '',
-      officeMathml: '<math><mi>x</mi></math>',
-      rtf: '{\\rtf1\\ansi x}'
+      officeMathml: '<math><mi>x</mi></math>'
     })).toMatchObject({
-      officeMathml: '<math><mi>x</mi></math>',
-      rtf: '{\\rtf1\\ansi x}'
+      officeMathml: '<math><mi>x</mi></math>'
     })
   })
 })

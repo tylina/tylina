@@ -89,7 +89,6 @@ describe('content import tool', () => {
       'Typst',
       'HTML',
       'TeX',
-      'RTF',
       'MathML'
     ])
     expect(Array.from(formatSelect.options).every((option) => !option.disabled)).toBe(true)
@@ -428,77 +427,4 @@ describe('content import tool', () => {
     act(() => root.unmount())
   })
 
-  test('keeps RTF as a selectable source format and converts it through the semantic parser', async () => {
-    const initial = createInitialEditorState('')
-    const state = applySelectedSourceRange(initial, createSourceRangeForSelection({
-      source: '',
-      mainFilePath: initial.workspace.mainFilePath,
-      selection: { start: 0, end: 0 }
-    }))
-    const rtf = '{\\rtf1\\ansi \\b Bold\\b0 and \\i italic\\i0}'
-    const prepareMarkdownPaste = vi.fn().mockResolvedValue({
-      source: '#strong[Bold] and #emph[italic]',
-      importedMath: { inline: false, display: false }
-    })
-    container = document.createElement('div')
-    document.body.append(container)
-    const root = createRoot(container)
-    act(() => {
-      root.render(
-        <ContentImportTool
-          state={state}
-          documentIntelligence={{
-            prepareContentPaste: vi.fn().mockResolvedValue({
-              detectedFormat: 'plain',
-              plainSource: rtf,
-              markdownSource: rtf,
-              typstSource: rtf,
-              texSource: rtf,
-              importedMath: { inline: false, display: false }
-            }),
-            prepareMarkdownPaste,
-            compileToSvgPages: vi.fn().mockResolvedValue([])
-          } as never}
-          locale="en"
-          readClipboard={vi.fn().mockResolvedValue({
-            plainText: 'Bold and italic',
-            html: '',
-            rtf,
-            representations: [
-              { mimeType: 'text/plain', text: 'Bold and italic' },
-              { mimeType: 'text/rtf', text: rtf }
-            ]
-          })}
-          onClose={vi.fn()}
-          onInsert={vi.fn(() => true)}
-        />
-      )
-    })
-
-    const pasteClipboard = Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('Paste clipboard contents'))
-    await act(async () => pasteClipboard?.click())
-
-    await vi.waitFor(() => expect(
-      Array.from(container?.querySelectorAll('.contentImportSourceTabButton') ?? [])
-        .map((button) => button.textContent)
-    ).toEqual(['text/plain', 'text/rtf']))
-    expect((container.querySelector('textarea') as HTMLTextAreaElement).value)
-      .toBe('Bold and italic')
-    expect(
-      (container.querySelector('.contentImportFormatSelect select') as HTMLSelectElement).value
-    ).not.toBe('rtf')
-
-    const rtfSource = Array.from(container.querySelectorAll('.contentImportSourceTabButton'))
-      .find((button) => button.textContent === 'text/rtf') as HTMLButtonElement
-    act(() => rtfSource.click())
-    await vi.waitFor(() => expect(
-      (container?.querySelector('.contentImportFormatSelect select') as HTMLSelectElement).value
-    ).toBe('rtf'))
-    await vi.waitFor(() => expect(prepareMarkdownPaste).toHaveBeenCalledWith(
-      expect.objectContaining({ markdown: expect.stringContaining('**Bold**') })
-    ))
-    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe(rtf)
-    act(() => root.unmount())
-  })
 })

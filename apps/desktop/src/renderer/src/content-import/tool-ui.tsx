@@ -11,7 +11,6 @@ import {
   IconClipboardText,
   IconFileImport,
   IconFileText,
-  IconFileTypeTxt,
   IconFolderOpen,
   IconMath,
   IconPlus,
@@ -62,10 +61,7 @@ type ImportStatus =
   | { kind: 'ready' }
   | { kind: 'error'; message: string }
 
-type ContentImportToolCandidates = ContentImportCandidates & Record<
-  'rtf' | 'mathml',
-  string | null
->
+type ContentImportToolCandidates = ContentImportCandidates & Record<'mathml', string | null>
 
 const FORMAT_LABELS: Record<ContentImportSourceFormat, string> = {
   plain: 'Plain Text',
@@ -73,7 +69,6 @@ const FORMAT_LABELS: Record<ContentImportSourceFormat, string> = {
   typst: 'Typst',
   html: 'HTML',
   tex: 'TeX',
-  rtf: 'RTF',
   mathml: 'MathML'
 }
 
@@ -86,7 +81,6 @@ function ContentImportFormatIcon({
   size: number
   stroke: number
 }): JSX.Element {
-  if (format === 'rtf') return <IconFileTypeTxt size={size} stroke={stroke} />
   if (format === 'mathml') return <IconMath size={size} stroke={stroke} />
   return <ContentFormatIcon format={format} size={size} stroke={stroke} />
 }
@@ -94,7 +88,7 @@ function ContentImportFormatIcon({
 function isCoreContentInputFormat(
   format: ContentImportSourceFormat
 ): format is ContentInputFormat {
-  return format !== 'rtf' && format !== 'mathml'
+  return format !== 'mathml'
 }
 
 interface ContentImportCopy {
@@ -133,7 +127,7 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     untitledSource: 'Untitled',
     format: 'Format',
     autoFormat: 'Auto',
-    sourcePlaceholder: 'Paste plain text, Markdown, Typst, HTML, RTF, MathML, or TeX…',
+    sourcePlaceholder: 'Paste plain text, Markdown, Typst, HTML, MathML, or TeX…',
     empty: 'Choose a file or enter content to preview.',
     converting: 'Converting with the selected source parser…',
     compiling: 'Compiling Typst preview…',
@@ -155,7 +149,7 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     untitledSource: '未命名',
     format: '格式',
     autoFormat: '自动识别',
-    sourcePlaceholder: '粘贴纯文本、Markdown、Typst、HTML、RTF、MathML 或 TeX…',
+    sourcePlaceholder: '粘贴纯文本、Markdown、Typst、HTML、MathML 或 TeX…',
     empty: '选择文件或输入内容后即可预览。',
     converting: '正在使用所选源格式解析器转换…',
     compiling: '正在编译 Typst 预览…',
@@ -510,7 +504,7 @@ export function ContentImportTool({
                 {copy.chooseFile}
                 <input
                   type="file"
-                  accept=".txt,.md,.markdown,.typ,.html,.htm,.rtf,.mml,.mathml,.tex,.latex,text/plain,text/markdown,text/html,text/rtf,application/mathml+xml"
+                  accept=".txt,.md,.markdown,.typ,.html,.htm,.mml,.mathml,.tex,.latex,text/plain,text/markdown,text/html,application/mathml+xml"
                   onChange={(event) => void handleFile(event)}
                 />
               </label>
@@ -758,7 +752,6 @@ async function prepareCandidates({
     }
     const nextCandidates: ContentImportToolCandidates = {
       ...createContentImportCandidates({ plan }),
-      rtf: null,
       mathml: null
     }
     if (richInterpretation) nextCandidates[richInterpretation.format] = richSource
@@ -796,7 +789,7 @@ async function prepareCandidates({
   }
 }
 
-type RichSourceFormat = Extract<ContentImportSourceFormat, 'html' | 'rtf' | 'mathml'>
+type RichSourceFormat = Extract<ContentImportSourceFormat, 'html' | 'mathml'>
 
 function resolveRichSourceInterpretation({
   input,
@@ -807,7 +800,7 @@ function resolveRichSourceInterpretation({
   formatHint: ContentImportSourceFormat | null
   clipboardPayload: EditorClipboardPayload | null
 }): { format: RichSourceFormat; html: string } | null {
-  const explicitRichFormat = formatHint === 'html' || formatHint === 'rtf' || formatHint === 'mathml'
+  const explicitRichFormat = formatHint === 'html' || formatHint === 'mathml'
     ? formatHint
     : null
   if (formatHint !== null && !explicitRichFormat) return null
@@ -829,7 +822,6 @@ function richPayloadForSource(
   return {
     plainText: '',
     html: format === 'html' ? input : '',
-    ...(format === 'rtf' ? { rtf: input } : {}),
     ...(format === 'mathml' ? { officeMathml: input } : {})
   }
 }
@@ -838,7 +830,6 @@ function richFormatForClipboardPayload(
   payload: EditorClipboardPayload | null
 ): RichSourceFormat | null {
   if (payload?.officeMathml !== undefined) return 'mathml'
-  if (payload?.rtf !== undefined) return 'rtf'
   if (payload?.html) return 'html'
   return null
 }
@@ -873,7 +864,6 @@ function formatForFileName(fileName: string): ContentImportSourceFormat {
   if (extension === 'typ') return 'typst'
   if (extension === 'md' || extension === 'markdown') return 'markdown'
   if (extension === 'html' || extension === 'htm') return 'html'
-  if (extension === 'rtf') return 'rtf'
   if (extension === 'mml' || extension === 'mathml') return 'mathml'
   if (extension === 'tex' || extension === 'latex') return 'tex'
   return 'plain'

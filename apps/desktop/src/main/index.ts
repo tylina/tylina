@@ -455,12 +455,11 @@ function hasClipboardText(payload: EditorClipboardPayload): boolean {
     payload.markdownText !== undefined ||
     payload.texSource !== undefined ||
     payload.officeMathml !== undefined ||
-    payload.rtf !== undefined ||
     Boolean(payload.plainText || payload.html)
 }
 
 function hasRichClipboardText(payload: EditorClipboardPayload): boolean {
-  return Boolean(payload.html || payload.officeMathml || payload.rtf)
+  return Boolean(payload.html || payload.officeMathml)
 }
 
 function updateApplicationMenuDisplayChecks(state: ApplicationMenuDisplayState): void {
