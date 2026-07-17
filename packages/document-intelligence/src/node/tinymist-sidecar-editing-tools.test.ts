@@ -385,6 +385,24 @@ describe('Tinymist sidecar editing tools', () => {
         selectionStartOffset: 0,
         selectionEndOffset: '😀中文'.length
       })
+      const colorSource = '😀中文'
+      const colorReplacement = '#text(fill: rgb("#d73a49"))[中文]'
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: colorSource,
+        startOffset: '😀'.length,
+        endOffset: colorSource.length,
+        command: 'setTextColor',
+        value: 'D73A49'
+      })).resolves.toEqual({
+        edits: [{
+          startOffset: '😀'.length,
+          endOffset: colorSource.length,
+          replacement: colorReplacement
+        }],
+        selectionStartOffset: '😀'.length,
+        selectionEndOffset: '😀'.length + colorReplacement.length
+      })
       await expect(client.prepareSourceCommand({
         workspace,
         source: '- \n无序列表项',

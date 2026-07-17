@@ -198,6 +198,7 @@ export type SourceCommandKind =
   | 'toggleStrikethrough'
   | 'toggleSuperscript'
   | 'toggleSubscript'
+  | 'setTextColor'
   | 'increaseHeading'
   | 'decreaseHeading'
   | 'setParagraph'

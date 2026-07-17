@@ -40,6 +40,96 @@ describe('Document selection toolbar', () => {
     expect(parentPointerDown).not.toHaveBeenCalled()
   })
 
+  test('keeps a compact color panel open for pointer input and applies swatches', async () => {
+    const onTextColor = vi.fn()
+    await renderToolbar({ onTextColor })
+    const colorButton = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="setTextColor"]'
+    )!
+    await click(colorButton)
+
+    const popover = container!.querySelector<HTMLElement>('.documentTextColorPopover')!
+    const swatch = popover.querySelector<HTMLButtonElement>('[aria-label="#cf222e"]')!
+    swatch.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
+    expect(container!.querySelector('.documentTextColorPopover')).not.toBeNull()
+    await click(swatch)
+
+    expect(onTextColor).toHaveBeenCalledWith('#cf222e')
+    expect(container!.querySelector('.documentTextColorPopover')).toBeNull()
+  })
+
+  test('opens an in-app palette without replacing the compact value inputs', async () => {
+    await renderToolbar()
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="setTextColor"]'
+    )!)
+
+    const paletteButton = container!.querySelector<HTMLButtonElement>(
+      '[aria-label="Color palette"]'
+    )!
+    expect(container!.querySelector('.documentTextColorPalette')).toBeNull()
+    await click(paletteButton)
+    expect(container!.querySelector('.documentTextColorPalette')).not.toBeNull()
+    expect(container!.querySelector('.documentTextColorHexInput')).not.toBeNull()
+    expect(container!.querySelectorAll('.documentTextColorRgbRow input')).toHaveLength(3)
+  })
+
+  test('accepts hexadecimal colors with an optional prefix and any letter case', async () => {
+    const onTextColor = vi.fn()
+    await renderToolbar({ onTextColor })
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="setTextColor"]'
+    )!)
+    const hex = container!.querySelector<HTMLInputElement>('.documentTextColorHexInput')!
+
+    await act(async () => {
+      setInputValue(hex, 'D73a49')
+      hex.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+    })
+
+    expect(onTextColor).toHaveBeenCalledWith('#d73a49')
+  })
+
+  test('synchronizes compact RGB fields and applies values from zero to 255', async () => {
+    const onTextColor = vi.fn()
+    await renderToolbar({ onTextColor })
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="setTextColor"]'
+    )!)
+    const red = container!.querySelector<HTMLInputElement>('[aria-label="Red"]')!
+    const green = container!.querySelector<HTMLInputElement>('[aria-label="Green"]')!
+    const blue = container!.querySelector<HTMLInputElement>('[aria-label="Blue"]')!
+
+    await act(async () => {
+      setInputValue(red, '255')
+      setInputValue(green, '128')
+      setInputValue(blue, '0')
+    })
+    expect(container!.querySelector<HTMLInputElement>('.documentTextColorHexInput')!.value)
+      .toBe('#ff8000')
+    await act(async () => {
+      blue.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+    })
+    expect(onTextColor).toHaveBeenCalledWith('#ff8000')
+  })
+
+  test('keeps invalid hexadecimal and RGB values open for correction', async () => {
+    const onTextColor = vi.fn()
+    await renderToolbar({ onTextColor })
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="setTextColor"]'
+    )!)
+    const red = container!.querySelector<HTMLInputElement>('[aria-label="Red"]')!
+    await act(async () => {
+      setInputValue(red, '256')
+      red.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }))
+    })
+
+    expect(onTextColor).not.toHaveBeenCalled()
+    expect(red.getAttribute('aria-invalid')).toBe('true')
+    expect(container!.querySelector('.documentTextColorPopover')).not.toBeNull()
+  })
+
   test('only exposes the visual table action for a provider-confirmed table', async () => {
     const onOpenTableEditor = vi.fn()
     await renderToolbar({ onOpenTableEditor, selectedVisualStructure: null })
@@ -143,6 +233,7 @@ async function renderToolbar(overrides: Partial<Parameters<typeof createToolbar>
 
 function createToolbar({
   onFormat = vi.fn(),
+  onTextColor = vi.fn(),
   onOpenSourceLens = vi.fn(),
   onOpenTableEditor = vi.fn(),
   onOpenMermaidEditor = vi.fn(),
@@ -152,6 +243,7 @@ function createToolbar({
   parentPointerDown = vi.fn()
 }: {
   onFormat?: (command: SelectionFormatCommand) => void
+  onTextColor?: (color: string) => void
   onBlockCommand?: (command: SourceCommandKind) => void
   context?: Parameters<typeof DocumentSelectionToolbar>[0]['context']
   onOpenSourceLens?: () => void
@@ -169,6 +261,7 @@ function createToolbar({
         selectedVisualStructure={selectedVisualStructure}
         context={context}
         onFormat={onFormat}
+        onTextColor={onTextColor}
         onBlockCommand={onBlockCommand}
         onOpenSourceLens={onOpenSourceLens}
         onOpenTableEditor={onOpenTableEditor}
@@ -200,4 +293,13 @@ async function click(button: HTMLButtonElement): Promise<void> {
     button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
   })
+}
+
+function setInputValue(input: HTMLInputElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value'
+  )?.set
+  setter?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
 }

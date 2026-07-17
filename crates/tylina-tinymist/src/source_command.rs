@@ -7,12 +7,23 @@ use crate::{SourceCommandEdit, SourceCommandKind, SourceCommandPlan, SourceMappi
 use self::paired_style::{PairedStyle, toggle_paired_style};
 
 mod paired_style;
+mod text_color;
 
 pub fn prepare_source_command(
     source: &str,
     start_offset: usize,
     end_offset: usize,
     command: SourceCommandKind,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    prepare_source_command_with_value(source, start_offset, end_offset, command, None)
+}
+
+pub fn prepare_source_command_with_value(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+    command: SourceCommandKind,
+    value: Option<&str>,
 ) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
     validate_range(source, start_offset, end_offset)?;
     let selection = start_offset..end_offset;
@@ -53,6 +64,11 @@ pub fn prepare_source_command(
         SourceCommandKind::ToggleSubscript => {
             toggle_paired_style(source, selection, PairedStyle::Function("sub"))
         }
+        SourceCommandKind::SetTextColor => text_color::set_text_color(
+            source,
+            selection,
+            value.ok_or_else(|| SourceMappingError::new("setTextColor requires a color value"))?,
+        )?,
         SourceCommandKind::IncreaseHeading => change_heading(source, selection, true),
         SourceCommandKind::DecreaseHeading => change_heading(source, selection, false),
         SourceCommandKind::SetParagraph => set_block_kind(source, selection, BlockKind::Paragraph),

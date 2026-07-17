@@ -167,6 +167,7 @@ export function PreviewPane({
   onOpenQuickInsert,
   selectedVisualStructure,
   onFormatSelection,
+  onTextColorSelection,
   onOpenTableEditor,
   onOpenMermaidEditor,
   onChangeSourceLensDraft,
@@ -249,6 +250,7 @@ export function PreviewPane({
   onOpenQuickInsert?: () => void
   selectedVisualStructure?: SelectedVisualStructure | null
   onFormatSelection?: (command: SelectionFormatCommand) => void
+  onTextColorSelection?: (color: string) => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
   onChangeSourceLensDraft?: (value: string) => void
@@ -878,6 +880,7 @@ export function PreviewPane({
                   selectedVisualStructure={selectedVisualStructure ?? null}
                   onOpenSourceLens={onOpenSourceLens}
                   onFormatSelection={onFormatSelection}
+                  onTextColorSelection={onTextColorSelection}
                   onOpenTableEditor={onOpenTableEditor}
                   onOpenMermaidEditor={onOpenMermaidEditor}
                   onBlockCommand={onBlockCommand}

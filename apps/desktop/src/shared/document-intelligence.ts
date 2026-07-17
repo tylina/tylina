@@ -136,6 +136,7 @@ export interface PrepareSourceCommandRequest {
   startOffset: number
   endOffset: number
   command: SourceCommandKind
+  value?: string
 }
 
 export interface PrepareMarkdownPasteRequest {

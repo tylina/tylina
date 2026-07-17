@@ -19,6 +19,7 @@
 }
 
 .documentSelectionToolbar > button,
+.documentTextColorControl > button,
 .documentBlockTypeButton {
   display: grid;
   place-items: center;
@@ -30,13 +31,17 @@
   border-radius: 5px;
 }
 
-.documentSelectionToolbar > button {
+.documentSelectionToolbar > button,
+.documentTextColorControl > button {
   width: 26px;
 }
 
 .documentSelectionToolbar > button:hover,
 .documentSelectionToolbar > button:focus-visible,
 .documentSelectionToolbar > button[data-active='true'],
+.documentTextColorControl > button:hover,
+.documentTextColorControl > button:focus-visible,
+.documentTextColorControl > button[data-active='true'],
 .documentBlockTypeButton:hover,
 .documentBlockTypeButton:focus-visible,
 .documentBlockTypeButton[aria-expanded='true'] {
@@ -44,12 +49,14 @@
   background: var(--tylina-surface-hover);
 }
 
-.documentSelectionToolbar > button[data-active='true'] {
+.documentSelectionToolbar > button[data-active='true'],
+.documentTextColorControl > button[data-active='true'] {
   color: var(--tylina-accent);
   background: color-mix(in srgb, var(--tylina-accent) 12%, transparent);
 }
 
 .documentSelectionToolbar > button:focus-visible,
+.documentTextColorControl > button:focus-visible,
 .documentBlockTypeButton:focus-visible,
 .documentBlankLineInsertButton:focus-visible {
   outline: 1.5px solid var(--tylina-border-focus);
@@ -61,6 +68,200 @@
   height: 17px;
   margin: 0 1px;
   background: var(--tylina-border-subtle);
+}
+
+.documentTextColorControl {
+  position: relative;
+  display: inline-flex;
+}
+
+.documentTextColorPopover {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 9;
+  display: grid;
+  width: 190px;
+  gap: 6px;
+  padding: 7px;
+  background: var(--tylina-surface-raised);
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 9px;
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+.documentTextColorSwatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.documentTextColorSwatches > button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: var(--text-color-swatch);
+  border: 1px solid color-mix(in srgb, var(--tylina-text) 18%, transparent);
+  border-radius: 50%;
+}
+
+.documentTextColorSwatches > button:hover,
+.documentTextColorSwatches > button:focus-visible {
+  outline: 2px solid var(--tylina-border-focus);
+  outline-offset: 1px;
+}
+
+.documentTextColorHexRow {
+  display: grid;
+  grid-template-columns: 27px 1fr 27px;
+  gap: 5px;
+}
+
+.documentTextColorPalette {
+  display: grid;
+  gap: 5px;
+}
+
+.documentTextColorPaletteField {
+  position: relative;
+  display: block;
+  height: 78px;
+  overflow: hidden;
+  cursor: crosshair;
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, hsl(var(--text-color-hue) 100% 50%));
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 6px;
+  outline: none;
+  touch-action: none;
+}
+
+.documentTextColorPaletteField:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--tylina-border-focus);
+}
+
+.documentTextColorPaletteMarker {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 65%);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.documentTextColorHueInput {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  border-radius: 6px;
+  outline: none;
+}
+
+.documentTextColorHueInput::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  appearance: none;
+  background: transparent;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 65%);
+}
+
+.documentTextColorHexInput,
+.documentTextColorRgbRow input {
+  box-sizing: border-box;
+  min-width: 0;
+  height: 27px;
+  color: var(--tylina-text);
+  font-family: var(--tylina-font-mono);
+  font-size: 12px;
+  line-height: 1;
+  background: var(--tylina-surface);
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  outline: none;
+}
+
+.documentTextColorHexInput {
+  width: 100%;
+  padding: 0 7px;
+  text-transform: uppercase;
+}
+
+.documentTextColorHexInput:focus,
+.documentTextColorRgbRow input:focus {
+  border-color: var(--tylina-border-focus);
+  box-shadow: 0 0 0 1px var(--tylina-border-focus);
+}
+
+.documentTextColorHexInput[aria-invalid='true'],
+.documentTextColorRgbRow input[aria-invalid='true'] {
+  border-color: var(--tylina-danger);
+}
+
+.documentTextColorApplyButton {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-hover);
+  border: 0;
+  border-radius: 5px;
+}
+
+.documentTextColorPaletteButton {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-hover);
+  border: 0;
+  border-radius: 5px;
+}
+
+.documentTextColorPaletteButton:hover,
+.documentTextColorPaletteButton:focus-visible,
+.documentTextColorPaletteButton[aria-pressed='true'] {
+  color: var(--tylina-accent);
+  outline: 1.5px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.documentTextColorApplyButton:hover,
+.documentTextColorApplyButton:focus-visible {
+  color: var(--tylina-text);
+  outline: 1.5px solid var(--tylina-border-focus);
+  outline-offset: -1px;
+}
+
+.documentTextColorRgbRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.documentTextColorRgbRow label {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  align-items: center;
+  gap: 2px;
+  color: var(--tylina-text-faint);
+  font-size: 10px;
+}
+
+.documentTextColorRgbRow input {
+  width: 100%;
+  padding: 0 4px;
+  text-align: center;
 }
 
 .documentBlockTypeControl {

@@ -163,7 +163,8 @@ export function createDocumentIntelligenceService(
         source: request.source,
         startOffset: request.startOffset,
         endOffset: request.endOffset,
-        command: request.command
+        command: request.command,
+        value: request.value
       })
     },
 

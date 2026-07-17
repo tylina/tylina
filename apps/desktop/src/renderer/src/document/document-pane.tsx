@@ -115,6 +115,7 @@ export interface DocumentPaneProps {
   onOpenQuickInsert: () => void
   selectedVisualStructure: SelectedVisualStructure | null
   onFormatSelection: (command: SelectionFormatCommand) => void
+  onTextColorSelection: (color: string) => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
   onChangeSourceLensDraft: (value: string) => void
@@ -183,6 +184,7 @@ export function DocumentPane({
   onOpenQuickInsert,
   selectedVisualStructure,
   onFormatSelection,
+  onTextColorSelection,
   onOpenTableEditor,
   onOpenMermaidEditor,
   onChangeSourceLensDraft,
@@ -268,6 +270,7 @@ export function DocumentPane({
       onOpenQuickInsert={onOpenQuickInsert}
       selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={onFormatSelection}
+      onTextColorSelection={onTextColorSelection}
       onOpenTableEditor={onOpenTableEditor}
       onOpenMermaidEditor={onOpenMermaidEditor}
       onChangeSourceLensDraft={onChangeSourceLensDraft}

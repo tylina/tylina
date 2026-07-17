@@ -21,6 +21,7 @@ Tylina 不建立自己的 document AST、block tree、table schema、富文本 J
 - 工具编辑现有结构时必须由 Tinymist/Typst-aware provider 解析目标并生成 edit；不能从显示文本、DOM、函数名或括号扫描重建结构。
 - Provider、LSP、内置工具和未来插件统一使用 versioned text edits / workspace edits。内部 offset-normalized splice 只是一种执行格式，不是文档模型。
 - Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，边界层把 UTF-8 range 转为 UTF-16，renderer 只校验当前 snapshot 并执行 plan。Draft preview 与 canonical commit 必须使用同一 plan，不能分别维护空格或 delimiter 规则。
+- 带参数的格式命令只把经过窄类型校验的值交给 provider；例如文字颜色由 provider 生成或更新 `text(fill: …)`，renderer 不解析已有 wrapper、参数或 content range。
 - Unsupported 只表示某个可视化 surface 不能安全编辑该 target，不表示 source 或 workspace 不受支持。
 
 ## 状态分层

@@ -57,6 +57,55 @@ fn toggles_all_function_backed_companion_styles_in_both_directions() {
 }
 
 #[test]
+fn applies_and_updates_a_provider_owned_text_color_wrapper() {
+    let source = "中文 text";
+    let wrapped = prepare_source_command_with_value(
+        source,
+        0,
+        "中文".len(),
+        SourceCommandKind::SetTextColor,
+        Some("D73A49"),
+    )
+    .unwrap()
+    .unwrap();
+    let colored = apply(source, &wrapped);
+    assert_eq!(colored, "#text(fill: rgb(\"#d73a49\"))[中文] text");
+
+    let content_start = colored.find("中文").unwrap();
+    let updated = prepare_source_command_with_value(
+        &colored,
+        content_start,
+        content_start + "中文".len(),
+        SourceCommandKind::SetTextColor,
+        Some("#0969Da"),
+    )
+    .unwrap()
+    .unwrap();
+    let updated_source = apply(&colored, &updated);
+    assert_eq!(updated_source, "#text(fill: rgb(\"#0969da\"))[中文] text");
+    let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+        .with_file("/workspace/main.typ", &updated_source);
+    crate::TinymistSourceMapper::compile(workspace)
+        .unwrap_or_else(|error| panic!("colored source should compile: {error}\n{updated_source}"));
+}
+
+#[test]
+fn rejects_an_invalid_text_color_value() {
+    let error = prepare_source_command_with_value(
+        "text",
+        0,
+        4,
+        SourceCommandKind::SetTextColor,
+        Some("red"),
+    )
+    .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "text color must be a six-digit hexadecimal color"
+    );
+}
+
+#[test]
 fn toggles_typst_markup_pairs_without_string_scanning() {
     for (source, command) in [
         ("*strong*", SourceCommandKind::ToggleStrong),

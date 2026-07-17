@@ -174,6 +174,7 @@ pub enum SourceCommandKind {
     ToggleStrikethrough,
     ToggleSuperscript,
     ToggleSubscript,
+    SetTextColor,
     IncreaseHeading,
     DecreaseHeading,
     SetParagraph,

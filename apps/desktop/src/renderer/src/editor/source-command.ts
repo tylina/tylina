@@ -14,12 +14,14 @@ import {
 export async function executeSourceCommand({
   api,
   command,
+  value,
   state,
   repository,
   documentCommands
 }: {
   api: Pick<TylinaApi['documentIntelligence'], 'prepareSourceCommand'> | undefined
   command: SourceCommandKind
+  value?: string
   state: EditorState
   repository: MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
@@ -36,7 +38,8 @@ export async function executeSourceCommand({
       source: activeMonaco.value,
       startOffset: activeMonaco.start,
       endOffset: activeMonaco.end,
-      command
+      command,
+      ...(value === undefined ? {} : { value })
     })
     return Boolean(plan && applySourceCommandPlanToActiveMonacoEditor({
       surface: activeMonaco.surface,
@@ -60,7 +63,8 @@ export async function executeSourceCommand({
     source,
     startOffset: selection.start,
     endOffset: selection.end,
-    command
+    command,
+    ...(value === undefined ? {} : { value })
   })
   if (!plan) return false
   return documentCommands.applySourceCommandPlan({

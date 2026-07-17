@@ -80,6 +80,8 @@ pub(crate) enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
         command: SourceCommandKind,
+        #[serde(default)]
+        value: Option<String>,
     },
     #[serde(rename = "prepareMarkdownPaste")]
     PrepareMarkdownPaste {

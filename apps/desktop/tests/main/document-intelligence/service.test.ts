@@ -497,6 +497,19 @@ describe('desktop document intelligence service', () => {
       expect(range?.filePath).toBe(mainFilePath)
       expect(range?.start.offset).toBeGreaterThanOrEqual(firstRepeatOffset)
       expect(range?.end.offset).toBeLessThan(secondRepeatOffset)
+
+      const colorPlan = await service.prepareSourceCommand({
+        source: 'Color',
+        startOffset: 0,
+        endOffset: 5,
+        command: 'setTextColor',
+        value: 'D73A49'
+      })
+      expect(colorPlan?.edits).toEqual([{
+        startOffset: 0,
+        endOffset: 5,
+        replacement: '#text(fill: rgb("#d73a49"))[Color]'
+      }])
     } finally {
       service.dispose?.()
     }

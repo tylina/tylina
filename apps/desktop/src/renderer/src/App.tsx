@@ -139,6 +139,16 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       documentCommands: documentSourceCommandsRef.current!
     })
   }, [documentIntelligence])
+  const executeCurrentTextColor = useCallback((color: string): void => {
+    void executeSourceCommand({
+      api: documentIntelligence,
+      command: 'setTextColor',
+      value: color,
+      state: editorStateRef.current,
+      repository: editorSourceRuntimeRef.current!.repository,
+      documentCommands: documentSourceCommandsRef.current!
+    })
+  }, [documentIntelligence])
   const replaceEditorState = useCallback((nextState: EditorState) => {
     const repository = editorSourceRuntimeRef.current?.syncWorkspace(nextState.workspace)
     documentSourceCommandsRef.current?.reset()
@@ -744,6 +754,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
             : null
       }
       onFormatSelection={executeCurrentSourceCommand}
+      onTextColorSelection={executeCurrentTextColor}
       onOpenTableEditor={tableEditorController.openSelectedTable}
       onOpenMermaidEditor={mermaidEditorController.open}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}

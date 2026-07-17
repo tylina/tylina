@@ -41,6 +41,7 @@ export function DocumentContextChromeLayer({
   selectedVisualStructure,
   onOpenSourceLens,
   onFormatSelection,
+  onTextColorSelection,
   onOpenTableEditor,
   onOpenMermaidEditor,
   onBlockCommand,
@@ -68,6 +69,7 @@ export function DocumentContextChromeLayer({
   selectedVisualStructure: SelectedVisualStructure | null
   onOpenSourceLens?: () => void
   onFormatSelection?: (command: SelectionFormatCommand) => void
+  onTextColorSelection?: (color: string) => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
   onBlockCommand?: (
@@ -165,6 +167,7 @@ export function DocumentContextChromeLayer({
           selectedVisualStructure={selectedVisualStructure}
           context={selectionContext}
           onFormat={onFormatSelection}
+          onTextColor={onTextColorSelection}
           onBlockCommand={(command) => onBlockCommand?.(command)}
           onOpenSourceLens={onOpenSourceLens}
           onOpenTableEditor={onOpenTableEditor}

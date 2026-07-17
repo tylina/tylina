@@ -11,7 +11,7 @@ use tylina_tinymist::{
     CompiledMappingSnapshot, DocumentProgressiveInput, MarkdownMathBindings, MathConversionMode,
     MathPlacement, MemoryWorkspace, PageHit, RenderedSvgPage, SourceCommandKind,
     TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst_with_mode,
-    plan_markdown_paste, prepare_content_paste_with_mode, prepare_source_command,
+    plan_markdown_paste, prepare_content_paste_with_mode, prepare_source_command_with_value,
     prepare_source_edit,
 };
 
@@ -96,9 +96,16 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         start_offset,
         end_offset,
         command,
+        value,
     } = &request.query
     {
-        return prepare_source_command_response(source, *start_offset, *end_offset, *command);
+        return prepare_source_command_response(
+            source,
+            *start_offset,
+            *end_offset,
+            *command,
+            value.as_deref(),
+        );
     }
     if let QueryInput::PrepareMarkdownPaste {
         file_path,
@@ -465,9 +472,16 @@ impl ServeSession {
             start_offset,
             end_offset,
             command,
+            value,
         } = &query
         {
-            return prepare_source_command_response(source, *start_offset, *end_offset, *command);
+            return prepare_source_command_response(
+                source,
+                *start_offset,
+                *end_offset,
+                *command,
+                value.as_deref(),
+            );
         }
         if let QueryInput::PrepareMarkdownPaste {
             file_path,
@@ -753,9 +767,16 @@ fn prepare_source_command_response(
     start_offset: usize,
     end_offset: usize,
     command: SourceCommandKind,
+    value: Option<&str>,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceCommandPlan {
-        source_command_plan: prepare_source_command(source, start_offset, end_offset, command)?,
+        source_command_plan: prepare_source_command_with_value(
+            source,
+            start_offset,
+            end_offset,
+            command,
+            value,
+        )?,
     })
 }
 
