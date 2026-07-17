@@ -103,6 +103,8 @@ Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描�
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
 
+Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/protocol shape 视为 lifecycle failure：当前 generation 的 pending request 一起失败并在新进程上重放，最多自动重启三次；并发 request 共享同一个新进程。Sidecar 返回的 Typst 编译错误和其它 domain error 不触发重启。达到上限后才把最终错误交给 renderer；显式 dispose 永不重启。
+
 ### Rust sidecar
 
 `crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、semantic target 和增量 render artifact。

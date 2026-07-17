@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process'
-import { createInterface } from 'node:readline'
 
 import type {
   BibliographyEntry,
@@ -71,8 +70,6 @@ import {
   type PrepareSourceEditRequest,
   type SidecarQuery,
   type SidecarRequest,
-  type SidecarServeRequest,
-  type SidecarServeResponse,
   type SourceOffsetRequest,
   type SourceRangeRequest
 } from './sidecar-request'
@@ -85,6 +82,7 @@ export type {
   SourceRangeRequest
 } from './sidecar-request'
 import { convertSourceEditPlanResponse } from './source-edit-plan-response'
+import { createRestartingSidecarTransport } from './restarting-sidecar-transport'
 
 export interface RenderedPosition extends PagePoint {
   pageIndex: number
@@ -118,6 +116,7 @@ export interface TinymistSidecarClientOptions {
   command: string
   args?: string[]
   cwd?: string
+  restartAttempts?: number
 }
 
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
@@ -435,88 +434,10 @@ export function createTinymistSidecarProvider(
 export function createTinymistSidecarClient(
   options: TinymistSidecarClientOptions
 ): TinymistSidecarClient {
-  let nextRequestId = 1
-  const pending = new Map<
-    number,
-    {
-      resolve: (response: unknown) => void
-      reject: (error: Error) => void
-    }
-  >()
-  let stderr = ''
-  let closed = false
-  const child = spawn(options.command, options.args ?? [], {
-    cwd: options.cwd,
-    stdio: ['pipe', 'pipe', 'pipe']
-  })
-  const stdout = createInterface({ input: child.stdout })
-
-  const rejectAll = (error: Error): void => {
-    for (const { reject } of pending.values()) {
-      reject(error)
-    }
-    pending.clear()
-  }
-
-  child.stderr.setEncoding('utf8')
-  child.stderr.on('data', (chunk: string) => {
-    stderr += chunk
-  })
-  child.on('error', rejectAll)
-  child.on('close', (code: number | null, signal: string | null) => {
-    closed = true
-    stdout.close()
-    if (pending.size > 0) {
-      rejectAll(
-        new Error(
-          `Tinymist sidecar exited with ${formatExitStatus(code, signal)}\n${stderr.trim()}`
-        )
-      )
-    }
-  })
-  stdout.on('line', (line) => {
-    let response: SidecarServeResponse
-    try {
-      response = JSON.parse(line) as SidecarServeResponse
-    } catch (error) {
-      rejectAll(new Error(`Tinymist sidecar returned invalid JSON: ${String(error)}`))
-      return
-    }
-
-    const request = pending.get(response.id)
-    if (!request) {
-      return
-    }
-    pending.delete(response.id)
-
-    if (response.error) {
-      request.reject(new Error(response.error))
-      return
-    }
-
-    request.resolve(response.result)
-  })
+  const transport = createRestartingSidecarTransport(options)
 
   function runQuery(workspace: WorkspaceState, query: SidecarQuery): Promise<unknown> {
-    if (closed || child.stdin.destroyed) {
-      return Promise.reject(new Error('Tinymist sidecar is not running'))
-    }
-
-    const id = nextRequestId++
-    const request: SidecarServeRequest = {
-      id,
-      ...createSidecarRequest(workspace, query)
-    }
-
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject })
-      child.stdin.write(`${JSON.stringify(request)}\n`, (error) => {
-        if (error) {
-          pending.delete(id)
-          reject(error)
-        }
-      })
-    })
+    return transport.request(createSidecarRequest(workspace, query))
   }
 
   return {
@@ -726,11 +647,7 @@ export function createTinymistSidecarClient(
     },
 
     dispose() {
-      closed = true
-      child.stdin.end()
-      child.kill()
-      stdout.close()
-      rejectAll(new Error('Tinymist sidecar disposed'))
+      transport.dispose()
     }
   }
 }
