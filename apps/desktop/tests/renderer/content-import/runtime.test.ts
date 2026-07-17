@@ -55,7 +55,26 @@ describe('content import target capture', () => {
     })
   })
 
-  test('does not capture a stale Monaco surface', () => {
+  test('falls back to the captured end of the main file without a Document caret', () => {
+    const source = 'Before'
+    const initial = createInitialEditorState(source)
+    const state = {
+      ...initial,
+      activeEditingSurface: 'document' as const,
+      selectedSourceRange: null
+    }
+
+    expect(captureContentImportTarget({ state, activeMonaco: null })).toEqual({
+      surface: 'document',
+      filePath: state.workspace.mainFilePath,
+      startOffset: source.length,
+      endOffset: source.length,
+      expectedSource: source,
+      expectedRevision: state.workspace.sourceRevision
+    })
+  })
+
+  test('falls back to the captured end of the main file for a stale Monaco surface', () => {
     const initial = createInitialEditorState('Before')
     const state = {
       ...initial,
@@ -73,6 +92,13 @@ describe('content import target capture', () => {
         start: 3,
         end: 3
       }
-    })).toBeNull()
+    })).toEqual({
+      surface: 'document',
+      filePath: state.workspace.mainFilePath,
+      startOffset: 'Before'.length,
+      endOffset: 'Before'.length,
+      expectedSource: 'Before',
+      expectedRevision: state.workspace.sourceRevision
+    })
   })
 })

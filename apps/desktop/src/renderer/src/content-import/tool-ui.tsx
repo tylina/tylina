@@ -45,6 +45,7 @@ import {
 } from '../editor-tools/preview-controls'
 import {
   clipboardPayloadForContentImportSource,
+  captureDocumentContentImportTarget,
   createBlankContentImportSource,
   createClipboardContentImportSources,
   createFileContentImportSource,
@@ -186,7 +187,7 @@ export function ContentImportTool({
 }): JSX.Element {
   const copy = COPY[locale]
   const insertionTarget = useMemo(
-    () => target === undefined ? createDocumentContentImportTarget(state) : target,
+    () => target === undefined ? captureDocumentContentImportTarget(state) : target,
     [
       target,
       state.selectedSourceRange,
@@ -841,21 +842,6 @@ function formatForClipboardPayload(
   if (payload?.markdownText !== undefined) return 'markdown'
   if (payload?.texSource !== undefined) return 'tex'
   return richFormatForClipboardPayload(payload)
-}
-
-function createDocumentContentImportTarget(state: EditorState): ContentImportTarget | null {
-  const range = state.selectedSourceRange
-  if (!range) return null
-  const source = state.workspace.files[range.filePath]?.contents
-  if (source === undefined) return null
-  return {
-    surface: 'document',
-    filePath: range.filePath,
-    startOffset: range.start.offset,
-    endOffset: range.end.offset,
-    expectedSource: source,
-    expectedRevision: state.workspace.sourceRevision
-  }
 }
 
 function formatForFileName(fileName: string): ContentImportSourceFormat {

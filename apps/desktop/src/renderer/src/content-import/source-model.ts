@@ -10,6 +10,7 @@ import {
   type EditorClipboardRepresentation
 } from '../../../shared/clipboard'
 import { prepareHtmlToMarkdown } from '../clipboard/html-to-markdown'
+import type { EditorState } from '../editor/state'
 
 export interface ContentImportSourceTab {
   id: string
@@ -37,6 +38,37 @@ export interface ContentImportTarget {
   endOffset: number
   expectedSource: string
   expectedRevision: number
+}
+
+export function captureDocumentContentImportTarget(
+  state: EditorState
+): ContentImportTarget | null {
+  const range = state.selectedSourceRange
+  if (range) {
+    const source = state.workspace.files[range.filePath]?.contents
+    if (source !== undefined) {
+      return {
+        surface: 'document',
+        filePath: range.filePath,
+        startOffset: range.start.offset,
+        endOffset: range.end.offset,
+        expectedSource: source,
+        expectedRevision: state.workspace.sourceRevision
+      }
+    }
+  }
+
+  const filePath = state.workspace.mainFilePath
+  const source = state.workspace.files[filePath]?.contents
+  if (source === undefined) return null
+  return {
+    surface: 'document',
+    filePath,
+    startOffset: source.length,
+    endOffset: source.length,
+    expectedSource: source,
+    expectedRevision: state.workspace.sourceRevision
+  }
 }
 
 export function createBlankContentImportSource({

@@ -20,7 +20,10 @@ import {
   type ActiveMonacoCommandSelection
 } from '../source-editor/monaco/active-editor-command'
 import { ContentImportTool } from './tool-ui'
-import type { ContentImportTarget } from './source-model'
+import {
+  captureDocumentContentImportTarget,
+  type ContentImportTarget
+} from './source-model'
 
 export function useContentPasteSession({
   state,
@@ -180,16 +183,5 @@ export function captureContentImportTarget({
       expectedRevision: state.workspace.sourceRevision
     }
   }
-  if (state.activeEditingSurface !== 'document' || !state.selectedSourceRange) return null
-  const range = state.selectedSourceRange
-  const source = state.workspace.files[range.filePath]?.contents
-  if (source === undefined) return null
-  return {
-    surface: 'document',
-    filePath: range.filePath,
-    startOffset: range.start.offset,
-    endOffset: range.end.offset,
-    expectedSource: source,
-    expectedRevision: state.workspace.sourceRevision
-  }
+  return captureDocumentContentImportTarget(state)
 }
