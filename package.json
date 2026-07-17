@@ -10,6 +10,7 @@
     "dev:rust-debug": "pnpm --filter @tylina/desktop dev:rust-debug",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
+    "pretest": "cargo build --locked -p tylina-tinymist",
     "test": "pnpm -r --if-present test",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
     "prepare:tinymist": "node scripts/prepare-tinymist-lsp.mjs",
