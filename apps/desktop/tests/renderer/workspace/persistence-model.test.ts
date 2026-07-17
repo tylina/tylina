@@ -355,15 +355,19 @@ describe('workspace persistence model', () => {
   })
 
   test('applies opened draft, standalone file, and workspace results without changing their kind', () => {
-    const currentState = createInitialEditorStateFromWorkspace(
-      createWorkspaceState({
-        rootPath: draftRootPath,
-        mainFilePath: draftMainFilePath,
-        files: {
-          [draftMainFilePath]: '= Draft\n'
-        }
-      })
-    )
+    const currentState = {
+      ...createInitialEditorStateFromWorkspace(
+        createWorkspaceState({
+          rootPath: draftRootPath,
+          mainFilePath: draftMainFilePath,
+          files: {
+            [draftMainFilePath]: '= Draft\n'
+          }
+        })
+      ),
+      mode: 'split' as const,
+      activeEditingSurface: 'source' as const
+    }
 
     const fileMainPath = '/Users/example/Desktop/scratch.typ'
     const fileResult = applyPersistedWorkspaceOpenResultToState({
@@ -391,12 +395,19 @@ describe('workspace persistence model', () => {
       }
     })
     expect(fileResult.state.workspace.rootPath).toBe('/Users/example/Desktop')
+    expect(fileResult.state.mode).toBe('document')
+    expect(fileResult.state.activeEditingSurface).toBe('document')
+    expect(fileResult.session.mode).toBe('document')
     expect(fileResult.state.documentInteractionScope).toBe('entry')
     expect(fileResult.recentEntries[0]?.kind).toBe('file')
 
     const workspaceMainPath = '/Users/example/workspace/book/main.typ'
     const workspaceResult = applyPersistedWorkspaceOpenResultToState({
-      currentState: fileResult.state,
+      currentState: {
+        ...fileResult.state,
+        mode: 'split',
+        activeEditingSurface: 'source'
+      },
       sidebarCollapsed: true,
       hasDocumentIntelligence: false,
       recentEntries: fileResult.recentEntries,
@@ -420,11 +431,17 @@ describe('workspace persistence model', () => {
       }
     })
     expect(workspaceResult.state.workspace.rootPath).toBe('/Users/example/workspace/book')
+    expect(workspaceResult.state.mode).toBe('document')
+    expect(workspaceResult.state.activeEditingSurface).toBe('document')
     expect(workspaceResult.state.documentInteractionScope).toBe('workspace')
     expect(workspaceResult.recentEntries[0]?.kind).toBe('workspace')
 
     const draftResult = applyPersistedWorkspaceOpenResultToState({
-      currentState: workspaceResult.state,
+      currentState: {
+        ...workspaceResult.state,
+        mode: 'split',
+        activeEditingSurface: 'source'
+      },
       sidebarCollapsed: true,
       hasDocumentIntelligence: false,
       recentEntries: workspaceResult.recentEntries,
@@ -448,6 +465,8 @@ describe('workspace persistence model', () => {
       }
     })
     expect(draftResult.state.workspace.rootPath).toBe(draftRootPath)
+    expect(draftResult.state.mode).toBe('document')
+    expect(draftResult.state.activeEditingSurface).toBe('document')
     expect(draftResult.state.documentInteractionScope).toBe('entry')
     expect(draftResult.recentEntries.map((entry) => entry.kind)).toEqual([
       'untitled',

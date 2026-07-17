@@ -9,6 +9,7 @@ import {
   IconFileTypography,
   IconFolder,
   IconFolderPlus,
+  IconInfoCircle,
   IconPhoto
 } from '@tabler/icons-react'
 import type { Icon } from '@tabler/icons-react'
@@ -52,7 +53,8 @@ interface PendingWorkspaceTransfer {
   importRequest?: WorkspaceImportEntriesRequest
 }
 
-const WORKSPACE_FILE_SINGLE_CLICK_DELAY_MS = 200
+const WORKSPACE_SOURCE_OPEN_HINT_DELAY_MS = 500
+const WORKSPACE_SOURCE_OPEN_HINT_DURATION_MS = 3200
 
 export function WorkspaceFileTree({
   workspace,
@@ -68,6 +70,7 @@ export function WorkspaceFileTree({
   onMoveWorkspaceEntry,
   onImportWorkspaceEntries,
   resolveDroppedFilePath,
+  isSourceVisible,
   onOpenSourceFile,
   onSwitchMainFile,
   onContextMenu
@@ -85,6 +88,7 @@ export function WorkspaceFileTree({
   onMoveWorkspaceEntry: (request: WorkspaceMoveEntryRequest) => void
   onImportWorkspaceEntries: (request: WorkspaceImportEntriesRequest) => void
   resolveDroppedFilePath?: (file: File) => string
+  isSourceVisible: boolean
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
   onContextMenu: (
@@ -96,12 +100,16 @@ export function WorkspaceFileTree({
   const [dropTargetPath, setDropTargetPath] = useState<string | null>(null)
   const [pendingTransfer, setPendingTransfer] =
     useState<PendingWorkspaceTransfer | null>(null)
-  const [pendingSourceOpenPath, setPendingSourceOpenPath] = useState<string | null>(null)
-  const pendingSourceOpenTimerRef = useRef<number | null>(null)
+  const [isSourceOpenHintVisible, setIsSourceOpenHintVisible] = useState(false)
+  const sourceOpenHintDelayTimerRef = useRef<number | null>(null)
+  const sourceOpenHintDismissTimerRef = useRef<number | null>(null)
 
   useEffect(() => () => {
-    if (pendingSourceOpenTimerRef.current !== null) {
-      window.clearTimeout(pendingSourceOpenTimerRef.current)
+    if (sourceOpenHintDelayTimerRef.current !== null) {
+      window.clearTimeout(sourceOpenHintDelayTimerRef.current)
+    }
+    if (sourceOpenHintDismissTimerRef.current !== null) {
+      window.clearTimeout(sourceOpenHintDismissTimerRef.current)
     }
   }, [])
   const visibleTreeItems = createVisibleWorkspaceTreeItems({
@@ -123,36 +131,47 @@ export function WorkspaceFileTree({
     currentMainFilePath: workspace.mainFilePath
   }
 
-  const cancelPendingSourceOpen = (): void => {
-    if (pendingSourceOpenTimerRef.current !== null) {
-      window.clearTimeout(pendingSourceOpenTimerRef.current)
-      pendingSourceOpenTimerRef.current = null
+  const dismissSourceOpenHint = (): void => {
+    if (sourceOpenHintDelayTimerRef.current !== null) {
+      window.clearTimeout(sourceOpenHintDelayTimerRef.current)
+      sourceOpenHintDelayTimerRef.current = null
     }
-    setPendingSourceOpenPath(null)
+    if (sourceOpenHintDismissTimerRef.current !== null) {
+      window.clearTimeout(sourceOpenHintDismissTimerRef.current)
+      sourceOpenHintDismissTimerRef.current = null
+    }
+    setIsSourceOpenHintVisible(false)
+  }
+
+  const showSourceOpenHint = (): void => {
+    dismissSourceOpenHint()
+    sourceOpenHintDelayTimerRef.current = window.setTimeout(() => {
+      sourceOpenHintDelayTimerRef.current = null
+      setIsSourceOpenHintVisible(true)
+      sourceOpenHintDismissTimerRef.current = window.setTimeout(() => {
+        sourceOpenHintDismissTimerRef.current = null
+        setIsSourceOpenHintVisible(false)
+      }, WORKSPACE_SOURCE_OPEN_HINT_DURATION_MS)
+    }, WORKSPACE_SOURCE_OPEN_HINT_DELAY_MS)
   }
 
   const handleFileClick = (
     event: MouseEvent<HTMLButtonElement>,
     item: WorkspaceSidebarTreeFile
   ): void => {
-    cancelPendingSourceOpen()
     if (!item.canOpenAsSource || event.detail > 1) return
 
-    if (!item.canOpenAsMain || event.detail === 0) {
-      onOpenSourceFile(item.path)
+    if (item.canOpenAsMain && !isSourceVisible) {
+      showSourceOpenHint()
       return
     }
 
-    setPendingSourceOpenPath(item.path)
-    pendingSourceOpenTimerRef.current = window.setTimeout(() => {
-      pendingSourceOpenTimerRef.current = null
-      setPendingSourceOpenPath(null)
-      onOpenSourceFile(item.path)
-    }, WORKSPACE_FILE_SINGLE_CLICK_DELAY_MS)
+    dismissSourceOpenHint()
+    onOpenSourceFile(item.path)
   }
 
   const handleFileDoubleClick = (item: WorkspaceSidebarTreeFile): void => {
-    cancelPendingSourceOpen()
+    dismissSourceOpenHint()
     if (item.canOpenAsMain) onSwitchMainFile(item.path)
   }
 
@@ -292,7 +311,7 @@ export function WorkspaceFileTree({
             type="button"
             title={item.relativePath}
             onClick={() => {
-              cancelPendingSourceOpen()
+              dismissSourceOpenHint()
               onToggleFolder(item.path)
             }}
             onContextMenu={(event) => onContextMenu(event, item)}
@@ -326,9 +345,7 @@ export function WorkspaceFileTree({
       <button
         className="workspaceFileButton"
         data-workspace-tree-row
-        data-active={
-          (pendingSourceOpenPath ?? activeTreeItemPath) === item.path ? 'true' : 'false'
-        }
+        data-active={activeTreeItemPath === item.path ? 'true' : 'false'}
         data-main={item.isMain ? 'true' : 'false'}
         data-document-invisible={item.isDocumentInvisible ? 'true' : 'false'}
         data-document-focus={item.isDocumentFocus ? 'true' : 'false'}
@@ -475,6 +492,12 @@ export function WorkspaceFileTree({
             setPendingTransfer(null)
           }}
         />
+      ) : null}
+      {isSourceOpenHintVisible ? (
+        <div className="workspaceSourceOpenHint" role="status" aria-live="polite">
+          <IconInfoCircle size={16} stroke={1.8} aria-hidden="true" />
+          <span>{t('workspace.typstSourceOpenHint')}</span>
+        </div>
       ) : null}
     </section>
   )

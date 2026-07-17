@@ -759,6 +759,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
+        isSourceVisible={workspaceSessionSurfaceKind === 'editor' && shouldShowSplitSurface}
         onRequestOpenItem={handleRequestOpenItem}
         onCreateDraft={handleCreateDraftWorkspace}
         onOpenRecentEntry={handleOpenRecentEntry}
@@ -995,5 +996,4 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       selectSourceEditorRange(currentState, filePath, source, selection)
     )
   }
-
 }

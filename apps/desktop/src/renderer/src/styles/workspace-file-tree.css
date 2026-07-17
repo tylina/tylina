@@ -60,6 +60,32 @@
   background: var(--tylina-surface-hover);
 }
 
+.workspaceSourceOpenHint {
+  position: fixed;
+  z-index: 38;
+  bottom: 20px;
+  left: 50%;
+  display: inline-flex;
+  max-width: min(520px, calc(100vw - 40px));
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
+  box-shadow: var(--tylina-shadow-raised);
+  font-size: 12px;
+  line-height: 1.4;
+  transform: translateX(-50%);
+}
+
+.workspaceSourceOpenHint svg {
+  flex: 0 0 auto;
+  color: var(--tylina-text-muted);
+}
+
 .workspaceTreeInlineEditor {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);

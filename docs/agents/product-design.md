@@ -92,6 +92,8 @@ Document 的上下文 chrome 只属于 pointer modality，不是常驻 toolbar�
 - 隐藏控件不应占据可点击热区，避免拦截文档交互。
 - 不显示常驻 toolbar、状态栏、字数面板、错误面板或 inspector。
 
+首次启动默认只显示 Document；工作区侧栏收起，Split 关闭。打开单个文件、新建 Draft，或为无 main 工作区第一次选择 main 时，也先进入 Document-only。
+
 空文档也直接进入可写状态，不显示 landing page。首次真实内容尚未准备好时，使用 loading 状态，而不是展示示例正文。
 
 ## Document Surface
@@ -169,7 +171,7 @@ Files:
 - 同级文件夹排在文件前；文件夹默认折叠。
 - 活动 Source 文件变化时，默认展开它的祖先目录；用户随后可以手动收起。
 - 活动文件被收起时，由最近可见祖先目录承接高亮；切到新文件后再展开新路径。
-- 单击任意可编辑 UTF-8 文件都在 Source 打开；文件行先立即显示 active 反馈，只有可双击切换 main 的 `.typ` 在短暂双击判定后才打开 Source，其它文本立即打开。双击 `.typ` 取消待定的 Source 打开并切换 main file。非 `.typ` 使用纯文本编辑，不显示虚假的 Typst completion、diagnostics 或 rename。
+- 单击非 `.typ` 的可编辑 UTF-8 文件会立即打开双栏并在 Source 显示；单击 `.typ` 只有在 Source 已经可见时才切换活动文件，Document-only 保持当前文档并短暂提示可双击设为 main 或手动打开双栏。双击 `.typ` 立即切换 main file，并保持当前 Document 或 Split 模式。非 `.typ` 使用对应的 Monaco 原生语言模式或纯文本编辑，不显示虚假的 Typst completion、diagnostics 或 rename。
 - 当前 main 只是一种编译入口，不应让其祖先目录永久无法收起。
 - `.typ` 文件右键菜单提供三个彼此独立的低干扰角色开关：`Main file` 是唯一编译入口，再次关闭当前 Main 会回到 no-main workspace；`Ignore in Document` 可同时标记多个文件，使 Document 不进入这些文件；`Focus in Document` 全 workspace 唯一，使 Document 只进入该文件。文件行右侧用紧凑 `MAIN`、`IGNORE`、`FOCUS` 后缀显示已生效角色，不另加常驻控制按钮。Main 可以与另外任一角色共存，Ignore 与 Focus 对同一文件互斥。`template.typ` 与 `lib.typ` 在没有用户覆盖时默认 Ignore，其它 `.typ` 默认都不启用；用户显式关闭默认 Ignore 后必须记住可见覆盖。角色只约束 Document navigation/edit target，不阻止 Source 打开、编译 import 或资源解析。普通单击若先命中被排除或 workspace 外文件（包括整页模板背景），nearest mapping 跳过该候选并继续选择允许文件中几何距离最近的真实 target；没有合法 target 才保持当前 caret/selection。双击、拖选与 hover 不改投其它文件。
 - 文件树搜索匹配文件/文件夹名称、相对路径和已加载文本内容，并显示命中文件的祖先目录；`.git` 内部不进入列表，普通 dotfile 仍可见。
@@ -263,7 +265,7 @@ Typesetter 的 magnifier、色觉模拟和 centered scrolling 值得作为阅读
 - Draft 是 Tylina app data 中的真实 `.typ` 文件，可以有多个、可改名、自动恢复。
 - 只有 Save、Save As 或明确保存动作才把 Draft 移到用户选择的位置。
 - 单文件直接编辑该文件。
-- Workspace 打开目录后可以没有 main；用户双击 `.typ` 才设为 main。双击切换 main 只改变编译入口，保持当前 Document 或 Split 模式，不能先按单击语义打开 Source。重新打开时可以恢复上次 main。
+- Workspace 打开目录后可以没有 main；用户双击 `.typ` 才设为 main。第一次选择 main 进入 Document-only；已有 main 后再双击切换，只改变编译入口并保持当前 Document 或 Split 模式，不能先按单击语义打开 Source。重新打开时可以恢复上次 main。
 - Main、Ignore in Document 与 Focus in Document 属于 Tylina app-data 中的 workspace session 偏好；真实项目旁不写 metadata。文件/目录重命名时这些路径随 workspace path remap，删除文件时清理失效角色。
 - 打开新的目录时，旧 Source 与 Document 立即退出，不继续显示上一个项目内容。
 - 文件选择器优先回到上次打开位置的同级目录，减少重复导航。

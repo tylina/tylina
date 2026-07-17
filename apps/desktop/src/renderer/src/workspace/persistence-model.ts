@@ -370,7 +370,9 @@ export function applyPersistedWorkspaceOpenResultToState({
     sidebarCollapsed,
     currentWorkspaceRootPath: workspaceRecord.rootPath,
     activeSourceFilePath: workspaceRecord.activeSourceFilePath,
-    mode: currentState.mode === 'split' ? 'split' : 'document',
+    mode: shouldKeepCurrentState
+      ? createPersistedEditorMode(currentState.mode)
+      : 'document',
     workspaces: [workspaceRecord],
     recentEntries: nextRecentEntries
   }

@@ -211,7 +211,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 ## Monaco 与 LSP 生命周期
 
 - 每个 materialized Source document 有稳定 URI 与 Monaco model；model 由 workspace source repository 持有，Source view 只 attach/detach，不能在 mode switch/unmount 时 dispose 或用 prop `setValue` 重建。
-- Workspace 切换、active file 切换和 main pin 是不同状态；单击文件只改变 active Source，双击才改变 main。
+- Workspace 切换、active file 切换和 main pin 是不同状态；Source 可见时单击文件只改变 active Source，Document-only 单击 `.typ` 不改变编辑器状态，单击其它文本才打开 Source，双击 `.typ` 才改变 main。
 - LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。Transient Lens 只绑定/解绑当前 unique session 的 model/context，不能每次开关 Lens 重复注册整套 Monaco provider；跨 session cache scope 必须包含 session/version/range。
 - Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。
 - `.typ` Source editor 使用 `typst` language id；workspace 内其它可安全解码的 UTF-8 文件使用稳定 Monaco model 和 `plaintext`，但不注册 Typst LSP provider。Lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。

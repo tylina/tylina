@@ -125,7 +125,7 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Files')
   })
 
-  test('uses icon rows and separates source-file open from main-file switch in Files view', () => {
+  test('keeps Typst clicks in Document view while other text opens Source immediately', () => {
     vi.useFakeTimers()
     const onOpenSourceFile = vi.fn()
     const onSwitchMainFile = vi.fn()
@@ -159,9 +159,9 @@ describe('WorkspaceSidebar', () => {
                 isActive: true,
                 isVirtual: false,
                 hasUnsavedChanges: false,
-                sourceFileCount: 2,
+                sourceFileCount: 3,
                 resourceCount: 1,
-                entryCount: 3,
+                entryCount: 4,
                 mainFilePath: '/Users/example/workspace/paper/main.typ',
                 files: [],
                 treeItems: [
@@ -216,6 +216,18 @@ describe('WorkspaceSidebar', () => {
                     canOpenAsSource: false,
                     canOpenAsMain: false,
                     fileKind: 'image'
+                  },
+                  {
+                    kind: 'file',
+                    path: '/Users/example/workspace/paper/notes.md',
+                    name: 'notes.md',
+                    relativePath: 'notes.md',
+                    depth: 0,
+                    isMain: false,
+                    isActive: false,
+                    canOpenAsSource: true,
+                    canOpenAsMain: false,
+                    fileKind: 'other'
                   }
                 ],
                 resources: [
@@ -251,20 +263,30 @@ describe('WorkspaceSidebar', () => {
     click(container, '[title="chapters/intro.typ"]')
     expect(container.querySelector('[title="chapters/intro.typ"]')?.getAttribute(
       'data-active'
-    )).toBe('true')
+    )).toBe('false')
     expect(onOpenSourceFile).not.toHaveBeenCalled()
-    act(() => vi.runOnlyPendingTimers())
-    expect(onOpenSourceFile).toHaveBeenCalledWith(
-      '/Users/example/workspace/paper/chapters/intro.typ'
+    expect(screenText(container)).not.toContain('Double-click to make this the main file')
+    act(() => vi.advanceTimersByTime(499))
+    expect(screenText(container)).not.toContain('Double-click to make this the main file')
+    act(() => vi.advanceTimersByTime(1))
+    expect(screenText(container)).toContain(
+      'Double-click to make this the main file, or open Split to view its source.'
     )
+    act(() => vi.runOnlyPendingTimers())
+    expect(screenText(container)).not.toContain('Double-click to make this the main file')
+    expect(onOpenSourceFile).not.toHaveBeenCalled()
     expect(onSwitchMainFile).not.toHaveBeenCalled()
 
-    const sourceOpenCallCount = onOpenSourceFile.mock.calls.length
     doubleClick(container, '[title="chapters/intro.typ"]')
     act(() => vi.runOnlyPendingTimers())
-    expect(onOpenSourceFile).toHaveBeenCalledTimes(sourceOpenCallCount)
+    expect(onOpenSourceFile).not.toHaveBeenCalled()
     expect(onSwitchMainFile).toHaveBeenCalledWith(
       '/Users/example/workspace/paper/chapters/intro.typ'
+    )
+
+    click(container, '[title="notes.md"]')
+    expect(onOpenSourceFile).toHaveBeenCalledWith(
+      '/Users/example/workspace/paper/notes.md'
     )
 
     click(container, '[title="images"]')

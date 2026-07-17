@@ -54,6 +54,7 @@ export function WorkspaceSidebar({
   onOpenRecentEntry,
   onDeleteRecentEntry,
   onRenameRecentEntry = () => undefined,
+  isSourceVisible = false,
   onOpenSourceFile,
   onSwitchMainFile,
   onToggleMainFile = onSwitchMainFile,
@@ -77,6 +78,7 @@ export function WorkspaceSidebar({
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
   onRenameRecentEntry?: (entry: WorkspaceSidebarRecentEntry, name: string) => void
+  isSourceVisible?: boolean
   onOpenSourceFile: (filePath: string) => void
   onSwitchMainFile: (filePath: string) => void
   onToggleMainFile?: (filePath: string) => void
@@ -338,6 +340,7 @@ export function WorkspaceSidebar({
                         toggleWorkspaceFolderPath(currentPaths, folderPath)
                       )
                     }
+                    isSourceVisible={isSourceVisible}
                     onOpenSourceFile={onOpenSourceFile}
                     onSwitchMainFile={onSwitchMainFile}
                     onRequestEdit={(request) => {
