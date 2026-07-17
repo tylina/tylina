@@ -66,7 +66,7 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
         let mut page_closest_point = closest_point;
         let mut page_closest_height = closest_height;
 
-        if let Some((point, height)) = find_caret_in_frame(
+        for (point, height) in find_carets_in_frame(
             &page.frame,
             span,
             offset,
@@ -434,30 +434,34 @@ fn element_point_for_source_offset(
     Some((point.x.to_pt(), point.y.to_pt(), size.y.to_pt()))
 }
 
-fn find_caret_in_frame(
+fn find_carets_in_frame(
     frame: &Frame,
     span: Span,
     offset: usize,
     min_distance: &mut u64,
     closest_point: &mut Point,
     closest_height: &mut Abs,
-) -> Option<(Point, Abs)> {
+) -> Vec<(Point, Abs)> {
+    let mut positions = Vec::new();
+
     for &(mut pos, ref item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
                 let mut group_distance = *min_distance;
                 let mut group_closest_point = Point::default();
                 let mut group_closest_height = Abs::zero();
-                if let Some((point, height)) = find_caret_in_frame(
-                    &group.frame,
-                    span,
-                    offset,
-                    &mut group_distance,
-                    &mut group_closest_point,
-                    &mut group_closest_height,
-                ) {
-                    return Some((point + pos, height));
-                }
+                positions.extend(
+                    find_carets_in_frame(
+                        &group.frame,
+                        span,
+                        offset,
+                        &mut group_distance,
+                        &mut group_closest_point,
+                        &mut group_closest_height,
+                    )
+                    .into_iter()
+                    .map(|(point, height)| (point + pos, height)),
+                );
 
                 if group_distance < *min_distance {
                     *min_distance = group_distance;
@@ -466,6 +470,7 @@ fn find_caret_in_frame(
                 }
             }
             FrameItem::Text(text) => {
+                let mut exact_position = None;
                 for glyph in &text.glyphs {
                     let width = glyph.x_advance.at(text.size);
                     if glyph.span.0 == span {
@@ -475,13 +480,15 @@ fn find_caret_in_frame(
                             let mut point =
                                 cursor_point_for_glyph(pos, width, glyph_start, glyph_end, offset);
                             point.y = text_caret_bottom_y(text, pos.y);
-                            return Some((point, text.size));
+                            exact_position.get_or_insert((point, text.size));
                         }
 
                         let distance = if offset < glyph_start {
                             glyph_start - offset
-                        } else {
+                        } else if offset > glyph_end {
                             offset - glyph_end
+                        } else {
+                            0
                         } as u64;
                         if distance < *min_distance {
                             *min_distance = distance;
@@ -506,12 +513,16 @@ fn find_caret_in_frame(
 
                     pos.x += width;
                 }
+
+                if let Some(position) = exact_position {
+                    positions.push(position);
+                }
             }
             _ => {}
         }
     }
 
-    None
+    positions
 }
 
 fn cursor_point_for_glyph(

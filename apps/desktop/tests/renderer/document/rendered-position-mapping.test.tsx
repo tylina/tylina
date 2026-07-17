@@ -45,7 +45,7 @@ describe('Document rendered position mapping', () => {
       kind: 'text' as const
     }
     const bodyPosition = {
-      pageIndex: 2,
+      pageIndex: 0,
       x: 80,
       y: 110,
       height: 18,
@@ -86,7 +86,7 @@ describe('Document rendered position mapping', () => {
         workspaceRootPath: rendered.workspace.rootPath,
         filePath: range.filePath,
         offset: range.start.offset,
-        pageIndex: 2,
+        pageIndex: 0,
         pagePoint: { x: 82, y: 120 },
         renderGeneration: rendered.workspace.renderGeneration,
         sourceRevision: rendered.workspace.sourceRevision

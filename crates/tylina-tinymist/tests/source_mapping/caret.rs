@@ -75,6 +75,36 @@ fn maps_source_offset_to_rendered_positions_with_tinymist_cursor_mapping() {
 }
 
 #[test]
+fn maps_source_offset_to_every_rendered_occurrence_on_the_same_page() {
+    let source = "#set page(width: 420pt, height: 800pt, margin: 20pt)\n#outline()\n= Tylina\n= Typst preview sample.\n";
+    let heading_offset = source
+        .find("Typst preview sample.")
+        .expect("fixture has a heading")
+        + "Typst ".len();
+
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, heading_offset)
+        .expect("source offset mapping should run");
+
+    assert!(
+        positions.len() >= 2,
+        "the outline entry and body heading should both keep a caret position: {positions:?}",
+    );
+    assert!(
+        positions.iter().all(|position| position.page_index == 0),
+        "the regression requires both rendered occurrences on the same page: {positions:?}",
+    );
+    assert!(
+        positions
+            .windows(2)
+            .any(|pair| (pair[0].y - pair[1].y).abs() > 1.0),
+        "the returned positions should identify distinct rendered occurrences: {positions:?}",
+    );
+}
+
+#[test]
 fn maps_caret_offsets_to_text_glyph_edges() {
     let source = "#set page(margin: 20pt)\n#set text(size: 16pt)\nAlpha.\n";
     let alpha_start = source.find("Alpha").expect("fixture has text");

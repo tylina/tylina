@@ -11,8 +11,8 @@ const selectedRange = {
 describe('Document rendered position preference', () => {
   test('keeps every duplicate caret but makes the clicked occurrence primary', () => {
     const outlinePosition = { pageIndex: 0, x: 40, y: 80, height: 12, kind: 'text' as const }
-    const headingStart = { pageIndex: 2, x: 60, y: 120, height: 18, kind: 'text' as const }
-    const clickedHeading = { pageIndex: 2, x: 110, y: 120, height: 18, kind: 'text' as const }
+    const headingStart = { pageIndex: 0, x: 60, y: 120, height: 18, kind: 'text' as const }
+    const clickedHeading = { pageIndex: 0, x: 110, y: 120, height: 18, kind: 'text' as const }
 
     expect(prioritizeRenderedPositionsForPoint({
       positions: [outlinePosition, headingStart, clickedHeading],
@@ -20,7 +20,7 @@ describe('Document rendered position preference', () => {
         workspaceRootPath: '/project',
         filePath: '/project/main.typ',
         offset: 12,
-        pageIndex: 2,
+        pageIndex: 0,
         pagePoint: { x: 112, y: 130 },
         renderGeneration: 7,
         sourceRevision: 4
