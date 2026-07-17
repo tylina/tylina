@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Book Block T</title>
+  <defs>
+    <linearGradient id="bg" x1="142" y1="112" x2="886" y2="918" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f3f6f7"/>
+      <stop offset="1" stop-color="#dfe6e9"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="170%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="28" flood-color="#42505a" flood-opacity=".24"/>
+    </filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="210" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <path d="M240 202h526l46 56v548l-46 42H240Z" fill="#fff"/>
+    <path d="M240 202h94v646h-94Z" fill="#2e8f98"/>
+    <path d="M334 202h432l46 56H380Z" fill="#dce8eb"/>
+    <path d="M408 332h308v114H614v292c0 34-27 62-62 62s-62-27-62-62V446h-82Z" fill="#26313d"/>
+    <path d="M766 258h46v548l-46 42Z" fill="#b8cbd0"/>
+  </g>
+</svg>

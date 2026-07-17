@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Paper Ribbon T</title>
+  <defs>
+    <linearGradient id="bg" x1="136" y1="108" x2="892" y2="920" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f3f6f9"/>
+      <stop offset="1" stop-color="#dfe6ee"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="262" y1="192" x2="612" y2="834" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#f2f5f8"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="24" stdDeviation="28" flood-color="#4b5b70" flood-opacity=".22"/>
+    </filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="224" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <path d="M208 246c0-38 31-68 68-68h472c38 0 68 31 68 68s-31 68-68 68H588v442c0 42-34 76-76 76s-76-34-76-76V314H276c-38 0-68-31-68-68Z" fill="url(#paper)"/>
+  </g>
+</svg>

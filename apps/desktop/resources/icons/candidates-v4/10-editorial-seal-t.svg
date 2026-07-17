@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Editorial Seal T</title>
+  <defs>
+    <linearGradient id="bg" x1="142" y1="112" x2="886" y2="918" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f6f8fa"/>
+      <stop offset="1" stop-color="#e3e8ee"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="210" fill="url(#bg)"/>
+  <circle cx="512" cy="512" r="346" fill="#35425a"/>
+  <path d="M264 274h496l24 174h-38c-16-84-68-124-156-120l-22 1v352c0 60 25 96 76 108v34H380v-34c51-12 76-48 76-108V329l-22-1c-88-4-140 36-156 120h-38Z" fill="#fff"/>
+</svg>

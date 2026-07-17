@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Soft Hook t</title>
+  <defs>
+    <linearGradient id="bg" x1="148" y1="112" x2="882" y2="918" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f7fafb"/>
+      <stop offset="1" stop-color="#e5edf1"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="210" fill="url(#bg)"/>
+  <path d="M438 174h146v184h150c36 0 66 30 66 66s-30 66-66 66H584v218c0 63 31 94 93 94 35 0 69-11 101-34v128c-44 25-94 38-150 38-127 0-190-69-190-207V490H314c-36 0-66-30-66-66s30-66 66-66h124Z" fill="#287985"/>
+  <path d="M584 708c0 63 31 94 93 94 22 0 44-5 65-14-34 61-91 91-171 91-89 0-133-51-133-152Z" fill="#4fb7b3"/>
+</svg>

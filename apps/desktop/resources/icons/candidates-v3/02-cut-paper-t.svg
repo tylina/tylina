@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Cut Paper T</title>
+  <defs>
+    <linearGradient id="bg" x1="132" y1="106" x2="898" y2="924" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#84c6f4"/>
+      <stop offset="1" stop-color="#647de0"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="254" y1="186" x2="750" y2="840" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#edf2f7"/>
+    </linearGradient>
+    <mask id="cut">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M320 304c0-31 25-56 56-56h272c31 0 56 25 56 56s-25 56-56 56h-74v350c0 34-28 62-62 62s-62-28-62-62V360h-74c-31 0-56-25-56-56Z" fill="#000"/>
+    </mask>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#2d477d" flood-opacity=".27"/>
+    </filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="224" fill="url(#bg)"/>
+  <path d="M238 170h548v684H238Z" fill="url(#paper)" mask="url(#cut)" filter="url(#shadow)"/>
+  <path d="m650 718 136 136H650Z" fill="#d7e5f6"/>
+  <path d="m650 718 136 136V718Z" fill="#fff"/>
+</svg>

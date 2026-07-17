@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1660 1260">
+  <title>Tylina paper T icon candidates v3</title>
+  <rect width="1660" height="1260" fill="#e8edf2"/>
+  <text x="70" y="72" fill="#26313f" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="40" font-weight="680">Tylina — paper T studies v3</text>
+  <text x="70" y="108" fill="#657181" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="20">Lightweight document forms: ribbon, cut paper, open folio, frosted sheets, editorial sheet, origami, tiles, emboss.</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="21" fill="#3b4655" text-anchor="middle">
+    <g transform="translate(70 150)"><image href="01-paper-ribbon-t.svg" width="340" height="340"/><text x="170" y="376">01 · Paper Ribbon T</text></g>
+    <g transform="translate(460 150)"><image href="02-cut-paper-t.svg" width="340" height="340"/><text x="170" y="376">02 · Cut Paper T</text></g>
+    <g transform="translate(850 150)"><image href="03-open-folio-t.svg" width="340" height="340"/><text x="170" y="376">03 · Open Folio T</text></g>
+    <g transform="translate(1240 150)"><image href="04-frosted-t.svg" width="340" height="340"/><text x="170" y="376">04 · Frosted T</text></g>
+    <g transform="translate(70 600)"><image href="05-editorial-sheet-t.svg" width="340" height="340"/><text x="170" y="376">05 · Editorial Sheet T</text></g>
+    <g transform="translate(460 600)"><image href="06-origami-t.svg" width="340" height="340"/><text x="170" y="376">06 · Origami T</text></g>
+    <g transform="translate(850 600)"><image href="07-paper-tile-t.svg" width="340" height="340"/><text x="170" y="376">07 · Paper Tile T</text></g>
+    <g transform="translate(1240 600)"><image href="08-embossed-t.svg" width="340" height="340"/><text x="170" y="376">08 · Embossed T</text></g>
+  </g>
+</svg>

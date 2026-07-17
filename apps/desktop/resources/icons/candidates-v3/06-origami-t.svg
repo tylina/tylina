@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Origami T</title>
+  <defs>
+    <linearGradient id="bg" x1="130" y1="106" x2="898" y2="924" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8dc8f1"/>
+      <stop offset="1" stop-color="#7487e4"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="220" y1="190" x2="626" y2="824" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#ebf1f7"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#344e8e" flood-opacity=".26"/>
+    </filter>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="224" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <path d="M188 196h648L718 354H594v444l-82-70-82 70V354H306Z" fill="url(#paper)"/>
+    <path d="m430 354 82 74 82-74Z" fill="#b8caee"/>
+    <path d="M188 196 306 354h124V196Z" fill="#f3f7fa"/>
+    <path d="m594 196 124 158 118-158Z" fill="#dbe5f3"/>
+  </g>
+</svg>

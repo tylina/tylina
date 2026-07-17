@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Indigo Slab T</title>
+  <rect x="64" y="64" width="896" height="896" rx="210" fill="#59668f"/>
+  <path d="M196 202h632v174H602v362c0 55 26 94 78 118v34H344v-34c52-24 78-63 78-118V376H196Z" fill="#fff"/>
+  <path d="M344 856h336v34H344Z" fill="#dce3f2"/>
+</svg>
