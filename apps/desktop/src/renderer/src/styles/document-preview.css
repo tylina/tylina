@@ -91,14 +91,15 @@
   font: inherit;
 }
 
-.slidesModeControls button:hover:not(:disabled),
+.slidesModeControls button:hover:not(:disabled):not([aria-disabled='true']),
 .slidesModeControls button:focus-visible {
   color: var(--tylina-text);
   background: var(--tylina-surface-hover);
   outline: none;
 }
 
-.slidesModeControls button:disabled {
+.slidesModeControls button:disabled,
+.slidesModeControls button[aria-disabled='true'] {
   opacity: 0.34;
 }
 

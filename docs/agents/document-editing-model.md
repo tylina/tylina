@@ -453,7 +453,7 @@ Document preview 可以被动镜像 Source caret/range。镜像失败不阻塞 S
 
 Split 右侧 Document 获焦时，完整使用本文件规则。模式判断必须基于 active editing surface，而不是简单 `mode === 'document'`。
 
-Slides Mode 只把现有 Document view 限定为当前真实物理页。当前页仍使用同一 compiled mapping、target、input bridge、selection、Lens 与 pointer 状态机；不能改用图片、替代 DOM、可见文字匹配或页面特例。反馈首次出现或实际移动到另一页时切换页面；控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。正文键盘事件不得被控制条的 Presenter 风格快捷键接管。
+Slides Mode 只把现有 Document view 限定为当前真实物理页。当前页仍使用同一 compiled mapping、target、input bridge、selection、Lens 与 pointer 状态机；不能改用图片、替代 DOM、可见文字匹配或页面特例。反馈首次出现或实际移动到另一页时切换页面；控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。正文键盘事件不得被控制条的 Presenter 风格快捷键接管。控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，反向翻页不能要求重新点击。
 
 ## IME
 

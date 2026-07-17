@@ -118,6 +118,8 @@ export function SlidesModeControls({
     return null
   }
 
+  const atFirstPage = controller.currentOrdinal === 0
+  const atLastPage = controller.currentOrdinal === controller.pageCount - 1
   const openPageJump = (): void => {
     setPageJumpValue(String(controller.currentOrdinal + 1))
     setPageJumpOpen(true)
@@ -175,9 +177,11 @@ export function SlidesModeControls({
       tabIndex={0}
     >
       <button
+        aria-disabled={atFirstPage}
         aria-label={t('presenter.previous')}
-        disabled={controller.currentOrdinal === 0}
-        onClick={() => controller.applyPageAction('previous-page')}
+        onClick={() => {
+          if (!atFirstPage) controller.applyPageAction('previous-page')
+        }}
         type="button"
       >
         <IconChevronLeft aria-hidden="true" size={16} stroke={1.8} />
@@ -214,9 +218,11 @@ export function SlidesModeControls({
         </button>
       )}
       <button
+        aria-disabled={atLastPage}
         aria-label={t('presenter.next')}
-        disabled={controller.currentOrdinal === controller.pageCount - 1}
-        onClick={() => controller.applyPageAction('next-page')}
+        onClick={() => {
+          if (!atLastPage) controller.applyPageAction('next-page')
+        }}
         type="button"
       >
         <IconChevronRight aria-hidden="true" size={16} stroke={1.8} />

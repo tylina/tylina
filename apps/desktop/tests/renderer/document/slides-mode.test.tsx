@@ -143,6 +143,44 @@ describe('Slides Mode document navigation', () => {
     expect(currentPage()).toBe('1')
   })
 
+  test('keeps a focused navigation button usable after a held key reaches the page boundary', async () => {
+    await renderHarness(0)
+    const nextButton = container!.querySelector<HTMLButtonElement>(
+      '[aria-label="Next slide"]'
+    )!
+
+    nextButton.focus()
+    expect(document.activeElement).toBe(nextButton)
+
+    await pressKey(nextButton, 'ArrowRight')
+    await pressKey(nextButton, 'ArrowRight', true)
+    await pressKey(nextButton, 'ArrowRight', true)
+    expect(currentPage()).toBe('2')
+
+    expect(nextButton.disabled).toBe(false)
+    expect(nextButton.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(nextButton)
+
+    await pressKey(document.activeElement!, 'ArrowLeft')
+    expect(currentPage()).toBe('1')
+    expect(document.activeElement).toBe(nextButton)
+
+    const previousButton = container!.querySelector<HTMLButtonElement>(
+      '[aria-label="Previous slide"]'
+    )!
+    previousButton.focus()
+    await pressKey(previousButton, 'ArrowLeft')
+    await pressKey(previousButton, 'ArrowLeft', true)
+    expect(currentPage()).toBe('0')
+    expect(previousButton.disabled).toBe(false)
+    expect(previousButton.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(previousButton)
+
+    await pressKey(document.activeElement!, 'ArrowRight')
+    expect(currentPage()).toBe('1')
+    expect(document.activeElement).toBe(previousButton)
+  })
+
   test('enters Presenter from the current page and exits only from the focused controls', async () => {
     const onEnterPresenter = vi.fn()
     const onExit = vi.fn()
@@ -215,9 +253,9 @@ function Harness({
   )
 }
 
-async function pressKey(target: Element, key: string): Promise<void> {
+async function pressKey(target: Element, key: string, repeat = false): Promise<void> {
   await act(async () => {
-    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }))
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, repeat }))
   })
 }
 
