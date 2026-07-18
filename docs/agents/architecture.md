@@ -110,6 +110,8 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 
 `crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、semantic target 和增量 render artifact。
 
+同一进程中的 universe 共享 HTTP package registry；同一 package spec 的首次解析串行完成，缓存目录完全就绪后才允许其它 compile 使用。不同 package 的解析不互相阻塞。
+
 Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `OrangeX4/tinymist` 的 `feat/tylina`，并保持改动最小、可上游。生产构建固定远端 commit 或 tag；本地 checkout 只用于研究，不能影响可复现构建。
 
 仓库根目录的 `local/` 全部是可选研究参考，不是 test、benchmark、build、package 或 runtime 输入。JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布包，Rust 依赖必须来自 Cargo lockfile 固定的 crates.io/git source；默认 fixture 必须随 Tylina 仓库提交。没有任何 `local/` checkout 时，CI、开发构建和发行构建仍应完整工作。

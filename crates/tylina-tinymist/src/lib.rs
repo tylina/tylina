@@ -14,6 +14,7 @@ mod markdown;
 mod markdown_math;
 mod math;
 mod mermaid;
+mod package_registry;
 mod rendered;
 mod session;
 mod source;
@@ -41,6 +42,8 @@ pub use markdown::{
 };
 pub use math::{MathPlacement, create_math_insertion_source};
 pub use mermaid::{MermaidEditorInspection, MermaidEditorModel, create_mermaid_source};
+#[doc(hidden)]
+pub use package_registry::TylinaPackageRegistry;
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use source_command::{prepare_source_command, prepare_source_command_with_value};
 pub use source_edit::prepare_source_edit;

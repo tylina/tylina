@@ -3,12 +3,12 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-use crate::SourceMappingError;
+use crate::{SourceMappingError, package_registry::TylinaPackageRegistry};
 use tinymist_world::{
     args::CompileFontArgs,
     font::FontResolverImpl,
     mock::MockWorkspaceWorldExt,
-    package::{RegistryPathMapper, registry::HttpRegistry},
+    package::RegistryPathMapper,
     system::SystemUniverseBuilder,
     vfs::{
         Vfs,
@@ -24,7 +24,7 @@ pub struct TylinaCompilerFeat;
 impl tinymist_world::CompilerFeat for TylinaCompilerFeat {
     type FontResolver = FontResolverImpl;
     type AccessModel = TylinaPathAccess;
-    type Registry = HttpRegistry;
+    type Registry = TylinaPackageRegistry;
 }
 
 pub(crate) type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompilerFeat>;
@@ -52,7 +52,7 @@ pub(crate) fn create_universe(
     workspace: &MockWorkspace,
     main_file: &Path,
 ) -> Result<TylinaUniverse, SourceMappingError> {
-    let registry = Arc::new(HttpRegistry::default());
+    let registry = package_registry();
     let resolver = Arc::new(RegistryPathMapper::new(registry.clone()));
     let access_model = TylinaPathAccess {
         workspace_root: workspace.root().to_path_buf(),
@@ -71,6 +71,13 @@ pub(crate) fn create_universe(
         system_font_resolver()?,
         None,
     ))
+}
+
+fn package_registry() -> Arc<TylinaPackageRegistry> {
+    static PACKAGE_REGISTRY: LazyLock<Arc<TylinaPackageRegistry>> =
+        LazyLock::new(|| Arc::new(TylinaPackageRegistry::default()));
+
+    Arc::clone(&PACKAGE_REGISTRY)
 }
 
 pub(crate) fn system_font_resolver() -> Result<Arc<FontResolverImpl>, SourceMappingError> {

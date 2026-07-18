@@ -22,6 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Install CJK test font
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes fonts-wqy-zenhei
+
       - uses: pnpm/action-setup@v4
         with:
           version: 11.9.0
@@ -52,6 +57,14 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-cargo-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-cargo-
+
+      - name: Cache Typst packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/typst/packages
+          key: ${{ runner.os }}-${{ runner.arch }}-typst-packages-${{ hashFiles('crates/tylina-tinymist/tests/**/*.rs', 'packages/document-intelligence/src/**/*.test.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-typst-packages-
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
