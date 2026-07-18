@@ -14,7 +14,7 @@ import {
 } from './durability-model'
 
 export interface WorkspaceSaveIssue {
-  kind: 'conflict' | 'error'
+  kind: 'conflict' | 'read-only' | 'error'
   paths: string[]
   detail?: string
 }
@@ -132,6 +132,16 @@ export function useWorkspaceDurability({
             resolveResult(false)
             return
           }
+          if (result.status === 'read-only') {
+            const nextIssue: WorkspaceSaveIssue = {
+              kind: 'read-only',
+              paths: result.paths
+            }
+            issueRef.current = nextIssue
+            setIssue(nextIssue)
+            resolveResult(false)
+            return
+          }
           updateBaseline(result.workspace)
           issueRef.current = null
           setIssue(null)
@@ -199,7 +209,7 @@ export function useWorkspaceDurability({
 
   const save = useCallback(async (): Promise<boolean> => {
     const entry = recentEntryRef.current
-    if (entry?.kind === 'untitled' || entry?.readOnly) {
+    if (entry?.kind === 'untitled' || issueRef.current?.kind === 'read-only') {
       return saveAs()
     }
     if (issueRef.current?.kind === 'conflict') return false
@@ -211,7 +221,7 @@ export function useWorkspaceDurability({
   ): Promise<boolean> => {
     try {
       const entry = recentEntryRef.current
-      if (hasUnsavedChanges && entry?.kind !== 'untitled' && !entry?.readOnly) {
+      if (hasUnsavedChanges && entry?.kind !== 'untitled') {
         const saved = await save()
         if (!saved) return false
       }
@@ -229,8 +239,8 @@ export function useWorkspaceDurability({
       !enabled ||
       !workspace.mainFilePath ||
       isDraft ||
-      recentEntry?.readOnly ||
       issue?.kind === 'conflict' ||
+      issue?.kind === 'read-only' ||
       !diskWorkspaceRef.current ||
       !isWorkspaceContentDirty({ current: workspace, baseline: diskWorkspaceRef.current })
     ) {
@@ -245,7 +255,6 @@ export function useWorkspaceDurability({
     api,
     enabled,
     workspace,
-    recentEntry?.readOnly,
     isDraft,
     issue?.kind,
     baselineGeneration,

@@ -18,19 +18,17 @@ import {
 } from '../../../src/renderer/src/history/model'
 
 describe('workspace history renderer model', () => {
-  test('disables Version History for read-only workspaces', () => {
+  test('offers Version History for every loaded workspace with a main file', () => {
     expect(isWorkspaceHistoryAvailable({
       hasWorkspaceHistoryApi: true,
       hasLoadedWorkspaceSession: true,
-      isBrowsingWorkspaceWithoutMain: false,
-      isCurrentWorkspaceReadOnly: true
-    })).toBe(false)
-    expect(isWorkspaceHistoryAvailable({
-      hasWorkspaceHistoryApi: true,
-      hasLoadedWorkspaceSession: true,
-      isBrowsingWorkspaceWithoutMain: false,
-      isCurrentWorkspaceReadOnly: false
+      isBrowsingWorkspaceWithoutMain: false
     })).toBe(true)
+    expect(isWorkspaceHistoryAvailable({
+      hasWorkspaceHistoryApi: true,
+      hasLoadedWorkspaceSession: true,
+      isBrowsingWorkspaceWithoutMain: true
+    })).toBe(false)
   })
 
   test('restores through one atomic command that Monaco can undo across files', async () => {

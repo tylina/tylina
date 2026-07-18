@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -6,11 +6,20 @@ import { describe, expect, test } from 'vitest'
 
 import type { PersistedWorkspaceRecord } from '../../../src/shared/workspace-persistence'
 import {
+  isReadOnlyFileSystemError,
   writeExternalWorkspaceChanges,
   writeWorkspaceAs
 } from '../../../src/main/workspace-persistence/durability'
 
 describe('workspace durability', () => {
+  test('recognizes only filesystem permission failures as read-only', () => {
+    for (const code of ['EACCES', 'EPERM', 'EROFS']) {
+      expect(isReadOnlyFileSystemError(Object.assign(new Error(code), { code }))).toBe(true)
+    }
+    expect(isReadOnlyFileSystemError(Object.assign(new Error('full'), { code: 'ENOSPC' })))
+      .toBe(false)
+  })
+
   test('atomically writes external source changes against the disk baseline', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-save-'))
     const mainFilePath = join(rootPath, 'main.typ')
@@ -43,6 +52,26 @@ describe('workspace durability', () => {
       })
       await expect(readFile(mainFilePath, 'utf8')).resolves.toBe('= Outside\n')
     } finally {
+      await rm(rootPath, { recursive: true, force: true })
+    }
+  })
+
+  test('reports a filesystem read-only file without replacing it atomically', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-save-read-only-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    await writeFile(mainFilePath, '= Before\n', 'utf8')
+    const baseline = createWorkspace(rootPath, mainFilePath, '= Before\n')
+    const workspace = createWorkspace(rootPath, mainFilePath, '= After\n')
+
+    try {
+      await chmod(mainFilePath, 0o444)
+      await expect(writeExternalWorkspaceChanges({ workspace, baseline })).resolves.toEqual({
+        status: 'read-only',
+        paths: [mainFilePath]
+      })
+      await expect(readFile(mainFilePath, 'utf8')).resolves.toBe('= Before\n')
+    } finally {
+      await chmod(mainFilePath, 0o644).catch(() => undefined)
       await rm(rootPath, { recursive: true, force: true })
     }
   })

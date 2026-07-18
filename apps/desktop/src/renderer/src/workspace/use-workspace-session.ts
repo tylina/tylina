@@ -68,7 +68,6 @@ import { applyWorkspaceFolderRefreshToEditorState } from './workspace-folder-ref
 
 export interface WorkspaceSessionController {
   workspaceRecentEntries: PersistedRecentEntry[]
-  currentRecentEntry: PersistedRecentEntry | null
   browsingWorkspaceRecord: PersistedWorkspaceRecord | null
   workspaceFolderPaths: string[]
   hasLoadedWorkspaceSession: boolean
@@ -876,7 +875,6 @@ export function useWorkspaceSession({
 
   return {
     workspaceRecentEntries,
-    currentRecentEntry,
     browsingWorkspaceRecord,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,

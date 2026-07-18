@@ -58,7 +58,6 @@ export interface PersistedRecentEntry {
   kind: PersistedRecentEntryKind
   rootPath: string
   mainFilePath: string | null
-  readOnly?: boolean
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   label: string
   contentSummary?: string | null
@@ -110,6 +109,10 @@ export type WorkspaceSaveResult =
     }
   | {
       status: 'conflict'
+      paths: string[]
+    }
+  | {
+      status: 'read-only'
       paths: string[]
     }
 

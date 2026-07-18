@@ -30,19 +30,16 @@ export interface WorkspaceHistoryDiffLine {
 export function isWorkspaceHistoryAvailable({
   hasWorkspaceHistoryApi,
   hasLoadedWorkspaceSession,
-  isBrowsingWorkspaceWithoutMain,
-  isCurrentWorkspaceReadOnly
+  isBrowsingWorkspaceWithoutMain
 }: {
   hasWorkspaceHistoryApi: boolean
   hasLoadedWorkspaceSession: boolean
   isBrowsingWorkspaceWithoutMain: boolean
-  isCurrentWorkspaceReadOnly: boolean
 }): boolean {
   return (
     hasWorkspaceHistoryApi &&
     hasLoadedWorkspaceSession &&
-    !isBrowsingWorkspaceWithoutMain &&
-    !isCurrentWorkspaceReadOnly
+    !isBrowsingWorkspaceWithoutMain
   )
 }
 

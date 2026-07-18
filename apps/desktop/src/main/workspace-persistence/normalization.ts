@@ -321,7 +321,6 @@ export function normalizeRecentEntry(value: unknown): PersistedRecentEntry | nul
     kind,
     rootPath,
     mainFilePath,
-    ...(value.readOnly === true ? { readOnly: true } : {}),
     ...normalizeDocumentFileNavigationPolicy(value.documentFileNavigationPolicy),
     label,
     ...(typeof value.contentSummary === 'string'

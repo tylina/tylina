@@ -475,7 +475,6 @@ function createOpenRecentSubmenu({
   onOpen: (entry: PersistedRecentEntry) => void
 }): MenuItemConstructorOptions[] {
   const recentEntries = [...entries]
-    .filter((entry) => !entry.readOnly)
     .sort((left, right) => right.updatedAt - left.updatedAt)
     .slice(0, 10)
   if (recentEntries.length === 0) {

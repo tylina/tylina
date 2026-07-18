@@ -194,7 +194,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const {
     workspaceRecentEntries,
-    currentRecentEntry,
     browsingWorkspaceRecord,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
@@ -237,8 +236,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const isWorkspaceHistoryAvailable = resolveWorkspaceHistoryAvailability({
     hasWorkspaceHistoryApi: Boolean(workspaceHistory),
     hasLoadedWorkspaceSession,
-    isBrowsingWorkspaceWithoutMain,
-    isCurrentWorkspaceReadOnly: currentRecentEntry?.readOnly === true
+    isBrowsingWorkspaceWithoutMain
   })
   useWorkspaceFileMenu({
     applicationMenu,
@@ -551,7 +549,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     ? t('workspace.saveConflict', {
         name: workspaceSaveIssue.paths[0]?.split(/[\\/]/u).at(-1) ?? activeWorkspaceTitle
       })
-    : workspaceSaveIssue
+    : workspaceSaveIssue?.kind === 'read-only'
+      ? t('workspace.saveReadOnly')
+      : workspaceSaveIssue
       ? t('workspace.saveFailed', {
           detail: workspaceSaveIssue.detail ?? activeWorkspaceTitle
         })

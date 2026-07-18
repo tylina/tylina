@@ -42,7 +42,6 @@ export async function createHelpDocumentOpenResult({
         kind: 'workspace',
         rootPath,
         mainFilePath,
-        readOnly: true,
         label: workspaceLabel,
         contentSummary: createTypstSourceSummary(workspace.files[mainFilePath].contents),
         updatedAt: now()

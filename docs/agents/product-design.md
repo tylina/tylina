@@ -180,7 +180,7 @@ Files:
 - workspace 内拖放表示移动，外部文件或文件夹拖入表示复制；两者执行前都明确确认，目标已有同名条目时不覆盖。Files 视图中条目之外的剩余侧栏区域也属于 workspace root drop target，文件夹和文件行只覆盖更具体的目标。文件树刷新、创建、导入和移动不能重开 workspace、重建 Monaco model 或丢失未保存 source/caret。
 - 文件图标、层级、搜索和右键操作保持轻量，不显示 IDE 式 badges 墙。
 
-Version History 从 Edit 菜单或右上角低干扰浮动按钮进入同一个独立 modal；该入口位于右上角浮动按钮组最左侧。左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；用户明确点击 Restore 才修改 canonical source。短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点；切换 Main 或 active file 不产生版本，正文无变化时不显示空版本。恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata；内置帮助等只读 workspace 的入口不可用，也不记录历史。
+Version History 从 Edit 菜单或右上角低干扰浮动按钮进入同一个独立 modal；该入口位于右上角浮动按钮组最左侧。左侧按时间列出持久化版本，右侧先列出变更文件，再显示带上下文和行号的 source diff；用户明确点击 Restore 才修改 canonical source。短时输入合并为可阅读的一次版本，不把每个字符做成时间线节点；切换 Main 或 active file 不产生版本，正文无变化时不显示空版本。恢复成功后保留窗口并明确提示仍可 Undo；正在输入 IME、编辑 Lens 或 Prefix 时禁用恢复。历史只存在 Tylina app data，不能在真实项目中写 `.tylina` 一类 metadata。帮助文档与普通 workspace 一样编辑、自动保存和记录版本；只有真实文件系统拒绝写入时才进入另存为流程。
 
 ## Templates
 

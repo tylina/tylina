@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import { access, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 import type {
@@ -62,11 +63,34 @@ export async function writeExternalWorkspaceChanges({
     return { status: 'conflict', paths: conflictPaths }
   }
 
-  for (const file of textWrites) {
-    await writeAtomicTextFile(file.path, file.contents)
+  for (const path of paths) {
+    try {
+      await access(path, constants.W_OK)
+    } catch (error) {
+      if (isNodeErrorCode(error, 'ENOENT')) {
+        // A new workspace resource has no existing file to check. Its parent
+        // directory is validated by the atomic write below.
+        continue
+      }
+      if (isReadOnlyFileSystemError(error)) {
+        return { status: 'read-only', paths }
+      }
+      throw error
+    }
   }
-  for (const resource of resourceWrites) {
-    await writeAtomicBufferFile(resource.path, Buffer.from(resource.contentsBase64!, 'base64'))
+
+  try {
+    for (const file of textWrites) {
+      await writeAtomicTextFile(file.path, file.contents)
+    }
+    for (const resource of resourceWrites) {
+      await writeAtomicBufferFile(resource.path, Buffer.from(resource.contentsBase64!, 'base64'))
+    }
+  } catch (error) {
+    if (isReadOnlyFileSystemError(error)) {
+      return { status: 'read-only', paths }
+    }
+    throw error
   }
 
   const savedWorkspace = scope === 'file' && workspace.mainFilePath
@@ -83,6 +107,10 @@ export async function writeExternalWorkspaceChanges({
     status: 'saved',
     workspace: preserveWorkspaceNavigation(savedWorkspace, workspace)
   }
+}
+
+export function isReadOnlyFileSystemError(error: unknown): boolean {
+  return ['EACCES', 'EPERM', 'EROFS'].some((code) => isNodeErrorCode(error, code))
 }
 
 export async function writeWorkspaceAs({

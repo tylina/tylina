@@ -87,6 +87,77 @@ describe('workspace history service', () => {
     }
   })
 
+  test('records file renames and moves as path changes even when contents stay the same', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-path-changes-'))
+    let timestamp = 1_000
+    const service = createWorkspaceHistoryService({ historyDirPath, now: () => timestamp })
+    const contents = '= Chapter\n'
+
+    try {
+      await service.record({
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        sourceRevision: 0,
+        files: {
+          '/workspace/main.typ': '= Main\n',
+          '/workspace/chapter.typ': contents
+        }
+      })
+
+      timestamp = 130_000
+      const renamed = await service.record({
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        sourceRevision: 1,
+        files: {
+          '/workspace/main.typ': '= Main\n',
+          '/workspace/introduction.typ': contents
+        }
+      })
+      expect(renamed?.changes).toEqual([
+        {
+          path: '/workspace/chapter.typ',
+          kind: 'deleted',
+          addedLines: 0,
+          removedLines: 1
+        },
+        {
+          path: '/workspace/introduction.typ',
+          kind: 'added',
+          addedLines: 1,
+          removedLines: 0
+        }
+      ])
+
+      timestamp = 260_000
+      const moved = await service.record({
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        sourceRevision: 2,
+        files: {
+          '/workspace/main.typ': '= Main\n',
+          '/workspace/sections/introduction.typ': contents
+        }
+      })
+      expect(moved?.changes).toEqual([
+        {
+          path: '/workspace/introduction.typ',
+          kind: 'deleted',
+          addedLines: 0,
+          removedLines: 1
+        },
+        {
+          path: '/workspace/sections/introduction.typ',
+          kind: 'added',
+          addedLines: 1,
+          removedLines: 0
+        }
+      ])
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
   test('removes the coalesced edit when content returns to the preceding version', async () => {
     const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-reverted-edit-'))
     let timestamp = 1_000
