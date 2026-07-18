@@ -32,7 +32,9 @@ Before Electron Builder runs, `prepare:desktop-runtime` builds the release sidec
 
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
-A tag must exactly match the desktop package version, for example package version `0.1.0` is released by tag `v0.1.0`. The tag's commit must be part of `main`; a tag created from another branch is rejected before any native build starts. Push the tag to publish automatically, or run the Release workflow manually with an existing tag to rebuild it. A successful run publishes all installers and `SHA256SUMS.txt` in one GitHub release. Re-running the workflow for an existing release replaces its assets.
+A tag must exactly match the root package, desktop package, and sidecar crate version, for example version `0.1.0` is released by tag `v0.1.0`. The tag's commit must be part of `main`; a tag created from another branch is rejected before any native build starts. Pushing the tag is the only event that publishes or replaces a GitHub Release.
+
+Before tagging, run the Release workflow manually with a branch, tag, or commit in its `ref` input. This uses the complete native matrix and uploads the installers plus `SHA256SUMS.txt` as 14-day workflow artifacts, but it never creates or changes a GitHub Release. The version consistency check runs from the selected commit rather than the workflow's default checkout.
 
 CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and electron-builder toolsets. `node_modules` is rebuilt from the cached pnpm store so native dependencies such as `node-pty` always match the runner operating system, architecture, and Electron ABI.
 

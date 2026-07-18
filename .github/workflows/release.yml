@@ -6,16 +6,17 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing release tag to build
-        required: true
+      ref:
+        description: Branch, tag, or commit to build without publishing
+        required: false
+        default: main
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}-${{ inputs.tag }}
+  group: release-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: false
 
 env:
@@ -24,12 +25,13 @@ env:
 
 jobs:
   validate:
-    name: Validate release tag
+    name: Validate release input
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       sha: ${{ steps.release.outputs.sha }}
+      publish: ${{ steps.release.outputs.publish }}
 
     steps:
       - uses: actions/checkout@v6
@@ -40,29 +42,48 @@ jobs:
         id: release
         shell: bash
         env:
-          REQUESTED_TAG: ${{ inputs.tag }}
+          REQUESTED_REF: ${{ inputs.ref }}
         run: |
+          git fetch --force origin main:refs/remotes/origin/main --tags
+
           if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            tag="$REQUESTED_TAG"
+            requested="${REQUESTED_REF:-main}"
+            [[ "$requested" =~ ^[A-Za-z0-9._/-]+$ ]] || {
+              echo "Invalid rehearsal ref: $requested" >&2
+              exit 1
+            }
+            git fetch --force origin "+refs/heads/*:refs/remotes/origin/*"
+            if git rev-parse --verify --quiet "refs/remotes/origin/$requested^{commit}" > /dev/null; then
+              sha="$(git rev-parse "refs/remotes/origin/$requested^{commit}")"
+            elif git rev-parse --verify --quiet "refs/tags/$requested^{commit}" > /dev/null; then
+              sha="$(git rev-parse "refs/tags/$requested^{commit}")"
+            elif git rev-parse --verify --quiet "$requested^{commit}" > /dev/null; then
+              sha="$(git rev-parse "$requested^{commit}")"
+            else
+              git fetch --force origin "$requested"
+              sha="$(git rev-parse FETCH_HEAD^{commit})"
+            fi
+            git checkout --detach "$sha"
+            tag="$(node scripts/verify-release-version.mjs --print-tag)"
+            publish=false
           else
             tag="$GITHUB_REF_NAME"
+            git show-ref --verify --quiet "refs/tags/$tag" || {
+              echo "Release tag $tag does not exist." >&2
+              exit 1
+            }
+            sha="$(git rev-parse "refs/tags/$tag^{commit}")"
+            git merge-base --is-ancestor "$sha" refs/remotes/origin/main || {
+              echo "Release tag $tag does not point to a commit on main." >&2
+              exit 1
+            }
+            node scripts/verify-release-version.mjs "$tag"
+            publish=true
           fi
 
-          git fetch --force origin main:refs/remotes/origin/main --tags
-          git show-ref --verify --quiet "refs/tags/$tag" || {
-            echo "Release tag $tag does not exist." >&2
-            exit 1
-          }
-
-          sha="$(git rev-parse "refs/tags/$tag^{commit}")"
-          git merge-base --is-ancestor "$sha" refs/remotes/origin/main || {
-            echo "Release tag $tag does not point to a commit on main." >&2
-            exit 1
-          }
-
-          node scripts/verify-release-version.mjs "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build ${{ matrix.name }}
@@ -173,11 +194,43 @@ jobs:
             release/*.deb
             release/*.blockmap
 
-  publish:
-    name: Publish GitHub release
+  checksums:
+    name: Create checksums
     needs:
       - validate
       - build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Tylina-*
+          path: release
+          merge-multiple: true
+
+      - name: Create SHA256SUMS.txt
+        shell: bash
+        run: |
+          find release -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 \
+            | sort -z \
+            | xargs -0 sha256sum \
+            | sed 's#release/##' > release/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tylina-checksums
+          if-no-files-found: error
+          retention-days: 14
+          path: release/SHA256SUMS.txt
+
+  publish:
+    name: Publish GitHub release
+    if: needs.validate.outputs.publish == 'true'
+    needs:
+      - validate
+      - build
+      - checksums
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -189,14 +242,6 @@ jobs:
           pattern: Tylina-*
           path: release
           merge-multiple: true
-
-      - name: Create checksums
-        shell: bash
-        run: |
-          find release -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 \
-            | sort -z \
-            | xargs -0 sha256sum \
-            | sed 's#release/##' > release/SHA256SUMS.txt
 
       - name: Publish release assets
         shell: bash
