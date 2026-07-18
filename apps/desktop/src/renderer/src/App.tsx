@@ -651,7 +651,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
 
-  useDocumentRenderedFeedbackMapping({
+  const documentRenderedFeedback = useDocumentRenderedFeedbackMapping({
     documentIntelligence,
     editorState,
     editorStateRef,
@@ -682,6 +682,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
       onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
       sourceMirrorFeedback={sourceDocumentMirror.feedback}
+      presentedDocumentSelectionBoxes={documentRenderedFeedback.selectionBoxes}
+      documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
       prefixArea={documentPrefixAreaNode}

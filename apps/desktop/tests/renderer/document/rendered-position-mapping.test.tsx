@@ -8,6 +8,7 @@ import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyDocumentPointTargetResolution,
   applyRenderedSvgPages,
+  applySelectedRenderedSelectionBoxes,
   applySelectedRenderedPositions,
   applySelectedSourceRange,
   createInitialEditorState,
@@ -30,6 +31,70 @@ afterEach(() => {
 })
 
 describe('Document rendered position mapping', () => {
+  test('retains the last successful selection boxes until the expanded range is mapped', async () => {
+    const source = 'Alpha beta'
+    const rendered = renderState(createInitialEditorState(source))
+    const initialRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: 5 }
+    })!
+    const expandedRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: source.length }
+    })!
+    const initialBox = { pageIndex: 0, x: 20, y: 40, width: 45, height: 14 }
+    const expandedBox = { pageIndex: 0, x: 20, y: 40, width: 92, height: 14 }
+    const initialState = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(rendered, initialRange),
+      [initialBox]
+    )
+    let resolveExpandedBoxes: ((boxes: typeof expandedBox[]) => void) | null = null
+    const renderedSelectionBoxesForSourceRange = vi.fn((request: { endOffset: number }) =>
+      request.endOffset === initialRange.end.offset
+        ? Promise.resolve([initialBox])
+        : new Promise<typeof expandedBox[]>((resolve) => {
+            resolveExpandedBoxes = resolve
+          })
+    )
+    const documentIntelligence = {
+      documentTargetForSourceOffset: vi.fn(),
+      renderedPositionsForSourceOffset: vi.fn(),
+      renderedSelectionBoxesForSourceRange
+    } as unknown as TylinaApi['documentIntelligence']
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={documentIntelligence}
+          initialState={initialState}
+          range={initialRange}
+        />
+      )
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([initialBox])
+
+    await act(async () => {
+      controlRef.current?.selectRange(expandedRange)
+    })
+    expect(controlRef.current?.state.selectedRenderedSelectionBoxes).toEqual([])
+    expect(controlRef.current?.selectionMappingPending).toBe(true)
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([initialBox])
+
+    await act(async () => {
+      resolveExpandedBoxes?.([expandedBox])
+      await Promise.resolve()
+    })
+    expect(controlRef.current?.selectionMappingPending).toBe(false)
+    expect(controlRef.current?.presentedSelectionBoxes).toEqual([expandedBox])
+  })
+
   test('remaps the same source caret when another rendered occurrence is clicked', async () => {
     const rendered = renderState(createInitialEditorState('= Heading'))
     const range = createSourceRangeForSelection({
@@ -127,8 +192,11 @@ describe('Document rendered position mapping', () => {
 
 interface MappingHarnessControl {
   state: EditorState
+  presentedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  selectionMappingPending: boolean
   clickOccurrence(preference: DocumentRenderedPositionPreference): void
   applyCompiledEdit(source: string, range: NonNullable<EditorState['selectedSourceRange']>): void
+  selectRange(range: NonNullable<EditorState['selectedSourceRange']>): void
 }
 
 function MappingHarness({
@@ -147,8 +215,18 @@ function MappingHarness({
   const renderedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
   stateRef.current = state
+  const presentation = useDocumentRenderedFeedbackMapping({
+    documentIntelligence,
+    editorState: state,
+    editorStateRef: stateRef,
+    setEditorState: setState,
+    renderedPositionPreferenceRef,
+    onDocumentFeedbackTarget: () => undefined
+  })
   controlRef.current = {
     state,
+    presentedSelectionBoxes: presentation.selectionBoxes,
+    selectionMappingPending: presentation.selectionMappingPending,
     clickOccurrence(preference) {
       renderedPositionPreferenceRef.current = preference
       setState((currentState) => applyDocumentPointTargetResolution(
@@ -170,17 +248,11 @@ function MappingHarness({
         },
         selectedSourceRange: nextRange
       }, currentState.preview.svgPages))
+    },
+    selectRange(nextRange) {
+      setState((currentState) => applySelectedSourceRange(currentState, nextRange))
     }
   }
-
-  useDocumentRenderedFeedbackMapping({
-    documentIntelligence,
-    editorState: state,
-    editorStateRef: stateRef,
-    setEditorState: setState,
-    renderedPositionPreferenceRef,
-    onDocumentFeedbackTarget: () => undefined
-  })
   return null
 }
 

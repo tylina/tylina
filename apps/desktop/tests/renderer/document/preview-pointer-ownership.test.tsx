@@ -33,6 +33,55 @@ afterEach(() => {
 })
 
 describe('Document preview pointer ownership', () => {
+  test('draws retained selection boxes while keeping pending geometry out of chrome', async () => {
+    const state = createSelectionState()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <PreviewPane
+          lines={state.preview.lines}
+          svgPages={state.preview.svgPages}
+          documentWhitespaceHint={null}
+          whitespaceHintDisplay={null}
+          selectedRenderedPositions={[]}
+          selectedRenderedSelectionBoxes={[]}
+          presentedRenderedSelectionBoxes={state.selectedRenderedSelectionBoxes}
+          selectionMappingPending
+          sourceLensDraft={null}
+          canCommitSourceLensDraft={false}
+          canOpenSourceLens
+          sourceLensLanguageContext={null}
+          isSourceLensLanguageServiceDocumentSynced={false}
+          sourceEditorLanguageServiceSession={null}
+          sourceEditorDiagnosticMarkers={[]}
+          previewKind="typst"
+          compileStatus="success"
+          compileError={null}
+          contextChromeEnabled
+          onOpenSourceLens={() => undefined}
+          onBlockCommand={() => undefined}
+          onFormatSelection={() => undefined}
+          onOpenTableEditor={() => undefined}
+        />
+      )
+    })
+
+    expect(container.querySelector('[data-testid="source-selection-box"]')).not.toBeNull()
+    const page = container.querySelector('.typstPage')
+    await act(async () => {
+      page?.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        buttons: 0,
+        clientX: 30,
+        clientY: 35
+      }))
+    })
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+  })
+
   test('routes Cmd/Ctrl-click to link following without starting caret interaction', async () => {
     const onPageFollowLink = vi.fn().mockResolvedValue(null)
     const resolveSourceRangeForHit = vi.fn()

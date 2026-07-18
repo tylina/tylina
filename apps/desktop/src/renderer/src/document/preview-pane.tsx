@@ -117,6 +117,8 @@ export function PreviewPane({
   documentPrefixArea,
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
+  presentedRenderedSelectionBoxes = selectedRenderedSelectionBoxes,
+  selectionMappingPending = false,
   renderedFeedbackScrollAlignment = 'nearest',
   sourceLensDraft,
   sourceLensHistoryRequest,
@@ -188,6 +190,8 @@ export function PreviewPane({
   documentPrefixArea?: ReactNode
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
+  selectionMappingPending?: boolean
   renderedFeedbackScrollAlignment?: DocumentScrollAlignment
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
@@ -306,7 +310,8 @@ export function PreviewPane({
     ? (compositionInputBridgePlacement ?? inputBridgePlacement)
     : (inputBridgePlacement ?? retainedInputBridgePlacement)
   const inputBridgePageIndex = activeInputBridgePlacement?.pageIndex
-  const hasDocumentSelectionFeedback = selectedRenderedSelectionBoxes.length > 0
+  const hasDocumentSelectionFeedback =
+    selectedRenderedSelectionBoxes.length > 0 || selectionMappingPending
   const hasSourceLensDraft = sourceLensDraft !== null
   const blankLinePosition = documentWhitespaceHint?.kind === 'blank-lines'
     ? (selectedRenderedPositions[0] ?? null)
@@ -640,6 +645,8 @@ export function PreviewPane({
           {previewKind === 'typst' && typstPreviewDocumentSize
             ? visibleSvgPages.map((page) => {
             const overlaySelectionBoxes =
+              sourceLensDraft?.anchorBoxes ?? presentedRenderedSelectionBoxes
+            const interactionSelectionBoxes =
               sourceLensDraft?.anchorBoxes ?? selectedRenderedSelectionBoxes
             const visibleSelectionBoxes =
               sourceLensDraft &&
@@ -650,13 +657,13 @@ export function PreviewPane({
               (box) => box.pageIndex === page.pageIndex
             )
             const sourceLensAnchorBox =
-              overlaySelectionBoxes[0]?.pageIndex === page.pageIndex
-                ? overlaySelectionBoxes[0]
+              interactionSelectionBoxes[0]?.pageIndex === page.pageIndex
+                ? interactionSelectionBoxes[0]
                 : null
             const sourceLensAvoidanceBoxes = sourceLensAnchorBox
               ? createSourceLensAvoidanceBoxes({
                   anchorPage: page,
-                  boxes: overlaySelectionBoxes,
+                  boxes: interactionSelectionBoxes,
                   pages: svgPages
                 })
               : []

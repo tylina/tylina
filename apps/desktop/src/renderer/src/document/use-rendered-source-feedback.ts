@@ -34,6 +34,11 @@ interface DocumentRenderedFeedbackMappingOptions {
   ) => void
 }
 
+export interface DocumentRenderedFeedbackPresentation {
+  selectionBoxes: RenderedSelectionBox[]
+  selectionMappingPending: boolean
+}
+
 export function useDocumentRenderedFeedbackMapping({
   documentIntelligence,
   editorState,
@@ -41,7 +46,7 @@ export function useDocumentRenderedFeedbackMapping({
   setEditorState,
   renderedPositionPreferenceRef,
   onDocumentFeedbackTarget
-}: DocumentRenderedFeedbackMappingOptions): void {
+}: DocumentRenderedFeedbackMappingOptions): DocumentRenderedFeedbackPresentation {
   const onDocumentFeedbackTargetRef = useRef(onDocumentFeedbackTarget)
   const resolvedCaretMappingIdentityRef = useRef<string | null>(
     editorState.selectedRenderedPositions.length > 0
@@ -50,6 +55,32 @@ export function useDocumentRenderedFeedbackMapping({
   )
   const resolvedPositionPreferenceRef =
     useRef<DocumentRenderedPositionPreference | null>(null)
+  const [resolvedSelectionMappingIdentity, setResolvedSelectionMappingIdentity] =
+    useState<string | null>(
+      editorState.selectedRenderedSelectionBoxes.length > 0
+        ? createDocumentSelectionMappingIdentity(editorState)
+        : null
+    )
+  const retainedSelectionBoxesRef = useRef<RenderedSelectionBox[]>(
+    editorState.selectedRenderedSelectionBoxes
+  )
+  const selectionMappingIdentity = canResolveSelectedRenderedSelection(editorState)
+    ? createDocumentSelectionMappingIdentity(editorState)
+    : null
+  const selectionMappingPending = Boolean(
+    selectionMappingIdentity &&
+    selectionMappingIdentity !== resolvedSelectionMappingIdentity
+  )
+  if (editorState.selectedRenderedSelectionBoxes.length > 0) {
+    retainedSelectionBoxesRef.current = editorState.selectedRenderedSelectionBoxes
+  } else if (!selectionMappingPending) {
+    retainedSelectionBoxesRef.current = []
+  }
+  const presentedSelectionBoxes = editorState.selectedRenderedSelectionBoxes.length > 0
+    ? editorState.selectedRenderedSelectionBoxes
+    : selectionMappingPending
+      ? retainedSelectionBoxesRef.current
+      : []
   onDocumentFeedbackTargetRef.current = onDocumentFeedbackTarget
 
   useEffect(() => {
@@ -167,6 +198,7 @@ export function useDocumentRenderedFeedbackMapping({
             resolvedPositionPreferenceRef.current = nextPreference
           }
         } else if (canApplyMappingToCurrentState && preferredResult.kind === 'selection') {
+          setResolvedSelectionMappingIdentity(selectionMappingIdentity)
           if (renderedPositionPreferenceRef.current === renderedPositionPreference) {
             const nextPreference = updateDocumentRenderedSelectionPreference({
               preference: renderedPositionPreference,
@@ -205,7 +237,11 @@ export function useDocumentRenderedFeedbackMapping({
             : applyDocumentCaretMappingResult(currentState, preferredResult)
         })
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled && selectionMappingIdentity) {
+          setResolvedSelectionMappingIdentity(selectionMappingIdentity)
+        }
+      })
 
     return () => {
       cancelled = true
@@ -230,6 +266,11 @@ export function useDocumentRenderedFeedbackMapping({
     editorStateRef,
     setEditorState
   ])
+
+  return {
+    selectionBoxes: presentedSelectionBoxes,
+    selectionMappingPending
+  }
 }
 
 function createDocumentCaretMappingIdentity(state: EditorState): string | null {
@@ -239,6 +280,17 @@ function createDocumentCaretMappingIdentity(state: EditorState): string | null {
     createEditorCompileRequestKey(state),
     range.filePath,
     range.start.offset
+  ].join(':')
+}
+
+function createDocumentSelectionMappingIdentity(state: EditorState): string | null {
+  const range = state.selectedSourceRange
+  if (!range || range.start.offset === range.end.offset) return null
+  return [
+    createEditorCompileRequestKey(state),
+    range.filePath,
+    range.start.offset,
+    range.end.offset
   ].join(':')
 }
 

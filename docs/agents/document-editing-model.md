@@ -35,7 +35,7 @@ Preview 编译调度是 single-flight 的“一个 active request + 一个 lates
 
 不能出现全部为空的“失焦”状态。真正失去 Document feedback 只允许发生在用户明确聚焦 Monaco、workspace、modal 或其它控件时。
 
-每种反馈都先拥有当前 `SourceSelection`；rendered geometry 是带 artifact identity 的 projection。Source edit 已接受但新 compile/mapping pending 时，反馈进入 `pending-mapping` 子状态并继续接收输入，允许暂时显示 last-known caret hint；该 hint 不能用于 hit test、navigation、placeholder 分类或新的 edit target。不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret。
+每种反馈都先拥有当前 `SourceSelection`；rendered geometry 是带 artifact identity 的 projection。Source edit 或 selection move 已接受但新 compile/mapping pending 时，反馈进入 `pending-mapping` 子状态并继续接收输入，允许暂时显示 last-known caret hint 或 selection boxes；旧 geometry 只用于连续绘制，不能用于 hit test、navigation、placeholder 分类、toolbar/Lens anchor 或新的 edit target。新 geometry 成功返回后原子替换旧反馈；映射已完成但没有 geometry 时才移除旧反馈。不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。
 
 Target resolution 的优先级是:
 

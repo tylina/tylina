@@ -52,6 +52,8 @@ export interface DocumentPaneProps {
   onEnterSlidesPresenter: (pageOrdinal: number) => void
   onExitSlidesMode: () => void
   sourceMirrorFeedback: SourceDocumentMirrorFeedback
+  presentedDocumentSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  documentSelectionMappingPending: boolean
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   prefixArea: ReactNode
@@ -133,6 +135,8 @@ export function DocumentPane({
   onEnterSlidesPresenter,
   onExitSlidesMode,
   sourceMirrorFeedback,
+  presentedDocumentSelectionBoxes,
+  documentSelectionMappingPending,
   documentWhitespaceHint,
   whitespaceHintDisplay,
   prefixArea,
@@ -213,6 +217,14 @@ export function DocumentPane({
         isSourceMirrorActive
           ? sourceMirrorFeedback.selectionBoxes
           : state.selectedRenderedSelectionBoxes
+      }
+      presentedRenderedSelectionBoxes={
+        isSourceMirrorActive
+          ? sourceMirrorFeedback.selectionBoxes
+          : presentedDocumentSelectionBoxes
+      }
+      selectionMappingPending={
+        !isSourceMirrorActive && documentSelectionMappingPending
       }
       renderedFeedbackScrollAlignment={
         isSourceMirrorActive && sourceMirrorFeedback.positions.length > 0
