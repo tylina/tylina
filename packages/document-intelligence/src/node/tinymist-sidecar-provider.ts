@@ -57,6 +57,7 @@ import {
   expectMermaidEditorInspection,
   expectRenderedPositions,
   expectRenderedSelectionBoxes,
+  expectRenderedSelectionBoxGroups,
   expectRenderedSvgPages,
   expectTableEditorInspection,
   expectWorkspaceValidation,
@@ -143,6 +144,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   renderedSelectionBoxesForSourceRange(
     request: SourceRangeRequest
   ): Promise<RenderedSelectionBox[]>
+  renderedSelectionBoxesForSourceRanges(request: {
+    ranges: SourceRangeRequest[]
+  }): Promise<RenderedSelectionBox[][]>
   selectionLadderForSourceRange(request: SourceRangeRequest): Promise<SourceRange[]>
 }
 
@@ -229,6 +233,10 @@ export interface TinymistSidecarClient {
     startOffset: number
     endOffset: number
   }): Promise<RenderedSelectionBox[]>
+  renderedSelectionBoxesForSourceRanges(request: {
+    workspace: WorkspaceState
+    ranges: Array<{ filePath: string; startOffset: number; endOffset: number }>
+  }): Promise<RenderedSelectionBox[][]>
   selectionLadderForSourceRange(request: {
     workspace: WorkspaceState
     filePath: string
@@ -416,6 +424,14 @@ export function createTinymistSidecarProvider(
       })
 
       return expectRenderedSelectionBoxes(response)
+    },
+
+    async renderedSelectionBoxesForSourceRanges({ ranges }) {
+      const response = await runQuery({
+        kind: 'sourceRangesToRenderedSelectionBoxGroups',
+        ranges
+      })
+      return expectRenderedSelectionBoxGroups(response)
     },
 
     async selectionLadderForSourceRange(request) {
@@ -628,6 +644,14 @@ export function createTinymistSidecarClient(
       })
 
       return expectRenderedSelectionBoxes(response)
+    },
+
+    async renderedSelectionBoxesForSourceRanges({ workspace, ranges }) {
+      const response = await runQuery(workspace, {
+        kind: 'sourceRangesToRenderedSelectionBoxGroups',
+        ranges
+      })
+      return expectRenderedSelectionBoxGroups(response)
     },
 
     async selectionLadderForSourceRange({

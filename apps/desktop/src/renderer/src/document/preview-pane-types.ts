@@ -32,6 +32,7 @@ import type { SelectedVisualStructure, SelectionFormatCommand } from './selectio
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { DocumentPointerPagePoint } from './use-document-context-pointer'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
+import type { DocumentFindOverlayBox } from './find/use-document-find'
 
 export interface PreviewPagePoint extends DocumentPointerPagePoint {}
 
@@ -55,6 +56,8 @@ export interface PreviewPaneProps {
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   documentPrefixArea?: ReactNode
+  documentFindPanel?: ReactNode
+  documentFindOverlayBoxes?: DocumentFindOverlayBox[]
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']

@@ -321,6 +321,8 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 - 查看历史是只读操作。恢复相同 text file set 的版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；它同步推进 canonical source、compile 与 autosave，而且恢复动作本身可由一次 Undo 整体撤销；
 - 文件集合发生增删的旧版本仍可查看，但在 resource lifecycle 进入统一可撤销 durability transaction 前，不允许用 baseline replace 冒充可撤销恢复。
 
+Document Find 等一次需要映射多个 exact source range 的 UI 通过单个 provider/IPC/sidecar batch query 共享同一 workspace snapshot 和 artifact；不能按匹配项重复发送完整 workspace，也不能转而从 SVG/DOM 查找可见文字。
+
 ## 容易回归的边界
 
 以下系统级行为仍应保留在测试中；Document interaction 的长期场景统一见 `document-editing-model.md`:

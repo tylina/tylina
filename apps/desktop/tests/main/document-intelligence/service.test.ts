@@ -166,6 +166,9 @@ describe('desktop document intelligence service', () => {
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [
         { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
       ]),
+      renderedSelectionBoxesForSourceRanges: vi.fn(async () => [[
+        { pageIndex: 0, x: 10, y: 20, width: 30, height: 12 }
+      ]]),
       selectionLadderForSourceRange: vi.fn(async () => [range])
     }
     const handlers = new Map<string, (event: unknown, request: unknown) => unknown>()

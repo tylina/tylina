@@ -54,6 +54,14 @@ pub(crate) struct WorkspaceResourceInput {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SourceRangeInput {
+    pub(crate) file_path: String,
+    pub(crate) start_offset: usize,
+    pub(crate) end_offset: usize,
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(tag = "kind")]
 pub(crate) enum QueryInput {
     #[serde(rename = "validateWorkspace")]
@@ -183,6 +191,8 @@ pub(crate) enum QueryInput {
         #[serde(rename = "endOffset")]
         end_offset: usize,
     },
+    #[serde(rename = "sourceRangesToRenderedSelectionBoxGroups")]
+    SourceRangesToRenderedSelectionBoxGroups { ranges: Vec<SourceRangeInput> },
     #[serde(rename = "selectionLadderForSourceRange")]
     SelectionLadderForSourceRange {
         #[serde(rename = "filePath")]
@@ -319,6 +329,10 @@ pub(crate) enum SidecarResponse {
     },
     RenderedSelectionBoxes {
         boxes: Vec<RenderedSelectionBox>,
+    },
+    RenderedSelectionBoxGroups {
+        #[serde(rename = "boxGroups")]
+        box_groups: Vec<Vec<RenderedSelectionBox>>,
     },
     SourceRanges {
         ranges: Vec<SourceRange>,

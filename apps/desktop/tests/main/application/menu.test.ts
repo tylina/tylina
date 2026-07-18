@@ -31,6 +31,9 @@ describe('application menu', () => {
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
+    const onFind = vi.fn()
+    const onFindNext = vi.fn()
+    const onFindPrevious = vi.fn()
     const onPaste = vi.fn()
     const onFormat = vi.fn()
     const onFormatDocument = vi.fn()
@@ -123,6 +126,9 @@ describe('application menu', () => {
       onSaveWorkspaceAs,
       onUndo,
       onRedo,
+      onFind,
+      onFindNext,
+      onFindPrevious,
       onPaste,
       onFormat,
       onFormatDocument,
@@ -339,14 +345,26 @@ describe('application menu', () => {
     expect(editItems[1]).not.toHaveProperty('role')
     expect(onUndo).toHaveBeenCalledOnce()
     expect(onRedo).toHaveBeenCalledOnce()
+    editItems.find((item) => item.label === 'Find…')
+      ?.click?.({} as never, undefined as never, {} as never)
+    editItems.find((item) => item.label === 'Find Next')
+      ?.click?.({} as never, undefined as never, {} as never)
+    editItems.find((item) => item.label === 'Find Previous')
+      ?.click?.({} as never, undefined as never, {} as never)
+    expect(onFind).toHaveBeenCalledOnce()
+    expect(onFindNext).toHaveBeenCalledOnce()
+    expect(onFindPrevious).toHaveBeenCalledOnce()
     expect(editItems.find((item) => item.label === 'Version History…')).toBeUndefined()
-    expect(editItems[6]).toMatchObject({
+    const pasteAsPlainText = editItems.find((item) => item.label === 'Paste as Plain Text')
+    expect(pasteAsPlainText).toMatchObject({
       label: 'Paste as Plain Text',
       accelerator: 'CmdOrCtrl+Shift+V'
     })
-    editItems[6].click?.({} as never, undefined as never, {} as never)
-    editItems[7].click?.({} as never, undefined as never, {} as never)
-    editItems[8].click?.({} as never, undefined as never, {} as never)
+    pasteAsPlainText?.click?.({} as never, undefined as never, {} as never)
+    editItems.find((item) => item.label === 'Paste Rich Text as Typst')
+      ?.click?.({} as never, undefined as never, {} as never)
+    editItems.find((item) => item.label === 'Paste Markdown as Typst')
+      ?.click?.({} as never, undefined as never, {} as never)
     expect(onPaste.mock.calls).toEqual([
       ['plain-text'],
       ['rich-text'],

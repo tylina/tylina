@@ -67,7 +67,11 @@ import { useApplicationLifecycle } from './workspace/use-application-lifecycle'
 import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
-import { formatActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
+import {
+  formatActiveMonacoEditor,
+  moveFindInActiveMonacoEditor,
+  showFindInActiveMonacoEditor
+} from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { isWorkspaceHistoryAvailable as resolveWorkspaceHistoryAvailability } from './history/model'
 import { openDocumentContextMenu } from './document/context-menu'
@@ -91,6 +95,7 @@ import { isSameSourceRange } from './editor/source-range'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { QuickInsertRuntime } from './quick-insert/runtime'
+import { useDocumentFind } from './document/find/use-document-find'
 export function App({ initialEditorState, editorSourceRuntime }: {
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
@@ -326,6 +331,16 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     },
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     documentIntelligence
+  })
+  const documentFind = useDocumentFind({
+    applicationMenu,
+    provider: documentIntelligence,
+    state: editorState,
+    sourceEditingActive:
+      editorState.activeEditingSurface === 'source' || Boolean(sourceLensDraft),
+    sourceLensActive: Boolean(sourceLensDraft),
+    showSourceFind: showFindInActiveMonacoEditor,
+    moveSourceFind: moveFindInActiveMonacoEditor
   })
   const {
     session: contentPasteSession,
@@ -729,6 +744,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={activeWhitespaceHintDisplay}
       prefixArea={documentPrefixAreaNode}
+      documentFind={documentFind}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}

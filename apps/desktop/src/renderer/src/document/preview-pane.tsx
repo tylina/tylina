@@ -72,6 +72,8 @@ export function PreviewPane({
   documentWhitespaceHint,
   whitespaceHintDisplay,
   documentPrefixArea,
+  documentFindPanel,
+  documentFindOverlayBoxes = [],
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   presentedRenderedSelectionBoxes = selectedRenderedSelectionBoxes,
@@ -448,7 +450,8 @@ export function PreviewPane({
     renderedFeedbackScrollAlignment,
     sourceLensDraft,
     selectedRenderedPositions,
-    selectedRenderedSelectionBoxes
+    selectedRenderedSelectionBoxes,
+    documentFindOverlayBoxes
   ])
 
   useDocumentInputFocus({
@@ -513,6 +516,7 @@ export function PreviewPane({
       }}
       tabIndex={previewKind === 'typst' ? 0 : undefined}
     >
+      {documentFindPanel}
       {documentPrefixArea}
       <div className="documentPreviewStage">
       {shouldMountIncrementalSvgRoot ? (
@@ -538,6 +542,9 @@ export function PreviewPane({
                 : overlaySelectionBoxes
             const pageSelectionBoxes = visibleSelectionBoxes.filter(
               (box) => box.pageIndex === page.pageIndex
+            )
+            const pageFindBoxes = documentFindOverlayBoxes.filter(
+              ({ box }) => box.pageIndex === page.pageIndex
             )
             const sourceLensAnchorBox =
               interactionSelectionBoxes[0]?.pageIndex === page.pageIndex
@@ -762,6 +769,27 @@ export function PreviewPane({
                     }}
                   />
                 ) : null}
+                {pageFindBoxes.map(({ box, active }, index) => {
+                  const overlayBox = createPageOverlaySelectionBox({
+                    box,
+                    pageSize: page.pageSize
+                  })
+                  return (
+                    <span
+                      aria-hidden="true"
+                      className="documentFindBox"
+                      data-active={active ? 'true' : undefined}
+                      data-testid="document-find-box"
+                      key={`find-${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
+                      style={{
+                        height: `${overlayBox.heightPercent}%`,
+                        left: `${overlayBox.leftPercent}%`,
+                        top: `${overlayBox.topPercent}%`,
+                        width: `${overlayBox.widthPercent}%`
+                      }}
+                    />
+                  )
+                })}
                 {pageSelectionBoxes.map((box, index) => {
                   const overlayBox = createPageOverlaySelectionBox({
                     box,

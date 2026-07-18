@@ -6,6 +6,9 @@ export const APPLICATION_MENU_CHANNELS = {
   openRecentEntry: 'tylina:application-menu:open-recent-entry',
   saveWorkspace: 'tylina:application-menu:save-workspace',
   saveWorkspaceAs: 'tylina:application-menu:save-workspace-as',
+  find: 'tylina:application-menu:find',
+  findNext: 'tylina:application-menu:find-next',
+  findPrevious: 'tylina:application-menu:find-previous',
   setSplitView: 'tylina:application-menu:set-split-view',
   setSlidesMode: 'tylina:application-menu:set-slides-mode',
   setSidebarVisible: 'tylina:application-menu:set-sidebar-visible',
@@ -52,6 +55,9 @@ export interface ApplicationMenuApi {
   onOpenRecentEntry(handler: (entry: PersistedRecentEntry) => void): () => void
   onSaveWorkspace(handler: () => void): () => void
   onSaveWorkspaceAs(handler: () => void): () => void
+  onFind(handler: () => void): () => void
+  onFindNext(handler: () => void): () => void
+  onFindPrevious(handler: () => void): () => void
   onSetSplitView(handler: (visible: boolean) => void): () => void
   onSetSlidesMode(handler: (visible: boolean) => void): () => void
   onSetSidebarVisible(handler: (visible: boolean) => void): () => void

@@ -117,6 +117,33 @@ describe('Tinymist sidecar provider', () => {
     expect(editable?.end.offset).toBeLessThanOrEqual(labelStart + 'Editable label'.length)
   }, 60_000)
 
+  test('maps multiple source ranges through one real sidecar query', async () => {
+    const source = '#set page(margin: 20pt)\nAlpha 中文 beta. Alpha 中文 beta.\n'
+    const firstAlpha = source.indexOf('Alpha')
+    const secondChinese = source.lastIndexOf('中文')
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const provider = createTinymistSidecarProvider({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--'],
+      cwd: repoRootPath,
+      workspace
+    })
+
+    const groups = await provider.renderedSelectionBoxesForSourceRanges({
+      ranges: [
+        { filePath: mainFilePath, startOffset: firstAlpha, endOffset: firstAlpha + 5 },
+        { filePath: mainFilePath, startOffset: secondChinese, endOffset: secondChinese + 2 }
+      ]
+    })
+    expect(groups).toHaveLength(2)
+    expect(groups[0].length).toBeGreaterThan(0)
+    expect(groups[1].length).toBeGreaterThan(0)
+  }, 60_000)
+
   test('compiles the workspace to real SVG pages through the sidecar', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',

@@ -39,6 +39,8 @@ import type {
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { DocumentBlockContextAction } from './context-chrome'
 import type { useDocumentLinkEditor } from './use-document-link-editor'
+import type { DocumentFindController } from './find/use-document-find'
+import { DocumentFindPanel } from './find/ui'
 import type {
   DocumentContext,
   DocumentLinkTarget,
@@ -57,6 +59,7 @@ export interface DocumentPaneProps {
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   prefixArea: ReactNode
+  documentFind: DocumentFindController
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
   sourceLensOwnedToolActive: boolean
@@ -142,6 +145,7 @@ export function DocumentPane({
   documentWhitespaceHint,
   whitespaceHintDisplay,
   prefixArea,
+  documentFind,
   sourceLensDraft,
   sourceLensHistoryRequest,
   sourceLensOwnedToolActive,
@@ -214,6 +218,8 @@ export function DocumentPane({
       documentWhitespaceHint={documentWhitespaceHint}
       whitespaceHintDisplay={whitespaceHintDisplay}
       documentPrefixArea={prefixArea}
+      documentFindPanel={<DocumentFindPanel controller={documentFind} />}
+      documentFindOverlayBoxes={documentFind.overlayBoxes}
       selectedRenderedPositions={
         isSourceMirrorActive ? sourceMirrorFeedback.positions : state.selectedRenderedPositions
       }

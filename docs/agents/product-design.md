@@ -59,6 +59,8 @@ Prefix Area 面向中文用户称为“前置源码区”；显式入口位于�
 
 应用菜单中的写作结构使用 Typst 官方概念与名称，例如 Heading、Bullet List、Numbered List、Term List、Paragraph Break、Line Break、Strong Emphasis、Emphasis、Raw Text、Math、Label 与 Reference；不使用 Markdown 或其它编辑器的近似术语替代。Insert 命令只描述确定的 source insertion/包裹操作，并在 Document、Source、Lens 与 Prefix 上复用同一份 exact range/replacement 计划；它不承担需要 Typst 语义判断的 toggle、结构修复或自动改写。
 
+「编辑 → 查找」在 Document surface 打开紧凑的页内查找条，支持大小写开关、Enter/Shift+Enter、`Cmd/Ctrl+G` 与循环的上一个/下一个。候选从当前 Document interaction policy 允许的 canonical text 得到，只有经当前 Tinymist artifact 批量映射出 rendered boxes 的候选才计数和高亮；当前项使用更深的高亮并滚入视口。查找不改 canonical selection、source history 或文档内容，也不从 SVG text、DOM 顺序或 visible-text matching 反推 source。Source、Lens 与 Prefix 获焦时，`Cmd/Ctrl+F` 继续使用当前 Monaco editing surface 的原生查找。
+
 Help 菜单提供克制的内置 Typst 文档入口，包括新功能、快速开始、Typst 语法、工作区与文件、图像与资源、可视化工具和更多主题；下方单独保留产品级的鸣谢、更新日志、隐私条款、网站与反馈，其中前三项同样是内置文档；“网站”固定打开 `https://tylina.github.io/`，“反馈”固定打开 `https://github.com/tylina/tylina-issues`。文案随应用语言选择 English 或简体中文；文档项都打开同一 locale-specific 帮助工作区，并把对应普通 `.typ` 文件设为 main 与 active source。帮助内容本身必须是可在 Document/Split 中查看和试验的真实 Typst source，不另做 Web 帮助页或专用阅读器。面向用户的帮助只说明功能、操作、数据去向与限制，不解释 canonical state、provider、mapping、transaction 等内部设计。鸣谢文档按主要组件逐项列出作者、用途、项目链接与许可证链接；Tylina 本身是专有软件，鸣谢不得提供其源码仓库或暗示源码、贡献历史公开。许可证标识必须来自当前依赖或上游许可证，不能用笼统的“开源项目”名单替代。
 
 “关于 Tylina”复用发行构建使用的正式应用图标，不单独绘制文字图标或保留旧品牌标记；内容包括版本、简短产品说明、版权、网站与反馈入口。

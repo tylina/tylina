@@ -244,6 +244,15 @@ export function expectRenderedSelectionBoxes(
   return response.boxes as RenderedSelectionBoxResponseItem[]
 }
 
+export function expectRenderedSelectionBoxGroups(
+  response: unknown
+): RenderedSelectionBoxResponseItem[][] {
+  if (!isRecord(response) || !Array.isArray(response.boxGroups)) {
+    throw new Error('Tinymist sidecar response did not include rendered selection box groups')
+  }
+  return response.boxGroups as RenderedSelectionBoxResponseItem[][]
+}
+
 export function convertSourceRangeResponse(
   workspace: WorkspaceState,
   response: unknown

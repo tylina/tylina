@@ -142,6 +142,15 @@ const api: TylinaApi = {
     onSaveWorkspaceAs(handler) {
       return onCommand(APPLICATION_MENU_CHANNELS.saveWorkspaceAs, handler)
     },
+    onFind(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.find, handler)
+    },
+    onFindNext(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.findNext, handler)
+    },
+    onFindPrevious(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.findPrevious, handler)
+    },
     onSetSplitView(handler) {
       return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSplitView, handler)
     },
@@ -343,6 +352,12 @@ const api: TylinaApi = {
     renderedSelectionBoxesForSourceRange(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange,
+        request
+      )
+    },
+    renderedSelectionBoxesForSourceRanges(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRanges,
         request
       )
     },

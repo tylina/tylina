@@ -480,6 +480,9 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenPresenter: () => showRendererAction(PRESENTER_CHANNELS.show),
         onUndo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.undo),
         onRedo: () => showRendererAction(EDITOR_COMMAND_CHANNELS.redo),
+        onFind: () => showRendererAction(APPLICATION_MENU_CHANNELS.find),
+        onFindNext: () => showRendererAction(APPLICATION_MENU_CHANNELS.findNext),
+        onFindPrevious: () => showRendererAction(APPLICATION_MENU_CHANNELS.findPrevious),
         onPaste: (mode) => showRendererAction(
           EDITOR_COMMAND_CHANNELS.paste,
           { mode, payload: readEditorClipboardPayload(clipboard) }

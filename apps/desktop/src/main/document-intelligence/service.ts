@@ -43,6 +43,7 @@ import {
   type PrepareSourceCommandRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
+  type RenderedSelectionBoxesForSourceRangesRequest,
   type IncrementalSvgFrame,
   type RenderedPositionsForSourceOffsetRequest,
   type RenderedPosition,
@@ -100,6 +101,9 @@ export interface DocumentIntelligenceService {
   renderedSelectionBoxesForSourceRange(
     request: RenderedSelectionBoxesForSourceRangeRequest
   ): Promise<RenderedSelectionBox[]>
+  renderedSelectionBoxesForSourceRanges(
+    request: RenderedSelectionBoxesForSourceRangesRequest
+  ): Promise<RenderedSelectionBox[][]>
   selectionLadderForSourceRange(
     request: SelectionLadderForSourceRangeRequest
   ): Promise<SourceRange[]>
@@ -243,6 +247,10 @@ export function createDocumentIntelligenceService(
       })
     },
 
+    async renderedSelectionBoxesForSourceRanges(request) {
+      return client.renderedSelectionBoxesForSourceRanges(request)
+    },
+
     async selectionLadderForSourceRange(request) {
       return client.selectionLadderForSourceRange({
         workspace: request.workspace,
@@ -362,6 +370,12 @@ export function registerDocumentIntelligenceIpc(
       service.renderedSelectionBoxesForSourceRange(
         request as RenderedSelectionBoxesForSourceRangeRequest
       )
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRanges,
+    (_event, request) => service.renderedSelectionBoxesForSourceRanges(
+      request as RenderedSelectionBoxesForSourceRangesRequest
+    )
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,

@@ -101,6 +101,10 @@ export type SidecarQuery =
       endOffset: number
     }
   | {
+      kind: 'sourceRangesToRenderedSelectionBoxGroups'
+      ranges: Array<{ filePath: string; startOffset: number; endOffset: number }>
+    }
+  | {
       kind: 'selectionLadderForSourceRange'
       filePath: string
       startOffset: number
@@ -266,6 +270,18 @@ function createRustSidecarQuery(workspace: WorkspaceState, query: SidecarQuery):
         endOffset: utf16OffsetToUtf8Offset(source, query.endOffset)
       }
     }
+    case 'sourceRangesToRenderedSelectionBoxGroups':
+      return {
+        ...query,
+        ranges: query.ranges.map((range) => {
+          const source = sourceContentsForPath(workspace, range.filePath)
+          return {
+            ...range,
+            startOffset: utf16OffsetToUtf8Offset(source, range.startOffset),
+            endOffset: utf16OffsetToUtf8Offset(source, range.endOffset)
+          }
+        })
+      }
     default:
       return query
   }

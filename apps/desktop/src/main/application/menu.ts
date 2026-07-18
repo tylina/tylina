@@ -81,6 +81,9 @@ export function createApplicationMenuTemplate({
   onOpenPresenter,
   onUndo,
   onRedo,
+  onFind,
+  onFindNext,
+  onFindPrevious,
   onPaste,
   onFormat,
   onFormatDocument,
@@ -142,6 +145,9 @@ export function createApplicationMenuTemplate({
   onOpenPresenter: () => void
   onUndo: () => void
   onRedo: () => void
+  onFind: () => void
+  onFindNext: () => void
+  onFindPrevious: () => void
   onPaste: (mode: Exclude<ClipboardPasteMode, 'smart'>) => void
   onFormat: (command: FormatCommand) => void
   onFormatDocument: () => void
@@ -285,6 +291,22 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.redo'),
           accelerator: platform === 'darwin' ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y',
           click: onRedo
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.find'),
+          accelerator: 'CmdOrCtrl+F',
+          click: onFind
+        },
+        {
+          label: translate(locale, 'menu.findNext'),
+          accelerator: 'CmdOrCtrl+G',
+          click: onFindNext
+        },
+        {
+          label: translate(locale, 'menu.findPrevious'),
+          accelerator: 'CmdOrCtrl+Shift+G',
+          click: onFindPrevious
         },
         { type: 'separator' },
         { role: 'cut' },

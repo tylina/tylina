@@ -100,6 +100,13 @@ export function queryDocumentScrollTargetRects(documentSurface: HTMLElement): DO
     return [sourceLens.getBoundingClientRect()]
   }
 
+  const activeFindMatch = documentSurface.querySelector<HTMLElement>(
+    '[data-testid="document-find-box"][data-active="true"]'
+  )
+  if (activeFindMatch) {
+    return [activeFindMatch.getBoundingClientRect()]
+  }
+
   const primaryCaret = documentSurface.querySelector<HTMLElement>(
     '[data-testid="source-caret"][data-primary="true"]'
   )

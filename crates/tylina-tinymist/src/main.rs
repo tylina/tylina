@@ -294,6 +294,19 @@ fn run_query(
             )?;
             Ok(SidecarResponse::RenderedSelectionBoxes { boxes })
         }
+        QueryInput::SourceRangesToRenderedSelectionBoxGroups { ranges } => {
+            let box_groups = ranges
+                .into_iter()
+                .map(|range| {
+                    snapshot.rendered_selection_boxes_for_source_range(
+                        range.file_path,
+                        range.start_offset,
+                        range.end_offset,
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(SidecarResponse::RenderedSelectionBoxGroups { box_groups })
+        }
         QueryInput::SelectionLadderForSourceRange {
             file_path,
             start_offset,

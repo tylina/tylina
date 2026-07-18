@@ -157,6 +157,27 @@ export function formatActiveMonacoEditor(): boolean {
   return true
 }
 
+export function showFindInActiveMonacoEditor(): boolean {
+  return runActiveMonacoEditorAction('actions.find')
+}
+
+export function moveFindInActiveMonacoEditor(
+  direction: 'next' | 'previous'
+): boolean {
+  return runActiveMonacoEditorAction(
+    direction === 'next'
+      ? 'editor.action.nextMatchFindAction'
+      : 'editor.action.previousMatchFindAction'
+  )
+}
+
+function runActiveMonacoEditorAction(actionId: string): boolean {
+  const action = activeTarget?.editor.getAction(actionId)
+  if (!action) return false
+  void action.run()
+  return true
+}
+
 export function insertIntoActiveMonacoEditor(command: InsertMarkupCommand): boolean {
   const editor = activeTarget?.editor
   const model = editor?.getModel?.()
