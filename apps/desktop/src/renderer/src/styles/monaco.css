@@ -1,10 +1,12 @@
 .monacoSourceEditor .monaco-scrollable-element > .scrollbar,
-.sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar {
+.sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar,
+.documentPrefixMonaco .monaco-scrollable-element > .scrollbar {
   background: transparent;
 }
 
 .monacoSourceEditor .monaco-scrollable-element > .scrollbar > .slider,
-.sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar > .slider {
+.sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar > .slider,
+.documentPrefixMonaco .monaco-scrollable-element > .scrollbar > .slider {
   border-radius: 999px;
   background: var(--tylina-scrollbar);
 }
@@ -12,7 +14,9 @@
 .monacoSourceEditor .monaco-scrollable-element > .scrollbar:hover > .slider,
 .monacoSourceEditor .monaco-scrollable-element > .scrollbar > .slider.active,
 .sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar:hover > .slider,
-.sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar > .slider.active {
+.sourceLensMonacoEditor .monaco-scrollable-element > .scrollbar > .slider.active,
+.documentPrefixMonaco .monaco-scrollable-element > .scrollbar:hover > .slider,
+.documentPrefixMonaco .monaco-scrollable-element > .scrollbar > .slider.active {
   background: var(--tylina-scrollbar-active);
 }
 

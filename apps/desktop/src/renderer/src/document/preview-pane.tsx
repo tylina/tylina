@@ -1,57 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type {
-  ClipboardEvent as ReactClipboardEvent,
-  CompositionEvent as ReactCompositionEvent,
-  FormEvent as ReactFormEvent,
-  JSX,
-  KeyboardEvent,
-  MouseEvent as ReactMouseEvent,
-  ReactNode
-} from 'react'
-import type {
-  DocumentContext,
-  DocumentLinkTarget,
-  SourceCommandKind
-} from '@tylina/document-intelligence'
-
-import type { IncrementalSvgFrame } from '../../../shared/document-intelligence'
-import type { AppLocale } from '../../../shared/locale'
-import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
-import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
-import type { SourceLensLanguageContext } from '../source-lens/language-context'
-import {
-  createSourceLensDraftSessionKey,
-  type SourceLensDraft,
-  type SourceLensHistoryRequest
-} from '../source-lens/model'
+import type { JSX, KeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
+import { createSourceLensDraftSessionKey } from '../source-lens/model'
 import { SourceLensEditor } from '../source-lens/ui'
-import type {
-  SelectedVisualStructure,
-  SelectionFormatCommand
-} from './selection-toolbar'
-import type { DocumentBlockContextAction } from './context-chrome'
 import { DocumentContextChromeLayer } from './context-chrome-layer'
-import type { DocumentContextChromeTarget } from './use-document-context-chrome'
-import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 import {
   createDocumentPointerPagePoint,
   isDocumentPointNearPosition,
-  useDocumentContextPointer,
-  type DocumentPointerPagePoint
+  useDocumentContextPointer
 } from './use-document-context-pointer'
 import { isDocumentDragPastClickTolerance } from './pointer-interaction'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
-import type {
-  ContentInputFormat,
-  ContentPasteSession
-} from '../clipboard/content-import-model'
-import type { EditorCompileQueueRequest } from '../compile/flow'
-import {
-  type DocumentArrowDirection,
-  type DocumentWhitespaceHint,
-  type EditorState,
-  type IncrementalSvgRenderStateResult
-} from '../editor/state'
 import {
   createPageOverlayCaretBox,
   createPageOverlaySelectionBox
@@ -63,8 +21,7 @@ import {
 import {
   createDocumentScrollAdjustment,
   createDocumentScrollTargetFromClientRects,
-  queryDocumentScrollTargetRects,
-  type DocumentScrollAlignment
+  queryDocumentScrollTargetRects
 } from './scroll'
 import {
   createTypstPageOverlayStyle,
@@ -81,33 +38,26 @@ import {
 import {
   createIncrementalSvgRenderStateResult,
   createSourceLensAvoidanceBoxes,
-  DocumentWhitespaceHintOverlay,
-  type ActiveWhitespaceHintDisplay
+  DocumentWhitespaceHintOverlay
 } from './preview-overlays'
 import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallback'
 import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
+import type { PreviewPaneProps } from './preview-pane-types'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
-
-export interface PreviewPagePoint extends DocumentPointerPagePoint {}
-
-export interface PreviewPagePointerPoint extends PreviewPagePoint {
-  clientPoint: { x: number; y: number }
-  shiftKey: boolean
-}
+export type {
+  IncrementalSvgRenderJob,
+  PreviewPagePoint,
+  PreviewPagePointerPoint
+} from './preview-pane-types'
 
 interface PreviewPagePointerSequence {
   pointerId: number
   clientPoint: { x: number; y: number }
   shiftKey: boolean
-}
-
-export interface IncrementalSvgRenderJob {
-  request: EditorCompileQueueRequest
-  frame: IncrementalSvgFrame
 }
 
 const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
@@ -177,6 +127,9 @@ export function PreviewPane({
   selectedVisualStructure,
   onFormatSelection,
   onTextColorSelection,
+  canShrinkSelection = false,
+  onExpandSelection,
+  onShrinkSelection,
   onOpenTableEditor,
   onOpenMermaidEditor,
   onChangeSourceLensDraft,
@@ -185,92 +138,7 @@ export function PreviewPane({
   onRequestSourceLensFinish,
   onSelectContentPasteFormat,
   onDismissContentPaste
-}: {
-  lines: string[]
-  svgPages: EditorState['preview']['svgPages']
-  slidesModeEnabled?: boolean
-  slidesModePresenterAvailable?: boolean
-  onEnterSlidesPresenter?: (pageOrdinal: number) => void
-  onExitSlidesMode?: () => void
-  documentWhitespaceHint: DocumentWhitespaceHint | null
-  whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
-  documentPrefixArea?: ReactNode
-  selectedRenderedPositions: EditorState['selectedRenderedPositions']
-  selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
-  presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
-  selectionMappingPending?: boolean
-  renderedFeedbackScrollAlignment?: DocumentScrollAlignment
-  sourceLensDraft: SourceLensDraft | null
-  sourceLensHistoryRequest?: SourceLensHistoryRequest | null
-  sourceLensOwnedToolActive?: boolean
-  contentPasteSession?: ContentPasteSession | null
-  locale?: AppLocale
-  preserveInputBridgePlacement?: boolean
-  documentFocusRequest?: number
-  canCommitSourceLensDraft: boolean
-  canOpenSourceLens: boolean
-  sourceLensLanguageContext: SourceLensLanguageContext | null
-  isSourceLensLanguageServiceDocumentSynced: boolean
-  sourceEditorLanguageServiceSession: SourceEditorLanguageServiceSession | null
-  sourceEditorDiagnosticMarkers: SourceEditorDiagnosticMarker[]
-  previewKind: EditorState['preview']['kind']
-  compileStatus: EditorState['compileStatus']
-  compileError: string | null
-  incrementalSvgRenderJob?: IncrementalSvgRenderJob | null
-  onIncrementalSvgRenderResult?: (
-    request: EditorCompileQueueRequest,
-    result: IncrementalSvgRenderStateResult
-  ) => void
-  onIncrementalSvgRenderError?: (
-    request: EditorCompileQueueRequest,
-    error: unknown
-  ) => void
-  onIncrementalSvgRendererReset?: () => void
-  onPagePoint?: (hit: PreviewPagePoint) => void
-  onPageFollowLink?: (hit: PreviewPagePoint) => Promise<DocumentLinkTarget | null>
-  onPageDragStart?: (hit: PreviewPagePointerPoint) => void
-  onPageDragMove?: (hit: PreviewPagePointerPoint) => void
-  onPageDragEnd?: (hit: PreviewPagePointerPoint) => Promise<void>
-  onPageDoubleClick?: (hit: PreviewPagePoint) => void
-  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
-  onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
-  onCut?: (event: ReactClipboardEvent<HTMLElement>) => void
-  onPaste?: (event: ReactClipboardEvent<HTMLElement>) => void
-  onCompositionStart?: (event: ReactCompositionEvent<HTMLElement>) => void
-  onCompositionUpdate?: (event: ReactCompositionEvent<HTMLElement>) => void
-  onCompositionEnd?: (event: ReactCompositionEvent<HTMLElement>) => void
-  onInput?: (event: ReactFormEvent<HTMLTextAreaElement>) => void
-  onContextMenu?: () => void
-  onActivateDocumentSurface?: () => void
-  onOpenSourceLens?: () => void
-  contextChromeEnabled?: boolean
-  selectionContext?: DocumentContext | null
-  hoverContextTarget?: DocumentContextChromeTarget | null
-  linkEditorTarget?: DocumentLinkEditorTarget | null
-  onPageHover?: (hit: PreviewPagePoint) => void
-  onClearHoverContext?: () => void
-  onBlockCommand?: (
-    command: SourceCommandKind,
-    target?: DocumentContextChromeTarget
-  ) => void
-  onBlockAction?: (
-    action: DocumentBlockContextAction,
-    target: DocumentContextChromeTarget
-  ) => void
-  onCommitLinkEdit?: (model: DocumentLinkEditorTarget['inspection']['model']) => Promise<boolean>
-  onOpenQuickInsert?: () => void
-  selectedVisualStructure?: SelectedVisualStructure | null
-  onFormatSelection?: (command: SelectionFormatCommand) => void
-  onTextColorSelection?: (color: string) => void
-  onOpenTableEditor?: () => void
-  onOpenMermaidEditor?: () => void
-  onChangeSourceLensDraft?: (value: string) => void
-  onCommitSourceLens?: () => void
-  onCancelSourceLens?: () => void
-  onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
-  onSelectContentPasteFormat?: (format: ContentInputFormat) => void
-  onDismissContentPaste?: () => void
-}): JSX.Element {
+}: PreviewPaneProps): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
   const pagePointerSequenceRef = useRef<PreviewPagePointerSequence | null>(null)
   const pageDragGestureActiveRef = useRef(false)
@@ -938,6 +806,9 @@ export function PreviewPane({
                   onOpenSourceLens={onOpenSourceLens}
                   onFormatSelection={onFormatSelection}
                   onTextColorSelection={onTextColorSelection}
+                  canShrinkSelection={canShrinkSelection}
+                  onExpandSelection={onExpandSelection}
+                  onShrinkSelection={onShrinkSelection}
                   onOpenTableEditor={onOpenTableEditor}
                   onOpenMermaidEditor={onOpenMermaidEditor}
                   onBlockCommand={onBlockCommand}

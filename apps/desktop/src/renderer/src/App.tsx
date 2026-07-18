@@ -757,6 +757,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       }
       onFormatSelection={executeCurrentSourceCommand}
       onTextColorSelection={executeCurrentTextColor}
+      onExpandSelection={selectionLadderController.expand}
+      onShrinkSelection={selectionLadderController.shrink}
       onOpenTableEditor={tableEditorController.openSelectedTable}
       onOpenMermaidEditor={mermaidEditorController.open}
       onChangeSourceLensDraft={handleChangeSourceLensDraft}

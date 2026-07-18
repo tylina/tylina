@@ -15,6 +15,7 @@ export function createLayoutTestPaths() {
     documentInputHandlersPath: join(rendererSrcPath, 'document/use-document-input-handlers.ts'),
     documentInputBridgePath: join(rendererSrcPath, 'document/input-bridge.ts'),
     documentPanePath: join(rendererSrcPath, 'document/document-pane.tsx'),
+    documentPrefixAreaPath: join(rendererSrcPath, 'document/prefix-area/ui.tsx'),
     documentPageInteractionsPath: join(rendererSrcPath, 'document/page-interactions.ts'),
     documentTargetResolutionPath: join(rendererSrcPath, 'document/use-document-target-resolution.ts'),
     renderedSourceFeedbackPath: join(rendererSrcPath, 'document/use-rendered-source-feedback.ts'),

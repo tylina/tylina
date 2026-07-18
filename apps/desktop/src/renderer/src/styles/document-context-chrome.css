@@ -55,6 +55,10 @@
   background: color-mix(in srgb, var(--tylina-accent) 12%, transparent);
 }
 
+.documentSelectionToolbar > button:disabled {
+  opacity: 0.34;
+}
+
 .documentSelectionToolbar > button:focus-visible,
 .documentTextColorControl > button:focus-visible,
 .documentBlockTypeButton:focus-visible,

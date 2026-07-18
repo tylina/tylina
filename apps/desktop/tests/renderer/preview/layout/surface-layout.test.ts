@@ -53,6 +53,7 @@ describe('Typst preview layout CSS: surface layout', () => {
   test('fits one editable paper page inside Slides Mode without changing normal scrolling', () => {
     const styles = readRendererStyles(paths)
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
+    const documentPrefixAreaSource = readFileSync(paths.documentPrefixAreaPath, 'utf8')
 
     expect(styles).toMatch(
       /\.documentSurface\[data-slides-mode='true'\] \{[\s\S]*overflow: hidden;[\s\S]*flex-direction: column;/
@@ -60,6 +61,20 @@ describe('Typst preview layout CSS: surface layout', () => {
     expect(styles).toMatch(
       /\.documentSurface\[data-slides-mode='true'\] \.documentPreviewStage \{[\s\S]*container-type: size;[\s\S]*place-items: center;/
     )
+    expect(styles).toMatch(
+      /\.documentSurface\[data-slides-mode='true'\] \.documentPrefixArea \{[\s\S]*max-height: 50%;/
+    )
+    expect(styles).toMatch(
+      /\.documentSurface:not\(\[data-slides-mode='true'\]\)[\s\S]*\.monaco-scrollable-element[\s\S]*> \.scrollbar \{[\s\S]*display: none !important;/
+    )
+    expect(documentPrefixAreaSource).toContain("vertical: 'auto'")
+    expect(documentPrefixAreaSource).toContain(
+      'verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX'
+    )
+    expect(styles).toMatch(
+      /\.documentPrefixMonaco \.monaco-scrollable-element > \.scrollbar > \.slider \{[\s\S]*border-radius: 999px;[\s\S]*background: var\(--tylina-scrollbar\);/
+    )
+    expect(documentPrefixAreaSource).toContain('revealPositionInCenterIfOutsideViewport')
     expect(styles).toMatch(
       /\.documentSurface\[data-slides-mode='true'\] \.typstPreviewStack \{[\s\S]*100cqw[\s\S]*100cqh[\s\S]*background: #fff;[\s\S]*box-shadow:/
     )

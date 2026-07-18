@@ -118,6 +118,8 @@ export interface DocumentPaneProps {
   selectedVisualStructure: SelectedVisualStructure | null
   onFormatSelection: (command: SelectionFormatCommand) => void
   onTextColorSelection: (color: string) => void
+  onExpandSelection: () => void
+  onShrinkSelection: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
   onChangeSourceLensDraft: (value: string) => void
@@ -189,6 +191,8 @@ export function DocumentPane({
   selectedVisualStructure,
   onFormatSelection,
   onTextColorSelection,
+  onExpandSelection,
+  onShrinkSelection,
   onOpenTableEditor,
   onOpenMermaidEditor,
   onChangeSourceLensDraft,
@@ -283,6 +287,9 @@ export function DocumentPane({
       selectedVisualStructure={selectedVisualStructure}
       onFormatSelection={onFormatSelection}
       onTextColorSelection={onTextColorSelection}
+      canShrinkSelection={state.selectionLadderStack.length > 0}
+      onExpandSelection={onExpandSelection}
+      onShrinkSelection={onShrinkSelection}
       onOpenTableEditor={onOpenTableEditor}
       onOpenMermaidEditor={onOpenMermaidEditor}
       onChangeSourceLensDraft={onChangeSourceLensDraft}

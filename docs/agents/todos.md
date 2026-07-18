@@ -16,7 +16,6 @@
 - [ ] 完整测试 nested/multi-content structure 的内外导航、return target 与方向边界，避免 structure/text 循环。
 - [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、theorem title/body 的 Left/Right/Up/Down sequence。
 - [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；结构作为原子范围进入扩选。
-- [ ] 为 selection ladder 增加可发现的鼠标/菜单入口，并保持扩大/缩小来自 provider chain。
 - [ ] 完成跨页拖选、拖动自动滚动和 provider 明确允许时的跨文件 selection。
 
 ### Delete、Enter 与 history

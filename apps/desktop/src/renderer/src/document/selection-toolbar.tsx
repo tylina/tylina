@@ -1,4 +1,6 @@
 import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
   IconBold,
   IconBraces,
   IconCheck,
@@ -61,6 +63,9 @@ export function DocumentSelectionToolbar({
   onFormat,
   onTextColor,
   onBlockCommand,
+  canShrinkSelection,
+  onExpandSelection,
+  onShrinkSelection,
   onOpenSourceLens,
   onOpenTableEditor,
   onOpenMermaidEditor
@@ -73,6 +78,9 @@ export function DocumentSelectionToolbar({
   onFormat: (command: SelectionFormatCommand) => void
   onTextColor?: (color: string) => void
   onBlockCommand: (command: SourceCommandKind) => void
+  canShrinkSelection: boolean
+  onExpandSelection: () => void
+  onShrinkSelection: () => void
   onOpenSourceLens: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
@@ -214,6 +222,13 @@ export function DocumentSelectionToolbar({
           ) : null}
         </>
       )}
+      <span className="documentSelectionToolbarDivider" aria-hidden="true" />
+      <ToolbarButton action="shrinkSelection" disabled={!canShrinkSelection} label={t('selection.shrink')} onPointerDown={retainSelection} onClick={onShrinkSelection}>
+        <IconArrowsMinimize size={15} stroke={1.7} />
+      </ToolbarButton>
+      <ToolbarButton action="expandSelection" label={t('selection.expand')} onPointerDown={retainSelection} onClick={onExpandSelection}>
+        <IconArrowsMaximize size={15} stroke={1.7} />
+      </ToolbarButton>
       <span className="documentSelectionToolbarDivider" aria-hidden="true" />
       <ToolbarButton action="editSource" testId="source-lens-button" label={t('selection.editSource')} onPointerDown={retainSelection} onClick={onOpenSourceLens}>
         <IconBraces size={15} stroke={1.7} />
@@ -800,14 +815,17 @@ function blockStatus(
 function ToolbarButton({
   action,
   active,
+  disabled,
   testId,
   label,
   children,
   onPointerDown,
   onClick
 }: {
-  action: SelectionFormatCommand | 'setTextColor' | 'editTable' | 'editMermaid' | 'editSource'
+  action: SelectionFormatCommand | 'setTextColor' | 'editTable' | 'editMermaid' |
+    'shrinkSelection' | 'expandSelection' | 'editSource'
   active?: boolean
+  disabled?: boolean
   testId?: string
   label: string
   children: JSX.Element
@@ -817,6 +835,7 @@ function ToolbarButton({
   return (
     <button
       type="button"
+      disabled={disabled}
       data-selection-action={action}
       data-active={active ? 'true' : undefined}
       aria-pressed={active}

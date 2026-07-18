@@ -40,6 +40,43 @@ describe('Document selection toolbar', () => {
     expect(parentPointerDown).not.toHaveBeenCalled()
   })
 
+  test('routes provider-backed selection expansion and enables shrinking after expansion', async () => {
+    const onExpandSelection = vi.fn()
+    const onShrinkSelection = vi.fn()
+    const parentPointerDown = vi.fn()
+    await renderToolbar({
+      canShrinkSelection: false,
+      onExpandSelection,
+      onShrinkSelection,
+      parentPointerDown
+    })
+
+    const shrink = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="shrinkSelection"]'
+    )!
+    const expand = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="expandSelection"]'
+    )!
+    expect(shrink.disabled).toBe(true)
+    await click(expand)
+    expect(onExpandSelection).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      root?.render(createToolbar({
+        canShrinkSelection: true,
+        onExpandSelection,
+        onShrinkSelection,
+        parentPointerDown
+      }))
+    })
+    const enabledShrink = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="shrinkSelection"]'
+    )!
+    await click(enabledShrink)
+    expect(onShrinkSelection).toHaveBeenCalledTimes(1)
+    expect(parentPointerDown).not.toHaveBeenCalled()
+  })
+
   test('keeps a compact color panel open for pointer input and applies swatches', async () => {
     const onTextColor = vi.fn()
     await renderToolbar({ onTextColor })
@@ -238,6 +275,9 @@ function createToolbar({
   onOpenTableEditor = vi.fn(),
   onOpenMermaidEditor = vi.fn(),
   onBlockCommand = vi.fn(),
+  canShrinkSelection = false,
+  onExpandSelection = vi.fn(),
+  onShrinkSelection = vi.fn(),
   context = null,
   selectedVisualStructure = null,
   parentPointerDown = vi.fn()
@@ -245,6 +285,9 @@ function createToolbar({
   onFormat?: (command: SelectionFormatCommand) => void
   onTextColor?: (color: string) => void
   onBlockCommand?: (command: SourceCommandKind) => void
+  canShrinkSelection?: boolean
+  onExpandSelection?: () => void
+  onShrinkSelection?: () => void
   context?: Parameters<typeof DocumentSelectionToolbar>[0]['context']
   onOpenSourceLens?: () => void
   onOpenTableEditor?: () => void
@@ -263,6 +306,9 @@ function createToolbar({
         onFormat={onFormat}
         onTextColor={onTextColor}
         onBlockCommand={onBlockCommand}
+        canShrinkSelection={canShrinkSelection}
+        onExpandSelection={onExpandSelection}
+        onShrinkSelection={onShrinkSelection}
         onOpenSourceLens={onOpenSourceLens}
         onOpenTableEditor={onOpenTableEditor}
         onOpenMermaidEditor={onOpenMermaidEditor}

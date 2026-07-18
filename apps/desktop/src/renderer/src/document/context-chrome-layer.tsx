@@ -21,6 +21,7 @@ import { DocumentLinkEditorControl } from './link-editor'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 
 const CONTEXT_CHROME_EXIT_MS = 120
+const NOOP_SELECTION_LADDER_ACTION = (): void => undefined
 
 export function DocumentContextChromeLayer({
   pageIndex,
@@ -42,6 +43,9 @@ export function DocumentContextChromeLayer({
   onOpenSourceLens,
   onFormatSelection,
   onTextColorSelection,
+  canShrinkSelection,
+  onExpandSelection = NOOP_SELECTION_LADDER_ACTION,
+  onShrinkSelection = NOOP_SELECTION_LADDER_ACTION,
   onOpenTableEditor,
   onOpenMermaidEditor,
   onBlockCommand,
@@ -70,6 +74,9 @@ export function DocumentContextChromeLayer({
   onOpenSourceLens?: () => void
   onFormatSelection?: (command: SelectionFormatCommand) => void
   onTextColorSelection?: (color: string) => void
+  canShrinkSelection: boolean
+  onExpandSelection?: () => void
+  onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
   onBlockCommand?: (
@@ -169,6 +176,9 @@ export function DocumentContextChromeLayer({
           onFormat={onFormatSelection}
           onTextColor={onTextColorSelection}
           onBlockCommand={(command) => onBlockCommand?.(command)}
+          canShrinkSelection={canShrinkSelection}
+          onExpandSelection={onExpandSelection}
+          onShrinkSelection={onShrinkSelection}
           onOpenSourceLens={onOpenSourceLens}
           onOpenTableEditor={onOpenTableEditor}
           onOpenMermaidEditor={() => onOpenMermaidEditor?.()}

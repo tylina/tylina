@@ -28,7 +28,8 @@ import {
 } from '../../source-editor/monaco/overflow-widgets'
 import {
   configureMonaco,
-  getTylinaMonacoTheme
+  getTylinaMonacoTheme,
+  TYLINA_MONACO_SCROLLBAR_SIZE_PX
 } from '../../source-editor/monaco/typst-config'
 import { documentPrefixViewportEndOffset } from './model'
 
@@ -152,9 +153,11 @@ export function DocumentPrefixArea({
         scrollbar: {
           alwaysConsumeMouseWheel: false,
           horizontal: 'hidden',
-          handleMouseWheel: false,
+          handleMouseWheel: true,
           useShadows: false,
-          vertical: 'hidden'
+          vertical: 'auto',
+          verticalScrollbarSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX,
+          verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
         },
         scrollBeyondLastLine: false,
         selectionHighlight: false,
@@ -203,11 +206,16 @@ export function DocumentPrefixArea({
       revealCaretFrame = window.requestAnimationFrame(() => {
         if (editorRef.current !== editor) return
         const position = editor.getPosition()
+        const documentSurface = container.closest<HTMLElement>('.documentSurface')
+        if (!position || !documentSurface) return
+        if (documentSurface.dataset.slidesMode === 'true') {
+          editor.revealPositionInCenterIfOutsideViewport(position)
+          return
+        }
         const visiblePosition = position
           ? editor.getScrolledVisiblePosition(position)
           : null
-        const documentSurface = container.closest<HTMLElement>('.documentSurface')
-        if (!visiblePosition || !documentSurface) return
+        if (!visiblePosition) return
 
         const containerRect = container.getBoundingClientRect()
         const surfaceRect = documentSurface.getBoundingClientRect()

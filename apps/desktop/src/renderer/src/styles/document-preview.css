@@ -29,6 +29,7 @@
 
 .documentSurface[data-slides-mode='true'] .documentPrefixArea {
   flex: none;
+  max-height: 50%;
 }
 
 .documentSurface[data-slides-mode='true'] .documentPreviewStage {

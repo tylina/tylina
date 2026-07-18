@@ -28,7 +28,10 @@
   background: var(--tylina-surface);
 }
 
-.documentPrefixMonaco .monaco-scrollable-element > .scrollbar {
+.documentSurface:not([data-slides-mode='true'])
+  .documentPrefixMonaco
+  .monaco-scrollable-element
+  > .scrollbar {
   display: none !important;
 }
 
