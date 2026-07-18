@@ -353,6 +353,7 @@ fn continue_list(source: &str, offset: usize) -> Option<SourceCommandPlan> {
             .children()
             .find(|child| child.kind() == SyntaxKind::Markup)?;
         let marker_text = match marker.kind() {
+            SyntaxKind::ListMarker if has_task_list_marker(&body) => "- [ ]".into(),
             SyntaxKind::ListMarker => "-".into(),
             SyntaxKind::EnumMarker => {
                 let text = marker.get().leaf_text();
@@ -428,6 +429,25 @@ fn continue_list(source: &str, offset: usize) -> Option<SourceCommandPlan> {
         next,
         next,
     ))
+}
+
+fn has_task_list_marker(body: &LinkedNode<'_>) -> bool {
+    let children = body.children().take(4).collect::<Vec<_>>();
+    if children.len() < 3
+        || children[0].kind() != SyntaxKind::Text
+        || children[0].get().leaf_text() != "["
+        || children[2].kind() != SyntaxKind::Text
+        || children[2].get().leaf_text() != "]"
+    {
+        return false;
+    }
+    let state = &children[1];
+    let is_task_state = (state.kind() == SyntaxKind::Space && state.get().leaf_text() == " ")
+        || (state.kind() == SyntaxKind::Text && state.get().leaf_text() == "x");
+    let marker_is_delimited = children
+        .get(3)
+        .is_none_or(|next| next.kind() == SyntaxKind::Space);
+    is_task_state && marker_is_delimited
 }
 
 fn list_item_at_enter_boundary<'a>(leaf: &LinkedNode<'a>) -> Option<LinkedNode<'a>> {

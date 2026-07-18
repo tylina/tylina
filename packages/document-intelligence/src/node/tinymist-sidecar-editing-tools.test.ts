@@ -418,6 +418,23 @@ describe('Tinymist sidecar editing tools', () => {
         selectionStartOffset: '- \n- '.length,
         selectionEndOffset: '- \n- '.length
       })
+      const taskSource = '  - [x] 完成\n  '
+      const taskLineEnd = '  - [x] 完成\n'.length
+      await expect(client.prepareSourceCommand({
+        workspace,
+        source: taskSource,
+        startOffset: taskSource.length,
+        endOffset: taskSource.length,
+        command: 'continueList'
+      })).resolves.toEqual({
+        edits: [{
+          startOffset: taskLineEnd,
+          endOffset: taskSource.length,
+          replacement: '  - [ ] '
+        }],
+        selectionStartOffset: taskLineEnd + '  - [ ] '.length,
+        selectionEndOffset: taskLineEnd + '  - [ ] '.length
+      })
       await expect(client.prepareSourceCommand({
         workspace,
         source: '  - \n',

@@ -169,6 +169,32 @@ fn continues_typst_list_and_enum_markers_after_native_enter() {
         ("- item\n", "- item\n".len(), "- item\n- "),
         ("  - item\n", "  - item\n".len(), "  - item\n  - "),
         ("  - item\n  ", "  - item\n  ".len(), "  - item\n  - "),
+        (
+            "- [ ] unchecked\n",
+            "- [ ] unchecked\n".len(),
+            "- [ ] unchecked\n- [ ] ",
+        ),
+        (
+            "- [x] checked\n",
+            "- [x] checked\n".len(),
+            "- [x] checked\n- [ ] ",
+        ),
+        (
+            "  - [x] nested\n  ",
+            "  - [x] nested\n  ".len(),
+            "  - [x] nested\n  - [ ] ",
+        ),
+        ("- [y] text\n", "- [y] text\n".len(), "- [y] text\n- "),
+        (
+            "- before [ ] after\n",
+            "- before [ ] after\n".len(),
+            "- before [ ] after\n- ",
+        ),
+        (
+            "- [ ]without-space\n",
+            "- [ ]without-space\n".len(),
+            "- [ ]without-space\n- ",
+        ),
         ("- \nitem", "- \n".len(), "- \n- item"),
         ("  - \nitem", "  - \n".len(), "  - \n  - item"),
         ("+ item\n", "+ item\n".len(), "+ item\n+ "),
