@@ -388,12 +388,12 @@ export function WorkspaceFileTree({
         <span className="workspaceFileName">{item.name}</span>
         {item.isMain || item.isDocumentInvisible || item.isDocumentFocus ? (
           <span className="workspaceFileBadges">
-            {item.isMain ? <span className="workspaceFileBadge" data-kind="main">main</span> : null}
+            {item.isMain ? <span className="workspaceFileBadge" data-kind="main">{t('workspace.badgeMain')}</span> : null}
             {item.isDocumentInvisible ? (
-              <span className="workspaceFileBadge" data-kind="ignore">ignore</span>
+              <span className="workspaceFileBadge" data-kind="ignore">{t('workspace.badgeIgnore')}</span>
             ) : null}
             {item.isDocumentFocus ? (
-              <span className="workspaceFileBadge" data-kind="focus">focus</span>
+              <span className="workspaceFileBadge" data-kind="focus">{t('workspace.badgeFocus')}</span>
             ) : null}
           </span>
         ) : null}

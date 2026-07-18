@@ -259,7 +259,7 @@ export function SymbolPalettePopover({
           {tab === 'browse' ? (
             <nav
               className="symbolCategoryList"
-              aria-label="Symbol categories"
+              aria-label={t('symbol.categories')}
               data-orientation="vertical"
             >
               <button

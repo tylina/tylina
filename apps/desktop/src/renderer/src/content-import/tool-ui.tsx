@@ -105,6 +105,8 @@ interface ContentImportCopy {
   format: string
   autoFormat: string
   sourcePlaceholder: string
+  sourceInput: string
+  typstResult: string
   empty: string
   converting: string
   compiling: string
@@ -129,6 +131,8 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     format: 'Format',
     autoFormat: 'Auto',
     sourcePlaceholder: 'Paste plain text, Markdown, Typst, HTML, MathML, or TeX…',
+    sourceInput: 'Content to import',
+    typstResult: 'Typst import result',
     empty: 'Choose a file or enter content to preview.',
     converting: 'Converting with the selected source parser…',
     compiling: 'Compiling Typst preview…',
@@ -151,6 +155,8 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     format: '格式',
     autoFormat: '自动识别',
     sourcePlaceholder: '粘贴纯文本、Markdown、Typst、HTML、MathML 或 TeX…',
+    sourceInput: '要导入的内容',
+    typstResult: 'Typst 导入结果',
     empty: '选择文件或输入内容后即可预览。',
     converting: '正在使用所选源格式解析器转换…',
     compiling: '正在编译 Typst 预览…',
@@ -543,7 +549,7 @@ export function ContentImportTool({
               </label>
             </div>
             <textarea
-              aria-label="Content to import"
+              aria-label={copy.sourceInput}
               value={input}
               spellCheck={false}
               placeholder={copy.sourcePlaceholder}
@@ -563,7 +569,7 @@ export function ContentImportTool({
 
           <aside
             className="contentImportResultPane editorToolResultPane"
-            aria-label="Typst import result"
+            aria-label={copy.typstResult}
           >
             <EditorToolResultTabs
               value={resultView}

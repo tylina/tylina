@@ -26,6 +26,7 @@ import type { SourceLensLanguageContext } from './language-context'
 import type { SourceEditorDiagnosticMarker } from '../source-editor/language-service/bridge'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import { isSourceLensOwnedFocusTarget } from './owned-focus'
+import { useI18n } from '../app/locale'
 
 export function SourceLensEditor({
   anchorBox,
@@ -64,6 +65,7 @@ export function SourceLensEditor({
   onCancel: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const sourceLensRef = useRef<HTMLFormElement>(null)
   const sourceLensActionsRef = useRef<HTMLDivElement>(null)
   const pointerDownInsideRef = useRef(false)
@@ -256,8 +258,8 @@ export function SourceLensEditor({
           data-testid="source-lens-commit"
           disabled={!canCommit}
           type="submit"
-          title="Commit"
-          aria-label="Commit source lens edit"
+          title={t('sourceLens.commit')}
+          aria-label={t('sourceLens.commit')}
         >
           <span className="sourceLensActionIcon" aria-hidden="true">
             {'✓'}
@@ -267,8 +269,8 @@ export function SourceLensEditor({
           className="sourceLensAction sourceLensActionCancel"
           data-testid="source-lens-cancel"
           type="button"
-          title="Cancel"
-          aria-label="Cancel source lens edit"
+          title={t('sourceLens.cancel')}
+          aria-label={t('sourceLens.cancel')}
           onClick={onCancel}
         >
           <span className="sourceLensActionIcon" aria-hidden="true">

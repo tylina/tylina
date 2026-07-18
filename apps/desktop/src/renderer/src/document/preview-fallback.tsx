@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 
 import type { EditorState } from '../editor/state'
+import { useI18n } from '../app/locale'
 
 export function PreviewFallback({
   lines,
@@ -13,6 +14,7 @@ export function PreviewFallback({
   compileStatus: EditorState['compileStatus']
   compileError: string | null
 }): JSX.Element | null {
+  const { t } = useI18n()
   if (previewKind === 'typst') {
     return null
   }
@@ -24,15 +26,15 @@ export function PreviewFallback({
         data-testid="preview-first-render-error"
         role="status"
       >
-        <strong>Preview failed</strong>
-        <span>{compileError ?? 'Typst could not render this document.'}</span>
+        <strong>{t('status.previewFailed')}</strong>
+        <span>{compileError ?? t('status.previewFailedDetail')}</span>
       </article>
     ) : (
       <article className="previewLoading" data-testid="preview-loading" role="status">
-        <div className="previewProgress" role="progressbar" aria-label="Loading">
+        <div className="previewProgress" role="progressbar" aria-label={t('status.loading')}>
           <span />
         </div>
-        <strong>Loading</strong>
+        <strong>{t('status.loading')}</strong>
       </article>
     )
   }

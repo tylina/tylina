@@ -303,7 +303,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(previewPaneSource).toContain('WorkspaceNoMainDocumentSurface')
     expect(previewOverlaysSource).toContain('data-preview-kind="workspace-empty"')
     expect(previewOverlaysSource).toContain('data-testid="workspace-empty-document"')
-    expect(previewOverlaysSource).toContain('Double-click a Typst file in Files to set the main file.')
+    expect(previewOverlaysSource).toContain("t('workspace.noMainHint')")
     expect(styles).toContain('.workspaceEmptyDocument')
     expect(styles).toContain('.workspaceEmptyState')
   })

@@ -33,6 +33,7 @@ import {
   validateExportSettings,
   type ExportSettings
 } from './model'
+import { useI18n } from '../app/locale'
 
 export function ExportToolModal({
   isOpen,
@@ -51,6 +52,7 @@ export function ExportToolModal({
   ) => Promise<WriteExportResultResponse>
   onPreview: (settings: ExportSettings) => Promise<ExportPreview>
 }): JSX.Element | null {
+  const { t } = useI18n()
   const [settings, setSettings] = useState(() => createDefaultExportSettings())
   const [destination, setDestination] = useState<ExportDestination | null>(null)
   const [reveal, setReveal] = useState(true)
@@ -64,7 +66,10 @@ export function ExportToolModal({
   const previewRequestRef = useRef(0)
   const onPreviewRef = useRef(onPreview)
   onPreviewRef.current = onPreview
-  const validationErrors = validateExportSettings(settings)
+  const validationErrors = localizeExportValidationErrors(
+    validateExportSettings(settings),
+    t
+  )
   const hasValidationError = Object.keys(validationErrors).length > 0
 
   useEffect(() => {
@@ -114,7 +119,7 @@ export function ExportToolModal({
             setPreviewState({
               kind: 'error',
               format: settings.format,
-              message: createErrorMessage(error)
+              message: createErrorMessage(error, t('export.failed'))
             })
           }
         })
@@ -139,14 +144,14 @@ export function ExportToolModal({
       >
         <header className="exportToolHeader">
           <div>
-            <h2 id="export-tool-title">Export</h2>
+            <h2 id="export-tool-title">{t('export.title')}</h2>
             <span>{definition.label}</span>
           </div>
           <button
             className="exportToolIconButton"
             type="button"
-            title="Close"
-            aria-label="Close export tool"
+            title={t('common.close')}
+            aria-label={t('export.close')}
             disabled={status.kind === 'running'}
             onClick={onClose}
           >
@@ -155,7 +160,7 @@ export function ExportToolModal({
         </header>
 
         <div className="exportToolBody">
-          <nav className="exportFormatRail" aria-label="Export format">
+          <nav className="exportFormatRail" aria-label={t('export.format')}>
             {EXPORT_FORMATS.map((format) => (
               <button
                 key={format.id}
@@ -198,10 +203,10 @@ export function ExportToolModal({
               onClick={() => void handleChooseDestination()}
             >
               <IconFolderOpen size={18} stroke={1.8} />
-              <span>Destination</span>
+              <span>{t('export.destination')}</span>
             </button>
             <span className="exportDestinationPath" title={destination?.path}>
-              {destination?.path ?? 'Same folder as source'}
+              {destination?.path ?? t('export.sameFolder')}
             </span>
           </div>
           <div className="exportToolActions">
@@ -211,7 +216,7 @@ export function ExportToolModal({
                 checked={reveal}
                 onChange={(event) => setReveal(event.currentTarget.checked)}
               />
-              <span>Reveal after export</span>
+              <span>{t('export.reveal')}</span>
             </label>
             <ExportStatus status={status} />
             <button
@@ -226,7 +231,7 @@ export function ExportToolModal({
               ) : (
                 <IconDownload size={18} stroke={1.9} />
               )}
-              <span>{status.kind === 'running' ? 'Exporting' : 'Export'}</span>
+              <span>{status.kind === 'running' ? t('export.exporting') : t('export.run')}</span>
             </button>
           </div>
         </footer>
@@ -241,7 +246,7 @@ export function ExportToolModal({
         setDestination(nextDestination)
       }
     } catch (error) {
-      setStatus({ kind: 'error', message: createErrorMessage(error) })
+      setStatus({ kind: 'error', message: createErrorMessage(error, t('export.failed')) })
     }
   }
 
@@ -257,7 +262,7 @@ export function ExportToolModal({
       const result = await onExport(settings, destination, reveal)
       setStatus({ kind: 'success', count: result.paths.length })
     } catch (error) {
-      setStatus({ kind: 'error', message: createErrorMessage(error) })
+      setStatus({ kind: 'error', message: createErrorMessage(error, t('export.failed')) })
     }
   }
 }
@@ -269,6 +274,7 @@ function ExportPreviewPane({
   state: ExportPreviewState
   format: ExportSettings['format']
 }): JSX.Element {
+  const { t } = useI18n()
   const [textView, setTextView] = useState<'preview' | 'source'>('preview')
   const canRenderText = canRenderExportTextPreview(format)
   const preview =
@@ -287,10 +293,10 @@ function ExportPreviewPane({
       : null
   const activeTextView = canRenderText ? textView : 'source'
   return (
-    <aside className="exportPreviewPane" aria-label="Export preview">
+    <aside className="exportPreviewPane" aria-label={t('export.preview')}>
       <div className="exportPreviewHeading">
         {preview?.kind === 'text' ? (
-          <div className="exportTextViewTabs" role="tablist" aria-label="Text export view">
+          <div className="exportTextViewTabs" role="tablist" aria-label={t('export.textView')}>
             <button
               type="button"
               role="tab"
@@ -300,7 +306,7 @@ function ExportPreviewPane({
               onClick={() => setTextView('preview')}
             >
               <IconEye size={14} stroke={1.7} />
-              Preview
+              {t('export.preview')}
             </button>
             <button
               type="button"
@@ -310,16 +316,16 @@ function ExportPreviewPane({
               onClick={() => setTextView('source')}
             >
               <IconFileCode size={14} stroke={1.7} />
-              Source
+              {t('export.source')}
             </button>
           </div>
         ) : (
-          <h3>Preview</h3>
+          <h3>{t('export.preview')}</h3>
         )}
         {state.kind === 'loading' && preview ? (
-          <span>Updating</span>
+          <span>{t('export.updating')}</span>
         ) : pageCount !== null ? (
-          <span>{pageCount} {pageCount === 1 ? 'page' : 'pages'}</span>
+          <span>{t('export.pageCount', { count: pageCount })}</span>
         ) : null}
       </div>
       <div
@@ -329,7 +335,7 @@ function ExportPreviewPane({
           <div className="exportPreviewPages">
             {preview.pages.map((page) => (
               <figure key={page.pageNumber} data-export-preview-page={page.pageNumber}>
-                <img src={page.imageData} alt={`Export preview page ${page.pageNumber}`} />
+                <img src={page.imageData} alt={`${t('export.preview')} ${page.pageNumber}`} />
                 <figcaption>{page.pageNumber}</figcaption>
               </figure>
             ))}
@@ -337,7 +343,7 @@ function ExportPreviewPane({
         ) : preview?.kind === 'text' && activeTextView === 'preview' && renderedTextDocument ? (
           <iframe
             className="exportRenderedTextPreview"
-            title={`${format} export preview`}
+            title={t('export.previewTitle', { format })}
             sandbox=""
             referrerPolicy="no-referrer"
             srcDoc={renderedTextDocument}
@@ -347,7 +353,7 @@ function ExportPreviewPane({
         ) : state.kind === 'loading' ? (
           <div className="exportPreviewLoading" role="status">
             <span className="exportPreviewSpinner" aria-hidden="true" />
-            <span>Rendering</span>
+            <span>{t('export.rendering')}</span>
           </div>
         ) : state.kind === 'error' ? (
           <div className="exportPreviewError" role="status" title={state.message}>
@@ -355,7 +361,7 @@ function ExportPreviewPane({
             <span>{state.message}</span>
           </div>
         ) : (
-          <div className="exportPreviewEmpty">Preview unavailable</div>
+          <div className="exportPreviewEmpty">{t('export.unavailable')}</div>
         )}
       </div>
     </aside>
@@ -381,44 +387,45 @@ function ExportFormatOptions({
   errors: Partial<Record<keyof ExportSettings, string>>
   onChange: (patch: Partial<ExportSettings>) => void
 }): JSX.Element {
+  const { t } = useI18n()
   switch (settings.format) {
     case 'pdf':
       return (
         <>
           <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />
-          <Field label="PDF version">
+          <Field label={t('export.pdfVersion')}>
             <select
               value={settings.pdfVersion}
               onChange={(event) => onChange({ pdfVersion: event.currentTarget.value })}
             >
-              <option value="">Automatic</option>
+              <option value="">{t('export.automatic')}</option>
               {['1.4', '1.5', '1.6', '1.7', '2.0'].map((version) => (
                 <option key={version} value={version}>PDF {version}</option>
               ))}
             </select>
           </Field>
-          <Field label="Conformance">
+          <Field label={t('export.conformance')}>
             <select
               value={settings.pdfValidator}
               onChange={(event) => onChange({ pdfValidator: event.currentTarget.value })}
             >
-              <option value="">None</option>
+              <option value="">{t('export.none')}</option>
               {PDF_VALIDATORS.map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
           </Field>
-          <Field label="Creation timestamp" error={errors.creationTimestamp}>
+          <Field label={t('export.creationTimestamp')} error={errors.creationTimestamp}>
             <input
               type="text"
               inputMode="numeric"
-              placeholder="Current time"
+              placeholder={t('export.currentTime')}
               value={settings.creationTimestamp}
               onChange={(event) => onChange({ creationTimestamp: event.currentTarget.value })}
             />
           </Field>
           <Toggle
-            label="Tagged PDF"
+            label={t('export.taggedPdf')}
             checked={settings.includePdfTags}
             onChange={(checked) => onChange({ includePdfTags: checked })}
           />
@@ -430,12 +437,12 @@ function ExportFormatOptions({
         <>
           <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />
           <Toggle
-            label="Merge pages"
+            label={t('export.mergePages')}
             checked={settings.mergePages}
             onChange={(checked) => onChange({ mergePages: checked })}
           />
           {settings.mergePages ? (
-            <Field label="Page gap" error={errors.pageGap}>
+            <Field label={t('export.pageGap')} error={errors.pageGap}>
               <input
                 type="text"
                 value={settings.pageGap}
@@ -443,7 +450,7 @@ function ExportFormatOptions({
               />
             </Field>
           ) : (
-            <Field label="Page file pattern">
+            <Field label={t('export.pagePattern')}>
               <input
                 type="text"
                 placeholder="document-{0p}"
@@ -454,7 +461,7 @@ function ExportFormatOptions({
           )}
           {settings.format === 'png' ? (
             <>
-              <Field label="Resolution" suffix="PPI" error={errors.ppi}>
+              <Field label={t('export.resolution')} suffix="PPI" error={errors.ppi}>
                 <input
                   type="number"
                   min="1"
@@ -463,7 +470,7 @@ function ExportFormatOptions({
                   onChange={(event) => onChange({ ppi: Number(event.currentTarget.value) })}
                 />
               </Field>
-              <Field label="Background">
+              <Field label={t('export.background')}>
                 <div className="exportColorControl">
                   <input
                     type="color"
@@ -485,18 +492,18 @@ function ExportFormatOptions({
     case 'tex':
       return (
         <>
-          <Field label="Processor">
+          <Field label={t('export.processor')}>
             <input
               type="text"
-              placeholder="Optional Typst processor"
+              placeholder={t('export.optionalProcessor')}
               value={settings.processor}
               onChange={(event) => onChange({ processor: event.currentTarget.value })}
             />
           </Field>
-          <Field label="Assets path">
+          <Field label={t('export.assetsPath')}>
             <input
               type="text"
-              placeholder="Optional relative directory"
+              placeholder={t('export.optionalAssetsPath')}
               value={settings.assetsPath}
               onChange={(event) => onChange({ assetsPath: event.currentTarget.value })}
             />
@@ -506,22 +513,22 @@ function ExportFormatOptions({
     case 'query':
       return (
         <>
-          <Field label="Selector" error={errors.querySelector}>
+          <Field label={t('export.selector')} error={errors.querySelector}>
             <input
               type="text"
               value={settings.querySelector}
               onChange={(event) => onChange({ querySelector: event.currentTarget.value })}
             />
           </Field>
-          <Field label="Field">
+          <Field label={t('export.field')}>
             <input
               type="text"
-              placeholder="All fields"
+              placeholder={t('export.allFields')}
               value={settings.queryField}
               onChange={(event) => onChange({ queryField: event.currentTarget.value })}
             />
           </Field>
-          <Field label="Output">
+          <Field label={t('export.output')}>
             <select
               value={settings.queryFormat}
               onChange={(event) => {
@@ -533,7 +540,7 @@ function ExportFormatOptions({
               <option value="yaml">YAML</option>
             </select>
           </Field>
-          <Field label="File extension" error={errors.queryOutputExtension}>
+          <Field label={t('export.extension')} error={errors.queryOutputExtension}>
             <input
               type="text"
               value={settings.queryOutputExtension}
@@ -541,17 +548,17 @@ function ExportFormatOptions({
             />
           </Field>
           <Toggle
-            label="Pretty print"
+            label={t('export.pretty')}
             checked={settings.queryPretty}
             onChange={(checked) => onChange({ queryPretty: checked })}
           />
           <Toggle
-            label="Strict query"
+            label={t('export.strict')}
             checked={settings.queryStrict}
             onChange={(checked) => onChange({ queryStrict: checked })}
           />
           <Toggle
-            label="First result only"
+            label={t('export.firstOnly')}
             checked={settings.queryOne}
             onChange={(checked) => onChange({ queryOne: checked })}
           />
@@ -559,7 +566,7 @@ function ExportFormatOptions({
       )
     case 'html':
     case 'text':
-      return <div className="exportNoOptions">No additional options</div>
+      return <div className="exportNoOptions">{t('export.noOptions')}</div>
   }
 }
 
@@ -572,11 +579,12 @@ function PageRangeField({
   error?: string
   onChange: (patch: Partial<ExportSettings>) => void
 }): JSX.Element {
+  const { t } = useI18n()
   return (
-    <Field label="Pages" error={error}>
+    <Field label={t('export.pages')} error={error}>
       <input
         type="text"
-        placeholder="All pages"
+        placeholder={t('export.allPages')}
         value={settings.pages}
         onChange={(event) => onChange({ pages: event.currentTarget.value })}
       />
@@ -637,10 +645,11 @@ function ExportStatus({
     | { kind: 'success'; count: number }
     | { kind: 'error'; message: string }
 }): JSX.Element | null {
+  const { t } = useI18n()
   if (status.kind === 'success') {
     return (
       <span className="exportStatus isSuccess" role="status">
-        <IconCheck size={16} /> Exported {status.count} {status.count === 1 ? 'file' : 'files'}
+        <IconCheck size={16} /> {t('export.exportedFiles', { count: status.count })}
       </span>
     )
   }
@@ -668,8 +677,27 @@ function ExportFormatIcon({ format }: { format: ExportSettings['format'] }): JSX
   }
 }
 
-function createErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Export failed'
+function createErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+function localizeExportValidationErrors(
+  errors: Partial<Record<keyof ExportSettings, string>>,
+  t: ReturnType<typeof useI18n>['t']
+): Partial<Record<keyof ExportSettings, string>> {
+  return {
+    ...errors,
+    ...(errors.pages ? { pages: t('export.errorPages') } : {}),
+    ...(errors.pageGap ? { pageGap: t('export.errorPageGap') } : {}),
+    ...(errors.ppi ? { ppi: t('export.errorPpi') } : {}),
+    ...(errors.creationTimestamp
+      ? { creationTimestamp: t('export.errorTimestamp') }
+      : {}),
+    ...(errors.querySelector ? { querySelector: t('export.errorSelector') } : {}),
+    ...(errors.queryOutputExtension
+      ? { queryOutputExtension: t('export.errorExtension') }
+      : {})
+  }
 }
 
 const PDF_VALIDATORS: Array<[string, string]> = [

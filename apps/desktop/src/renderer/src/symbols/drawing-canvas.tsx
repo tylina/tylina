@@ -3,6 +3,7 @@ import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
 import { IconEraser } from '@tabler/icons-react'
 
 import type { SymbolStroke } from './handwriting'
+import { useI18n } from '../app/locale'
 
 interface PointerSample {
   clientX: number
@@ -20,6 +21,7 @@ export function SymbolDrawingCanvas({
   strokes: SymbolStroke[]
   onChange: (strokes: SymbolStroke[]) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const activePointerIdRef = useRef<number | null>(null)
   const activeStrokeRef = useRef<SymbolStroke | null>(null)
@@ -93,15 +95,15 @@ export function SymbolDrawingCanvas({
     <div className="symbolDrawingPanel">
       <div className="symbolDrawingHeader">
         <div>
-          <strong>Draw a symbol</strong>
-          <span>One stroke at a time</span>
+          <strong>{t('symbol.drawTitle')}</strong>
+          <span>{t('symbol.drawDetail')}</span>
         </div>
         <button
           type="button"
           className="symbolIconButton"
           disabled={strokes.length === 0 && !activeStrokeRef.current}
-          title="Clear drawing"
-          aria-label="Clear drawing"
+          title={t('symbol.clearDrawing')}
+          aria-label={t('symbol.clearDrawing')}
           onClick={() => {
             window.cancelAnimationFrame(drawFrameRef.current)
             activePointerIdRef.current = null
@@ -122,7 +124,7 @@ export function SymbolDrawingCanvas({
         className="symbolDrawingCanvas"
         width={320}
         height={320}
-        aria-label="Handwriting canvas"
+        aria-label={t('symbol.handwritingCanvas')}
         onPointerDown={(event) => {
           if (activePointerIdRef.current !== null) {
             return

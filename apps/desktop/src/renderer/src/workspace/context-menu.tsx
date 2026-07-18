@@ -24,6 +24,7 @@ import {
   createWorkspacePathParent,
   type WorkspaceTreeEditRequest
 } from './file-tree-model'
+import { useI18n } from '../app/locale'
 
 export interface WorkspaceTreeContextItem {
   workspace: WorkspaceSidebarWorkspace
@@ -46,7 +47,7 @@ export interface WorkspaceNameDialogRequest {
   kind: 'rename-recent'
   entry: WorkspaceSidebarRecentEntry
   initialName: string
-  submitLabel: 'Rename'
+  submitLabel: string
 }
 
 export interface WorkspaceDeleteDialogRequest {
@@ -83,6 +84,7 @@ export function WorkspaceTreeContextMenu({
   onToggleDocumentFileInvisible: (filePath: string) => void
   onToggleDocumentFileFocus: (filePath: string) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const { workspace, item } = state.item
   const path = item?.path ?? workspace.rootPath
   const createRequestBase = {
@@ -107,7 +109,7 @@ export function WorkspaceTreeContextMenu({
     >
       <WorkspaceContextMenuButton
         icon={<IconFilePlus size={15} stroke={1.8} />}
-        label="New file"
+        label={t('workspace.newFile')}
         onClick={() => {
           onRequestTreeEdit({
             kind: 'create-file',
@@ -119,7 +121,7 @@ export function WorkspaceTreeContextMenu({
       />
       <WorkspaceContextMenuButton
         icon={<IconFolderPlus size={15} stroke={1.8} />}
-        label="New folder"
+        label={t('workspace.newFolder')}
         onClick={() => {
           onRequestTreeEdit({
             kind: 'create-folder',
@@ -131,7 +133,7 @@ export function WorkspaceTreeContextMenu({
       />
       <WorkspaceContextMenuButton
         icon={<IconSearch size={15} stroke={1.8} />}
-        label="Search"
+        label={t('workspace.contextSearch')}
         onClick={() => {
           onSearch(item?.kind === 'folder' ? item.relativePath : item?.name ?? '')
           onClose()
@@ -142,7 +144,7 @@ export function WorkspaceTreeContextMenu({
           <WorkspaceContextMenuSeparator />
           <WorkspaceContextMenuButton
             checked={Boolean(typstItem.isMain)}
-            label="Main file"
+            label={t('workspace.mainFile')}
             onClick={() => {
               onToggleMainFile(typstItem.path)
               onClose()
@@ -150,7 +152,7 @@ export function WorkspaceTreeContextMenu({
           />
           <WorkspaceContextMenuButton
             checked={Boolean(typstItem.isDocumentInvisible)}
-            label="Ignore in Document"
+            label={t('workspace.ignoreInDocument')}
             onClick={() => {
               onToggleDocumentFileInvisible(typstItem.path)
               onClose()
@@ -158,7 +160,7 @@ export function WorkspaceTreeContextMenu({
           />
           <WorkspaceContextMenuButton
             checked={Boolean(typstItem.isDocumentFocus)}
-            label="Focus in Document"
+            label={t('workspace.focusInDocument')}
             onClick={() => {
               onToggleDocumentFileFocus(typstItem.path)
               onClose()
@@ -171,7 +173,7 @@ export function WorkspaceTreeContextMenu({
           <WorkspaceContextMenuSeparator />
           <WorkspaceContextMenuButton
             icon={<IconPencil size={15} stroke={1.8} />}
-            label="Rename"
+            label={t('workspace.rename')}
             onClick={() => {
               onRequestTreeEdit({
                 kind: 'rename',
@@ -187,7 +189,7 @@ export function WorkspaceTreeContextMenu({
       ) : <WorkspaceContextMenuSeparator />}
       <WorkspaceContextMenuButton
         icon={<IconInfoCircle size={15} stroke={1.8} />}
-        label="Show info"
+        label={t('workspace.showInfo')}
         onClick={() => {
           onShowInfo(state.item)
           onClose()
@@ -195,7 +197,7 @@ export function WorkspaceTreeContextMenu({
       />
       <WorkspaceContextMenuButton
         icon={<IconExternalLink size={15} stroke={1.8} />}
-        label="Open with default application"
+        label={t('workspace.openDefault')}
         onClick={() => {
           onOpenPath(path)
           onClose()
@@ -204,7 +206,7 @@ export function WorkspaceTreeContextMenu({
       {item ? (
         <WorkspaceContextMenuButton
           icon={<IconTrash size={15} stroke={1.8} />}
-          label="Delete"
+          label={t('workspace.delete')}
           destructive
           onClick={() => {
             onRequestDelete({ ...createRequestBase, path: item.path }, item.name)
@@ -215,7 +217,7 @@ export function WorkspaceTreeContextMenu({
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconCopy size={15} stroke={1.8} />}
-        label="Copy full path"
+        label={t('workspace.copyFullPath')}
         onClick={() => {
           onCopyText(path)
           onClose()
@@ -224,7 +226,7 @@ export function WorkspaceTreeContextMenu({
       {item ? (
         <WorkspaceContextMenuButton
           icon={<IconCopy size={15} stroke={1.8} />}
-          label="Copy relative path"
+          label={t('workspace.copyRelativePath')}
           onClick={() => {
             onCopyText(item.relativePath)
             onClose()
@@ -233,7 +235,7 @@ export function WorkspaceTreeContextMenu({
       ) : null}
       <WorkspaceContextMenuButton
         icon={<IconExternalLink size={15} stroke={1.8} />}
-        label="Reveal in File Manager"
+        label={t('workspace.reveal')}
         onClick={() => {
           onRevealWorkspacePath(path)
           onClose()
@@ -266,6 +268,7 @@ export function WorkspaceRecentContextMenu({
   onCopyText: (text: string) => void
   onReveal: (path: string) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const { entry } = state
   const path = entry.kind === 'file' ? entry.mainFilePath ?? entry.rootPath : entry.rootPath
   const hasExternalPath = entry.kind !== 'untitled'
@@ -281,7 +284,7 @@ export function WorkspaceRecentContextMenu({
       {!entry.isActive ? (
         <WorkspaceContextMenuButton
           icon={<IconExternalLink size={15} stroke={1.8} />}
-          label="Open"
+          label={t('menu.open')}
           onClick={() => {
             onOpen(entry)
             onClose()
@@ -290,7 +293,7 @@ export function WorkspaceRecentContextMenu({
       ) : null}
       <WorkspaceContextMenuButton
         icon={<IconPencil size={15} stroke={1.8} />}
-        label="Rename"
+        label={t('workspace.rename')}
         onClick={() => {
           onRequestRename(entry)
           onClose()
@@ -301,7 +304,7 @@ export function WorkspaceRecentContextMenu({
           <WorkspaceContextMenuSeparator />
           <WorkspaceContextMenuButton
             icon={<IconInfoCircle size={15} stroke={1.8} />}
-            label="Show info"
+            label={t('workspace.showInfo')}
             onClick={() => {
               onShowInfo(path)
               onClose()
@@ -309,7 +312,7 @@ export function WorkspaceRecentContextMenu({
           />
           <WorkspaceContextMenuButton
             icon={<IconExternalLink size={15} stroke={1.8} />}
-            label="Open with default application"
+            label={t('workspace.openDefault')}
             onClick={() => {
               onOpenPath(path)
               onClose()
@@ -317,7 +320,7 @@ export function WorkspaceRecentContextMenu({
           />
           <WorkspaceContextMenuButton
             icon={<IconCopy size={15} stroke={1.8} />}
-            label="Copy full path"
+            label={t('workspace.copyFullPath')}
             onClick={() => {
               onCopyText(path)
               onClose()
@@ -325,7 +328,7 @@ export function WorkspaceRecentContextMenu({
           />
           <WorkspaceContextMenuButton
             icon={<IconExternalLink size={15} stroke={1.8} />}
-            label="Reveal in File Manager"
+            label={t('workspace.reveal')}
             onClick={() => {
               onReveal(path)
               onClose()
@@ -336,7 +339,9 @@ export function WorkspaceRecentContextMenu({
       <WorkspaceContextMenuSeparator />
       <WorkspaceContextMenuButton
         icon={<IconTrash size={15} stroke={1.8} />}
-        label={entry.kind === 'untitled' ? 'Delete Draft' : 'Remove from Recents'}
+        label={entry.kind === 'untitled'
+          ? t('workspace.deleteDraft')
+          : t('workspace.removeRecents')}
         destructive={entry.kind === 'untitled'}
         onClick={() => {
           onRequestDelete(entry)
@@ -356,13 +361,14 @@ export function WorkspaceNameDialog({
   onCancel: () => void
   onSubmit: (name: string) => void
 }): JSX.Element {
+  const { t } = useI18n()
   const [name, setName] = useState(request.initialName)
   const normalizedName = name.trim()
   const title = request.entry.kind === 'untitled'
-    ? 'Rename Draft'
+    ? t('workspace.renameDraft')
     : request.entry.kind === 'file'
-      ? 'Rename file'
-      : 'Rename workspace'
+      ? t('workspace.renameFile')
+      : t('workspace.renameWorkspace')
   const canSubmit =
     normalizedName.length > 0 &&
     normalizedName !== request.initialName
@@ -407,7 +413,7 @@ export function WorkspaceNameDialog({
         </label>
         <div className="workspaceNameDialogActions">
           <button className="workspaceNameDialogButton" type="button" onClick={onCancel}>
-            Cancel
+            {t('workspace.cancel')}
           </button>
           <button
             className="workspaceNameDialogButton"
@@ -433,6 +439,8 @@ export function WorkspaceDeleteDialog({
   onCancel: () => void
   onConfirm: () => void
 }): JSX.Element {
+  const { t } = useI18n()
+  const title = t('workspace.deleteNamed', { name: request.name })
   return (
     <div
       className="workspaceNameDialogBackdrop"
@@ -447,7 +455,7 @@ export function WorkspaceDeleteDialog({
         className="workspaceNameDialog"
         role="alertdialog"
         aria-modal="true"
-        aria-label={`Delete ${request.name}`}
+        aria-label={title}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault()
@@ -455,10 +463,10 @@ export function WorkspaceDeleteDialog({
           }
         }}
       >
-        <span className="workspaceNameDialogLabel">Delete {request.name}?</span>
+        <span className="workspaceNameDialogLabel">{title}</span>
         <div className="workspaceNameDialogActions">
           <button className="workspaceNameDialogButton" type="button" onClick={onCancel}>
-            Cancel
+            {t('workspace.cancel')}
           </button>
           <button
             autoFocus
@@ -468,7 +476,7 @@ export function WorkspaceDeleteDialog({
             type="button"
             onClick={onConfirm}
           >
-            Delete
+            {t('workspace.delete')}
           </button>
         </div>
       </div>

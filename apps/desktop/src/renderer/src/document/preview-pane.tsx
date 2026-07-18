@@ -45,6 +45,7 @@ import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
 import type { PreviewPaneProps } from './preview-pane-types'
+import { translate } from '../../../shared/locale'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
 export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
@@ -469,7 +470,7 @@ export function PreviewPane({
   return (
     <section
       className="documentSurface"
-      aria-label="Document preview"
+      aria-label={translate(locale, 'document.preview')}
       data-testid="document-preview"
       data-preview-kind={previewKind}
       data-slides-mode={slidesModeController.enabled ? 'true' : 'false'}
@@ -712,7 +713,7 @@ export function PreviewPane({
                     data-testid="document-input-bridge"
                     data-composing={isInputBridgeComposing ? 'true' : undefined}
                     ref={inputBridgeRef}
-                    aria-label="Document text input"
+                    aria-label={translate(locale, 'document.textInput')}
                     spellCheck={false}
                     autoCapitalize="off"
                     autoCorrect="off"

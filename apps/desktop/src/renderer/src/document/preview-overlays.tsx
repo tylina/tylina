@@ -11,6 +11,7 @@ import {
 import type { IncrementalSvgDomRenderResult } from '../preview/incremental-svg-dom-renderer'
 import { getRenderedSvgPageOffset } from '../preview/geometry'
 import { createPathBasename } from '../workspace/open-result'
+import { useI18n } from '../app/locale'
 
 export type ActiveWhitespaceHintDisplay = Exclude<WhitespaceHintDisplay, 'off'>
 
@@ -61,19 +62,20 @@ export function WorkspaceNoMainDocumentSurface({
 }: {
   workspace: PersistedWorkspaceRecord | null
 }): JSX.Element {
+  const { t } = useI18n()
   const title = workspace ? createPathBasename(workspace.rootPath) : 'Workspace'
 
   return (
     <section
       className="documentSurface workspaceEmptyDocument"
-      aria-label="Workspace without a main file"
+      aria-label={t('workspace.noMain')}
       data-testid="workspace-empty-document"
       data-preview-kind="workspace-empty"
       tabIndex={-1}
     >
       <article className="workspaceEmptyState">
         <strong>{title}</strong>
-        <span>Double-click a Typst file in Files to set the main file.</span>
+        <span>{t('workspace.noMainHint')}</span>
       </article>
     </section>
   )

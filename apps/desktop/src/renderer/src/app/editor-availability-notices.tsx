@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { useI18n } from './locale'
 
 export function EditorAvailabilityNotices({
   compileError,
@@ -7,11 +8,12 @@ export function EditorAvailabilityNotices({
   compileError: string | null
   providerUnavailable: boolean
 }): JSX.Element {
+  const { t } = useI18n()
   return (
     <>
       {compileError ? (
         <div className="compileNotice" data-testid="compile-notice" role="status">
-          <strong>Compile failed</strong>
+          <strong>{t('status.compileFailed')}</strong>
           <span>{compileError}</span>
         </div>
       ) : null}
@@ -20,10 +22,10 @@ export function EditorAvailabilityNotices({
           className="providerNotice"
           data-testid="provider-notice"
           role="status"
-          aria-label="Typst engine unavailable. Real preview and source mapping are disabled."
+          aria-label={`${t('status.engineUnavailable')} ${t('status.engineUnavailableDetail')}`}
         >
-          <strong>Typst engine unavailable.</strong>
-          <span>Real preview and source mapping are disabled.</span>
+          <strong>{t('status.engineUnavailable')}</strong>
+          <span>{t('status.engineUnavailableDetail')}</span>
         </div>
       ) : null}
     </>

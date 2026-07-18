@@ -292,7 +292,7 @@ export function WorkspaceSidebar({
                     }}
                   />
                 ))}
-                <div className="workspaceRecentCreateSlot" aria-label="Create untitled draft">
+                <div className="workspaceRecentCreateSlot" aria-label={t('workspace.newDraft')}>
                   <button
                     className="workspaceRecentCreateIconButton"
                     data-workspace-action="new-draft"
@@ -414,7 +414,7 @@ export function WorkspaceSidebar({
                   kind: 'rename-recent',
                   entry,
                   initialName: entry.title,
-                  submitLabel: 'Rename'
+                  submitLabel: t('workspace.rename')
                 })
                 setRecentContextMenu(null)
               }}
@@ -518,7 +518,7 @@ function WorkspaceRecentItem({
   onContextMenu: (event: MouseEvent<HTMLElement>) => void
 }): JSX.Element {
   const { t } = useI18n()
-  const deleteCopy = createRecentDeleteCopy(entry)
+  const deleteCopy = createRecentDeleteCopy(entry, t)
 
   return (
     <div
@@ -573,7 +573,7 @@ function WorkspaceRecentItem({
               type="button"
               onClick={onCancelDelete}
             >
-              Cancel
+              {t('workspace.cancel')}
             </button>
             <button
               className="workspaceRecentDeleteConfirmButton"
@@ -591,7 +591,10 @@ function WorkspaceRecentItem({
   )
 }
 
-function createRecentDeleteCopy(entry: WorkspaceSidebarRecentEntry): {
+function createRecentDeleteCopy(
+  entry: WorkspaceSidebarRecentEntry,
+  t: ReturnType<typeof useI18n>['t']
+): {
   title: string
   description: string
   confirmLabel: string
@@ -599,17 +602,17 @@ function createRecentDeleteCopy(entry: WorkspaceSidebarRecentEntry): {
 } {
   if (entry.kind === 'untitled') {
     return {
-      title: `Delete this ${entry.title}?`,
-      description: 'This removes the saved Tylina draft.',
-      confirmLabel: 'Delete',
+      title: t('workspace.deleteDraftTitle', { title: entry.title }),
+      description: t('workspace.deleteDraftDescription'),
+      confirmLabel: t('workspace.delete'),
       isDestructive: true
     }
   }
 
   return {
-    title: 'Remove from Recents?',
-    description: 'This does not delete files on disk.',
-    confirmLabel: 'Remove from Recents',
+    title: t('workspace.removeRecentsTitle'),
+    description: t('workspace.removeRecentsDescription'),
+    confirmLabel: t('workspace.removeRecents'),
     isDestructive: false
   }
 }

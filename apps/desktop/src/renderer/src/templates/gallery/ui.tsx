@@ -21,6 +21,7 @@ import {
   filterTemplateCatalog,
   selectTemplateForGallery
 } from './model'
+import { useI18n } from '../../app/locale'
 
 const defaultTemplateGalleryState: TemplateGalleryState = {
   version: 1,
@@ -43,6 +44,7 @@ export function TemplateGalleryModal({
   onClose: () => void
   onOpenResult: (result: PersistedWorkspaceOpenResult) => void
 }): JSX.Element | null {
+  const { t } = useI18n()
   const [catalog, setCatalog] = useState<TemplateCatalogPackage[]>([])
   const [state, setState] = useState<TemplateGalleryState>(defaultTemplateGalleryState)
   const [selectedSpec, setSelectedSpec] = useState<string | null>(initialSelectedSpec)
@@ -164,26 +166,26 @@ export function TemplateGalleryModal({
 
   return (
     <div className="templateGalleryOverlay" role="dialog" aria-modal="true">
-      <section className="templateGalleryWindow" aria-label="Configure new project">
+      <section className="templateGalleryWindow" aria-label={t('template.configure')}>
         <header className="templateGalleryHeader">
           <div>
-            <h1>Templates</h1>
-            <p>Start from a Typst Universe template</p>
+            <h1>{t('template.title')}</h1>
+            <p>{t('template.subtitle')}</p>
           </div>
           <button
             className="templateGalleryCloseButton"
             type="button"
-            aria-label="Close template gallery"
+            aria-label={t('template.close')}
             onClick={onClose}
           >
             <IconX size={22} stroke={1.8} aria-hidden="true" />
           </button>
         </header>
         <div className="templateGalleryBody">
-          <aside className="templateGalleryLibrary" aria-label="Template collections">
+          <aside className="templateGalleryLibrary" aria-label={t('template.collections')}>
             <div className="templateGalleryLibraryTitle">
               <IconCategory size={17} stroke={1.9} aria-hidden="true" />
-              <span>Collections</span>
+              <span>{t('template.collections')}</span>
             </div>
             <div className="templateGalleryCategoryList">
               {filterOptions.categories.map((option) => (
@@ -193,19 +195,19 @@ export function TemplateGalleryModal({
                   data-active={category === option ? 'true' : 'false'}
                   onClick={() => setCategory(option)}
                 >
-                  <span>{formatTemplateOption(option)}</span>
+                  <span>{formatTemplateOption(option, t('template.all'))}</span>
                   <span>{countTemplatesInCategory(catalog, option)}</span>
                 </button>
               ))}
             </div>
           </aside>
-          <section className="templateGalleryCatalog" aria-label="Templates">
-            <div className="templateGalleryFilters" aria-label="Template filters">
+          <section className="templateGalleryCatalog" aria-label={t('template.title')}>
+            <div className="templateGalleryFilters" aria-label={t('template.filters')}>
               <label className="templateGallerySearch">
                 <IconSearch size={17} stroke={1.8} aria-hidden="true" />
                 <input
                   data-template-search
-                  placeholder="Search templates"
+                  placeholder={t('template.search')}
                   value={search}
                   onInput={(event) => setSearch(event.currentTarget.value)}
                 />
@@ -213,13 +215,13 @@ export function TemplateGalleryModal({
               <div className="templateGalleryFilterTools">
                 <IconAdjustmentsHorizontal size={17} stroke={1.8} aria-hidden="true" />
                 <select
-                  aria-label="Template discipline"
+                  aria-label={t('template.discipline')}
                   value={discipline}
                   onChange={(event) => setDiscipline(event.currentTarget.value)}
                 >
                   {filterOptions.disciplines.map((option) => (
                     <option key={option} value={option}>
-                      {formatTemplateOption(option)}
+                      {formatTemplateOption(option, t('template.all'))}
                     </option>
                   ))}
                 </select>
@@ -227,26 +229,26 @@ export function TemplateGalleryModal({
                   className="templateGalleryFavoriteFilter"
                   data-active={favoritesOnly ? 'true' : 'false'}
                   type="button"
-                  title="Show favorite templates"
-                  aria-label="Show favorite templates"
+                  title={t('template.showFavorites')}
+                  aria-label={t('template.showFavorites')}
                   onClick={() => setFavoritesOnly((isActive) => !isActive)}
                 >
                   <IconStar size={16} stroke={1.9} aria-hidden="true" />
-                  <span>Favorites</span>
+                  <span>{t('template.favorites')}</span>
                 </button>
               </div>
             </div>
             <div className="templateGalleryResultsHeader">
-              <span>{filteredCatalog.length} templates</span>
-              <span>{formatTemplateOption(category)}</span>
+              <span>{t('template.count', { count: filteredCatalog.length })}</span>
+              <span>{formatTemplateOption(category, t('template.all'))}</span>
             </div>
             <div className="templateGalleryList" data-status={status}>
-              {status === 'loading' ? <div className="templateGalleryStateText">Loading</div> : null}
+              {status === 'loading' ? <div className="templateGalleryStateText">{t('template.loading')}</div> : null}
               {status === 'failed' ? (
-                <div className="templateGalleryStateText">{error ?? 'Failed to load templates'}</div>
+                <div className="templateGalleryStateText">{error ?? t('template.failed')}</div>
               ) : null}
               {status === 'ready' && filteredCatalog.length === 0 ? (
-                <div className="templateGalleryStateText">No templates</div>
+                <div className="templateGalleryStateText">{t('template.empty')}</div>
               ) : null}
               {status === 'ready'
                 ? filteredCatalog.map((template) => {
@@ -269,7 +271,7 @@ export function TemplateGalleryModal({
                           <span className="templateGalleryCardText">
                             <span className="templateGalleryCardTitle">{template.name}</span>
                             <span className="templateGalleryCardDescription">
-                              {template.description || 'Typst template'}
+                              {template.description || t('template.descriptionFallback')}
                             </span>
                             <span className="templateGalleryCardMeta">
                               <span>v{template.version}</span>
@@ -282,8 +284,8 @@ export function TemplateGalleryModal({
                           data-template-card-favorite={template.spec}
                           data-active={isFavorite ? 'true' : 'false'}
                           type="button"
-                          title={isFavorite ? 'Remove favorite' : 'Add favorite'}
-                          aria-label={isFavorite ? 'Remove favorite' : 'Add favorite'}
+                          title={isFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
+                          aria-label={isFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
                           onClick={() => {
                             void toggleTemplateFavorite(template, !isFavorite)
                           }}
@@ -306,7 +308,7 @@ export function TemplateGalleryModal({
                 : null}
             </div>
           </section>
-          <aside className="templateGalleryDetail" aria-label="Template details">
+          <aside className="templateGalleryDetail" aria-label={t('template.details')}>
             {selectedTemplate ? (
               <>
                 <div className="templateGalleryDetailPreview">
@@ -323,8 +325,8 @@ export function TemplateGalleryModal({
                       data-template-favorite
                       data-active={isSelectedFavorite ? 'true' : 'false'}
                       type="button"
-                      title={isSelectedFavorite ? 'Remove favorite' : 'Add favorite'}
-                      aria-label={isSelectedFavorite ? 'Remove favorite' : 'Add favorite'}
+                      title={isSelectedFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
+                      aria-label={isSelectedFavorite ? t('template.removeFavorite') : t('template.addFavorite')}
                       onClick={() => {
                         void toggleFavorite()
                       }}
@@ -340,16 +342,16 @@ export function TemplateGalleryModal({
                   <p className="templateGalleryDescription">{selectedTemplate.description}</p>
                   <dl className="templateGalleryMeta">
                     <div>
-                      <dt>Authors</dt>
-                      <dd>{selectedTemplate.authors.join(', ') || 'Unknown'}</dd>
+                      <dt>{t('template.authors')}</dt>
+                      <dd>{selectedTemplate.authors.join(', ') || t('template.unknown')}</dd>
                     </div>
                     <div>
-                      <dt>License</dt>
-                      <dd>{selectedTemplate.license || 'Unknown'}</dd>
+                      <dt>{t('template.license')}</dt>
+                      <dd>{selectedTemplate.license || t('template.unknown')}</dd>
                     </div>
                     <div>
-                      <dt>Categories</dt>
-                      <dd>{selectedTemplate.categories.join(', ') || 'None'}</dd>
+                      <dt>{t('template.categories')}</dt>
+                      <dd>{selectedTemplate.categories.join(', ') || t('template.none')}</dd>
                     </div>
                   </dl>
                   <div className="templateGalleryActions">
@@ -362,7 +364,7 @@ export function TemplateGalleryModal({
                       }}
                     >
                       <IconFilePlus size={18} stroke={1.8} aria-hidden="true" />
-                      <span>{pendingAction === 'draft' ? 'Opening' : 'Open as Draft'}</span>
+                      <span>{pendingAction === 'draft' ? t('template.opening') : t('template.openDraft')}</span>
                     </button>
                     <button
                       data-template-action="folder"
@@ -373,14 +375,14 @@ export function TemplateGalleryModal({
                       }}
                     >
                       <IconFolderPlus size={18} stroke={1.8} aria-hidden="true" />
-                      <span>{pendingAction === 'folder' ? 'Creating' : 'Open with Folder'}</span>
+                      <span>{pendingAction === 'folder' ? t('template.creating') : t('template.openFolder')}</span>
                     </button>
                   </div>
                   {error ? <p className="templateGalleryError">{error}</p> : null}
                 </div>
               </>
             ) : (
-              <div className="templateGalleryStateText">Select a template</div>
+              <div className="templateGalleryStateText">{t('template.select')}</div>
             )}
           </aside>
         </div>
@@ -412,9 +414,9 @@ function TemplateThumbnail({
   )
 }
 
-function formatTemplateOption(value: string): string {
+function formatTemplateOption(value: string, allLabel: string): string {
   if (value === 'all') {
-    return 'All'
+    return allLabel
   }
   return value
     .split('-')

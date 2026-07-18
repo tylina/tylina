@@ -97,10 +97,10 @@ function ActiveSpeakerView({ controller }: { controller: PresenterController }):
       </header>
 
       <div className="presenterSpeakerBody">
-        <section className="presenterCurrentSlide" aria-label="Current slide">
+        <section className="presenterCurrentSlide" aria-label={t('presenter.currentSlide')}>
           <PresenterPageImage
             page={currentPage}
-            alt={`Slide ${presenterState.currentPage + 1}`}
+            alt={t('presenter.slide', { number: presenterState.currentPage + 1 })}
           />
         </section>
         <aside className="presenterSpeakerRail">
@@ -109,7 +109,7 @@ function ActiveSpeakerView({ controller }: { controller: PresenterController }):
             {nextPage ? (
               <PresenterPageImage
                 page={nextPage}
-                alt={`Slide ${presenterState.currentPage + 2}`}
+                alt={t('presenter.slide', { number: presenterState.currentPage + 2 })}
               />
             ) : (
               <div className="presenterEndCard">{t('presenter.endCard')}</div>

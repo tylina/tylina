@@ -15,6 +15,7 @@ import {
   parseStoredSplitSourceRatio,
   serializeSplitSourceRatio
 } from './layout'
+import { useI18n } from '../app/locale'
 
 export function SplitSurface({
   sourcePane,
@@ -23,6 +24,7 @@ export function SplitSurface({
   sourcePane: ReactNode
   documentPane: ReactNode
 }): JSX.Element {
+  const { t } = useI18n()
   const [splitSourceRatio, setSplitSourceRatio] = useState(readInitialSplitSourceRatio)
   const [isSplitResizing, setIsSplitResizing] = useState(false)
   const splitSurfaceRef = useRef<HTMLDivElement | null>(null)
@@ -53,7 +55,7 @@ export function SplitSurface({
         className="splitResizeHandle"
         role="separator"
         tabIndex={0}
-        aria-label="Resize Source and Document panes"
+        aria-label={t('split.resize')}
         aria-orientation="vertical"
         aria-valuemin={20}
         aria-valuemax={80}
