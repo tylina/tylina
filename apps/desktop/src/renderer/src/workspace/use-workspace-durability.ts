@@ -26,6 +26,7 @@ export interface WorkspaceDurabilityController {
   saveAs(): Promise<boolean>
   reportError(error: unknown): void
   prepareWorkspaceSwitch(persistSession: () => Promise<void>): Promise<boolean>
+  prepareApplicationClose(persistSession: () => Promise<void>): Promise<boolean>
   acceptOpenedWorkspace(result: PersistedWorkspaceOpenResult): void
   acceptDiskSnapshot(
     current: PersistedWorkspaceRecord,
@@ -233,6 +234,29 @@ export function useWorkspaceDurability({
     }
   }, [hasUnsavedChanges, reportError, save])
 
+  const prepareApplicationClose = useCallback(async (
+    persistSession: () => Promise<void>
+  ): Promise<boolean> => {
+    try {
+      const entry = recentEntryRef.current
+      await saveQueueRef.current.catch(() => undefined)
+      if (entry?.kind !== 'untitled') {
+        if (issueRef.current) return false
+        const baseline = diskWorkspaceRef.current
+        const current = workspaceRef.current
+        if (baseline && isWorkspaceContentDirty({ current, baseline })) {
+          const saved = await saveExternal(current)
+          if (!saved) return false
+        }
+      }
+      await persistSession()
+      return true
+    } catch (error) {
+      reportError(error)
+      return false
+    }
+  }, [diskWorkspaceRef, reportError, saveExternal])
+
   useEffect(() => {
     if (
       !api ||
@@ -269,6 +293,7 @@ export function useWorkspaceDurability({
     saveAs,
     reportError,
     prepareWorkspaceSwitch,
+    prepareApplicationClose,
     acceptOpenedWorkspace,
     acceptDiskSnapshot
   }

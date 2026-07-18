@@ -33,6 +33,10 @@ import type { EditorClipboardPayload } from '../shared/clipboard'
 import { readEditorClipboardPayload } from './application/editor-clipboard'
 import { createMainWindow } from './application/window'
 import { createHostPathActions } from './application/path-actions'
+import {
+  ApplicationWindowLifecycle,
+  collectTypstPathsFromArgv
+} from './application/window-lifecycle'
 import { createExportFileService, registerExportIpc } from './export/service'
 import {
   selectExportDirectory,
@@ -107,6 +111,8 @@ import {
 } from '../shared/help-documents'
 
 const isDev = !app.isPackaged
+const hasSingleInstanceLock = app.requestSingleInstanceLock()
+if (!hasSingleInstanceLock) app.quit()
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
 const sourceEditorLanguageService = createSourceEditorLanguageService()
 const templateLanguageService = createSourceEditorLanguageService()
@@ -144,6 +150,27 @@ let applicationMenuDisplayState: ApplicationMenuDisplayState = {
 }
 let applicationMenuFileState: ApplicationMenuFileState = {
   ...DEFAULT_APPLICATION_MENU_FILE_STATE
+}
+const applicationWindowLifecycle = new ApplicationWindowLifecycle({
+  app,
+  ipcMain,
+  getWindow: () => editorWindow
+})
+
+if (hasSingleInstanceLock) {
+  applicationWindowLifecycle.register()
+  for (const path of collectTypstPathsFromArgv(process.argv.slice(1), process.cwd())) {
+    applicationWindowLifecycle.queueOpenTypstPath(path)
+  }
+  app.on('open-file', (event, path) => {
+    event.preventDefault()
+    applicationWindowLifecycle.queueOpenTypstPath(path)
+  })
+  app.on('second-instance', (_event, argv, workingDirectory) => {
+    for (const path of collectTypstPathsFromArgv(argv.slice(1), workingDirectory)) {
+      applicationWindowLifecycle.queueOpenTypstPath(path)
+    }
+  })
 }
 
 if (isDev && remoteDebuggingPort) {
@@ -343,12 +370,13 @@ function createWindow(): void {
     sourceEditorLanguageService
   })
   editorWindow = window
+  applicationWindowLifecycle.attachWindow(window)
   window.once('closed', () => {
     if (editorWindow === window) editorWindow = null
   })
 }
 
-void app.whenReady().then(() => {
+if (hasSingleInstanceLock) void app.whenReady().then(() => {
   void refreshApplicationMenu()
   createWindow()
 
@@ -365,7 +393,7 @@ app.on('window-all-closed', () => {
   }
 })
 
-app.on('before-quit', () => {
+app.on('will-quit', () => {
   workspacePersistenceService.dispose()
   workspaceTerminalService.dispose()
   presenterService.dispose()

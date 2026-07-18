@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 
 import type { EditorState } from '../editor/state'
@@ -112,8 +112,9 @@ export function usePersistWorkspaceSession({
   sidebarCollapsed: boolean
   changeToken: unknown
 }): () => Promise<void> {
-  const persistNow = useCallback(async (): Promise<void> => {
-    if (!api || !enabled) return
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const persistNow = useCallback((): Promise<void> => {
+    if (!api || !enabled) return Promise.resolve()
     const browsingWorkspace = browsingWorkspaceRef.current
     const session = browsingWorkspace?.mainFilePath === null
       ? createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
@@ -135,7 +136,12 @@ export function usePersistWorkspaceSession({
         removedRecentEntryIdsRef.current
       )
     }
-    await api.saveSession(createWorkspaceSessionSaveRequest(filteredSession))
+    const request = createWorkspaceSessionSaveRequest(filteredSession)
+    const pending = saveQueueRef.current
+      .catch(() => undefined)
+      .then(() => api.saveSession(request))
+    saveQueueRef.current = pending
+    return pending
   }, [
     api,
     enabled,

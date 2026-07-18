@@ -299,6 +299,9 @@ export function createWorkspacePersistenceService({
       }
       return filePath ? openTypstFilePath(filePath, now) : null
     },
+    async openTypstPath(filePath) {
+      return openTypstFilePath(resolve(filePath), now)
+    },
     async openWorkspaceFolder() {
       const folderPath = await selectWorkspaceFolder(await createWorkspacePickerOptions())
       if (folderPath) {
@@ -650,6 +653,9 @@ export function registerWorkspacePersistenceIpc(
     service.openWorkspaceItem()
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openTypstFile, () => service.openTypstFile())
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openTypstPath, (_event, path: unknown) =>
+    typeof path === 'string' ? service.openTypstPath(path) : null
+  )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceFolder, () =>
     service.openWorkspaceFolder()
   )
@@ -769,7 +775,7 @@ async function openTypstFilePath(
   filePath: string,
   now: () => number
 ): Promise<PersistedWorkspaceOpenResult | null> {
-  if (!filePath.endsWith('.typ')) {
+  if (extname(filePath).toLowerCase() !== '.typ') {
     return null
   }
 

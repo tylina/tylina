@@ -270,9 +270,11 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
-真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
+真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先完成待写入内容；Draft 仍写入 app data。窗口关闭和应用退出由 main 发起握手：外部 File/Workspace 必须排空写队列并提交最新 canonical text，Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；conflict、只读或写入失败保持窗口与内存状态。
 
 File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；`.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
+
+桌面应用持有单实例锁。系统首次启动参数、macOS `open-file` 和后续实例参数中的 `.typ` path 先排队到 renderer 完成 session 恢复，再通过正常 workspace switch durability gate 打开；它们不能绕过当前文档保存、直接替换 repository，或把同一文件开成第二个应用实例。
 
 Draft 的 Save/Save As 由 main 的原生 `.typ` dialog 选择目标。主文件映射到所选文件名，其余 Draft file/resource 按虚拟 Draft root 下的相对路径复制到目标目录；辅助目标已有不同内容时整个操作拒绝覆盖。成功回读后 renderer 切换到新的 File 身份，再删除旧 Draft storage 并迁移 app-data history 身份。
 

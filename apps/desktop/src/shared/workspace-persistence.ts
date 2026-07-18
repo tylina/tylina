@@ -7,6 +7,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   saveWorkspaceAs: 'tylina:workspace-persistence:save-workspace-as',
   openWorkspaceItem: 'tylina:workspace-persistence:open-workspace-item',
   openTypstFile: 'tylina:workspace-persistence:open-typst-file',
+  openTypstPath: 'tylina:workspace-persistence:open-typst-path',
   openWorkspaceFolder: 'tylina:workspace-persistence:open-workspace-folder',
   openRecentEntry: 'tylina:workspace-persistence:open-recent-entry',
   deleteRecentEntry: 'tylina:workspace-persistence:delete-recent-entry',
@@ -255,6 +256,7 @@ export interface WorkspacePersistenceApi {
   saveWorkspaceAs(request: WorkspaceSaveAsRequest): Promise<WorkspaceSaveAsResult>
   openWorkspaceItem(): Promise<PersistedWorkspaceOpenResult | null>
   openTypstFile(): Promise<PersistedWorkspaceOpenResult | null>
+  openTypstPath(path: string): Promise<PersistedWorkspaceOpenResult | null>
   openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>
   openRecentEntry(entry: PersistedRecentEntry): Promise<PersistedWorkspaceOpenResult | null>
   deleteRecentEntry(entry: PersistedRecentEntry): Promise<void>

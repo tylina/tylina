@@ -74,6 +74,8 @@ export interface WorkspaceSessionController {
   hasUnsavedChanges: boolean
   workspaceSaveIssue: WorkspaceSaveIssue | null
   applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
+  prepareApplicationClose(): Promise<boolean>
+  handleOpenTypstPath(path: string): void
   handleRequestOpenItem(): Promise<'file' | 'workspace' | null>
   handleSaveWorkspace(): Promise<boolean>
   handleSaveWorkspaceAs(): Promise<boolean>
@@ -347,6 +349,26 @@ export function useWorkspaceSession({
         return null
       })
   }
+
+  const prepareApplicationClose = useCallback((): Promise<boolean> =>
+    workspaceDurability.prepareApplicationClose(persistWorkspaceSessionNow), [
+    persistWorkspaceSessionNow,
+    workspaceDurability.prepareApplicationClose
+  ])
+
+  const handleOpenTypstPath = useCallback((path: string): void => {
+    if (!workspacePersistence) return
+    void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
+      .then((ready) => ready ? workspacePersistence.openTypstPath(path) : null)
+      .then((result) => {
+        if (result) applyPersistedWorkspaceOpenResult(result)
+      })
+      .catch((error) => console.error('Open Typst file from system failed', error))
+  }, [
+    persistWorkspaceSessionNow,
+    workspaceDurability.prepareWorkspaceSwitch,
+    workspacePersistence
+  ])
 
   function handleCreateDraftWorkspace(): void {
     void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow).then((ready) => {
@@ -881,6 +903,8 @@ export function useWorkspaceSession({
     hasUnsavedChanges: workspaceDurability.hasUnsavedChanges,
     workspaceSaveIssue: workspaceDurability.issue,
     applyPersistedWorkspaceOpenResult,
+    prepareApplicationClose,
+    handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace: workspaceDurability.save,
     handleSaveWorkspaceAs: workspaceDurability.saveAs,

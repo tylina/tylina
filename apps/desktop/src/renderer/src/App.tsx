@@ -63,6 +63,7 @@ import { useI18n } from './app/locale'
 import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-navigation'
 import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
 import { useWorkspaceFileMenu } from './workspace/use-workspace-file-menu'
+import { useApplicationLifecycle } from './workspace/use-application-lifecycle'
 import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
@@ -105,6 +106,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const editorTools = window.tylina?.editorTools
   const workspaceTerminal = window.tylina?.workspaceTerminal
   const applicationMenu = window.tylina?.applicationMenu
+  const applicationLifecycle = window.tylina?.applicationLifecycle
   const presenterApi = window.tylina?.presenter
   const contentImportApi = window.tylina?.contentImport
   const { preference: colorThemePreference, resolvedTheme } =
@@ -200,6 +202,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     hasUnsavedChanges,
     workspaceSaveIssue,
     applyPersistedWorkspaceOpenResult,
+    prepareApplicationClose,
+    handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace,
     handleSaveWorkspaceAs,
@@ -231,6 +235,12 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence)
+  })
+  useApplicationLifecycle({
+    api: applicationLifecycle,
+    ready: hasLoadedWorkspaceSession,
+    prepareClose: prepareApplicationClose,
+    openTypstPath: handleOpenTypstPath
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
   const isWorkspaceHistoryAvailable = resolveWorkspaceHistoryAvailability({

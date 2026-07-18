@@ -327,6 +327,30 @@ describe('workspace persistence service', () => {
     }
   })
 
+  test('opens a Typst path supplied by the operating system without a file picker', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-open-system-file-'))
+    const mainFilePath = join(dir, 'Paper.TYP')
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      now: () => 7
+    })
+
+    try {
+      await writeFile(mainFilePath, '= Opened by system\n', 'utf8')
+      const result = await service.openTypstPath(mainFilePath)
+      expect(result?.workspace.mainFilePath).toBe(mainFilePath)
+      expect(result?.recentEntry).toMatchObject({
+        kind: 'file',
+        mainFilePath,
+        updatedAt: 7
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('does not copy sibling files or unloaded folder contents into workspace IPC results', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-bounded-workspace-open-'))
     const mainFilePath = join(dir, 'main.typ')

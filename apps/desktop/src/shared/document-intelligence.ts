@@ -36,6 +36,7 @@ import type { WorkspacePersistenceApi } from './workspace-persistence'
 import type { EditorCommandsApi } from './editor-commands'
 import type { EditorToolsApi } from './editor-tools'
 import type { WorkspaceHistoryApi } from './workspace-history'
+import type { ApplicationLifecycleApi } from './application-lifecycle'
 import type { WorkspaceTerminalApi } from './workspace-terminal'
 import type { ApplicationMenuApi } from './application-menu'
 import type { PresenterApi } from './presenter'
@@ -257,6 +258,7 @@ export interface DocumentLinkTargetForHitRequest {
 
 export interface TylinaApi {
   platform: string
+  applicationLifecycle: ApplicationLifecycleApi
   helpDocuments: HelpDocumentsApi
   applicationMenu: ApplicationMenuApi
   presenter: PresenterApi

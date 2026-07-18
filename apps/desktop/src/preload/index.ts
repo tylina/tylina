@@ -46,9 +46,44 @@ import {
 import { normalizeEditorPasteCommand } from '../shared/clipboard'
 import { CONTENT_IMPORT_CHANNELS } from '../shared/content-import'
 import { HELP_DOCUMENT_CHANNELS } from '../shared/help-documents'
+import { APPLICATION_LIFECYCLE_CHANNELS } from '../shared/application-lifecycle'
 
 const api: TylinaApi = {
   platform: process.platform,
+  applicationLifecycle: {
+    onBeforeClose(handler) {
+      const listener = (_event: IpcRendererEvent, requestId: unknown): void => {
+        if (typeof requestId !== 'number') return
+        void Promise.resolve(handler()).then(
+          (ready) => ipcRenderer.send(
+            APPLICATION_LIFECYCLE_CHANNELS.completeClose,
+            requestId,
+            ready
+          ),
+          () => ipcRenderer.send(
+            APPLICATION_LIFECYCLE_CHANNELS.completeClose,
+            requestId,
+            false
+          )
+        )
+      }
+      ipcRenderer.on(APPLICATION_LIFECYCLE_CHANNELS.beforeClose, listener)
+      return () => ipcRenderer.removeListener(APPLICATION_LIFECYCLE_CHANNELS.beforeClose, listener)
+    },
+    onOpenTypstPath(handler) {
+      const listener = (_event: IpcRendererEvent, path: unknown): void => {
+        if (typeof path === 'string') handler(path)
+      }
+      ipcRenderer.on(APPLICATION_LIFECYCLE_CHANNELS.openTypstPath, listener)
+      return () => ipcRenderer.removeListener(
+        APPLICATION_LIFECYCLE_CHANNELS.openTypstPath,
+        listener
+      )
+    },
+    readyForOpenTypstPaths() {
+      ipcRenderer.send(APPLICATION_LIFECYCLE_CHANNELS.readyForOpenTypstPaths)
+    }
+  },
   helpDocuments: {
     onOpen(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
@@ -475,6 +510,9 @@ const api: TylinaApi = {
     },
     openTypstFile() {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openTypstFile)
+    },
+    openTypstPath(path) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openTypstPath, path)
     },
     openWorkspaceFolder() {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceFolder)
