@@ -313,7 +313,7 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
 
 - renderer 只把当前已 materialize 的 canonical text workspace 交给 main；binary resource、未打开文本、文件树目录与 Base64 不进入 Version History。main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。没有正文变化的旧索引条目在读取时清理；
-- snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；旧 full-text JSON snapshot 只在该 workspace 被访问时逐条迁移，不在启动时全量加载；
+- snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；0.1.0 发布前的 full-text JSON History 不保留格式兼容，启动时只读小型 index version，然后直接删除旧 workspace History 目录，不读取旧 snapshot 正文；
 - 单次 snapshot 最多 8 MiB canonical text、2048 个已加载文件和 64 KiB path data；超限时 renderer 不把正文跨 IPC 发送。每个 workspace 最多保留 50 个版本和 64 MiB 对象/manifest，全局 History 最多 512 MiB；超限时优先保留最新版本和最早可用版本，再清理中间版本或最久未活动 workspace；
 - 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
 - 查看历史是只读操作。恢复相同 text file set 的版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；它同步推进 canonical source、compile 与 autosave，而且恢复动作本身可由一次 Undo 整体撤销；

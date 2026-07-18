@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
@@ -121,29 +121,20 @@ describe('workspace history service', () => {
     }
   })
 
-  test('migrates one legacy full-text snapshot when that workspace is read', async () => {
-    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-legacy-'))
-    const service = createWorkspaceHistoryService({ historyDirPath, now: () => 1_000 })
+  test('discards an unpublished history format without reading snapshot bodies', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-old-format-'))
+    const workspaceKey = createHash('sha256').update('/workspace').digest('hex')
+    const workspaceDir = join(historyDirPath, workspaceKey)
+    const snapshotPath = join(workspaceDir, 'snapshots', '1000-aaaaaaaaaaaa.json')
 
     try {
-      const first = await service.record(request('= Legacy\n', 0))
-      const workspaceKey = createHash('sha256').update('/workspace').digest('hex')
-      const workspaceDir = join(historyDirPath, workspaceKey)
-      const snapshotPath = join(workspaceDir, 'snapshots', `${first!.id}.json`)
-      await rm(join(workspaceDir, 'objects'), { recursive: true, force: true })
-      await writeFile(snapshotPath, `${JSON.stringify({
-        version: 1,
-        rootPath: '/workspace',
-        mainFilePath: '/workspace/main.typ',
-        files: { '/workspace/main.typ': '= Legacy\n' }
-      })}\n`, 'utf8')
+      await mkdir(join(workspaceDir, 'snapshots'), { recursive: true })
+      await writeFile(join(workspaceDir, 'index.json'), '{"version":1}\n', 'utf8')
+      await writeFile(snapshotPath, 'this is deliberately not JSON', 'utf8')
 
-      await expect(service.read('/workspace', first!.id)).resolves.toMatchObject({
-        files: { '/workspace/main.typ': '= Legacy\n' }
-      })
-      await expect(readFile(snapshotPath, 'utf8').then((text) => JSON.parse(text).version))
-        .resolves.toBe(2)
-      await expect(readdir(join(workspaceDir, 'objects'))).resolves.toHaveLength(1)
+      const service = createWorkspaceHistoryService({ historyDirPath, now: () => 1_000 })
+      await expect(service.list('/workspace')).resolves.toEqual([])
+      await expect(readFile(snapshotPath, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
       await rm(historyDirPath, { recursive: true, force: true })
     }
@@ -320,7 +311,7 @@ describe('workspace history service', () => {
     }
   })
 
-  test('removes legacy index entries that contain no file changes', async () => {
+  test('removes index entries that contain no file changes', async () => {
     const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-empty-entry-'))
     const service = createWorkspaceHistoryService({ historyDirPath, now: () => 1_000 })
 

@@ -13,7 +13,6 @@ import {
 } from '../../shared/workspace-history'
 
 const HISTORY_SNAPSHOT_VERSION = 2
-const LEGACY_HISTORY_SNAPSHOT_VERSION = 1
 const HISTORY_OBJECT_HASH_PATTERN = /^[a-f0-9]{64}$/u
 const HISTORY_WORKSPACE_KEY_PATTERN = /^[a-f0-9]{64}$/u
 
@@ -21,7 +20,7 @@ export interface WorkspaceHistoryRetentionLimits {
   maxEntries: number
   maxFilesPerSnapshot: number
   maxSnapshotBytes: number
-  maxLegacySnapshotFileBytes: number
+  maxManifestFileBytes: number
   maxWorkspaceBytes: number
   maxTotalBytes: number
 }
@@ -30,7 +29,7 @@ export const DEFAULT_WORKSPACE_HISTORY_RETENTION: WorkspaceHistoryRetentionLimit
   maxEntries: 50,
   maxFilesPerSnapshot: WORKSPACE_HISTORY_MAX_FILES_PER_SNAPSHOT,
   maxSnapshotBytes: WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES,
-  maxLegacySnapshotFileBytes: 32 * 1024 * 1024,
+  maxManifestFileBytes: 1024 * 1024,
   maxWorkspaceBytes: 64 * 1024 * 1024,
   maxTotalBytes: 512 * 1024 * 1024
 }
@@ -51,13 +50,6 @@ export interface StoredWorkspaceHistoryManifest {
   rootPath: string
   mainFilePath: string
   files: Record<string, StoredWorkspaceHistoryObjectReference>
-}
-
-interface LegacyStoredWorkspaceHistorySnapshot {
-  version: typeof LEGACY_HISTORY_SNAPSHOT_VERSION
-  rootPath: string
-  mainFilePath: string
-  files: Record<string, string>
 }
 
 export interface WorkspaceHistoryStoragePaths {
@@ -193,13 +185,9 @@ export async function readWorkspaceHistoryManifest(
   const snapshotPath = paths.snapshotPath(id)
   try {
     const snapshotStat = await stat(snapshotPath)
-    if (snapshotStat.size > limits.maxLegacySnapshotFileBytes) return null
+    if (snapshotStat.size > limits.maxManifestFileBytes) return null
     const parsed = JSON.parse(await readFile(snapshotPath, 'utf8')) as unknown
-    const manifest = normalizeWorkspaceHistoryManifest(parsed, rootPath, limits)
-    if (manifest) return manifest
-    const legacy = normalizeLegacyWorkspaceHistorySnapshot(parsed, rootPath, limits)
-    if (!legacy) return null
-    return writeWorkspaceHistorySnapshot(paths, id, legacy)
+    return normalizeWorkspaceHistoryManifest(parsed, rootPath, limits)
   } catch {
     return null
   }
@@ -317,6 +305,36 @@ export async function pruneGlobalWorkspaceHistory({
   }
 }
 
+export async function removeIncompatibleWorkspaceHistory(
+  historyDirPath: string,
+  indexVersion: number,
+  maxIndexBytes: number
+): Promise<void> {
+  let entries
+  try {
+    entries = await readdir(historyDirPath, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !HISTORY_WORKSPACE_KEY_PATTERN.test(entry.name)) continue
+    const workspaceDir = join(historyDirPath, entry.name)
+    const indexPath = join(workspaceDir, 'index.json')
+    try {
+      if ((await stat(indexPath)).size > maxIndexBytes) {
+        await rm(workspaceDir, { recursive: true, force: true })
+        continue
+      }
+      const index = JSON.parse(await readFile(indexPath, 'utf8')) as { version?: unknown }
+      if (index.version !== indexVersion) {
+        await rm(workspaceDir, { recursive: true, force: true })
+      }
+    } catch {
+      await rm(workspaceDir, { recursive: true, force: true })
+    }
+  }
+}
+
 export function normalizeRootPath(rootPath: string): string | null {
   return typeof rootPath === 'string' && rootPath.trim() ? resolve(rootPath) : null
 }
@@ -391,44 +409,6 @@ function normalizeWorkspaceHistoryManifest(
     version: HISTORY_SNAPSHOT_VERSION,
     rootPath,
     mainFilePath: manifest.mainFilePath,
-    files
-  }
-}
-
-function normalizeLegacyWorkspaceHistorySnapshot(
-  value: unknown,
-  rootPath: string,
-  limits: WorkspaceHistoryRetentionLimits
-): LegacyStoredWorkspaceHistorySnapshot | null {
-  if (!value || typeof value !== 'object') return null
-  const snapshot = value as Partial<LegacyStoredWorkspaceHistorySnapshot>
-  if (
-    snapshot.version !== LEGACY_HISTORY_SNAPSHOT_VERSION ||
-    snapshot.rootPath !== rootPath ||
-    typeof snapshot.mainFilePath !== 'string' ||
-    !normalizeWorkspaceHistoryPath(rootPath, snapshot.mainFilePath) ||
-    !snapshot.files ||
-    typeof snapshot.files !== 'object'
-  ) return null
-  const entries = Object.entries(snapshot.files)
-  if (entries.length === 0 || entries.length > limits.maxFilesPerSnapshot) return null
-  let totalBytes = 0
-  let pathBytes = 0
-  const files: Record<string, string> = {}
-  for (const [path, contents] of entries) {
-    if (!normalizeWorkspaceHistoryPath(rootPath, path) || typeof contents !== 'string') return null
-    const currentPathBytes = Buffer.byteLength(path, 'utf8')
-    pathBytes += currentPathBytes
-    if (pathBytes > WORKSPACE_HISTORY_MAX_PATH_BYTES) return null
-    totalBytes += currentPathBytes + Buffer.byteLength(contents, 'utf8')
-    if (totalBytes > limits.maxSnapshotBytes) return null
-    files[path] = contents
-  }
-  if (!(snapshot.mainFilePath in files)) return null
-  return {
-    version: LEGACY_HISTORY_SNAPSHOT_VERSION,
-    rootPath,
-    mainFilePath: snapshot.mainFilePath,
     files
   }
 }

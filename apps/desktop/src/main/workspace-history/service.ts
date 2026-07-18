@@ -19,6 +19,7 @@ import {
   normalizeWorkspaceHistoryPath,
   normalizeWorkspaceHistorySnapshot,
   pruneGlobalWorkspaceHistory,
+  removeIncompatibleWorkspaceHistory,
   readWorkspaceHistoryManifest,
   readWorkspaceHistorySnapshot,
   writeJsonAtomic,
@@ -27,7 +28,7 @@ import {
   type WorkspaceHistoryStoragePaths
 } from './storage'
 
-const HISTORY_INDEX_VERSION = 1
+const HISTORY_INDEX_VERSION = 2
 const HISTORY_COALESCE_WINDOW_MS = 2 * 60 * 1000
 const GLOBAL_HISTORY_PRUNE_INTERVAL_MS = 10 * 60 * 1000
 const HISTORY_INDEX_FILE_LIMIT_BYTES = 4 * 1024 * 1024
@@ -58,7 +59,11 @@ export function createWorkspaceHistoryService({
   retention?: Partial<WorkspaceHistoryRetentionLimits>
 }): WorkspaceHistoryService {
   const limits = { ...DEFAULT_WORKSPACE_HISTORY_RETENTION, ...retention }
-  let pending: Promise<unknown> = Promise.resolve()
+  let pending: Promise<unknown> = removeIncompatibleWorkspaceHistory(
+    historyDirPath,
+    HISTORY_INDEX_VERSION,
+    HISTORY_INDEX_FILE_LIMIT_BYTES
+  ).catch(() => undefined)
   let lastGlobalPruneAt = Number.NEGATIVE_INFINITY
   let lastGlobalPruneWorkspaceDir = ''
   const serialize = <Result>(operation: () => Promise<Result>): Promise<Result> => {
@@ -300,9 +305,11 @@ async function readWorkspaceHistoryIndex(
       parsed.rootPath !== rootPath ||
       !Array.isArray(parsed.entries)
     ) {
+      await rm(dirname(indexPath), { recursive: true, force: true })
       return createEmptyWorkspaceHistoryIndex(rootPath)
     }
     if (!parsed.entries.every((entry) => isWorkspaceHistoryEntry(entry, rootPath))) {
+      await rm(dirname(indexPath), { recursive: true, force: true })
       return createEmptyWorkspaceHistoryIndex(rootPath)
     }
     const entries = parsed.entries.filter((entry) => entry.changes.length > 0)
