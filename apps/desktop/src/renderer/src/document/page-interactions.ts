@@ -43,7 +43,7 @@ export interface DocumentPageInteractions {
   renderedPositionPreferenceRef: MutableRefObject<DocumentRenderedPositionPreference | null>
   handlePreviewPageDragStart(point: PreviewPagePointerPoint): void
   handlePreviewPageDragMove(point: PreviewPagePointerPoint): void
-  handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void
+  handlePreviewPageDragEnd(point: PreviewPagePointerPoint): Promise<void>
   handlePreviewPageDoubleClick(point: PreviewPagePoint): void
   handlePreviewPagePoint(point: PreviewPagePoint): void
   handlePreviewPageFollowLink(
@@ -113,7 +113,7 @@ export function useDocumentPageInteractions({
     }
 
     const requestId = ++documentDragRequestIdRef.current
-    applyResolvedDocumentDragSelection({
+    void applyResolvedDocumentDragSelection({
       sourceState,
       anchor,
       point,
@@ -122,10 +122,10 @@ export function useDocumentPageInteractions({
     })
   }
 
-  function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): void {
+  function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): Promise<void> {
     if (sourceLensDraftRef.current || !documentIntelligence) {
       documentDragAnchorRef.current = null
-      return
+      return Promise.resolve()
     }
 
     const anchor = documentDragAnchorRef.current
@@ -142,19 +142,19 @@ export function useDocumentPageInteractions({
 
     if (pointerEndAction === 'click') {
       handlePreviewPagePoint(point)
-      return
+      return Promise.resolve()
     }
 
     if (pointerEndAction === 'shift-click') {
       handlePreviewPageShiftClick(point)
-      return
+      return Promise.resolve()
     }
 
     if (!anchor || pointerEndAction === 'ignore') {
-      return
+      return Promise.resolve()
     }
 
-    applyResolvedDocumentDragSelection({
+    return applyResolvedDocumentDragSelection({
       sourceState,
       anchor,
       point,
@@ -175,8 +175,8 @@ export function useDocumentPageInteractions({
     point: PreviewPagePointerPoint
     requestId: number
     requireActiveDrag: boolean
-  }): void {
-    void Promise.all([
+  }): Promise<void> {
+    return Promise.all([
       resolveSourceRangeForPagePoint(sourceState, anchor, 'nearest'),
       resolveSourceRangeForPagePoint(sourceState, point, 'nearest')
     ])
@@ -227,6 +227,7 @@ export function useDocumentPageInteractions({
             : currentState
         })
       })
+      .then(() => undefined)
       .catch(() => undefined)
   }
 

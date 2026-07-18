@@ -39,6 +39,7 @@ import {
   useDocumentContextPointer,
   type DocumentPointerPagePoint
 } from './use-document-context-pointer'
+import { isDocumentDragPastClickTolerance } from './pointer-interaction'
 import { ContentImportPicker } from '../clipboard/content-import-picker'
 import type {
   ContentInputFormat,
@@ -94,6 +95,12 @@ export type { ActiveWhitespaceHintDisplay } from './preview-overlays'
 export interface PreviewPagePoint extends DocumentPointerPagePoint {}
 
 export interface PreviewPagePointerPoint extends PreviewPagePoint {
+  clientPoint: { x: number; y: number }
+  shiftKey: boolean
+}
+
+interface PreviewPagePointerSequence {
+  pointerId: number
   clientPoint: { x: number; y: number }
   shiftKey: boolean
 }
@@ -223,7 +230,7 @@ export function PreviewPane({
   onPageFollowLink?: (hit: PreviewPagePoint) => Promise<DocumentLinkTarget | null>
   onPageDragStart?: (hit: PreviewPagePointerPoint) => void
   onPageDragMove?: (hit: PreviewPagePointerPoint) => void
-  onPageDragEnd?: (hit: PreviewPagePointerPoint) => void
+  onPageDragEnd?: (hit: PreviewPagePointerPoint) => Promise<void>
   onPageDoubleClick?: (hit: PreviewPagePoint) => void
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
   onCopy?: (event: ReactClipboardEvent<HTMLElement>) => void
@@ -265,6 +272,8 @@ export function PreviewPane({
   onDismissContentPaste?: () => void
 }): JSX.Element {
   const documentSurfaceRef = useRef<HTMLElement>(null)
+  const pagePointerSequenceRef = useRef<PreviewPagePointerSequence | null>(null)
+  const pageDragGestureActiveRef = useRef(false)
   const incrementalSvgRootRef = useRef<HTMLDivElement>(null)
   const incrementalSvgRendererRef = useRef<IncrementalSvgDomRenderer | null>(null)
   const incrementalSvgRenderJobKeyRef = useRef<string | null>(null)
@@ -273,6 +282,7 @@ export function PreviewPane({
   const handledDocumentFocusRequestRef = useRef(0)
   const inputBridgeCompositionReleaseFrameRef = useRef<number | null>(null)
   const [isInputBridgeComposing, setIsInputBridgeComposing] = useState(false)
+  const [isPageDragGestureActive, setIsPageDragGestureActive] = useState(false)
   const [isBlockMenuExpanded, setIsBlockMenuExpanded] = useState(false)
   const [isLinkEditorExpanded, setIsLinkEditorExpanded] = useState(false)
   const [compositionInputBridgePlacement, setCompositionInputBridgePlacement] =
@@ -331,6 +341,11 @@ export function PreviewPane({
     setIsBlockMenuExpanded(false)
     setIsLinkEditorExpanded(false)
     pointerContext.hide()
+  }
+  const finishPageDragGesture = (): void => {
+    pagePointerSequenceRef.current = null
+    pageDragGestureActiveRef.current = false
+    setIsPageDragGestureActive(false)
   }
   const handleBlockMenuExpandedChange = (expanded: boolean): void => {
     setIsBlockMenuExpanded(expanded)
@@ -693,6 +708,15 @@ export function PreviewPane({
                   }
 
                   event.currentTarget.setPointerCapture(event.pointerId)
+                  pagePointerSequenceRef.current = onPageDragStart
+                    ? {
+                        pointerId: event.pointerId,
+                        clientPoint: { x: event.clientX, y: event.clientY },
+                        shiftKey: event.shiftKey
+                      }
+                    : null
+                  pageDragGestureActiveRef.current = false
+                  setIsPageDragGestureActive(false)
                   const hit = createDocumentPointerPagePoint(
                     event, page.pageIndex, page.pageSize
                   )
@@ -735,7 +759,23 @@ export function PreviewPane({
                     return
                   }
 
-                  pointerContext.show()
+                  const pointerSequence = pagePointerSequenceRef.current
+                  if (
+                    pointerSequence?.pointerId === event.pointerId &&
+                    !pageDragGestureActiveRef.current &&
+                    isDocumentDragPastClickTolerance(pointerSequence, {
+                      clientPoint: { x: event.clientX, y: event.clientY },
+                      shiftKey: event.shiftKey
+                    })
+                  ) {
+                    pageDragGestureActiveRef.current = true
+                    setIsPageDragGestureActive(true)
+                    hideContextChrome()
+                  } else if (pageDragGestureActiveRef.current) {
+                    pointerContext.hide()
+                  } else {
+                    pointerContext.show()
+                  }
 
                   onPageDragMove?.({
                     pageIndex: page.pageIndex,
@@ -758,21 +798,29 @@ export function PreviewPane({
                     event, page.pageIndex, page.pageSize
                   )
                   const pagePoint = hit.pagePoint
-                  pointerContext.showAt(hit)
-
                   if (!onPageDragEnd) {
+                    finishPageDragGesture()
+                    pointerContext.showAt(hit)
                     onPagePoint?.(hit)
                     return
                   }
 
-                  onPageDragEnd({
+                  const dragEnd = onPageDragEnd({
                     pageIndex: page.pageIndex,
                     pagePoint,
                     clientPoint: { x: event.clientX, y: event.clientY },
                     shiftKey: event.shiftKey
                   })
+                  void dragEnd.finally(() => {
+                    finishPageDragGesture()
+                    pointerContext.showAt(hit)
+                  })
                 }}
-                onPointerCancel={(event) => documentLinkNavigation.cancel(event.pointerId)}
+                onPointerCancel={(event) => {
+                  documentLinkNavigation.cancel(event.pointerId)
+                  finishPageDragGesture()
+                  pointerContext.hide()
+                }}
                 onDoubleClick={(event: ReactMouseEvent<HTMLElement>) => {
                   if (event.button !== 0 || event.metaKey || event.ctrlKey || !onPageDoubleClick) {
                     return
@@ -871,7 +919,9 @@ export function PreviewPane({
                 <DocumentContextChromeLayer
                   pageIndex={page.pageIndex}
                   pageSize={page.pageSize}
-                  canShowSelection={pointerContext.canShowSelection}
+                  canShowSelection={
+                    !isPageDragGestureActive && pointerContext.canShowSelection
+                  }
                   canShowBlock={isBlockMenuExpanded || pointerContext.canShowBlock}
                   canShowBlankLine={pointerContext.canShowBlankLine}
                   canShowLink={pointerContext.canShowLink}

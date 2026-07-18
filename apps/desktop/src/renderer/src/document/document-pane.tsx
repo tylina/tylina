@@ -88,7 +88,7 @@ export interface DocumentPaneProps {
   onPageFollowLink: (hit: PreviewPagePoint) => Promise<DocumentLinkTarget | null>
   onPageDragStart: (hit: PreviewPagePointerPoint) => void
   onPageDragMove: (hit: PreviewPagePointerPoint) => void
-  onPageDragEnd: (hit: PreviewPagePointerPoint) => void
+  onPageDragEnd: (hit: PreviewPagePointerPoint) => Promise<void>
   onPageDoubleClick: (hit: PreviewPagePoint) => void
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void
   onCopy: (event: ReactClipboardEvent<HTMLElement>) => void

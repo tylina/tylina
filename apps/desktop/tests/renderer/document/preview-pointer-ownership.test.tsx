@@ -185,6 +185,72 @@ describe('Document preview pointer ownership', () => {
     expect(resolveSourceRangeForHit).not.toHaveBeenCalled()
     expect(documentTargetForSourceOffset).not.toHaveBeenCalled()
   })
+
+  test('hides selection chrome from drag threshold through final drag resolution', async () => {
+    const pendingHit = new Promise<never>(() => undefined)
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <SelectionLensButtonHarness
+          documentIntelligence={{
+            resolveSourceRangeForHit: vi.fn(() => pendingHit),
+            documentTargetForSourceOffset: vi.fn()
+          } as unknown as TylinaApi['documentIntelligence']}
+          onOpenSourceLens={() => undefined}
+        />
+      )
+    })
+
+    const page = container.querySelector<HTMLElement>('.typstPage')!
+    page.setPointerCapture = vi.fn()
+    page.hasPointerCapture = vi.fn().mockReturnValue(true)
+    page.releasePointerCapture = vi.fn()
+    await act(async () => {
+      page.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        buttons: 0,
+        clientX: 30,
+        clientY: 35,
+        pointerId: 11
+      }))
+    })
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).not.toBeNull()
+
+    await act(async () => {
+      page.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        clientX: 30,
+        clientY: 35,
+        pointerId: 11
+      }))
+      page.dispatchEvent(new PointerEvent('pointermove', {
+        bubbles: true,
+        buttons: 1,
+        clientX: 40,
+        clientY: 35,
+        pointerId: 11
+      }))
+    })
+    expect(container.querySelector('[data-testid="source-selection-box"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+
+    await act(async () => {
+      page.dispatchEvent(new PointerEvent('pointerup', {
+        bubbles: true,
+        button: 0,
+        buttons: 0,
+        clientX: 40,
+        clientY: 35,
+        pointerId: 11
+      }))
+    })
+    expect(container.querySelector('[data-testid="document-selection-toolbar"]')).toBeNull()
+  })
 })
 
 function SelectionLensButtonHarness({
