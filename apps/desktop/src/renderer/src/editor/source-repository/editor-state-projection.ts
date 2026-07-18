@@ -53,7 +53,7 @@ export function projectWorkspaceSourceChange(
   state: EditorState,
   change: WorkspaceSourceChange
 ): EditorState {
-  if (change.origin === 'workspace') {
+  if (change.origin === 'workspace' || change.fileSetChanged) {
     return projectWorkspaceSourceSnapshot(state, change.snapshot)
   }
   if (

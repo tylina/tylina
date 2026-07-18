@@ -50,6 +50,26 @@ interface WorkspaceMutation {
   origin: WorkspaceSourceChange['origin']
   changes: Map<string, PendingModelChange>
   resourceRestores: Map<string, WorkspaceSourceResource | null>
+  fileSetChanged: boolean
+}
+
+export interface WorkspaceTextFileCreation {
+  filePath: string
+  contents: string
+}
+
+export interface WorkspaceTextFileLifecycle {
+  readonly historyModels: readonly WorkspaceTextModel[]
+  preflight(direction: 'undo' | 'redo'): string | null
+  undo(): void
+  redo(): void
+}
+
+export interface PreparedWorkspaceTextFileLifecycle {
+  readonly historyModels: readonly WorkspaceTextModel[]
+  readonly lifecycle: WorkspaceTextFileLifecycle
+  commit(): void
+  rollback(): void
 }
 
 interface SourceComposition {
@@ -68,6 +88,7 @@ export class WorkspaceSourceRepository {
   #mainFilePath: string
   readonly #modelFactory: WorkspaceSourceRepositoryOptions['modelFactory']
   readonly #files = new Map<string, SourceFile>()
+  readonly #detachedFiles = new Set<MaterializedSourceFile>()
   readonly #resources = new Map<string, WorkspaceSourceResource>()
   readonly #subscribers = new Set<WorkspaceSourceSubscriber>()
   readonly #notificationQueue: WorkspaceSourceChange[] = []
@@ -172,6 +193,15 @@ export class WorkspaceSourceRepository {
     return file?.kind === 'model' ? file.model : null
   }
 
+  discardDetachedFiles(): void {
+    this.#assertActive()
+    for (const file of this.#detachedFiles) {
+      file.modelSubscription.dispose()
+      file.model.dispose()
+    }
+    this.#detachedFiles.clear()
+  }
+
   replaceBaseline(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
     this.#assertActive()
     if (this.#composition || this.#mutation) {
@@ -208,7 +238,12 @@ export class WorkspaceSourceRepository {
     }
 
     const changedModels: Array<{ file: MaterializedSourceFile; before: string }> = []
-    this.#mutation = { origin: 'workspace', changes: new Map(), resourceRestores: new Map() }
+    this.#mutation = {
+      origin: 'workspace',
+      changes: new Map(),
+      resourceRestores: new Map(),
+      fileSetChanged: false
+    }
     try {
       for (const path of changedPaths) {
         const current = this.#files.get(path)
@@ -280,6 +315,7 @@ export class WorkspaceSourceRepository {
         resultingSelections: null
       })),
       origin: 'workspace',
+      fileSetChanged: changedPaths.size > 0,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
@@ -306,6 +342,7 @@ export class WorkspaceSourceRepository {
       workspaceRevision: this.#revision,
       files: [],
       origin: 'workspace',
+      fileSetChanged: false,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
@@ -437,6 +474,122 @@ export class WorkspaceSourceRepository {
     }
   }
 
+  prepareTextFileLifecycle({
+    createFiles,
+    deleteFilePaths,
+    nextMainFilePath
+  }: {
+    createFiles: readonly WorkspaceTextFileCreation[]
+    deleteFilePaths: readonly string[]
+    nextMainFilePath: string
+  }): PreparedWorkspaceTextFileLifecycle {
+    this.#assertActive()
+    const mutation = this.#mutation
+    if (!mutation) {
+      throw new Error('Workspace text file lifecycle must be staged inside a mutation')
+    }
+
+    const previousMainFilePath = this.#mainFilePath
+    const created: MaterializedSourceFile[] = []
+    const deleted: MaterializedSourceFile[] = []
+    let completed = false
+
+    const rollbackCreatedFiles = (): void => {
+      for (const file of created.reverse()) {
+        if (this.#files.get(file.path) === file) this.#files.delete(file.path)
+        this.#detachedFiles.delete(file)
+        file.modelSubscription.dispose()
+        file.model.dispose()
+      }
+    }
+
+    try {
+      for (const creation of createFiles) {
+        if (this.#files.has(creation.filePath) || this.#resources.has(creation.filePath)) {
+          throw new Error(`Workspace path already exists: ${creation.filePath}`)
+        }
+        this.#files.set(creation.filePath, {
+          kind: 'raw',
+          path: creation.filePath,
+          contents: creation.contents,
+          version: 0
+        })
+        this.getModel(creation.filePath)
+        created.push(this.#requireMaterializedFile(creation.filePath))
+      }
+
+      for (const filePath of deleteFilePaths) {
+        this.getModel(filePath)
+        deleted.push(this.#requireMaterializedFile(filePath))
+      }
+    } catch (error) {
+      rollbackCreatedFiles()
+      throw error
+    }
+
+    const historyModels = [...created, ...deleted].map((file) => file.model)
+    const preflight = (direction: 'undo' | 'redo'): string | null => {
+      const expectAfter = direction === 'undo'
+      const expectedMain = expectAfter ? nextMainFilePath : previousMainFilePath
+      if (this.#mainFilePath !== expectedMain) {
+        return `Workspace ${direction} main file changed: ${this.#mainFilePath}`
+      }
+      for (const file of created) {
+        const attached = this.#files.get(file.path) === file
+        if (attached !== expectAfter) {
+          return `Workspace ${direction} file lifecycle changed: ${file.path}`
+        }
+      }
+      for (const file of deleted) {
+        const attached = this.#files.get(file.path) === file
+        if (attached === expectAfter) {
+          return `Workspace ${direction} file lifecycle changed: ${file.path}`
+        }
+      }
+      return null
+    }
+    const applyState = (state: 'before' | 'after'): void => {
+      const activeMutation = this.#mutation
+      if (!activeMutation) {
+        throw new Error('Workspace text file lifecycle changed outside a mutation')
+      }
+      if (state === 'before') {
+        for (const file of created) this.#detachFile(file)
+        for (const file of deleted) this.#attachFile(file)
+        this.#mainFilePath = previousMainFilePath
+      } else {
+        for (const file of created) this.#attachFile(file)
+        for (const file of deleted) this.#detachFile(file)
+        this.#mainFilePath = nextMainFilePath
+      }
+      activeMutation.fileSetChanged = true
+    }
+    const lifecycle: WorkspaceTextFileLifecycle = {
+      historyModels,
+      preflight,
+      undo: () => applyState('before'),
+      redo: () => applyState('after')
+    }
+    return {
+      historyModels,
+      lifecycle,
+      rollback: () => {
+        if (completed) return
+        completed = true
+        rollbackCreatedFiles()
+      },
+      commit: () => {
+        if (completed) {
+          throw new Error('Workspace text file lifecycle was already completed')
+        }
+        completed = true
+        for (const file of deleted) this.#detachFile(file)
+        this.#mainFilePath = nextMainFilePath
+        mutation.fileSetChanged = true
+      }
+    }
+  }
+
   applyTextEdit(command: WorkspaceSourceEditCommand): WorkspaceSourceEditResult {
     this.#assertActive()
     const currentFile = this.#files.get(command.filePath)
@@ -497,6 +650,7 @@ export class WorkspaceSourceRepository {
       return
     }
 
+    this.discardDetachedFiles()
     this.#disposed = true
     this.#composition = null
     this.#subscribers.clear()
@@ -563,9 +717,10 @@ export class WorkspaceSourceRepository {
   #publishChanges(
     origin: WorkspaceSourceChange['origin'],
     pendingChanges: readonly PendingModelChange[],
-    resourcesChanged = false
+    resourcesChanged = false,
+    fileSetChanged = false
   ): void {
-    if (pendingChanges.length === 0 && !resourcesChanged) {
+    if (pendingChanges.length === 0 && !resourcesChanged && !fileSetChanged) {
       return
     }
 
@@ -589,6 +744,7 @@ export class WorkspaceSourceRepository {
         resultingSelections: pending.resultingSelections
       })),
       origin,
+      fileSetChanged,
       snapshot: this.#snapshot
     })
     this.#flushNotifications()
@@ -602,7 +758,12 @@ export class WorkspaceSourceRepository {
     if (this.#mutation) {
       throw new Error('Workspace source repository already has an active mutation')
     }
-    this.#mutation = { origin, changes: new Map(), resourceRestores: new Map() }
+    this.#mutation = {
+      origin,
+      changes: new Map(),
+      resourceRestores: new Map(),
+      fileSetChanged: false
+    }
   }
 
   #finishMutation(): void {
@@ -614,7 +775,8 @@ export class WorkspaceSourceRepository {
     this.#publishChanges(
       mutation.origin,
       [...mutation.changes.values()],
-      mutation.resourceRestores.size > 0
+      mutation.resourceRestores.size > 0,
+      mutation.fileSetChanged
     )
   }
 
@@ -683,6 +845,16 @@ export class WorkspaceSourceRepository {
 
   #readFileText(file: SourceFile): string {
     return file.kind === 'raw' ? file.contents : file.model.getValue()
+  }
+
+  #detachFile(file: MaterializedSourceFile): void {
+    if (this.#files.get(file.path) === file) this.#files.delete(file.path)
+    this.#detachedFiles.add(file)
+  }
+
+  #attachFile(file: MaterializedSourceFile): void {
+    this.#detachedFiles.delete(file)
+    this.#files.set(file.path, file)
   }
 
   #requireMaterializedFile(filePath: string): MaterializedSourceFile {

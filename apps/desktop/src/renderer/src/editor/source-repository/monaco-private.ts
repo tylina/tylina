@@ -46,6 +46,8 @@ export interface MonacoPrivateMultiModelEditStackElement
   readonly label: string
   readonly code: string
   split?: (() => readonly MonacoPrivateSingleModelEditStackElement[]) | undefined
+  undo(): void
+  redo(): void
 }
 
 export interface MonacoPrivateUndoRedoElements {

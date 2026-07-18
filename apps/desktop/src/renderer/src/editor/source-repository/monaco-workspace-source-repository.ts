@@ -3,6 +3,7 @@ import './monaco-builtin-languages'
 
 import {
   MonacoUndoAdapter,
+  type MonacoAtomicModelEdit,
   type MonacoUndoRedoResult
 } from './monaco-undo-adapter'
 import {
@@ -37,12 +38,25 @@ export interface MonacoWorkspaceFileEdit {
   edits: readonly WorkspaceTextEdit[]
 }
 
+export interface MonacoWorkspaceFileCreation {
+  filePath: string
+  contents: string
+}
+
+export interface MonacoWorkspaceFileDeletion {
+  filePath: string
+  fileVersion: number
+}
+
 export interface MonacoWorkspaceTextEditCommand {
   workspaceId: string
   workspaceRevision: number
   label: string
   code: string
   files: readonly MonacoWorkspaceFileEdit[]
+  createFiles?: readonly MonacoWorkspaceFileCreation[]
+  deleteFiles?: readonly MonacoWorkspaceFileDeletion[]
+  mainFilePath?: string
   resources?: readonly WorkspaceSourceResource[]
 }
 
@@ -132,7 +146,19 @@ export class MonacoWorkspaceSourceRepository {
 
   replaceBaseline(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
     const current = this.#repository.getSnapshot()
+    const currentPaths = [...current.files.keys()].sort()
+    const baselinePaths = Object.keys(baseline.files).sort()
+    const fileSetChanged =
+      currentPaths.length !== baselinePaths.length ||
+      currentPaths.some((path, index) => path !== baselinePaths[index])
+    if (fileSetChanged) {
+      for (const model of this.#repository.getMaterializedModels()) {
+        this.#undoAdapter.invalidate(requireMonacoTextModel(model))
+      }
+      this.#repository.discardDetachedFiles()
+    }
     for (const [path, file] of current.files) {
+      if (fileSetChanged) continue
       if (baseline.files[path] === file.text.getText()) {
         continue
       }
@@ -184,7 +210,69 @@ export class MonacoWorkspaceSourceRepository {
       }
     }
 
-    if (command.files.length === 0) {
+    const createFiles = command.createFiles ?? []
+    const deleteFiles = command.deleteFiles ?? []
+    const createPaths = new Set<string>()
+    for (const creation of createFiles) {
+      if (!creation.filePath) {
+        return { status: 'invalid', reason: 'Workspace source file path is empty' }
+      }
+      if (createPaths.has(creation.filePath)) {
+        return {
+          status: 'invalid',
+          reason: `Workspace edit repeats source file creation: ${creation.filePath}`
+        }
+      }
+      createPaths.add(creation.filePath)
+      if (snapshot.files.has(creation.filePath) || snapshot.resources.has(creation.filePath)) {
+        return {
+          status: 'invalid',
+          reason: `Workspace path already exists: ${creation.filePath}`
+        }
+      }
+    }
+
+    const deletePaths = new Set<string>()
+    for (const deletion of deleteFiles) {
+      if (deletePaths.has(deletion.filePath) || createPaths.has(deletion.filePath)) {
+        return {
+          status: 'invalid',
+          reason: `Workspace edit repeats source file lifecycle: ${deletion.filePath}`
+        }
+      }
+      deletePaths.add(deletion.filePath)
+      const file = snapshot.files.get(deletion.filePath)
+      if (!file) {
+        return {
+          status: 'invalid',
+          reason: `Workspace source file does not exist: ${deletion.filePath}`
+        }
+      }
+      if (file.version !== deletion.fileVersion) {
+        return {
+          status: 'stale',
+          currentRevision: snapshot.revision,
+          currentFileVersion: file.version
+        }
+      }
+    }
+
+    const nextMainFilePath = command.mainFilePath ?? snapshot.mainFilePath
+    const nextPaths = new Set(snapshot.files.keys())
+    for (const filePath of deletePaths) nextPaths.delete(filePath)
+    for (const filePath of createPaths) nextPaths.add(filePath)
+    if (!nextPaths.has(nextMainFilePath)) {
+      return {
+        status: 'invalid',
+        reason: `Workspace edit main file does not exist: ${nextMainFilePath}`
+      }
+    }
+    const hasFileLifecycle =
+      createFiles.length > 0 ||
+      deleteFiles.length > 0 ||
+      nextMainFilePath !== snapshot.mainFilePath
+
+    if (command.files.length === 0 && !hasFileLifecycle) {
       return command.resources?.length
         ? { status: 'invalid', reason: 'Workspace resource creation requires a source edit' }
         : { status: 'noop', snapshot }
@@ -208,6 +296,13 @@ export class MonacoWorkspaceSourceRepository {
         }
       }
       seenFiles.add(fileEdit.filePath)
+
+      if (deletePaths.has(fileEdit.filePath) || createPaths.has(fileEdit.filePath)) {
+        return {
+          status: 'invalid',
+          reason: `Workspace edit combines source text and lifecycle changes: ${fileEdit.filePath}`
+        }
+      }
 
       const file = snapshot.files.get(fileEdit.filePath)
       if (!file) {
@@ -239,6 +334,7 @@ export class MonacoWorkspaceSourceRepository {
     }
 
     if (
+      !hasFileLifecycle &&
       normalizedFiles.every(({ currentText, edits }) =>
         edits.every((edit) => currentText.slice(edit.start, edit.end) === edit.insert)
       )
@@ -247,18 +343,50 @@ export class MonacoWorkspaceSourceRepository {
     }
 
     const result = this.#repository.runWorkspaceMutation('command', () => {
-      const applied = this.#undoAdapter.applyAtomicTextEdit({
-        label: command.label,
-        code: command.code,
-        models: normalizedFiles.map(({ filePath, edits }) => ({
+      const prepared = hasFileLifecycle
+        ? this.#repository.prepareTextFileLifecycle({
+            createFiles,
+            deleteFilePaths: [...deletePaths],
+            nextMainFilePath
+          })
+        : null
+      try {
+        const models: MonacoAtomicModelEdit[] = normalizedFiles.map(({ filePath, edits }) => ({
           model: this.getModel(filePath),
           edits
         }))
-      })
-      if (applied.status === 'applied') {
-        this.#repository.stageResourceCreations(resources.resources)
+        const resourcesWithEdits = new Set(models.map(({ model }) => model.uri.toString()))
+        const addHistoryModel = (model: monaco.editor.ITextModel): void => {
+          const resource = model.uri.toString()
+          if (resourcesWithEdits.has(resource)) return
+          resourcesWithEdits.add(resource)
+          models.push({ model, edits: [], historyOnly: true })
+        }
+        for (const model of prepared?.historyModels ?? []) {
+          addHistoryModel(requireMonacoTextModel(model))
+        }
+        if (prepared) {
+          addHistoryModel(this.getModel(snapshot.mainFilePath))
+          addHistoryModel(this.getModel(nextMainFilePath))
+        }
+
+        const applied = this.#undoAdapter.applyAtomicTextEdit({
+          label: command.label,
+          code: command.code,
+          models,
+          lifecycle: prepared?.lifecycle
+        })
+        if (applied.status === 'applied') {
+          prepared?.commit()
+          this.#repository.stageResourceCreations(resources.resources)
+        } else {
+          prepared?.rollback()
+        }
+        return applied
+      } catch (error) {
+        prepared?.rollback()
+        throw error
       }
-      return applied
     })
 
     if (result.status === 'invalid') {

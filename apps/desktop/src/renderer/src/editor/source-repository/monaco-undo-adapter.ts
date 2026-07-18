@@ -14,6 +14,7 @@ import type { WorkspaceTextEdit } from './types'
 export interface MonacoAtomicModelEdit {
   model: monaco.editor.ITextModel
   edits: readonly WorkspaceTextEdit[]
+  historyOnly?: boolean
   beforeSelections?: readonly monaco.Selection[] | null
   afterSelections?: readonly monaco.Selection[] | null
 }
@@ -22,6 +23,13 @@ export interface MonacoAtomicTextEdit {
   label: string
   code: string
   models: readonly MonacoAtomicModelEdit[]
+  lifecycle?: MonacoAtomicLifecycle
+}
+
+export interface MonacoAtomicLifecycle {
+  preflight(direction: 'undo' | 'redo'): string | null
+  undo(): void
+  redo(): void
 }
 
 export type MonacoAtomicApplyResult =
@@ -38,6 +46,7 @@ interface AtomicElementState {
   models: readonly monaco.editor.ITextModel[]
   beforeAlternativeVersions: ReadonlyMap<string, number>
   afterAlternativeVersions: ReadonlyMap<string, number>
+  lifecycle: MonacoAtomicLifecycle | null
 }
 
 interface ClosedBoundary {
@@ -64,7 +73,8 @@ export class MonacoUndoAdapter {
       return { status: 'invalid', reason: validation }
     }
 
-    const effectiveModels = edit.models.filter(({ model, edits }) =>
+    const effectiveModels = edit.models.filter(({ model, edits, historyOnly }) =>
+      historyOnly === true ||
       edits.some(({ start, end, insert }) => model.getValue().slice(start, end) !== insert)
     )
     if (effectiveModels.length === 0) {
@@ -129,6 +139,31 @@ export class MonacoUndoAdapter {
         elements: singles
       })
       element.close()
+      if (edit.lifecycle) {
+        const lifecycle = edit.lifecycle
+        const undoText = element.undo.bind(element)
+        const redoText = element.redo.bind(element)
+        Object.defineProperties(element, {
+          undo: {
+            configurable: false,
+            enumerable: false,
+            value: () => {
+              undoText()
+              lifecycle.undo()
+            },
+            writable: false
+          },
+          redo: {
+            configurable: false,
+            enumerable: false,
+            value: () => {
+              redoText()
+              lifecycle.redo()
+            },
+            writable: false
+          }
+        })
+      }
       Object.defineProperty(element, 'split', {
         configurable: false,
         enumerable: false,
@@ -140,7 +175,8 @@ export class MonacoUndoAdapter {
         element,
         models: effectiveModels.map(({ model }) => model),
         beforeAlternativeVersions,
-        afterAlternativeVersions
+        afterAlternativeVersions,
+        lifecycle: edit.lifecycle ?? null
       }
       this.#atomicElements.set(element, state)
       this.#undoRedoService.pushElement(element)
@@ -262,6 +298,9 @@ export class MonacoUndoAdapter {
     direction: 'undo' | 'redo',
     atomic: AtomicElementState
   ): string | null {
+    const lifecycleConflict = atomic.lifecycle?.preflight(direction)
+    if (lifecycleConflict) return lifecycleConflict
+
     for (const model of atomic.models) {
       const resource = model.uri.toString()
       const elements = this.#undoRedoService.getElements(model.uri)

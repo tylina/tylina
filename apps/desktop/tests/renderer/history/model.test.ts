@@ -98,15 +98,18 @@ describe('workspace history renderer model', () => {
     }
   })
 
-  test('rejects a version with a different file set', () => {
+  test('restores a different text file set and keeps the whole restore undoable', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
-      files: { '/workspace/main.typ': '= Current\n' }
+      files: {
+        '/workspace/main.typ': '= Current\n',
+        '/workspace/current.typ': 'Current file\n'
+      }
     })
     const runtime = new EditorSourceRuntime({ workspace })
     try {
-      expect(createWorkspaceHistoryRestorePlan({
+      const plan = createWorkspaceHistoryRestorePlan({
         snapshot: runtime.repository.getSnapshot(),
         version: {
           entry: {
@@ -115,11 +118,79 @@ describe('workspace history renderer model', () => {
           },
           files: {
             '/workspace/main.typ': '= Previous\n',
-            '/workspace/removed.typ': 'Removed\n'
+            '/workspace/previous.typ': 'Previous file\n'
           },
           previousFiles: null
         }
-      })).toEqual({ status: 'incompatible' })
+      })
+      expect(plan).toMatchObject({
+        status: 'ready',
+        command: {
+          createFiles: [{ filePath: '/workspace/previous.typ', contents: 'Previous file\n' }],
+          deleteFiles: [{ filePath: '/workspace/current.typ', fileVersion: 0 }]
+        }
+      })
+      if (plan.status !== 'ready') throw new Error('expected a restore command')
+
+      expect(runtime.repository.applyWorkspaceTextEdit(plan.command).status).toBe('applied')
+      expect([...runtime.repository.getSnapshot().files.keys()].sort()).toEqual([
+        '/workspace/main.typ',
+        '/workspace/previous.typ'
+      ])
+
+      await expect(runtime.repository.undo('/workspace/main.typ')).resolves.toMatchObject({
+        status: 'applied'
+      })
+      expect([...runtime.repository.getSnapshot().files.keys()].sort()).toEqual([
+        '/workspace/current.typ',
+        '/workspace/main.typ'
+      ])
+      expect(runtime.repository.getSnapshot().files.get('/workspace/main.typ')?.text.getText())
+        .toBe('= Current\n')
+
+      await expect(runtime.repository.redo('/workspace/main.typ')).resolves.toMatchObject({
+        status: 'applied'
+      })
+      expect([...runtime.repository.getSnapshot().files.keys()].sort()).toEqual([
+        '/workspace/main.typ',
+        '/workspace/previous.typ'
+      ])
+    } finally {
+      runtime.dispose()
+    }
+  })
+
+  test('uses the recorded main file when restoring removes the current main', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/current.typ',
+      files: { '/workspace/current.typ': '= Current\n' }
+    })
+    const runtime = new EditorSourceRuntime({ workspace })
+    try {
+      const plan = createWorkspaceHistoryRestorePlan({
+        snapshot: runtime.repository.getSnapshot(),
+        version: {
+          entry: {
+            id: '1-bbbbbbbbbbbb', createdAt: 1, updatedAt: 1, sourceRevision: 0,
+            mainFilePath: '/workspace/previous.typ', contentHash: 'b', changes: []
+          },
+          files: { '/workspace/previous.typ': '= Previous\n' },
+          previousFiles: null
+        }
+      })
+      expect(plan).toMatchObject({
+        status: 'ready',
+        command: { mainFilePath: '/workspace/previous.typ' }
+      })
+      if (plan.status !== 'ready') throw new Error('expected a restore command')
+      expect(runtime.repository.applyWorkspaceTextEdit(plan.command).status).toBe('applied')
+      expect(runtime.repository.getSnapshot().mainFilePath).toBe('/workspace/previous.typ')
+
+      await runtime.repository.undo('/workspace/previous.typ')
+      expect(runtime.repository.getSnapshot().mainFilePath).toBe('/workspace/current.typ')
+      await runtime.repository.redo('/workspace/current.typ')
+      expect(runtime.repository.getSnapshot().mainFilePath).toBe('/workspace/previous.typ')
     } finally {
       runtime.dispose()
     }

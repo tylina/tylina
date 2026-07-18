@@ -80,6 +80,7 @@ describe('editor state source projection', () => {
       workspaceId: snapshot.id,
       workspaceRevision: 2,
       origin: 'command',
+      fileSetChanged: false,
       snapshot,
       files: [
         {
@@ -117,6 +118,7 @@ describe('editor state source projection', () => {
       workspaceId: snapshot.id,
       workspaceRevision: 2,
       origin: 'undo',
+      fileSetChanged: false,
       snapshot,
       files: [{
         filePath: '/workspace/main.typ',

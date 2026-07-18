@@ -88,9 +88,23 @@ export function createWorkspaceHistoryRestorePlan({
 }): WorkspaceHistoryRestorePlan {
   const currentPaths = [...snapshot.files.keys()].sort(comparePaths)
   const versionPaths = Object.keys(version.files).sort(comparePaths)
+  const currentPathSet = new Set(currentPaths)
+  const versionPathSet = new Set(versionPaths)
+  const createFiles = versionPaths
+    .filter((filePath) => !currentPathSet.has(filePath))
+    .map((filePath) => ({ filePath, contents: version.files[filePath] ?? '' }))
+  const deleteFiles = currentPaths
+    .filter((filePath) => !versionPathSet.has(filePath))
+    .map((filePath) => ({
+      filePath,
+      fileVersion: snapshot.files.get(filePath)?.version ?? -1
+    }))
+  const nextMainFilePath = versionPathSet.has(snapshot.mainFilePath)
+    ? snapshot.mainFilePath
+    : version.entry.mainFilePath
   if (
-    currentPaths.length !== versionPaths.length ||
-    currentPaths.some((path, index) => path !== versionPaths[index])
+    !versionPathSet.has(nextMainFilePath) ||
+    createFiles.some(({ filePath }) => snapshot.resources.has(filePath))
   ) {
     return { status: 'incompatible' }
   }
@@ -105,7 +119,9 @@ export function createWorkspaceHistoryRestorePlan({
       edits: [{ start: 0, end: file.text.getText().length, insert: replacement }]
     }]
   })
-  if (files.length === 0) return { status: 'noop' }
+  if (files.length === 0 && createFiles.length === 0 && deleteFiles.length === 0) {
+    return { status: 'noop' }
+  }
 
   return {
     status: 'ready',
@@ -114,7 +130,10 @@ export function createWorkspaceHistoryRestorePlan({
       workspaceRevision: snapshot.revision,
       label: 'Restore version',
       code: 'tylina.workspaceHistory.restore',
-      files
+      files,
+      createFiles,
+      deleteFiles,
+      ...(nextMainFilePath !== snapshot.mainFilePath ? { mainFilePath: nextMainFilePath } : {})
     }
   }
 }

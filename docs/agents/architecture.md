@@ -318,8 +318,8 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 - snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；0.1.0 发布前的 full-text JSON History 不保留格式兼容，启动时只读小型 index version，然后直接删除旧 workspace History 目录，不读取旧 snapshot 正文；
 - 单次 snapshot 最多 8 MiB canonical text、2048 个已加载文件和 64 KiB path data；超限时 renderer 不把正文跨 IPC 发送。每个 workspace 最多保留 50 个版本和 64 MiB 对象/manifest，全局 History 最多 512 MiB；超限时优先保留最新版本和最早可用版本，再清理中间版本或最久未活动 workspace；
 - 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
-- 查看历史是只读操作。恢复相同 text file set 的版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；它同步推进 canonical source、compile 与 autosave，而且恢复动作本身可由一次 Undo 整体撤销；
-- 文件集合发生增删的旧版本仍可查看，但在 resource lifecycle 进入统一可撤销 durability transaction 前，不允许用 baseline replace 冒充可撤销恢复。
+- 查看历史是只读操作。恢复版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；正文替换与 canonical text file 的创建、删除共用一个不可拆分的 history element。被移出当前 file set 的 model 只由该 element 暂时保留，Undo/Redo 原子切换 file set、main fallback 和正文，再同步推进 canonical source、compile 与异步 autosave；外部 baseline 一旦改变 file set 就使该 element 整体失效，不能用 baseline replace 冒充恢复；
+- Version History 不记录 binary resource，因此恢复不会复制、删除或回滚图片、字体等 bytes。目标文本路径与当前 resource 冲突、manifest 缺少有效 main 等情况只允许查看，不能落地恢复。
 
 Document Find 等一次需要映射多个 exact source range 的 UI 通过单个 provider/IPC/sidecar batch query 共享同一 workspace snapshot 和 artifact；不能按匹配项重复发送完整 workspace，也不能转而从 SVG/DOM 查找可见文字。
 

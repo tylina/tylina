@@ -24,7 +24,7 @@
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 empty heading/list/enum/term/style/raw 的退化、合并与连续删除，不留下坏 marker。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
-- [ ] 把 `MonacoUndoAdapter` 扩展到 create/rename/delete/binary resource element，并接入 revisioned durability queue。
+- [ ] 把 `MonacoUndoAdapter` 的 file lifecycle 支持扩展到 rename 和 binary resource element，并接入文件树的 revisioned durability queue。
 
 ### Placeholder 与空白
 
@@ -64,7 +64,7 @@
 - [ ] 完成 recent file/workspace 重命名或移除 UX；移除不删除用户磁盘，删除 Draft 才删除 app data。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
-- [ ] 把文件增删与 binary resource 生命周期纳入统一 durability transaction 后，让 Version History 可原子恢复不同 file/resource set。
+- [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [x] 单文件打开只加载入口文件；外部 workspace session 不保存正文或 resource bytes，编译从选定 root 按需读取未 materialize 依赖，目录文本分类使用有界 probe。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。

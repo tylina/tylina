@@ -366,10 +366,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     const filePath = state.activeEditingSurface === 'source'
       ? createSourcePaneState(state).filePath
       : state.selectedSourceRange?.filePath
-    if (!filePath) {
-      return
-    }
-    void repository[direction](filePath)
+    void repository[direction](filePath ?? state.workspace.mainFilePath)
   }
   const documentPlannedInput = useDocumentPlannedInput({
     documentIntelligence,
