@@ -16,6 +16,7 @@ import {
   isWorkspaceHistoryAvailable,
   clearWorkspaceHistoryRestoreFeedback
 } from '../../../src/renderer/src/history/model'
+import { WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES } from '../../../src/shared/workspace-history'
 
 describe('workspace history renderer model', () => {
   test('offers Version History for every loaded workspace with a main file', () => {
@@ -29,6 +30,16 @@ describe('workspace history renderer model', () => {
       hasLoadedWorkspaceSession: true,
       isBrowsingWorkspaceWithoutMain: true
     })).toBe(false)
+  })
+
+  test('does not send an oversized text snapshot across IPC', () => {
+    const contents = 'x'.repeat(WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES + 1)
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': contents }
+    })
+    expect(createWorkspaceHistoryRecordRequest(workspace)).toBeNull()
   })
 
   test('restores through one atomic command that Monaco can undo across files', async () => {
@@ -134,6 +145,13 @@ describe('workspace history renderer model', () => {
       files: {
         '/workspace/main.typ': '= Main\n',
         '/workspace/data.csv': 'x,y\n'
+      },
+      resources: {
+        '/workspace/large-image.bin': {
+          path: '/workspace/large-image.bin',
+          kind: 'other',
+          contentsBase64: Buffer.alloc(1024, 7).toString('base64')
+        }
       }
     })
     expect(createWorkspaceHistoryRecordRequest(workspace)).toEqual({

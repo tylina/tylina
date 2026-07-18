@@ -5,6 +5,10 @@ export const WORKSPACE_HISTORY_CHANNELS = {
   read: 'tylina:workspace-history:read'
 } as const
 
+export const WORKSPACE_HISTORY_MAX_FILES_PER_SNAPSHOT = 2_048
+export const WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES = 8 * 1024 * 1024
+export const WORKSPACE_HISTORY_MAX_PATH_BYTES = 64 * 1024
+
 export type WorkspaceHistoryFileChangeKind = 'added' | 'modified' | 'deleted'
 
 export interface WorkspaceHistoryFileChange {

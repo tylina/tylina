@@ -8,6 +8,7 @@ import type {
   PersistedWorkspaceSession,
   WorkspaceSessionSaveRequest
 } from '../../../shared/workspace-persistence'
+import { WORKSPACE_RECENT_ENTRY_LIMIT } from '../../../shared/workspace-persistence'
 import {
   createInitialEditorState,
   createInitialEditorStateFromWorkspace,
@@ -261,7 +262,7 @@ function isPathAtOrInside(path: string, parentPath: string): boolean {
 
 export function mergePersistedRecentEntries(
   entries: PersistedRecentEntry[],
-  limit = 20
+  limit = WORKSPACE_RECENT_ENTRY_LIMIT
 ): PersistedRecentEntry[] {
   const entriesById = new Map<string, PersistedRecentEntry>()
   for (const entry of entries) {

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
@@ -52,6 +52,150 @@ describe('workspace history service', () => {
       expect(third?.id).not.toBe(coalesced?.id)
       expect(await createWorkspaceHistoryService({ historyDirPath }).list('/workspace'))
         .toEqual([third, coalesced, first])
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('stores full text in deduplicated objects instead of snapshot JSON', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-objects-'))
+    let timestamp = 1_000
+    const service = createWorkspaceHistoryService({ historyDirPath, now: () => timestamp })
+    const sharedText = 'Shared supporting text\n'.repeat(100)
+
+    try {
+      const first = await service.record({
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        sourceRevision: 0,
+        files: {
+          '/workspace/main.typ': '= First\n',
+          '/workspace/shared.typ': sharedText
+        }
+      })
+      timestamp = 130_000
+      const second = await service.record({
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        sourceRevision: 1,
+        files: {
+          '/workspace/main.typ': '= Second\n',
+          '/workspace/shared.typ': sharedText
+        }
+      })
+      const workspaceKey = createHash('sha256').update('/workspace').digest('hex')
+      const workspaceDir = join(historyDirPath, workspaceKey)
+      const manifestText = await readFile(
+        join(workspaceDir, 'snapshots', `${second!.id}.json`),
+        'utf8'
+      )
+      const manifest = JSON.parse(manifestText)
+
+      expect(manifest.version).toBe(2)
+      expect(manifestText).not.toContain(sharedText)
+      expect(manifest.files['/workspace/shared.typ']).toEqual({
+        hash: createHash('sha256').update(sharedText).digest('hex'),
+        byteLength: Buffer.byteLength(sharedText)
+      })
+      await expect(readdir(join(workspaceDir, 'objects'))).resolves.toHaveLength(3)
+      await expect(service.read('/workspace', second!.id)).resolves.toEqual({
+        entry: second,
+        files: {
+          '/workspace/main.typ': '= Second\n',
+          '/workspace/shared.typ': sharedText
+        },
+        previousFiles: {
+          '/workspace/main.typ': '= First\n',
+          '/workspace/shared.typ': sharedText
+        }
+      })
+      await writeFile(
+        join(workspaceDir, 'objects', manifest.files['/workspace/shared.typ'].hash),
+        'corrupt',
+        'utf8'
+      )
+      await expect(service.read('/workspace', second!.id)).resolves.toBeNull()
+      expect(first).not.toBeNull()
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('migrates one legacy full-text snapshot when that workspace is read', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-legacy-'))
+    const service = createWorkspaceHistoryService({ historyDirPath, now: () => 1_000 })
+
+    try {
+      const first = await service.record(request('= Legacy\n', 0))
+      const workspaceKey = createHash('sha256').update('/workspace').digest('hex')
+      const workspaceDir = join(historyDirPath, workspaceKey)
+      const snapshotPath = join(workspaceDir, 'snapshots', `${first!.id}.json`)
+      await rm(join(workspaceDir, 'objects'), { recursive: true, force: true })
+      await writeFile(snapshotPath, `${JSON.stringify({
+        version: 1,
+        rootPath: '/workspace',
+        mainFilePath: '/workspace/main.typ',
+        files: { '/workspace/main.typ': '= Legacy\n' }
+      })}\n`, 'utf8')
+
+      await expect(service.read('/workspace', first!.id)).resolves.toMatchObject({
+        files: { '/workspace/main.typ': '= Legacy\n' }
+      })
+      await expect(readFile(snapshotPath, 'utf8').then((text) => JSON.parse(text).version))
+        .resolves.toBe(2)
+      await expect(readdir(join(workspaceDir, 'objects'))).resolves.toHaveLength(1)
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('keeps the initial and newest entries within the per-workspace version limit', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-retention-'))
+    let timestamp = 1_000
+    const service = createWorkspaceHistoryService({
+      historyDirPath,
+      now: () => timestamp,
+      retention: { maxEntries: 2 }
+    })
+
+    try {
+      const first = await service.record(request('= First\n', 0))
+      timestamp = 130_000
+      await service.record(request('= Second\n', 1))
+      timestamp = 260_000
+      const newest = await service.record(request('= Newest\n', 2))
+      await expect(service.list('/workspace')).resolves.toEqual([newest, first])
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('removes the oldest inactive workspace when the global history budget is exceeded', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-global-retention-'))
+    let timestamp = 1_000
+    const service = createWorkspaceHistoryService({
+      historyDirPath,
+      now: () => timestamp,
+      retention: { maxTotalBytes: 1_200 }
+    })
+
+    try {
+      await service.record({
+        rootPath: '/old',
+        mainFilePath: '/old/main.typ',
+        sourceRevision: 0,
+        files: { '/old/main.typ': 'Old\n'.repeat(128) }
+      })
+      timestamp = 2_000
+      const active = await service.record({
+        rootPath: '/active',
+        mainFilePath: '/active/main.typ',
+        sourceRevision: 0,
+        files: { '/active/main.typ': 'Active\n'.repeat(128) }
+      })
+
+      await expect(service.list('/old')).resolves.toEqual([])
+      await expect(service.list('/active')).resolves.toEqual([active])
     } finally {
       await rm(historyDirPath, { recursive: true, force: true })
     }

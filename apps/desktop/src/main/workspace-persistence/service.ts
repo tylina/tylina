@@ -1,5 +1,5 @@
 import type { IpcMain } from 'electron'
-import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 import {
@@ -71,6 +71,9 @@ import {
   readWorkspaceTextFileFromDisk,
   refreshWorkspaceRecordFromDisk
 } from './workspace-snapshot'
+
+const WORKSPACE_SETTINGS_FILE_LIMIT_BYTES = 1024 * 1024
+const WORKSPACE_RECENT_FILE_LIMIT_BYTES = 1024 * 1024
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -196,9 +199,11 @@ export function createWorkspacePersistenceService({
     async loadSession() {
       try {
         const settings = parsePersistedWorkspaceSettings(
-          await readFile(settingsFilePath, 'utf8')
+          await readUtf8FileWithinLimit(settingsFilePath, WORKSPACE_SETTINGS_FILE_LIMIT_BYTES)
         )
-        const recent = parsePersistedWorkspaceRecent(await readFile(recentFilePath, 'utf8'))
+        const recent = parsePersistedWorkspaceRecent(
+          await readUtf8FileWithinLimit(recentFilePath, WORKSPACE_RECENT_FILE_LIMIT_BYTES)
+        )
         return await createPersistedWorkspaceSessionFromSplitFiles({
           settings,
           recent,
@@ -596,7 +601,9 @@ async function createPersistedWorkspacePickerDefaultPath(
   recentFilePath: string
 ): Promise<WorkspacePickerOptions> {
   try {
-    const recent = parsePersistedWorkspaceRecent(await readFile(recentFilePath, 'utf8'))
+    const recent = parsePersistedWorkspaceRecent(
+      await readUtf8FileWithinLimit(recentFilePath, WORKSPACE_RECENT_FILE_LIMIT_BYTES)
+    )
     const defaultPath = createRecentWorkspacePickerDefaultPath(recent.recentEntries)
     return defaultPath ? { defaultPath } : {}
   } catch {
@@ -808,6 +815,13 @@ async function openWorkspaceFolderPath(
 
 async function writeJsonFile(path: string, value: unknown): Promise<void> {
   await writeAtomicTextFile(path, `${JSON.stringify(value, null, 2)}\n`)
+}
+
+async function readUtf8FileWithinLimit(path: string, maxBytes: number): Promise<string> {
+  if ((await stat(path)).size > maxBytes) {
+    throw new Error(`Tylina metadata file exceeds ${maxBytes} bytes`)
+  }
+  return readFile(path, 'utf8')
 }
 
 function createWorkspaceChildPath({

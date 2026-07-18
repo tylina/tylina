@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { readFile, rm, stat } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 import {
   createWorkspaceHistoryFileChanges,
@@ -8,10 +7,30 @@ import {
   type WorkspaceHistoryRecordRequest,
   type WorkspaceHistoryVersion
 } from '../../shared/workspace-history'
+import {
+  compactWorkspaceHistory,
+  copyWorkspaceHistoryObjects,
+  createWorkspaceHistoryContentHash,
+  createWorkspaceHistoryStoragePaths,
+  DEFAULT_WORKSPACE_HISTORY_RETENTION,
+  moveWorkspaceHistoryManifest,
+  moveWorkspaceHistoryPath,
+  normalizeRootPath,
+  normalizeWorkspaceHistoryPath,
+  normalizeWorkspaceHistorySnapshot,
+  pruneGlobalWorkspaceHistory,
+  readWorkspaceHistoryManifest,
+  readWorkspaceHistorySnapshot,
+  writeJsonAtomic,
+  writeWorkspaceHistorySnapshot,
+  type WorkspaceHistoryRetentionLimits,
+  type WorkspaceHistoryStoragePaths
+} from './storage'
 
 const HISTORY_INDEX_VERSION = 1
-const HISTORY_SNAPSHOT_VERSION = 1
 const HISTORY_COALESCE_WINDOW_MS = 2 * 60 * 1000
+const GLOBAL_HISTORY_PRUNE_INTERVAL_MS = 10 * 60 * 1000
+const HISTORY_INDEX_FILE_LIMIT_BYTES = 4 * 1024 * 1024
 const HISTORY_ID_PATTERN = /^\d+-[a-f0-9]{12}$/u
 const HISTORY_CONTENT_HASH_PATTERN = /^[a-f0-9]{64}$/u
 
@@ -19,13 +38,6 @@ interface WorkspaceHistoryIndex {
   version: typeof HISTORY_INDEX_VERSION
   rootPath: string
   entries: WorkspaceHistoryEntry[]
-}
-
-interface StoredWorkspaceHistorySnapshot {
-  version: typeof HISTORY_SNAPSHOT_VERSION
-  rootPath: string
-  mainFilePath: string
-  files: Record<string, string>
 }
 
 export interface WorkspaceHistoryService {
@@ -38,12 +50,17 @@ export interface WorkspaceHistoryService {
 
 export function createWorkspaceHistoryService({
   historyDirPath,
-  now = Date.now
+  now = Date.now,
+  retention
 }: {
   historyDirPath: string
   now?: () => number
+  retention?: Partial<WorkspaceHistoryRetentionLimits>
 }): WorkspaceHistoryService {
+  const limits = { ...DEFAULT_WORKSPACE_HISTORY_RETENTION, ...retention }
   let pending: Promise<unknown> = Promise.resolve()
+  let lastGlobalPruneAt = Number.NEGATIVE_INFINITY
+  let lastGlobalPruneWorkspaceDir = ''
   const serialize = <Result>(operation: () => Promise<Result>): Promise<Result> => {
     const result = pending.then(operation, operation)
     pending = result.catch(() => undefined)
@@ -53,7 +70,7 @@ export function createWorkspaceHistoryService({
   return {
     record(request) {
       return serialize(async () => {
-        const snapshot = normalizeWorkspaceHistorySnapshot(request)
+        const snapshot = normalizeWorkspaceHistorySnapshot(request, limits)
         if (!snapshot) return null
         const paths = createWorkspaceHistoryStoragePaths(historyDirPath, snapshot.rootPath)
         const index = await readWorkspaceHistoryIndex(paths.indexPath, snapshot.rootPath)
@@ -73,10 +90,7 @@ export function createWorkspaceHistoryService({
           : index.entries.length - 1
         const previousEntry = previousIndex >= 0 ? index.entries[previousIndex] : null
         const previousSnapshot = previousEntry
-          ? await readStoredWorkspaceHistorySnapshot(
-              paths.snapshotPath(previousEntry.id),
-              snapshot.rootPath
-            )
+          ? await readWorkspaceHistorySnapshot(paths, previousEntry.id, snapshot.rootPath, limits)
           : null
         const changes = createWorkspaceHistoryFileChanges(
           previousSnapshot?.files ?? {},
@@ -97,11 +111,18 @@ export function createWorkspaceHistoryService({
               nextEntries[nextEntries.length - 1] = { ...precedingEntry, contentHash }
             }
           }
+          const compactedEntries = await compactWorkspaceHistory({
+            paths,
+            rootPath: snapshot.rootPath,
+            entries: nextEntries,
+            limits
+          })
           await writeJsonAtomic(paths.indexPath, {
             version: HISTORY_INDEX_VERSION,
             rootPath: snapshot.rootPath,
-            entries: nextEntries
+            entries: compactedEntries
           } satisfies WorkspaceHistoryIndex)
+          await pruneGlobalHistoryIfNeeded(paths, timestamp)
           return null
         }
         const id = coalesceLatest
@@ -120,17 +141,23 @@ export function createWorkspaceHistoryService({
           ? [...index.entries.slice(0, -1), entry]
           : [...index.entries, entry]
 
-        await writeJsonAtomic(paths.snapshotPath(id), {
-          version: HISTORY_SNAPSHOT_VERSION,
+        await writeWorkspaceHistorySnapshot(paths, id, {
           rootPath: snapshot.rootPath,
           mainFilePath: snapshot.mainFilePath,
           files: snapshot.files
-        } satisfies StoredWorkspaceHistorySnapshot)
+        })
+        const compactedEntries = await compactWorkspaceHistory({
+          paths,
+          rootPath: snapshot.rootPath,
+          entries: nextEntries,
+          limits
+        })
         await writeJsonAtomic(paths.indexPath, {
           version: HISTORY_INDEX_VERSION,
           rootPath: snapshot.rootPath,
-          entries: nextEntries
+          entries: compactedEntries
         } satisfies WorkspaceHistoryIndex)
+        await pruneGlobalHistoryIfNeeded(paths, timestamp)
         return entry
       })
     },
@@ -141,7 +168,8 @@ export function createWorkspaceHistoryService({
         if (!normalizedRootPath) return []
         const paths = createWorkspaceHistoryStoragePaths(historyDirPath, normalizedRootPath)
         const index = await readWorkspaceHistoryIndex(paths.indexPath, normalizedRootPath)
-        return [...index.entries].reverse()
+        const entries = await compactAndPersistWorkspaceHistory(paths, index.entries, normalizedRootPath)
+        return [...entries].reverse()
       })
     },
 
@@ -151,22 +179,22 @@ export function createWorkspaceHistoryService({
         if (!normalizedRootPath || !HISTORY_ID_PATTERN.test(id)) return null
         const paths = createWorkspaceHistoryStoragePaths(historyDirPath, normalizedRootPath)
         const index = await readWorkspaceHistoryIndex(paths.indexPath, normalizedRootPath)
-        const entryIndex = index.entries.findIndex((entry) => entry.id === id)
+        const entries = await compactAndPersistWorkspaceHistory(paths, index.entries, normalizedRootPath)
+        const entryIndex = entries.findIndex((entry) => entry.id === id)
         if (entryIndex < 0) return null
-        const snapshot = await readStoredWorkspaceHistorySnapshot(
-          paths.snapshotPath(id),
-          normalizedRootPath
-        )
+        const snapshot = await readWorkspaceHistorySnapshot(paths, id, normalizedRootPath, limits)
         if (!snapshot || snapshot.rootPath !== normalizedRootPath) return null
-        const previousEntry = entryIndex > 0 ? index.entries[entryIndex - 1] : null
+        const previousEntry = entryIndex > 0 ? entries[entryIndex - 1] : null
         const previousSnapshot = previousEntry
-          ? await readStoredWorkspaceHistorySnapshot(
-              paths.snapshotPath(previousEntry.id),
-              normalizedRootPath
+          ? await readWorkspaceHistorySnapshot(
+              paths,
+              previousEntry.id,
+              normalizedRootPath,
+              limits
             )
           : null
         return {
-          entry: index.entries[entryIndex],
+          entry: entries[entryIndex],
           files: snapshot.files,
           previousFiles: previousSnapshot?.files ?? null
         }
@@ -192,106 +220,67 @@ export function createWorkspaceHistoryService({
 
         const fromPaths = createWorkspaceHistoryStoragePaths(historyDirPath, fromRoot)
         const index = await readWorkspaceHistoryIndex(fromPaths.indexPath, fromRoot)
-        if (index.entries.length === 0) return
-
-        const movedSnapshots: Array<{
-          entry: WorkspaceHistoryEntry
-          snapshot: StoredWorkspaceHistorySnapshot
-        }> = []
-        for (const entry of index.entries) {
-          const snapshot = await readStoredWorkspaceHistorySnapshot(
-            fromPaths.snapshotPath(entry.id),
-            fromRoot
-          )
-          if (!snapshot) return
-          const movedSnapshot = moveStoredWorkspaceHistorySnapshot(snapshot, toRoot)
-          const movedEntry = moveWorkspaceHistoryEntry(entry, fromRoot, toRoot)
-          if (!movedSnapshot || !movedEntry) return
-          movedSnapshots.push({ entry: movedEntry, snapshot: movedSnapshot })
-        }
+        const entries = await compactAndPersistWorkspaceHistory(fromPaths, index.entries, fromRoot)
+        if (entries.length === 0) return
 
         const toPaths = createWorkspaceHistoryStoragePaths(historyDirPath, toRoot)
         await rm(toPaths.workspaceDir, { recursive: true, force: true })
-        for (const moved of movedSnapshots) {
-          await writeJsonAtomic(toPaths.snapshotPath(moved.entry.id), moved.snapshot)
+        await copyWorkspaceHistoryObjects(fromPaths, toPaths)
+        const movedEntries: WorkspaceHistoryEntry[] = []
+        for (const entry of entries) {
+          const manifest = await readWorkspaceHistoryManifest(fromPaths, entry.id, fromRoot, limits)
+          if (!manifest) return
+          const movedSnapshot = moveWorkspaceHistoryManifest(manifest, toRoot)
+          const movedEntry = moveWorkspaceHistoryEntry(entry, fromRoot, toRoot)
+          if (!movedSnapshot || !movedEntry) return
+          await writeJsonAtomic(toPaths.snapshotPath(movedEntry.id), movedSnapshot)
+          movedEntries.push(movedEntry)
         }
         await writeJsonAtomic(toPaths.indexPath, {
           version: HISTORY_INDEX_VERSION,
           rootPath: toRoot,
-          entries: movedSnapshots.map(({ entry }) => entry)
+          entries: movedEntries
         } satisfies WorkspaceHistoryIndex)
         await rm(fromPaths.workspaceDir, { recursive: true, force: true })
+        await pruneGlobalHistoryIfNeeded(toPaths, now())
       })
     }
   }
-}
 
-function normalizeWorkspaceHistorySnapshot(
-  request: WorkspaceHistoryRecordRequest
-): (WorkspaceHistoryRecordRequest & { rootPath: string; mainFilePath: string }) | null {
-  const rootPath = normalizeRootPath(request.rootPath)
-  const mainFilePath = normalizeWorkspaceHistoryPath(rootPath, request.mainFilePath)
-  if (
-    !rootPath ||
-    !mainFilePath ||
-    !Number.isInteger(request.sourceRevision) ||
-    request.sourceRevision < 0 ||
-    !request.files ||
-    typeof request.files !== 'object'
-  ) {
-    return null
+  async function compactAndPersistWorkspaceHistory(
+    paths: WorkspaceHistoryStoragePaths,
+    entries: WorkspaceHistoryEntry[],
+    rootPath: string
+  ): Promise<WorkspaceHistoryEntry[]> {
+    const compactedEntries = await compactWorkspaceHistory({ paths, rootPath, entries, limits })
+    if (
+      compactedEntries.length !== entries.length ||
+      compactedEntries.some((entry, index) => entry.id !== entries[index]?.id)
+    ) {
+      await writeJsonAtomic(paths.indexPath, {
+        version: HISTORY_INDEX_VERSION,
+        rootPath,
+        entries: compactedEntries
+      } satisfies WorkspaceHistoryIndex)
+    }
+    return compactedEntries
   }
 
-  const files: Record<string, string> = {}
-  for (const [path, contents] of Object.entries(request.files).sort(([left], [right]) =>
-    left.localeCompare(right, 'en')
-  )) {
-    const normalizedPath = normalizeWorkspaceHistoryPath(rootPath, path)
-    if (!normalizedPath || typeof contents !== 'string') return null
-    files[normalizedPath] = contents
-  }
-  if (!(mainFilePath in files)) return null
-
-  return { rootPath, mainFilePath, sourceRevision: request.sourceRevision, files }
-}
-
-function normalizeRootPath(rootPath: string): string | null {
-  return typeof rootPath === 'string' && rootPath.trim() ? resolve(rootPath) : null
-}
-
-function normalizeWorkspaceHistoryPath(rootPath: string | null, path: string): string | null {
-  if (!rootPath || typeof path !== 'string' || !path.trim()) return null
-  const normalizedPath = resolve(path)
-  const relativePath = relative(rootPath, normalizedPath)
-  if (
-    relativePath === '..' ||
-    relativePath.startsWith(`..${sep}`) ||
-    isAbsolute(relativePath)
-  ) return null
-  return normalizedPath
-}
-
-function createWorkspaceHistoryContentHash(snapshot: WorkspaceHistoryRecordRequest): string {
-  const relativeFiles = Object.entries(snapshot.files).map(([path, contents]) => [
-    relative(snapshot.rootPath, path),
-    contents
-  ]).sort(([left], [right]) => left.localeCompare(right, 'en'))
-  return createHash('sha256')
-    .update(JSON.stringify(relativeFiles))
-    .digest('hex')
-}
-
-function createWorkspaceHistoryStoragePaths(historyDirPath: string, rootPath: string): {
-  workspaceDir: string
-  indexPath: string
-  snapshotPath(id: string): string
-} {
-  const workspaceKey = createHash('sha256').update(rootPath).digest('hex')
-  const workspaceDir = join(historyDirPath, workspaceKey)
-  return {
-    workspaceDir,
-    indexPath: join(workspaceDir, 'index.json'),
-    snapshotPath: (id) => join(workspaceDir, 'snapshots', `${id}.json`)
+  async function pruneGlobalHistoryIfNeeded(
+    activePaths: WorkspaceHistoryStoragePaths,
+    timestamp: number
+  ): Promise<void> {
+    if (
+      activePaths.workspaceDir === lastGlobalPruneWorkspaceDir &&
+      timestamp - lastGlobalPruneAt < GLOBAL_HISTORY_PRUNE_INTERVAL_MS
+    ) return
+    lastGlobalPruneAt = timestamp
+    lastGlobalPruneWorkspaceDir = activePaths.workspaceDir
+    await pruneGlobalWorkspaceHistory({
+      historyDirPath,
+      activeWorkspaceDir: activePaths.workspaceDir,
+      maxTotalBytes: limits.maxTotalBytes
+    })
   }
 }
 
@@ -300,6 +289,11 @@ async function readWorkspaceHistoryIndex(
   rootPath: string
 ): Promise<WorkspaceHistoryIndex> {
   try {
+    const indexStat = await stat(indexPath)
+    if (indexStat.size > HISTORY_INDEX_FILE_LIMIT_BYTES) {
+      await rm(dirname(indexPath), { recursive: true, force: true })
+      return createEmptyWorkspaceHistoryIndex(rootPath)
+    }
     const parsed = JSON.parse(await readFile(indexPath, 'utf8')) as Partial<WorkspaceHistoryIndex>
     if (
       parsed.version !== HISTORY_INDEX_VERSION ||
@@ -326,34 +320,6 @@ async function readWorkspaceHistoryIndex(
     return { version: HISTORY_INDEX_VERSION, rootPath, entries }
   } catch {
     return createEmptyWorkspaceHistoryIndex(rootPath)
-  }
-}
-
-async function readStoredWorkspaceHistorySnapshot(
-  snapshotPath: string,
-  expectedRootPath: string
-): Promise<StoredWorkspaceHistorySnapshot | null> {
-  try {
-    const parsed = JSON.parse(
-      await readFile(snapshotPath, 'utf8')
-    ) as Partial<StoredWorkspaceHistorySnapshot>
-    if (
-      parsed.version !== HISTORY_SNAPSHOT_VERSION ||
-      parsed.rootPath !== expectedRootPath ||
-      !normalizeWorkspaceHistoryPath(expectedRootPath, parsed.mainFilePath ?? '') ||
-      !parsed.files ||
-      typeof parsed.files !== 'object' ||
-      Object.entries(parsed.files).some(([path, contents]) =>
-        !normalizeWorkspaceHistoryPath(expectedRootPath, path) || typeof contents !== 'string'
-      ) ||
-      typeof parsed.mainFilePath !== 'string' ||
-      typeof parsed.files[parsed.mainFilePath] !== 'string'
-    ) {
-      return null
-    }
-    return parsed as StoredWorkspaceHistorySnapshot
-  } catch {
-    return null
   }
 }
 
@@ -391,30 +357,6 @@ function isWorkspaceHistoryFileChange(value: unknown, rootPath: string): boolean
   )
 }
 
-function moveStoredWorkspaceHistorySnapshot(
-  snapshot: StoredWorkspaceHistorySnapshot,
-  toRootPath: string
-): StoredWorkspaceHistorySnapshot | null {
-  const mainFilePath = moveWorkspaceHistoryPath(
-    snapshot.rootPath,
-    toRootPath,
-    snapshot.mainFilePath
-  )
-  if (!mainFilePath) return null
-  const files: Record<string, string> = {}
-  for (const [path, contents] of Object.entries(snapshot.files)) {
-    const movedPath = moveWorkspaceHistoryPath(snapshot.rootPath, toRootPath, path)
-    if (!movedPath) return null
-    files[movedPath] = contents
-  }
-  return {
-    version: HISTORY_SNAPSHOT_VERSION,
-    rootPath: toRootPath,
-    mainFilePath,
-    files
-  }
-}
-
 function moveWorkspaceHistoryEntry(
   entry: WorkspaceHistoryEntry,
   fromRootPath: string,
@@ -438,23 +380,6 @@ function moveWorkspaceHistoryEntry(
   }
 }
 
-function moveWorkspaceHistoryPath(
-  fromRootPath: string,
-  toRootPath: string,
-  path: string
-): string | null {
-  const normalized = normalizeWorkspaceHistoryPath(fromRootPath, path)
-  if (!normalized) return null
-  return resolve(toRootPath, relative(fromRootPath, normalized))
-}
-
 function createEmptyWorkspaceHistoryIndex(rootPath: string): WorkspaceHistoryIndex {
   return { version: HISTORY_INDEX_VERSION, rootPath, entries: [] }
-}
-
-async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
-  await mkdir(dirname(path), { recursive: true })
-  const temporaryPath = `${path}.tmp`
-  await writeFile(temporaryPath, `${JSON.stringify(value)}\n`, 'utf8')
-  await rename(temporaryPath, path)
 }

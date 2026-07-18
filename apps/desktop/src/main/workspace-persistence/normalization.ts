@@ -9,6 +9,7 @@ import type {
   PersistedWorkspaceSessionReference,
   WorkspaceSessionSaveRequest
 } from '../../shared/workspace-persistence'
+import { WORKSPACE_RECENT_ENTRY_LIMIT } from '../../shared/workspace-persistence'
 
 export interface PersistedWorkspaceSettingsFile {
   version: 1 | 2
@@ -81,7 +82,9 @@ export function parsePersistedWorkspaceRecent(text: string): PersistedWorkspaceR
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
     recentEntries: asArray(value.recentEntries)
       .map(normalizeRecentEntry)
-      .filter((entry): entry is PersistedRecentEntry => Boolean(entry)),
+      .filter((entry): entry is PersistedRecentEntry => Boolean(entry))
+      .sort((left, right) => right.updatedAt - left.updatedAt)
+      .slice(0, WORKSPACE_RECENT_ENTRY_LIMIT),
     workspaces: value.version === 1 ? asArray(value.workspaces)
       .map(normalizeWorkspaceRecord)
       .filter((workspace): workspace is PersistedWorkspaceRecord => Boolean(workspace)) : []
@@ -109,6 +112,8 @@ export function normalizeWorkspaceSessionSaveRequest(
       recentEntries: asArray(value.recentEntries)
         .map(normalizeRecentEntry)
         .filter((entry): entry is PersistedRecentEntry => Boolean(entry))
+        .sort((left, right) => right.updatedAt - left.updatedAt)
+        .slice(0, WORKSPACE_RECENT_ENTRY_LIMIT)
     }
   }
 
@@ -209,6 +214,8 @@ export function normalizePersistedWorkspaceSession(
     recentEntries: asArray(value.recentEntries)
       .map(normalizeRecentEntry)
       .filter((entry): entry is PersistedRecentEntry => Boolean(entry))
+      .sort((left, right) => right.updatedAt - left.updatedAt)
+      .slice(0, WORKSPACE_RECENT_ENTRY_LIMIT)
   }
 }
 

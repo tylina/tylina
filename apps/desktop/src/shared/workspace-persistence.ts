@@ -29,6 +29,8 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   workspaceFolderChanged: 'tylina:workspace-persistence:workspace-folder-changed'
 } as const
 
+export const WORKSPACE_RECENT_ENTRY_LIMIT = 20
+
 export type PersistedEditorMode = 'document' | 'split'
 export type PersistedRecentEntryKind = 'untitled' | 'workspace' | 'file'
 export type WorkspaceEntryCreateKind = 'file' | 'folder'

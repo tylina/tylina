@@ -1,8 +1,32 @@
 import { describe, expect, test } from 'vitest'
 
-import { normalizeWorkspaceRecord } from '../../../src/main/workspace-persistence/normalization'
+import {
+  normalizeWorkspaceRecord,
+  parsePersistedWorkspaceRecent
+} from '../../../src/main/workspace-persistence/normalization'
+import { WORKSPACE_RECENT_ENTRY_LIMIT } from '../../../src/shared/workspace-persistence'
 
 describe('workspace persistence normalization', () => {
+  test('caps persisted recent metadata and keeps the newest entries', () => {
+    const recentEntries = Array.from({ length: WORKSPACE_RECENT_ENTRY_LIMIT + 5 }, (_, index) => ({
+      kind: 'file',
+      rootPath: `/project/${index}.typ`,
+      mainFilePath: `/project/${index}.typ`,
+      label: `${index}.typ`,
+      updatedAt: index
+    }))
+    const parsed = parsePersistedWorkspaceRecent(JSON.stringify({
+      version: 2,
+      updatedAt: 100,
+      recentEntries,
+      workspaces: []
+    }))
+
+    expect(parsed.recentEntries).toHaveLength(WORKSPACE_RECENT_ENTRY_LIMIT)
+    expect(parsed.recentEntries[0]?.updatedAt).toBe(WORKSPACE_RECENT_ENTRY_LIMIT + 4)
+    expect(parsed.recentEntries.at(-1)?.updatedAt).toBe(5)
+  })
+
   test('keeps only valid managed Typst paths in the Document navigation policy', () => {
     const mainFilePath = '/project/main.typ'
     const focusFilePath = '/project/chapter.typ'

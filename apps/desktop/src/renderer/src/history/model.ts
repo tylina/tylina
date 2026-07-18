@@ -3,6 +3,9 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import {
   createChangedHistoryLineRange,
   splitHistoryLines,
+  WORKSPACE_HISTORY_MAX_FILES_PER_SNAPSHOT,
+  WORKSPACE_HISTORY_MAX_PATH_BYTES,
+  WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES,
   type WorkspaceHistoryRecordRequest,
   type WorkspaceHistoryVersion
 } from '../../../shared/workspace-history'
@@ -45,14 +48,34 @@ export function isWorkspaceHistoryAvailable({
 
 export function createWorkspaceHistoryRecordRequest(
   workspace: WorkspaceState
-): WorkspaceHistoryRecordRequest {
+): WorkspaceHistoryRecordRequest | null {
+  const files = Object.entries(workspace.files)
+  if (files.length === 0 || files.length > WORKSPACE_HISTORY_MAX_FILES_PER_SNAPSHOT) return null
+  const encoder = new TextEncoder()
+  let pathByteLength = 0
+  let minimumByteLength = 0
+  let maximumByteLength = 0
+  for (const [path, file] of files) {
+    const currentPathByteLength = encoder.encode(path).byteLength
+    pathByteLength += currentPathByteLength
+    if (pathByteLength > WORKSPACE_HISTORY_MAX_PATH_BYTES) return null
+    minimumByteLength += currentPathByteLength + file.contents.length
+    maximumByteLength += currentPathByteLength + file.contents.length * 3
+  }
+  if (minimumByteLength > WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES) return null
+  if (
+    maximumByteLength > WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES &&
+    files.reduce(
+      (total, [path, file]) =>
+        total + encoder.encode(path).byteLength + encoder.encode(file.contents).byteLength,
+      0
+    ) > WORKSPACE_HISTORY_MAX_SNAPSHOT_BYTES
+  ) return null
   return {
     rootPath: workspace.rootPath,
     mainFilePath: workspace.mainFilePath,
     sourceRevision: workspace.sourceRevision,
-    files: Object.fromEntries(
-      Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
-    )
+    files: Object.fromEntries(files.map(([path, file]) => [path, file.contents]))
   }
 }
 

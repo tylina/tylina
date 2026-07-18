@@ -145,6 +145,14 @@ export function WorkspaceHistoryRuntime({
     const request = createWorkspaceHistoryRecordRequest(workspace)
     const previousRequest = latestRecordRequestRef.current
     latestRecordRequestRef.current = request
+    if (!request) {
+      if (previousRequest) {
+        void api.record(previousRequest).catch((error) =>
+          console.error('Workspace history final record failed', error)
+        )
+      }
+      return
+    }
     if (previousRequest && previousRequest.rootPath !== request.rootPath) {
       void api.record(previousRequest).catch((error) =>
         console.error('Workspace history final record failed', error)

@@ -266,7 +266,7 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 - `templates.json`: 收藏和最近模板；
 - `drafts/<id>/main.typ`: Draft canonical source；
 - `drafts/<id>/metadata.json`: 仅 Draft 的标题与恢复信息；
-- `history/<workspace-hash>/`: canonical text workspace 的版本索引与内容快照。
+- `history/<workspace-hash>/`: canonical text workspace 的版本索引、路径—内容哈希 manifest 与去重文本对象。
 
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
@@ -278,7 +278,7 @@ Draft 的 Save/Save As 由 main 的原生 `.typ` dialog 选择目标。主文件
 
 打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
 
-Help 菜单打开的 locale-specific 内置资源目录也是显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile 与 view-preserving workspace open 生命周期；安装资源在磁盘上只读，实验性修改只能保留在当前 canonical session 或通过 Save As 写到用户选择的位置。
+Help 菜单打开的 locale-specific 内置资源目录也是显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile、自动保存与 Version History 生命周期。帮助文档不预设只读；只有真实文件系统拒绝写入时，才暂停自动保存并进入 Save As 流程。
 
 Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 
@@ -312,7 +312,9 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
 
-- renderer 只把当前 canonical text workspace 交给 main；main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。没有正文变化的旧索引条目在读取时清理；
+- renderer 只把当前已 materialize 的 canonical text workspace 交给 main；binary resource、未打开文本、文件树目录与 Base64 不进入 Version History。main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。没有正文变化的旧索引条目在读取时清理；
+- snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；旧 full-text JSON snapshot 只在该 workspace 被访问时逐条迁移，不在启动时全量加载；
+- 单次 snapshot 最多 8 MiB canonical text、2048 个已加载文件和 64 KiB path data；超限时 renderer 不把正文跨 IPC 发送。每个 workspace 最多保留 50 个版本和 64 MiB 对象/manifest，全局 History 最多 512 MiB；超限时优先保留最新版本和最早可用版本，再清理中间版本或最久未活动 workspace；
 - 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
 - 查看历史是只读操作。恢复相同 text file set 的版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；它同步推进 canonical source、compile 与 autosave，而且恢复动作本身可由一次 Undo 整体撤销；
 - 文件集合发生增删的旧版本仍可查看，但在 resource lifecycle 进入统一可撤销 durability transaction 前，不允许用 baseline replace 冒充可撤销恢复。
