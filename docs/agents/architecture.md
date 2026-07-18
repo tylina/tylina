@@ -155,6 +155,8 @@ canonical workspace
 
 Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化成 `totalPages` 后再进入产品模型。导出响应中的建议 path 不直接信任；最终路径来自 Tylina 默认规则或原生 destination dialog。多页模板只解释 Tinymist 已有的 `{p}`、`{0p}`/`{n}` 与 `{t}`。
 
+文本导出结果保留 Tinymist 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。以上 view 都不修改导出 source，也不获得文件系统或 Electron bridge。
+
 ## 编译与输入调度
 
 输入状态必须先同步更新，再异步编译。正确流程是:

@@ -66,6 +66,7 @@
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把文件增删与 binary resource 生命周期纳入统一 durability transaction 后，让 Version History 可原子恢复不同 file/resource set。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
+- [ ] 单文件打开不能无界加载父目录中的全部 binary resource；workspace/session/compile IPC 需要按需资源边界与明确大小限制，避免大目录触发序列化失败。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；不持久化 SVG 或 transient draft。
 

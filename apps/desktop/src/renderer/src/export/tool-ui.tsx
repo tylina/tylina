@@ -5,6 +5,7 @@ import {
   IconBraces,
   IconCheck,
   IconDownload,
+  IconEye,
   IconFileCode,
   IconFileTypePdf,
   IconFileTypePng,
@@ -20,6 +21,10 @@ import type {
   WriteExportResultResponse
 } from '../../../shared/export'
 import type { ExportPreview } from './execution'
+import {
+  canRenderExportTextPreview,
+  createRenderedExportTextDocument
+} from './text-preview'
 import {
   EXPORT_FORMATS,
   createDefaultExportSettings,
@@ -181,7 +186,7 @@ export function ExportToolModal({
               />
             </div>
           </div>
-          <ExportPreviewPane state={previewState} />
+          <ExportPreviewPane state={previewState} format={settings.format} />
         </div>
 
         <footer className="exportToolFooter">
@@ -258,10 +263,14 @@ export function ExportToolModal({
 }
 
 function ExportPreviewPane({
-  state
+  state,
+  format
 }: {
   state: ExportPreviewState
+  format: ExportSettings['format']
 }): JSX.Element {
+  const [textView, setTextView] = useState<'preview' | 'source'>('preview')
+  const canRenderText = canRenderExportTextPreview(format)
   const preview =
     state.kind === 'ready'
       ? state.preview
@@ -272,17 +281,50 @@ function ExportPreviewPane({
     preview?.kind === 'pages'
       ? preview.pages.length
       : null
+  const renderedTextDocument =
+    preview?.kind === 'text' && canRenderText
+      ? createRenderedExportTextDocument({ format, source: preview.text })
+      : null
+  const activeTextView = canRenderText ? textView : 'source'
   return (
     <aside className="exportPreviewPane" aria-label="Export preview">
       <div className="exportPreviewHeading">
-        <h3>Preview</h3>
+        {preview?.kind === 'text' ? (
+          <div className="exportTextViewTabs" role="tablist" aria-label="Text export view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTextView === 'preview'}
+              data-active={activeTextView === 'preview' ? 'true' : undefined}
+              disabled={!canRenderText}
+              onClick={() => setTextView('preview')}
+            >
+              <IconEye size={14} stroke={1.7} />
+              Preview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTextView === 'source'}
+              data-active={activeTextView === 'source' ? 'true' : undefined}
+              onClick={() => setTextView('source')}
+            >
+              <IconFileCode size={14} stroke={1.7} />
+              Source
+            </button>
+          </div>
+        ) : (
+          <h3>Preview</h3>
+        )}
         {state.kind === 'loading' && preview ? (
           <span>Updating</span>
         ) : pageCount !== null ? (
           <span>{pageCount} {pageCount === 1 ? 'page' : 'pages'}</span>
         ) : null}
       </div>
-      <div className="exportPreviewContent">
+      <div
+        className={`exportPreviewContent${renderedTextDocument && activeTextView === 'preview' ? ' hasRenderedDocument' : ''}`}
+      >
         {preview?.kind === 'pages' ? (
           <div className="exportPreviewPages">
             {preview.pages.map((page) => (
@@ -292,6 +334,14 @@ function ExportPreviewPane({
               </figure>
             ))}
           </div>
+        ) : preview?.kind === 'text' && activeTextView === 'preview' && renderedTextDocument ? (
+          <iframe
+            className="exportRenderedTextPreview"
+            title={`${format} export preview`}
+            sandbox=""
+            referrerPolicy="no-referrer"
+            srcDoc={renderedTextDocument}
+          />
         ) : preview?.kind === 'text' ? (
           <pre className="exportTextPreview">{preview.text}</pre>
         ) : state.kind === 'loading' ? (

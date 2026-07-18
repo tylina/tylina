@@ -155,6 +155,40 @@
   letter-spacing: 0;
 }
 
+.exportTextViewTabs {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.exportTextViewTabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  color: #7d838d;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+}
+
+.exportTextViewTabs button:hover:not(:disabled) {
+  color: #30343a;
+  background: #eceff3;
+}
+
+.exportTextViewTabs button[data-active='true'] {
+  color: #285f9d;
+  background: #e7eef7;
+}
+
+.exportTextViewTabs button:disabled {
+  opacity: 0.45;
+}
+
 .exportPreviewHeading span {
   color: #8a909a;
   font-size: 11px;
@@ -165,6 +199,20 @@
   min-height: 0;
   overflow: auto;
   padding: 0 20px 24px;
+}
+
+.exportPreviewContent.hasRenderedDocument {
+  overflow: hidden;
+  padding: 0 12px 16px;
+}
+
+.exportRenderedTextPreview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #d8dce3;
+  border-radius: 5px;
+  background: #ffffff;
 }
 
 .exportPreviewPages {

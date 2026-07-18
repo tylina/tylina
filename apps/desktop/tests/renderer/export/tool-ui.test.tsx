@@ -145,6 +145,50 @@ describe('ExportToolModal', () => {
     expect(container.querySelector('[data-export-preview-page="2"]')).not.toBeNull()
     expect(container.querySelector('[data-export-preview-page="1"]')).toBeNull()
   })
+
+  test('renders HTML output and lets the user inspect its source', async () => {
+    const html = '<!doctype html><html><body><h1>Rendered export</h1></body></html>'
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <ExportToolModal
+          isOpen
+          onClose={vi.fn()}
+          onChooseDestination={vi.fn(async () => null)}
+          onExport={vi.fn(async () => ({ paths: [] }))}
+          onPreview={vi.fn(async () => ({ kind: 'text' as const, text: html }))}
+        />
+      )
+    })
+
+    await act(async () => {
+      click(container, '[data-export-format="html"]')
+      await new Promise((resolve) => setTimeout(resolve, 260))
+    })
+
+    const frame = container.querySelector('iframe[title="html export preview"]')
+    expect(frame).toBeInstanceOf(HTMLIFrameElement)
+    expect(frame?.getAttribute('srcdoc')).toContain('<h1>Rendered export</h1>')
+
+    await act(async () => {
+      const sourceTab = Array.from(container.querySelectorAll('[role="tab"]')).find(
+        (element) => element.textContent?.includes('Source')
+      )
+      if (!(sourceTab instanceof HTMLElement)) {
+        throw new Error('Missing export source tab')
+      }
+      sourceTab.click()
+    })
+
+    expect(container.querySelector('.exportTextPreview')?.textContent).toBe(html)
+  })
 })
 
 function click(container: HTMLElement, selector: string): void {

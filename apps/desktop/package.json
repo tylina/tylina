@@ -49,6 +49,7 @@
     "mdast-util-gfm": "3.1.0",
     "mdast-util-math": "3.0.0",
     "mdast-util-to-markdown": "2.1.2",
+    "micromark": "4.0.2",
     "monaco-editor": "0.55.1",
     "node-pty": "1.2.0-beta.14",
     "onnxruntime-web": "1.17.1",

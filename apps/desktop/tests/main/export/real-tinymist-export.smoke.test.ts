@@ -135,4 +135,130 @@ smoke('real Tinymist export', () => {
       rmSync(applicationPath, { recursive: true, force: true })
     }
   }, 45_000)
+
+  test.each([
+    ['Markdown', 'tinymist.exportMarkdown', true],
+    ['TeX', 'tinymist.exportTeX', false]
+  ])('exports string-backed and byte-backed images to %s', async (_label, command, embedsFrame) => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-markup-export-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    const assetPath = join(rootPath, 'asset.svg')
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><rect width="12" height="12" fill="blue"/></svg>'
+    const source = [
+      '= Images',
+      '',
+      '#image("asset.svg", width: 12pt)',
+      '',
+      'Before generated image.',
+      '',
+      '#image(bytes(`<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"><circle cx="6" cy="6" r="5" fill="red"/></svg>`.text), format: "svg", width: 12pt)',
+      '',
+      'After generated image.',
+      ''
+    ].join('\n')
+    writeFileSync(mainFilePath, source)
+    writeFileSync(assetPath, svg)
+    const transport = createTinymistLspTransport({
+      process: createDefaultTinymistLspProcessOptions()
+    })
+    const stopRequests = transport.onRequest(handleTinymistSmokeServerRequest)
+
+    try {
+      const rootUri = pathToFileURL(`${rootPath}/`).href
+      const mainUri = pathToFileURL(mainFilePath).href
+      await initializeSmokeLanguageServer({ transport, rootPath, rootUri })
+      await transport.notify('textDocument/didOpen', {
+        textDocument: {
+          uri: mainUri,
+          languageId: 'typst',
+          version: 1,
+          text: source
+        }
+      })
+      await requestWithTimeout(
+        transport.request('workspace/executeCommand', {
+          command: 'tinymist.pinMain',
+          arguments: [mainFilePath]
+        }),
+        'pin main for markup export'
+      )
+
+      const response = (await requestWithTimeout(
+        transport.request('workspace/executeCommand', {
+          command,
+          arguments: [mainFilePath, {}, { write: false, open: false }]
+        }),
+        `export ${_label}`
+      )) as { data?: unknown }
+      const output = Buffer.from(response.data as string, 'base64').toString('utf8')
+
+      expect(output).toContain('Images')
+      expect(output).toContain('asset.svg')
+      expect(output).toContain('Before generated image.')
+      expect(output).toContain('After generated image.')
+      if (embedsFrame) {
+        expect(output).toContain('data:image/svg+xml;base64,')
+      }
+    } finally {
+      stopRequests()
+      transport.dispose()
+      rmSync(rootPath, { recursive: true, force: true })
+    }
+  }, 45_000)
+
+  test.each([
+    [
+      'CeTZ',
+      '#import "@preview/cetz:0.4.2": canvas, draw\n#canvas(length: 1cm, { import draw: *; rect((0, 0), (2, 1)); content((0.2, 0.4), [Diagram label]) })\nAfter generated diagram.\n'
+    ],
+    [
+      'Fletcher',
+      '#import "@preview/fletcher:0.5.8" as fletcher: diagram, node, edge\n#diagram(node((0, 0), [Start]), node((1, 0), [End]), edge((0, 0), (1, 0), "->"))\nAfter generated diagram.\n'
+    ]
+  ])('exports a document containing a generated %s diagram', async (_label, source) => {
+    const rootPath = mkdtempSync(join(tmpdir(), 'tylina-real-package-export-'))
+    const mainFilePath = join(rootPath, 'main.typ')
+    writeFileSync(mainFilePath, source)
+    const transport = createTinymistLspTransport({
+      process: createDefaultTinymistLspProcessOptions()
+    })
+    const stopRequests = transport.onRequest(handleTinymistSmokeServerRequest)
+
+    try {
+      const rootUri = pathToFileURL(`${rootPath}/`).href
+      const mainUri = pathToFileURL(mainFilePath).href
+      await initializeSmokeLanguageServer({ transport, rootPath, rootUri })
+      await transport.notify('textDocument/didOpen', {
+        textDocument: {
+          uri: mainUri,
+          languageId: 'typst',
+          version: 1,
+          text: source
+        }
+      })
+      await requestWithTimeout(
+        transport.request('workspace/executeCommand', {
+          command: 'tinymist.pinMain',
+          arguments: [mainFilePath]
+        }),
+        'pin package document for markup export'
+      )
+
+      for (const command of ['tinymist.exportMarkdown', 'tinymist.exportTeX']) {
+        const response = (await requestWithTimeout(
+          transport.request('workspace/executeCommand', {
+            command,
+            arguments: [mainFilePath, {}, { write: false, open: false }]
+          }),
+          `${command} package document`
+        )) as { data?: unknown }
+        const output = Buffer.from(response.data as string, 'base64').toString('utf8')
+        expect(output).toContain('After generated diagram.')
+      }
+    } finally {
+      stopRequests()
+      transport.dispose()
+      rmSync(rootPath, { recursive: true, force: true })
+    }
+  }, 60_000)
 })
