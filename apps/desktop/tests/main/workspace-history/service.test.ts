@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
@@ -51,6 +52,82 @@ describe('workspace history service', () => {
       expect(third?.id).not.toBe(coalesced?.id)
       expect(await createWorkspaceHistoryService({ historyDirPath }).list('/workspace'))
         .toEqual([third, coalesced, first])
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('does not record main-file switches or file insertion-order changes as versions', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-stable-content-'))
+    const service = createWorkspaceHistoryService({ historyDirPath, now: () => 1_000 })
+    const initial = {
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      sourceRevision: 0,
+      files: {
+        '/workspace/main.typ': '= Main\n',
+        '/workspace/chapter.typ': '= Chapter\n'
+      }
+    }
+
+    try {
+      const first = await service.record(initial)
+      await expect(service.record({
+        ...initial,
+        mainFilePath: '/workspace/chapter.typ',
+        sourceRevision: 1,
+        files: {
+          '/workspace/chapter.typ': '= Chapter\n',
+          '/workspace/main.typ': '= Main\n'
+        }
+      })).resolves.toBeNull()
+      await expect(service.list('/workspace')).resolves.toEqual([first])
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('removes the coalesced edit when content returns to the preceding version', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-reverted-edit-'))
+    let timestamp = 1_000
+    const service = createWorkspaceHistoryService({ historyDirPath, now: () => timestamp })
+    const initial = request('= Initial\n', 0)
+
+    try {
+      const first = await service.record(initial)
+      timestamp = 2_000
+      await service.record(request('= Temporary edit\n', 1))
+      timestamp = 3_000
+      await expect(service.record(request('= Initial\n', 2))).resolves.toBeNull()
+      await expect(service.list('/workspace')).resolves.toEqual([first])
+    } finally {
+      await rm(historyDirPath, { recursive: true, force: true })
+    }
+  })
+
+  test('removes legacy index entries that contain no file changes', async () => {
+    const historyDirPath = await mkdtemp(join(tmpdir(), 'tylina-history-empty-entry-'))
+    const service = createWorkspaceHistoryService({ historyDirPath, now: () => 1_000 })
+
+    try {
+      const first = await service.record(request('= Initial\n', 0))
+      if (!first) throw new Error('expected initial history entry')
+      const workspaceKey = createHash('sha256').update('/workspace').digest('hex')
+      const indexPath = join(historyDirPath, workspaceKey, 'index.json')
+      const index = JSON.parse(await readFile(indexPath, 'utf8'))
+      index.entries.push({
+        ...first,
+        id: `2000-${'b'.repeat(12)}`,
+        createdAt: 2_000,
+        updatedAt: 2_000,
+        contentHash: 'b'.repeat(64),
+        changes: []
+      })
+      await writeFile(indexPath, `${JSON.stringify(index, null, 2)}\n`, 'utf8')
+
+      await expect(service.list('/workspace')).resolves.toEqual([first])
+      await expect(readFile(indexPath, 'utf8').then((text) => JSON.parse(text).entries))
+        .resolves.toEqual([first])
     } finally {
       await rm(historyDirPath, { recursive: true, force: true })
     }

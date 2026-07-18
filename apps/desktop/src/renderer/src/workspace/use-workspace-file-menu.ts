@@ -6,6 +6,7 @@ import type { PersistedRecentEntry } from '../../../shared/workspace-persistence
 export function useWorkspaceFileMenu({
   applicationMenu,
   canSave,
+  canShowHistory,
   recentEntries,
   onNewDraft,
   onOpenWorkspaceItem,
@@ -15,6 +16,7 @@ export function useWorkspaceFileMenu({
 }: {
   applicationMenu: TylinaApi['applicationMenu'] | undefined
   canSave: boolean
+  canShowHistory: boolean
   recentEntries: PersistedRecentEntry[]
   onNewDraft(): void
   onOpenWorkspaceItem(): void
@@ -42,6 +44,6 @@ export function useWorkspaceFileMenu({
   ])
 
   useEffect(() => {
-    applicationMenu?.updateFileState({ canSave, recentEntries })
-  }, [applicationMenu, canSave, recentEntries])
+    applicationMenu?.updateFileState({ canSave, canShowHistory, recentEntries })
+  }, [applicationMenu, canSave, canShowHistory, recentEntries])
 }

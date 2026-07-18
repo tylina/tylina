@@ -284,6 +284,7 @@ export function createApplicationMenuTemplate({
         { type: 'separator' },
         {
           label: translate(locale, 'menu.history'),
+          enabled: fileState.canShowHistory,
           click: onOpenHistory
         },
         { type: 'separator' },

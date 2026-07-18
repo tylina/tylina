@@ -13,10 +13,26 @@ import {
   createWorkspaceHistoryDiffLines,
   createWorkspaceHistoryRecordRequest,
   createWorkspaceHistoryRestorePlan,
+  isWorkspaceHistoryAvailable,
   clearWorkspaceHistoryRestoreFeedback
 } from '../../../src/renderer/src/history/model'
 
 describe('workspace history renderer model', () => {
+  test('disables Version History for read-only workspaces', () => {
+    expect(isWorkspaceHistoryAvailable({
+      hasWorkspaceHistoryApi: true,
+      hasLoadedWorkspaceSession: true,
+      isBrowsingWorkspaceWithoutMain: false,
+      isCurrentWorkspaceReadOnly: true
+    })).toBe(false)
+    expect(isWorkspaceHistoryAvailable({
+      hasWorkspaceHistoryApi: true,
+      hasLoadedWorkspaceSession: true,
+      isBrowsingWorkspaceWithoutMain: false,
+      isCurrentWorkspaceReadOnly: false
+    })).toBe(true)
+  })
+
   test('restores through one atomic command that Monaco can undo across files', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/workspace',

@@ -29,11 +29,13 @@ export interface ApplicationMenuDisplayState {
 
 export interface ApplicationMenuFileState {
   canSave: boolean
+  canShowHistory: boolean
   recentEntries: PersistedRecentEntry[]
 }
 
 export const DEFAULT_APPLICATION_MENU_FILE_STATE: ApplicationMenuFileState = {
   canSave: false,
+  canShowHistory: false,
   recentEntries: []
 }
 
@@ -78,11 +80,20 @@ export function normalizeApplicationMenuDisplayState(
 export function normalizeApplicationMenuFileState(
   value: unknown
 ): ApplicationMenuFileState | null {
-  if (!isRecord(value) || typeof value.canSave !== 'boolean' || !Array.isArray(value.recentEntries)) {
+  if (
+    !isRecord(value) ||
+    typeof value.canSave !== 'boolean' ||
+    typeof value.canShowHistory !== 'boolean' ||
+    !Array.isArray(value.recentEntries)
+  ) {
     return null
   }
   const recentEntries = value.recentEntries.filter(isPersistedRecentEntry)
-  return { canSave: value.canSave, recentEntries }
+  return {
+    canSave: value.canSave,
+    canShowHistory: value.canShowHistory,
+    recentEntries
+  }
 }
 
 function isPersistedRecentEntry(value: unknown): value is PersistedRecentEntry {

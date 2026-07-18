@@ -312,7 +312,7 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
 
-- renderer 只把当前 canonical text workspace 交给 main；main 在 app data 中按内容 hash 去重，并把短时间内连续 revision 合并为一个可阅读版本；SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不持久化；
+- renderer 只把当前 canonical text workspace 交给 main；main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。没有正文变化的旧索引条目在读取时清理；只读 workspace 不启用 Version History；
 - 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
 - 查看历史是只读操作。恢复相同 text file set 的版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；它同步推进 canonical source、compile 与 autosave，而且恢复动作本身可由一次 Undo 整体撤销；
 - 文件集合发生增删的旧版本仍可查看，但在 resource lifecycle 进入统一可撤销 durability transaction 前，不允许用 baseline replace 冒充可撤销恢复。

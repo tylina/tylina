@@ -78,6 +78,32 @@ export function createWorkspaceHistoryService({
               snapshot.rootPath
             )
           : null
+        const changes = createWorkspaceHistoryFileChanges(
+          previousSnapshot?.files ?? {},
+          snapshot.files
+        )
+        if (changes.length === 0) {
+          const nextEntries = coalesceLatest
+            ? index.entries.slice(0, -1)
+            : index.entries.map((entry, entryIndex) =>
+                entryIndex === index.entries.length - 1
+                  ? { ...entry, contentHash }
+                  : entry
+              )
+          if (coalesceLatest && latest) {
+            await rm(paths.snapshotPath(latest.id), { force: true })
+            const precedingEntry = nextEntries.at(-1)
+            if (precedingEntry) {
+              nextEntries[nextEntries.length - 1] = { ...precedingEntry, contentHash }
+            }
+          }
+          await writeJsonAtomic(paths.indexPath, {
+            version: HISTORY_INDEX_VERSION,
+            rootPath: snapshot.rootPath,
+            entries: nextEntries
+          } satisfies WorkspaceHistoryIndex)
+          return null
+        }
         const id = coalesceLatest
           ? latest!.id
           : `${timestamp}-${contentHash.slice(0, 12)}`
@@ -88,10 +114,7 @@ export function createWorkspaceHistoryService({
           sourceRevision: snapshot.sourceRevision,
           mainFilePath: snapshot.mainFilePath,
           contentHash,
-          changes: createWorkspaceHistoryFileChanges(
-            previousSnapshot?.files ?? {},
-            snapshot.files
-          )
+          changes
         }
         const nextEntries = coalesceLatest
           ? [...index.entries.slice(0, -1), entry]
@@ -252,12 +275,9 @@ function createWorkspaceHistoryContentHash(snapshot: WorkspaceHistoryRecordReque
   const relativeFiles = Object.entries(snapshot.files).map(([path, contents]) => [
     relative(snapshot.rootPath, path),
     contents
-  ])
+  ]).sort(([left], [right]) => left.localeCompare(right, 'en'))
   return createHash('sha256')
-    .update(JSON.stringify({
-      mainFilePath: relative(snapshot.rootPath, snapshot.mainFilePath),
-      files: relativeFiles
-    }))
+    .update(JSON.stringify(relativeFiles))
     .digest('hex')
 }
 
@@ -288,12 +308,22 @@ async function readWorkspaceHistoryIndex(
     ) {
       return createEmptyWorkspaceHistoryIndex(rootPath)
     }
-    const entries = parsed.entries.filter((entry) =>
-      isWorkspaceHistoryEntry(entry, rootPath)
-    )
-    return entries.length === parsed.entries.length
-      ? { version: HISTORY_INDEX_VERSION, rootPath, entries }
-      : createEmptyWorkspaceHistoryIndex(rootPath)
+    if (!parsed.entries.every((entry) => isWorkspaceHistoryEntry(entry, rootPath))) {
+      return createEmptyWorkspaceHistoryIndex(rootPath)
+    }
+    const entries = parsed.entries.filter((entry) => entry.changes.length > 0)
+    if (entries.length !== parsed.entries.length) {
+      const removedEntries = parsed.entries.filter((entry) => entry.changes.length === 0)
+      await Promise.all(removedEntries.map((entry) =>
+        rm(join(dirname(indexPath), 'snapshots', `${entry.id}.json`), { force: true })
+      ))
+      await writeJsonAtomic(indexPath, {
+        version: HISTORY_INDEX_VERSION,
+        rootPath,
+        entries
+      } satisfies WorkspaceHistoryIndex)
+    }
+    return { version: HISTORY_INDEX_VERSION, rootPath, entries }
   } catch {
     return createEmptyWorkspaceHistoryIndex(rootPath)
   }

@@ -128,7 +128,18 @@ export function WorkspaceHistoryRuntime({
   }, [isOpen, workspace.rootPath])
 
   useEffect(() => {
-    if (!api || !available) return
+    if (!api) return
+    if (!available) {
+      const previousRequest = latestRecordRequestRef.current
+      latestRecordRequestRef.current = null
+      rootPathRef.current = workspace.rootPath
+      if (previousRequest) {
+        void api.record(previousRequest).catch((error) =>
+          console.error('Workspace history final record failed', error)
+        )
+      }
+      return
+    }
     const rootChanged = rootPathRef.current !== workspace.rootPath
     rootPathRef.current = workspace.rootPath
     const request = createWorkspaceHistoryRecordRequest(workspace)

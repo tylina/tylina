@@ -68,6 +68,7 @@ import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { formatActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
+import { isWorkspaceHistoryAvailable as resolveWorkspaceHistoryAvailability } from './history/model'
 import { openDocumentContextMenu } from './document/context-menu'
 import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
 import { selectSourceEditorRange } from './source-editor/selection'
@@ -193,6 +194,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const {
     workspaceRecentEntries,
+    currentRecentEntry,
     browsingWorkspaceRecord,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
@@ -231,9 +233,17 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence)
   })
+  const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
+  const isWorkspaceHistoryAvailable = resolveWorkspaceHistoryAvailability({
+    hasWorkspaceHistoryApi: Boolean(workspaceHistory),
+    hasLoadedWorkspaceSession,
+    isBrowsingWorkspaceWithoutMain,
+    isCurrentWorkspaceReadOnly: currentRecentEntry?.readOnly === true
+  })
   useWorkspaceFileMenu({
     applicationMenu,
     canSave: hasLoadedWorkspaceSession && browsingWorkspaceRecord === null,
+    canShowHistory: isWorkspaceHistoryAvailable,
     recentEntries: workspaceRecentEntries,
     onNewDraft: handleCreateDraftWorkspace,
     onOpenWorkspaceItem: handleRequestOpenItem,
@@ -242,10 +252,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     onSaveAs: handleSaveWorkspaceAs
   })
   useHelpDocumentOpen(window.tylina?.helpDocuments, hasLoadedWorkspaceSession, applyPersistedWorkspaceOpenResult)
-  const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
-  const isWorkspaceHistoryAvailable = Boolean(
-    workspaceHistory && hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain
-  )
   const workspaceSessionSurfaceKind = resolveWorkspaceSessionSurfaceKind({
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain

@@ -86,7 +86,7 @@ describe('application menu', () => {
         sidebarVisible: true,
         terminalVisible: false
       },
-      fileState: { canSave: true, recentEntries: [] },
+      fileState: { canSave: true, canShowHistory: true, recentEntries: [] },
       onSetWhitespaceHintDisplay,
       onSetDocumentBlockControlMode,
       onSetColorTheme,
@@ -337,6 +337,7 @@ describe('application menu', () => {
     expect(onRedo).toHaveBeenCalledOnce()
     editItems[3].click?.({} as never, undefined as never, {} as never)
     expect(editItems[3].label).toBe('Version History…')
+    expect(editItems[3].enabled).toBe(true)
     expect(onOpenHistory).toHaveBeenCalledOnce()
     expect(editItems[8]).toMatchObject({
       label: 'Paste as Plain Text',

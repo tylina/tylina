@@ -27,6 +27,25 @@ export interface WorkspaceHistoryDiffLine {
   currentLine: number | null
 }
 
+export function isWorkspaceHistoryAvailable({
+  hasWorkspaceHistoryApi,
+  hasLoadedWorkspaceSession,
+  isBrowsingWorkspaceWithoutMain,
+  isCurrentWorkspaceReadOnly
+}: {
+  hasWorkspaceHistoryApi: boolean
+  hasLoadedWorkspaceSession: boolean
+  isBrowsingWorkspaceWithoutMain: boolean
+  isCurrentWorkspaceReadOnly: boolean
+}): boolean {
+  return (
+    hasWorkspaceHistoryApi &&
+    hasLoadedWorkspaceSession &&
+    !isBrowsingWorkspaceWithoutMain &&
+    !isCurrentWorkspaceReadOnly
+  )
+}
+
 export function createWorkspaceHistoryRecordRequest(
   workspace: WorkspaceState
 ): WorkspaceHistoryRecordRequest {
