@@ -34,4 +34,6 @@ The matrix follows Tinymist's multi-architecture release layout, but only includ
 
 A tag must exactly match the desktop package version, for example package version `0.1.0` is released by tag `v0.1.0`. The tag's commit must be part of `main`; a tag created from another branch is rejected before any native build starts. Push the tag to publish automatically, or run the Release workflow manually with an existing tag to rebuild it. A successful run publishes all installers and `SHA256SUMS.txt` in one GitHub release. Re-running the workflow for an existing release replaces its assets.
 
+CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and electron-builder toolsets. `node_modules` is rebuilt from the cached pnpm store so native dependencies such as `node-pty` always match the runner operating system, architecture, and Electron ABI.
+
 Unsigned builds work without repository secrets. Signed releases can provide `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CSC_LINK`, and `WIN_CSC_KEY_PASSWORD` as Actions secrets. Signing and notarization still require the corresponding Apple or Windows credentials.

@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  electron_config_cache: ${{ github.workspace }}/.cache/electron
+  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -26,6 +30,17 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Cache Electron downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.electron_config_cache }}
+            ${{ env.ELECTRON_BUILDER_CACHE }}
+          key: ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-${{ hashFiles('pnpm-lock.yaml', 'apps/desktop/electron-builder.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-
 
       - name: Cache Rust dependencies and build output
         uses: actions/cache@v4
