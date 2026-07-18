@@ -14,23 +14,22 @@ import {
 const repoRoot = resolve(import.meta.dirname, '..')
 const requireFromDesktop = createRequire(resolve(repoRoot, 'apps/desktop/package.json'))
 const sidecarProcess = createSidecarProcess()
-const rendererWasmPath = resolve(
-  repoRoot,
-  'local/typst.ts/packages/renderer/pkg/typst_ts_renderer_bg.wasm'
+const rendererWasmPath = requireFromDesktop.resolve(
+  '@myriaddreamin/typst-ts-renderer/wasm'
 )
 
 const defaultFixtures = [
   {
-    name: 'lilaq typst-bake with packages',
-    path: 'local/github/compiled/lilaq/elgar328__typst-bake/examples__with-package__templates__main.typ'
+    name: 'Typst reference help document',
+    path: 'apps/desktop/resources/help/en/02-typst-reference.typ'
   },
   {
-    name: 'fletcher/showybox non_determinismo',
-    path: 'local/github/compiled/fletcher/alem1105__UniNotes/Terzo Anno__Primo Semestre__Automi__non_determinismo.typ'
+    name: 'Visual tools help document',
+    path: 'apps/desktop/resources/help/en/05-visual-tools.typ'
   },
   {
-    name: 'touying simpl cau example',
-    path: 'local/github/compiled/templates/maxchang3__touying-simpl-cau/examples/main.typ'
+    name: 'Credits help document',
+    path: 'apps/desktop/resources/help/en/07-credits.typ'
   }
 ]
 const fixtures = createBenchmarkFixtures()

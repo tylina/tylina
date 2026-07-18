@@ -112,6 +112,8 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 
 Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `OrangeX4/tinymist` 的 `feat/tylina`，并保持改动最小、可上游。生产构建固定远端 commit 或 tag；本地 checkout 只用于研究，不能影响可复现构建。
 
+仓库根目录的 `local/` 全部是可选研究参考，不是 test、benchmark、build、package 或 runtime 输入。JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布包，Rust 依赖必须来自 Cargo lockfile 固定的 crates.io/git source；默认 fixture 必须随 Tylina 仓库提交。没有任何 `local/` checkout 时，CI、开发构建和发行构建仍应完整工作。
+
 发行构建在目标系统原生编译 release sidecar，并与同平台 Tinymist LSP 一起放入 Electron runtime resources；安装后的应用不调用 Cargo，也不读取仓库 checkout。开发模式仍默认用 Cargo release sidecar，显式 debug 命令才使用 debug profile。
 
 Electron 安装包必须在目标 OS/architecture 的原生 runner 上构建，因为 sidecar、LSP 和 `node-pty` 都是原生二进制。发行矩阵、产物格式、version/tag 约束与签名入口以 `docs/releasing.md` 为准。

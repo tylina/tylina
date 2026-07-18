@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
@@ -18,8 +19,9 @@ const repoRootPath = decodeURIComponent(new URL('../../../../../', import.meta.u
 const mainFilePath = '/workspace/main.typ'
 const sidecarCommand = process.env.TYLINA_TINYMIST_SIDECAR
   ?? resolve(repoRootPath, 'target/debug/tylina-tinymist')
+const requireFromTest = createRequire(import.meta.url)
 const rendererWasm = readFileSync(
-  resolve(repoRootPath, 'local/typst.ts/packages/renderer/pkg/typst_ts_renderer_bg.wasm')
+  requireFromTest.resolve('@myriaddreamin/typst-ts-renderer/wasm')
 )
 
 function createPatchableSvg(dataWindow = ''): string {
