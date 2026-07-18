@@ -5,7 +5,8 @@ import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
   PersistedWorkspaceRecord,
-  PersistedWorkspaceSession
+  PersistedWorkspaceSession,
+  WorkspaceSessionSaveRequest
 } from '../../../shared/workspace-persistence'
 import {
   createInitialEditorState,
@@ -51,6 +52,38 @@ export function createPersistedWorkspaceSessionFromEditorState({
     mode: createPersistedEditorMode(state.mode),
     workspaces: [workspaceRecord],
     recentEntries: mergePersistedRecentEntries([currentRecentEntry, ...recentEntries])
+  }
+}
+
+export function createWorkspaceSessionSaveRequest(
+  session: PersistedWorkspaceSession
+): WorkspaceSessionSaveRequest {
+  const currentWorkspace =
+    session.workspaces.find(
+      (workspace) => workspace.rootPath === session.currentWorkspaceRootPath
+    ) ?? session.workspaces[0]
+  if (!currentWorkspace) {
+    throw new Error('Cannot save a workspace session without a current workspace')
+  }
+  const entry =
+    session.recentEntries.find((candidate) =>
+      isRecentEntryForWorkspaceRecord(candidate, currentWorkspace)
+    ) ?? createRecentEntryFromWorkspaceRecord(currentWorkspace, session.updatedAt)
+
+  return {
+    version: 2,
+    updatedAt: session.updatedAt,
+    sidebarCollapsed: session.sidebarCollapsed,
+    mode: session.mode,
+    currentWorkspace: {
+      workspaceRootPath: currentWorkspace.rootPath,
+      activeSourceFilePath: currentWorkspace.activeSourceFilePath,
+      entry
+    },
+    ...(isUntitledDraftRootPath(currentWorkspace.rootPath)
+      ? { draftWorkspace: currentWorkspace }
+      : {}),
+    recentEntries: session.recentEntries
   }
 }
 
@@ -117,6 +150,7 @@ export function reconcileWorkspaceFolderSnapshot({
 
   const files: PersistedWorkspaceRecord['files'] = {}
   const diskFilePaths = new Set(Object.keys(nextDisk.files))
+  const nextWorkspaceFilePaths = new Set(nextDisk.filePaths ?? Object.keys(nextDisk.files))
   for (const [path, diskFile] of Object.entries(nextDisk.files)) {
     const currentFile = current.files[path]
     const previousDiskFile = previousDisk.files[path]
@@ -128,6 +162,10 @@ export function reconcileWorkspaceFolderSnapshot({
 
   for (const [path, currentFile] of Object.entries(current.files)) {
     if (diskFilePaths.has(path)) {
+      continue
+    }
+    if (nextWorkspaceFilePaths.has(path)) {
+      files[path] = { ...currentFile }
       continue
     }
     const previousDiskFile = previousDisk.files[path]
@@ -151,10 +189,13 @@ export function reconcileWorkspaceFolderSnapshot({
   return {
     rootPath: current.rootPath,
     mainFilePath,
+    ...(nextDisk.rootAccess ? { rootAccess: nextDisk.rootAccess } : {}),
+    ...(nextDisk.diskRevision ? { diskRevision: nextDisk.diskRevision } : {}),
     activeSourceFilePath,
+    ...(nextDisk.filePaths ? { filePaths: [...nextDisk.filePaths] } : {}),
     ...createPersistedDocumentFileNavigationPolicy({
       policy: current.documentFileNavigationPolicy,
-      filePaths: Object.keys(files)
+      filePaths: nextDisk.filePaths ?? Object.keys(files)
     }),
     folders: nextDisk.folders ? [...nextDisk.folders] : undefined,
     files,
@@ -180,6 +221,9 @@ export function removeDeletedWorkspacePathFromRecord({
   const files = Object.fromEntries(
     Object.entries(current.files).filter(([path]) => !isPathAtOrInside(path, deletedPath))
   )
+  const filePaths = (current.filePaths ?? Object.keys(current.files)).filter(
+    (path) => !isPathAtOrInside(path, deletedPath)
+  )
   const mainFilePath =
     nextDisk.mainFilePath && files[nextDisk.mainFilePath] ? nextDisk.mainFilePath : null
   const activeSourceFilePath = selectExistingWorkspaceFilePath(
@@ -195,8 +239,9 @@ export function removeDeletedWorkspacePathFromRecord({
     activeSourceFilePath,
     ...createPersistedDocumentFileNavigationPolicy({
       policy: currentDocumentFileNavigationPolicy,
-      filePaths: Object.keys(files)
+      filePaths
     }),
+    ...(current.filePaths ? { filePaths } : {}),
     files
   }
 }
@@ -464,11 +509,14 @@ export function createPersistedWorkspaceRecord({
   return {
     rootPath: workspace.rootPath,
     mainFilePath: workspace.mainFilePath,
+    ...(workspace.rootAccess ? { rootAccess: workspace.rootAccess } : {}),
+    ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
     activeSourceFilePath,
     ...createPersistedDocumentFileNavigationPolicy({
       policy: documentFileNavigationPolicy,
-      filePaths: Object.keys(workspace.files)
+      filePaths: workspace.filePaths ?? Object.keys(workspace.files)
     }),
+    ...(workspace.filePaths ? { filePaths: [...workspace.filePaths] } : {}),
     ...(folders ? { folders: [...folders] } : {}),
     files: Object.fromEntries(
       Object.entries(workspace.files).map(([path, file]) => [
@@ -512,6 +560,9 @@ function createWorkspaceFromPersistedRecord(
   return createWorkspaceState({
     rootPath: record.rootPath,
     mainFilePath: record.mainFilePath,
+    rootAccess: record.rootAccess,
+    diskRevision: record.diskRevision,
+    filePaths: record.filePaths,
     files: Object.fromEntries(
       Object.entries(record.files).map(([path, file]) => [path, file.contents])
     ),

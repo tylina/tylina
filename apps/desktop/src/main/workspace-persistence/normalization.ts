@@ -5,20 +5,23 @@ import type {
   DocumentFileVisibility,
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
-  PersistedWorkspaceSession
+  PersistedWorkspaceSession,
+  PersistedWorkspaceSessionReference,
+  WorkspaceSessionSaveRequest
 } from '../../shared/workspace-persistence'
 
 export interface PersistedWorkspaceSettingsFile {
-  version: 1
+  version: 1 | 2
   updatedAt: number
   sidebarCollapsed: boolean
   currentWorkspaceRootPath: string
   activeSourceFilePath: string | null
   mode: PersistedWorkspaceSession['mode']
+  currentWorkspace?: PersistedWorkspaceSessionReference
 }
 
 export interface PersistedWorkspaceRecentFile {
-  version: 1
+  version: 1 | 2
   updatedAt: number
   recentEntries: PersistedRecentEntry[]
   workspaces: PersistedWorkspaceRecord[]
@@ -39,35 +42,101 @@ export function parsePersistedWorkspaceSettings(
   text: string
 ): PersistedWorkspaceSettingsFile {
   const value = JSON.parse(text)
-  if (!isRecord(value) || value.version !== 1) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) {
     throw new Error('Invalid Tylina workspace settings version')
   }
 
+  const currentWorkspace = value.version === 2
+    ? normalizeWorkspaceSessionReference(value.currentWorkspace)
+    : null
+  if (value.version === 2 && !currentWorkspace) {
+    throw new Error('Invalid Tylina workspace settings: missing current workspace')
+  }
+
   return {
-    version: 1,
+    version: value.version,
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
     sidebarCollapsed: typeof value.sidebarCollapsed === 'boolean' ? value.sidebarCollapsed : true,
-    currentWorkspaceRootPath: asString(value.currentWorkspaceRootPath) ?? '/drafts/recovered',
-    activeSourceFilePath: asString(value.activeSourceFilePath) ?? '/drafts/recovered/main.typ',
-    mode: value.mode === 'split' ? 'split' : 'document'
+    currentWorkspaceRootPath:
+      currentWorkspace?.workspaceRootPath ??
+      asString(value.currentWorkspaceRootPath) ??
+      '/drafts/recovered',
+    activeSourceFilePath:
+      currentWorkspace?.activeSourceFilePath ??
+      asString(value.activeSourceFilePath) ??
+      '/drafts/recovered/main.typ',
+    mode: value.mode === 'split' ? 'split' : 'document',
+    ...(currentWorkspace ? { currentWorkspace } : {})
   }
 }
 
 export function parsePersistedWorkspaceRecent(text: string): PersistedWorkspaceRecentFile {
   const value = JSON.parse(text)
-  if (!isRecord(value) || value.version !== 1) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2)) {
     throw new Error('Invalid Tylina workspace recent version')
   }
 
   return {
-    version: 1,
+    version: value.version,
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
     recentEntries: asArray(value.recentEntries)
       .map(normalizeRecentEntry)
       .filter((entry): entry is PersistedRecentEntry => Boolean(entry)),
-    workspaces: asArray(value.workspaces)
+    workspaces: value.version === 1 ? asArray(value.workspaces)
       .map(normalizeWorkspaceRecord)
-      .filter((workspace): workspace is PersistedWorkspaceRecord => Boolean(workspace))
+      .filter((workspace): workspace is PersistedWorkspaceRecord => Boolean(workspace)) : []
+  }
+}
+
+export function normalizeWorkspaceSessionSaveRequest(
+  value: unknown
+): WorkspaceSessionSaveRequest {
+  if (isRecord(value) && value.version === 2) {
+    const currentWorkspace = normalizeWorkspaceSessionReference(value.currentWorkspace)
+    if (!currentWorkspace) {
+      throw new Error('Invalid Tylina workspace session save request')
+    }
+    const draftWorkspace = normalizeWorkspaceRecord(value.draftWorkspace)
+    return {
+      version: 2,
+      updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now(),
+      sidebarCollapsed: typeof value.sidebarCollapsed === 'boolean' ? value.sidebarCollapsed : true,
+      mode: value.mode === 'split' ? 'split' : 'document',
+      currentWorkspace,
+      ...(draftWorkspace && currentWorkspace.entry.kind === 'untitled'
+        ? { draftWorkspace }
+        : {}),
+      recentEntries: asArray(value.recentEntries)
+        .map(normalizeRecentEntry)
+        .filter((entry): entry is PersistedRecentEntry => Boolean(entry))
+    }
+  }
+
+  const session = normalizePersistedWorkspaceSession(value)
+  const currentWorkspace =
+    session.workspaces.find(
+      (workspace) => workspace.rootPath === session.currentWorkspaceRootPath
+    ) ?? session.workspaces[0]
+  const entry = currentWorkspace
+    ? session.recentEntries.find((candidate) =>
+        isRecentEntryForWorkspace(candidate, currentWorkspace)
+      )
+    : null
+  if (!currentWorkspace || !entry) {
+    throw new Error('Invalid Tylina workspace session: missing current recent entry')
+  }
+  return {
+    version: 2,
+    updatedAt: session.updatedAt,
+    sidebarCollapsed: session.sidebarCollapsed,
+    mode: session.mode,
+    currentWorkspace: {
+      workspaceRootPath: currentWorkspace.rootPath,
+      activeSourceFilePath: currentWorkspace.activeSourceFilePath,
+      entry
+    },
+    ...(entry.kind === 'untitled' ? { draftWorkspace: currentWorkspace } : {}),
+    recentEntries: session.recentEntries
   }
 }
 
@@ -164,12 +233,26 @@ export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceReco
   const folders = asArray(value.folders)
     .map(asString)
     .filter((path): path is string => Boolean(path))
+  const requestedFilePaths = asArray(value.filePaths)
+    .map(asString)
+    .filter((path): path is string => Boolean(path))
+  const filePaths = Array.from(new Set([
+    ...requestedFilePaths,
+    ...Object.keys(files)
+  ])).sort((left, right) => left.localeCompare(right, 'en'))
+  const diskRevision = asString(value.diskRevision)
 
   return {
     rootPath,
     mainFilePath,
+    ...(value.rootAccess === 'filesystem' ? { rootAccess: 'filesystem' as const } : {}),
+    ...(diskRevision ? { diskRevision } : {}),
     activeSourceFilePath: normalizedActiveSourceFilePath,
-    ...normalizeDocumentFileNavigationPolicy(value.documentFileNavigationPolicy, files),
+    ...normalizeDocumentFileNavigationPolicy(
+      value.documentFileNavigationPolicy,
+      Object.fromEntries(filePaths.map((path) => [path, files[path] ?? { path, contents: '' }]))
+    ),
+    ...(requestedFilePaths.length > 0 ? { filePaths } : {}),
     ...(folders.length > 0 ? { folders } : {}),
     files,
     resources: normalizeResources(value.resources)
@@ -246,6 +329,34 @@ export function normalizeRecentEntry(value: unknown): PersistedRecentEntry | nul
       : {}),
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now()
   }
+}
+
+function normalizeWorkspaceSessionReference(
+  value: unknown
+): PersistedWorkspaceSessionReference | null {
+  if (!isRecord(value)) {
+    return null
+  }
+  const workspaceRootPath = asString(value.workspaceRootPath)
+  const entry = normalizeRecentEntry(value.entry)
+  if (!workspaceRootPath || !entry) {
+    return null
+  }
+  return {
+    workspaceRootPath,
+    activeSourceFilePath: asNullableString(value.activeSourceFilePath),
+    entry
+  }
+}
+
+function isRecentEntryForWorkspace(
+  entry: PersistedRecentEntry,
+  workspace: PersistedWorkspaceRecord
+): boolean {
+  if (entry.kind === 'file') {
+    return entry.mainFilePath === workspace.mainFilePath
+  }
+  return entry.rootPath === workspace.rootPath
 }
 
 export function createTypstSourceSummary(source: string | undefined): string | null {

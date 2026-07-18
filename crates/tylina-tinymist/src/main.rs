@@ -389,7 +389,11 @@ fn run_query(
 }
 
 fn create_memory_workspace(workspace: WorkspaceInput) -> Result<MemoryWorkspace, Box<dyn Error>> {
+    let allow_workspace_disk = workspace.allow_workspace_disk;
     let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
+    if allow_workspace_disk {
+        memory_workspace = memory_workspace.with_workspace_disk_access();
+    }
     for file in workspace.files {
         memory_workspace = memory_workspace.with_file(file.path, file.contents);
     }
@@ -436,6 +440,8 @@ fn create_incremental_svg_frame(source_revision: usize, frame: Vec<u8>) -> Incre
 struct ServeSession {
     root_path: Option<String>,
     main_file_path: Option<String>,
+    allow_workspace_disk: bool,
+    disk_revision: Option<String>,
     source_revision: usize,
     files: BTreeMap<String, String>,
     resources: BTreeMap<String, String>,
@@ -587,10 +593,14 @@ impl ServeSession {
         let source_revision = workspace.source_revision;
         if self.root_path.as_deref() != Some(workspace.root_path.as_str())
             || self.main_file_path.as_deref() != Some(workspace.main_file_path.as_str())
+            || self.allow_workspace_disk != workspace.allow_workspace_disk
+            || self.disk_revision != workspace.disk_revision
             || self.session.is_none()
         {
             self.root_path = Some(workspace.root_path.clone());
             self.main_file_path = Some(workspace.main_file_path.clone());
+            self.allow_workspace_disk = workspace.allow_workspace_disk;
+            self.disk_revision = workspace.disk_revision.clone();
             self.source_revision = source_revision;
             self.files = workspace
                 .files

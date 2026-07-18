@@ -530,6 +530,9 @@ const api: TylinaApi = {
     refreshWorkspaceFolder(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.refreshWorkspaceFolder, request)
     },
+    readWorkspaceTextFile(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceTextFile, request)
+    },
     setWorkspaceFolderWatch(rootPath) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch, rootPath)
     },

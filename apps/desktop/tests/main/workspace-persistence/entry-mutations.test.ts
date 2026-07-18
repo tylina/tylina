@@ -31,7 +31,9 @@ describe('workspace entry mutations', () => {
         name: 'README',
         kind: 'file'
       })
-      expect(created?.files[readmePath]).toEqual({ path: readmePath, contents: '' })
+      expect(created?.filePaths).toContain(readmePath)
+      await expect(service.readWorkspaceTextFile({ rootPath, path: readmePath }))
+        .resolves.toEqual({ path: readmePath, contents: '' })
 
       await expect(service.renameWorkspaceEntry({
         rootPath,

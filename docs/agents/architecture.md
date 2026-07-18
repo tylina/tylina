@@ -145,7 +145,7 @@ Tylina 不为这些能力写正则替代物。服务未声明某个 capability �
 ```text
 canonical workspace
   -> resolve Draft to real storage paths when needed
-  -> sync all memory files/resources
+  -> sync materialized memory overlays; external workspaces read untouched dependencies from their selected root
   -> tinymist.pinMain
   -> tinymist.export* with write:false, open:false
   -> validate single/paged response
@@ -216,7 +216,7 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 - frontend bracket、line prefix 或 regex scan；
 - debug span 或 semantic text layer 的未验证含义。
 
-外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件入口仍把父目录加载为完整 canonical compilation workspace，使相对 import 与资源使用同一 revision；它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。
+外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件入口只 materialize 选中的 `.typ`，编译器从该文件的父目录按需读取相对 import 与资源；它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。只有用户选择的真实 File/Workspace 可以启用 workspace-root 磁盘读取；Draft 和测试用 memory workspace 缺少内存文件时必须报错，不能回退到磁盘。
 
 显式文件夹 workspace 还可持有 app-data-only 的 Document file navigation policy：一个可空 Focus path 与逐文件 visible/invisible override。Renderer 在 workspace editable-range 检查之后统一应用该 gate。Provider/sidecar 不接收或解释 Main、Ignore、Focus 等产品角色；普通单击的 nearest query 只接收 renderer 已投影出的 allowed managed file paths。Sidecar 先保留 allowed path 中的 exact hit；exact 属于其它文件或不存在时，再在真实 frame geometry 遍历中只比较 allowed candidates。该规则也覆盖带 source span 的整页模板背景，不需要按函数名、尺寸或结构类型识别“背景”。拖选、双击、hover/context 与键盘 semantic query 不传 allowed paths，仍返回原始 exact file/range，由 renderer gate 接受或拒绝，不能改投其它文件。Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ignore 只比较文件 basename，是用户明确要求的文件角色默认值，不参与 syntax/semantic 分类。
 
@@ -261,8 +261,8 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 
 持久化根由 Electron `userData` 决定，测试可用 `TYLINA_USER_DATA_DIR` 覆盖。版本目录 `v1/` 当前职责:
 
-- `settings.json`: 低频用户设置；
-- `recent.json`: 最近工作、workspace/session 与 view state；
+- `settings.json`: 低频用户设置、当前工作引用与 view state；
+- `recent.json`: 最近工作元数据；
 - `templates.json`: 收藏和最近模板；
 - `drafts/<id>/main.typ`: Draft canonical source；
 - `drafts/<id>/metadata.json`: 仅 Draft 的标题与恢复信息；
@@ -270,7 +270,9 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
-真实 File/Workspace 的 canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先刷新外部写入或持久化 Draft session。
+真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
+
+File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；`.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
 
 Draft 的 Save/Save As 由 main 的原生 `.typ` dialog 选择目标。主文件映射到所选文件名，其余 Draft file/resource 按虚拟 Draft root 下的相对路径复制到目标目录；辅助目标已有不同内容时整个操作拒绝覆盖。成功回读后 renderer 切换到新的 File 身份，再删除旧 Draft storage 并迁移 app-data history 身份。
 
@@ -280,7 +282,7 @@ Help 菜单打开的 locale-specific 内置资源目录也是显式 Workspace：
 
 Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 
-主进程扫描真实 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。可安全解码且不含二进制控制字节的 UTF-8 文件进入 canonical text files，已知二进制格式或无法安全解码的内容进入 byte resources。Renderer/Monaco 可以打开全部 canonical text；发给 Typst/Tinymist 时只有 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，不能在 workspace 内保留第二份可写副本。
+主进程扫描显式 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。文本/二进制分类只读取有上限的 probe，不能为了建立文件树读取完整大文件。可安全解码且不含二进制控制字节的 UTF-8 路径进入 text file index，已知二进制格式或无法安全解码的内容进入 resource index。Renderer/Monaco 按需 materialize text；发给 Typst/Tinymist 时只有已 materialize 的 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，未 materialize 内容由外部 workspace root 提供，不能在 workspace 内保留第二份可写副本。
 
 文件树 mutation 通过 main 的 workspace-scoped create/rename/move/import/delete 协议执行；renderer 不获得通用文件系统能力。外部 drop 只由 preload 把用户实际拖入的 Electron `File` 解析成源路径，main 验证目标仍在当前 workspace 内，复制或移动不得覆盖现有条目。操作返回的磁盘 snapshot 是新的 repository baseline：renderer 用 baseline reconcile 保留未保存 text 与 stable Monaco model；rename/move 通过 path remap 保留 selection/history identity，不能把 mutation 当成重新打开 workspace。
 

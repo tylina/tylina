@@ -24,6 +24,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   openWorkspacePath: 'tylina:workspace-persistence:open-workspace-path',
   copyWorkspaceText: 'tylina:workspace-persistence:copy-workspace-text',
   refreshWorkspaceFolder: 'tylina:workspace-persistence:refresh-workspace-folder',
+  readWorkspaceTextFile: 'tylina:workspace-persistence:read-workspace-text-file',
   setWorkspaceFolderWatch: 'tylina:workspace-persistence:set-workspace-folder-watch',
   workspaceFolderChanged: 'tylina:workspace-persistence:workspace-folder-changed'
 } as const
@@ -43,6 +44,9 @@ export type WorkspaceItemSelection =
 export interface PersistedWorkspaceRecord {
   rootPath: string
   mainFilePath: string | null
+  rootAccess?: 'memory' | 'filesystem'
+  diskRevision?: string
+  filePaths?: string[]
   activeSourceFilePath: string | null
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   folders?: string[]
@@ -72,6 +76,22 @@ export interface PersistedWorkspaceSession {
   recentEntries: PersistedRecentEntry[]
 }
 
+export interface PersistedWorkspaceSessionReference {
+  workspaceRootPath: string
+  activeSourceFilePath: string | null
+  entry: PersistedRecentEntry
+}
+
+export interface WorkspaceSessionSaveRequest {
+  version: 2
+  updatedAt: number
+  sidebarCollapsed: boolean
+  mode: PersistedEditorMode
+  currentWorkspace: PersistedWorkspaceSessionReference
+  draftWorkspace?: PersistedWorkspaceRecord
+  recentEntries: PersistedRecentEntry[]
+}
+
 export interface PersistedWorkspaceOpenResult {
   workspace: PersistedWorkspaceRecord
   recentEntry: PersistedRecentEntry
@@ -80,6 +100,7 @@ export interface PersistedWorkspaceOpenResult {
 export interface WorkspaceSaveRequest {
   workspace: PersistedWorkspaceRecord
   baseline: PersistedWorkspaceRecord
+  scope?: 'file' | 'workspace'
 }
 
 export type WorkspaceSaveResult =
@@ -209,6 +230,13 @@ export interface WorkspaceRenameEntryResult {
 export interface WorkspaceFolderRefreshRequest {
   rootPath: string
   currentMainFilePath: string | null
+  scope?: 'file' | 'workspace'
+  loadedFilePaths?: string[]
+}
+
+export interface WorkspaceTextFileReadRequest {
+  rootPath: string
+  path: string
 }
 
 export interface WorkspaceFolderChangedEvent {
@@ -217,7 +245,7 @@ export interface WorkspaceFolderChangedEvent {
 
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
-  saveSession(session: PersistedWorkspaceSession): Promise<void>
+  saveSession(request: WorkspaceSessionSaveRequest): Promise<void>
   saveWorkspace(request: WorkspaceSaveRequest): Promise<WorkspaceSaveResult>
   saveWorkspaceAs(request: WorkspaceSaveAsRequest): Promise<WorkspaceSaveAsResult>
   openWorkspaceItem(): Promise<PersistedWorkspaceOpenResult | null>
@@ -258,6 +286,7 @@ export interface WorkspacePersistenceApi {
   refreshWorkspaceFolder(
     request: WorkspaceFolderRefreshRequest
   ): Promise<PersistedWorkspaceRecord | null>
+  readWorkspaceTextFile(request: WorkspaceTextFileReadRequest): Promise<WorkspaceFile | null>
   setWorkspaceFolderWatch(rootPath: string | null): Promise<void>
   onWorkspaceFolderChanged(handler: (event: WorkspaceFolderChangedEvent) => void): () => void
 }

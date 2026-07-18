@@ -11,6 +11,7 @@ import {
   createPersistedWorkspaceRecord,
   createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
   createPersistedWorkspaceSessionFromEditorState,
+  createWorkspaceSessionSaveRequest,
   filterPersistedRecentEntriesByRemovedIds
 } from './persistence-model'
 
@@ -54,7 +55,9 @@ export function useInitializeWorkspaceDiskBaseline({
     let cancelled = false
     void api.refreshWorkspaceFolder({
       rootPath,
-      currentMainFilePath: currentWorkspace.mainFilePath
+      currentMainFilePath: currentWorkspace.mainFilePath,
+      scope: currentRecentEntry.kind === 'file' ? 'file' : 'workspace',
+      loadedFilePaths: Object.keys(currentWorkspace.files)
     }).then((nextDisk) => {
       if (cancelled || !nextDisk) return
       const latestBrowsingWorkspace = browsingWorkspaceRef.current
@@ -125,13 +128,14 @@ export function usePersistWorkspaceSession({
           recentEntries: workspaceRecentEntriesRef.current,
           folders: workspaceFolderPathsRef.current
         })
-    await api.saveSession({
+    const filteredSession = {
       ...session,
       recentEntries: filterPersistedRecentEntriesByRemovedIds(
         session.recentEntries,
         removedRecentEntryIdsRef.current
       )
-    })
+    }
+    await api.saveSession(createWorkspaceSessionSaveRequest(filteredSession))
   }, [
     api,
     enabled,

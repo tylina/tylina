@@ -28,7 +28,7 @@ describe('recent workspace summaries', () => {
         mainFilePath: slidesFilePath,
         label: 'deck',
         updatedAt: 20
-      })).resolves.toEqual({
+      })).resolves.toMatchObject({
         workspace: {
           rootPath: dir,
           mainFilePath: slidesFilePath,

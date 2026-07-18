@@ -310,6 +310,9 @@ export interface WorkspaceResource {
 export interface WorkspaceState {
   rootPath: string
   mainFilePath: string
+  rootAccess?: 'memory' | 'filesystem'
+  diskRevision?: string
+  filePaths?: string[]
   files: Record<string, WorkspaceFile>
   resources: Record<string, WorkspaceResource>
   sourceRevision: number
@@ -357,11 +360,17 @@ export type RenderedHitInput = RenderedHit & Record<string, unknown>
 export function createWorkspaceState({
   rootPath,
   mainFilePath,
+  rootAccess,
+  diskRevision,
+  filePaths,
   files,
   resources = {}
 }: {
   rootPath: string
   mainFilePath: string
+  rootAccess?: WorkspaceState['rootAccess']
+  diskRevision?: string
+  filePaths?: string[]
   files: Record<string, string>
   resources?: Record<string, WorkspaceResource>
 }): WorkspaceState {
@@ -372,6 +381,9 @@ export function createWorkspaceState({
   return {
     rootPath,
     mainFilePath,
+    ...(rootAccess ? { rootAccess } : {}),
+    ...(diskRevision ? { diskRevision } : {}),
+    ...(filePaths ? { filePaths: [...filePaths] } : {}),
     files: workspaceFiles,
     resources,
     sourceRevision: 0,

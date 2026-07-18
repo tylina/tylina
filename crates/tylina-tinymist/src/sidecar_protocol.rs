@@ -30,6 +30,10 @@ pub(crate) struct WorkspaceInput {
     pub(crate) root_path: String,
     pub(crate) main_file_path: String,
     #[serde(default)]
+    pub(crate) allow_workspace_disk: bool,
+    #[serde(default)]
+    pub(crate) disk_revision: Option<String>,
+    #[serde(default)]
     pub(crate) source_revision: usize,
     pub(crate) files: Vec<WorkspaceFileInput>,
     #[serde(default)]

@@ -5,6 +5,25 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createWorkspaceSidebarModel, setWorkspaceMainFile } from '../../../src/renderer/src/workspace/ui-model'
 
 describe('workspace UI model', () => {
+  test('keeps unloaded external text files visible and openable in the file tree', () => {
+    const mainFilePath = '/project/main.typ'
+    const notesPath = '/project/notes.md'
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      rootAccess: 'filesystem',
+      filePaths: [mainFilePath, notesPath],
+      files: { [mainFilePath]: '= Main\n' }
+    })
+
+    const model = createWorkspaceSidebarModel({ workspaces: [workspace] })
+
+    expect(model.workspaces[0]?.treeItems).toEqual([
+      expect.objectContaining({ path: mainFilePath, canOpenAsSource: true, canOpenAsMain: true }),
+      expect.objectContaining({ path: notesPath, canOpenAsSource: true, canOpenAsMain: false })
+    ])
+  })
+
   test('projects default Invisible files and the unique Focus file into Typst tree items', () => {
     const rootPath = '/project'
     const mainFilePath = `${rootPath}/main.typ`

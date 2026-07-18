@@ -131,6 +131,8 @@ export interface SidecarRequest {
   workspace: {
     rootPath: string
     mainFilePath: string
+    allowWorkspaceDisk: boolean
+    diskRevision?: string
     sourceRevision: number
     files: Array<{ path: string; contents: string }>
     resources: Array<{ path: string; contentsBase64: string }>
@@ -162,6 +164,8 @@ export function createSidecarRequest(
     workspace: {
       rootPath: workspace.rootPath,
       mainFilePath: workspace.mainFilePath,
+      allowWorkspaceDisk: workspace.rootAccess === 'filesystem',
+      ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
       sourceRevision: workspace.sourceRevision,
       files: Object.values(workspace.files)
         .filter((file) => file.path.endsWith('.typ'))

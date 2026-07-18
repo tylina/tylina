@@ -35,6 +35,7 @@ impl TinymistSourceMapper {
 impl TinymistSourceSession {
     pub fn new(workspace: MemoryWorkspace) -> Result<Self, SourceMappingError> {
         let main_file = workspace.main_file.clone();
+        let allow_workspace_disk = workspace.allow_workspace_disk;
         let mut builder = MockWorkspace::builder(workspace.root_path);
         for file in workspace.files {
             builder = builder.file(file.path, file.source);
@@ -44,7 +45,7 @@ impl TinymistSourceSession {
         }
 
         let mock_workspace = builder.build();
-        let universe = world::create_universe(&mock_workspace, &main_file)?;
+        let universe = world::create_universe(&mock_workspace, &main_file, allow_workspace_disk)?;
 
         Ok(Self {
             workspace: mock_workspace,

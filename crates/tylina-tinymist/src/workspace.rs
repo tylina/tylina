@@ -4,6 +4,7 @@ use std::path::PathBuf;
 pub struct MemoryWorkspace {
     pub(crate) root_path: PathBuf,
     pub(crate) main_file: PathBuf,
+    pub(crate) allow_workspace_disk: bool,
     pub(crate) files: Vec<MemoryFile>,
     pub(crate) resources: Vec<MemoryResource>,
 }
@@ -25,9 +26,15 @@ impl MemoryWorkspace {
         Self {
             root_path: root_path.into(),
             main_file: main_file.into(),
+            allow_workspace_disk: false,
             files: Vec::new(),
             resources: Vec::new(),
         }
+    }
+
+    pub fn with_workspace_disk_access(mut self) -> Self {
+        self.allow_workspace_disk = true;
+        self
     }
 
     pub fn with_file(mut self, path: impl Into<PathBuf>, source: impl Into<String>) -> Self {

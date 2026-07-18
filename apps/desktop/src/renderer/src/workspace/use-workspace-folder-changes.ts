@@ -51,7 +51,9 @@ export function useWorkspaceFolderChanges({
       refreshGenerationRef.current = refreshGeneration
       void api.refreshWorkspaceFolder({
         rootPath,
-        currentMainFilePath: current.mainFilePath
+        currentMainFilePath: current.mainFilePath,
+        scope: 'workspace',
+        loadedFilePaths: Object.keys(current.files)
       }).then((nextDisk) => {
         if (
           !nextDisk ||

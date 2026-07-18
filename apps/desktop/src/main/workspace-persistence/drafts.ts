@@ -4,7 +4,9 @@ import { join } from 'node:path'
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceRecord,
-  PersistedWorkspaceSession
+  PersistedWorkspaceSession,
+  PersistedWorkspaceSessionReference,
+  WorkspaceSessionSaveRequest
 } from '../../shared/workspace-persistence'
 import {
   createWorkspaceResourceKind,
@@ -15,6 +17,10 @@ import {
   type PersistedWorkspaceSettingsFile
 } from './normalization'
 import { decodeEditableUtf8Text } from './text-content'
+import {
+  createWorkspaceRecordFromFolder,
+  createWorkspaceRecordFromTypstFile
+} from './workspace-record'
 
 export interface PersistedDraftFile {
   dirPath: string
@@ -31,36 +37,35 @@ export interface PersistedDraftFile {
 }
 
 export function createSplitWorkspacePersistenceState({
-  session,
+  request,
   draftsDirPath
 }: {
-  session: PersistedWorkspaceSession
+  request: WorkspaceSessionSaveRequest
   draftsDirPath: string
 }): {
   settings: PersistedWorkspaceSettingsFile
   recent: PersistedWorkspaceRecentFile
   drafts: PersistedDraftFile[]
 } {
-  const drafts = session.workspaces
-    .filter(isPersistableDraftWorkspaceRecord)
-    .map((workspace) => createPersistedDraftFile({ workspace, session, draftsDirPath }))
+  const drafts = request.draftWorkspace && isPersistableDraftWorkspaceRecord(request.draftWorkspace)
+    ? [createPersistedDraftFile({ workspace: request.draftWorkspace, session: request, draftsDirPath })]
+    : []
 
   return {
     settings: {
-      version: 1,
-      updatedAt: session.updatedAt,
-      sidebarCollapsed: session.sidebarCollapsed,
-      currentWorkspaceRootPath: session.currentWorkspaceRootPath,
-      activeSourceFilePath: session.activeSourceFilePath,
-      mode: session.mode
+      version: 2,
+      updatedAt: request.updatedAt,
+      sidebarCollapsed: request.sidebarCollapsed,
+      currentWorkspaceRootPath: request.currentWorkspace.workspaceRootPath,
+      activeSourceFilePath: request.currentWorkspace.activeSourceFilePath,
+      mode: request.mode,
+      currentWorkspace: request.currentWorkspace
     },
     recent: {
-      version: 1,
-      updatedAt: session.updatedAt,
-      recentEntries: session.recentEntries,
-      workspaces: session.workspaces.filter(
-        (workspace) => !isUntitledDraftRootPath(workspace.rootPath)
-      )
+      version: 2,
+      updatedAt: request.updatedAt,
+      recentEntries: request.recentEntries,
+      workspaces: []
     },
     drafts
   }
@@ -75,8 +80,32 @@ export async function createPersistedWorkspaceSessionFromSplitFiles({
   recent: PersistedWorkspaceRecentFile
   draftsDirPath: string
 }): Promise<PersistedWorkspaceSession | null> {
-  const draftWorkspace = await readPersistedUntitledDraftWorkspace(draftsDirPath)
-  const workspaces = [...recent.workspaces, ...draftWorkspace]
+  const draftWorkspaces = await readPersistedUntitledDraftWorkspace(draftsDirPath)
+  if (settings.version === 2 && settings.currentWorkspace) {
+    const currentWorkspace = await restoreWorkspaceFromReference({
+      reference: settings.currentWorkspace,
+      draftWorkspaces
+    })
+    if (!currentWorkspace) {
+      return null
+    }
+    const workspaces = [
+      currentWorkspace,
+      ...draftWorkspaces.filter((workspace) => workspace.rootPath !== currentWorkspace.rootPath)
+    ]
+    return normalizePersistedWorkspaceSession({
+      version: 1,
+      updatedAt: Math.max(settings.updatedAt, recent.updatedAt),
+      sidebarCollapsed: settings.sidebarCollapsed,
+      currentWorkspaceRootPath: currentWorkspace.rootPath,
+      activeSourceFilePath: currentWorkspace.activeSourceFilePath,
+      mode: settings.mode,
+      workspaces,
+      recentEntries: recent.recentEntries
+    })
+  }
+
+  const workspaces = [...recent.workspaces, ...draftWorkspaces]
   if (workspaces.length === 0) {
     return null
   }
@@ -91,6 +120,39 @@ export async function createPersistedWorkspaceSessionFromSplitFiles({
     workspaces,
     recentEntries: recent.recentEntries
   })
+}
+
+async function restoreWorkspaceFromReference({
+  reference,
+  draftWorkspaces
+}: {
+  reference: PersistedWorkspaceSessionReference
+  draftWorkspaces: PersistedWorkspaceRecord[]
+}): Promise<PersistedWorkspaceRecord | null> {
+  const { entry } = reference
+  const workspace = entry.kind === 'untitled'
+    ? draftWorkspaces.find((candidate) => candidate.rootPath === reference.workspaceRootPath) ?? null
+    : entry.kind === 'file' && entry.mainFilePath
+      ? await createWorkspaceRecordFromTypstFile(entry.mainFilePath)
+      : await createWorkspaceRecordFromFolder(
+          reference.workspaceRootPath,
+          entry.mainFilePath,
+          reference.activeSourceFilePath ? [reference.activeSourceFilePath] : []
+        )
+  if (!workspace) {
+    return null
+  }
+  const activeSourceFilePath =
+    reference.activeSourceFilePath && workspace.files[reference.activeSourceFilePath]
+      ? reference.activeSourceFilePath
+      : workspace.mainFilePath
+  return {
+    ...workspace,
+    activeSourceFilePath,
+    ...(entry.documentFileNavigationPolicy
+      ? { documentFileNavigationPolicy: entry.documentFileNavigationPolicy }
+      : {})
+  }
 }
 
 export async function readPersistedDraftWorkspace(
@@ -159,7 +221,7 @@ function createPersistedDraftFile({
   draftsDirPath
 }: {
   workspace: PersistableDraftWorkspaceRecord
-  session: PersistedWorkspaceSession
+  session: Pick<WorkspaceSessionSaveRequest, 'updatedAt' | 'recentEntries'>
   draftsDirPath: string
 }): PersistedDraftFile {
   const draftId = createDraftIdFromRootPath(workspace.rootPath)
@@ -347,7 +409,7 @@ function createDraftDisplayTitle({
   session
 }: {
   workspace: PersistedWorkspaceRecord
-  session: PersistedWorkspaceSession
+  session: Pick<PersistedWorkspaceSession, 'recentEntries'>
 }): string {
   return createDraftTitle({ workspace, session }) ?? 'Untitled'
 }
@@ -357,7 +419,7 @@ function createDraftTitle({
   session
 }: {
   workspace: PersistedWorkspaceRecord
-  session: PersistedWorkspaceSession
+  session: Pick<PersistedWorkspaceSession, 'recentEntries'>
 }): string | null {
   const existingEntry = session.recentEntries.find(
     (entry: PersistedRecentEntry) =>

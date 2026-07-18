@@ -84,6 +84,83 @@ describe('workspace persistence service', () => {
     }
   })
 
+  test('stores only metadata for external workspaces and restores content from its original path', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-external-session-metadata-'))
+    const workspaceRootPath = join(dir, 'project')
+    const mainFilePath = join(workspaceRootPath, 'main.typ')
+    const notesPath = join(workspaceRootPath, 'notes.md')
+    const imagePath = join(workspaceRootPath, 'large-image.bin')
+    const settingsFilePath = join(dir, 'v1', 'settings.json')
+    const recentFilePath = join(dir, 'v1', 'recent.json')
+    const draftsDirPath = join(dir, 'v1', 'drafts')
+    await mkdir(workspaceRootPath, { recursive: true })
+    await writeFile(mainFilePath, '= Saved on disk\n', 'utf8')
+    await writeFile(notesPath, '# Saved notes\n', 'utf8')
+    await writeFile(imagePath, Buffer.from([0, 1, 2, 3]))
+    const service = createWorkspacePersistenceService({
+      settingsFilePath,
+      recentFilePath,
+      draftsDirPath
+    })
+    const session: PersistedWorkspaceSession = {
+      version: 1,
+      updatedAt: 456,
+      sidebarCollapsed: false,
+      currentWorkspaceRootPath: workspaceRootPath,
+      activeSourceFilePath: notesPath,
+      mode: 'document',
+      workspaces: [{
+        rootPath: workspaceRootPath,
+        mainFilePath,
+        activeSourceFilePath: notesPath,
+        files: {
+          [mainFilePath]: { path: mainFilePath, contents: '= In-memory source must not be copied\n' },
+          [notesPath]: { path: notesPath, contents: '# In-memory notes must not be copied\n' }
+        },
+        resources: {
+          [imagePath]: {
+            path: imagePath,
+            kind: 'other',
+            contentsBase64: Buffer.alloc(1024, 7).toString('base64')
+          }
+        }
+      }],
+      recentEntries: [{
+        kind: 'workspace',
+        rootPath: workspaceRootPath,
+        mainFilePath,
+        label: 'project',
+        updatedAt: 456
+      }]
+    }
+
+    try {
+      await service.saveSession(session)
+
+      const recentText = await readFile(recentFilePath, 'utf8')
+      expect(recentText).not.toContain('In-memory source must not be copied')
+      expect(recentText).not.toContain('In-memory notes must not be copied')
+      expect(recentText).not.toContain(Buffer.alloc(1024, 7).toString('base64'))
+
+      await writeFile(mainFilePath, '= Changed after session save\n', 'utf8')
+      await writeFile(notesPath, '# Changed after session save\n', 'utf8')
+      await expect(service.loadSession()).resolves.toMatchObject({
+        currentWorkspaceRootPath: workspaceRootPath,
+        activeSourceFilePath: notesPath,
+        workspaces: [{
+          rootPath: workspaceRootPath,
+          activeSourceFilePath: notesPath,
+          files: {
+            [mainFilePath]: { contents: '= Changed after session save\n' },
+            [notesPath]: { contents: '# Changed after session save\n' }
+          }
+        }]
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
   test('saves and loads an untitled draft template as a whole directory', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tylina-template-draft-roundtrip-'))
     const settingsFilePath = join(dir, 'v1', 'settings.json')
@@ -225,15 +302,13 @@ describe('workspace persistence service', () => {
         workspace: {
           rootPath: dir,
           mainFilePath,
+          rootAccess: 'filesystem',
           activeSourceFilePath: mainFilePath,
+          filePaths: [mainFilePath],
           files: {
             [mainFilePath]: {
               path: mainFilePath,
               contents: '#import "template.typ": imported\n#imported\n'
-            },
-            [importedFilePath]: {
-              path: importedFilePath,
-              contents: importedSource
             }
           },
           resources: {}
@@ -247,6 +322,41 @@ describe('workspace persistence service', () => {
           updatedAt: 0
         }
       })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('does not copy sibling files or unloaded folder contents into workspace IPC results', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tylina-bounded-workspace-open-'))
+    const mainFilePath = join(dir, 'main.typ')
+    const notesPath = join(dir, 'notes.md')
+    const imagePath = join(dir, 'poster.png')
+    const notes = `# Notes\n${'bounded-text-marker '.repeat(100_000)}`
+    const service = createWorkspacePersistenceService({
+      settingsFilePath: join(dir, 'v1', 'settings.json'),
+      recentFilePath: join(dir, 'v1', 'recent.json'),
+      draftsDirPath: join(dir, 'v1', 'drafts'),
+      selectTypstFile: async () => mainFilePath,
+      selectWorkspaceFolder: async () => dir
+    })
+
+    try {
+      await writeFile(mainFilePath, '= Main\n', 'utf8')
+      await writeFile(notesPath, notes, 'utf8')
+      await writeFile(imagePath, Buffer.alloc(2 * 1024 * 1024, 17))
+
+      const singleFile = await service.openTypstFile()
+      expect(singleFile?.workspace.filePaths).toEqual([mainFilePath])
+      expect(singleFile?.workspace.resources).toEqual({})
+      expect(JSON.stringify(singleFile)).not.toContain('bounded-text-marker')
+
+      const folder = await service.openWorkspaceFolder()
+      expect(folder?.workspace.filePaths).toEqual(expect.arrayContaining([mainFilePath, notesPath]))
+      expect(folder?.workspace.files[notesPath]).toBeUndefined()
+      expect(folder?.workspace.resources[imagePath]?.contentsBase64).toBeUndefined()
+      expect(JSON.stringify(folder)).not.toContain('bounded-text-marker')
+      expect(JSON.stringify(folder).length).toBeLessThan(20_000)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -420,11 +530,13 @@ describe('workspace persistence service', () => {
         workspace: {
           rootPath: dir,
           mainFilePath: null,
+          rootAccess: 'filesystem',
+          diskRevision: expect.any(String),
           activeSourceFilePath: null,
+          filePaths: [chapterFilePath, imagePath, mainFilePath],
           folders: [join(dir, 'chapters'), join(dir, 'images')],
           files: {
             [chapterFilePath]: { path: chapterFilePath, contents: '= Chapter\n' },
-            [imagePath]: { path: imagePath, contents: '<svg />' },
             [mainFilePath]: { path: mainFilePath, contents: '= Main\n' }
           },
           resources: {}
@@ -460,24 +572,22 @@ describe('workspace persistence service', () => {
       await writeFile(notesPath, '# Notes\n', 'utf8')
       await writeFile(binaryPath, Buffer.from([0, 1, 2, 3]))
 
-      await expect(service.openWorkspaceFolder()).resolves.toMatchObject({
+      const opened = await service.openWorkspaceFolder()
+      expect(opened).toMatchObject({
         workspace: {
           rootPath: dir,
-          files: {
-            [notesPath]: {
-              path: notesPath,
-              contents: '# Notes\n'
-            }
-          },
+          filePaths: expect.arrayContaining([notesPath]),
           resources: {
             [binaryPath]: {
               path: binaryPath,
-              kind: 'other',
-              contentsBase64: Buffer.from([0, 1, 2, 3]).toString('base64')
+              kind: 'other'
             }
           }
         }
       })
+      expect(opened?.workspace.files[notesPath]).toBeUndefined()
+      await expect(service.readWorkspaceTextFile({ rootPath: dir, path: notesPath }))
+        .resolves.toEqual({ path: notesPath, contents: '# Notes\n' })
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
@@ -501,7 +611,9 @@ describe('workspace persistence service', () => {
       await writeFile(gitignorePath, 'out/\n', 'utf8')
 
       const result = await service.openWorkspaceFolder()
-      expect(result?.workspace.files[gitignorePath]?.contents).toBe('out/\n')
+      expect(result?.workspace.filePaths).toContain(gitignorePath)
+      await expect(service.readWorkspaceTextFile({ rootPath: dir, path: gitignorePath }))
+        .resolves.toEqual({ path: gitignorePath, contents: 'out/\n' })
       expect(result?.workspace.files[gitConfigPath]).toBeUndefined()
       expect(result?.workspace.resources[gitConfigPath]).toBeUndefined()
     } finally {
@@ -632,8 +744,14 @@ describe('workspace persistence service', () => {
       const importedNotesPath = join(assetsDir, 'notes.md')
       const importedPlotPath = join(assetsDir, 'figures', 'plot.json')
       const importedEmptyFolderPath = join(assetsDir, 'figures', 'empty')
-      expect(imported?.files[importedNotesPath]?.contents).toBe('# Notes\n')
-      expect(imported?.files[importedPlotPath]?.contents).toBe('{"x":1}\n')
+      expect(imported?.filePaths).toEqual(expect.arrayContaining([
+        importedNotesPath,
+        importedPlotPath
+      ]))
+      await expect(service.readWorkspaceTextFile({ rootPath: dir, path: importedNotesPath }))
+        .resolves.toEqual({ path: importedNotesPath, contents: '# Notes\n' })
+      await expect(service.readWorkspaceTextFile({ rootPath: dir, path: importedPlotPath }))
+        .resolves.toEqual({ path: importedPlotPath, contents: '{"x":1}\n' })
       expect(imported?.folders).toEqual(expect.arrayContaining([
         assetsDir,
         join(assetsDir, 'figures'),

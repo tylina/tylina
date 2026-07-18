@@ -117,7 +117,11 @@ export function useWorkspaceDurability({
           return
         }
         try {
-          const result = await api.saveWorkspace({ workspace: snapshot, baseline })
+          const result = await api.saveWorkspace({
+            workspace: snapshot,
+            baseline,
+            scope: recentEntryRef.current?.kind === 'file' ? 'file' : 'workspace'
+          })
           if (result.status === 'conflict') {
             const nextIssue: WorkspaceSaveIssue = {
               kind: 'conflict',

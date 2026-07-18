@@ -13,6 +13,7 @@ import {
 import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceSessionFromEditorState,
+  createWorkspaceSessionSaveRequest,
   createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
   createBrowsingWorkspaceRecordFromPersistedWorkspaceSession,
   applyPersistedWorkspaceOpenResultToState,
@@ -31,6 +32,38 @@ const draftMainFilePath = `${draftRootPath}/main.typ`
 const draftNotesFilePath = `${draftRootPath}/notes.typ`
 
 describe('workspace persistence model', () => {
+  test('compacts external workspace sessions before they cross the persistence IPC boundary', () => {
+    const mainFilePath = '/project/main.typ'
+    const state = createInitialEditorStateFromWorkspace(createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath,
+      files: { [mainFilePath]: '= Large external document\nSECRET_EXTERNAL_BODY\n' },
+      resources: {
+        '/project/image.bin': {
+          path: '/project/image.bin',
+          kind: 'other',
+          contentsBase64: Buffer.alloc(1024, 9).toString('base64')
+        }
+      }
+    }))
+    const session = createPersistedWorkspaceSessionFromEditorState({
+      state,
+      sidebarCollapsed: true,
+      now: 456
+    })
+
+    const request = createWorkspaceSessionSaveRequest(session)
+
+    expect(request.draftWorkspace).toBeUndefined()
+    expect(JSON.stringify(request)).not.toContain('SECRET_EXTERNAL_BODY')
+    expect(JSON.stringify(request)).not.toContain(Buffer.alloc(1024, 9).toString('base64'))
+    expect(request.currentWorkspace).toMatchObject({
+      workspaceRootPath: '/project',
+      activeSourceFilePath: mainFilePath,
+      entry: { kind: 'workspace', mainFilePath }
+    })
+  })
+
   test('merges disk tree changes without overwriting locally edited Typst source', () => {
     const rootPath = '/project'
     const mainFilePath = `${rootPath}/main.typ`

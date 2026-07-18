@@ -53,6 +53,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
   activeSourceFilePath: string | null
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   folders?: string[]
+  filePaths?: string[]
   files: Record<string, { path: string; contents: string }>
   resources: Record<string, WorkspaceResource>
 }>(record: T, pathMove: WorkspacePathMove): T {
@@ -65,6 +66,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
       ? remapDocumentFileNavigationPolicy(record.documentFileNavigationPolicy, pathMove)
       : undefined,
     folders: record.folders?.map((path) => remapWorkspacePath(path, pathMove)),
+    filePaths: record.filePaths?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(record.files, pathMove),
     resources: remapWorkspaceResources(record.resources, pathMove)
   }
@@ -107,6 +109,7 @@ function remapWorkspaceStatePaths(
     ...workspace,
     rootPath: remapWorkspacePath(workspace.rootPath, pathMove),
     mainFilePath: remapWorkspacePath(workspace.mainFilePath, pathMove),
+    filePaths: workspace.filePaths?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(workspace.files, pathMove),
     resources: remapWorkspaceResources(workspace.resources, pathMove),
     sourceRevision: workspace.sourceRevision + 1

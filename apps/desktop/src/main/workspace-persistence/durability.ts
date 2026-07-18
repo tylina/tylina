@@ -17,10 +17,12 @@ import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
 
 export async function writeExternalWorkspaceChanges({
   workspace,
-  baseline
+  baseline,
+  scope = 'workspace'
 }: {
   workspace: PersistedWorkspaceRecord
   baseline: PersistedWorkspaceRecord
+  scope?: 'file' | 'workspace'
 }): Promise<WorkspaceSaveResult> {
   const rootPath = resolve(workspace.rootPath)
   if (
@@ -67,7 +69,13 @@ export async function writeExternalWorkspaceChanges({
     await writeAtomicBufferFile(resource.path, Buffer.from(resource.contentsBase64!, 'base64'))
   }
 
-  const savedWorkspace = await createWorkspaceRecordFromFolder(rootPath, workspace.mainFilePath)
+  const savedWorkspace = scope === 'file' && workspace.mainFilePath
+    ? await createWorkspaceRecordFromTypstFile(workspace.mainFilePath)
+    : await createWorkspaceRecordFromFolder(
+        rootPath,
+        workspace.mainFilePath,
+        Object.keys(workspace.files)
+      )
   if (!savedWorkspace) {
     throw new Error('Saved workspace could not be read back from disk')
   }

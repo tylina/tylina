@@ -32,6 +32,7 @@ pub(crate) type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompiler
 #[derive(Debug, Clone)]
 pub struct TylinaPathAccess {
     pub(crate) workspace_root: PathBuf,
+    pub(crate) allow_workspace_disk: bool,
     pub(crate) memory: MockPathAccess,
     pub(crate) system: SystemAccessModel,
 }
@@ -39,7 +40,13 @@ pub struct TylinaPathAccess {
 impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
     fn content(&self, src: &Path) -> FileResult<Bytes> {
         if src.starts_with(&self.workspace_root) {
-            return self.memory.content(src);
+            return self.memory.content(src).or_else(|err| {
+                if self.allow_workspace_disk {
+                    self.system.content(src)
+                } else {
+                    Err(err)
+                }
+            });
         }
 
         self.memory
@@ -51,11 +58,13 @@ impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
 pub(crate) fn create_universe(
     workspace: &MockWorkspace,
     main_file: &Path,
+    allow_workspace_disk: bool,
 ) -> Result<TylinaUniverse, SourceMappingError> {
     let registry = package_registry();
     let resolver = Arc::new(RegistryPathMapper::new(registry.clone()));
     let access_model = TylinaPathAccess {
         workspace_root: workspace.root().to_path_buf(),
+        allow_workspace_disk,
         memory: workspace.access_model(),
         system: SystemAccessModel,
     };

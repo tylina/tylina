@@ -178,7 +178,7 @@ export function createWorkspaceSidebarModel({
 
 type WorkspaceSidebarFileSource = Pick<
   PersistedWorkspaceRecord,
-  'rootPath' | 'mainFilePath' | 'folders' | 'files' | 'resources'
+  'rootPath' | 'mainFilePath' | 'folders' | 'filePaths' | 'files' | 'resources'
 >
 
 function createWorkspaceSidebarWorkspaceFromRecord({
@@ -200,7 +200,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
   const kind: WorkspaceSidebarKind = isUntitledDraftRootPath(normalizedRoot)
     ? 'untitled'
     : 'project'
-  const files = Object.keys(workspace.files).sort(compareWorkspacePaths)
+  const files = listWorkspaceTextFilePaths(workspace)
   const resources = Object.values(workspace.resources).sort((a, b) =>
     compareWorkspacePaths(a.path, b.path)
   )
@@ -212,7 +212,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
         : workspace.mainFilePath ?? undefined
   const documentFileNavigationPolicy = normalizeDocumentFileNavigationPolicy({
     policy: workspace.documentFileNavigationPolicy,
-    filePaths: Object.keys(workspace.files)
+    filePaths: files
   })
 
   return {
@@ -264,7 +264,7 @@ function createWorkspaceSidebarWorkspace({
   const kind: WorkspaceSidebarKind = isUntitledDraftRootPath(normalizedRoot)
     ? 'untitled'
     : 'project'
-  const files = Object.keys(workspace.files).sort(compareWorkspacePaths)
+  const files = listWorkspaceTextFilePaths(workspace)
   const resources = Object.values(workspace.resources).sort((a, b) =>
     compareWorkspacePaths(a.path, b.path)
   )
@@ -331,6 +331,7 @@ function createWorkspaceSidebarFile({
   documentFileNavigationPolicy: DocumentFileNavigationPolicy
 }): WorkspaceSidebarFile {
   const relativePath = createWorkspaceRelativePath(workspace.rootPath, path)
+  const isTextFile = Boolean(workspace.files[path]) || !workspace.resources[path]
 
   return {
     path,
@@ -341,8 +342,8 @@ function createWorkspaceSidebarFile({
     isActive: path === activePath,
     isDocumentInvisible: isDocumentFileInvisible(documentFileNavigationPolicy, path),
     isDocumentFocus: documentFileNavigationPolicy.focusFilePath === path,
-    canOpenAsSource: Boolean(workspace.files[path]),
-    canOpenAsMain: Boolean(workspace.files[path]) && path.endsWith('.typ'),
+    canOpenAsSource: isTextFile,
+    canOpenAsMain: isTextFile && path.endsWith('.typ'),
     fileKind: createWorkspaceSidebarFileKind({ workspace, path }),
     searchContent: workspace.files[path]?.contents
   }
@@ -397,7 +398,7 @@ function createWorkspaceSidebarTreeEntries(
   workspace: WorkspaceSidebarFileSource
 ): Array<{ path: string; kind: 'file' | 'folder' }> {
   const entries = new Map<string, { path: string; kind: 'file' | 'folder' }>()
-  for (const path of Object.keys(workspace.files)) {
+  for (const path of listWorkspaceTextFilePaths(workspace)) {
     entries.set(path, { path, kind: 'file' })
   }
   for (const resource of Object.values(workspace.resources)) {
@@ -432,11 +433,12 @@ function createWorkspaceSidebarFileKind({
   workspace: WorkspaceSidebarFileSource
   path: string
 }): WorkspaceSidebarFileKind {
-  if (workspace.files[path]?.path === path && path.endsWith('.typ')) {
+  const isTextFile = Boolean(workspace.files[path]) || !workspace.resources[path]
+  if (isTextFile && path.endsWith('.typ')) {
     return 'typst'
   }
 
-  if (workspace.files[path]?.path === path) {
+  if (isTextFile) {
     const extension = path.slice(path.lastIndexOf('.')).toLowerCase()
     if (extension === '.svg') return 'image'
     if (extension === '.bib') return 'bibliography'
@@ -444,6 +446,10 @@ function createWorkspaceSidebarFileKind({
   }
 
   return workspace.resources[path]?.kind ?? 'other'
+}
+
+function listWorkspaceTextFilePaths(workspace: WorkspaceSidebarFileSource): string[] {
+  return [...(workspace.filePaths ?? Object.keys(workspace.files))].sort(compareWorkspacePaths)
 }
 
 function createWorkspaceSidebarTreeFolder({

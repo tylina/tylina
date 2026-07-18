@@ -22,6 +22,29 @@ fn workspace_root_files_do_not_fall_back_to_disk_when_missing_from_memory_worksp
 }
 
 #[test]
+fn external_workspace_reads_unloaded_dependencies_from_its_original_directory() {
+    let temp_dir = TempTestDir::new("tylina-external-workspace");
+    let main_file = temp_dir.path().join("main.typ");
+    let disk_dep = temp_dir.path().join("dep.typ");
+    fs::write(&disk_dep, "#let value = [disk dependency]\n")
+        .expect("disk fixture should be writable");
+
+    let workspace = MemoryWorkspace::new(temp_dir.path(), &main_file)
+        .with_workspace_disk_access()
+        .with_file(&main_file, "#import \"dep.typ\": value\n#value\n");
+    let snapshot = TinymistSourceMapper::compile(workspace)
+        .expect("external workspace should read an unloaded disk dependency");
+
+    assert_eq!(
+        snapshot
+            .render_svg_pages()
+            .expect("compiled dependency should render")
+            .len(),
+        1,
+    );
+}
+
+#[test]
 fn session_reuses_tinymist_universe_across_source_updates() {
     let source = "#set page(margin: 20pt)\nBefore text.\n";
     let updated_source = "#set page(margin: 20pt)\nAfter text.\n";

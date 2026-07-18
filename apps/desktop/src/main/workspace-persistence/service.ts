@@ -8,6 +8,7 @@ import {
   type PersistedWorkspaceOpenResult,
   type PersistedWorkspaceRecord,
   type PersistedWorkspaceSession,
+  type WorkspaceSessionSaveRequest,
   type WorkspaceFolderChangedEvent,
   type WorkspaceFolderRefreshRequest,
   type WorkspaceImportEntriesRequest,
@@ -17,6 +18,7 @@ import {
   type WorkspaceRichPasteImagesImportRequest,
   type WorkspaceSaveAsRequest,
   type WorkspaceSaveRequest,
+  type WorkspaceTextFileReadRequest,
   type WorkspacePathMove,
   type WorkspaceRecentEntryRenameRequest,
   type WorkspaceRecentEntryRenameResult,
@@ -30,7 +32,7 @@ import {
 import {
   createTypstSourceSummary,
   isNodeErrorCode,
-  normalizePersistedWorkspaceSession,
+  normalizeWorkspaceSessionSaveRequest,
   normalizeWorkspaceRecord,
   normalizeRecentEntry,
   parsePersistedWorkspaceRecent,
@@ -65,6 +67,10 @@ import {
 } from './workspace-record'
 import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
 import { writeExternalWorkspaceChanges, writeWorkspaceAs } from './durability'
+import {
+  readWorkspaceTextFileFromDisk,
+  refreshWorkspaceRecordFromDisk
+} from './workspace-snapshot'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -101,8 +107,9 @@ export interface WorkspaceSavePickerOptions extends WorkspacePickerOptions {
 export interface WorkspacePersistenceService
   extends Omit<
     WorkspacePersistenceApi,
-    'setWorkspaceFolderWatch' | 'onWorkspaceFolderChanged' | 'resolveDroppedFilePath'
+    'saveSession' | 'setWorkspaceFolderWatch' | 'onWorkspaceFolderChanged' | 'resolveDroppedFilePath'
   > {
+  saveSession(request: WorkspaceSessionSaveRequest | PersistedWorkspaceSession): Promise<void>
   watchWorkspaceFolder(
     rootPath: string | null,
     onChanged: (event: WorkspaceFolderChangedEvent) => void
@@ -205,12 +212,12 @@ export function createWorkspacePersistenceService({
       }
     },
     async saveSession(session) {
-      const normalizedSession = normalizePersistedWorkspaceSession(session)
+      const request = normalizeWorkspaceSessionSaveRequest(session)
       lastExternalWorkspacePickerDirectoryPath =
-        createRecentWorkspacePickerDefaultPath(normalizedSession.recentEntries) ??
+        createRecentWorkspacePickerDefaultPath(request.recentEntries) ??
         lastExternalWorkspacePickerDirectoryPath
       const splitState = createSplitWorkspacePersistenceState({
-        session: normalizedSession,
+        request,
         draftsDirPath
       })
       await writeJsonFile(settingsFilePath, splitState.settings)
@@ -236,7 +243,7 @@ export function createWorkspacePersistenceService({
       if (!workspace || !baseline) {
         throw new Error('Invalid workspace save request')
       }
-      return writeExternalWorkspaceChanges({ workspace, baseline })
+      return writeExternalWorkspaceChanges({ workspace, baseline, scope: request.scope })
     },
     async saveWorkspaceAs(request) {
       const workspace = normalizeWorkspaceRecord(request.workspace)
@@ -522,7 +529,10 @@ export function createWorkspacePersistenceService({
       await copyText(text)
     },
     async refreshWorkspaceFolder(request) {
-      return refreshWorkspaceFolder(request)
+      return refreshWorkspaceRecordFromDisk(request)
+    },
+    async readWorkspaceTextFile(request) {
+      return readWorkspaceTextFileFromDisk(request)
     },
     async watchWorkspaceFolder(rootPath, onChanged) {
       workspaceFolderWatcher?.close()
@@ -545,25 +555,6 @@ export function createWorkspacePersistenceService({
 
   function rememberExternalWorkspacePickerDirectoryPath(path: string): void {
     lastExternalWorkspacePickerDirectoryPath = dirname(path)
-  }
-}
-
-async function refreshWorkspaceFolder(
-  request: WorkspaceFolderRefreshRequest
-): Promise<PersistedWorkspaceRecord | null> {
-  const rootPath = createWorkspaceExistingEntryPath({
-    rootPath: request.rootPath,
-    path: request.rootPath,
-    allowRoot: true
-  })
-  if (!rootPath) {
-    return null
-  }
-
-  try {
-    return await createWorkspaceRecordFromFolder(rootPath, request.currentMainFilePath)
-  } catch {
-    return null
   }
 }
 
@@ -640,7 +631,7 @@ export function registerWorkspacePersistenceIpc(
 ): void {
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.loadSession, () => service.loadSession())
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, (_event, session: unknown) =>
-    service.saveSession(normalizePersistedWorkspaceSession(session))
+    service.saveSession(session as WorkspaceSessionSaveRequest)
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveWorkspace, (_event, request: unknown) =>
     service.saveWorkspace(request as WorkspaceSaveRequest)
@@ -714,6 +705,11 @@ export function registerWorkspacePersistenceIpc(
       service.refreshWorkspaceFolder(normalizeWorkspaceFolderRefreshRequest(request))
   )
   ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceTextFile,
+    (_event, request: unknown) =>
+      service.readWorkspaceTextFile(request as WorkspaceTextFileReadRequest)
+  )
+  ipcMain.handle(
     WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch,
     (event, rootPath: unknown) =>
       service.watchWorkspaceFolder(typeof rootPath === 'string' ? rootPath : null, (change) => {
@@ -729,7 +725,11 @@ function normalizeWorkspaceFolderRefreshRequest(value: unknown): WorkspaceFolder
   return {
     rootPath: typeof request?.rootPath === 'string' ? request.rootPath : '',
     currentMainFilePath:
-      typeof request?.currentMainFilePath === 'string' ? request.currentMainFilePath : null
+      typeof request?.currentMainFilePath === 'string' ? request.currentMainFilePath : null,
+    scope: request?.scope === 'file' ? 'file' : 'workspace',
+    loadedFilePaths: Array.isArray(request?.loadedFilePaths)
+      ? request.loadedFilePaths.filter((path): path is string => typeof path === 'string')
+      : []
   }
 }
 
