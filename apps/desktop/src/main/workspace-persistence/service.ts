@@ -15,6 +15,8 @@ import {
   type WorkspacePastedImageDiscardRequest,
   type WorkspacePastedImageWriteRequest,
   type WorkspaceRichPasteImagesImportRequest,
+  type WorkspaceSaveAsRequest,
+  type WorkspaceSaveRequest,
   type WorkspacePathMove,
   type WorkspaceRecentEntryRenameRequest,
   type WorkspaceRecentEntryRenameResult,
@@ -29,6 +31,7 @@ import {
   createTypstSourceSummary,
   isNodeErrorCode,
   normalizePersistedWorkspaceSession,
+  normalizeWorkspaceRecord,
   normalizeRecentEntry,
   parsePersistedWorkspaceRecent,
   parsePersistedWorkspaceSettings
@@ -38,6 +41,7 @@ import {
   createDraftIdFromRootPath,
   createPersistedWorkspaceSessionFromSplitFiles,
   createSplitWorkspacePersistenceState,
+  isUntitledDraftRootPath,
   readPersistedDraftWorkspace
 } from './drafts'
 import {
@@ -59,6 +63,8 @@ import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile
 } from './workspace-record'
+import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
+import { writeExternalWorkspaceChanges, writeWorkspaceAs } from './durability'
 
 export interface WorkspacePersistenceServiceOptions {
   settingsFilePath: string
@@ -70,6 +76,7 @@ export interface WorkspacePersistenceServiceOptions {
   ) => Promise<WorkspaceItemSelection | null>
   selectTypstFile?: (options?: WorkspacePickerOptions) => Promise<string | null>
   selectWorkspaceFolder?: (options?: WorkspacePickerOptions) => Promise<string | null>
+  selectWorkspaceSaveFile?: (options?: WorkspaceSavePickerOptions) => Promise<string | null>
   revealPathInFinder?: (path: string) => Promise<void> | void
   showPathInfo?: (path: string) => Promise<void> | void
   openPath?: (path: string) => Promise<void> | void
@@ -85,6 +92,10 @@ export interface WorkspacePersistenceServiceOptions {
 
 export interface WorkspacePickerOptions {
   defaultPath?: string
+}
+
+export interface WorkspaceSavePickerOptions extends WorkspacePickerOptions {
+  suggestedName: string
 }
 
 export interface WorkspacePersistenceService
@@ -107,6 +118,7 @@ export function createWorkspacePersistenceService({
   selectWorkspaceItem = async () => null,
   selectTypstFile = async () => null,
   selectWorkspaceFolder = async () => null,
+  selectWorkspaceSaveFile = async () => null,
   revealPathInFinder = async () => undefined,
   showPathInfo = revealPathInFinder,
   openPath = revealPathInFinder,
@@ -208,7 +220,7 @@ export function createWorkspacePersistenceService({
         await mkdir(draft.dirPath, { recursive: true })
         await writeJsonFile(draft.metadataPath, draft.metadata)
         for (const file of draft.files) {
-          await writeAtomicFile(file.storagePath, file.contents)
+          await writeAtomicTextFile(file.storagePath, file.contents)
         }
         for (const resource of draft.resources) {
           await writeAtomicBufferFile(
@@ -217,6 +229,45 @@ export function createWorkspacePersistenceService({
           )
         }
       }
+    },
+    async saveWorkspace(request) {
+      const workspace = normalizeWorkspaceRecord(request.workspace)
+      const baseline = normalizeWorkspaceRecord(request.baseline)
+      if (!workspace || !baseline) {
+        throw new Error('Invalid workspace save request')
+      }
+      return writeExternalWorkspaceChanges({ workspace, baseline })
+    },
+    async saveWorkspaceAs(request) {
+      const workspace = normalizeWorkspaceRecord(request.workspace)
+      if (!workspace) {
+        throw new Error('Invalid Save As workspace')
+      }
+      const destinationPath = await selectWorkspaceSaveFile({
+        ...(await createWorkspacePickerOptions()),
+        suggestedName: request.suggestedName
+      })
+      if (!destinationPath) {
+        return { status: 'cancelled' }
+      }
+      rememberExternalWorkspacePickerDirectoryPath(destinationPath)
+      const saved = await writeWorkspaceAs({
+        workspace,
+        destinationPath,
+        now: now()
+      })
+      if (saved.status === 'conflict') {
+        return saved
+      }
+      if (!saved.result) {
+        throw new Error('Save As completed without an open result')
+      }
+      if (isUntitledDraftRootPath(workspace.rootPath)) {
+        await moveAppWorkspaceData(workspace.rootPath, saved.result.workspace.rootPath).catch(
+          (error) => console.error('Move draft history after Save As failed', error)
+        )
+      }
+      return { status: 'saved', result: saved.result }
     },
     async openWorkspaceItem() {
       const selection = await selectWorkspaceItem(await createWorkspacePickerOptions())
@@ -591,6 +642,12 @@ export function registerWorkspacePersistenceIpc(
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, (_event, session: unknown) =>
     service.saveSession(normalizePersistedWorkspaceSession(session))
   )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveWorkspace, (_event, request: unknown) =>
+    service.saveWorkspace(request as WorkspaceSaveRequest)
+  )
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.saveWorkspaceAs, (_event, request: unknown) =>
+    service.saveWorkspaceAs(request as WorkspaceSaveAsRequest)
+  )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceItem, () =>
     service.openWorkspaceItem()
   )
@@ -750,21 +807,7 @@ async function openWorkspaceFolderPath(
 }
 
 async function writeJsonFile(path: string, value: unknown): Promise<void> {
-  await writeAtomicFile(path, `${JSON.stringify(value, null, 2)}\n`)
-}
-
-async function writeAtomicFile(path: string, contents: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true })
-  const temporaryPath = `${path}.tmp`
-  await writeFile(temporaryPath, contents, 'utf8')
-  await rename(temporaryPath, path)
-}
-
-async function writeAtomicBufferFile(path: string, contents: Uint8Array): Promise<void> {
-  await mkdir(dirname(path), { recursive: true })
-  const temporaryPath = `${path}.tmp`
-  await writeFile(temporaryPath, contents)
-  await rename(temporaryPath, path)
+  await writeAtomicTextFile(path, `${JSON.stringify(value, null, 2)}\n`)
 }
 
 function createWorkspaceChildPath({

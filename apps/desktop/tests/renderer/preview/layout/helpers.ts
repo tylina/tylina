@@ -46,6 +46,10 @@ export function createLayoutTestPaths() {
     ),
     workspaceFileTreePath: join(rendererSrcPath, 'workspace/file-tree.tsx'),
     workspaceUseSessionPath: join(rendererSrcPath, 'workspace/use-workspace-session.ts'),
+    workspaceSessionPersistencePath: join(
+      rendererSrcPath,
+      'workspace/session-persistence.ts'
+    ),
     workspaceViewCommandsPath: join(rendererSrcPath, 'workspace/use-workspace-view-commands.ts'),
     splitLayoutPath: join(rendererSrcPath, 'split/layout.ts'),
     splitSurfaceUiPath: join(rendererSrcPath, 'split/surface-ui.tsx'),

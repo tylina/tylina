@@ -3,6 +3,12 @@ export type AppLocale = 'en' | 'zh-CN'
 
 const en = {
   'menu.file': 'File',
+  'menu.newDraft': 'New',
+  'menu.open': 'Open…',
+  'menu.openRecent': 'Open Recent',
+  'menu.noRecent': 'No Recent Documents',
+  'menu.save': 'Save',
+  'menu.saveAs': 'Save As…',
   'menu.edit': 'Edit',
   'menu.format': 'Format',
   'menu.undo': 'Undo',
@@ -160,6 +166,8 @@ const en = {
   'workspace.openItem': 'Open Typst file or folder',
   'workspace.recent': 'Recent workspaces',
   'workspace.unsaved': 'Unsaved changes',
+  'workspace.saveConflict': '“{name}” changed outside Tylina. Automatic saving is paused.',
+  'workspace.saveFailed': 'Could not save this document: {detail}',
   'workspace.kindFolder': 'Folder',
   'workspace.kindFile': 'File',
   'workspace.kindDraft': 'Draft',
@@ -467,6 +475,12 @@ export type TranslationKey = keyof typeof en
 
 const zh: Record<TranslationKey, string> = {
   'menu.file': '文件', 'menu.edit': '编辑', 'menu.format': '格式', 'menu.undo': '撤销', 'menu.redo': '重做',
+  'menu.newDraft': '新建',
+  'menu.open': '打开…',
+  'menu.openRecent': '打开最近文件',
+  'menu.noRecent': '没有最近使用的文档',
+  'menu.save': '保存',
+  'menu.saveAs': '另存为…',
   'menu.formatDocument': '格式化文档',
   'menu.documentSetup': '文档设置…',
   'menu.history': '版本历史…',
@@ -570,6 +584,8 @@ const zh: Record<TranslationKey, string> = {
   'workspace.searchFileContents': '搜索文件内容', 'workspace.clearSearch': '清除搜索',
   'workspace.newDraft': '新建未命名文档', 'workspace.openItem': '打开 Typst 文件或文件夹',
   'workspace.recent': '最近工作区', 'workspace.unsaved': '有未保存的更改',
+  'workspace.saveConflict': '“{name}”已被其他程序修改，自动保存已暂停。',
+  'workspace.saveFailed': '无法保存此文档：{detail}',
   'workspace.kindFolder': '文件夹', 'workspace.kindFile': '文件', 'workspace.kindDraft': '草稿',
   'workspace.itemCount': '{count} 项', 'workspace.createEntry': '新建文件或文件夹',
   'workspace.typstSourceOpenHint': '双击可将此文件设为主文件；如需查看源码，请手动打开双栏模式。',

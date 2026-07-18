@@ -284,6 +284,10 @@ describe('Typst preview layout CSS: workspace split', () => {
     const styles = readRendererStyles(paths)
     const appSource = readFileSync(paths.appPath, 'utf8')
     const workspaceUseSessionSource = readFileSync(paths.workspaceUseSessionPath, 'utf8')
+    const workspaceSessionPersistenceSource = readFileSync(
+      paths.workspaceSessionPersistencePath,
+      'utf8'
+    )
     const previewPaneSource = readFileSync(paths.previewPanePath, 'utf8')
     const previewOverlaysSource = readFileSync(paths.previewOverlaysPath, 'utf8')
 
@@ -291,7 +295,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(workspaceUseSessionSource).toContain(
       'createBrowsingWorkspaceRecordFromPersistedWorkspaceSession'
     )
-    expect(workspaceUseSessionSource).toContain(
+    expect(workspaceSessionPersistenceSource).toContain(
       'createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord'
     )
     expect(appSource).toContain('WorkspaceNoMainDocumentSurface')

@@ -1,4 +1,5 @@
 import { dialog, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
+import { join } from 'node:path'
 
 import type { ExportFormatId } from '../../shared/export'
 import type { WorkspaceItemSelection } from '../../shared/workspace-persistence'
@@ -60,6 +61,21 @@ export async function selectWorkspaceFolder({
 
   const result = await dialog.showOpenDialog(options)
   return result.canceled ? null : result.filePaths[0] ?? null
+}
+
+export async function selectWorkspaceSaveFile({
+  defaultPath,
+  suggestedName
+}: WorkspaceDialogOptions & { suggestedName: string } = {
+  suggestedName: 'Untitled.typ'
+}): Promise<string | null> {
+  const options: SaveDialogOptions = {
+    title: 'Save Typst Document',
+    defaultPath: defaultPath ? join(defaultPath, suggestedName) : suggestedName,
+    filters: [{ name: 'Typst', extensions: ['typ'] }]
+  }
+  const result = await dialog.showSaveDialog(options)
+  return result.canceled ? null : result.filePath ?? null
 }
 
 export async function selectImageFile({

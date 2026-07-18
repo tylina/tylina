@@ -1,0 +1,36 @@
+.workspaceSaveNotice {
+  position: fixed;
+  z-index: 39;
+  right: 22px;
+  bottom: 62px;
+  display: flex;
+  max-width: min(520px, calc(100vw - 44px));
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 11px;
+  border: 1px solid color-mix(in srgb, #b24b4b 42%, var(--tylina-border));
+  border-radius: 6px;
+  color: #963c3c;
+  background: color-mix(in srgb, var(--tylina-surface-raised) 97%, transparent);
+  box-shadow: 0 7px 22px rgba(29, 34, 42, 0.12);
+  font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.workspaceSaveNotice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceSaveNotice button {
+  flex: 0 0 auto;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+}

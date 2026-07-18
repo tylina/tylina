@@ -3,6 +3,8 @@ import type { WorkspaceFile, WorkspaceResource } from '@tylina/document-intellig
 export const WORKSPACE_PERSISTENCE_CHANNELS = {
   loadSession: 'tylina:workspace-persistence:load-session',
   saveSession: 'tylina:workspace-persistence:save-session',
+  saveWorkspace: 'tylina:workspace-persistence:save-workspace',
+  saveWorkspaceAs: 'tylina:workspace-persistence:save-workspace-as',
   openWorkspaceItem: 'tylina:workspace-persistence:open-workspace-item',
   openTypstFile: 'tylina:workspace-persistence:open-typst-file',
   openWorkspaceFolder: 'tylina:workspace-persistence:open-workspace-folder',
@@ -52,6 +54,7 @@ export interface PersistedRecentEntry {
   kind: PersistedRecentEntryKind
   rootPath: string
   mainFilePath: string | null
+  readOnly?: boolean
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   label: string
   contentSummary?: string | null
@@ -73,6 +76,39 @@ export interface PersistedWorkspaceOpenResult {
   workspace: PersistedWorkspaceRecord
   recentEntry: PersistedRecentEntry
 }
+
+export interface WorkspaceSaveRequest {
+  workspace: PersistedWorkspaceRecord
+  baseline: PersistedWorkspaceRecord
+}
+
+export type WorkspaceSaveResult =
+  | {
+      status: 'saved'
+      workspace: PersistedWorkspaceRecord
+    }
+  | {
+      status: 'conflict'
+      paths: string[]
+    }
+
+export interface WorkspaceSaveAsRequest {
+  workspace: PersistedWorkspaceRecord
+  suggestedName: string
+}
+
+export type WorkspaceSaveAsResult =
+  | {
+      status: 'saved'
+      result: PersistedWorkspaceOpenResult
+    }
+  | {
+      status: 'conflict'
+      paths: string[]
+    }
+  | {
+      status: 'cancelled'
+    }
 
 export interface WorkspaceEntryMutationBase {
   rootPath: string
@@ -182,6 +218,8 @@ export interface WorkspaceFolderChangedEvent {
 export interface WorkspacePersistenceApi {
   loadSession(): Promise<PersistedWorkspaceSession | null>
   saveSession(session: PersistedWorkspaceSession): Promise<void>
+  saveWorkspace(request: WorkspaceSaveRequest): Promise<WorkspaceSaveResult>
+  saveWorkspaceAs(request: WorkspaceSaveAsRequest): Promise<WorkspaceSaveAsResult>
   openWorkspaceItem(): Promise<PersistedWorkspaceOpenResult | null>
   openTypstFile(): Promise<PersistedWorkspaceOpenResult | null>
   openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>

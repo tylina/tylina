@@ -62,6 +62,8 @@ import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
 import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-navigation'
 import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
+import { useWorkspaceFileMenu } from './workspace/use-workspace-file-menu'
+import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import { formatActiveMonacoEditor } from './source-editor/monaco/active-editor-command'
@@ -194,8 +196,12 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     browsingWorkspaceRecord,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
+    hasUnsavedChanges,
+    workspaceSaveIssue,
     applyPersistedWorkspaceOpenResult,
     handleRequestOpenItem,
+    handleSaveWorkspace,
+    handleSaveWorkspaceAs,
     handleCreateDraftWorkspace,
     handleOpenRecentEntry,
     handleDeleteRecentEntry,
@@ -224,6 +230,16 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence)
+  })
+  useWorkspaceFileMenu({
+    applicationMenu,
+    canSave: hasLoadedWorkspaceSession && browsingWorkspaceRecord === null,
+    recentEntries: workspaceRecentEntries,
+    onNewDraft: handleCreateDraftWorkspace,
+    onOpenWorkspaceItem: handleRequestOpenItem,
+    onOpenRecentEntry: handleOpenRecentEntry,
+    onSave: handleSaveWorkspace,
+    onSaveAs: handleSaveWorkspaceAs
   })
   useHelpDocumentOpen(window.tylina?.helpDocuments, hasLoadedWorkspaceSession, applyPersistedWorkspaceOpenResult)
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
@@ -496,7 +512,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     workspaceFolderPaths,
     isCollapsed: isWorkspaceSidebarCollapsed,
     locale,
-    documentFileNavigationPolicy: editorState.documentFileNavigationPolicy
+    documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
+    activeWorkspaceHasUnsavedChanges: hasUnsavedChanges
   })
   const shouldShowSplitSurface = editorState.mode === 'split' || editorState.mode === 'source'
   useEffect(() => {
@@ -524,6 +541,15 @@ export function App({ initialEditorState, editorSourceRuntime }: {
         locale
       })
     : 'Tylina'
+  const workspaceSaveIssueMessage = workspaceSaveIssue?.kind === 'conflict'
+    ? t('workspace.saveConflict', {
+        name: workspaceSaveIssue.paths[0]?.split(/[\\/]/u).at(-1) ?? activeWorkspaceTitle
+      })
+    : workspaceSaveIssue
+      ? t('workspace.saveFailed', {
+          detail: workspaceSaveIssue.detail ?? activeWorkspaceTitle
+        })
+      : ''
   const canCopyDocument = isDocumentEditingSurfaceActive && Boolean(selectedWorkspaceSourceText)
   const canCutDocument = canEditDocument && Boolean(selectedWorkspaceSourceText)
   const canOpenSourceLens =
@@ -949,6 +975,12 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       ) : null}
       <QuickExportNotice notice={exportController.quickExportNotice} />
       <ImagePasteNotice notice={imagePasteController.notice} />
+      <WorkspaceSaveNotice
+        issue={workspaceSaveIssue}
+        message={workspaceSaveIssueMessage}
+        saveAsLabel={t('menu.saveAs')}
+        onSaveAs={() => void handleSaveWorkspaceAs()}
+      />
       <PresenterSpeakerView controller={presenterController} />
     </main>
   )

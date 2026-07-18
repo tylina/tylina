@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { EditorState } from '../editor/state'
@@ -30,9 +30,6 @@ import {
   createEditorStateFromPersistedWorkspaceSession,
   createPersistedWorkspaceRecord,
   createPersistedRecentEntryId,
-  createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord,
-  createPersistedWorkspaceSessionFromEditorState,
-  filterPersistedRecentEntriesByRemovedIds,
   mergePersistedRecentEntries,
   reconcileWorkspaceFolderSnapshot,
   removeDeletedWorkspacePathFromRecord,
@@ -54,14 +51,31 @@ import {
   createNoMainBrowsingWorkspaceRecord,
   updateRecentDocumentFileNavigationPolicy as createUpdatedRecentDocumentFileNavigationPolicy
 } from './document-file-navigation'
+import { isPersistedRecentEntryActive } from './current-entry'
+import {
+  useWorkspaceDurability,
+  type WorkspaceSaveIssue
+} from './use-workspace-durability'
+import {
+  useInitializeWorkspaceDiskBaseline,
+  usePersistWorkspaceSession
+} from './session-persistence'
+import {
+  useWorkspaceFolderChanges,
+  type WorkspaceFolderDiskChange
+} from './use-workspace-folder-changes'
 
 export interface WorkspaceSessionController {
   workspaceRecentEntries: PersistedRecentEntry[]
   browsingWorkspaceRecord: PersistedWorkspaceRecord | null
   workspaceFolderPaths: string[]
   hasLoadedWorkspaceSession: boolean
+  hasUnsavedChanges: boolean
+  workspaceSaveIssue: WorkspaceSaveIssue | null
   applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
   handleRequestOpenItem(): Promise<'file' | 'workspace' | null>
+  handleSaveWorkspace(): Promise<boolean>
+  handleSaveWorkspaceAs(): Promise<boolean>
   handleCreateDraftWorkspace(): void
   handleOpenRecentEntry(entry: PersistedRecentEntry): void
   handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
@@ -121,6 +135,113 @@ export function useWorkspaceSession({
   const [hasLoadedWorkspaceSession, setHasLoadedWorkspaceSession] = useState(
     () => !workspacePersistence
   )
+  const currentWorkspaceRecord = useMemo(
+    () => browsingWorkspaceRecord ?? createPersistedWorkspaceRecord({
+      workspace: editorState.workspace,
+      activeSourceFilePath: editorState.activeSourceFilePath,
+      documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
+      folders: workspaceFolderPaths
+    }),
+    [
+      browsingWorkspaceRecord,
+      editorState.workspace,
+      editorState.activeSourceFilePath,
+      editorState.documentFileNavigationPolicy,
+      workspaceFolderPaths
+    ]
+  )
+  const currentRecentEntry = useMemo(
+    () => workspaceRecentEntries.find((entry) =>
+      isPersistedRecentEntryActive(entry, {
+        rootPath: currentWorkspaceRecord.rootPath,
+        mainFilePath: currentWorkspaceRecord.mainFilePath
+      })
+    ) ?? null,
+    [workspaceRecentEntries, currentWorkspaceRecord.rootPath, currentWorkspaceRecord.mainFilePath]
+  )
+  const sessionPersistenceChangeToken = useMemo(() => ({
+    workspace: editorState.workspace,
+    documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
+    mode: editorState.mode,
+    activeSourceFilePath: editorState.activeSourceFilePath,
+    browsingWorkspaceRecord,
+    workspaceRecentEntries,
+    workspaceFolderPaths
+  }), [
+    editorState.workspace,
+    editorState.documentFileNavigationPolicy,
+    editorState.mode,
+    editorState.activeSourceFilePath,
+    browsingWorkspaceRecord,
+    workspaceRecentEntries,
+    workspaceFolderPaths
+  ])
+  const workspaceDurability = useWorkspaceDurability({
+    api: workspacePersistence,
+    enabled: hasLoadedWorkspaceSession,
+    workspace: currentWorkspaceRecord,
+    recentEntry: currentRecentEntry,
+    diskWorkspaceRef: diskWorkspaceRecordRef,
+    onSaveAsSuccess: handleSaveAsSuccess
+  })
+  useInitializeWorkspaceDiskBaseline({
+    api: workspacePersistence,
+    enabled: hasLoadedWorkspaceSession,
+    currentRecentEntry,
+    currentWorkspace: currentWorkspaceRecord,
+    diskWorkspaceRef: diskWorkspaceRecordRef,
+    browsingWorkspaceRef: browsingWorkspaceRecordRef,
+    editorStateRef,
+    workspaceFolderPathsRef,
+    acceptDiskSnapshot: workspaceDurability.acceptDiskSnapshot
+  })
+  const persistWorkspaceSessionNow = usePersistWorkspaceSession({
+    api: workspacePersistence,
+    enabled: hasLoadedWorkspaceSession,
+    editorStateRef,
+    browsingWorkspaceRef: browsingWorkspaceRecordRef,
+    workspaceRecentEntriesRef,
+    workspaceFolderPathsRef,
+    removedRecentEntryIdsRef,
+    sidebarCollapsed: isWorkspaceSidebarCollapsed,
+    changeToken: sessionPersistenceChangeToken
+  })
+  const applyWorkspaceFolderDiskChange = useCallback(({
+    rootPath,
+    current,
+    previousDisk,
+    nextDisk
+  }: WorkspaceFolderDiskChange): void => {
+    const refreshedRecord = reconcileWorkspaceFolderSnapshot({
+      current,
+      previousDisk,
+      nextDisk
+    })
+    workspaceDurability.acceptDiskSnapshot(current, nextDisk)
+    setWorkspaceFolderPaths(nextDisk.folders ?? [])
+    if (browsingWorkspaceRecordRef.current?.rootPath === rootPath) {
+      setBrowsingWorkspaceRecord(refreshedRecord)
+      return
+    }
+    const currentState = editorStateRef.current
+    const refreshedState = applyWorkspaceFolderRefreshToEditorState(
+      currentState,
+      refreshedRecord
+    )
+    if (refreshedState !== currentState) replaceEditorState(refreshedState)
+  }, [
+    editorStateRef,
+    replaceEditorState,
+    workspaceDurability.acceptDiskSnapshot
+  ])
+  useWorkspaceFolderChanges({
+    api: workspacePersistence,
+    browsingWorkspaceRef: browsingWorkspaceRecordRef,
+    editorStateRef,
+    diskWorkspaceRef: diskWorkspaceRecordRef,
+    refreshGenerationRef: workspaceRefreshGenerationRef,
+    onChange: applyWorkspaceFolderDiskChange
+  })
 
   useEffect(() => {
     if (!workspacePersistence) {
@@ -144,14 +265,7 @@ export function useWorkspaceSession({
             session.workspaces.find(
               (workspace) => workspace.rootPath === session.currentWorkspaceRootPath
             ) ?? session.workspaces[0] ?? null
-          diskWorkspaceRecordRef.current =
-            restoredWorkspace &&
-            session.recentEntries.some(
-              (entry) =>
-                entry.kind === 'workspace' && entry.rootPath === restoredWorkspace.rootPath
-            )
-              ? restoredWorkspace
-              : null
+          diskWorkspaceRecordRef.current = null
           setWorkspaceFolderPaths(restoredWorkspace?.folders ?? [])
           setWorkspaceRecentEntries(session.recentEntries)
           if (browsingWorkspace) {
@@ -188,88 +302,6 @@ export function useWorkspaceSession({
   }, [workspacePersistence, hasDocumentIntelligence])
 
   useEffect(() => {
-    if (!workspacePersistence) {
-      return
-    }
-
-    return workspacePersistence.onWorkspaceFolderChanged(({ rootPath }) => {
-      const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
-      const currentState = editorStateRef.current
-      const currentRecord =
-        currentBrowsingWorkspace?.rootPath === rootPath
-          ? currentBrowsingWorkspace
-          : currentState.workspace.rootPath === rootPath
-            ? createPersistedWorkspaceRecord({
-                workspace: currentState.workspace,
-                activeSourceFilePath: currentState.activeSourceFilePath,
-                documentFileNavigationPolicy: currentState.documentFileNavigationPolicy
-              })
-            : null
-      const previousDisk = diskWorkspaceRecordRef.current
-      if (!currentRecord || !previousDisk || previousDisk.rootPath !== rootPath) {
-        return
-      }
-      const refreshGeneration = workspaceRefreshGenerationRef.current + 1
-      workspaceRefreshGenerationRef.current = refreshGeneration
-
-      void workspacePersistence
-        .refreshWorkspaceFolder({
-          rootPath,
-          currentMainFilePath: currentRecord.mainFilePath
-        })
-        .then((nextDisk) => {
-          if (
-            !nextDisk ||
-            workspaceRefreshGenerationRef.current !== refreshGeneration ||
-            diskWorkspaceRecordRef.current?.rootPath !== rootPath
-          ) {
-            return
-          }
-
-          const latestBrowsingWorkspace = browsingWorkspaceRecordRef.current
-          const latestState = editorStateRef.current
-          const latestRecord =
-            latestBrowsingWorkspace?.rootPath === rootPath
-              ? latestBrowsingWorkspace
-              : latestState.workspace.rootPath === rootPath
-                ? createPersistedWorkspaceRecord({
-                    workspace: latestState.workspace,
-                    activeSourceFilePath: latestState.activeSourceFilePath,
-                    documentFileNavigationPolicy: latestState.documentFileNavigationPolicy
-                  })
-                : null
-          const latestPreviousDisk = diskWorkspaceRecordRef.current
-          if (!latestRecord || !latestPreviousDisk) {
-            return
-          }
-
-          const refreshedRecord = reconcileWorkspaceFolderSnapshot({
-            current: latestRecord,
-            previousDisk: latestPreviousDisk,
-            nextDisk
-          })
-          diskWorkspaceRecordRef.current = nextDisk
-          setWorkspaceFolderPaths(nextDisk.folders ?? [])
-
-          if (browsingWorkspaceRecordRef.current?.rootPath === rootPath) {
-            setBrowsingWorkspaceRecord(refreshedRecord)
-            return
-          }
-
-          const currentState = editorStateRef.current
-          const refreshedState = applyWorkspaceFolderRefreshToEditorState(
-            currentState,
-            refreshedRecord
-          )
-          if (refreshedState !== currentState) {
-            replaceEditorState(refreshedState)
-          }
-        })
-        .catch((error) => console.error('Workspace folder refresh failed', error))
-    })
-  }, [workspacePersistence, editorStateRef, setEditorState])
-
-  useEffect(() => {
     if (!workspacePersistence || !hasLoadedWorkspaceSession) {
       return
     }
@@ -294,63 +326,13 @@ export function useWorkspaceSession({
     workspaceRecentEntries
   ])
 
-  useEffect(() => {
-    if (!workspacePersistence || !hasLoadedWorkspaceSession) {
-      return
-    }
-
-    const saveTimeoutId = window.setTimeout(() => {
-      const browsingWorkspace = browsingWorkspaceRecordRef.current
-      const session =
-        browsingWorkspace?.mainFilePath === null
-          ? createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
-              record: browsingWorkspace,
-              sidebarCollapsed: isWorkspaceSidebarCollapsed,
-              mode: editorStateRef.current.mode === 'split' ? 'split' : 'document',
-              recentEntries: workspaceRecentEntriesRef.current
-            })
-          : createPersistedWorkspaceSessionFromEditorState({
-              state: editorStateRef.current,
-              sidebarCollapsed: isWorkspaceSidebarCollapsed,
-              recentEntries: workspaceRecentEntriesRef.current,
-              folders: workspaceFolderPathsRef.current
-            })
-      const filteredSession = {
-        ...session,
-        recentEntries: filterPersistedRecentEntriesByRemovedIds(
-          session.recentEntries,
-          removedRecentEntryIdsRef.current
-        )
-      }
-
-      void workspacePersistence
-        .saveSession(filteredSession)
-        .catch((error) => console.error('Workspace session save failed', error))
-    }, 250)
-
-    return () => {
-      window.clearTimeout(saveTimeoutId)
-    }
-  }, [
-    workspacePersistence,
-    hasLoadedWorkspaceSession,
-    editorState.workspace,
-    editorState.documentFileNavigationPolicy,
-    editorState.mode,
-    editorState.activeSourceFilePath,
-    browsingWorkspaceRecord,
-    workspaceRecentEntries,
-    workspaceFolderPaths,
-    isWorkspaceSidebarCollapsed
-  ])
-
   function handleRequestOpenItem(): Promise<'file' | 'workspace' | null> {
     if (!workspacePersistence) {
       return Promise.resolve(null)
     }
 
-    return workspacePersistence
-      .openWorkspaceItem()
+    return workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
+      .then((ready) => ready ? workspacePersistence.openWorkspaceItem() : null)
       .then((result) => {
         if (result) {
           applyPersistedWorkspaceOpenResult(result)
@@ -365,12 +347,35 @@ export function useWorkspaceSession({
   }
 
   function handleCreateDraftWorkspace(): void {
-    applyPersistedWorkspaceOpenResult(
-      createDraftWorkspaceOpenResult({
-        source: '',
-        now: Date.now()
-      })
-    )
+    void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow).then((ready) => {
+      if (!ready) return
+      applyPersistedWorkspaceOpenResult(
+        createDraftWorkspaceOpenResult({
+          source: '',
+          now: Date.now()
+        })
+      )
+    })
+  }
+
+  function handleSaveAsSuccess(
+    result: PersistedWorkspaceOpenResult,
+    previousEntry: PersistedRecentEntry | null
+  ): void {
+    if (previousEntry?.kind === 'untitled') {
+      const nextRecentEntries = removePersistedRecentEntry(
+        workspaceRecentEntriesRef.current,
+        previousEntry
+      )
+      workspaceRecentEntriesRef.current = nextRecentEntries
+      setWorkspaceRecentEntries(nextRecentEntries)
+      if (workspacePersistence) {
+        void workspacePersistence.deleteRecentEntry(previousEntry).catch((error) =>
+          console.error('Delete saved Draft data failed', error)
+        )
+      }
+    }
+    applyPersistedWorkspaceOpenResult(result)
   }
 
   function handleOpenRecentEntry(entry: PersistedRecentEntry): void {
@@ -378,8 +383,8 @@ export function useWorkspaceSession({
       return
     }
 
-    void workspacePersistence
-      .openRecentEntry(entry)
+    void workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
+      .then((ready) => ready ? workspacePersistence.openRecentEntry(entry) : null)
       .then((result) => {
         if (result) {
           applyPersistedWorkspaceOpenResult(result)
@@ -493,8 +498,7 @@ export function useWorkspaceSession({
   }
 
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
-    diskWorkspaceRecordRef.current =
-      result.recentEntry.kind === 'workspace' ? result.workspace : null
+    workspaceDurability.acceptOpenedWorkspace(result)
     setWorkspaceFolderPaths(
       result.recentEntry.kind === 'workspace' ? result.workspace.folders ?? [] : []
     )
@@ -870,8 +874,12 @@ export function useWorkspaceSession({
     browsingWorkspaceRecord,
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
+    hasUnsavedChanges: workspaceDurability.hasUnsavedChanges,
+    workspaceSaveIssue: workspaceDurability.issue,
     applyPersistedWorkspaceOpenResult,
     handleRequestOpenItem,
+    handleSaveWorkspace: workspaceDurability.save,
+    handleSaveWorkspaceAs: workspaceDurability.saveAs,
     handleCreateDraftWorkspace,
     handleOpenRecentEntry,
     handleDeleteRecentEntry,

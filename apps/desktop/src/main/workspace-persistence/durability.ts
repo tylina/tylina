@@ -1,0 +1,216 @@
+import { readFile } from 'node:fs/promises'
+import { basename, dirname, extname, join, relative, resolve } from 'node:path'
+
+import type {
+  PersistedWorkspaceOpenResult,
+  PersistedWorkspaceRecord,
+  WorkspaceSaveResult
+} from '../../shared/workspace-persistence'
+import { createTypstSourceSummary, isNodeErrorCode } from './normalization'
+import { isUntitledDraftRootPath } from './drafts'
+import { isPathInsideWorkspace } from './path-boundary'
+import {
+  createWorkspaceRecordFromFolder,
+  createWorkspaceRecordFromTypstFile
+} from './workspace-record'
+import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
+
+export async function writeExternalWorkspaceChanges({
+  workspace,
+  baseline
+}: {
+  workspace: PersistedWorkspaceRecord
+  baseline: PersistedWorkspaceRecord
+}): Promise<WorkspaceSaveResult> {
+  const rootPath = resolve(workspace.rootPath)
+  if (
+    isUntitledDraftRootPath(workspace.rootPath) ||
+    resolve(baseline.rootPath) !== rootPath
+  ) {
+    throw new Error('External workspace save requires a matching disk baseline')
+  }
+
+  const textWrites = Object.values(workspace.files).filter(
+    (file) => baseline.files[file.path]?.contents !== file.contents
+  )
+  const resourceWrites = Object.values(workspace.resources).filter(
+    (resource) =>
+      resource.contentsBase64 !== undefined &&
+      baseline.resources[resource.path]?.contentsBase64 !== resource.contentsBase64
+  )
+  const paths = [...textWrites.map((file) => file.path), ...resourceWrites.map((item) => item.path)]
+  assertWorkspacePaths(rootPath, paths)
+
+  const conflictPaths: string[] = []
+  for (const file of textWrites) {
+    const actual = await readOptionalFile(file.path)
+    const expected = baseline.files[file.path]
+    if (!expected ? actual !== null : actual?.toString('utf8') !== expected.contents) {
+      conflictPaths.push(file.path)
+    }
+  }
+  for (const resource of resourceWrites) {
+    const actual = await readOptionalFile(resource.path)
+    const expected = baseline.resources[resource.path]?.contentsBase64
+    if (expected === undefined ? actual !== null : actual?.toString('base64') !== expected) {
+      conflictPaths.push(resource.path)
+    }
+  }
+  if (conflictPaths.length > 0) {
+    return { status: 'conflict', paths: conflictPaths }
+  }
+
+  for (const file of textWrites) {
+    await writeAtomicTextFile(file.path, file.contents)
+  }
+  for (const resource of resourceWrites) {
+    await writeAtomicBufferFile(resource.path, Buffer.from(resource.contentsBase64!, 'base64'))
+  }
+
+  const savedWorkspace = await createWorkspaceRecordFromFolder(rootPath, workspace.mainFilePath)
+  if (!savedWorkspace) {
+    throw new Error('Saved workspace could not be read back from disk')
+  }
+  return {
+    status: 'saved',
+    workspace: preserveWorkspaceNavigation(savedWorkspace, workspace)
+  }
+}
+
+export async function writeWorkspaceAs({
+  workspace,
+  destinationPath,
+  now
+}: {
+  workspace: PersistedWorkspaceRecord
+  destinationPath: string
+  now: number
+}): Promise<WorkspaceSaveResult & { result?: PersistedWorkspaceOpenResult }> {
+  const mainFilePath = workspace.mainFilePath
+  const mainFile = mainFilePath ? workspace.files[mainFilePath] : null
+  if (!mainFilePath || !mainFile) {
+    throw new Error('Save As requires a Typst main file and destination')
+  }
+
+  const destinationExtension = extname(destinationPath)
+  if (destinationExtension && destinationExtension.toLowerCase() !== '.typ') {
+    throw new Error('Save As destination must be a .typ file')
+  }
+  const resolvedDestinationPath = resolve(
+    destinationExtension ? destinationPath : `${destinationPath}.typ`
+  )
+  if (isUntitledDraftRootPath(workspace.rootPath)) {
+    const mappedEntries = createDraftDestinationEntries({
+      workspace,
+      destinationPath: resolvedDestinationPath
+    })
+    const supportingConflicts: string[] = []
+    for (const entry of mappedEntries) {
+      if (entry.path === resolvedDestinationPath) continue
+      const actual = await readOptionalFile(entry.path)
+      if (actual !== null && !actual.equals(entry.contents)) {
+        supportingConflicts.push(entry.path)
+      }
+    }
+    if (supportingConflicts.length > 0) {
+      return { status: 'conflict', paths: supportingConflicts }
+    }
+    for (const entry of mappedEntries) {
+      await writeAtomicBufferFile(entry.path, entry.contents)
+    }
+  } else {
+    await writeAtomicTextFile(resolvedDestinationPath, mainFile.contents)
+  }
+
+  const savedWorkspace = isUntitledDraftRootPath(workspace.rootPath)
+    ? await createWorkspaceRecordFromFolder(dirname(resolvedDestinationPath), resolvedDestinationPath)
+    : await createWorkspaceRecordFromTypstFile(resolvedDestinationPath)
+  if (!savedWorkspace) {
+    throw new Error('Saved Typst file could not be opened')
+  }
+  const result: PersistedWorkspaceOpenResult = {
+    workspace: savedWorkspace,
+    recentEntry: {
+      kind: 'file',
+      rootPath: resolvedDestinationPath,
+      mainFilePath: resolvedDestinationPath,
+      label: basename(resolvedDestinationPath),
+      contentSummary: createTypstSourceSummary(
+        savedWorkspace.files[resolvedDestinationPath]?.contents
+      ),
+      updatedAt: now
+    }
+  }
+  return { status: 'saved', workspace: savedWorkspace, result }
+}
+
+function createDraftDestinationEntries({
+  workspace,
+  destinationPath
+}: {
+  workspace: PersistedWorkspaceRecord
+  destinationPath: string
+}): Array<{ path: string; contents: Buffer }> {
+  const rootPath = resolve(workspace.rootPath)
+  const destinationRootPath = dirname(destinationPath)
+  const entries = new Map<string, Buffer>()
+
+  for (const file of Object.values(workspace.files)) {
+    assertWorkspacePaths(rootPath, [file.path])
+    const path = file.path === workspace.mainFilePath
+      ? destinationPath
+      : join(destinationRootPath, relative(rootPath, resolve(file.path)))
+    addMappedEntry(entries, path, Buffer.from(file.contents, 'utf8'))
+  }
+  for (const resource of Object.values(workspace.resources)) {
+    if (resource.contentsBase64 === undefined) continue
+    assertWorkspacePaths(rootPath, [resource.path])
+    const path = join(destinationRootPath, relative(rootPath, resolve(resource.path)))
+    addMappedEntry(entries, path, Buffer.from(resource.contentsBase64, 'base64'))
+  }
+
+  return Array.from(entries, ([path, contents]) => ({ path, contents }))
+}
+
+function addMappedEntry(entries: Map<string, Buffer>, path: string, contents: Buffer): void {
+  const resolvedPath = resolve(path)
+  if (entries.has(resolvedPath)) {
+    throw new Error(`Multiple draft entries map to ${resolvedPath}`)
+  }
+  entries.set(resolvedPath, contents)
+}
+
+function assertWorkspacePaths(rootPath: string, paths: string[]): void {
+  if (
+    paths.some((path) =>
+      !isPathInsideWorkspace({ rootPath, path: resolve(path), allowRoot: false })
+    )
+  ) {
+    throw new Error('Workspace save contains a path outside its root')
+  }
+}
+
+async function readOptionalFile(path: string): Promise<Buffer | null> {
+  try {
+    return await readFile(path)
+  } catch (error) {
+    if (isNodeErrorCode(error, 'ENOENT')) return null
+    throw error
+  }
+}
+
+function preserveWorkspaceNavigation(
+  saved: PersistedWorkspaceRecord,
+  current: PersistedWorkspaceRecord
+): PersistedWorkspaceRecord {
+  return {
+    ...saved,
+    activeSourceFilePath:
+      current.activeSourceFilePath && saved.files[current.activeSourceFilePath]
+        ? current.activeSourceFilePath
+        : saved.mainFilePath,
+    ...(current.documentFileNavigationPolicy
+      ? { documentFileNavigationPolicy: current.documentFileNavigationPolicy }
+      : {})
+  }
+}

@@ -102,7 +102,8 @@ export function createWorkspaceSidebarModel({
   workspaceFolderPaths,
   isCollapsed = false,
   locale = 'en',
-  documentFileNavigationPolicy
+  documentFileNavigationPolicy,
+  activeWorkspaceHasUnsavedChanges
 }: {
   workspaces: WorkspaceState[]
   browsingWorkspace?: PersistedWorkspaceRecord | null
@@ -113,6 +114,7 @@ export function createWorkspaceSidebarModel({
   isCollapsed?: boolean
   locale?: string
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
+  activeWorkspaceHasUnsavedChanges?: boolean
 }): WorkspaceSidebarModel {
   const activeRootPath =
     activeWorkspaceRootPath ?? browsingWorkspace?.rootPath ?? workspaces[0]?.rootPath
@@ -133,6 +135,10 @@ export function createWorkspaceSidebarModel({
           workspace.rootPath === activeRootPath
             ? documentFileNavigationPolicy
             : undefined,
+        hasUnsavedChanges:
+          workspace.rootPath === activeRootPath
+            ? activeWorkspaceHasUnsavedChanges
+            : undefined,
         locale
       })
     ),
@@ -147,6 +153,10 @@ export function createWorkspaceSidebarModel({
               browsingWorkspace.rootPath === activeRootPath
                 ? workspaceFolderPaths ?? browsingWorkspace.folders
                 : browsingWorkspace.folders,
+            hasUnsavedChanges:
+              browsingWorkspace.rootPath === activeRootPath
+                ? activeWorkspaceHasUnsavedChanges
+                : undefined,
             locale
           })
         ]
@@ -176,12 +186,14 @@ function createWorkspaceSidebarWorkspaceFromRecord({
   isActive,
   activeFilePath,
   folderPaths,
+  hasUnsavedChanges,
   locale
 }: {
   workspace: PersistedWorkspaceRecord
   isActive: boolean
   activeFilePath?: string | null
   folderPaths?: string[]
+  hasUnsavedChanges?: boolean
   locale: string
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
@@ -210,7 +222,7 @@ function createWorkspaceSidebarWorkspaceFromRecord({
     rootPath: workspace.rootPath,
     isActive,
     isVirtual: kind === 'untitled',
-    hasUnsavedChanges: kind === 'untitled',
+    hasUnsavedChanges: hasUnsavedChanges ?? (kind === 'untitled'),
     sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
     resourceCount: resources.length,
     entryCount: files.length + resources.length,
@@ -236,6 +248,7 @@ function createWorkspaceSidebarWorkspace({
   activeFilePath,
   folderPaths,
   documentFileNavigationPolicy = createDefaultDocumentFileNavigationPolicy(),
+  hasUnsavedChanges,
   locale
 }: {
   workspace: WorkspaceState
@@ -243,6 +256,7 @@ function createWorkspaceSidebarWorkspace({
   activeFilePath?: string
   folderPaths?: string[]
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
+  hasUnsavedChanges?: boolean
   locale: string
 }): WorkspaceSidebarWorkspace {
   const normalizedRoot = normalizePath(workspace.rootPath)
@@ -262,7 +276,8 @@ function createWorkspaceSidebarWorkspace({
     rootPath: workspace.rootPath,
     isActive,
     isVirtual: kind === 'untitled',
-    hasUnsavedChanges: kind === 'untitled' || workspace.sourceRevision > 0,
+    hasUnsavedChanges:
+      hasUnsavedChanges ?? (kind === 'untitled' || workspace.sourceRevision > 0),
     sourceFileCount: files.filter((path) => path.endsWith('.typ')).length,
     resourceCount: resources.length,
     entryCount: files.length + resources.length,

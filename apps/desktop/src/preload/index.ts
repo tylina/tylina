@@ -88,6 +88,25 @@ const api: TylinaApi = {
     }
   },
   applicationMenu: {
+    onNewDraft(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.newDraft, handler)
+    },
+    onOpenWorkspaceItem(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.openWorkspaceItem, handler)
+    },
+    onOpenRecentEntry(handler) {
+      const listener = (_event: IpcRendererEvent, entry: unknown): void => {
+        handler(entry as Parameters<typeof handler>[0])
+      }
+      ipcRenderer.on(APPLICATION_MENU_CHANNELS.openRecentEntry, listener)
+      return () => ipcRenderer.removeListener(APPLICATION_MENU_CHANNELS.openRecentEntry, listener)
+    },
+    onSaveWorkspace(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.saveWorkspace, handler)
+    },
+    onSaveWorkspaceAs(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.saveWorkspaceAs, handler)
+    },
     onSetSplitView(handler) {
       return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSplitView, handler)
     },
@@ -99,6 +118,9 @@ const api: TylinaApi = {
     },
     updateDisplayState(state) {
       ipcRenderer.send(APPLICATION_MENU_CHANNELS.updateDisplayState, state)
+    },
+    updateFileState(state) {
+      ipcRenderer.send(APPLICATION_MENU_CHANNELS.updateFileState, state)
     }
   },
   editorCommands: {
@@ -442,6 +464,12 @@ const api: TylinaApi = {
     saveSession(session) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.saveSession, session)
     },
+    saveWorkspace(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.saveWorkspace, request)
+    },
+    saveWorkspaceAs(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.saveWorkspaceAs, request)
+    },
     openWorkspaceItem() {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openWorkspaceItem)
     },
@@ -629,6 +657,12 @@ const api: TylinaApi = {
 contextBridge.exposeInMainWorld('tylina', api)
 
 function onTerminalCommand(channel: string, handler: () => void): () => void {
+  const listener = (): void => handler()
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
+function onCommand(channel: string, handler: () => void): () => void {
   const listener = (): void => handler()
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)

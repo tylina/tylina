@@ -49,6 +49,11 @@ describe('application menu', () => {
     const onOpenWebsite = vi.fn()
     const onOpenFeedback = vi.fn()
     const onOpenAbout = vi.fn()
+    const onNewDraft = vi.fn()
+    const onOpenWorkspaceItem = vi.fn()
+    const onOpenRecentEntry = vi.fn()
+    const onSaveWorkspace = vi.fn()
+    const onSaveWorkspaceAs = vi.fn()
     const menu = createApplicationMenuTemplate({
       appName: 'Tylina',
       platform: 'linux',
@@ -81,6 +86,7 @@ describe('application menu', () => {
         sidebarVisible: true,
         terminalVisible: false
       },
+      fileState: { canSave: true, recentEntries: [] },
       onSetWhitespaceHintDisplay,
       onSetDocumentBlockControlMode,
       onSetColorTheme,
@@ -110,6 +116,11 @@ describe('application menu', () => {
       onQuickExportPdf,
       onOpenExportTool,
       onOpenImportTool,
+      onNewDraft,
+      onOpenWorkspaceItem,
+      onOpenRecentEntry,
+      onSaveWorkspace,
+      onSaveWorkspaceAs,
       onUndo,
       onRedo,
       onPaste,
@@ -140,7 +151,8 @@ describe('application menu', () => {
     ])
 
     const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
-    fileItems[0].click?.({} as never, undefined as never, {} as never)
+    fileItems.find((item) => item.label === 'Import Content…')
+      ?.click?.({} as never, undefined as never, {} as never)
     expect(onOpenImportTool).toHaveBeenCalledOnce()
     const exportItems = expectSubmenuItems(
       fileItems.find((item) => item.label === 'Export')

@@ -268,9 +268,13 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 
 普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
+真实 File/Workspace 的 canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先刷新外部写入或持久化 Draft session。
+
+Draft 的 Save/Save As 由 main 的原生 `.typ` dialog 选择目标。主文件映射到所选文件名，其余 Draft file/resource 按虚拟 Draft root 下的相对路径复制到目标目录；辅助目标已有不同内容时整个操作拒绝覆盖。成功回读后 renderer 切换到新的 File 身份，再删除旧 Draft storage 并迁移 app-data history 身份。
+
 打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
 
-Help 菜单打开的 locale-specific 内置资源目录也是普通显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile、recent 与 view-preserving workspace open 生命周期。
+Help 菜单打开的 locale-specific 内置资源目录也是显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile 与 view-preserving workspace open 生命周期；安装资源在磁盘上只读，实验性修改只能保留在当前 canonical session 或通过 Save As 写到用户选择的位置。
 
 Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 

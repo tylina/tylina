@@ -263,12 +263,14 @@ Typesetter 的 magnifier、色觉模拟和 centered scrolling 值得作为阅读
 ## Draft、文件与工作区
 
 - Draft 是 Tylina app data 中的真实 `.typ` 文件，可以有多个、可改名、自动恢复。
-- 只有 Save、Save As 或明确保存动作才把 Draft 移到用户选择的位置。
-- 单文件直接编辑该文件。
+- Draft 的 `Cmd/Ctrl+S` 与 Save As 都打开原生 `.typ` 保存框；成功后把 Draft 及其相对文件/资源写到所选位置，并把当前文档切换为该真实文件。
+- 单文件和 Workspace 在短暂输入空闲后自动原子写回，`Cmd/Ctrl+S` 立即刷新；保存不等待编译成功，临时不完整的合法源码编辑状态也必须落盘。
+- 写回前比较打开或上次成功保存时的磁盘 baseline。文件同时被其它程序修改时暂停自动保存、保留当前内存与恢复副本，并提供 Save As，不能静默覆盖外部内容。
 - Workspace 打开目录后可以没有 main；用户双击 `.typ` 才设为 main。第一次选择 main 进入 Document-only；已有 main 后再双击切换，只改变编译入口并保持当前 Document 或 Split 模式，不能先按单击语义打开 Source。重新打开时可以恢复上次 main。
 - Main、Ignore in Document 与 Focus in Document 属于 Tylina app-data 中的 workspace session 偏好；真实项目旁不写 metadata。文件/目录重命名时这些路径随 workspace path remap，删除文件时清理失效角色。
 - 打开新的目录时，旧 Source 与 Document 立即退出，不继续显示上一个项目内容。
 - 文件选择器优先回到上次打开位置的同级目录，减少重复导航。
+- File 菜单至少提供 New、Open、Open Recent、Save、Save As、Import、Export 与 Close；菜单命令与侧栏入口复用同一 workspace 切换和持久化流程。
 
 ## Loading、Pending 与错误
 

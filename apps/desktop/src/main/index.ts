@@ -40,6 +40,7 @@ import {
   selectImageFile,
   selectTemplateProjectFolder,
   selectTypstFile,
+  selectWorkspaceSaveFile,
   selectWorkspaceFolder,
   selectWorkspaceItem
 } from './application/dialogs'
@@ -86,9 +87,12 @@ import { WORKSPACE_TERMINAL_CHANNELS } from '../shared/workspace-terminal'
 import {
   APPLICATION_MENU_CHANNELS,
   DEFAULT_APPLICATION_MENU_DISPLAY_STATE,
+  DEFAULT_APPLICATION_MENU_FILE_STATE,
   DISPLAY_MENU_ITEM_IDS,
   normalizeApplicationMenuDisplayState,
-  type ApplicationMenuDisplayState
+  normalizeApplicationMenuFileState,
+  type ApplicationMenuDisplayState,
+  type ApplicationMenuFileState
 } from '../shared/application-menu'
 import { createPresenterService, registerPresenterIpc } from './presenter/service'
 import { PRESENTER_CHANNELS } from '../shared/presenter'
@@ -138,6 +142,9 @@ let localePreference: LocalePreference = 'system'
 let applicationMenuDisplayState: ApplicationMenuDisplayState = {
   ...DEFAULT_APPLICATION_MENU_DISPLAY_STATE
 }
+let applicationMenuFileState: ApplicationMenuFileState = {
+  ...DEFAULT_APPLICATION_MENU_FILE_STATE
+}
 
 if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
@@ -155,6 +162,7 @@ const workspacePersistenceService = createWorkspacePersistenceService({
   selectWorkspaceItem,
   selectTypstFile,
   selectWorkspaceFolder,
+  selectWorkspaceSaveFile,
   revealPathInFinder: (path) => shell.showItemInFolder(path),
   showPathInfo: hostPathActions.showPathInfo,
   openPath: hostPathActions.openPath,
@@ -175,6 +183,12 @@ ipcMain.on(APPLICATION_MENU_CHANNELS.updateDisplayState, (_event, value: unknown
   if (!state) return
   applicationMenuDisplayState = state
   updateApplicationMenuDisplayChecks(state)
+})
+ipcMain.on(APPLICATION_MENU_CHANNELS.updateFileState, (_event, value: unknown) => {
+  const state = normalizeApplicationMenuFileState(value)
+  if (!state || JSON.stringify(state) === JSON.stringify(applicationMenuFileState)) return
+  applicationMenuFileState = state
+  void refreshApplicationMenu()
 })
 const templateGalleryService = createTemplateGalleryService({
   templateStateFilePath: workspacePersistencePaths.templateStateFilePath,
@@ -375,6 +389,7 @@ async function refreshApplicationMenu(): Promise<void> {
         locale,
         localePreference,
         displayState: applicationMenuDisplayState,
+        fileState: applicationMenuFileState,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetDocumentBlockControlMode: setDocumentBlockControlMode,
         onSetColorTheme: setColorTheme,
@@ -401,6 +416,20 @@ async function refreshApplicationMenu(): Promise<void> {
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
         onOpenImportTool: () => showRendererAction(CONTENT_IMPORT_CHANNELS.showTool),
+        onNewDraft: () => showRendererAction(APPLICATION_MENU_CHANNELS.newDraft),
+        onOpenWorkspaceItem: () => showRendererAction(
+          APPLICATION_MENU_CHANNELS.openWorkspaceItem
+        ),
+        onOpenRecentEntry: (entry) => showRendererAction(
+          APPLICATION_MENU_CHANNELS.openRecentEntry,
+          entry
+        ),
+        onSaveWorkspace: () => showRendererAction(
+          APPLICATION_MENU_CHANNELS.saveWorkspace
+        ),
+        onSaveWorkspaceAs: () => showRendererAction(
+          APPLICATION_MENU_CHANNELS.saveWorkspaceAs
+        ),
         onTogglePrefixArea: () => showRendererAction(
           EDITOR_COMMAND_CHANNELS.togglePrefixArea
         ),

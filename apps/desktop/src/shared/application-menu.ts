@@ -1,8 +1,16 @@
+import type { PersistedRecentEntry } from './workspace-persistence'
+
 export const APPLICATION_MENU_CHANNELS = {
+  newDraft: 'tylina:application-menu:new-draft',
+  openWorkspaceItem: 'tylina:application-menu:open-workspace-item',
+  openRecentEntry: 'tylina:application-menu:open-recent-entry',
+  saveWorkspace: 'tylina:application-menu:save-workspace',
+  saveWorkspaceAs: 'tylina:application-menu:save-workspace-as',
   setSplitView: 'tylina:application-menu:set-split-view',
   setSlidesMode: 'tylina:application-menu:set-slides-mode',
   setSidebarVisible: 'tylina:application-menu:set-sidebar-visible',
-  updateDisplayState: 'tylina:application-menu:update-display-state'
+  updateDisplayState: 'tylina:application-menu:update-display-state',
+  updateFileState: 'tylina:application-menu:update-file-state'
 } as const
 
 export const DISPLAY_MENU_ITEM_IDS = {
@@ -19,6 +27,16 @@ export interface ApplicationMenuDisplayState {
   terminalVisible: boolean
 }
 
+export interface ApplicationMenuFileState {
+  canSave: boolean
+  recentEntries: PersistedRecentEntry[]
+}
+
+export const DEFAULT_APPLICATION_MENU_FILE_STATE: ApplicationMenuFileState = {
+  canSave: false,
+  recentEntries: []
+}
+
 export const DEFAULT_APPLICATION_MENU_DISPLAY_STATE: ApplicationMenuDisplayState = {
   splitView: false,
   slidesMode: false,
@@ -27,10 +45,16 @@ export const DEFAULT_APPLICATION_MENU_DISPLAY_STATE: ApplicationMenuDisplayState
 }
 
 export interface ApplicationMenuApi {
+  onNewDraft(handler: () => void): () => void
+  onOpenWorkspaceItem(handler: () => void): () => void
+  onOpenRecentEntry(handler: (entry: PersistedRecentEntry) => void): () => void
+  onSaveWorkspace(handler: () => void): () => void
+  onSaveWorkspaceAs(handler: () => void): () => void
   onSetSplitView(handler: (visible: boolean) => void): () => void
   onSetSlidesMode(handler: (visible: boolean) => void): () => void
   onSetSidebarVisible(handler: (visible: boolean) => void): () => void
   updateDisplayState(state: ApplicationMenuDisplayState): void
+  updateFileState(state: ApplicationMenuFileState): void
 }
 
 export function normalizeApplicationMenuDisplayState(
@@ -49,6 +73,27 @@ export function normalizeApplicationMenuDisplayState(
     sidebarVisible: value.sidebarVisible,
     terminalVisible: value.terminalVisible
   }
+}
+
+export function normalizeApplicationMenuFileState(
+  value: unknown
+): ApplicationMenuFileState | null {
+  if (!isRecord(value) || typeof value.canSave !== 'boolean' || !Array.isArray(value.recentEntries)) {
+    return null
+  }
+  const recentEntries = value.recentEntries.filter(isPersistedRecentEntry)
+  return { canSave: value.canSave, recentEntries }
+}
+
+function isPersistedRecentEntry(value: unknown): value is PersistedRecentEntry {
+  if (!isRecord(value)) return false
+  return (
+    (value.kind === 'untitled' || value.kind === 'workspace' || value.kind === 'file') &&
+    typeof value.rootPath === 'string' &&
+    (value.mainFilePath === null || typeof value.mainFilePath === 'string') &&
+    typeof value.label === 'string' &&
+    typeof value.updatedAt === 'number'
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

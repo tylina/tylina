@@ -22,8 +22,10 @@ import type {
 } from '../../shared/editor-commands'
 import {
   DISPLAY_MENU_ITEM_IDS,
-  type ApplicationMenuDisplayState
+  type ApplicationMenuDisplayState,
+  type ApplicationMenuFileState
 } from '../../shared/application-menu'
+import type { PersistedRecentEntry } from '../../shared/workspace-persistence'
 import type { ClipboardPasteMode } from '../../shared/clipboard'
 import {
   HELP_GUIDE_DOCUMENTS,
@@ -42,6 +44,7 @@ export function createApplicationMenuTemplate({
   locale,
   localePreference,
   displayState,
+  fileState,
   onSetWhitespaceHintDisplay,
   onSetDocumentBlockControlMode,
   onSetColorTheme,
@@ -65,6 +68,11 @@ export function createApplicationMenuTemplate({
   onQuickExportPdf,
   onOpenExportTool,
   onOpenImportTool,
+  onNewDraft,
+  onOpenWorkspaceItem,
+  onOpenRecentEntry,
+  onSaveWorkspace,
+  onSaveWorkspaceAs,
   onTogglePrefixArea,
   onSetSplitView,
   onSetSlidesMode,
@@ -97,6 +105,7 @@ export function createApplicationMenuTemplate({
   locale: AppLocale
   localePreference: LocalePreference
   displayState: ApplicationMenuDisplayState
+  fileState: ApplicationMenuFileState
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetDocumentBlockControlMode: (mode: DocumentBlockControlMode) => void
   onSetColorTheme: (theme: ColorThemePreference) => void
@@ -120,6 +129,11 @@ export function createApplicationMenuTemplate({
   onQuickExportPdf: () => void
   onOpenExportTool: () => void
   onOpenImportTool: () => void
+  onNewDraft: () => void
+  onOpenWorkspaceItem: () => void
+  onOpenRecentEntry: (entry: PersistedRecentEntry) => void
+  onSaveWorkspace: () => void
+  onSaveWorkspaceAs: () => void
   onTogglePrefixArea: () => void
   onSetSplitView: (visible: boolean) => void
   onSetSlidesMode: (visible: boolean) => void
@@ -197,6 +211,39 @@ export function createApplicationMenuTemplate({
     {
       label: translate(locale, 'menu.file'),
       submenu: [
+        {
+          label: translate(locale, 'menu.newDraft'),
+          accelerator: 'CmdOrCtrl+N',
+          click: onNewDraft
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.open'),
+          accelerator: 'CmdOrCtrl+O',
+          click: onOpenWorkspaceItem
+        },
+        {
+          label: translate(locale, 'menu.openRecent'),
+          submenu: createOpenRecentSubmenu({
+            entries: fileState.recentEntries,
+            locale,
+            onOpen: onOpenRecentEntry
+          })
+        },
+        { type: 'separator' },
+        {
+          label: translate(locale, 'menu.save'),
+          accelerator: 'CmdOrCtrl+S',
+          enabled: fileState.canSave,
+          click: onSaveWorkspace
+        },
+        {
+          label: translate(locale, 'menu.saveAs'),
+          accelerator: 'CmdOrCtrl+Shift+S',
+          enabled: fileState.canSave,
+          click: onSaveWorkspaceAs
+        },
+        { type: 'separator' },
         {
           label: translate(locale, 'menu.importTool'),
           click: onOpenImportTool
@@ -415,6 +462,29 @@ export function createApplicationMenuTemplate({
       ]
     }
   ]
+}
+
+function createOpenRecentSubmenu({
+  entries,
+  locale,
+  onOpen
+}: {
+  entries: PersistedRecentEntry[]
+  locale: AppLocale
+  onOpen: (entry: PersistedRecentEntry) => void
+}): MenuItemConstructorOptions[] {
+  const recentEntries = [...entries]
+    .filter((entry) => !entry.readOnly)
+    .sort((left, right) => right.updatedAt - left.updatedAt)
+    .slice(0, 10)
+  if (recentEntries.length === 0) {
+    return [{ label: translate(locale, 'menu.noRecent'), enabled: false }]
+  }
+  return recentEntries.map((entry) => ({
+    label: entry.label,
+    sublabel: entry.kind === 'file' ? entry.rootPath : undefined,
+    click: () => onOpen(entry)
+  }))
 }
 
 function createInsertSubmenu({

@@ -1,0 +1,92 @@
+import { useEffect } from 'react'
+import type { MutableRefObject } from 'react'
+
+import type { EditorState } from '../editor/state'
+import type {
+  PersistedWorkspaceRecord,
+  WorkspacePersistenceApi
+} from '../../../shared/workspace-persistence'
+import { createPersistedWorkspaceRecord } from './persistence-model'
+
+export interface WorkspaceFolderDiskChange {
+  rootPath: string
+  current: PersistedWorkspaceRecord
+  previousDisk: PersistedWorkspaceRecord
+  nextDisk: PersistedWorkspaceRecord
+}
+
+export function useWorkspaceFolderChanges({
+  api,
+  browsingWorkspaceRef,
+  editorStateRef,
+  diskWorkspaceRef,
+  refreshGenerationRef,
+  onChange
+}: {
+  api: WorkspacePersistenceApi | undefined
+  browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  editorStateRef: MutableRefObject<EditorState>
+  diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  refreshGenerationRef: MutableRefObject<number>
+  onChange(change: WorkspaceFolderDiskChange): void
+}): void {
+  useEffect(() => {
+    if (!api) return
+    return api.onWorkspaceFolderChanged(({ rootPath }) => {
+      const browsingWorkspace = browsingWorkspaceRef.current
+      const state = editorStateRef.current
+      const current = browsingWorkspace?.rootPath === rootPath
+        ? browsingWorkspace
+        : state.workspace.rootPath === rootPath
+          ? createPersistedWorkspaceRecord({
+              workspace: state.workspace,
+              activeSourceFilePath: state.activeSourceFilePath,
+              documentFileNavigationPolicy: state.documentFileNavigationPolicy
+            })
+          : null
+      const previousDisk = diskWorkspaceRef.current
+      if (!current || !previousDisk || previousDisk.rootPath !== rootPath) return
+
+      const refreshGeneration = refreshGenerationRef.current + 1
+      refreshGenerationRef.current = refreshGeneration
+      void api.refreshWorkspaceFolder({
+        rootPath,
+        currentMainFilePath: current.mainFilePath
+      }).then((nextDisk) => {
+        if (
+          !nextDisk ||
+          refreshGenerationRef.current !== refreshGeneration ||
+          diskWorkspaceRef.current?.rootPath !== rootPath
+        ) return
+
+        const latestBrowsingWorkspace = browsingWorkspaceRef.current
+        const latestState = editorStateRef.current
+        const latestCurrent = latestBrowsingWorkspace?.rootPath === rootPath
+          ? latestBrowsingWorkspace
+          : latestState.workspace.rootPath === rootPath
+            ? createPersistedWorkspaceRecord({
+                workspace: latestState.workspace,
+                activeSourceFilePath: latestState.activeSourceFilePath,
+                documentFileNavigationPolicy: latestState.documentFileNavigationPolicy
+              })
+            : null
+        const latestPreviousDisk = diskWorkspaceRef.current
+        if (latestCurrent && latestPreviousDisk) {
+          onChange({
+            rootPath,
+            current: latestCurrent,
+            previousDisk: latestPreviousDisk,
+            nextDisk
+          })
+        }
+      }).catch((error) => console.error('Workspace folder refresh failed', error))
+    })
+  }, [
+    api,
+    browsingWorkspaceRef,
+    editorStateRef,
+    diskWorkspaceRef,
+    refreshGenerationRef,
+    onChange
+  ])
+}

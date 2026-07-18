@@ -1,0 +1,47 @@
+import { randomUUID } from 'node:crypto'
+import { chmod, mkdir, open, rename, rm, stat } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+export async function writeAtomicTextFile(path: string, contents: string): Promise<void> {
+  await writeAtomicFile(path, contents, 'utf8')
+}
+
+export async function writeAtomicBufferFile(
+  path: string,
+  contents: Uint8Array
+): Promise<void> {
+  await writeAtomicFile(path, contents)
+}
+
+async function writeAtomicFile(
+  path: string,
+  contents: string | Uint8Array,
+  encoding?: BufferEncoding
+): Promise<void> {
+  await mkdir(dirname(path), { recursive: true })
+  const existingMode = await stat(path).then((value) => value.mode).catch(() => undefined)
+  const temporaryPath = `${path}.tylina-${process.pid}-${randomUUID()}.tmp`
+  const handle = await open(temporaryPath, 'wx', existingMode)
+  let prepared = false
+
+  try {
+    await handle.writeFile(contents, encoding ? { encoding } : undefined)
+    await handle.sync()
+    prepared = true
+  } finally {
+    await handle.close()
+    if (!prepared) {
+      await rm(temporaryPath, { force: true }).catch(() => undefined)
+    }
+  }
+
+  try {
+    if (existingMode !== undefined) {
+      await chmod(temporaryPath, existingMode)
+    }
+    await rename(temporaryPath, path)
+  } catch (error) {
+    await rm(temporaryPath, { force: true }).catch(() => undefined)
+    throw error
+  }
+}
