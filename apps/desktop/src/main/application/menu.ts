@@ -243,6 +243,11 @@ export function createApplicationMenuTemplate({
           enabled: fileState.canSave,
           click: onSaveWorkspaceAs
         },
+        {
+          label: translate(locale, 'menu.history'),
+          enabled: fileState.canShowHistory,
+          click: onOpenHistory
+        },
         { type: 'separator' },
         {
           label: translate(locale, 'menu.importTool'),
@@ -280,12 +285,6 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.redo'),
           accelerator: platform === 'darwin' ? 'CmdOrCtrl+Shift+Z' : 'CmdOrCtrl+Y',
           click: onRedo
-        },
-        { type: 'separator' },
-        {
-          label: translate(locale, 'menu.history'),
-          enabled: fileState.canShowHistory,
-          click: onOpenHistory
         },
         { type: 'separator' },
         { role: 'cut' },

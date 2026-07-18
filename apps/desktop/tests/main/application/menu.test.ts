@@ -151,6 +151,10 @@ describe('application menu', () => {
     ])
 
     const fileItems = expectSubmenuItems(menu.find((item) => item.label === 'File'))
+    const historyItem = fileItems.find((item) => item.label === 'Version History…')
+    historyItem?.click?.({} as never, undefined as never, {} as never)
+    expect(historyItem?.enabled).toBe(true)
+    expect(onOpenHistory).toHaveBeenCalledOnce()
     fileItems.find((item) => item.label === 'Import Content…')
       ?.click?.({} as never, undefined as never, {} as never)
     expect(onOpenImportTool).toHaveBeenCalledOnce()
@@ -335,17 +339,14 @@ describe('application menu', () => {
     expect(editItems[1]).not.toHaveProperty('role')
     expect(onUndo).toHaveBeenCalledOnce()
     expect(onRedo).toHaveBeenCalledOnce()
-    editItems[3].click?.({} as never, undefined as never, {} as never)
-    expect(editItems[3].label).toBe('Version History…')
-    expect(editItems[3].enabled).toBe(true)
-    expect(onOpenHistory).toHaveBeenCalledOnce()
-    expect(editItems[8]).toMatchObject({
+    expect(editItems.find((item) => item.label === 'Version History…')).toBeUndefined()
+    expect(editItems[6]).toMatchObject({
       label: 'Paste as Plain Text',
       accelerator: 'CmdOrCtrl+Shift+V'
     })
+    editItems[6].click?.({} as never, undefined as never, {} as never)
+    editItems[7].click?.({} as never, undefined as never, {} as never)
     editItems[8].click?.({} as never, undefined as never, {} as never)
-    editItems[9].click?.({} as never, undefined as never, {} as never)
-    editItems[10].click?.({} as never, undefined as never, {} as never)
     expect(onPaste.mock.calls).toEqual([
       ['plain-text'],
       ['rich-text'],
