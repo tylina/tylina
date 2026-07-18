@@ -3,35 +3,101 @@ name: Release
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build
+        required: true
+        type: string
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}-${{ inputs.tag }}
+  cancel-in-progress: false
 
 jobs:
+  validate:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      sha: ${{ steps.release.outputs.sha }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release commit
+        id: release
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            tag="$REQUESTED_TAG"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+
+          git fetch --force origin main:refs/remotes/origin/main --tags
+          git show-ref --verify --quiet "refs/tags/$tag" || {
+            echo "Release tag $tag does not exist." >&2
+            exit 1
+          }
+
+          sha="$(git rev-parse "refs/tags/$tag^{commit}")"
+          git merge-base --is-ancestor "$sha" refs/remotes/origin/main || {
+            echo "Release tag $tag does not point to a commit on main." >&2
+            exit 1
+          }
+
+          node scripts/verify-release-version.mjs "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.name }}
+    needs: validate
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: macOS-arm64
             os: macos-15
+            platform: macOS
             builderArgs: --mac --arm64
           - name: macOS-x64
             os: macos-15-intel
+            platform: macOS
             builderArgs: --mac --x64
+          - name: Windows-arm64
+            os: windows-11-arm
+            platform: Windows
+            builderArgs: --win --arm64
           - name: Windows-x64
             os: windows-latest
+            platform: Windows
             builderArgs: --win --x64
+          - name: Linux-arm64
+            os: ubuntu-22.04-arm
+            platform: Linux
+            builderArgs: --linux --arm64
           - name: Linux-x64
-            os: ubuntu-latest
+            os: ubuntu-22.04
+            platform: Linux
             builderArgs: --linux --x64
 
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
 
       - uses: pnpm/action-setup@v4
         with:
@@ -54,10 +120,12 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-release-
 
       - run: pnpm install --frozen-lockfile
-      - run: node scripts/verify-release-version.mjs "${{ github.ref_name }}"
-      - run: pnpm prepare:desktop-runtime
+      - run: node scripts/verify-release-version.mjs "${{ needs.validate.outputs.tag }}"
       - run: pnpm build
-      - name: Build installers
+      - run: pnpm prepare:desktop-runtime
+
+      - name: Build macOS installers
+        if: matrix.platform == 'macOS'
         run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
         env:
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -65,8 +133,17 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+
+      - name: Build Windows installer
+        if: matrix.platform == 'Windows'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+
+      - name: Build Linux packages
+        if: matrix.platform == 'Linux'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
 
       - uses: actions/upload-artifact@v4
         with:
@@ -82,8 +159,14 @@ jobs:
             release/*.blockmap
 
   publish:
-    needs: build
+    name: Publish GitHub release
+    needs:
+      - validate
+      - build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/download-artifact@v4
@@ -92,7 +175,25 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Create GitHub release
-        run: gh release create "$GITHUB_REF_NAME" release/* --verify-tag --generate-notes --title "Tylina $GITHUB_REF_NAME"
+      - name: Create checksums
+        shell: bash
+        run: |
+          find release -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 \
+            | sort -z \
+            | xargs -0 sha256sum \
+            | sed 's#release/##' > release/SHA256SUMS.txt
+
+      - name: Publish release assets
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release/* \
+              --verify-tag \
+              --generate-notes \
+              --title "Tylina $RELEASE_TAG"
+          fi
