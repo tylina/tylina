@@ -19,10 +19,6 @@ concurrency:
   group: release-${{ github.ref }}-${{ inputs.ref }}
   cancel-in-progress: false
 
-env:
-  electron_config_cache: ${{ github.workspace }}/.cache/electron
-  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
-
 jobs:
   validate:
     name: Validate release input
@@ -146,31 +142,51 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - name: Cache Electron and packaging downloads
-        uses: actions/cache@v4
+      - name: Restore Electron and packaging downloads
+        id: desktop-downloads
+        uses: actions/cache/restore@v4
         with:
           path: |
-            ${{ env.electron_config_cache }}
-            ${{ env.ELECTRON_BUILDER_CACHE }}
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
           key: ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-${{ hashFiles('pnpm-lock.yaml', 'apps/desktop/electron-builder.yml') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-
 
-      - name: Cache Rust dependencies and build output
-        uses: actions/cache@v4
+      - name: Restore native runtime build cache
+        id: native-runtime
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: ${{ runner.os }}-${{ runner.arch }}-release-${{ hashFiles('Cargo.lock') }}
+            target/release
+            target/tinymist-lsp
+          key: ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/tylina-tinymist/**/*.rs', 'crates/tylina-tinymist/Cargo.toml', 'scripts/prepare-tinymist-lsp.mjs', 'scripts/prepare-desktop-runtime.mjs') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-release-
+            ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-
+            ${{ runner.os }}-${{ runner.arch }}-native-runtime-
 
       - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
       - run: node scripts/verify-release-version.mjs "${{ needs.validate.outputs.tag }}"
-      - run: pnpm build
-      - run: pnpm prepare:desktop-runtime
+      - name: Build application
+        run: pnpm build
+      - name: Build and stage native runtime
+        run: pnpm prepare:desktop-runtime
+
+      - name: Save native runtime build cache
+        if: steps.native-runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/tinymist-lsp
+          key: ${{ steps.native-runtime.outputs.cache-primary-key }}
 
       - name: Build macOS installers
         if: matrix.platform == 'macOS'
@@ -181,6 +197,8 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
 
       - name: Build Windows installer
         if: matrix.platform == 'Windows'
@@ -188,10 +206,24 @@ jobs:
         env:
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
 
       - name: Build Linux packages
         if: matrix.platform == 'Linux'
         run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Save Electron and packaging downloads
+        if: always() && steps.desktop-downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
+          key: ${{ steps.desktop-downloads.outputs.cache-primary-key }}
 
       - uses: actions/upload-artifact@v4
         with:

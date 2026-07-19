@@ -41,7 +41,12 @@ Release, then mirrors the same installers and checksums to the public
 
 Before tagging, run the Release workflow manually with a branch, tag, or commit in its `ref` input. This uses the complete native matrix and uploads the installers plus `SHA256SUMS.txt` as 14-day workflow artifacts, but it never creates or changes a GitHub Release. The version consistency check runs from the selected commit rather than the workflow's default checkout.
 
-CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and electron-builder toolsets. `node_modules` is rebuilt from the cached pnpm store so native dependencies such as `node-pty` always match the runner operating system, architecture, and Electron ABI.
+CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and
+electron-builder toolsets. Electron caches live outside the repository so downloaded CommonJS tooling cannot inherit
+the root package's ESM mode. The release job saves the native runtime cache immediately after preparing the sidecar and
+Tinymist LSP, and saves packaging downloads even when a later installer step fails. `node_modules` is rebuilt from the
+cached pnpm store so native dependencies such as `node-pty` always match the runner operating system, architecture, and
+Electron ABI.
 
 Unsigned rehearsal builds work without repository secrets. Signed releases can provide
 `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,

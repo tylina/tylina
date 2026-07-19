@@ -10,10 +10,6 @@ on:
 permissions:
   contents: read
 
-env:
-  electron_config_cache: ${{ github.workspace }}/.cache/electron
-  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
-
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -41,8 +37,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.electron_config_cache }}
-            ${{ env.ELECTRON_BUILDER_CACHE }}
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
           key: ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-${{ hashFiles('pnpm-lock.yaml', 'apps/desktop/electron-builder.yml') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-
@@ -67,6 +63,9 @@ jobs:
             ${{ runner.os }}-${{ runner.arch }}-typst-packages-
 
       - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
       - run: pnpm typecheck
       - run: pnpm test
       - run: cargo test --locked -p tylina-tinymist
