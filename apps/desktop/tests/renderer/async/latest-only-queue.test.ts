@@ -99,4 +99,39 @@ describe('latest only async queue', () => {
     expect(resolved).toEqual(['B:done'])
     expect(queue.isRunning()).toBe(false)
   })
+
+  test('does not start the next request until async result handling is acknowledged', async () => {
+    const started: string[] = []
+    let acknowledgeFirstResult: () => void = () => undefined
+
+    const queue = createLatestOnlyAsyncQueue<string, string>({
+      getKey: (request) => request,
+      async run(request) {
+        started.push(request)
+        return `${request}:done`
+      },
+      async onResolve(request) {
+        if (request === 'A') {
+          await new Promise<void>((resolve) => {
+            acknowledgeFirstResult = resolve
+          })
+        }
+      },
+      onReject() {
+        throw new Error('queue request should not reject in this test')
+      }
+    })
+
+    queue.enqueue('A')
+    queue.enqueue('B')
+    await flushAsyncQueue()
+
+    expect(started).toEqual(['A'])
+    expect(queue.isRunning()).toBe(true)
+
+    acknowledgeFirstResult()
+    await flushAsyncQueue()
+
+    expect(started).toEqual(['A', 'B'])
+  })
 })

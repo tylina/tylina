@@ -20,6 +20,7 @@ import {
 } from '../async/latest-only-queue'
 import {
   canApplyEditorCompileResult,
+  canMergeEditorIncrementalFrame,
   createEditorCompileQueueRequest,
   type EditorCompileQueueRequest
 } from './flow'
@@ -59,9 +60,25 @@ export function useEditorCompileQueue({
   isBrowsingWorkspaceWithoutMain: boolean
 }): EditorCompileQueueController {
   const compileQueueRef = useRef<LatestOnlyAsyncQueue<EditorCompileQueueRequest> | null>(null)
+  const renderAcknowledgementRef = useRef<{
+    queueKey: string
+    resolve: () => void
+  } | null>(null)
   const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
     useState<IncrementalSvgRenderJob | null>(null)
   const compileRequestKey = createEditorCompileRequestKey(editorState)
+
+  const acknowledgeIncrementalSvgRender = useCallback((
+    request: EditorCompileQueueRequest
+  ): void => {
+    const acknowledgement = renderAcknowledgementRef.current
+    if (!acknowledgement || acknowledgement.queueKey !== request.queueKey) {
+      return
+    }
+
+    renderAcknowledgementRef.current = null
+    acknowledgement.resolve()
+  }, [])
 
   useEffect(() => {
     if (!documentIntelligence) {
@@ -81,9 +98,17 @@ export function useEditorCompileQueue({
           full: request.baseSourceRevision === null
         }),
       onResolve: (request, frame) => {
-        if (canApplyEditorCompileResult(editorStateRef.current, request)) {
-          setIncrementalSvgRenderJob({ request, frame })
+        if (!canMergeEditorIncrementalFrame(editorStateRef.current, request)) {
+          return
         }
+
+        return new Promise<void>((resolve) => {
+          renderAcknowledgementRef.current = {
+            queueKey: request.queueKey,
+            resolve
+          }
+          setIncrementalSvgRenderJob({ request, frame })
+        })
       },
       onReject: (request, error) => {
         setEditorState((currentState) =>
@@ -97,6 +122,8 @@ export function useEditorCompileQueue({
     compileQueueRef.current = compileQueue
     return () => {
       compileQueue.dispose()
+      renderAcknowledgementRef.current?.resolve()
+      renderAcknowledgementRef.current = null
       if (compileQueueRef.current === compileQueue) {
         compileQueueRef.current = null
       }
@@ -132,11 +159,15 @@ export function useEditorCompileQueue({
       currentJob?.request.queueKey === request.queueKey ? null : currentJob
     )
     setEditorState((currentState) =>
-      canApplyEditorCompileResult(currentState, request)
-        ? applyIncrementalSvgRenderResult(currentState, result)
+      canMergeEditorIncrementalFrame(currentState, request)
+        ? applyIncrementalSvgRenderResult(currentState, result, {
+            artifactWorkspace: request.workspace,
+            currentInput: canApplyEditorCompileResult(currentState, request)
+          })
         : currentState
     )
-  }, [setEditorState])
+    acknowledgeIncrementalSvgRender(request)
+  }, [acknowledgeIncrementalSvgRender, setEditorState])
 
   const handleIncrementalSvgRenderError = useCallback((
     request: EditorCompileQueueRequest,
@@ -151,11 +182,13 @@ export function useEditorCompileQueue({
           forceFullRender: true
         })
       )
+      acknowledgeIncrementalSvgRender(request)
       return
     }
 
     console.error('Incremental SVG render failed after full render reset', error)
-  }, [editorStateRef])
+    acknowledgeIncrementalSvgRender(request)
+  }, [acknowledgeIncrementalSvgRender, editorStateRef])
 
   const handleIncrementalSvgRendererReset = useCallback((): void => {
     if (!documentIntelligence || editorStateRef.current.preview.kind !== 'typst') {

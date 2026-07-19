@@ -25,7 +25,7 @@ const rendererWasm = readFileSync(
 )
 
 function createPatchableSvg(dataWindow = ''): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" data-window="${dataWindow}"><defs class="glyph"></defs><defs class="clip-path"></defs><style data-reuse="1"></style><g data-key="page"><rect width="1" height="1"/></g></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" data-window="${dataWindow}"><defs class="glyph"></defs><defs class="clip-path"></defs><style data-reuse="1"></style><g data-tid="page"><rect width="1" height="1"/></g></svg>`
 }
 
 function createTwoPageTypstSvg(): string {
@@ -108,6 +108,76 @@ describe('incremental SVG DOM renderer', () => {
     expect(rootElement.querySelector('svg')).toBe(svgElementBeforePatch)
     expect(rootElement.innerHTML).not.toBe(htmlBeforePatch)
     expect(rootElement.innerHTML.length).toBeGreaterThan(1000)
+  }, 60_000)
+
+  test('keeps every real SVG page populated while incremental edits add and remove a page', async () => {
+    const source =
+      '#set page(width: 220pt, height: 120pt, margin: 10pt)\nFirst page.\n#pagebreak()\nSecond page.\n'
+    const sourceWithThirdPage = `${source}#pagebreak()\nThird page.\n`
+    const finalSource = source.replace('First page.', 'First page after rapid editing.')
+    const firstWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const secondWorkspace = {
+      ...firstWorkspace,
+      sourceRevision: firstWorkspace.sourceRevision + 1,
+      files: {
+        [mainFilePath]: {
+          path: mainFilePath,
+          contents: sourceWithThirdPage
+        }
+      }
+    }
+    const thirdWorkspace = {
+      ...secondWorkspace,
+      sourceRevision: secondWorkspace.sourceRevision + 1,
+      files: {
+        [mainFilePath]: {
+          path: mainFilePath,
+          contents: finalSource
+        }
+      }
+    }
+    const sidecar = createTinymistSidecarClient({
+      command: sidecarCommand,
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+    sidecars.push(sidecar)
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      wasmModule: rendererWasm
+    })
+    renderers.push(renderer)
+
+    const firstFrame = await sidecar.compileToIncrementalSvgFrame({
+      workspace: firstWorkspace,
+      full: true
+    })
+    const secondFrame = await sidecar.compileToIncrementalSvgFrame({
+      workspace: secondWorkspace,
+      full: false
+    })
+    const thirdFrame = await sidecar.compileToIncrementalSvgFrame({
+      workspace: thirdWorkspace,
+      full: false
+    })
+
+    await renderer.applyFrame(firstFrame)
+    const expanded = await renderer.applyFrame(secondFrame)
+    const contracted = await renderer.applyFrame(thirdFrame)
+
+    expect(firstFrame.frameKind).toBe('new')
+    expect(secondFrame.frameKind).toBe('diff-v1')
+    expect(thirdFrame.frameKind).toBe('diff-v1')
+    expect(expanded.pageCount).toBe(3)
+    expect(contracted.pageCount).toBe(2)
+    const finalPages = [...rootElement.querySelectorAll('.typst-page')]
+    expect(finalPages).toHaveLength(2)
+    expect(finalPages.every((page) => page.childElementCount > 0)).toBe(true)
   }, 60_000)
 
   test('restores patched page DOM order from the renderer target identities', () => {

@@ -384,9 +384,8 @@ function applySvgPatch(
   patchSvg: string,
   { replaceExisting = false }: { replaceExisting?: boolean } = {}
 ): void {
-  const template = document.createElement('template')
-  template.innerHTML = patchSvg.trim()
-  const nextSvg = template.content.firstElementChild
+  const parsedDocument = new DOMParser().parseFromString(patchSvg.trim(), 'image/svg+xml')
+  const nextSvg = parsedDocument.documentElement
   if (!(nextSvg instanceof SVGElement)) {
     throw new Error('Typst incremental SVG renderer did not return an SVG element')
   }

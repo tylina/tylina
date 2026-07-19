@@ -1,7 +1,7 @@
 export interface LatestOnlyAsyncQueueOptions<TRequest, TResult> {
   getKey(request: TRequest): string
   run(request: TRequest): Promise<TResult>
-  onResolve(request: TRequest, result: TResult): void
+  onResolve(request: TRequest, result: TResult): void | Promise<void>
   onReject(request: TRequest, error: unknown): void
 }
 
@@ -23,31 +23,30 @@ export function createLatestOnlyAsyncQueue<TRequest, TResult>({
 
   const start = (request: TRequest): void => {
     activeRequest = request
-    void run(request)
-      .then((result) => {
+    void (async () => {
+      try {
+        const result = await run(request)
         if (!disposed) {
-          onResolve(request, result)
+          await onResolve(request, result)
         }
-      })
-      .catch((error) => {
+      } catch (error) {
         if (!disposed) {
           onReject(request, error)
         }
-      })
-      .finally(() => {
+      } finally {
         if (disposed) {
           activeRequest = null
           pendingRequest = null
-          return
+        } else {
+          activeRequest = null
+          const nextRequest = pendingRequest
+          pendingRequest = null
+          if (nextRequest) {
+            start(nextRequest)
+          }
         }
-
-        activeRequest = null
-        const nextRequest = pendingRequest
-        pendingRequest = null
-        if (nextRequest) {
-          start(nextRequest)
-        }
-      })
+      }
+    })()
   }
 
   return {

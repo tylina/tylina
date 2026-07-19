@@ -312,7 +312,10 @@ export function PreviewPane({
       !incrementalSvgRendererRef.current &&
       incrementalSvgRenderJob.frame.frameKind !== 'new'
     ) {
-      onIncrementalSvgRendererReset?.()
+      onIncrementalSvgRenderError(
+        incrementalSvgRenderJob.request,
+        new Error('Cannot merge an incremental SVG frame without its render session')
+      )
       return
     }
 
@@ -322,6 +325,7 @@ export function PreviewPane({
     }
 
     let cancelled = false
+    let settled = false
     const applyFrame = async (): Promise<void> => {
       const renderer =
         incrementalSvgRendererRef.current ??
@@ -332,6 +336,7 @@ export function PreviewPane({
         return
       }
 
+      settled = true
       incrementalSvgRenderJobKeyRef.current = jobKey
       incrementalSvgRehydrateRequestKeyRef.current = null
       onIncrementalSvgRenderResult(
@@ -342,6 +347,7 @@ export function PreviewPane({
 
     void applyFrame().catch((error) => {
       if (!cancelled) {
+        settled = true
         resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })
         onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
       }
@@ -349,6 +355,12 @@ export function PreviewPane({
 
     return () => {
       cancelled = true
+      if (!settled) {
+        onIncrementalSvgRenderError(
+          incrementalSvgRenderJob.request,
+          new Error('Incremental SVG rendering was interrupted before acknowledgement')
+        )
+      }
     }
   }, [
     incrementalSvgRenderJob,

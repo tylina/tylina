@@ -47,3 +47,18 @@ export function canApplyEditorCompileResult(
     createEditorCompileWorkspace(state).sourceRevision === request.sourceRevision
   )
 }
+
+export function canMergeEditorIncrementalFrame(
+  state: EditorState,
+  request: EditorCompileQueueRequest
+): boolean {
+  const currentWorkspace = createEditorCompileWorkspace(state)
+  const requestWorkspace = request.workspace
+
+  return (
+    currentWorkspace.rootPath === requestWorkspace.rootPath &&
+    currentWorkspace.mainFilePath === requestWorkspace.mainFilePath &&
+    currentWorkspace.rootAccess === requestWorkspace.rootAccess &&
+    currentWorkspace.diskRevision === requestWorkspace.diskRevision
+  )
+}

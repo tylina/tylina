@@ -189,6 +189,8 @@ Document 默认使用 typst.ts/Tinymist 风格的 vector artifact 与增量 SVG 
 - source revision、render generation 和 stale-result guard；
 - 页面始终保持清晰 SVG。
 
+`diff-v1` 是相对 sidecar 上一个 `pack_delta` 的有序链，不是可以 latest-only 丢弃的独立结果。Latest-only 只合并尚未开始的 workspace compile request；sidecar 一旦产出 frame，renderer 必须先把它按顺序 merge 并确认，才能启动下一次增量 render。落后于当前输入、但仍属于同一 root/main/disk session 的成功 frame 可以成为最近成功 artifact，且 snapshot 必须保留该 request 自己的 source revision；切换 session 时只能丢弃旧 frame，并由新 session 的 `new` frame 重置。SVG frame 按 XML/SVG 文档解析，不能借 HTML fragment parser 改写 namespace、自闭合节点或 page group。
+
 Canvas、PNG 或其它 raster 可以用于缩略图、离屏缓存或专门 viewer，但不能成为默认 Document 视觉层。
 
 渲染 root 在 loading、模式切换和 frame 更新间必须稳定。不能把新 frame patch 到已经脱离 DOM 的旧 root，也不能因为只渲染 viewport 而让视窗外页面永久空白。
