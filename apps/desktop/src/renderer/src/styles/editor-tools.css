@@ -529,8 +529,13 @@
   font-size: 12px;
 }
 
+.aboutBody .aboutTypstVersion {
+  margin-top: 8px;
+  font-size: 10.5px;
+}
+
 .aboutBody .aboutCopyright {
-  margin-top: 10px;
+  margin-top: 6px;
   font-size: 10.5px;
 }
 

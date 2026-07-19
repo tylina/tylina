@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'node:path'
 
+import desktopPackage from '../../package.json'
 import {
   createDefaultSidecarProcessOptions,
   createDocumentIntelligenceService,
@@ -517,7 +518,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenFeedback: () => openHelpExternalUrl('feedback'),
         onOpenAbout: () => showRendererAction(
           EDITOR_TOOLS_CHANNELS.showAbout,
-          { version: app.getVersion() }
+          { version: desktopPackage.version }
         )
       })
     )

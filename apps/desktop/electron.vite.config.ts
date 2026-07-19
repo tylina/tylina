@@ -1,6 +1,15 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
+
+const workspaceManifest = readFileSync(resolve('../..', 'Cargo.toml'), 'utf8')
+const typstVersion = workspaceManifest.match(
+  /^typst\s*=\s*\{[^\n]*tag\s*=\s*"tinymist\/v([^"]+)"[^\n]*\}$/mu
+)?.[1]
+if (!typstVersion) {
+  throw new Error('Unable to read the Typst version from Cargo.toml')
+}
 
 export default defineConfig({
   main: {
@@ -25,6 +34,9 @@ export default defineConfig({
   renderer: {
     root: resolve('src/renderer'),
     assetsInclude: ['**/*.onnx'],
+    define: {
+      __TYLINA_TYPST_VERSION__: JSON.stringify(typstVersion)
+    },
     optimizeDeps: {
       exclude: ['detypify-service', 'onnxruntime-web']
     },

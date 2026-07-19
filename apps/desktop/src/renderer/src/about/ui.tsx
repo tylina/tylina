@@ -36,6 +36,9 @@ export function AboutModal({
           <div className="aboutDetails">
             <strong>Tylina</strong>
             <p>{t('about.description')}</p>
+            <p className="aboutTypstVersion">
+              {t('about.typstVersion', { version: __TYLINA_TYPST_VERSION__ })}
+            </p>
             <p className="aboutCopyright">{t('about.copyright')}</p>
             <nav className="aboutLinks" aria-label={t('menu.about')}>
               <a href={HELP_EXTERNAL_URLS.website} target="_blank" rel="noreferrer">
