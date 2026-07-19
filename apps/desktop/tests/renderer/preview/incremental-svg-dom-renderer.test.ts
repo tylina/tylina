@@ -167,7 +167,9 @@ describe('incremental SVG DOM renderer', () => {
     })
 
     await renderer.applyFrame(firstFrame)
+    const initialSvg = rootElement.querySelector('svg')
     const expanded = await renderer.applyFrame(secondFrame)
+    const expandedSvg = rootElement.querySelector('svg')
     const contracted = await renderer.applyFrame(thirdFrame)
 
     expect(firstFrame.frameKind).toBe('new')
@@ -175,6 +177,8 @@ describe('incremental SVG DOM renderer', () => {
     expect(thirdFrame.frameKind).toBe('diff-v1')
     expect(expanded.pageCount).toBe(3)
     expect(contracted.pageCount).toBe(2)
+    expect(expandedSvg).not.toBe(initialSvg)
+    expect(rootElement.querySelector('svg')).not.toBe(expandedSvg)
     const finalPages = [...rootElement.querySelectorAll('.typst-page')]
     expect(finalPages).toHaveLength(2)
     expect(finalPages.every((page) => page.childElementCount > 0)).toBe(true)
@@ -614,7 +618,8 @@ describe('incremental SVG DOM renderer', () => {
       ) => {
         renderSvgDiffCalls.push([loX, loY, hiX, hiY])
         return createPatchableSvg(`${loX},${loY},${hiX},${hiY}`)
-      }
+      },
+      svg_data: () => createPatchableSvg('full-session')
     }
     const rootElement = document.createElement('div')
     const renderer = await createIncrementalSvgDomRenderer({

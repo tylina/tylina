@@ -122,7 +122,13 @@ export async function createIncrementalSvgDomRenderer({
     sourceRevision: number,
     frameKind: IncrementalSvgFrame['frameKind'],
     layout: IncrementalSvgDocumentLayout,
-    { replaceExistingSvg = false }: { replaceExistingSvg?: boolean } = {}
+    {
+      replaceExistingSvg = false,
+      rebuildFromSession = false
+    }: {
+      replaceExistingSvg?: boolean
+      rebuildFromSession?: boolean
+    } = {}
   ): IncrementalSvgDomRenderResult {
     const patchSvg = typstRenderer.render_svg_diff(
       currentSession,
@@ -131,7 +137,12 @@ export async function createIncrementalSvgDomRenderer({
       currentRenderWindow.hiX,
       currentRenderWindow.hiY
     )
-    applySvgPatch(rootElement, patchSvg, { replaceExisting: replaceExistingSvg })
+    const renderedSvg = rebuildFromSession
+      ? typstRenderer.svg_data(currentSession)
+      : patchSvg
+    applySvgPatch(rootElement, renderedSvg, {
+      replaceExisting: replaceExistingSvg || rebuildFromSession
+    })
     const renderedLayout = readDecoratedSvgDocumentLayout(rootElement) ?? layout
 
     return {
@@ -193,7 +204,10 @@ export async function createIncrementalSvgDomRenderer({
           frame.sourceRevision,
           frame.frameKind,
           layout,
-          { replaceExistingSvg: frame.frameKind === 'new' }
+          {
+            replaceExistingSvg: frame.frameKind === 'new',
+            rebuildFromSession: frame.frameKind !== 'new' && documentLayoutChanged
+          }
         )
         rememberDocumentLayout(layout)
         return result
