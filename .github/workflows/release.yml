@@ -311,11 +311,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          SOURCE_REPOSITORY: ${{ github.repository }}
         run: |
-          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" release/* --clobber
+          if gh release view "$RELEASE_TAG" --repo "$SOURCE_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release/* \
+              --repo "$SOURCE_REPOSITORY" \
+              --clobber
           else
             gh release create "$RELEASE_TAG" release/* \
+              --repo "$SOURCE_REPOSITORY" \
               --verify-tag \
               --generate-notes \
               --title "Tylina $RELEASE_TAG"
