@@ -98,6 +98,9 @@ jobs:
     needs: validate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    env:
+      MAC_RELEASE_CREDENTIALS: ${{ secrets.MAC_CSC_LINK != '' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+      WINDOWS_RELEASE_CREDENTIALS: ${{ secrets.WIN_CSC_LINK != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -188,8 +191,8 @@ jobs:
             target/tinymist-lsp
           key: ${{ steps.native-runtime.outputs.cache-primary-key }}
 
-      - name: Build macOS installers
-        if: matrix.platform == 'macOS'
+      - name: Build signed macOS installers
+        if: matrix.platform == 'macOS' && env.MAC_RELEASE_CREDENTIALS == 'true'
         run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
         env:
           CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
@@ -200,12 +203,28 @@ jobs:
           ELECTRON_CACHE: ${{ runner.temp }}/electron
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
 
-      - name: Build Windows installer
-        if: matrix.platform == 'Windows'
+      - name: Build unsigned macOS installers
+        if: matrix.platform == 'macOS' && env.MAC_RELEASE_CREDENTIALS != 'true'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Build signed Windows installer
+        if: matrix.platform == 'Windows' && env.WINDOWS_RELEASE_CREDENTIALS == 'true'
         run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
         env:
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Build unsigned Windows installer
+        if: matrix.platform == 'Windows' && env.WINDOWS_RELEASE_CREDENTIALS != 'true'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           ELECTRON_CACHE: ${{ runner.temp }}/electron
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
 

@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "description": "A document-first desktop editor for Typst.",
-  "author": "OrangeX4",
+  "author": {
+    "name": "OrangeX4",
+    "email": "orangex4@users.noreply.github.com"
+  },
+  "homepage": "https://tylina.github.io/",
   "desktopName": "Tylina.desktop",
   "type": "module",
   "main": "out/main/index.js",
