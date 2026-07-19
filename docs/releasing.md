@@ -48,7 +48,13 @@ Tinymist LSP, and saves packaging downloads even when a later installer step fai
 cached pnpm store so native dependencies such as `node-pty` always match the runner operating system, architecture, and
 Electron ABI.
 
-Unsigned rehearsal builds work without repository secrets. Signed releases can provide
+Rehearsal builds work without repository secrets. In that case, macOS bundles receive a complete
+ad-hoc signature so their bundle integrity remains valid; the release job verifies that signature
+and the generated DMG before uploading artifacts. Ad-hoc signatures are not trusted by Gatekeeper
+for distribution, so downloaded builds still require an explicit local security override until a
+Developer ID signature and notarization are configured.
+
+Signed releases can provide
 `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
 `APPLE_TEAM_ID`, `WIN_CSC_LINK`, and `WIN_CSC_KEY_PASSWORD` as Actions secrets. Signing and
 notarization still require the corresponding Apple or Windows credentials.
