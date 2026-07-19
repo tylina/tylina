@@ -32,10 +32,24 @@ Before Electron Builder runs, `prepare:desktop-runtime` builds the release sidec
 
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
-A tag must exactly match the root package, desktop package, and sidecar crate version, for example version `0.1.0` is released by tag `v0.1.0`. The tag's commit must be part of `main`; a tag created from another branch is rejected before any native build starts. Pushing the tag is the only event that publishes or replaces a GitHub Release.
+A tag must exactly match the root package, desktop package, and sidecar crate version, for example
+version `0.1.0` is released by tag `v0.1.0`. The tag's commit must be part of `main`; a tag created
+from another branch is rejected before any native build starts. Pushing the tag is the only event
+that publishes or replaces GitHub Releases. The workflow first publishes the source repository
+Release, then mirrors the same installers and checksums to the public
+`tylina/tylina-issues` Release used by the website.
 
 Before tagging, run the Release workflow manually with a branch, tag, or commit in its `ref` input. This uses the complete native matrix and uploads the installers plus `SHA256SUMS.txt` as 14-day workflow artifacts, but it never creates or changes a GitHub Release. The version consistency check runs from the selected commit rather than the workflow's default checkout.
 
 CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and electron-builder toolsets. `node_modules` is rebuilt from the cached pnpm store so native dependencies such as `node-pty` always match the runner operating system, architecture, and Electron ABI.
 
-Unsigned builds work without repository secrets. Signed releases can provide `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, `WIN_CSC_LINK`, and `WIN_CSC_KEY_PASSWORD` as Actions secrets. Signing and notarization still require the corresponding Apple or Windows credentials.
+Unsigned rehearsal builds work without repository secrets. Signed releases can provide
+`MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`,
+`APPLE_TEAM_ID`, `WIN_CSC_LINK`, and `WIN_CSC_KEY_PASSWORD` as Actions secrets. Signing and
+notarization still require the corresponding Apple or Windows credentials.
+
+Tagged publishing also requires `TYLINA_ISSUES_RELEASE_TOKEN` in the source repository's Actions
+secrets. Use a fine-grained personal access token limited to `tylina/tylina-issues`, with repository
+`Contents: Read and write`; it does not need access to the private source repository. The workflow
+checks this secret before starting the native build matrix. Manual rehearsal runs never read it and
+never create or change either Release.

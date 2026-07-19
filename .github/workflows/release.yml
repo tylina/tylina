@@ -85,6 +85,18 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
+      - name: Check public release credentials
+        if: steps.release.outputs.publish == 'true'
+        shell: bash
+        env:
+          PUBLIC_RELEASE_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
+        run: |
+          if [[ -z "$PUBLIC_RELEASE_TOKEN" ]]; then
+            echo "Missing TYLINA_ISSUES_RELEASE_TOKEN." >&2
+            echo "Create a fine-grained token with Contents write access to tylina/tylina-issues." >&2
+            exit 1
+          fi
+
   build:
     name: Build ${{ matrix.name }}
     needs: validate
@@ -256,4 +268,71 @@ jobs:
               --verify-tag \
               --generate-notes \
               --title "Tylina $RELEASE_TAG"
+          fi
+
+  publish-public:
+    name: Publish public downloads
+    if: needs.validate.outputs.publish == 'true'
+    needs:
+      - validate
+      - build
+      - checksums
+      - publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Tylina-*
+          path: release
+          merge-multiple: true
+
+      - name: Publish release to tylina/tylina-issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          PUBLIC_REPOSITORY: tylina/tylina-issues
+          MAC_RELEASE_CREDENTIALS: ${{ secrets.MAC_CSC_LINK != '' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+          WINDOWS_RELEASE_CREDENTIALS: ${{ secrets.WIN_CSC_LINK != '' }}
+        run: |
+          if [[ "$MAC_RELEASE_CREDENTIALS" == "true" ]]; then
+            mac_status="signed and notarized"
+          else
+            mac_status="unsigned"
+          fi
+
+          if [[ "$WINDOWS_RELEASE_CREDENTIALS" == "true" ]]; then
+            windows_status="signed"
+          else
+            windows_status="unsigned"
+          fi
+
+          notes="$(printf '%s\n\n%s\n\n%s\n%s\n%s\n\n%s\n\n%s\n%s' \
+            "Installers for Tylina $RELEASE_TAG." \
+            "Supported downloads:" \
+            "- macOS arm64 and x64 ($mac_status)" \
+            "- Windows arm64 and x64 ($windows_status)" \
+            "- Linux arm64 and x64 (AppImage and DEB)" \
+            "Verify downloads with SHA256SUMS.txt." \
+            "Website: https://tylina.github.io/" \
+            "Feedback: https://github.com/tylina/tylina-issues/issues/new/choose")"
+
+          notes="$notes"$'\n\n'"Tylina is proprietary software. GitHub's automatically attached Source code archives contain only"$'\n'"this public feedback repository, not the Tylina desktop application source code."
+
+          if gh release view "$RELEASE_TAG" --repo "$PUBLIC_REPOSITORY" > /dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" \
+              --repo "$PUBLIC_REPOSITORY" \
+              --title "Tylina $RELEASE_TAG" \
+              --notes "$notes"
+            gh release upload "$RELEASE_TAG" release/* \
+              --repo "$PUBLIC_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" release/* \
+              --repo "$PUBLIC_REPOSITORY" \
+              --target main \
+              --title "Tylina $RELEASE_TAG" \
+              --notes "$notes"
           fi
