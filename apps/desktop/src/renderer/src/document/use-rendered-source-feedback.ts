@@ -86,13 +86,21 @@ export function useDocumentRenderedFeedbackMapping({
   useEffect(() => {
     const currentSelectedRange = editorState.selectedSourceRange
     const retainedPreference = renderedPositionPreferenceRef.current
+    const isCrossingDocumentTarget = Boolean(
+      editorState.documentStructureSelectionReturnTarget ||
+      editorState.documentInvisibleSourceTarget ||
+      editorState.documentProviderCoarseTarget
+    )
     if (
       retainedPreference &&
       (
         editorState.activeEditingSurface !== 'document' ||
         !currentSelectedRange ||
         retainedPreference.workspaceRootPath !== editorState.workspace.rootPath ||
-        !doesRenderedPreferenceBelongToRange(retainedPreference, currentSelectedRange)
+        (
+          !doesRenderedPreferenceBelongToRange(retainedPreference, currentSelectedRange) &&
+          !isCrossingDocumentTarget
+        )
       )
     ) {
       renderedPositionPreferenceRef.current = null

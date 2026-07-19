@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applyDocumentPointTargetResolution,
+  applyDocumentStructureSelectionRange,
   applyRenderedSvgPages,
   applySelectedRenderedSelectionBoxes,
   applySelectedRenderedPositions,
@@ -188,6 +189,108 @@ describe('Document rendered position mapping', () => {
       editedOutlinePosition
     ])
   })
+
+  test('keeps the nearby body occurrence while Right crosses a visible structure', async () => {
+    const source = '#outline()\n\n== 结构对象\n#rect(fill: red)[test]\n\n== 数学 <math>\n'
+    const rendered = renderState(createInitialEditorState(source))
+    const initialOffset = source.indexOf('test') + 'test'.length
+    const headingStart = source.indexOf('== 数学')
+    const headingEnd = source.indexOf('\n', headingStart)
+    const headingOffset = source.indexOf('数学') + 1
+    const initialRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: initialOffset, end: initialOffset }
+    })!
+    const headingStructureRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: headingStart, end: headingEnd }
+    })!
+    const headingCaretRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: headingOffset, end: headingOffset }
+    })!
+    const rectPosition = {
+      pageIndex: 0,
+      x: 75,
+      y: 150,
+      height: 12,
+      kind: 'text' as const
+    }
+    const outlinePosition = {
+      pageIndex: 0,
+      x: 35,
+      y: 70,
+      height: 11,
+      kind: 'text' as const
+    }
+    const bodyPosition = {
+      pageIndex: 0,
+      x: 25,
+      y: 185,
+      height: 14,
+      kind: 'text' as const
+    }
+    const renderedPositionsForSourceOffset = vi.fn((request: { offset: number }) =>
+      Promise.resolve(request.offset === headingOffset
+        ? [outlinePosition, bodyPosition]
+        : [rectPosition])
+    )
+    const documentIntelligence = {
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'text',
+        range: headingCaretRange
+      }),
+      renderedPositionsForSourceOffset,
+      renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([])
+    } as unknown as TylinaApi['documentIntelligence']
+    const initialState = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, initialRange),
+      [rectPosition]
+    )
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={documentIntelligence}
+          initialState={initialState}
+          range={initialRange}
+        />
+      )
+      await Promise.resolve()
+    })
+    await act(async () => {
+      controlRef.current?.clickOccurrence({
+        workspaceRootPath: rendered.workspace.rootPath,
+        filePath: initialRange.filePath,
+        offset: initialOffset,
+        pageIndex: 0,
+        pagePoint: { x: rectPosition.x, y: rectPosition.y + rectPosition.height / 2 },
+        renderGeneration: rendered.workspace.renderGeneration,
+        sourceRevision: rendered.workspace.sourceRevision
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    await act(async () => {
+      controlRef.current?.selectStructure(headingStructureRange, initialRange)
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    await act(async () => {
+      controlRef.current?.selectRange(headingCaretRange)
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(controlRef.current?.state.selectedRenderedPositions).toEqual([
+      bodyPosition,
+      outlinePosition
+    ])
+  })
 })
 
 interface MappingHarnessControl {
@@ -197,6 +300,10 @@ interface MappingHarnessControl {
   clickOccurrence(preference: DocumentRenderedPositionPreference): void
   applyCompiledEdit(source: string, range: NonNullable<EditorState['selectedSourceRange']>): void
   selectRange(range: NonNullable<EditorState['selectedSourceRange']>): void
+  selectStructure(
+    range: NonNullable<EditorState['selectedSourceRange']>,
+    originRange: NonNullable<EditorState['selectedSourceRange']>
+  ): void
 }
 
 function MappingHarness({
@@ -251,6 +358,17 @@ function MappingHarness({
     },
     selectRange(nextRange) {
       setState((currentState) => applySelectedSourceRange(currentState, nextRange))
+    },
+    selectStructure(nextRange, originRange) {
+      setState((currentState) => applyDocumentStructureSelectionRange(
+        currentState,
+        nextRange,
+        {
+          enteredByDirection: 'right',
+          originKind: 'text-caret',
+          originRange
+        }
+      ))
     }
   }
   return null
