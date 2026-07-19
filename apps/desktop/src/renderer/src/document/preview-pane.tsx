@@ -19,11 +19,6 @@ import {
   type DocumentInputBridgePlacement
 } from './input-bridge'
 import {
-  createDocumentScrollAdjustment,
-  createDocumentScrollTargetFromClientRects,
-  queryDocumentScrollTargetRects
-} from './scroll'
-import {
   createTypstPageOverlayStyle,
   createTypstPreviewDocumentSize,
   createTypstPreviewStackStyle,
@@ -44,6 +39,7 @@ import { isInteractiveDocumentControl, PreviewFallback } from './preview-fallbac
 import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
+import { useDocumentScrollReveal } from './use-document-scroll-reveal'
 import type { PreviewPaneProps } from './preview-pane-types'
 import { translate } from '../../../shared/locale'
 
@@ -60,8 +56,6 @@ interface PreviewPagePointerSequence {
   clientPoint: { x: number; y: number }
   shiftKey: boolean
 }
-
-const DOCUMENT_SCROLL_REVEAL_MARGIN_PX = 48
 
 export function PreviewPane({
   lines,
@@ -80,6 +74,7 @@ export function PreviewPane({
   presentedRenderedSelectionBoxes = selectedRenderedSelectionBoxes,
   selectionMappingPending = false,
   renderedFeedbackScrollAlignment = 'nearest',
+  renderedFeedbackRevealKey,
   sourceLensDraft,
   sourceLensHistoryRequest,
   sourceLensOwnedToolActive = false,
@@ -396,64 +391,18 @@ export function PreviewPane({
     svgPages
   ])
 
-  useLayoutEffect(() => {
-    if (previewKind !== 'typst' || slidesModeController.enabled) {
-      return
-    }
-
-    const documentSurface = documentSurfaceRef.current
-    if (
-      !documentSurface ||
-      documentSurface.clientWidth <= 0 ||
-      documentSurface.clientHeight <= 0
-    ) {
-      return
-    }
-
-    const targetRects = queryDocumentScrollTargetRects(documentSurface)
-    const target = createDocumentScrollTargetFromClientRects({
-      viewport: {
-        scrollLeft: documentSurface.scrollLeft,
-        scrollTop: documentSurface.scrollTop,
-        clientWidth: documentSurface.clientWidth,
-        clientHeight: documentSurface.clientHeight
-      },
-      viewportRect: documentSurface.getBoundingClientRect(),
-      targetRects
-    })
-    if (!target) {
-      return
-    }
-
-    const adjustment = createDocumentScrollAdjustment({
-      viewport: {
-        scrollLeft: documentSurface.scrollLeft,
-        scrollTop: documentSurface.scrollTop,
-        clientWidth: documentSurface.clientWidth,
-        clientHeight: documentSurface.clientHeight
-      },
-      target,
-      marginPx: DOCUMENT_SCROLL_REVEAL_MARGIN_PX,
-      alignment: renderedFeedbackScrollAlignment
-    })
-    if (!adjustment) {
-      return
-    }
-
-    documentSurface.scrollTo({
-      left: adjustment.scrollLeft,
-      top: adjustment.scrollTop,
-      behavior: 'auto'
-    })
-  }, [
+  const handleDocumentScroll = useDocumentScrollReveal({
+    documentSurfaceRef,
     previewKind,
-    slidesModeController.enabled,
-    renderedFeedbackScrollAlignment,
+    slidesModeEnabled: slidesModeController.enabled,
+    alignment: renderedFeedbackScrollAlignment,
+    feedbackRevealKey: renderedFeedbackRevealKey,
+    selectionMappingPending,
     sourceLensDraft,
     selectedRenderedPositions,
     selectedRenderedSelectionBoxes,
     documentFindOverlayBoxes
-  ])
+  })
 
   useDocumentInputFocus({
     documentSurfaceRef,
@@ -475,6 +424,7 @@ export function PreviewPane({
       data-preview-kind={previewKind}
       data-slides-mode={slidesModeController.enabled ? 'true' : 'false'}
       data-slides-page-index={slidesModePage?.pageIndex}
+      onScroll={handleDocumentScroll}
       onKeyDown={(event) => {
         hideContextChrome()
         onKeyDown?.(event)

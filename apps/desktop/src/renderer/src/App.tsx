@@ -736,6 +736,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
       onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
       sourceMirrorFeedback={sourceDocumentMirror.feedback}
+      sourceMirrorRevealKey={sourceDocumentMirror.revealKey}
       presentedDocumentSelectionBoxes={documentRenderedFeedback.selectionBoxes}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
       documentWhitespaceHint={documentWhitespaceHint}

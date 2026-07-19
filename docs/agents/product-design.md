@@ -111,7 +111,7 @@ Document 的上下文 chrome 只属于 pointer modality，不是常驻 toolbar�
 
 Caret 必须清晰但不突兀。默认从实色开始闪烁；颜色应根据背景保持对比，深色内容上可变亮，浅色内容上保持深色。Selection 高度应与当前位置文本和 caret 一致，不只覆盖字形上半部。
 
-当键盘导航把当前反馈移出视口时，Document 只滚动到足以看见新 caret、selection 或 lens 的位置，不把所在页面强制吸到顶部。
+当键盘导航把当前反馈移出视口时，Document 只滚动到足以看见新 caret、selection 或 lens 的位置，不把所在页面强制吸到顶部。用户主动滚离当前反馈后，未变化的 source-backed caret/selection 不能因迟到的编译、remap 或相同 geometry 刷新再次抢回视口；只有反馈身份真实变化、用户明确请求返回 Document，或 Lens/查找等当前 editing surface 改变时才重新 reveal。
 
 ## Source 与 Split
 

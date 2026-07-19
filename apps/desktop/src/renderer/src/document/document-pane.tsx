@@ -54,6 +54,7 @@ export interface DocumentPaneProps {
   onEnterSlidesPresenter: (pageOrdinal: number) => void
   onExitSlidesMode: () => void
   sourceMirrorFeedback: SourceDocumentMirrorFeedback
+  sourceMirrorRevealKey: string | null
   presentedDocumentSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   documentSelectionMappingPending: boolean
   documentWhitespaceHint: DocumentWhitespaceHint | null
@@ -140,6 +141,7 @@ export function DocumentPane({
   onEnterSlidesPresenter,
   onExitSlidesMode,
   sourceMirrorFeedback,
+  sourceMirrorRevealKey,
   presentedDocumentSelectionBoxes,
   documentSelectionMappingPending,
   documentWhitespaceHint,
@@ -207,6 +209,14 @@ export function DocumentPane({
   onDismissContentPaste
 }: DocumentPaneProps): JSX.Element {
   const isSourceMirrorActive = state.activeEditingSurface === 'source'
+  const renderedFeedbackRevealKey = isSourceMirrorActive
+    ? sourceMirrorRevealKey
+    : createDocumentFeedbackRevealKey({
+        state,
+        sourceLensDraft,
+        documentFind,
+        documentFocusRequest
+      })
   return (
     <PreviewPane
       lines={state.preview.lines}
@@ -241,6 +251,7 @@ export function DocumentPane({
           ? 'center'
           : 'nearest'
       }
+      renderedFeedbackRevealKey={renderedFeedbackRevealKey}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensOwnedToolActive={sourceLensOwnedToolActive}
@@ -306,4 +317,50 @@ export function DocumentPane({
       onDismissContentPaste={onDismissContentPaste}
     />
   )
+}
+
+function createDocumentFeedbackRevealKey({
+  state,
+  sourceLensDraft,
+  documentFind,
+  documentFocusRequest
+}: {
+  state: EditorState
+  sourceLensDraft: SourceLensDraft | null
+  documentFind: DocumentFindController
+  documentFocusRequest: number
+}): string | null {
+  if (sourceLensDraft) {
+    return JSON.stringify([
+      'lens',
+      state.workspace.rootPath,
+      sourceLensDraft.sessionId,
+      sourceLensDraft.range.filePath,
+      sourceLensDraft.range.start.offset,
+      sourceLensDraft.range.end.offset,
+      sourceLensDraft.value.length
+    ])
+  }
+
+  if (documentFind.overlayBoxes.some(({ active }) => active)) {
+    return JSON.stringify([
+      'find',
+      state.workspace.rootPath,
+      documentFind.query,
+      documentFind.matchCase,
+      documentFind.activeIndex,
+      documentFind.resultCount
+    ])
+  }
+
+  const range = state.selectedSourceRange
+  if (!range) return null
+  return JSON.stringify([
+    'document',
+    state.workspace.rootPath,
+    range.filePath,
+    range.start.offset,
+    range.end.offset,
+    documentFocusRequest
+  ])
 }

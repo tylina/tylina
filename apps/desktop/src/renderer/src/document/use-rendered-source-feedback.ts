@@ -582,6 +582,7 @@ export function useSourceDocumentMirrorFeedback({
   editorState: EditorState
 }): {
   feedback: SourceDocumentMirrorFeedback
+  revealKey: string | null
   recordSourceSelection(filePath: string, source: string, selection: SourceSelection): void
 } {
   const [request, setRequest] = useState<SourceDocumentMirrorRequest | null>(null)
@@ -645,5 +646,21 @@ export function useSourceDocumentMirrorFeedback({
     editorState.workspace.files
   ])
 
-  return { feedback, recordSourceSelection }
+  return {
+    feedback,
+    revealKey: request ? createSourceDocumentMirrorRevealKey(request) : null,
+    recordSourceSelection
+  }
+}
+
+function createSourceDocumentMirrorRevealKey(
+  request: SourceDocumentMirrorRequest
+): string {
+  return JSON.stringify([
+    'source',
+    request.workspaceRootPath,
+    request.filePath,
+    request.range.start.offset,
+    request.range.end.offset
+  ])
 }

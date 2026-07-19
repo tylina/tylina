@@ -63,6 +63,7 @@ export interface PreviewPaneProps {
   presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
   selectionMappingPending?: boolean
   renderedFeedbackScrollAlignment?: DocumentScrollAlignment
+  renderedFeedbackRevealKey?: string | null
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
   sourceLensOwnedToolActive?: boolean
