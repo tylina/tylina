@@ -13,14 +13,18 @@
 
 ## Source universality
 
-Tylina 不建立自己的 document AST、block tree、table schema、富文本 JSON 或其它 canonical 中间表示。Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一结构能力来源。
+Tylina 不建立自己的 document AST、block tree、table schema、富文本 JSON 或其它 canonical 中间表示。
+Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一结构能力来源。
 
 - 打开项目不 normalization、不重排源码、不注入隐藏 marker 或 Tylina metadata。
 - Document 与可视化工具只编辑 provider 能证明的 source range；不能证明时降级到 Lens 或 Source，而不是猜测或拒绝打开整个项目。
-- Table、math、diagram、citation 等工具可以持有可丢弃的 UI form/draft state，但 commit 必须生成可审计的 Typst source edit；关闭 UI 后仅凭 source 仍能完整编译和继续编辑。
+- Table、math、diagram、citation 等工具可以持有可丢弃的 UI form/draft state，但 commit 必须生成可审计的 Typst source edit；
+  关闭 UI 后仅凭 source 仍能完整编译和继续编辑。
 - 工具编辑现有结构时必须由 Tinymist/Typst-aware provider 解析目标并生成 edit；不能从显示文本、DOM、函数名或括号扫描重建结构。
 - Provider、LSP、内置工具和未来插件统一使用 versioned text edits / workspace edits。内部 offset-normalized splice 只是一种执行格式，不是文档模型。
-- Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，边界层把 UTF-8 range 转为 UTF-16，renderer 只校验当前 snapshot 并执行 plan。Draft preview 与 canonical commit 必须使用同一 plan，不能分别维护空格或 delimiter 规则。
+- Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；
+  词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，边界层把 UTF-8 range 转为 UTF-16，
+  renderer 只校验当前 snapshot 并执行 plan。Draft preview 与 canonical commit 必须使用同一 plan，不能分别维护空格或 delimiter 规则。
 - 带参数的格式命令只把经过窄类型校验的值交给 provider；例如文字颜色由 provider 生成或更新 `text(fill: …)`，renderer 不解析已有 wrapper、参数或 content range。
 - Unsupported 只表示某个可视化 surface 不能安全编辑该 target，不表示 source 或 workspace 不受支持。
 
@@ -46,7 +50,11 @@ Tylina 同时需要三类状态，不能混写:
 - Monaco suggestion、hover 和 selection；
 - 当前 editing surface、Document target 与 return target。
 
-Transient state 可以编译预览，但不能自行成为 canonical source 或 Tylina completed history action。Source IME preedit 可短暂存在 stable model/native edit stack 中；repository 不发布它，end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。普通 Document/Source 输入一旦被 source repository 接受就是明确 source edit，必须同步推进 canonical workspace revision；只有通过 exact-draft gate 后被用户确认的 Lens finish，以及 composition commit，才形成各自的 canonical action。编译结果本身不能提交或回滚 source edit。
+Transient state 可以编译预览，但不能自行成为 canonical source 或 Tylina completed history action。
+Source IME preedit 可短暂存在 stable model/native edit stack 中；
+repository 不发布它，end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。
+普通 Document/Source 输入一旦被 source repository 接受就是明确 source edit，必须同步推进 canonical workspace revision；
+只有通过 exact-draft gate 后被用户确认的 Lens finish，以及 composition commit，才形成各自的 canonical action。编译结果本身不能提交或回滚 source edit。
 
 ### Successful artifact
 
@@ -62,7 +70,8 @@ Transient state 可以编译预览，但不能自行成为 canonical source 或 
 
 ### Renderer
 
-React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。
+React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。
+它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。
 
 主要职责边界:
 
@@ -80,15 +89,26 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 
 ### Main 与 preload
 
-Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。Tinymist profiling 返回的 loopback trace URL 也由 main 读取：IPC 只接受无凭据的 `http://127.0.0.1`，禁止重定向，保留 Tinymist trace server 要求的 `vscode-webview://` Origin 协议头，并把原始 buffer 交还 renderer。不能让 Chromium renderer 跨域 `fetch` 本机 trace server，也不能把这条边界扩大成通用网络代理。
+Electron main 拥有系统 dialog、文件系统、持久化、sidecar/LSP 进程和原生菜单。Preload 只暴露结构化、可审计的 IPC 能力。
+Tinymist profiling 返回的 loopback trace URL 也由 main 读取：IPC 只接受无凭据的 `http://127.0.0.1`，禁止重定向，保留 Tinymist trace server 要求的
+`vscode-webview://` Origin 协议头，并把原始 buffer 交还 renderer。
+不能让 Chromium renderer 跨域 `fetch` 本机 trace server，也不能把这条边界扩大成通用网络代理。
 
-内置帮助文档遵守同一边界：发行包把 English 与简体中文 `.typ` 工作区作为 Electron resources 打包；开发与发行路径都只由 main 根据固定 catalog id 和当前 locale 解析。Main 用正常 workspace scanner 读取完整帮助工作区，再通过受限 IPC 发送普通 `PersistedWorkspaceOpenResult`；renderer 只复用既有 workspace apply 边界，不接收 resources root、任意路径打开或专用帮助文档状态。Help 中的网站与反馈也只由 main 打开编译期固定的项目 URL，renderer 不接收通用 external-open IPC。
+内置帮助文档遵守同一边界：发行包把 English 与简体中文 `.typ` 工作区作为 Electron resources 打包；开发与发行路径都只由 main 根据固定 catalog id 和当前 locale 解析。
+Main 用正常 workspace scanner 读取完整帮助工作区，再通过受限 IPC 发送普通 `PersistedWorkspaceOpenResult`；
+renderer 只复用既有 workspace apply 边界，不接收 resources root、任意路径打开或专用帮助文档状态。
+Help 中的网站与反馈也只由 main 打开编译期固定的项目 URL，renderer 不接收通用 external-open IPC。
 
-工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。没有用户 shell profile 时，Windows 依次选择可用的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
+工作区终端遵守相同边界：main 持有 shell、PTY、cwd、输出缓存与窗口级清理；
+preload 只暴露有 session owner 校验的 create/attach/write/resize/close 协议和菜单 command。
+renderer 不能获得通用 `child_process`、环境变量或文件系统 API。切换 workspace 时 renderer 明确关闭该窗口的现有会话，窗口销毁与 app quit 由 main 再兜底清理。
+没有用户 shell profile 时，Windows 依次选择可用的 PowerShell 7、系统 Windows PowerShell、`ComSpec`/CMD；
+macOS/Linux 使用有效 `$SHELL` 的 login shell，并回退到系统 shell。Git Bash、WSL 或自定义参数只能通过未来的显式 profile 扩展。
 
 Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描或模板复制散落进 UI 组件。
 
-导出遵守同一边界: renderer 只提交当前 canonical workspace、格式参数与用户选择的 destination；main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数据并调用系统 reveal。普通文件与 workspace 不复制到临时目录，Draft 路径转换只存在于 main export/persistence 边界。
+导出遵守同一边界: renderer 只提交当前 canonical workspace、格式参数与用户选择的 destination；
+main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数据并调用系统 reveal。普通文件与 workspace 不复制到临时目录，Draft 路径转换只存在于 main export/persistence 边界。
 
 ### Document intelligence
 
@@ -104,27 +124,37 @@ Renderer 不接收任意 Node API，也不把磁盘路径拼接、递归扫描�
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
 
-Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/protocol shape 视为 lifecycle failure：当前 generation 的 pending request 一起失败并在新进程上重放，最多自动重启三次；并发 request 共享同一个新进程。Sidecar 返回的 Typst 编译错误和其它 domain error 不触发重启。达到上限后才把最终错误交给 renderer；显式 dispose 永不重启。
+Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/protocol shape 视为 lifecycle failure：
+当前 generation 的 pending request 一起失败并在新进程上重放，最多自动重启三次；并发 request 共享同一个新进程。Sidecar 返回的 Typst 编译错误和其它 domain error 不触发重启。
+达到上限后才把最终错误交给 renderer；显式 dispose 永不重启。
 
 ### Rust sidecar
 
-`crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、semantic target 和增量 render artifact。
+`crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、
+semantic target 和增量 render artifact。
 
 同一进程中的 universe 共享 HTTP package registry；同一 package spec 的首次解析串行完成，缓存目录完全就绪后才允许其它 compile 使用。不同 package 的解析不互相阻塞。
 
-Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `OrangeX4/tinymist` 的 `feat/tylina`，并保持改动最小、可上游。生产构建固定远端 commit 或 tag；本地 checkout 只用于研究，不能影响可复现构建。
+Sidecar 不承担产品 UI 或前端输入策略。若普通 Tinymist 已提供所需语义，优先直接消费；只有真实 fixture 与失败测试证明 API 不足时，才修改 `OrangeX4/tinymist` 的
+`feat/tylina`，并保持改动最小、可上游。生产构建固定远端 commit 或 tag；本地 checkout 只用于研究，不能影响可复现构建。
 
-仓库根目录的 `local/` 全部是可选研究参考，不是 test、benchmark、build、package 或 runtime 输入。JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布包，Rust 依赖必须来自 Cargo lockfile 固定的 crates.io/git source；默认 fixture 必须随 Tylina 仓库提交。没有任何 `local/` checkout 时，CI、开发构建和发行构建仍应完整工作。
+仓库根目录的 `local/` 全部是可选研究参考，不是 test、benchmark、build、package 或 runtime 输入。
+JavaScript/WASM 依赖必须来自 `package.json` 与 lockfile 固定的发布包，Rust 依赖必须来自 Cargo lockfile 固定的 crates.io/git source；
+默认 fixture 必须随 Tylina 仓库提交。没有任何 `local/` checkout 时，CI、开发构建和发行构建仍应完整工作。
 
-发行构建在目标系统原生编译 release sidecar，并与同平台 Tinymist LSP 一起放入 Electron runtime resources；安装后的应用不调用 Cargo，也不读取仓库 checkout。开发模式仍默认用 Cargo release sidecar，显式 debug 命令才使用 debug profile。
+发行构建在目标系统原生编译 release sidecar，并与同平台 Tinymist LSP 一起放入 Electron runtime resources；安装后的应用不调用 Cargo，也不读取仓库 checkout。
+开发模式仍默认用 Cargo release sidecar，显式 debug 命令才使用 debug profile。
 
-Electron 安装包必须在目标 OS/architecture 的原生 runner 上构建，因为 sidecar、LSP 和 `node-pty` 都是原生二进制。发行矩阵、产物格式、version/tag 约束与签名入口以 `docs/releasing.md` 为准。
+Electron 安装包必须在目标 OS/architecture 的原生 runner 上构建，因为 sidecar、LSP 和 `node-pty` 都是原生二进制。发行矩阵、产物格式、version/tag 约束与签名入口以
+`docs/releasing.md` 为准。
 
 ### Tinymist LSP
 
 Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。它提供或可提供:
 
-开发和发行构建都通过 `scripts/prepare-tinymist-lsp.mjs` 从 sidecar Cargo manifest 的同一远端 commit 构建 LSP，并把当前平台二进制准备到 Electron runtime resources。运行时优先显式环境变量、安装包 resources、开发 resources，最后才查找 PATH；禁止从 `local/tinymist` 启动 Cargo fallback。
+开发和发行构建都通过 `scripts/prepare-tinymist-lsp.mjs` 从 sidecar Cargo manifest 的同一远端 commit 构建 LSP，
+并把当前平台二进制准备到 Electron runtime resources。运行时优先显式环境变量、安装包 resources、开发 resources，最后才查找 PATH；
+禁止从 `local/tinymist` 启动 Cargo fallback。
 
 - completion、resolve、snippets 与 commit characters；
 - hover、signature help、diagnostics 与 code actions；
@@ -132,9 +162,11 @@ Tinymist LSP 是 Source、lens 和 Document Prefix Area 的共同语言服务。
 - definition、references、rename 与 workspace symbols；
 - document symbols、folding、selection ranges 与 document links；
 - colors、inlay hints、formatting、lint 与 on-enter；
-- formatting 明确使用 Tinymist 内置 typstyle 模式；快捷键与 selection/caret 跟踪由 Monaco editor action 承担，Tylina 不再实现第二套 formatter 或字符串映射；
+- formatting 明确使用 Tinymist 内置 typstyle 模式；
+  快捷键与 selection/caret 跟踪由 Monaco editor action 承担，Tylina 不再实现第二套 formatter 或字符串映射；
 - memory files/resources、project resolution 与 `tinymist.pinMain`。
-- 按需启用的 `tinymist/compileStatus` 与真实 compiled-document `wordsCount`；renderer 可以另行展示 canonical source 行数或 UI session 时长，但不能把 source token 扫描伪装成 Tinymist 文档词数。
+- 按需启用的 `tinymist/compileStatus` 与真实 compiled-document `wordsCount`；
+  renderer 可以另行展示 canonical source 行数或 UI session 时长，但不能把 source token 扫描伪装成 Tinymist 文档词数。
 
 Tylina 不为这些能力写正则替代物。服务未声明某个 capability 时，前端不伪造支持，例如当前不能用 full semantic tokens 冒充 range semantic tokens。
 
@@ -153,9 +185,12 @@ canonical workspace
   -> export: main writes files and optionally reveals the first result
 ```
 
-Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化成 `totalPages` 后再进入产品模型。导出响应中的建议 path 不直接信任；最终路径来自 Tylina 默认规则或原生 destination dialog。多页模板只解释 Tinymist 已有的 `{p}`、`{0p}`/`{n}` 与 `{t}`。
+Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化成 `totalPages` 后再进入产品模型。导出响应中的建议 path 不直接信任；
+最终路径来自 Tylina 默认规则或原生 destination dialog。多页模板只解释 Tinymist 已有的 `{p}`、`{0p}`/`{n}` 与 `{t}`。
 
-文本导出结果保留 Tinymist 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。以上 view 都不修改导出 source，也不获得文件系统或 Electron bridge。
+文本导出结果保留 Tinymist 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；
+Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。
+以上 view 都不修改导出 source，也不获得文件系统或 Electron bridge。
 
 ## 编译与输入调度
 
@@ -172,7 +207,8 @@ input intent
 
 这不是时间延迟式 debounce。中间 compile request 可以合并，中间用户编辑不能合并丢失。
 
-Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
+Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；
+valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
 
 必须覆盖普通输入、连续 Backspace/Delete、paste、IME preedit/commit、Source 编辑和 lens draft。慢编译时 input bridge 与当前 editing surface 不能被卸载。
 
@@ -189,15 +225,24 @@ Document 默认使用 typst.ts/Tinymist 风格的 vector artifact 与增量 SVG 
 - source revision、render generation 和 stale-result guard；
 - 页面始终保持清晰 SVG。
 
-`diff-v1` 是相对 sidecar 上一个 `pack_delta` 的有序链，不是可以 latest-only 丢弃的独立结果。Latest-only 只合并尚未开始的 workspace compile request；sidecar 一旦产出 frame，renderer 必须先把它按顺序 merge 并确认，才能启动下一次增量 render。落后于当前输入、但仍属于同一 root/main/disk session 的成功 frame 可以成为最近成功 artifact，且 snapshot 必须保留该 request 自己的 source revision；切换 session 时只能丢弃旧 frame，并由新 session 的 `new` frame 重置。SVG frame 按 XML/SVG 文档解析，不能借 HTML fragment parser 改写 namespace、自闭合节点或 page group。普通内容变化可复用 `patchRoot`；页数或整份页面尺寸变化时仍先推进同一个 typst.ts 增量 session，再从该 session 导出完整 SVG 原子替换，不能让分页重排继续依赖旧 DOM 页复用链。
+`diff-v1` 是相对 sidecar 上一个 `pack_delta` 的有序链，不是可以 latest-only 丢弃的独立结果。Latest-only 只合并尚未开始的 workspace compile request；
+sidecar 一旦产出 frame，renderer 必须先把它按顺序 merge 并确认，才能启动下一次增量 render。
+落后于当前输入、但仍属于同一 root/main/disk session 的成功 frame 可以成为最近成功 artifact，且 snapshot 必须保留该 request 自己的 source revision；
+切换 session 时只能丢弃旧 frame，并由新 session 的 `new` frame 重置。
+SVG frame 按 XML/SVG 文档解析，不能借 HTML fragment parser 改写 namespace、自闭合节点或 page group。普通内容变化可复用 `patchRoot`；
+页数或整份页面尺寸变化时仍先推进同一个 typst.ts 增量 session，再从该 session 导出完整 SVG 原子替换，不能让分页重排继续依赖旧 DOM 页复用链。
 
 Canvas、PNG 或其它 raster 可以用于缩略图、离屏缓存或专门 viewer，但不能成为默认 Document 视觉层。
 
 渲染 root 在 loading、模式切换和 frame 更新间必须稳定。不能把新 frame patch 到已经脱离 DOM 的旧 root，也不能因为只渲染 viewport 而让视窗外页面永久空白。
 
-Slides Mode 复用同一个 long-lived incremental SVG root、真实 page metadata 与 Document overlay 管线：renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载当前页的 interaction overlay，而不是编译第二份 preview、生成页面图片或从可见 DOM 猜页。切页是 renderer-local view state；canonical source、history、workspace active file、mapping identity 与 input state 都不改变。来自 Document/Source feedback 的新 page index 可以切换当前页，控制条单独切页则不伪造 caret 或 selection。
+Slides Mode 复用同一个 long-lived incremental SVG root、真实 page metadata 与 Document overlay 管线：
+renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载当前页的 interaction overlay，而不是编译第二份 preview、生成页面图片或从可见 DOM 猜页。
+切页是 renderer-local view state；canonical source、history、workspace active file、mapping identity 与 input state 都不改变。
+来自 Document/Source feedback 的新 page index 可以切换当前页，控制条单独切页则不伪造 caret 或 selection。
 
-下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、generation guard、idle prefetch 和 cleanup。是否采用 viewport partial rendering 必须由多页滚动测试证明，不先写兼容 fallback。
+下一阶段性能工作应对照 Tinymist preview 与 typst.ts 实现 page cache、worker queue、generation guard、idle prefetch 和 cleanup。
+是否采用 viewport partial rendering 必须由多页滚动测试证明，不先写兼容 fallback。
 
 ## Source Mapping 与 Document Target
 
@@ -208,7 +253,8 @@ Rendered hit 至少绑定:
 - source revision；
 - render generation。
 
-Provider 返回 file path、source range、target kind 和 rendered geometry。Target kind 至少区分 text、visible structure、invisible source、provider coarse 与 no exact target。
+Provider 返回 file path、source range、target kind 和 rendered geometry。
+Target kind 至少区分 text、visible structure、invisible source、provider coarse 与 no exact target。
 
 禁止从以下内容反向生成 source range:
 
@@ -218,40 +264,124 @@ Provider 返回 file path、source range、target kind 和 rendered geometry。T
 - frontend bracket、line prefix 或 regex scan；
 - debug span 或 semantic text layer 的未验证含义。
 
-外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。单文件入口只 materialize 选中的 `.typ`，编译器从该文件的父目录按需读取相对 import 与资源；它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。只有用户选择的真实 File/Workspace 可以启用 workspace-root 磁盘读取；Draft 和测试用 memory workspace 缺少内存文件时必须报错，不能回退到磁盘。
+外部 package、系统文件和 workspace root 之外的 source 可以用于诊断或只读导航，但不能进入可编辑 Document target。
+单文件入口只 materialize 选中的 `.typ`，编译器从该文件的父目录按需读取相对 import 与资源；
+它与 Draft 使用 `entry` Document 交互范围，只允许 main/entry file 产生 caret、selection、Lens 或跨文件切换，并通过 recent kind 隐藏 Files。
+显式文件夹 workspace 使用 `workspace` 交互范围，允许 root 内受管理文件参与跨文件导航与编辑。只有用户选择的真实 File/Workspace 可以启用 workspace-root 磁盘读取；
+Draft 和测试用 memory workspace 缺少内存文件时必须报错，不能回退到磁盘。
 
-显式文件夹 workspace 还可持有 app-data-only 的 Document file navigation policy：一个可空 Focus path 与逐文件 visible/invisible override。Renderer 在 workspace editable-range 检查之后统一应用该 gate。Provider/sidecar 不接收或解释 Main、Ignore、Focus 等产品角色；普通单击的 nearest query 只接收 renderer 已投影出的 allowed managed file paths。Sidecar 先保留 allowed path 中的 exact hit；exact 属于其它文件或不存在时，再在真实 frame geometry 遍历中只比较 allowed candidates。该规则也覆盖带 source span 的整页模板背景，不需要按函数名、尺寸或结构类型识别“背景”。拖选、双击、hover/context 与键盘 semantic query 不传 allowed paths，仍返回原始 exact file/range，由 renderer gate 接受或拒绝，不能改投其它文件。Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ignore 只比较文件 basename，是用户明确要求的文件角色默认值，不参与 syntax/semantic 分类。
+显式文件夹 workspace 还可持有 app-data-only 的 Document file navigation policy：一个可空 Focus path 与逐文件 visible/invisible override。
+Renderer 在 workspace editable-range 检查之后统一应用该 gate。Provider/sidecar 不接收或解释 Main、Ignore、Focus 等产品角色；
+普通单击的 nearest query 只接收 renderer 已投影出的 allowed managed file paths。Sidecar 先保留 allowed path 中的 exact hit；
+exact 属于其它文件或不存在时，再在真实 frame geometry 遍历中只比较 allowed candidates。该规则也覆盖带 source span 的整页模板背景，不需要按函数名、尺寸或结构类型识别“背景”。
+拖选、双击、hover/context 与键盘 semantic query 不传 allowed paths，仍返回原始 exact file/range，由 renderer gate 接受或拒绝，不能改投其它文件。
+Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ignore 只比较文件 basename，是用户明确要求的文件角色默认值，不参与 syntax/semantic 分类。
 
 ## Monaco 与 LSP 生命周期
 
-- 每个 materialized Source document 有稳定 URI 与 Monaco model；model 由 workspace source repository 持有，Source view 只 attach/detach，不能在 mode switch/unmount 时 dispose 或用 prop `setValue` 重建。
-- Workspace 切换、active file 切换和 main pin 是不同状态；Source 可见时单击文件只改变 active Source，Document-only 单击 `.typ` 不改变编辑器状态，单击其它文本才打开 Source，双击 `.typ` 才改变 main。
-- LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。Transient Lens 只绑定/解绑当前 unique session 的 model/context，不能每次开关 Lens 重复注册整套 Monaco provider；跨 session cache scope 必须包含 session/version/range。
+- 每个 materialized Source document 有稳定 URI 与 Monaco model；
+  model 由 workspace source repository 持有，Source view 只 attach/detach，不能在 mode switch/unmount 时 dispose 或用 prop
+  `setValue` 重建。
+- Workspace 切换、active file 切换和 main pin 是不同状态；
+  Source 可见时单击文件只改变 active Source，Document-only 单击 `.typ` 不改变编辑器状态，单击其它文本才打开 Source，双击 `.typ` 才改变 main。
+- LSP providers 按 session/languageId 常驻，请求时检查 model URI 是否 open；不能在每次 `didChange` 间隙卸载 provider。
+  Transient Lens 只绑定/解绑当前 unique session 的 model/context，不能每次开关 Lens 重复注册整套 Monaco provider；
+  跨 session cache scope 必须包含 session/version/range。
 - Monaco position 使用 UTF-16，Typst/Tinymist byte offset 使用 UTF-8，所有边界必须覆盖中文、emoji 和跨行 range。
-- `.typ` Source editor 使用 `typst` language id；workspace 内其它可安全解码的 UTF-8 文件使用稳定 Monaco model 和 `plaintext`，但不注册 Typst LSP provider。Lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
-- Monaco model 是 canonical Typst source 的内存 text buffer/undo implementation，不是 Document AST。Document、Source、tool 与 Lens commit 对同一文件最终修改同一个 stable model；repository 同步把 content changes 发布为 workspace revision/LSP/persistence notification，不维护另一份可写 source。
-- Document command 的 target file 来自当前 provider-backed source range，不默认写 main file；workspace 内 imported/include source 的 text、selection、clipboard、IME、Lens 与 undo 都沿该 file identity 执行。Canonical revision 变化统一使旧 anchor/composition/lens transient state 失效。
-- Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；Document mirror 是 decoration，不参与 Source 编辑状态。Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，end/cancel 后必须重新满足 model/repository 一致性。
-- 同一 root 的 workspace refresh 通过 repository baseline reconcile 更新；内容未变的 materialized model 保持对象身份与 history。外部真正变化或删除的 resource 才建立 history barrier，并级联失效与其 atomic element 耦合的 branches。只有 workspace root 切换才整体 dispose repository。
+- `.typ` Source editor 使用 `typst` language id；
+  workspace 内其它可安全解码的 UTF-8 文件使用稳定 Monaco model 和 `plaintext`，但不注册 Typst LSP provider。
+  Lens 可以使用隔离 language id，但共享同一 grammar、theme 和真实 LSP mapper。
+- Monaco model 是 canonical Typst source 的内存 text buffer/undo implementation，不是 Document AST。
+  Document、Source、tool 与 Lens commit 对同一文件最终修改同一个 stable model；
+  repository 同步把 content changes 发布为 workspace revision/LSP/persistence notification，不维护另一份可写 source。
+- Document command 的 target file 来自当前 provider-backed source range，不默认写 main file；
+  workspace 内 imported/include source 的 text、selection、clipboard、IME、Lens 与 undo 都沿该 file identity 执行。
+  Canonical revision 变化统一使旧 anchor/composition/lens transient state 失效。
+- Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；Document mirror 是 decoration，不参与 Source 编辑状态。
+  Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，end/cancel 后必须重新满足 model/repository 一致性。
+- 同一 root 的 workspace refresh 通过 repository baseline reconcile 更新；内容未变的 materialized model 保持对象身份与 history。
+  外部真正变化或删除的 resource 才建立 history barrier，并级联失效与其 atomic element 耦合的 branches。
+  只有 workspace root 切换才整体 dispose repository。
 - Inlay stale cache只能复用同一 URI、range 和 source scope 的真实结果；真实空结果会清空缓存。
 
-Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
+Tinymist 的扩展能力可作为 Tylina 后续工具层来源，包括 exported outline、syntax outline、labels、packages、symbols、fonts、document summary、
+profiling、resource paste/drop 与多格式 export。它们要经过 Tylina 的 document-first UI 重新设计，不直接嵌入 VS Code views。
 
-图片插入复用 Tinymist `interactCodeContext(modeAt)`，不在 renderer 猜语法环境。剪贴板 paste 与“插入 → 图像”的系统剪贴板/本地文件入口只在输入来源上不同：Electron main 读取用户明确选择的 bytes，preload 传递受限结构，Renderer 捕获 exact canonical target 并提交同一 source/resource mutation。Electron main 是 `assets/` 路径分配、collision-free 写入与失败清理的唯一 owner。真实 workspace 写绝不能通过 folder refresh/baseline replace 冒充 source edit，否则会重置 Monaco history；repository 必须在一个 revision snapshot 中同时发布新 resource 与 image reference。
+图片插入复用 Tinymist `interactCodeContext(modeAt)`，不在 renderer 猜语法环境。剪贴板 paste 与“插入 → 图像”的系统剪贴板/本地文件入口只在输入来源上不同：
+Electron main 读取用户明确选择的 bytes，preload 传递受限结构，Renderer 捕获 exact canonical target 并提交同一 source/resource mutation。
+Electron main 是 `assets/` 路径分配、collision-free 写入与失败清理的唯一 owner。
+真实 workspace 写绝不能通过 folder refresh/baseline replace 冒充 source edit，否则会重置 Monaco history；
+repository 必须在一个 revision snapshot 中同时发布新 resource 与 image reference。
 
-系统剪贴板经过受限的 `EditorClipboardPayload` IPC/DOM boundary，只暴露 plain text、HTML、Microsoft 365 的 `MathML`/`MathML Presentation`、显式 Markdown/TeX MIME、Tylina Typst MIME 与代码编辑器 metadata；Import Content 可额外保留这些获准 text MIME 的有序原始 representations，但不能枚举或传递任意 binary/system clipboard flavor。Office MathML 按其 clipboard contract 解码为 UTF-16LE；HTML 是 Word/PowerPoint 正文和 Excel 表格的唯一富文本来源；HTML 缺失、degraded、unsupported 或不含可保留语义时自动回退 exact `text/plain`。格式优先级先看明确 MIME，再看 VS Code/Monaco language metadata，最后才由 provider 使用真实 Typst AST、CommonMark event stream 与 MiTeX parser tree 分类 plain/Markdown/Typst/HTML/TeX；不得从纯文本标记、函数名、CSS class、可见排版文本或正则猜内容语言。代码编辑器 metadata 必须压过语法着色 HTML。Renderer 的 clipboard adapter 决定 smart/plain/rich/Markdown intent，再把 resulting text 交给当前 surface owner。
+系统剪贴板经过受限的 `EditorClipboardPayload` IPC/DOM boundary，只暴露 plain text、HTML、Microsoft 365 的 `MathML`/`MathML Presentation`、
+显式 Markdown/TeX MIME、Tylina Typst MIME 与代码编辑器 metadata；
+Import Content 可额外保留这些获准 text MIME 的有序原始 representations，但不能枚举或传递任意 binary/system clipboard flavor。
+Office MathML 按其 clipboard contract 解码为 UTF-16LE；HTML 是 Word/PowerPoint 正文和 Excel 表格的唯一富文本来源；
+HTML 缺失、degraded、unsupported 或不含可保留语义时自动回退 exact `text/plain`。
+格式优先级先看明确 MIME，再看 VS Code/Monaco language metadata，最后才由 provider 使用真实 Typst AST、
+CommonMark event stream 与 MiTeX parser tree 分类 plain/Markdown/Typst/HTML/TeX；不得从纯文本标记、函数名、CSS class、可见排版文本或正则猜内容语言。
+代码编辑器 metadata 必须压过语法着色 HTML。
+Renderer 的 clipboard adapter 决定 smart/plain/rich/Markdown intent，再把 resulting text 交给当前 surface owner。
 
-Rich HTML 先由 HTML/HAST parser 转成 MDAST/Markdown，Markdown 再由 sidecar 中固定版本的 cmarker 转成 Typst。带 TeX annotation 的 Web MathML 直接生成 MDAST math；Microsoft 365 的 Presentation MathML 则先由专用 MathML parser 转成 TeX，再进入同一路径。只有渲染 DOM 而没有 TeX/MathML/accessibility 等价项的公式必须报告 unsupported/degraded，不能伪造公式。cmarker 的 math 节点经 Typst AST 转成 MiTeX `mi`/`mitex` 调用，provider 在 exact workspace/range 用真实 Typst 编译探测可用绑定，并在整次 paste 开头至多导入一次缺失项。完整 `.tex` 文本或显式 TeX MIME 由 provider 中精确锁定版本的 Tylax AST converter 生成可切换的 Typst 候选；Tylina 不自行维护正则或命令特判的 TeX 翻译器。HTML image 节点由 Renderer 生成下载计划，Electron main 仅接受 `data:`/public `http(s):`，使用 Chromium 网络栈与系统代理，限制重定向、MIME、单项/总大小并拒绝私网目标；失败图片按项跳过。成功的 `assets/` resource 与 source replacement 通过 repository workspace edit 原子发布，stale/失败则按 exact bytes 清理。
+Rich HTML 先由 HTML/HAST parser 转成 MDAST/Markdown，Markdown 再由 sidecar 中固定版本的 cmarker 转成 Typst。
+带 TeX annotation 的 Web MathML 直接生成 MDAST math；Microsoft 365 的 Presentation MathML 则先由专用 MathML parser 转成 TeX，再进入同一路径。
+只有渲染 DOM 而没有 TeX/MathML/accessibility 等价项的公式必须报告 unsupported/degraded，不能伪造公式。
+cmarker 的 math 节点经 Typst AST 转成 MiTeX `mi`/`mitex` 调用，provider 在 exact workspace/range 用真实 Typst 编译探测可用绑定，
+并在整次 paste 开头至多导入一次缺失项。完整 `.tex` 文本或显式 TeX MIME 由 provider 中精确锁定版本的 Tylax AST converter 生成可切换的 Typst 候选；
+Tylina 不自行维护正则或命令特判的 TeX 翻译器。
+HTML image 节点由 Renderer 生成下载计划，Electron main 仅接受 `data:`/public `http(s):`，使用 Chromium 网络栈与系统代理，限制重定向、MIME、
+单项/总大小并拒绝私网目标；失败图片按项跳过。成功的 `assets/` resource 与 source replacement 通过 repository workspace edit 原子发布，
+stale/失败则按 exact bytes 清理。
 
-cmarker 产生的 strong、emphasis、raw、list 与 enum function calls 必须在 sidecar provider adapter 中按真实 Typst AST 节点规范化为原生 markup source：`*…*`、`_…_`、inline/fenced backticks、`-` 与显式编号。嵌套样式分别改写各自 AST wrapper；嵌套列表从内向外读取 content-block AST 并生成原生缩进；raw delimiter 根据内容中的最长 backtick run 选择。任务列表不启用 cmarker 的外部 `list-helper` / `enum-helper` 协议，而保留原始 `[x]` / `[ ]` 文本。cmarker escape 只有在移除后被真实 Typst parser 确认为 plain `Text` 时才能删去；会变成强调、标题、引用或其它语法的 escape 必须保留。Markdown heading 默认不生成自动 label。规范化结果在返回 paste candidate 前由与 Tinymist 锁定到同一 revision 的 typstyle-core 按 Tinymist 默认 2 空格、120 列、不开启 prose wrap 的配置格式化。只有原生写法无法被 Typst parser 接受时才保留有效且自包含的函数式 source，不能用字符串或正则替换函数名、括号或推测缩进结构。
+cmarker 产生的 strong、emphasis、raw、
+list 与 enum function calls 必须在 sidecar provider adapter 中按真实 Typst AST 节点规范化为原生 markup source：
+`*…*`、`_…_`、inline/fenced backticks、`-` 与显式编号。嵌套样式分别改写各自 AST wrapper；嵌套列表从内向外读取 content-block AST 并生成原生缩进；
+raw delimiter 根据内容中的最长 backtick run 选择。任务列表不启用 cmarker 的外部 `list-helper` / `enum-helper` 协议，而保留原始 `[x]` / `[ ]` 文本。
+cmarker escape 只有在移除后被真实 Typst parser 确认为 plain `Text` 时才能删去；会变成强调、标题、引用或其它语法的 escape 必须保留。
+Markdown heading 默认不生成自动 label。
+规范化结果在返回 paste candidate 前由与 Tinymist 锁定到同一 revision 的 typstyle-core 按 Tinymist 默认 2 空格、120 列、不开启 prose wrap 的配置格式化。
+只有原生写法无法被 Typst parser 接受时才保留有效且自包含的函数式 source，不能用字符串或正则替换函数名、括号或推测缩进结构。
 
-Document smart paste 由一次解析产生 plain/Markdown/Typst/HTML/TeX 候选，先原子插入默认候选并选中完整范围；临时格式选择器只在 exact file/revision/range/source 仍匹配时替换同一选区，任一 caret、selection、surface 或 source 变化立即关闭。File → Import Content 复用同一候选模型，但每个获准的原始 clipboard text MIME 或导入文件是独立 Source tab；Source tabs 只展示这次 clipboard 真实提供的获准 representations，不伪造空 MIME。tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须进入 conversion generation scope，不能用另一个 representation 的 text 生成当前候选。Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；选中后由对应 parser 解释当前 tab 的 exact raw text，无法转换或编译时显示当前错误并禁止 Insert，而不是预先隐藏或禁用格式选项。工具打开时一次性捕获 active surface 的 exact insertion target：Document 使用 provider-backed range，Source/Prefix 使用当前 stable Monaco file/value/selection；modal focus、tab 切换和异步 preview 都不能改投之后的 caret，提交时 repository 必须用捕获的 revision/source 拒绝 stale target。Preview 默认把候选投影到捕获时的 canonical workspace snapshot；用户也可选择只把 target file 临时替换为候选的空白文档预览。两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source，空白预览不能改变最终 insertion target 或 transaction。只有当前 generation 编译成功才允许插入；取消、stale 或失败时清理工具下载但尚未提交的资源。Source/Prefix/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。Document paste/cut 走 `DocumentSourceCommands`，Source/Prefix 走 active stable Monaco model，Lens 走 transient model；任何异步转换都必须捕获 source/range/model snapshot，拒绝把结果改投新 caret。
+Document smart paste 由一次解析产生 plain/Markdown/Typst/HTML/TeX 候选，先原子插入默认候选并选中完整范围；
+临时格式选择器只在 exact file/revision/range/source 仍匹配时替换同一选区，任一 caret、selection、surface 或 source 变化立即关闭。
+File → Import Content 复用同一候选模型，但每个获准的原始 clipboard text MIME 或导入文件是独立 Source tab；
+Source tabs 只展示这次 clipboard 真实提供的获准 representations，不伪造空 MIME。
+tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须进入 conversion generation scope，
+不能用另一个 representation 的 text 生成当前候选。Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；
+选中后由对应 parser 解释当前 tab 的 exact raw text，无法转换或编译时显示当前错误并禁止 Insert，而不是预先隐藏或禁用格式选项。
+工具打开时一次性捕获 active surface 的 exact insertion target：
+Document 使用 provider-backed range，Source/Prefix 使用当前 stable Monaco file/value/selection；
+modal focus、tab 切换和异步 preview 都不能改投之后的 caret，提交时 repository 必须用捕获的 revision/source 拒绝 stale target。
+Preview 默认把候选投影到捕获时的 canonical workspace snapshot；用户也可选择只把 target file 临时替换为候选的空白文档预览。
+两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source，空白预览不能改变最终 insertion target 或 transaction。
+只有当前 generation 编译成功才允许插入；取消、stale 或失败时清理工具下载但尚未提交的资源。Source/Prefix/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。
+Document paste/cut 走 `DocumentSourceCommands`，Source/Prefix 走 active stable Monaco model，Lens 走 transient model；
+任何异步转换都必须捕获 source/range/model snapshot，拒绝把结果改投新 caret。
 
-Import Content 打开时若没有可捕获的 Document caret/selection 或有效的 Source/Prefix Monaco selection，确定性回退为主文件当时的 EOF 折叠范围 `[source.length, source.length)`；提交只在该位置插入候选，绝不能用候选替换整份文件。该回退仍捕获 exact source revision/source，并遵循同样的 stale rejection。
+Import Content 打开时若没有可捕获的 Document caret/selection 或有效的 Source/Prefix Monaco selection，确定性回退为主文件当时的 EOF 折叠范围
+`[source.length, source.length)`；提交只在该位置插入候选，绝不能用候选替换整份文件。该回退仍捕获 exact source revision/source，并遵循同样的 stale rejection。
 
-Document Prefix Area 使用独立 provider query，在 exact workspace revision 上返回主文件从 offset 0 到首个 visible/coarse target 的连续 syntax-backed range。`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 prefix；只有完整 target range 已由 Prefix provider range 持有时，原 Lens source-edit entry 才能切换为 Prefix。Prefix Area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图并共享 history/LSP；不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。真实 leading blank 已属于非空 provider prefix，Up 直接打开并保持 canonical source 不变；只有非空文件的 provider range 为 `[0, 0)` 时，显式命令和第一行 Up 才通过 editor core 插入 leading line。core 用 opaque session 绑定插入后的精确 file version 与独立 Monaco history element，退出时只允许无后续 source edit、且该 element 仍位于当前 history boundary 的同一 session 抵消并移出 undo 边界，renderer 不能从首行文本形状推断所有权。Prefix 显隐、active surface 和同步导航 ref 必须在同一转换中更新，不能让 React commit 前的旧可见状态吞掉边界方向键。文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
+Document Prefix Area 使用独立 provider query，
+在 exact workspace revision 上返回主文件从 offset 0 到首个 visible/coarse target 的连续 syntax-backed range。
+`DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 prefix；
+只有完整 target range 已由 Prefix provider range 持有时，原 Lens source-edit entry 才能切换为 Prefix。
+Prefix Area 直接 attach repository 持有的 canonical Monaco model，用 tracked full-file range 限制视图并共享 history/LSP；
+不能创建局部可写副本、扫描函数名或把 hidden-area view 当 canonical state。
+真实 leading blank 已属于非空 provider prefix，Up 直接打开并保持 canonical source 不变；
+只有非空文件的 provider range 为 `[0, 0)` 时，显式命令和第一行 Up 才通过 editor core 插入 leading line。
+core 用 opaque session 绑定插入后的精确 file version 与独立 Monaco history element，退出时只允许无后续 source edit、
+且该 element 仍位于当前 history boundary 的同一 session 抵消并移出 undo 边界，renderer 不能从首行文本形状推断所有权。
+Prefix 显隐、active surface 和同步导航 ref 必须在同一转换中更新，不能让 React commit 前的旧可见状态吞掉边界方向键。
+文件中段、页间与 suffix 的 invisible source 仍由 Lens 持有。
 
-Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。工具捕获当前 source snapshot/file/selection；Lens target 修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed canonical source edit。Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。已经拥有 exact source range 与 replacement 的工具操作不得伪装成 keyboard input 或进入 anchor/composition。手写识别只产生 symbol candidate names；不能绕过 active editing owner、session adapter 或 workspace edit kernel 直接写 source。
+Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用 `interactCodeContext(modeAt)` 决定插入形式。
+工具捕获当前 source snapshot/file/selection；
+Lens target 修改 session-local source，Source target 修改当前 Monaco selection，
+Document target 才使用 provider-backed canonical source edit。
+Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为这个分隔符，
+不能让 `#sym.name文` 被解析成另一个字段名。连续插入后更新 resulting selection；stale target 刷新或拒绝，不回退到其它 surface/offset。
+已经拥有 exact source range 与 replacement 的工具操作不得伪装成 keyboard input 或进入 anchor/composition。手写识别只产生 symbol candidate names；
+不能绕过 active editing owner、session adapter 或 workspace edit kernel 直接写 source。
 
 ## Workspace 与持久化
 
@@ -270,25 +400,48 @@ Symbol Palette 读取 Tinymist `/symbols` 的真实 symbol/glyph 资源，并用
 - `drafts/<id>/metadata.json`: 仅 Draft 的标题与恢复信息；
 - `history/<workspace-hash>/`: canonical text workspace 的版本索引、路径—内容哈希 manifest 与去重文本对象。
 
-普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
+普通 `.typ` 和真实 workspace 旁不写 Tylina metadata。Version History 只写 Electron app data，不在用户项目旁创建隐藏目录。删除 Draft 同时删除对应版本；
+移除 recent file/workspace 不删除用户文件或版本；真实 File/Workspace 改名时以相对路径迁移版本身份。
 
-真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先完成待写入内容；Draft 仍写入 app data。窗口关闭和应用退出由 main 发起握手：外部 File/Workspace 必须排空写队列并提交最新 canonical text，Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；conflict、只读或写入失败保持窗口与内存状态。
+真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。
+自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；
+main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，
+再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
+renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先完成待写入内容；Draft 仍写入 app data。窗口关闭和应用退出由 main 发起握手：
+外部 File/Workspace 必须排空写队列并提交最新 canonical text，Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；
+conflict、只读或写入失败保持窗口与内存状态。
 
-File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；`.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
+File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。
+Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
+`.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。
+任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
 
-桌面应用持有单实例锁。系统首次启动参数、macOS `open-file` 和后续实例参数中的 `.typ` path 先排队到 renderer 完成 session 恢复，再通过正常 workspace switch durability gate 打开；它们不能绕过当前文档保存、直接替换 repository，或把同一文件开成第二个应用实例。
+桌面应用持有单实例锁。系统首次启动参数、macOS `open-file` 和后续实例参数中的 `.typ` path 先排队到 renderer 完成 session 恢复，
+再通过正常 workspace switch durability gate 打开；它们不能绕过当前文档保存、直接替换 repository，或把同一文件开成第二个应用实例。
 
-Draft 的 Save/Save As 由 main 的原生 `.typ` dialog 选择目标。主文件映射到所选文件名，其余 Draft file/resource 按虚拟 Draft root 下的相对路径复制到目标目录；辅助目标已有不同内容时整个操作拒绝覆盖。成功回读后 renderer 切换到新的 File 身份，再删除旧 Draft storage 并迁移 app-data history 身份。
+Draft 的 Save/Save As 由 main 的原生 `.typ` dialog 选择目标。主文件映射到所选文件名，其余 Draft file/resource 按虚拟 Draft root 下的相对路径复制到目标目录；
+辅助目标已有不同内容时整个操作拒绝覆盖。成功回读后 renderer 切换到新的 File 身份，再删除旧 Draft storage 并迁移 app-data history 身份。
 
-打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。File tree 的展开集合是 view state，不改变 workspace model。
+打开真实 workspace 时允许没有 main。Active Source file 与 main file 分离，recent 可以记住上次 main。
+File tree 的展开集合是 view state，不改变 workspace model。
 
-Help 菜单打开的 locale-specific 内置资源目录也是显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile、自动保存与 Version History 生命周期。帮助文档不预设只读；只有真实文件系统拒绝写入时，才暂停自动保存并进入 Save As 流程。
+Help 菜单打开的 locale-specific 内置资源目录也是显式 Workspace：catalog 选中的 `.typ` 同时成为 main 与 active source，其余帮助文件保持在同一文件树中。
+它不建立隐藏 HTML/Markdown 副本，也不绕过正常 repository、compile、自动保存与 Version History 生命周期。帮助文档不预设只读；
+只有真实文件系统拒绝写入时，才暂停自动保存并进入 Save As 流程。
 
-Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
+Document file navigation policy 与 main/active file 一起写入 Tylina 的 session/recent app data，不写用户 workspace。
+恢复时只保留仍存在的 managed `.typ` path；workspace/file rename 通过统一 path remap 迁移 Focus 与 override key，删除或外部刷新会清理失效 path。
+关闭当前 Main 生成 no-main browsing record，但不销毁仍在内存中的 repository/model；重新选择 Main 后按正常 workspace open/sync 恢复编译生命周期。
 
-主进程扫描显式 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。文本/二进制分类只读取有上限的 probe，不能为了建立文件树读取完整大文件。可安全解码且不含二进制控制字节的 UTF-8 路径进入 text file index，已知二进制格式或无法安全解码的内容进入 resource index。Renderer/Monaco 按需 materialize text；发给 Typst/Tinymist 时只有已 materialize 的 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，未 materialize 内容由外部 workspace root 提供，不能在 workspace 内保留第二份可写副本。
+主进程扫描显式 workspace 时只排除 `.git` 内部目录和明确的大型构建目录；普通 dotfile 仍属于项目。文本/二进制分类只读取有上限的 probe，不能为了建立文件树读取完整大文件。
+可安全解码且不含二进制控制字节的 UTF-8 路径进入 text file index，已知二进制格式或无法安全解码的内容进入 resource index。Renderer/Monaco 按需 materialize text；
+发给 Typst/Tinymist 时只有已 materialize 的 `.typ` 进入 memory source files，其它 text 在 adapter 边界按 UTF-8 编码回 resources，
+未 materialize 内容由外部 workspace root 提供，不能在 workspace 内保留第二份可写副本。
 
-文件树 mutation 通过 main 的 workspace-scoped create/rename/move/import/delete 协议执行；renderer 不获得通用文件系统能力。外部 drop 只由 preload 把用户实际拖入的 Electron `File` 解析成源路径，main 验证目标仍在当前 workspace 内，复制或移动不得覆盖现有条目。操作返回的磁盘 snapshot 是新的 repository baseline：renderer 用 baseline reconcile 保留未保存 text 与 stable Monaco model；rename/move 通过 path remap 保留 selection/history identity，不能把 mutation 当成重新打开 workspace。
+文件树 mutation 通过 main 的 workspace-scoped create/rename/move/import/delete 协议执行；renderer 不获得通用文件系统能力。
+外部 drop 只由 preload 把用户实际拖入的 Electron `File` 解析成源路径，main 验证目标仍在当前 workspace 内，复制或移动不得覆盖现有条目。
+操作返回的磁盘 snapshot 是新的 repository baseline：renderer 用 baseline reconcile 保留未保存 text 与 stable Monaco model；
+rename/move 通过 path remap 保留 selection/history identity，不能把 mutation 当成重新打开 workspace。
 
 ## Template 初始化
 
@@ -306,24 +459,43 @@ Template Gallery 使用真实 Typst Universe/Tinymist metadata 和 init 能力�
 
 Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或普通 Monaco view state。
 
-- Canonical text 只有 Monaco undo service 一套 history；不存在 Source native history 与 core patch history 并行。Document direct edit、lens commit、Source edit 和 future tool patch 最终进入同一 file model/resource stack；
-- lens preview、placeholder、selection 与 compile result 不进入 history。Source/Lens IME preedit 可暂存在 Monaco native model/edit stack，但 Tylina 不额外 push/restore/改写 stack；final text 是否形成 action、cancel/no-op 与 redo 语义由 pinned Monaco characterization 固定；
-- Source 原生复用 Monaco 的字符/空格词段、Backspace/Delete、paste、completion/snippet 与 multi-cursor 分组；Document input bridge 只映射 input type/selection continuity 到相同 stack boundaries，不能退化成逐字撤销；
+- Canonical text 只有 Monaco undo service 一套 history；不存在 Source native history 与 core patch history 并行。
+  Document direct edit、lens commit、Source edit 和 future tool patch 最终进入同一 file model/resource stack；
+- lens preview、placeholder、selection 与 compile result 不进入 history。
+  Source/Lens IME preedit 可暂存在 Monaco native model/edit stack，但 Tylina 不额外 push/restore/改写 stack；
+  final text 是否形成 action、cancel/no-op 与 redo 语义由 pinned Monaco characterization 固定；
+- Source 原生复用 Monaco 的字符/空格词段、Backspace/Delete、paste、completion/snippet 与 multi-cursor 分组；
+  Document input bridge 只映射 input type/selection continuity 到相同 stack boundaries，不能退化成逐字撤销；
 - Lens 等 transient Monaco session 可以保留局部 history，commit 后在 canonical model 中只形成一个 undo element；
-- undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；触及多个 files/resources 的 WorkspaceEdit 是一个 non-splittable atomic workspace element；只有它仍位于所有 affected resource 顶部时才 undo/redo，否则报告 conflict 而不 split/flush stacks；
-- Monaco standalone public bulk edit 不足以处理 multi-model/resource history，原生 `MultiModelEditStackElement` 也允许按文件 split。只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina atomic policy；其它模块不能 import private API；
+- undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；
+  触及多个 files/resources 的 WorkspaceEdit 是一个 non-splittable atomic workspace element；
+  只有它仍位于所有 affected resource 顶部时才 undo/redo，否则报告 conflict 而不 split/flush stacks；
+- Monaco standalone public bulk edit 不足以处理 multi-model/resource history，原生 `MultiModelEditStackElement` 也允许按文件 split。
+  只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina
+  atomic policy；其它模块不能 import private API；
 - canonical model content event 同步推进 workspace revision，undo/redo event 不能再登记成一笔新 history。
 
 持久化 Version History 与上述即时 Undo 是两个层次，不能互相替代:
 
-- renderer 只把当前已 materialize 的 canonical text workspace 交给 main；binary resource、未打开文本、文件树目录与 Base64 不进入 Version History。main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。没有正文变化的旧索引条目在读取时清理；
-- snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；0.1.0 发布前的 full-text JSON History 不保留格式兼容，启动时只读小型 index version，然后直接删除旧 workspace History 目录，不读取旧 snapshot 正文；
-- 单次 snapshot 最多 8 MiB canonical text、2048 个已加载文件和 64 KiB path data；超限时 renderer 不把正文跨 IPC 发送。每个 workspace 最多保留 50 个版本和 64 MiB 对象/manifest，全局 History 最多 512 MiB；超限时优先保留最新版本和最早可用版本，再清理中间版本或最久未活动 workspace；
+- renderer 只把当前已 materialize 的 canonical text workspace 交给 main；binary resource、未打开文本、文件树目录与 Base64 不进入 Version History。
+  main 对排序后的 file path 与正文计算内容 hash，并把短时间内连续 revision 合并为一个可阅读版本；
+  Main、active file、SVG、compile result、selection、caret、Lens draft、IME preedit 与 Monaco view state 都不产生版本。
+  没有正文变化的旧索引条目在读取时清理；
+- snapshot JSON 不嵌入正文，只保存 path、UTF-8 byte length 与 content hash；
+  完整文本按 hash 写入 workspace-scoped object store，未变文件在多版本间复用同一对象。读取时重算 byte length/hash 后才用于 diff 或恢复；
+  0.1.0 发布前的 full-text JSON History 不保留格式兼容，启动时只读小型 index version，然后直接删除旧 workspace History 目录，不读取旧 snapshot 正文；
+- 单次 snapshot 最多 8 MiB canonical text、2048 个已加载文件和 64 KiB path data；超限时 renderer 不把正文跨 IPC 发送。
+  每个 workspace 最多保留 50 个版本和 64 MiB 对象/manifest，全局 History 最多 512 MiB；超限时优先保留最新版本和最早可用版本，再清理中间版本或最久未活动 workspace；
 - 版本索引和 snapshot 必须经过 workspace-root/path 校验并原子写入；工作区切换、异步 list/read 和 record 使用 root/generation 隔离，旧结果不能进入新 workspace；
-- 查看历史是只读操作。恢复版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；正文替换与 canonical text file 的创建、删除共用一个不可拆分的 history element。被移出当前 file set 的 model 只由该 element 暂时保留，Undo/Redo 原子切换 file set、main fallback 和正文，再同步推进 canonical source、compile 与异步 autosave；外部 baseline 一旦改变 file set 就使该 element 整体失效，不能用 baseline replace 冒充恢复；
-- Version History 不记录 binary resource，因此恢复不会复制、删除或回滚图片、字体等 bytes。目标文本路径与当前 resource 冲突、manifest 缺少有效 main 等情况只允许查看，不能落地恢复。
+- 查看历史是只读操作。恢复版本时，renderer 生成一个带当前 revision/file version 的 Monaco atomic workspace edit；
+  正文替换与 canonical text file 的创建、删除共用一个不可拆分的 history element。
+  被移出当前 file set 的 model 只由该 element 暂时保留，Undo/Redo 原子切换 file set、main fallback 和正文，再同步推进 canonical source、
+  compile 与异步 autosave；外部 baseline 一旦改变 file set 就使该 element 整体失效，不能用 baseline replace 冒充恢复；
+- Version History 不记录 binary resource，因此恢复不会复制、删除或回滚图片、字体等 bytes。
+  目标文本路径与当前 resource 冲突、manifest 缺少有效 main 等情况只允许查看，不能落地恢复。
 
-Document Find 等一次需要映射多个 exact source range 的 UI 通过单个 provider/IPC/sidecar batch query 共享同一 workspace snapshot 和 artifact；不能按匹配项重复发送完整 workspace，也不能转而从 SVG/DOM 查找可见文字。
+Document Find 等一次需要映射多个 exact source range 的 UI 通过单个 provider/IPC/sidecar batch query 共享同一 workspace snapshot 和
+artifact；不能按匹配项重复发送完整 workspace，也不能转而从 SVG/DOM 查找可见文字。
 
 ## 容易回归的边界
 

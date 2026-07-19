@@ -6,7 +6,8 @@
 
 ### Target invariant
 
-- [ ] 把 `text > visible/invisible/coarse > placeholder` 做成统一 target resolution pipeline，删除剩余 source-offset、空白和旧坐标 fallback。
+- [ ] 把 `text > visible/invisible/coarse > placeholder` 做成统一 target resolution pipeline，删除剩余 source-offset、
+      空白和旧坐标 fallback。
 - [ ] 为 Document-active 状态增加统一 invariant 断言: 每次 click、arrow、input、delete、compile result 后恰有一种 feedback。
 - [ ] 覆盖 Document-only 与 Split-right 的同一状态矩阵，禁止 `mode === 'document'` 造成行为分叉。
 
@@ -14,7 +15,8 @@
 
 - [ ] 让 Up/Down 使用 rendered visual target，而不是 source line/column 近似；覆盖跨视觉行、分页和不同字号。
 - [ ] 完整测试 nested/multi-content structure 的内外导航、return target 与方向边界，避免 structure/text 循环。
-- [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、theorem title/body 的 Left/Right/Up/Down sequence。
+- [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、
+      theorem title/body 的 Left/Right/Up/Down sequence。
 - [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；结构作为原子范围进入扩选。
 - [ ] 完成跨页拖选、拖动自动滚动和 provider 明确允许时的跨文件 selection。
 
@@ -68,7 +70,8 @@
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [x] 单文件打开只加载入口文件；外部 workspace session 不保存正文或 resource bytes，编译从选定 root 按需读取未 materialize 依赖，目录文本分类使用有界 probe。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
-- [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；不持久化 SVG 或 transient draft。
+- [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
+      不持久化 SVG 或 transient draft。
 
 ## P1: 增量性能
 
@@ -84,7 +87,8 @@
 - [ ] 验收并补齐 Source/Document active range、scroll、errors 与跨文件跳转的剩余路径。
 - [ ] 稳定 inlay hints refresh/cache，提供用户开关；新结果前不闪烁，真实空结果能清空。
 - [ ] 完善 Symbol Palette 的键盘导航、Lens 持续插入和 packaged 离线手写验收。
-- [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、Source/Document/Prefix 目标、一次 Undo、暗色模式与键盘焦点；通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
+- [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、Source/Document/Prefix 目标、一次 Undo、暗色模式与键盘焦点；
+      通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
 - [x] 参考 Tinymist 实现 mode-aware 图片 paste 与“插入 → 图像”的剪贴板/本地文件入口，默认写入 `assets/`，并覆盖真实 sidecar resource compile。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 为 Import Content 增加真实 TeX parser/converter 与 Word/PowerPoint/Excel 二进制文件解析；未接入前对应格式必须明确 unavailable，不能用正则或纯文本冒充转换。
@@ -109,7 +113,8 @@
 ## P3: 产品化
 
 - [x] 提供随应用语言切换的内置 Typst 帮助工作区，并从 Help 菜单直接打开对应真实 `.typ` 文档。
-- [ ] 用真实 macOS/Windows/Linux 窗口和单/双显示器验收 Presenter 的 audience 全屏、speaker controls、全部快捷键、PDFPC notes、关闭/崩溃清理与 packaged preload。
+- [ ] 用真实 macOS/Windows/Linux 窗口和单/双显示器验收 Presenter 的 audience 全屏、speaker controls、全部快捷键、PDFPC notes、
+      关闭/崩溃清理与 packaged preload。
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。
 - [ ] 完成 Template Gallery offline/error/cancel/cache 体验和 Draft/Folder 初始化真实窗口矩阵。
 - [ ] 设计设置 UI，覆盖 whitespace hints、inlay hints、autosave、fonts/packages、formatter/lint 与 preview preferences。

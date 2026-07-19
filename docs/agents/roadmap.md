@@ -103,9 +103,12 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 4. 能通过 direct text、lens 或 Split 修改并 undo；
 5. 再考虑通用 inline controls 或专用 builder。
 
-优先 fixture: table/figure/raw、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying。不能因为一个 literal 能 lens edit 就宣称整个 package 支持完成。
+优先 fixture: table/figure/raw、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying。
+不能因为一个 literal 能 lens edit 就宣称整个 package 支持完成。
 
-Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。它们必须输出清楚可维护的 Typst source，并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。其它能力的具体未完成项只保留在 `todos.md`，Document 行为验收以 `document-editing-model.md` 为准。
+Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。
+它们必须输出清楚可维护的 Typst source，并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。
+其它能力的具体未完成项只保留在 `todos.md`，Document 行为验收以 `document-editing-model.md` 为准。
 
 ## 里程碑
 

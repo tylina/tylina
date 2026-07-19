@@ -6,7 +6,8 @@
 
 Document 是默认写作面。只要用户仍在 Document 中编辑，每次点击、输入、删除、方向键或 selection 操作后，都必须看到一个可解释反馈，并且该反馈能回到真实 Typst source。
 
-Typst source 仍是唯一 canonical state。Document 接收的是文档意图，provider 与 editor state 再把意图翻译为 source patch、lens draft 或 preview-only anchor。
+Typst source 仍是唯一 canonical state。
+Document 接收的是文档意图，provider 与 editor state 再把意图翻译为 source patch、lens draft 或 preview-only anchor。
 
 ## Canonical 与 Draft
 
@@ -17,9 +18,15 @@ Document 编辑维护以下边界:
 - successful preview: 最近一次成功编译且带 revision/generation 的 artifact；
 - history: stable Monaco model/undo service 同步记录已接受的 source/resource action。
 
-普通 Document 输入、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。Document 删除先对 exact candidate workspace 做一次不更新 preview 的 draft compile；只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
+普通 Document 输入、paste 与 Enter 一旦接受就同步写 canonical source/history，编译失败不能回滚。
+Document 删除先对 exact candidate workspace 做一次不更新 preview 的 draft compile；
+只有成功才接受为 canonical source/history，失败则保留原 source 并进入 Lens。Transient draft 可以实时编译和更新 preview，但不能自动进入 history。
+Lens 只有确认才写 source；IME 只有最终 commit 才写一次 source；placeholder 永远不写 source。
 
-Preview 编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。active compile 期间到达的每次普通输入与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exact candidate，不能跳过、重排或拿较新的 selection 替代旧 intent。等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
+Preview 编译调度是 single-flight 的“一个 active request + 一个 latest pending request”，不是基于时间的 debounce。
+active compile 期间到达的每次普通输入与其它 source edit 都必须立即、按顺序进入 canonical source/history；只有待编译快照可以被更新为最新 revision。
+Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exact candidate，不能跳过、重排或拿较新的 selection 替代旧 intent。
+等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
 
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
 
@@ -35,7 +42,13 @@ Preview 编译调度是 single-flight 的“一个 active request + 一个 lates
 
 不能出现全部为空的“失焦”状态。真正失去 Document feedback 只允许发生在用户明确聚焦 Monaco、workspace、modal 或其它控件时。
 
-每种反馈都先拥有当前 `SourceSelection`；rendered geometry 是带 artifact identity 的 projection。Source edit 或 selection move 已接受但新 compile/mapping pending 时，反馈进入 `pending-mapping` 子状态并继续接收输入，允许暂时显示 last-known caret hint 或 selection boxes；旧 geometry 只用于连续绘制，不能用于 hit test、navigation、placeholder 分类、toolbar/Lens anchor 或新的 edit target。新 geometry 成功返回后原子替换旧反馈；映射已完成但没有 geometry 时才移除旧反馈。不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。Document 的 scroll reveal 绑定 source-backed feedback 身份，不绑定 geometry 数组或异步结果对象；用户已经主动滚离时，同一 feedback 的迟到 remap 只更新 overlay，不改变 viewport。
+每种反馈都先拥有当前 `SourceSelection`；rendered geometry 是带 artifact identity 的 projection。
+Source edit 或 selection move 已接受但新 compile/mapping pending 时，反馈进入 `pending-mapping` 子状态并继续接收输入，
+允许暂时显示 last-known caret hint 或 selection boxes；
+旧 geometry 只用于连续绘制，不能用于 hit test、navigation、placeholder 分类、toolbar/Lens anchor 或新的 edit target。新 geometry 成功返回后原子替换旧反馈；
+映射已完成但没有 geometry 时才移除旧反馈。不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。
+Document 的 scroll reveal 绑定 source-backed feedback 身份，不绑定 geometry 数组或异步结果对象；
+用户已经主动滚离时，同一 feedback 的迟到 remap 只更新 overlay，不改变 viewport。
 
 Target resolution 的优先级是:
 
@@ -47,7 +60,8 @@ exact rendered text span
 
 Placeholder 是最后分支，不是先插入字符再看能不能用。如果 placeholder compile 失败，说明前面的 target 分类或 anchor 方案有误，不能静默猜一个坐标。
 
-只有 exact 当前 snapshot 的 provider/mapping 已证明 selection 无 glyph 时才能创建 placeholder。Compile/mapping 尚 pending 不是 placeholder 证据。
+只有 exact 当前 snapshot 的 provider/mapping 已证明 selection 无 glyph 时才能创建 placeholder。
+Compile/mapping 尚 pending 不是 placeholder 证据。
 
 ## Provider 责任
 
@@ -60,7 +74,8 @@ Document target 必须由 Typst/Tinymist-aware provider 返回。Provider 至少
 - source order、page index 与 target nesting；
 - UTF-16 editor offset 与 UTF-8 byte offset。
 
-前端不能用 regex、bracket matching、函数名、参数名、行首 marker、SVG text、DOM order 或 visible text 判断结构。示例中的 `figure`、`caption`、`rect`、`theorem` 只用于测试通用语义，不允许出现在产品分支判断里。
+前端不能用 regex、bracket matching、函数名、参数名、行首 marker、SVG text、DOM order 或 visible text 判断结构。示例中的 `figure`、`caption`、`rect`、
+`theorem` 只用于测试通用语义，不允许出现在产品分支判断里。
 
 ## Target 类型
 
@@ -72,7 +87,8 @@ Styled container 内的普通文本仍是 text caret，例如 table cell、figur
 
 ### Visible structure
 
-非文本但可见的原子或块对象显示 provider-backed selection，例如 display math、shape、image、figure 非文本主体、CeTZ/Fletcher 输出或没有 exact text target 的包输出。
+非文本但可见的原子或块对象显示 provider-backed selection，例如 display math、shape、image、figure 非文本主体、
+CeTZ/Fletcher 输出或没有 exact text target 的包输出。
 
 外层 code expression range 必须包含完整 mode switch 与 trailing label，例如:
 
@@ -84,13 +100,15 @@ Styled container 内的普通文本仍是 text caret，例如 table cell、figur
 
 ### Invisible source
 
-没有 rendered boxes 的 `set`、`show`、`let`、`import`、comment、metadata、pagebreak 等不是假空白。文件开头连续 prefix 内的 invisible source 进入 Prefix Area；其它位置仍进入 source lens。
+没有 rendered boxes 的 `set`、`show`、`let`、`import`、comment、metadata、pagebreak 等不是假空白。
+文件开头连续 prefix 内的 invisible source 进入 Prefix Area；其它位置仍进入 source lens。
 
 连续 invisible nodes 之间只有普通换行或空白时可以归为一段；中间有空行时分段。这个分组来自 syntax/source ranges，不来自字符串正则。
 
 ### Provider coarse
 
-Provider 能证明一个粗 source range 与当前输出相关，但不能给出 exact text/structure geometry。它可以显示诚实的粗 selection，并进入 lens 或 Split；前端不能把它细化成假 caret。
+Provider 能证明一个粗 source range 与当前输出相关，但不能给出 exact text/structure geometry。它可以显示诚实的粗 selection，并进入 lens 或 Split；
+前端不能把它细化成假 caret。
 
 ### Placeholder anchor
 
@@ -112,40 +130,86 @@ Provider 能证明一个粗 source range 与当前输出相关，但不能给出
 
 保存 return target 的目的不是复用旧光标坐标，而是表达“从哪个内部语义位置进入了这个结构”。重新进入时仍要让 provider 对当前 revision 解析真实位置。
 
-Document target 在进入状态机前还要经过 workspace 的文件导航策略。Main 只决定编译入口，不自动限制 target；Ignore in Document 拒绝该文件的 text、structure、invisible 与 coarse target，Focus in Document 存在时则只接受该唯一文件的 target。该 gate 统一用于 pointer、hover/context、selection 与方向键跨文件解析。普通单击的 nearest 查询只接受 gate 允许的 managed file paths：允许文件中的 exact hit 仍优先；若 exact hit 属于 Ignore、非 Focus 或 workspace 外文件（包括覆盖整页空白的模板背景 shape/SVG），provider 排除它并在允许文件的真实 rendered geometry 中继续求最近 target。若没有合法候选则保持现有 feedback，renderer 不能自行猜测“第二近”位置。拖选、双击、hover/context 与键盘 target 继续使用未改投的 exact/semantic 解析，拒绝结果不能迁移到其它文件。Source/Split 左侧仍可自由打开这些 workspace 文件。`template.typ`、`lib.typ` 的默认 Ignore 只是文件级产品偏好，不能用于推断 Typst 结构；显式 visible override 优先于默认值。
+Document target 在进入状态机前还要经过 workspace 的文件导航策略。Main 只决定编译入口，不自动限制 target；
+Ignore in Document 拒绝该文件的 text、structure、invisible 与 coarse target，Focus in Document 存在时则只接受该唯一文件的 target。
+该 gate 统一用于 pointer、hover/context、selection 与方向键跨文件解析。普通单击的 nearest 查询只接受 gate 允许的 managed file paths：
+允许文件中的 exact hit 仍优先；若 exact hit 属于 Ignore、非 Focus 或 workspace 外文件（包括覆盖整页空白的模板背景 shape/SVG），
+provider 排除它并在允许文件的真实 rendered geometry 中继续求最近 target。若没有合法候选则保持现有 feedback，renderer 不能自行猜测“第二近”位置。
+拖选、双击、hover/context 与键盘 target 继续使用未改投的 exact/semantic 解析，拒绝结果不能迁移到其它文件。Source/Split 左侧仍可自由打开这些 workspace 文件。
+`template.typ`、`lib.typ` 的默认 Ignore 只是文件级产品偏好，不能用于推断 Typst 结构；显式 visible override 优先于默认值。
 
 ## Pointer 行为
 
 ### 单击
 
 - exact text hit: text caret；
-- link label 的普通单击仍按 text/semantic target 放置 caret 并编辑标签文字；`Cmd/Ctrl+click` 才请求当前 compiled Frame 在该 page-space point 的 `FrameItem::Link` target。URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
+- link label 的普通单击仍按 text/semantic target 放置 caret 并编辑标签文字；`Cmd/Ctrl+click` 才请求当前 compiled Frame 在该 page-space point 的
+  `FrameItem::Link` target。
+  URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。
+  链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
 - non-text visible hit: structure selection；
 - provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Prefix Area；
-- Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，但不得按 figure、函数名、SVG DOM 或示例结构分支；
-- 同一个 source caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping 保留并显示全部真实 caret positions；本次 pointer hit 建立当前 Document feedback 的 physical occurrence affinity，在同 workspace/file 内的后续输入、selection、source revision 与 render generation 中持续把最接近该 page-space occurrence 的真实位置排为 primary，直到 pointer 重新定位、离开 Document 编辑面或切换文件。方向键跨过 visible structure、invisible source 或 provider coarse target 时，中间的结构选区不得清除该 affinity；返回文本后仍以原页面位置附近的 occurrence 为 primary。每次成功 forward mapping 都用新的真实 primary position 更新 affinity，不复用旧坐标作为 caret。非折叠 selection 也保留全部真实 boxes，但只有 pointer 所在 occurrence 的首个 box 是 primary；滚动、selection toolbar、Lens anchor 与 Slides page follow 只跟随 primary，目录或引用中的其它 occurrence 仍显示次要高亮。排序只比较真实 page index 与 rendered geometry 距离，不按 outline、heading、页码、DOM 顺序或可见文字识别；
-- nearest 属于普通单击，也可以在拖动超过 click tolerance 后分别解析 drag anchor/focus；因此从页面空白按下并拖过正文时，两个端点仍吸附到同一 physical page 上真实 provider-backed caret/semantic range，并形成 source-backed selection。pointerdown 本身不提前查询或改变 caret，普通点击语义不受影响。超过 click tolerance 后到最终 drag selection 写入前隐藏 selection toolbar，只保留 selection highlight；松开鼠标不能短暂恢复旧 toolbar。双击、hover/context probe 继续使用 exact hit。
+- Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。
+  Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；
+  text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，
+  但不得按 figure、函数名、SVG DOM 或示例结构分支；
+- 同一个 source caret 因 outline、引用或其它 Typst 布局在多个位置渲染时，forward mapping 保留并显示全部真实 caret positions；
+  本次 pointer hit 建立当前 Document feedback 的 physical occurrence affinity，在同 workspace/file 内的后续输入、selection、
+  source revision 与 render generation 中持续把最接近该 page-space occurrence 的真实位置排为 primary，直到 pointer 重新定位、
+  离开 Document 编辑面或切换文件。方向键跨过 visible structure、invisible source 或 provider coarse target 时，中间的结构选区不得清除该 affinity；
+  返回文本后仍以原页面位置附近的 occurrence 为 primary。每次成功 forward mapping 都用新的真实 primary position 更新 affinity，不复用旧坐标作为 caret。
+  非折叠 selection 也保留全部真实 boxes，但只有 pointer 所在 occurrence 的首个 box 是 primary；
+  滚动、selection toolbar、Lens anchor 与 Slides page follow 只跟随 primary，目录或引用中的其它 occurrence 仍显示次要高亮。
+  排序只比较真实 page index 与 rendered geometry 距离，不按 outline、heading、页码、DOM 顺序或可见文字识别；
+- nearest 属于普通单击，也可以在拖动超过 click tolerance 后分别解析 drag anchor/focus；
+  因此从页面空白按下并拖过正文时，两个端点仍吸附到同一 physical page 上真实 provider-backed caret/semantic range，并形成 source-backed selection。
+  pointerdown 本身不提前查询或改变 caret，普通点击语义不受影响。
+  超过 click tolerance 后到最终 drag selection 写入前隐藏 selection toolbar，只保留 selection highlight；松开鼠标不能短暂恢复旧 toolbar。
+  双击、hover/context probe 继续使用 exact hit。
 
-Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。
+Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。
+Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。
+空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。
 
-Placeholder active 时，点击其它位置必须先结束旧 anchor preview，再正常命中新 target；render generation 在 pointer down/up 之间变化不能吞掉仍在 click tolerance 内的点击。
+Placeholder active 时，点击其它位置必须先结束旧 anchor preview，再正常命中新 target；
+render generation 在 pointer down/up 之间变化不能吞掉仍在 click tolerance 内的点击。
 
-只有 primary pointerdown 从 Typst page 开始的 pointer sequence 才能产生 Document click 或 drag resolution。浮动按钮、Lens、popover 等 overlay 自己持有的 pointerdown 即使其 pointerup 冒泡到 page，也必须被 Document 忽略，不能重算 selection 或关闭刚打开的编辑面。
+只有 primary pointerdown 从 Typst page 开始的 pointer sequence 才能产生 Document click 或 drag resolution。
+浮动按钮、Lens、popover 等 overlay 自己持有的 pointerdown 即使其 pointerup 冒泡到 page，也必须被 Document 忽略，不能重算 selection 或关闭刚打开的编辑面。
 
 ### Pointer 上下文 chrome
 
-Document 的选区工具条、普通块类型入口与空段落快速插入按钮是同一套 pointer-owned transient state，不进入 canonical selection、history 或 compile queue。它们只在鼠标移动、单击或拖选建立 pointer modality 后显示；纯键盘建立的 caret/selection 不主动弹出。普通块入口默认关闭；关闭模式不能发起普通块 target probe，也不影响选区工具条与空段落快速插入。设置菜单把关闭放在第一项，并可开启 caret、立即 hover 或停驻 500ms hover 模式。caret 模式缓存当前折叠 caret 的 provider context 与 rendered boxes；缓存只随 caret、source revision 或 render generation 变化，pointer movement 只做本地 boxes proximity 判断，不能触发 provider。两种 hover 模式才通过 rendered hit 选择 block，延迟模式的新 movement 取消 timer 并失效旧 async chain。新的 hover probe 只有解析出另一个有效 source-backed target 时才替换最后一个有效 target；无映射、无结构、空 boxes、pending 或失败的 probe 都保留旧 target。未展开块入口仍由 KeyDown、Input、Paste、CompositionStart 或离开 Document surface 清除；已展开块菜单锁定 captured target，pointer move/leave 不清除，只有 outside pointerdown、Escape、window blur 或执行 action 才解除。普通块入口与正文的水平间距按 Typst 页面坐标定义，并在 renderer 中转换为当前页面宽度百分比；页面缩放时等比变化，不使用固定 CSS 像素。
+Document 的选区工具条、普通块类型入口与空段落快速插入按钮是同一套 pointer-owned transient state，不进入 canonical selection、history 或 compile queue。
+它们只在鼠标移动、单击或拖选建立 pointer modality 后显示；纯键盘建立的 caret/selection 不主动弹出。普通块入口默认关闭；关闭模式不能发起普通块 target probe，也不影响选区工具条与空段落快速插入。
+设置菜单把关闭放在第一项，并可开启 caret、立即 hover 或停驻 500ms hover 模式。caret 模式缓存当前折叠 caret 的 provider context 与 rendered boxes；
+缓存只随 caret、source revision 或 render generation 变化，pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
+两种 hover 模式才通过 rendered hit 选择 block，延迟模式的新 movement 取消 timer 并失效旧 async chain。
+新的 hover probe 只有解析出另一个有效 source-backed target 时才替换最后一个有效 target；无映射、无结构、空 boxes、pending 或失败的 probe 都保留旧 target。
+未展开块入口仍由 KeyDown、Input、Paste、CompositionStart 或离开 Document surface 清除；
+已展开块菜单锁定 captured target，pointer move/leave 不清除，只有 outside pointerdown、Escape、window blur 或执行 action 才解除。
+普通块入口与正文的水平间距按 Typst 页面坐标定义，并在 renderer 中转换为当前页面宽度百分比；页面缩放时等比变化，不使用固定 CSS 像素。
 
 - 非折叠 selection 使用当前 exact source range，并显示 provider 返回的 block/style 状态；
-- caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
-- 折叠 caret 位于 provider 通过当前 compiled `LinkElem` 与 source AST 共同确认的可直接编辑链接时，缓存链接模型、完整 source range 与 rendered boxes；pointer movement 只在缓存 boxes 附近做本地二维 proximity 判断并显示轻量编辑入口，不能重复请求 provider。普通单击仍只移动/编辑正文 caret，`Cmd/Ctrl+click` 仍只导航。编辑面板可改标题的原始 Typst 源码和同种 destination；URL destination 另提供图标按钮，用系统默认应用打开输入框中的当前地址。renderer 不自行解析或简化；面板展开后不随 pointer move/leave 消失，由 outside pointerdown、Escape、window blur、提交或 target/revision 变化关闭；提交必须用捕获的 exact source、revision 与 provider edit plan 原子应用，并保留原调用 callee/别名和其它格式。动态生成或无法由编译语义与 AST range 稳定对应的链接不显示入口，renderer 不解析 `link` 名称、参数、SVG 或可见文字；
-- 块菜单的类型转换、列表缩进、删除与下方插入都由 provider 产生 AST-backed source plan；复制、剪切与 Lens 只读取同一 captured canonical range，source revision 或 render generation 变化后不重定向到新 block；
+- caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；
+  立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
+- 折叠 caret 位于 provider 通过当前 compiled `LinkElem` 与 source AST 共同确认的可直接编辑链接时，缓存链接模型、完整 source range 与 rendered boxes；
+  pointer movement 只在缓存 boxes 附近做本地二维 proximity 判断并显示轻量编辑入口，不能重复请求 provider。普通单击仍只移动/编辑正文 caret，`Cmd/Ctrl+click` 仍只导航。
+  编辑面板可改标题的原始 Typst 源码和同种 destination；URL destination 另提供图标按钮，用系统默认应用打开输入框中的当前地址。renderer 不自行解析或简化；
+  面板展开后不随 pointer move/leave 消失，由 outside pointerdown、Escape、window blur、提交或 target/revision 变化关闭；
+  提交必须用捕获的 exact source、revision 与 provider edit plan 原子应用，并保留原调用 callee/别名和其它格式。
+  动态生成或无法由编译语义与 AST range 稳定对应的链接不显示入口，renderer 不解析 `link` 名称、参数、SVG 或可见文字；
+- 块菜单的类型转换、列表缩进、删除与下方插入都由 provider 产生 AST-backed source plan；
+  复制、剪切与 Lens 只读取同一 captured canonical range，source revision 或 render generation 变化后不重定向到新 block；
 - 「编辑块源码」先把 captured range 与 rendered boxes 建立为当前 Document selection，再用同一 exact range 打开 Lens；它不依赖用户预先建立 selection；
-- 下方插入先提交真实空段落，再等新 revision 的 caret mapping 后打开 Quick Insert；等待期间的 anchor 只属于 compile view，不能进入 canonical source、history、Monaco 或 clipboard；
+- 下方插入先提交真实空段落，再等新 revision 的 caret mapping 后打开 Quick Insert；
+  等待期间的 anchor 只属于 compile view，不能进入 canonical source、history、Monaco 或 clipboard；
 - 空段落 `+` 复用 provider/placeholder 已建立的空行 caret，不能从鼠标坐标猜 source insertion offset；
-- provider-confirmed table inspection 同时返回完整结构 range；局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
+- provider-confirmed table inspection 同时返回完整结构 range；
+  局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。
+  Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
 - 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。
-- 普通块入口与空段落 `+` 使用 120ms 纯 opacity 渐入渐出，不改变锚点位置或缩放；退场期间禁用 pointer events，并继续压住同位置的 Whitespace Hint。系统启用 reduced motion 时取消过渡。
+- 普通块入口与空段落 `+` 使用 120ms 纯 opacity 渐入渐出，不改变锚点位置或缩放；退场期间禁用 pointer events，并继续压住同位置的 Whitespace Hint。
+  系统启用 reduced motion 时取消过渡。
 
 ### 双击、拖选与 Shift-click
 
@@ -164,15 +228,26 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 - Up/Down 以 rendered visual position 为目标，provider 决定最近文本或结构 target；
 - Primary+Left/Right 按 word granularity 移动，中文与标点必须用 Unicode/source-local word boundary；
 - Primary+Up/Down 与普通 Up/Down 保持相同 Document target 语义，不跳到不可见 source；
-- Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；visible structure 与 invisible source 都以完整原子 source range 并入连续 selection。Invisible source 没有伪造的 rendered boxes，但可以随跨行、跨结构扩选一起被 Copy、Cut、Delete 或 Lens 处理，直至选中整篇 canonical source。
+- Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；
+  visible structure 与 invisible source 都以完整原子 source range 并入连续 selection。
+  Invisible source 没有伪造的 rendered boxes，但可以随跨行、跨结构扩选一起被 Copy、Cut、Delete 或 Lens 处理，直至选中整篇 canonical source。
 
 当前 source 行列只能作为明确标注的过渡实现，不能成为最终 visual navigation。
 
 ### 结构外部与内部
 
-结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。没有显式右定界符的 identifier、field access 与 ref 都由 provider 标注为 open-ended target：从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生非法邻接 caret。紧邻的分号是 source-only 原子终止符，selection/delete range 包含它；空白与换行仍属于 target 外部。Target 的 exact-visible、provider-coarse 或 invisible 分类仍完全来自同一套 compiled mapping 质量与可见性规则，不能按 identifier、函数名或示例文本改写分类；`openEnded` 只描述边界能力，不改变分类。行首结构从相邻空行进入时可以直接选择完整 structure。Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
+结构边界遵守 target priority，但“结构内部”与“visual structure 的外边界”不是同一个 target。
+Caret 到达 `$x + y$`、shape 或 content-bearing call 等自闭合 visual structure 的外边界时，provider 对 visible structure 返回 miss，
+前端使用 preview-only anchor；继续进入结构内部才选择完整 structure。
+没有显式右定界符的 identifier、field access 与 ref 都由 provider 标注为 open-ended target：
+从终止它的空白、分号或换行向左越界时先选择完整 token，向右离开 selection 则恢复到终止符之后，不能产生非法邻接 caret。
+紧邻的分号是 source-only 原子终止符，selection/delete range 包含它；空白与换行仍属于 target 外部。
+Target 的 exact-visible、provider-coarse 或 invisible 分类仍完全来自同一套 compiled mapping 质量与可见性规则，不能按 identifier、函数名或示例文本改写分类；
+`openEnded` 只描述边界能力，不改变分类。行首结构从相邻空行进入时可以直接选择完整 structure。
+Invisible source 与 provider coarse 在两侧边界都保持完整 semantic target 并打开 Lens，而不是退化为 anchor。
 
-即使 attached content 为空、暂时没有 rendered box（例如通用的 content-bearing call），provider 仍按 syntax-backed attached content 把它归为 visible structure；不能因零几何把它误归为 invisible source，也不能按函数名特判。
+即使 attached content 为空、暂时没有 rendered box（例如通用的 content-bearing call），
+provider 仍按 syntax-backed attached content 把它归为 visible structure；不能因零几何把它误归为 invisible source，也不能按函数名特判。
 
 以通用 content-bearing structure 为例:
 
@@ -205,7 +280,8 @@ select #box[Text]
   --Left-->  #box[Text|]
 ```
 
-结构可以嵌套，且可以有多个 content block。Provider 要返回语义 leaf sequence 与 parent range，而不是把所有 `[...]` 当字符串扫描。下面的移动应能从一个 cell 进入下一个 cell:
+结构可以嵌套，且可以有多个 content block。Provider 要返回语义 leaf sequence 与 parent range，而不是把所有 `[...]` 当字符串扫描。
+下面的移动应能从一个 cell 进入下一个 cell:
 
 ```typ
 #figure(
@@ -226,15 +302,26 @@ Right 的下一步可以是 `[|English]`；越出全部内部 text 后才进入�
 
 ### 成对 structure
 
-Strong、emph 与 inline raw 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。Document 不扫描 `*`、`_` 或 backtick，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；恰好选中 strong/emph content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。Inline raw content 仍是可直接点击、移动和输入的 text editing slot。
+Strong、emph 与 inline raw 的 opening/closing marker 由 provider 返回完整 pair range 与 content range。
+Document 不扫描 `*`、`_` 或 backtick，也不允许 marker 的半边 selection：扩选一旦越过任一 marker，完整 pair 作为原子 range 并入 selection；
+恰好选中 strong/emph content 或完整 pair 时，style toggle 都作用于 provider 确认的同一 pair。
+Inline raw content 仍是可直接点击、移动和输入的 text editing slot。
 
-Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source action 写入安全转义，并由后文的 progressive input session 跟踪用户实际输入；只有 provider 用真实 Typst AST 确认形成完整、非空且可提升的 pair 后，才把该 session 原子收口为 strong/emph/raw。单个 marker、opening 后空白或无效上下文始终保留为字面输入。非折叠 selection 的 marker 输入仍是对应 strong/emph/raw 的 provider-confirmed toggle，第一次包裹后保持完整 pair 被选中，再输入同一 marker 则解包并选回 content，不能重复套入同类 marker。已提升 pair 的 content 仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
+Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source action 写入安全转义，并由后文的 progressive input session 跟踪用户实际输入；
+只有 provider 用真实 Typst AST 确认形成完整、非空且可提升的 pair 后，才把该 session 原子收口为 strong/emph/raw。单个 marker、opening 后空白或无效上下文始终保留为字面输入。
+非折叠 selection 的 marker 输入仍是对应 strong/emph/raw 的 provider-confirmed toggle，第一次包裹后保持完整 pair 被选中，
+再输入同一 marker 则解包并选回 content，不能重复套入同类 marker。已提升 pair 的 content 仍可 direct edit，caret 从 pair 右边界进入时回到 closing marker 内侧。
 
-Pair content caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；只有 provider 确认 content range 为空时才一次删除整对。
+Pair content caret 到达 content 起点后继续 Left，或到达 content 终点后继续 Right，先选择完整 pair；
+从 selection 沿同方向继续则离开到 pair 外侧 anchor，沿反方向则回到进入前的 content caret。
+Backspace 位于非空 content 起点、Delete 位于非空 content 终点时同样先退出到 pair 外侧，不能删除单个 opening/closing marker；
+只有 provider 确认 content range 为空时才一次删除整对。
 
 ### Invisible source
 
-方向键从第一个 visible/coarse target 向左或向上进入 leading prefix 时打开 Prefix Area；其它 visible target 边界遇到 invisible segment 时打开 Lens。Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target 并关闭。
+方向键从第一个 visible/coarse target 向左或向上进入 leading prefix 时打开 Prefix Area；其它 visible target 边界遇到 invisible segment 时打开 Lens。
+Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。
+Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target 并关闭。
 
 ### 文档边界
 
@@ -252,9 +339,14 @@ Document selection 有两套互补机制:
 - 从 structure 内部向外扩展时，结构作为原子范围并入 selection；
 - 从结构外部扩展时，不进入内部挑一小段不可删除文本。
 
-当 anchor 位于 structure 内部而 focus 越过其边界时，provider 返回完整 structure range，selection anchor 归一化到相反的 structure 边界；之后继续 Shift+方向键从当前 structure 外边缘扩展，而不是重新进入内部或停在 delimiter。若原 anchor 本来就在 structure 外部，则保留原 anchor，只把完整 structure 并入连续 selection。
+当 anchor 位于 structure 内部而 focus 越过其边界时，provider 返回完整 structure range，selection anchor 归一化到相反的 structure 边界；
+之后继续 Shift+方向键从当前 structure 外边缘扩展，而不是重新进入内部或停在 delimiter。
+若原 anchor 本来就在 structure 外部，则保留原 anchor，只把完整 structure 并入连续 selection。
 
-Provider 确认的可见 text-editing slot 内，普通空格、缩进、换行与空行仍属于正文。它们没有 glyph caret 时使用 placeholder anchor；Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空就升级成外层 structure selection。这条规则同时覆盖嵌套 content block 与直接渲染的 raw/code 文本区；若 raw 已被 provider 归为 coarse 输出，则仍按 coarse target 处理。判定来自 syntax leaf/ancestry 与 compiled mapping，不从换行、括号、fence 或语言名猜测。
+Provider 确认的可见 text-editing slot 内，普通空格、缩进、换行与空行仍属于正文。它们没有 glyph caret 时使用 placeholder anchor；
+Shift 扩选时作为 text source boundary 继续，不能仅因 geometry 为空就升级成外层 structure selection。
+这条规则同时覆盖嵌套 content block 与直接渲染的 raw/code 文本区；若 raw 已被 provider 归为 coarse 输出，则仍按 coarse target 处理。
+判定来自 syntax leaf/ancestry 与 compiled mapping，不从换行、括号、fence 或语言名猜测。
 
 ### Selection ladder
 
@@ -265,13 +357,17 @@ Selection ladder 使用 provider parent ranges 扩大/缩小语义范围。当�
 
 它还需要鼠标或菜单中的可发现入口。Ladder history 保存 provider range chain，不从 source 字符串重算。
 
-Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed range。Clipboard 默认只读 source range 的 `text/plain`，不读 SVG DOM selection。
+Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed range。
+Clipboard 默认只读 source range 的 `text/plain`，不读 SVG DOM selection。
 
 ## Backspace 与 Delete
 
-任何会实际移除 source bytes 的 Document Backspace/Delete 都先编译删除后的完整 workspace draft，但不生成或应用 preview frame。成功后才提交同一个 exact range；Typst 编译失败时 canonical source/history 不变，并打开受影响 source 行的 Lens。若原本已有 selection，Lens 保持并选中该 exact range；若原本是 caret，Lens 光标停在原删除位置。Provider/sidecar 最终不可用时同样不能删除，并显示错误。
+任何会实际移除 source bytes 的 Document Backspace/Delete 都先编译删除后的完整 workspace draft，但不生成或应用 preview frame。成功后才提交同一个 exact range；
+Typst 编译失败时 canonical source/history 不变，并打开受影响 source 行的 Lens。若原本已有 selection，Lens 保持并选中该 exact range；
+若原本是 caret，Lens 光标停在原删除位置。Provider/sidecar 最终不可用时同样不能删除，并显示错误。
 
-只改变反馈状态、不移除 source 的第一步不编译。例如 caret 紧邻 visible structure 时，第一次 Backspace/Delete 只选中结构；下一次删除该 selection 时才走上述 draft compile。
+只改变反馈状态、不移除 source 的第一步不编译。例如 caret 紧邻 visible structure 时，第一次 Backspace/Delete 只选中结构；
+下一次删除该 selection 时才走上述 draft compile。
 
 ### Text caret
 
@@ -282,7 +378,8 @@ Copy、Cut、Delete、Lens 和 Split 定位都作用于当前 source-backed rang
 
 ### Text selection
 
-先编译移除当前 source range 的 workspace draft。成功后把 source selection 折叠到 replacement 边界；新的 rendered caret/anchor 等 exact compile/mapping result，不复用旧 geometry。失败时保持 source，并用 exact selection 打开 Lens。
+先编译移除当前 source range 的 workspace draft。成功后把 source selection 折叠到 replacement 边界；
+新的 rendered caret/anchor 等 exact compile/mapping result，不复用旧 geometry。失败时保持 source，并用 exact selection 打开 Lens。
 
 ### 邻接结构
 
@@ -296,11 +393,15 @@ Backspace 先选中完整 `#rect()`，不能直接删一个 `)` 或整个对象�
 
 ### Structure selection
 
-删除完整 structure range 前先编译 candidate workspace；成功后提交 canonical source edit 并折叠 source selection，随后只用 exact 新 revision 解析相邻 rendered target。失败时不创建 history entry，并在受影响行打开 Lens；不能从旧 preview 恢复或提交未通过校验的 source。Trailing label 属于外层 structure 时一同删除。
+删除完整 structure range 前先编译 candidate workspace；
+成功后提交 canonical source edit 并折叠 source selection，随后只用 exact 新 revision 解析相邻 rendered target。
+失败时不创建 history entry，并在受影响行打开 Lens；不能从旧 preview 恢复或提交未通过校验的 source。Trailing label 属于外层 structure 时一同删除。
 
 ### Empty style/marker
 
-Strong/emph/inline raw 只剩一个内容字符时，在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，不能先留下 `**`、`__` 或空 raw marker。空 heading/list marker 的 Backspace 执行结构退化，不删除 placeholder 字符；term 已有 term 文本但 description 为空时，在冒号后的 Backspace 先选择完整 `/ term:`，再次 Backspace 才删除。
+Strong/emph/inline raw 只剩一个内容字符时，在内容末尾 Backspace 或内容起点 Delete 一次删除完整 pair，不能先留下 `**`、`__` 或空 raw marker。
+空 heading/list marker 的 Backspace 执行结构退化，不删除 placeholder 字符；term 已有 term 文本但 description 为空时，在冒号后的 Backspace 先选择完整
+`/ term:`，再次 Backspace 才删除。
 
 ## Enter 语义
 
@@ -314,9 +415,19 @@ Strong/emph/inline raw 只剩一个内容字符时，在内容末尾 Backspace �
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
-Enter 的字符输入始终先同步进入 canonical source/Monaco。Source 与 Prefix 先执行 Monaco 原生换行和缩进；Document 先提交换行；随后 provider 用真实 Typst AST 确认 list/enum 上下文并补齐缩进和下一项 marker。provider pending 时以 tracked source boundary 重放最新 source 计划，后续普通输入不得等待、丢失或被 marker 覆盖。正文前、正文中与正文末尾的 Enter 都保留原文本并生成同层下一项；显式有序 marker 同时重排当前列表块的后续编号。列表正文以独立的 `[ ]` 或 `[x]` 文本节点开头时，下一项固定写入未勾选的 `- [ ] `；正文中间、没有后续分隔空格或其它方括号文本仍按普通列表续写。空 list item 再 Enter 由同一 provider 退化：有缩进时先退一级且 caret 保留在退级后的空项，根级时才删除 marker 并退出列表；不能在 renderer 检查行首 marker。
+Enter 的字符输入始终先同步进入 canonical source/Monaco。Source 与 Prefix 先执行 Monaco 原生换行和缩进；Document 先提交换行；
+随后 provider 用真实 Typst AST 确认 list/enum 上下文并补齐缩进和下一项 marker。
+provider pending 时以 tracked source boundary 重放最新 source 计划，后续普通输入不得等待、丢失或被 marker 覆盖。正文前、正文中与正文末尾的 Enter 都保留原文本并生成同层下一项；
+显式有序 marker 同时重排当前列表块的后续编号。列表正文以独立的 `[ ]` 或 `[x]` 文本节点开头时，下一项固定写入未勾选的 `- [ ] `；正文中间、没有后续分隔空格或其它方括号文本仍按普通列表续写。
+空 list item 再 Enter 由同一 provider 退化：有缩进时先退一级且 caret 保留在退级后的空项，根级时才删除 marker 并退出列表；不能在 renderer 检查行首 marker。
 
-Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact source range 并请求 AST-confirmed list plan，不为每次输入预解析整篇 source；provider 明确判定不是 list 时执行等价的 Monaco Tab/line indent。四个编辑 surface 都支持 `Cmd/Ctrl+[`、`Cmd/Ctrl+]` 这一通用 source-line 操作：它缩进或反缩进当前 source 行/选中行，不要求当前位置属于 list；provider 仅在 AST 证明受影响范围属于显式有序列表时追加当前列表树的编号归一化。Tab 的 list 层级语义与通用行缩进是两个独立命令，不能因为共享快捷键实现而把普通代码行误判成 list。结构缩进、反缩进和 Alt/Option 行重排只重排受影响的显式有序列表树，不能漏改同一列表的后续编号，也不能改动其它列表块。`Cmd/Ctrl+Enter` 在 Document、Source、Lens 与 Prefix 中使用各 surface 的 line-below 操作：在当前源码行末插入新行并把 caret 移到该行；它不请求 provider，也不续写 list marker。`Shift+Cmd/Ctrl+Enter` 才请求 exact tracked source range 的 `insertPageBreak` 计划，在当前行末插入 `#pagebreak()` 与后续可达新行；即使位于 list 中也明确分页，不改成列表续写。异步 pagebreak 命令跟随 tracked range 重放，不能覆盖期间已经接受的输入；renderer 不扫描行前缀判断列表。
+Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact source range 并请求 AST-confirmed list plan，不为每次输入预解析整篇 source；
+provider 明确判定不是 list 时执行等价的 Monaco Tab/line indent。四个编辑 surface 都支持 `Cmd/Ctrl+[`、`Cmd/Ctrl+]` 这一通用 source-line 操作：
+它缩进或反缩进当前 source 行/选中行，不要求当前位置属于 list；provider 仅在 AST 证明受影响范围属于显式有序列表时追加当前列表树的编号归一化。
+Tab 的 list 层级语义与通用行缩进是两个独立命令，不能因为共享快捷键实现而把普通代码行误判成 list。结构缩进、反缩进和 Alt/Option 行重排只重排受影响的显式有序列表树，不能漏改同一列表的后续编号，也不能改动其它列表块。
+`Cmd/Ctrl+Enter` 在 Document、Source、Lens 与 Prefix 中使用各 surface 的 line-below 操作：在当前源码行末插入新行并把 caret 移到该行；
+它不请求 provider，也不续写 list marker。`Shift+Cmd/Ctrl+Enter` 才请求 exact tracked source range 的 `insertPageBreak` 计划，在当前行末插入
+`#pagebreak()` 与后续可达新行；即使位于 list 中也明确分页，不改成列表续写。异步 pagebreak 命令跟随 tracked range 重放，不能覆盖期间已经接受的输入；renderer 不扫描行前缀判断列表。
 
 ## Typst Marker 策略
 
@@ -337,11 +448,25 @@ Source、Lens 与 Prefix 的 Tab/Shift+Tab 只在实际按键时固定 exact sou
 
 Escape 抑制 marker，例如 `\#`、`\$`、`\*`、`\_`、`\@`、`\<`。Identifier 内合法的 `_`、`-` 不能误触发 emph/list。
 
-Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。Document 对 collapsed `*`、`_`、backtick 只同步编码为安全字面 source，并记录 exact 输入字符/range；provider 把未转义候选重新放回完整 source 后，只有 Typst AST 证明 exact non-empty pair 且 opening 后不是空白时才提升为 structure。编译反馈可能在 provider plan 返回前把这段 exact source 重分类为完整 selection；只要 file、snapshot、range 和 source bytes 全部仍由同一 progressive session 持有，该 selection 与末尾 collapsed caret 一样允许原子收口，不能把合法 plan 当成失焦丢弃。未闭合、无效或处于 raw/code 等非-markup context 的候选保持字面输入。三反引号语言 header 的 Enter 也必须由完整 Raw AST 证明后一次生成 opening、内部空行和 closing delimiter。Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider pending 而阻塞随后字符、IME commit 或 Backspace；过期 plan 必须由 session identity 和 exact source snapshot 丢弃。
+Heading/list/strong/emph/raw 的完整 typing-attribute UX 需要 provider source context 与真实 fixture。
+Document 对 collapsed `*`、`_`、backtick 只同步编码为安全字面 source，并记录 exact 输入字符/range；
+provider 把未转义候选重新放回完整 source 后，只有 Typst AST 证明 exact non-empty pair 且 opening 后不是空白时才提升为 structure。
+编译反馈可能在 provider plan 返回前把这段 exact source 重分类为完整 selection；
+只要 file、snapshot、range 和 source bytes 全部仍由同一 progressive session 持有，该 selection 与末尾 collapsed caret 一样允许原子收口，
+不能把合法 plan 当成失焦丢弃。未闭合、无效或处于 raw/code 等非-markup context 的候选保持字面输入。
+三反引号语言 header 的 Enter 也必须由完整 Raw AST 证明后一次生成 opening、内部空行和 closing delimiter。
+Renderer 不扫描已有 source 来寻找 delimiter，也不能因为 provider pending 而阻塞随后字符、IME commit 或 Backspace；
+过期 plan 必须由 session identity 和 exact source snapshot 丢弃。
 
-单个 `\` 同样先同步编码为 `\\`，因此等待 provider 时仍是合法、可撤销的字面反斜杠。下一字符、空格或换行到达后，provider 只在 Typst AST 把候选识别为 `Escape` 或 `Linebreak` 时收口成一个前导反斜杠；raw/code 等其它 context 保留实际输入。整个渐进输入与 provider 收口属于同一个 Monaco typing undo group。
+单个 `\` 同样先同步编码为 `\\`，因此等待 provider 时仍是合法、可撤销的字面反斜杠。
+下一字符、空格或换行到达后，provider 只在 Typst AST 把候选识别为 `Escape` 或 `Linebreak` 时收口成一个前导反斜杠；raw/code 等其它 context 保留实际输入。
+整个渐进输入与 provider 收口属于同一个 Monaco typing undo group。
 
-空行 `=` 只有在 Typst AST 确认 `HeadingMarker` 时才返回 `= |`；在空 heading slot 再输入 `=` 时，provider 用 AST-confirmed expanded edit range 把 `= =` 收口成 `== |`，后续层级同理。以空行 `/` 为例，provider 只有在 Typst AST 确认它是未完成 `TermMarker` 时才返回 `/ :` 及中间 editable slot。按键始终先同步进入 canonical source；重复的 planned marker 可以开始一个更新的 provider transaction，普通连续文本则 rebase 到 provider slot，再以一次 Monaco typing edit 收口。查询不得阻塞、覆盖或丢弃输入，renderer 也不得自行检查行首、空白形状或 marker 语法。
+空行 `=` 只有在 Typst AST 确认 `HeadingMarker` 时才返回 `= |`；
+在空 heading slot 再输入 `=` 时，provider 用 AST-confirmed expanded edit range 把 `= =` 收口成 `== |`，后续层级同理。
+以空行 `/` 为例，provider 只有在 Typst AST 确认它是未完成 `TermMarker` 时才返回 `/ :` 及中间 editable slot。按键始终先同步进入 canonical source；
+重复的 planned marker 可以开始一个更新的 provider transaction，普通连续文本则 rebase 到 provider slot，再以一次 Monaco typing edit 收口。
+查询不得阻塞、覆盖或丢弃输入，renderer 也不得自行检查行首、空白形状或 marker 语法。
 
 ## Placeholder Anchor
 
@@ -364,7 +489,8 @@ Placeholder 只为“合法但无 rendered text”的位置提供真实布局 an
 - anchor projection 与 composition/edit session 使用独立 identity；真实 preedit/draft text 能提供 glyph 时暂停 anchor overlay；
 - compile 失败必须暴露为 target/anchor bug。
 
-当前真实 Typst 验证表明 NBSP 能为 heading/list/term slot 产生 span，而字面 ZWS 在这些 marker slot 不稳定。除非新的真实测试推翻该结论，统一 anchor 继续使用 NBSP；ZWS 不作为默认替代。普通空行与复杂 slot 可以使用不同 compile-only 表达，但不能靠前端特判函数名。
+当前真实 Typst 验证表明 NBSP 能为 heading/list/term slot 产生 span，而字面 ZWS 在这些 marker slot 不稳定。除非新的真实测试推翻该结论，统一 anchor 继续使用 NBSP；
+ZWS 不作为默认替代。普通空行与复杂 slot 可以使用不同 compile-only 表达，但不能靠前端特判函数名。
 
 多个空行或连续空格的 source 状态由轻量 whitespace hint 表达，不把 anchor 本身显示给用户。
 
@@ -381,37 +507,63 @@ Lens 创建时固定:
 - trigger kind；
 - initial lens text/selection。
 
-Trigger lens 的 `$`、`#`、`@`、`<label>` 不先写 committed 或 pending source。它们只进入 lens-local draft。只有实际创建 Lens/anchor session 才消费按键；selection 等未接管状态继续执行普通 source replacement。Anchor compile 明确失败时，exact caret/range 上的触发字符按普通原子 source edit 提交，不能吞输入。
+Trigger lens 的 `$`、`#`、`@`、`<label>` 不先写 committed 或 pending source。它们只进入 lens-local draft。
+只有实际创建 Lens/anchor session 才消费按键；selection 等未接管状态继续执行普通 source replacement。
+Anchor compile 明确失败时，exact caret/range 上的触发字符按普通原子 source edit 提交，不能吞输入。
 
-Replacement range 在 lens 生命周期内不可由 placeholder、selection boxes、line boundary 或重新渲染结果推断。Collapsed caret 是零长度插入；非折叠 selection 才是替换。若 lens 吞掉相邻换行，根因是 range/state 错误，禁止通过“遇到标题补换行”之类特殊字符串逻辑修复。
+Replacement range 在 lens 生命周期内不可由 placeholder、selection boxes、line boundary 或重新渲染结果推断。Collapsed caret 是零长度插入；
+非折叠 selection 才是替换。若 lens 吞掉相邻换行，根因是 range/state 错误，禁止通过“遇到标题补换行”之类特殊字符串逻辑修复。
 
 ### Preview
 
 Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
-- 同一时刻只有一个 foreground compile-input owner。Lens 第一次 draft edit 必须原子接管并关闭用于触发定位的 anchor/composition；禁止让 stale anchor 在 workspace 派生阶段覆盖 Lens draft；
-- 每个有变化的 Lens draft 在 preview 前先请求 Typst-aware `SourceEditPlan`。Plan 以 exact canonical file/range 和完整 candidate replacement 为输入；若 provider 证明 open-ended identifier、field access、reference 或 math identifier 会吞并/附着右侧源码，或停在文件末尾缺少安全退出位，则返回 trailing separator。前端不能按 `#val`、函数名或 regex 推断任意用户源码的分隔方式。Planner 使用 single-flight + latest-pending：Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；同一个 exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。Symbol Picker 在 markup 中明确生成 `#sym.name;`，其它 mode 保持各自语法；在 Lens 内先用 exact draft document 向 Tinymist 查询 mode，再作为一次 Lens-local Monaco edit 写入当前 selection，随后由正常 Lens draft/plan/preview 管线处理。工具不得绕过 Lens 直接写 canonical source，也不得改写用户已有的空白、换行或分号风格；
+- 同一时刻只有一个 foreground compile-input owner。Lens 第一次 draft edit 必须原子接管并关闭用于触发定位的 anchor/composition；
+  禁止让 stale anchor 在 workspace 派生阶段覆盖 Lens draft；
+- 每个有变化的 Lens draft 在 preview 前先请求 Typst-aware `SourceEditPlan`。
+  Plan 以 exact canonical file/range 和完整 candidate replacement 为输入；
+  若 provider 证明 open-ended identifier、field access、reference 或 math identifier 会吞并/附着右侧源码，或停在文件末尾缺少安全退出位，
+  则返回 trailing separator。前端不能按 `#val`、函数名或 regex 推断任意用户源码的分隔方式。Planner 使用 single-flight + latest-pending：
+  Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；同一个 exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。
+  Symbol Picker 在 markup 中明确生成 `#sym.name;`，其它 mode 保持各自语法；
+  在 Lens 内先用 exact draft document 向 Tinymist 查询 mode，再作为一次 Lens-local Monaco edit 写入当前 selection，
+  随后由正常 Lens draft/plan/preview 管线处理。工具不得绕过 Lens 直接写 canonical source，也不得改写用户已有的空白、换行或分号风格；
 
-- 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
+- 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；
+  相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
 - 失败: 保留最近成功 preview，显示轻量错误；
 - pending: 可以继续编辑，但不能确认当前 draft；离开请求等待这个 exact draft 的结果。旧结果只用于显示，不能用于当前确认、mapping/navigation。
 
 Source Monaco 仍显示 committed source，不显示 lens draft。
 
-Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标。完成 viewport-aware 布局前保持当前 selection/caret 的滚动位置；完成后才允许使用 Lens 的真实 rect 做最小 reveal，不能因初始测量坐标位于 Typst page 顶部而把视口拉回页首。
+Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标。完成 viewport-aware 布局前保持当前 selection/caret 的滚动位置；
+完成后才允许使用 Lens 的真实 rect 做最小 reveal，不能因初始测量坐标位于 Typst page 顶部而把视口拉回页首。
 
 ### 确认与取消
 
-- Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用，并同步 commit；pending 或失败时保持 Lens，不写 canonical source/history；
+- Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用，并同步 commit；
+  pending 或失败时保持 Lens，不写 canonical source/history；
 - Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变；
 - 空 Lens 中 Backspace 表示从左边界 finish，与边界 Left 走同一生命周期：exact 空 draft 已成功则确认删除，已失败则取消，pending 则等待；非空时正常删除。只有 Escape/x 无条件取消；
-- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。工具持有键盘焦点时继续显示 Monaco 当前 caret/selection，caret 保持闪烁但不建立第二个输入 owner；工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。显式 Escape/x 始终 cancel。
+- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。
+  工具持有键盘焦点时继续显示 Monaco 当前 caret/selection，caret 保持闪烁但不建立第二个输入 owner；工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。
+  外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。
+  显式 Escape/x 始终 cancel。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 
-Symbol rename 只从 Source 或 Lens 的源码 caret 发起，Document/Sidebar 不提供猜测式 rename。F2 必须在可 rename 的 identifier 上显示带当前名称的输入框；Enter 确认、Escape 取消，Tinymist 未同步、caret 不可 rename 或 WorkspaceEdit 无效时显示明确 rejection，不能静默无响应。外置 Monaco overflow host 必须把 rename 输入框的确认/取消命令路由回所属 editor，并在 Lens 中作为 owned focus，不能被 Lens finish 生命周期抢走。Source 直接应用 Tinymist WorkspaceEdit；Lens rename 把 exact current draft 与 Tinymist 返回的当前文件/跨文件 text edits 合成为一次 canonical workspace transaction，成功后关闭 Lens，单次 Undo 撤销全部定义与引用。重叠 edit、resource operation、stale session 或未包含当前 symbol edit 时拒绝执行，不能只改 Lens 内名称而静默丢掉外部引用。
+Symbol rename 只从 Source 或 Lens 的源码 caret 发起，Document/Sidebar 不提供猜测式 rename。F2 必须在可 rename 的 identifier 上显示带当前名称的输入框；
+Enter 确认、Escape 取消，Tinymist 未同步、caret 不可 rename 或 WorkspaceEdit 无效时显示明确 rejection，不能静默无响应。
+外置 Monaco overflow host 必须把 rename 输入框的确认/取消命令路由回所属 editor，并在 Lens 中作为 owned focus，不能被 Lens finish 生命周期抢走。
+Source 直接应用 Tinymist WorkspaceEdit；
+Lens rename 把 exact current draft 与 Tinymist 返回的当前文件/跨文件 text edits 合成为一次 canonical workspace transaction，成功后关闭 Lens，
+单次 Undo 撤销全部定义与引用。重叠 edit、resource operation、stale session 或未包含当前 symbol edit 时拒绝执行，不能只改 Lens 内名称而静默丢掉外部引用。
 
-Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：整篇使用 VS Code 的 Shift+Alt/Option+F，selection 使用 Cmd/Ctrl+K、Cmd/Ctrl+F。Source 调用 document/range formatting；Lens 只对 exact draft range 调用 range formatting 并拒绝范围外 edits。格式化作为 Monaco edit 应用，让 Monaco 的 minimal edits、tracked selection、scroll state 与 history 保持 caret/selection；不得通过格式化前后字符串搜索猜测光标。Document surface 不直接触发 source formatter。
+Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：
+整篇使用 VS Code 的 Shift+Alt/Option+F，selection 使用 Cmd/Ctrl+K、Cmd/Ctrl+F。Source 调用 document/range formatting；
+Lens 只对 exact draft range 调用 range formatting 并拒绝范围外 edits。
+格式化作为 Monaco edit 应用，让 Monaco 的 minimal edits、tracked selection、scroll state 与 history 保持 caret/selection；
+不得通过格式化前后字符串搜索猜测光标。Document surface 不直接触发 source formatter。
 
 ### 离开
 
@@ -420,34 +572,63 @@ Source 与 Lens 的显式格式化复用 Tinymist 的 typstyle provider：整篇
 1. 按上述 finish 规则等待或结束当前 draft；失败时取消，不能把不可编译 draft 写进 canonical source；
 2. 从原 target 对应边界和方向请求相邻 Document target；
 3. invisible lens 从 invisible range 外侧开始，避免重开同一 target；
-4. Enter、Escape 或未显式指定方向的退出同样从 invisible/coarse range 右侧继续；若该边界已经是文件末尾，则通过 canonical source command 在下方插入新行，保证退出后始终存在可达编辑位；
+4. Enter、Escape 或未显式指定方向的退出同样从 invisible/coarse range 右侧继续；
+   若该边界已经是文件末尾，则通过 canonical source command 在下方插入新行，保证退出后始终存在可达编辑位；
 5. 若新 source 尚无成功 mapping，保持 source-backed selection 与 last-successful preview，不使用旧 geometry 猜相邻 target。
 
 Lens UI 规格见 `product-design.md`。
 
 ## Prefix Area
 
-Document 只为一个连续的 leading prefix 提供内嵌源码面。Prefix 的 provider 定义是当前主文件 `[0, firstVisualOrCoarseTarget.start)`；若整篇没有 visible/coarse target，则范围到文件末尾。Leading comments、空白与 invisible semantic nodes 都属于该连续范围，不能因空行分段，也不能在第一个 visible/coarse target 之后继续收集 invisible source。
+Document 只为一个连续的 leading prefix 提供内嵌源码面。Prefix 的 provider 定义是当前主文件 `[0, firstVisualOrCoarseTarget.start)`；
+若整篇没有 visible/coarse target，则范围到文件末尾。
+Leading comments、空白与 invisible semantic nodes 都属于该连续范围，不能因空行分段，也不能在第一个 visible/coarse target 之后继续收集 invisible source。
 
-Prefix 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实 compiled mapping 得出。前端不能扫描 `set/show/let/import` 名称、行首、括号、注释或空白来猜 prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；Prefix 使用独立 provider query 返回完整 source range。该 query 始终读取 canonical workspace；anchor、IME 或其它 transient preview 的 snapshot revision 不得阻止真实 Prefix ownership 更新。
+Prefix 边界必须由 exact canonical snapshot 上的 Typst/Tinymist syntax、semantic target 与真实 compiled mapping 得出。前端不能扫描
+`set/show/let/import` 名称、行首、括号、注释或空白来猜 prefix。普通 `DocumentTarget.kind === invisibleSource` 仍只回答单次导航 target；
+Prefix 使用独立 provider query 返回完整 source range。该 query 始终读取 canonical workspace；
+anchor、IME 或其它 transient preview 的 snapshot revision 不得阻止真实 Prefix ownership 更新。
 
-Prefix Area 直接 attach 主文件的 canonical Monaco model，以 tracked range 约束可见和可编辑范围；它不是 local draft、源码副本或独立 history。输入、IME、undo/redo、diagnostics、completion、rename 和 formatting 与 Split Source 共享同一 model、workspace history 和 Tinymist language session。Compile 可以 coalesce，但不能阻塞或吞掉 Prefix 输入。
+Prefix Area 直接 attach 主文件的 canonical Monaco model，以 tracked range 约束可见和可编辑范围；它不是 local draft、源码副本或独立 history。
+输入、IME、undo/redo、diagnostics、completion、rename 和 formatting 与 Split Source 共享同一 model、
+workspace history 和 Tinymist language session。Compile 可以 coalesce，但不能阻塞或吞掉 Prefix 输入。
 
-Prefix ownership 不能覆盖 Document target semantics。落在 prefix source range 内的 provider-backed text caret 仍是普通 Document 文本编辑，左右移动继续解析 text caret；visible structure 仍先显示完整 Document selection。只有该范围内的 invisible/coarse target 原本要进入 Lens 时，才改为展开 Prefix Area；visible structure selection 在用户按 Enter 请求源码编辑时也由 Prefix Area 接管。分流必须同时依据 provider target kind 与完整 target range，不能只因 candidate offset 落入 prefix 就截走 text 或 structure selection。
+Prefix ownership 不能覆盖 Document target semantics。
+落在 prefix source range 内的 provider-backed text caret 仍是普通 Document 文本编辑，左右移动继续解析 text caret；
+visible structure 仍先显示完整 Document selection。只有该范围内的 invisible/coarse target 原本要进入 Lens 时，才改为展开 Prefix Area；
+visible structure selection 在用户按 Enter 请求源码编辑时也由 Prefix Area 接管。
+分流必须同时依据 provider target kind 与完整 target range，不能只因 candidate offset 落入 prefix 就截走 text 或 structure selection。
 
-Prefix-owned caret 输入 `#`、`$`、`@` 等原本会生成 Lens trigger draft 的字符时，同一个 source-edit surface resolver 改由 Prefix Area 接管。Draft 的初始 replacement 与相对 selection 必须先作为同步 canonical Monaco edit 落入原 range，再聚焦 Prefix；例如空文档 `#` 得到 `#|`，`$` 得到 `$|$`。不能只切换 surface 而吞掉触发字符，也不能维护仅存在于 UI 的 draft 副本。
+Prefix-owned caret 输入 `#`、`$`、`@` 等原本会生成 Lens trigger draft 的字符时，同一个 source-edit surface resolver 改由 Prefix Area 接管。
+Draft 的初始 replacement 与相对 selection 必须先作为同步 canonical Monaco edit 落入原 range，再聚焦 Prefix；例如空文档 `#` 得到 `#|`，`$` 得到 `$|$`。
+不能只切换 surface 而吞掉触发字符，也不能维护仅存在于 UI 的 draft 副本。
 
-从第一个 Document target 按 Left/Up 且 provider 解析到 prefix-owned invisible/coarse target 时，Prefix Area 自然展开并聚焦对应 source offset；第一条 source 行按 Up 总是与显式命令走同一条打开路径。Provider 已返回真实 leading blank range 时直接打开该 Prefix，只有 Prefix 为 `[0, 0)` 时才创建临时行。在 Prefix 末端按 Right，或在最后一行按 Down，关闭 Prefix 并从 prefix end 恢复正常 Document target resolution。跨界结果仍由 provider 决定为 caret、structure selection、Prefix/Lens 或 anchor，切换期间不能出现无 feedback 的失焦状态。“显示 → 显示/隐藏前置源码区”与 `Cmd/Ctrl+P` 使用同一个 renderer command，不占用 Option/Alt，也不建立设置项。点击 Document 会关闭 Prefix，点击 Prefix 内部不能被 Document input bridge 抢焦点。
+从第一个 Document target 按 Left/Up 且 provider 解析到 prefix-owned invisible/coarse target 时，
+Prefix Area 自然展开并聚焦对应 source offset；第一条 source 行按 Up 总是与显式命令走同一条打开路径。
+Provider 已返回真实 leading blank range 时直接打开该 Prefix，只有 Prefix 为 `[0, 0)` 时才创建临时行。
+在 Prefix 末端按 Right，或在最后一行按 Down，关闭 Prefix 并从 prefix end 恢复正常 Document target resolution。
+跨界结果仍由 provider 决定为 caret、structure selection、Prefix/Lens 或 anchor，切换期间不能出现无 feedback 的失焦状态。“显示 → 显示/隐藏前置源码区”与
+`Cmd/Ctrl+P` 使用同一个 renderer command，不占用 Option/Alt，也不建立设置项。
+点击 Document 会关闭 Prefix，点击 Prefix 内部不能被 Document input bridge 抢焦点。
 
-Prefix Area 使用与 Source 一致宽度的行号 gutter、Source LSP 与自适应内容高度。普通 Document 中不显示自身滚动条，聚焦或移动 caret 时滚动外层 Document 到 caret 完整可见；Slides Mode 中高度最多为 Document 可用高度的一半，超出后由 Prefix Monaco 垂直滚动并保持 caret 可见。空文件的零宽 Prefix 可直接作为 offset 0 插入面；非空文件若首个 target 从 offset 0 开始、provider 因而返回空 Prefix，显式命令或第一条 source 行的 Up 先用 canonical Monaco edit 插入一个临时 leading line，再打开对应 Prefix。Editor core 返回该 edit 的 opaque ownership/history session；只有同一 session 的主文件版本完全未发生输入修改时，Right/Down、再次 toggle 或点击 Document 才删除这条临时行并丢弃它的临时 history，真实已有空行绝不能按源码形状猜测或删除。一旦有任何 source 输入，临时行就成为普通 canonical Prefix 内容，不再自动回收。输入若经成功 compile 被 provider 重新分类为首个 visible/coarse content，则旧 Prefix 投影关闭并把控制权交回 Document。文件切换或 provider range identity 变化时旧投影必须 detach，不能把上一文件的 range 复用到当前文件。
+Prefix Area 使用与 Source 一致宽度的行号 gutter、Source LSP 与自适应内容高度。普通 Document 中不显示自身滚动条，聚焦或移动 caret 时滚动外层 Document 到 caret 完整可见；
+Slides Mode 中高度最多为 Document 可用高度的一半，超出后由 Prefix Monaco 垂直滚动并保持 caret 可见。空文件的零宽 Prefix 可直接作为 offset 0 插入面；
+非空文件若首个 target 从 offset 0 开始、provider 因而返回空 Prefix，显式命令或第一条 source 行的 Up 先用 canonical Monaco edit 插入一个临时 leading line，
+再打开对应 Prefix。Editor core 返回该 edit 的 opaque ownership/history session；
+只有同一 session 的主文件版本完全未发生输入修改时，Right/Down、再次 toggle 或点击 Document 才删除这条临时行并丢弃它的临时 history，真实已有空行绝不能按源码形状猜测或删除。
+一旦有任何 source 输入，临时行就成为普通 canonical Prefix 内容，不再自动回收。
+输入若经成功 compile 被 provider 重新分类为首个 visible/coarse content，则旧 Prefix 投影关闭并把控制权交回 Document。
+文件切换或 provider range identity 变化时旧投影必须 detach，不能把上一文件的 range 复用到当前文件。
 
-文件中段、页间与 suffix 的 invisible source 不建立 code area，统一沿用 Lens。未来若重新引入其它内嵌源码面，必须有独立的 provider ownership 证据与产品需求，不能从 Prefix 推广出启发式 segments。
+文件中段、页间与 suffix 的 invisible source 不建立 code area，统一沿用 Lens。
+未来若重新引入其它内嵌源码面，必须有独立的 provider ownership 证据与产品需求，不能从 Prefix 推广出启发式 segments。
 
 ## Source 与 Split
 
 Source 获焦时是自由文本编辑器:
 
-- 普通 Monaco caret、selection、IME 与原生词段/delete undo/redo 体验；stable canonical model 的 undo service 就是唯一 text history，editor command router 只负责按 active owner/resource 分发；
+- 普通 Monaco caret、selection、IME 与原生词段/delete undo/redo 体验；
+  stable canonical model 的 undo service 就是唯一 text history，editor command router 只负责按 active owner/resource 分发；
 - 可以暂时不可编译；
 - 不自动 structure selection；
 - 不自动打开 Document lens；
@@ -457,7 +638,9 @@ Document preview 可以被动镜像 Source caret/range。镜像失败不阻塞 S
 
 Split 右侧 Document 获焦时，完整使用本文件规则。模式判断必须基于 active editing surface，而不是简单 `mode === 'document'`。
 
-Slides Mode 只把现有 Document view 限定为当前真实物理页。当前页仍使用同一 compiled mapping、target、input bridge、selection、Lens 与 pointer 状态机；不能改用图片、替代 DOM、可见文字匹配或页面特例。反馈首次出现或实际移动到另一页时切换页面；控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。正文键盘事件不得被控制条的 Presenter 风格快捷键接管。控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，反向翻页不能要求重新点击。
+Slides Mode 只把现有 Document view 限定为当前真实物理页。当前页仍使用同一 compiled mapping、target、input bridge、selection、Lens 与 pointer 状态机；
+不能改用图片、替代 DOM、可见文字匹配或页面特例。反馈首次出现或实际移动到另一页时切换页面；控制条改变页面而 source-backed feedback identity 未变化时保持用户选择的页面。
+正文键盘事件不得被控制条的 Presenter 风格快捷键接管。控制条获得焦点后，即使连续翻页抵达首尾边界也必须保持键盘控制权，反向翻页不能要求重新点击。
 
 ## IME
 
@@ -471,9 +654,11 @@ IME 是带 unique session identity 和 target file 的独立 transient state:
 6. 紧接着的普通字符、数字、空格或 Enter 正常处理，不被去重逻辑吞掉。
 
 候选窗必须出现在当前 caret 附近。Input bridge 不能固定在左上角，也不能缩成平台无法定位的无尺寸控件。
-正文 IME 的每次非空 `compositionupdate` 都必须同步更新 compile draft；不能只等待浏览器按分词批次发出的 `input` 事件。界面反馈来自真实 Typst draft preview，不增加浮动 preedit、DOM 文本替身或其它假 Document projection。
+正文 IME 的每次非空 `compositionupdate` 都必须同步更新 compile draft；不能只等待浏览器按分词批次发出的 `input` 事件。
+界面反馈来自真实 Typst draft preview，不增加浮动 preedit、DOM 文本替身或其它假 Document projection。
 
-Anchor active、lens active、Split-right Document 和慢编译期间都要覆盖中文 IME。任何修改 input bridge、focus、compile queue、placeholder、Monaco 或 lens 的工作，都必须跑 IME regression。
+Anchor active、lens active、Split-right Document 和慢编译期间都要覆盖中文 IME。
+任何修改 input bridge、focus、compile queue、placeholder、Monaco 或 lens 的工作，都必须跑 IME regression。
 
 ## History 与 Undo
 
@@ -482,24 +667,56 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - caret/selection move、操作方向变化、Enter、paste、结构动作、lens commit、IME commit 与 tool edit 关闭当前输入 batch；
 - Enter、结构创建/删除、lens commit、paste 与 IME commit 是明确边界；
 - preview draft、placeholder、composition preedit 和 lens cancel 不产生 transaction；
-- Source/Lens Monaco composition 的 undo grouping、cancel/no-op 与 redo branch 语义由 pinned Monaco 真实窗口 characterization 固定；Tylina 不额外 push boundary、restore snapshot 或修改 private stack arrays；
+- Source/Lens Monaco composition 的 undo grouping、cancel/no-op 与 redo branch 语义由 pinned Monaco 真实窗口 characterization 固定；
+  Tylina 不额外 push boundary、restore snapshot 或修改 private stack arrays；
 - compile pending 或 failed 时，已接受的 canonical edit 仍必须立即可 undo 与 autosave；
 - Undo/redo 后重新使用 provider 解析 target，不复用旧 rendered geometry；
-- Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。Source 使用 Monaco 原生词段、delete、paste、completion/snippet 分组；Document input bridge 只映射相同 boundary。普通 undo 面向 active resource，多文件/resource WorkspaceEdit 由同一 adapter 形成原子 workspace element。
-- 菜单中的 Version History 是 app-data snapshot timeline，不参与每次按键的 Monaco undo grouping。它只记录 canonical text revision，短时连续 revision 可以合并；恢复相同 file set 必须作为单个 Monaco workspace element 应用，因此恢复后一次 Undo 撤销整次恢复，而不是逐文件或逐字符撤销。
+- Source 与 Document 对同一 canonical file 共享 stable Monaco model/undo service，不再并行维护 core patch history。
+  Source 使用 Monaco 原生词段、delete、paste、completion/snippet 分组；Document input bridge 只映射相同 boundary。
+  普通 undo 面向 active resource，多文件/resource WorkspaceEdit 由同一 adapter 形成原子 workspace element。
+- 菜单中的 Version History 是 app-data snapshot timeline，不参与每次按键的 Monaco undo grouping。
+  它只记录 canonical text revision，短时连续 revision 可以合并；
+  恢复相同 file set 必须作为单个 Monaco workspace element 应用，因此恢复后一次 Undo 撤销整次恢复，而不是逐文件或逐字符撤销。
 
 ## Clipboard
 
-- Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
-- Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` / `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。Source、Prefix 与 Lens 的普通 Paste 始终采用 Typst MIME 或 `text/plain`，只有用户显式选择 rich/Markdown paste 才转换。HTML fidelity 为 degraded/unsupported 时 smart paste 回退整份 plain；lossless conversion 的异步 provider 若失败，也只能在原 target 仍 current 时回退 captured plain。显式 rich paste 同样只尝试 MathML/HTML，无法无损转换时回退 captured plain。系统或应用提供的其它富文本表示不进入 clipboard payload 或 Import Content。
-- 外部 Typst、Markdown 和代码只有 `text/plain` 时原样粘贴，不能从字符形状猜语言。用户可显式选择“粘贴为纯文本”“将富文本粘贴为 Typst”或“将 Markdown 粘贴为 Typst”；HTML/Markdown 必须先进入 semantic parser，再生成 Typst，不能用正则替换标记。
-- Markdown/HTML 转换后的 strong、emphasis、raw、bullet list 与 enum 使用 Typst 原生的 `*…*`、`_…_`、inline/fenced backticks、`-` 与显式编号；嵌套列表由 cmarker content-block AST 递归生成缩进，任务标记保留为列表项中的 `[x]` / `[ ]` 普通文本，不依赖 cmarker 的 `list-helper` / `enum-helper` 运行时。多余 escape 只有在移除后仍被 Typst parser 确认为 plain `Text` 时才能删除；Markdown heading 默认不生成自动 label。转换结果在成为 paste candidate 前统一经过与 Tinymist 同 revision、同默认配置的 typstyle-core 格式化。转换只能改写 cmarker 输出中由 Typst AST 确认的完整 wrapper/call，并在原生形式无法被 Typst parser 接受时保留有效且自包含的函数式 source。
-- Rich HTML 只从标准 MathML `semantics` 中 `encoding="application/x-tex"` 的 annotation 读取公式源码，并忽略同一公式中已有语义等价项的 `aria-hidden` 视觉副本。含非空 hidden 内容却没有标准语义等价项时必须标为 unsupported；不得从 KaTeX class 或排版字符逆推 TeX。Markdown 由 CommonMark/GFM parser 与正式 math extension 产生 inline/display math 节点；math extension 接受 `$...$`、`$$...$$`、`\(...\)` 与 `\[...\]`，只有 parser 在正文上下文中确认的成对定界符才能转换，code/raw 与未闭合定界符必须保持原文，不得用正则或 delimiter scan 绕开 Markdown AST。同一持久化公式转换偏好统一控制 rich paste、Markdown import 和视觉公式工具：MiTeX 模式经 Typst AST 生成直接的 `#mi(raw)` / `#mitex(raw)`，provider 在 exact insertion scope 检查绑定并只在整次插入开头导入一次缺失项；原生 Typst 模式把 math 节点交给固定版本 Tylax AST 转换器并生成 `$...$` source，不导入 MiTeX。renderer 不解析或改写 TeX，两个模式的版本、语法校验和失败都由 provider policy 持有。
-- Rich HTML 图片先作为 MDAST image 节点参与结构转换，再由 Electron main 通过受限网络管线导入当前 workspace 的 `assets/`。每张图片独立下载；失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；转换过期或 source edit 失败时清理本次新建文件。Source、Prefix 的显式 rich paste 可使用该事务，Lens 在具备 resource lifecycle 前只保留文本/alt，不落盘。
-- Markdown/rich conversion 是异步 provider plan。发起时固定 workspace source、file、range 或 transient Monaco model；返回后任何 source revision、selection、lens session 或 model value 变化都使结果 stale，必须拒绝，不能跟随后来 caret。
-- Text paste、rich conversion、cut 与图片插入都是独立 history element；成功后选中完整 resulting source range，便于立即替换或 Undo。Document structure selection 可被 paste/cut 原子替换，Source/Prefix 继续写 stable Monaco model，Lens 只写 session-local draft。
+- Document、Source、Prefix 与 Lens 的普通 Copy/Cut 都复制 exact active source selection；
+  系统 `text/plain` 保证其它应用可用，Tylina 自定义 MIME 只用于无损识别自己的 Typst source。
+  Collapsed Source caret 仍交给 Monaco 原生 copy-line 行为，Document collapsed caret 不伪造 selection。
+- Document 普通 Paste 的优先级固定为 Tylina Typst MIME、代码编辑器 MIME、可无损转换的语义化 HTML、`text/plain`。`vscode-editor-data` /
+  `application/vnd.code.copymetadata` 明确表示源码复制并强制采用 plain source；单独的 `<br>` 或着色 `div/span` 也不构成 rich HTML。
+  Source、Prefix 与 Lens 的普通 Paste 始终采用 Typst MIME 或 `text/plain`，只有用户显式选择 rich/Markdown paste 才转换。
+  HTML fidelity 为 degraded/unsupported 时 smart paste 回退整份 plain；
+  lossless conversion 的异步 provider 若失败，也只能在原 target 仍 current 时回退 captured plain。
+  显式 rich paste 同样只尝试 MathML/HTML，无法无损转换时回退 captured plain。系统或应用提供的其它富文本表示不进入 clipboard payload 或 Import Content。
+- 外部 Typst、Markdown 和代码只有 `text/plain` 时原样粘贴，不能从字符形状猜语言。用户可显式选择“粘贴为纯文本”“将富文本粘贴为 Typst”或“将 Markdown 粘贴为 Typst”；
+  HTML/Markdown 必须先进入 semantic parser，再生成 Typst，不能用正则替换标记。
+- Markdown/HTML 转换后的 strong、emphasis、raw、bullet list 与 enum 使用 Typst 原生的 `*…*`、`_…_`、inline/fenced backticks、`-` 与显式编号；
+  嵌套列表由 cmarker content-block AST 递归生成缩进，任务标记保留为列表项中的 `[x]` / `[ ]` 普通文本，
+  不依赖 cmarker 的 `list-helper` / `enum-helper` 运行时。多余 escape 只有在移除后仍被 Typst parser 确认为 plain `Text` 时才能删除；
+  Markdown heading 默认不生成自动 label。转换结果在成为 paste candidate 前统一经过与 Tinymist 同 revision、同默认配置的 typstyle-core 格式化。
+  转换只能改写 cmarker 输出中由 Typst AST 确认的完整 wrapper/call，并在原生形式无法被 Typst parser 接受时保留有效且自包含的函数式 source。
+- Rich HTML 只从标准 MathML `semantics` 中 `encoding="application/x-tex"` 的 annotation 读取公式源码，
+  并忽略同一公式中已有语义等价项的 `aria-hidden` 视觉副本。含非空 hidden 内容却没有标准语义等价项时必须标为 unsupported；不得从 KaTeX class 或排版字符逆推 TeX。
+  Markdown 由 CommonMark/GFM parser 与正式 math extension 产生 inline/display math 节点；math extension 接受 `$...$`、`$$...$$`、
+  `\(...\)` 与 `\[...\]`，只有 parser 在正文上下文中确认的成对定界符才能转换，code/raw 与未闭合定界符必须保持原文，不得用正则或 delimiter scan 绕开 Markdown AST。
+  同一持久化公式转换偏好统一控制 rich paste、Markdown import 和视觉公式工具：
+  MiTeX 模式经 Typst AST 生成直接的 `#mi(raw)` / `#mitex(raw)`，provider 在 exact insertion scope 检查绑定并只在整次插入开头导入一次缺失项；
+  原生 Typst 模式把 math 节点交给固定版本 Tylax AST 转换器并生成 `$...$` source，不导入 MiTeX。
+  renderer 不解析或改写 TeX，两个模式的版本、语法校验和失败都由 provider policy 持有。
+- Rich HTML 图片先作为 MDAST image 节点参与结构转换，再由 Electron main 通过受限网络管线导入当前 workspace 的 `assets/`。每张图片独立下载；
+  失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；
+  转换过期或 source edit 失败时清理本次新建文件。Source、Prefix 的显式 rich paste 可使用该事务，Lens 在具备 resource lifecycle 前只保留文本/alt，不落盘。
+- Markdown/rich conversion 是异步 provider plan。发起时固定 workspace source、file、range 或 transient Monaco model；
+  返回后任何 source revision、selection、lens session 或 model value 变化都使结果 stale，必须拒绝，不能跟随后来 caret。
+- Text paste、rich conversion、cut 与图片插入都是独立 history element；成功后选中完整 resulting source range，便于立即替换或 Undo。
+  Document structure selection 可被 paste/cut 原子替换，Source/Prefix 继续写 stable Monaco model，Lens 只写 session-local draft。
 
-图片插入只在 Document、Source 与 Prefix 的真实 caret/selection 上生效；普通 text paste 不被图片管线接管。“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，comment/raw 明确拒绝。Electron main 把 bytes 以不覆盖已有文件的名称写入 workspace 根目录 `assets/`，renderer 随后把相对路径 source edit 与 resource 放进同一次 canonical revision；任一异步阶段发现 stale target 都清理本次新建文件并拒绝，不允许改投其它 caret。Source Lens 是未提交草稿，在 resource lifecycle 能随 lens commit 原子提交前拒绝图片插入，不能因此关闭或污染当前 lens。
+图片插入只在 Document、Source 与 Prefix 的真实 caret/selection 上生效；普通 text paste 不被图片管线接管。“插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。
+操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，
+comment/raw 明确拒绝。Electron main 把 bytes 以不覆盖已有文件的名称写入 workspace 根目录 `assets/`，
+renderer 随后把相对路径 source edit 与 resource 放进同一次 canonical revision；任一异步阶段发现 stale target 都清理本次新建文件并拒绝，不允许改投其它 caret。
+Source Lens 是未提交草稿，在 resource lifecycle 能随 lens commit 原子提交前拒绝图片插入，不能因此关闭或污染当前 lens。
 
 ## 必须长期保留的回归场景
 
@@ -509,14 +726,17 @@ Anchor active、lens active、Split-right Document 和慢编译期间都要覆�
 - 第一行 Up、最后一行 Down 不死循环或卡住应用；
 - 多个 leading blank lines 可以逐行到达，whitespace hint 计数正确；
 - `#box[Text]`、多 content block、nested structure 的内外导航不循环；
-- `$x + y$`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；open-ended field access/ref 从终止符向内先选择完整 token，向外恢复到终止符之后；
-- strong/emph/inline raw 的 marker、content selection、边界删除与删空退化都只使用 provider-confirmed pair/content ranges，不出现半边 delimiter selection；strong/emph toggle 同样只消费该 provider contract；
+- `$x + y$`、shape 与空 attached content 的两侧 visual boundary 是 anchor，内部是 selection，行首结构从空行进入是 selection；
+  open-ended field access/ref 从终止符向内先选择完整 token，向外恢复到终止符之后；
+- strong/emph/inline raw 的 marker、content selection、边界删除与删空退化都只使用 provider-confirmed pair/content ranges，
+  不出现半边 delimiter selection；strong/emph toggle 同样只消费该 provider contract；
 - Invisible 与 provider coarse 的两侧 boundary 都是完整 source target/Lens，Lens commit 后从外侧继续且不重开同一段；
 - `#figure(..., caption: [Caption]) <label>` 的外层 range 含 label，caption 仍可 text edit；
 - 邻接 structure 的 Backspace/Delete 先 selection 后删除；
 - `$`、`#`、`@` trigger lens 不修改 Source，cancel 后无残留；
 - Lens insertion 是零长度插入，selection 才替换，不吞前后空行；
-- open-ended Lens/tool replacement 与相邻中文、identifier、attached call 或 EOF 使用 provider plan 得到安全边界，preview 与 commit replacement 完全一致，闭合结构不增加可见空格；
+- open-ended Lens/tool replacement 与相邻中文、identifier、attached call 或 EOF 使用 provider plan 得到安全边界，
+  preview 与 commit replacement 完全一致，闭合结构不增加可见空格；
 - Invisible lens 边界方向键能离开且不重开同一段；
 - Anchor 输入再 Backspace 会回到合法 anchor，不失焦；
 - Anchor active 时点击其它 Document target 生效；

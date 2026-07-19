@@ -10,39 +10,61 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 - Priorities and acceptance: `docs/agents/roadmap.md` and `docs/agents/todos.md`.
 - Unresolved feature and product choices: `docs/agents/product-decisions.md`.
 - External implementation research: `docs/agents/reference-projects.md`.
-- Read only the relevant sections. Update a contract when verified behavior changes; do not append implementation diaries.
+- Read only the relevant sections. Update a contract when verified behavior changes;
+  do not append implementation diaries.
 
 ## Product Invariants
 
-- Tylina is a document-first, Typora-like Typst editor. Document is the default surface; Split is the explicit source surface.
-- Typst source and resources are the only canonical document state. SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
-- Document editing uses real Typst/Tinymist compilation, source mapping, semantic targets, or LSP. Source editing remains free-form.
+- Tylina is a document-first, Typora-like Typst editor. Document is the default surface;
+  Split is the explicit source surface.
+- Typst source and resources are the only canonical document state.
+  SVG, DOM, Monaco, overlays, and lenses are views or editing surfaces.
+- Document editing uses real Typst/Tinymist compilation, source mapping, semantic targets, or LSP.
+  Source editing remains free-form.
 - Preserve Chinese IME, source history, last-successful preview, and responsive input while compilation is pending.
 
 ## No Shortcuts
 
-- Never infer Typst structure from regexes, function or parameter names, brackets, line prefixes, SVG text, DOM order, debug spans, or visible-text matching.
-- Do not add one-off behavior for a sample function, package, whitespace shape, or key sequence. Fix the provider/state boundary that owns the behavior.
-- Placeholder anchors are preview-only or query-only. They never enter canonical source, history, Monaco, clipboard data, or user files.
+- Never infer Typst structure from regexes, function or parameter names, brackets, line prefixes, SVG text, DOM order,
+  debug spans, or visible-text matching.
+- Do not add one-off behavior for a sample function, package, whitespace shape, or key sequence.
+  Fix the provider/state boundary that owns the behavior.
+- Placeholder anchors are preview-only or query-only.
+  They never enter canonical source, history, Monaco, clipboard data, or user files.
 - Delete obsolete scaffold, heuristic, compatibility, and fallback paths when the current design makes them wrong.
 
 ## Work Method
 
-- When available, use the matching Superpowers workflow for design, systematic debugging, TDD, and verification before completion.
+- When available, use the matching Superpowers workflow for design, systematic debugging, TDD, and verification before
+  completion.
 - For bugs: reproduce, trace the state transition, add the smallest failing regression test, then fix the root cause.
 - Keep input state synchronous. Compilation may coalesce revisions, but it must not block, drop, or reorder user edits.
 
 ## Verification
 
 - Prefer precise state/model regression tests for behavior and state transitions.
-- Mapping, targets, compilation, LSP, and incremental rendering require real Tinymist/Typst or the real sidecar; mocks only prove boundaries.
-- UX-sensitive changes also require real-window checks for layout, caret, selection, lens, IME, scrolling, workspace, or templates.
+- Mapping, targets, compilation, LSP, and incremental rendering require real Tinymist/Typst or the real sidecar;
+  mocks only prove boundaries.
+- UX-sensitive changes also require real-window checks for layout, caret, selection, lens, IME, scrolling, workspace,
+  or templates.
 
 ## Code Shape
 
-- Keep provider adapters, editor state, Document targets/navigation, input/IME, source lens, Source/LSP, rendering, workspace persistence, and templates separate.
-- Source and test files stay below 1000 lines. When touching an oversized file, extract a focused module instead of extending mixed responsibility.
+- Keep provider adapters, editor state, Document targets/navigation, input/IME, source lens, Source/LSP, rendering,
+  workspace persistence, and templates separate.
+- Source and test files stay below 1000 lines.
+  When touching an oversized file, extract a focused module instead of extending mixed responsibility.
 - Tests live under the matching domain in `apps/desktop/tests` or the relevant Rust crate test tree.
+
+## Agent Documents
+
+- Keep prose in `docs/agents/*.md` at or below 120 Unicode characters per line.
+- Hard-wrap long paragraphs and list items at semantic punctuation boundaries. Prefer `。；！？：`, then `，`;
+  use whitespace only when no suitable punctuation boundary exists.
+- Preserve existing semantic line breaks. Do not use a formatter that rejoins paragraphs while wrapping them.
+- Fenced code, Markdown tables, and an indivisible URL, path, command, or identifier may exceed the limit when
+  splitting it would change meaning or break rendering.
+- When editing an agent document, reflow every changed paragraph to this rule without changing its contract meaning.
 
 ## References
 

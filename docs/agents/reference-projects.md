@@ -6,7 +6,8 @@
 
 ### Tinymist
 
-来源: `https://github.com/OrangeX4/tinymist` 的 `feat/tylina`，构建固定到 Tylina Cargo manifest 中记录的 commit；`local/tinymist` 仅可作为可丢弃的研究 checkout，不能成为构建输入。
+来源: `https://github.com/OrangeX4/tinymist` 的 `feat/tylina`，构建固定到 Tylina Cargo manifest 中记录的 commit；
+`local/tinymist` 仅可作为可丢弃的研究 checkout，不能成为构建输入。
 
 这是 source intelligence、workspace、LSP 和 preview 的第一参考。
 
@@ -30,7 +31,8 @@ VS Code 扩展重点:
 - Symbol、Label、Package、Content thumbnail 与 exported Outline views；
 - Document Summary、Font View、profiling 与多格式 export。
 
-Tinymist 的 exported Outline 与 LSP document symbols 不同: 前者对应最终排版文档目录，后者对应当前 source syntax。Tylina 后续若提供 Outline，需要明确区分，不能把两者混成一个假目录。
+Tinymist 的 exported Outline 与 LSP document symbols 不同: 前者对应最终排版文档目录，后者对应当前 source syntax。
+Tylina 后续若提供 Outline，需要明确区分，不能把两者混成一个假目录。
 
 编辑协议优先复用 Tinymist/LSP 已有边界:
 
@@ -38,7 +40,9 @@ Tinymist 的 exported Outline 与 LSP document symbols 不同: 前者对应最�
 - completion、format、rename 与 code action 使用 `TextEdit`、versioned `TextDocumentEdit` 或 `WorkspaceEdit`；
 - `interactCodeContext` 提供 syntax-aware mode/style/path query，但它不是通用编辑器，客户端只消费结果；
 - `WorkspaceEdit.documentChanges` 已能表达多文件 text edit 和 create/rename/delete resource operation，Tylina 不另造工具专用 patch 协议。
-- Tinymist `ServerState::edit_source` 按 LSP content changes 调用 Typst `Source::edit`，preview actor 也区分 sync/update/remove memory files；Tylina 的长期 sidecar 应发送 ordered changed-file updates，失步时才 full resync，不为每次 keypress 重传整个 workspace。
+- Tinymist `ServerState::edit_source` 按 LSP content changes 调用 Typst `Source::edit`，
+  preview actor 也区分 sync/update/remove memory files；
+  Tylina 的长期 sidecar 应发送 ordered changed-file updates，失步时才 full resync，不为每次 keypress 重传整个 workspace。
 
 不要直接嵌入 Tinymist preview 或 VS Code activity bar。Tylina 复用能力与生命周期，但重新设计为 document-first 产品。
 
@@ -72,26 +76,40 @@ Typst source range、编译行为和 rendered frame 优先于前端对“看起�
 
 位置: `local/monaco-editor`
 
-参考 model/URI lifecycle、editor ownership、decorations、IME、completion/hover/diagnostics、semantic tokens、inlay hints 和多 model 管理。
+参考 model/URI lifecycle、editor ownership、decorations、IME、completion/hover/diagnostics、semantic tokens、
+inlay hints 和多 model 管理。
 
-Monaco 是 source editing surface，不是 Document model。任何 Monaco/Tinymist bridge 参考都要验证 Electron dispose、UTF-16 ranges、大文档和多文件生命周期。
+Monaco 是 source editing surface，不是 Document model。
+任何 Monaco/Tinymist bridge 参考都要验证 Electron dispose、UTF-16 ranges、大文档和多文件生命周期。
 
-可直接复用 Monaco public model/editor 能力: selection、IME/composition、clipboard、completion/snippet、`IModelContentChangedEvent.changes`、`pushEditOperations`、stack boundaries 与 undo/redo。固定版本源码还验证了:
+可直接复用 Monaco public model/editor 能力: selection、IME/composition、clipboard、completion/snippet、
+`IModelContentChangedEvent.changes`、`pushEditOperations`、stack boundaries 与 undo/redo。固定版本源码还验证了:
 
-- `cursorTypeEditOperations` 不是逐字建栈：普通字符、first/consecutive space 的 operation type 会形成词段边界；例如 `abc def` 的第一笔 undo 是 ` def`；
+- `cursorTypeEditOperations` 不是逐字建栈：普通字符、first/consecutive space 的 operation type 会形成词段边界；例如 `abc def` 的第一笔 undo 是
+  ` def`；
 - `cursorDeleteOperations` 按 deleting-left/deleting-right 合并连续 Backspace/Delete，并在方向、跨行或 selection 等边界关闭；
 - `editStack` 压缩连续 `TextChange`，保存 before/after cursor state；`ITextModel.pushEditOperations` 是进入该 stack 的 public path；
 - standalone bulk edit 只逐 model 调用 `pushEditOperations`，不支持 resource operation，也没有把多个 model 组成一个 workspace element；
-- rename、code action、paste/drop controllers 通过 `IBulkEditService` apply edits，因此 Tylina 若要保证统一 repository/history，必须在首个 Monaco service 初始化前注册自己的 late-bound bulk bridge；只改 language provider 返回值不够；
-- internal `UndoRedoService`、edit-stack elements 已实现 resource/workspace stack、group/source、multi-model undo、invalidated resource 与 model detach/reattach 所需机制；但 `MultiModelEditStackElement.split()` 会允许只撤销当前文件，non-splittable conflict 又可能触发 service flush，因此不能未经 adapter policy 直接当作原子 WorkspaceEdit。
+- rename、code action、paste/drop controllers 通过 `IBulkEditService` apply edits，因此 Tylina 若要保证统一 repository/history，
+  必须在首个 Monaco service 初始化前注册自己的 late-bound bulk bridge；只改 language provider 返回值不够；
+- internal `UndoRedoService`、edit-stack elements 已实现 resource/workspace stack、group/source、multi-model undo、
+  invalidated resource 与 model detach/reattach 所需机制；
+  但 `MultiModelEditStackElement.split()` 会允许只撤销当前文件，non-splittable conflict 又可能触发 service flush，
+  因此不能未经 adapter policy 直接当作原子 WorkspaceEdit。
 
-因此 Tylina 不再并行实现 core patch history。Production 只允许一个固定 Monaco 版本的 `MonacoUndoAdapter` import internal undo/edit-stack module，用 contract/upgrade tests 封装 single model、non-splittable atomic workspace element、resource preflight、selection restoration、dispose/reopen 和 undo routing；diverged resource 必须在调用 service 前返回 conflict，不能进入 split/flush fallback。其它 feature code 只能使用 adapter/public model API；未来有等价 public API 时替换 adapter 内部。
+因此 Tylina 不再并行实现 core patch history。
+Production 只允许一个固定 Monaco 版本的 `MonacoUndoAdapter` import internal undo/edit-stack module，
+用 contract/upgrade tests 封装 single model、non-splittable atomic workspace element、resource preflight、
+selection restoration、dispose/reopen 和 undo routing；
+diverged resource 必须在调用 service 前返回 conflict，不能进入 split/flush fallback。其它 feature code 只能使用 adapter/public model API；
+未来有等价 public API 时替换 adapter 内部。
 
 ### Tyraria
 
 位置: `local/tyraria`
 
-只用于研究 Tinymist WASM、typst.ts、browser VFS 和 package downloader 的组合。它是 browser IDE，不是 Tylina 的 Document-first 产品架构；当前桌面主线不因它改成 WASM provider，并且其 GPL-3.0-only 代码不能直接搬入。
+只用于研究 Tinymist WASM、typst.ts、browser VFS 和 package downloader 的组合。它是 browser IDE，不是 Tylina 的 Document-first 产品架构；
+当前桌面主线不因它改成 WASM provider，并且其 GPL-3.0-only 代码不能直接搬入。
 
 ## 产品参考
 
@@ -123,7 +141,8 @@ Monaco 是 source editing surface，不是 Document model。任何 Monaco/Tinymi
 - DOI/arXiv citation、data/font import、package manager 与多种 export；
 - heavy tool crash isolation 与离线资源。
 
-这些是后置工具候选，不是 Core MVP 清单。Hilbert 的 PDF surrounding-word click-to-source 属于可见文本匹配，不能进入 Tylina；其巨型 `App.tsx` 和大量专用 builder 也不是 Tylina 的核心架构参考。
+这些是后置工具候选，不是 Core MVP 清单。Hilbert 的 PDF surrounding-word click-to-source 属于可见文本匹配，不能进入 Tylina；
+其巨型 `App.tsx` 和大量专用 builder 也不是 Tylina 的核心架构参考。
 
 ### Typora
 
@@ -133,15 +152,20 @@ Monaco 是 source editing surface，不是 Document model。任何 Monaco/Tinymi
 
 - Mermaid Live Editor 是 MIT 的 source + preview 应用，不提供节点拖拽式结构编辑；适合作为源码工具参考，不嵌入整套 Svelte 应用。
 - Mermaid Chart Visual Editor 支持图形与源码同步，但属于需要账户的在线商业平台，不作为 Tylina 离线编辑依赖。
-- draw.io 能把 Mermaid 转为原生图形并保留 source container，但手工几何变化会在重新生成时被覆盖，ungroup 又会删除 Mermaid source；不满足 canonical Mermaid round-trip。
-- React Flow 是 MIT 的可嵌入 node editor 基础，提供拖拽、连接、selection、pan/zoom、Minimap 与 keyboard delete。Tylina 只让它持有临时画布几何；typed graph 语义确定性生成普通 Mermaid source，不能让 React Flow state 或坐标进入 canonical document。
+- draw.io 能把 Mermaid 转为原生图形并保留 source container，但手工几何变化会在重新生成时被覆盖，ungroup 又会删除 Mermaid source；
+  不满足 canonical Mermaid round-trip。
+- React Flow 是 MIT 的可嵌入 node editor 基础，提供拖拽、连接、selection、pan/zoom、Minimap 与 keyboard delete。Tylina 只让它持有临时画布几何；
+  typed graph 语义确定性生成普通 Mermaid source，不能让 React Flow state 或坐标进入 canonical document。
 
 ### Slides 与 PPTX 导出
 
-- [touying-exporter](https://github.com/touying-typ/touying-exporter): HTML 使用 SVG + impress.js，PPTX 使用每页 PNG；两者可以保留 speaker notes，PPTX 偏视觉保真而非内容可编辑。
-- [typ2pptx](https://github.com/touying-typ/typ2pptx): 把 typst.ts SVG 转成可编辑 PowerPoint text/DrawingML，支持部分 math、shape、table、link 和 speaker notes，但仍明确存在转换错误与 edge cases。
+- [touying-exporter](https://github.com/touying-typ/touying-exporter): HTML 使用 SVG + impress.js，PPTX 使用每页 PNG；
+  两者可以保留 speaker notes，PPTX 偏视觉保真而非内容可编辑。
+- [typ2pptx](https://github.com/touying-typ/typ2pptx): 把 typst.ts SVG 转成可编辑 PowerPoint text/DrawingML，支持部分 math、shape、
+  table、link 和 speaker notes，但仍明确存在转换错误与 edge cases。
 
-`typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于隔离的 lossy export，不能进入 Tylina 的 source mapping、caret、selection 或 Document model。具体产品选择见 `product-decisions.md`。
+`typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于隔离的 lossy export，不能进入 Tylina 的 source mapping、caret、
+selection 或 Document model。具体产品选择见 `product-decisions.md`。
 
 ## 输入与局部编辑参考
 
@@ -175,7 +199,8 @@ MathLive、TyX、Quiver、Excalidraw 等可以用于后置数学/diagram editing
 
 ## Fork 与许可证
 
-- `OrangeX4/tinymist` 的 `feat/tylina` 改动只有在 Tylina regression 证明必要时保留；普通上游能力足够时移除 fork 依赖。Tylina 必须固定远端 commit 或发布 tag，不能依赖会漂移的 branch head。
+- `OrangeX4/tinymist` 的 `feat/tylina` 改动只有在 Tylina regression 证明必要时保留；普通上游能力足够时移除 fork 依赖。
+  Tylina 必须固定远端 commit 或发布 tag，不能依赖会漂移的 branch head。
 - 修改 Tinymist/typst.ts 时优先最小、可测试、可上游的 patch。
 - 参考项目的 UI、代码和素材在复制前必须核对许可证。产品思路可以学习，代码不能因为在 `local/` 就直接搬入。
 

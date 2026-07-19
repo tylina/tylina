@@ -59,9 +59,16 @@
 
 价值很明确，且 Tinymist 已有 symbol 数据和插入能力。Tylina 主要需要重新设计入口和 active editing surface 的插入事务。
 
-已采纳基础 Symbol Palette。它是贴近当前 caret/selection、优先放在下方且空间不足时移到上方的小型非模态浮框，不用居中 modal 遮住文档。符号与 glyph 来自 Tinymist `/symbols`，插入模式由 `modeAt` 决定；Markup symbol 以 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为分隔符。点击候选产生一个 exact range/replacement 的原子 source transaction，不进入普通键盘输入状态机。分类使用可见的纵向滚动列表，不依赖触控板横向手势。入口位于 Insert 菜单，当前支持搜索、分类以及 Document/Source 插入。
+已采纳基础 Symbol Palette。它是贴近当前 caret/selection、优先放在下方且空间不足时移到上方的小型非模态浮框，不用居中 modal 遮住文档。
+符号与 glyph 来自 Tinymist `/symbols`，插入模式由 `modeAt` 决定；
+Markup symbol 以 inline source whitespace 结束 code expression，已有同行 whitespace 时不重复添加，换行不视为分隔符。
+点击候选产生一个 exact range/replacement 的原子 source transaction，不进入普通键盘输入状态机。分类使用可见的纵向滚动列表，不依赖触控板横向手势。
+入口位于 Insert 菜单，当前支持搜索、分类以及 Document/Source 插入。
 
-Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 EditTarget，DOM blur 不能让插入位置退回文件开头。Lens target 优先修改 session-local source，Source target 修改当前 Monaco selection，Document target 才使用 provider-backed atomic source edit。Stale target 必须刷新或拒绝，不能回退到其它 surface 或猜 offset。每次插入后更新 resulting selection，支持连续插入。
+Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 EditTarget，DOM blur 不能让插入位置退回文件开头。
+Lens target 优先修改 session-local source，Source target 修改当前 Monaco selection，
+Document target 才使用 provider-backed atomic source edit。Stale target 必须刷新或拒绝，不能回退到其它 surface 或猜 offset。
+每次插入后更新 resulting selection，支持连续插入。
 
 待决定:
 
@@ -81,7 +88,9 @@ Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 Edi
 - 必须验证离线可用、响应速度和常见数学符号召回率；
 - 识别结果只负责搜索，不直接改写 source。
 
-当前作为 Symbol Palette 的 Draw tab 实验，复用 Tinymist 采用的 Detypify 本地 ONNX 模型。Canvas 在 pointer move 时直接消费 coalesced samples 并绘制，一笔结束后才提交识别，不能让 React state 或模型推理阻塞笔迹。候选只过滤同一份 Tinymist symbol 资源，点击候选后仍走正常的 mode-aware 插入事务。进入稳定产品前还需验证 packaged 离线资源、触控笔画和常用符号召回率。
+当前作为 Symbol Palette 的 Draw tab 实验，复用 Tinymist 采用的 Detypify 本地 ONNX 模型。
+Canvas 在 pointer move 时直接消费 coalesced samples 并绘制，一笔结束后才提交识别，不能让 React state 或模型推理阻塞笔迹。
+候选只过滤同一份 Tinymist symbol 资源，点击候选后仍走正常的 mode-aware 插入事务。进入稳定产品前还需验证 packaged 离线资源、触控笔画和常用符号召回率。
 
 ### D3: 字体中心
 
@@ -99,7 +108,8 @@ Palette 与其它非模态工具捕获带 source snapshot/file/selection 的 Edi
 
 UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspector。生成 set rule 必须经过可预览、可撤销的 source transaction。
 
-已采纳 Font Browser 基础版：从 Tinymist `/fonts` 读取真实字体，支持搜索、预览、复制 family name 与 `#set text` 样式文本。字体导入、安装、fallback/缺字诊断与直接 source edit 仍属于后续范围。
+已采纳 Font Browser 基础版：从 Tinymist `/fonts` 读取真实字体，支持搜索、预览、复制 family name 与 `#set text` 样式文本。
+字体导入、安装、fallback/缺字诊断与直接 source edit 仍属于后续范围。
 
 待决定:
 
@@ -117,7 +127,8 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 - syntax outline: 当前 source 的语法结构；
 - page/slide thumbnails: 最终渲染页面的视觉导航。
 
-此前已决定 Workspace 侧栏只在 Workspaces 与 Files 之间轮换，因此这里不重新加入第三个常驻 sidebar mode。更合适的入口是 titlebar menu、command palette 或临时 navigator popover；Slides 模式可以使用可收起 filmstrip。
+此前已决定 Workspace 侧栏只在 Workspaces 与 Files 之间轮换，因此这里不重新加入第三个常驻 sidebar mode。
+更合适的入口是 titlebar menu、command palette 或临时 navigator popover；Slides 模式可以使用可收起 filmstrip。
 
 当前侧栏底部工具已提供 Tinymist heading syntax Outline、Symbols 与 Labels 的按需覆盖层；它不等于 exported outline 或 page thumbnails。
 
@@ -141,7 +152,10 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 前两层可以直接依赖 Tinymist/Typst 语义。第三层涉及网络、bibliography 文件选择、重复条目合并、citation key 策略和第三方 API，应作为独立工具。
 
-已采纳的基础版由侧栏 Labels 与 Bib 工具承担：Bib 只读取当前成功编译文档中的 bibliography entries，支持按 compiled title/key 搜索、复制 key，并在当前 caret/selection 处通过 provider source plan 原子插入引用。BibLaTeX/YAML 内容不由 renderer 解析，合法 label literal 与显式 `cite(label(...))` 的选择也由 Typst provider 决定。
+已采纳的基础版由侧栏 Labels 与 Bib 工具承担：
+Bib 只读取当前成功编译文档中的 bibliography entries，支持按 compiled title/key 搜索、复制 key，
+并在当前 caret/selection 处通过 provider source plan 原子插入引用。BibLaTeX/YAML 内容不由 renderer 解析，合法 label literal 与显式
+`cite(label(...))` 的选择也由 Typst provider 决定。
 
 完整 Citation Manager 仍后置或实验；DOI/arXiv 网络查询、创建或写入 `.bib`、重复条目合并和 citation key 策略不属于基础版。
 
@@ -171,7 +185,8 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 ### D7: Package 与本地资源管理
 
-来源: Tinymist Package View、resource paste/drop 与 script hooks；Typesetter package manager、local package/template/font directories；Hilbert package manager。
+来源: Tinymist Package View、resource paste/drop 与 script hooks；
+Typesetter package manager、local package/template/font directories；Hilbert package manager。
 
 候选范围:
 
@@ -221,7 +236,8 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 ### D10: Quiver 交换图编辑器
 
-来源: Hilbert 内嵌离线 Quiver，通过 bridge 导出可编辑的 Fletcher/Typst code。参考实现位于 `local/hilbert-editor/public/quiver` 与 `src/components/QuiverDiagram.tsx`。
+来源: Hilbert 内嵌离线 Quiver，通过 bridge 导出可编辑的 Fletcher/Typst code。参考实现位于 `local/hilbert-editor/public/quiver` 与
+`src/components/QuiverDiagram.tsx`。
 
 适合的第一版:
 
@@ -237,15 +253,19 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 - 不把生成图存成不可编辑截图；
 - 不让 iframe 或 Quiver state 成为 canonical document；
 - import 与 source patch 必须清楚可见、可撤销；
-- Quiver、KaTeX 与参考 bridge 的 MIT 许可证，以及 TeX-to-Typst 标签转换器的 Apache-2.0 许可证和 attribution，随离线资源分发；Fletcher 仍作为普通 Typst package source dependency 使用。
+- Quiver、KaTeX 与参考 bridge 的 MIT 许可证，以及 TeX-to-Typst 标签转换器的 Apache-2.0 许可证和 attribution，随离线资源分发；
+  Fletcher 仍作为普通 Typst package source dependency 使用。
 
 初步建议: 做一个 insert-only、fully offline 的实验；只有生成代码质量和使用频率通过验收后才决定产品化。
 
-当前实验仅由 Insert 菜单进入，内置 Quiver runtime 不联网；bridge 只导出 versioned Fletcher payload。离线编辑界面以 KaTeX 显示标签，Fletcher 导出边界对 Quiver 的语义标签统一做 TeX-to-Typst 转换，不能对生成 source 做符号特判或正则改写。真实 Tinymist source plan 同时用于 diff、Typst preview 与最终提交，编译失败或 snapshot 变化时禁止确认。
+当前实验仅由 Insert 菜单进入，内置 Quiver runtime 不联网；bridge 只导出 versioned Fletcher payload。
+离线编辑界面以 KaTeX 显示标签，Fletcher 导出边界对 Quiver 的语义标签统一做 TeX-to-Typst 转换，不能对生成 source 做符号特判或正则改写。
+真实 Tinymist source plan 同时用于 diff、Typst preview 与最终提交，编译失败或 snapshot 变化时禁止确认。
 
 待决定: 是否产品化，以及是否要求第二阶段 round-trip reopen。
 
-已确定不依赖 Tylina-only metadata comment 识别生成块。插件可以只做 insertion；若支持 reopen/edit existing source，必须由 package-aware provider/codec 识别普通、可维护的 Fletcher source。
+已确定不依赖 Tylina-only metadata comment 识别生成块。插件可以只做 insertion；
+若支持 reopen/edit existing source，必须由 package-aware provider/codec 识别普通、可维护的 Fletcher source。
 
 ### D11: 公式、表格与其它 Visual Builders
 
@@ -255,10 +275,18 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 已采纳:
 
-- MathLive 视觉公式工具只持有临时 LaTeX input，通过统一 MiTeX/Tylax provider policy、真实 Typst preview 与 canonical source transaction 插入；第一版是 insert-only，不把 MathLive state 写入文档；
-- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，以及 compiled `FigureElem` 直接包裹同一个 `TableElem` 的 captioned table figure；输出普通可维护 Typst source，并提供常用表格与三线表等预设、所选 cell 相对行列操作和矩形 spreadsheet paste。既有 figure 更新只替换 provider 证明的 table/caption 子范围并保留 placement、label 与其它 surrounding source；任意动态 cell/style/caption 无法无损 round-trip 时保留 Lens/Split，不用隐藏 metadata 猜测。
-- Mermaid builder 使用局部 merman import 生成普通 Typst source；新流程图用离线 node canvas 编辑 typed graph，画布几何是 session-only view state，只有 graph 语义进入 Mermaid source。existing edit 只对 AST 确认的 `mermaid` block raw 开放，并只替换该 raw node。它不从 renderer、函数名或 raw 内容猜测图表身份，预览和落地复用统一 visual source transaction。
-- Document Setup 以绝对页面方向、纸张、边距、分栏、页码、文字与段落参数为临时表单状态，由 provider 转成普通 `#set page/text/par` 源码并插入真实语义 prefix 末尾；预览、确认与撤销复用统一 source-tool transaction，不维护隐藏配置。重复配置通过 prefix 中较后的普通规则覆盖较早规则，已有手写规则仍可在 Prefix/Lens/Split 中继续编辑。
+- MathLive 视觉公式工具只持有临时 LaTeX input，通过统一 MiTeX/Tylax provider policy、真实 Typst preview 与 canonical source transaction 插入；
+  第一版是 insert-only，不把 MathLive state 写入文档；
+- Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，以及 compiled `FigureElem` 直接包裹同一个 `TableElem` 的 captioned table figure；
+  输出普通可维护 Typst source，并提供常用表格与三线表等预设、所选 cell 相对行列操作和矩形 spreadsheet paste。
+  既有 figure 更新只替换 provider 证明的 table/caption 子范围并保留 placement、label 与其它 surrounding source；
+  任意动态 cell/style/caption 无法无损 round-trip 时保留 Lens/Split，不用隐藏 metadata 猜测。
+- Mermaid builder 使用局部 merman import 生成普通 Typst source；
+  新流程图用离线 node canvas 编辑 typed graph，画布几何是 session-only view state，只有 graph 语义进入 Mermaid source。
+  existing edit 只对 AST 确认的 `mermaid` block raw 开放，并只替换该 raw node。
+  它不从 renderer、函数名或 raw 内容猜测图表身份，预览和落地复用统一 visual source transaction。
+- Document Setup 以绝对页面方向、纸张、边距、分栏、页码、文字与段落参数为临时表单状态，由 provider 转成普通 `#set page/text/par` 源码并插入真实语义 prefix 末尾；
+  预览、确认与撤销复用统一 source-tool transaction，不维护隐藏配置。重复配置通过 prefix 中较后的普通规则覆盖较早规则，已有手写规则仍可在 Prefix/Lens/Split 中继续编辑。
 
 仍逐项评估:
 
@@ -269,7 +297,8 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 初步建议: 公式与表格按已确认纵向切片推进；Matrix 可在这些工具之后单独评估，其它后置。
 
-已确定“生成维护良好、脱离 Tylina 仍可编译和继续编辑的 Typst source”是所有 visual builder 的硬门槛。Round-trip existing-source editing 可以按工具后置，但不能用隐藏 metadata 或 Tylina document model 换取。
+已确定“生成维护良好、脱离 Tylina 仍可编译和继续编辑的 Typst source”是所有 visual builder 的硬门槛。
+Round-trip existing-source editing 可以按工具后置，但不能用隐藏 metadata 或 Tylina document model 换取。
 
 ## Slides 与导出
 
@@ -304,7 +333,8 @@ Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式�
 - 优先选择另一块显示器，单显示器时安全回退；
 - 以启动时的 canonical source snapshot 生成不可变 physical-page deck。
 
-基础版由“显示 → 演示者模式”或 `F5` 显式启动；audience 默认全屏，editor window 原地成为 speaker view。方向键、PageUp/PageDown、Space、Enter、Home/End、`G`、`F` 和 `Esc` 共享一套有界导航模型。任何窗口关闭都结束同一个 session，不把放映状态写回 source 或 workspace history。
+基础版由“显示 → 演示者模式”或 `F5` 显式启动；audience 默认全屏，editor window 原地成为 speaker view。方向键、PageUp/PageDown、Space、Enter、Home/End、`G`、
+`F` 和 `Esc` 共享一套有界导航模型。任何窗口关闭都结束同一个 session，不把放映状态写回 source 或 workspace history。
 
 后续待决定: laser pointer、黑屏/白屏、显示器手动选择、窗口位置恢复，以及是否需要独立于 editor 的第三个 control window。
 
@@ -319,14 +349,16 @@ Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式�
 | PPTX Visual | `touying-exporter` 的 PNG slides | 视觉稳定、PowerPoint 可打开、支持 notes | 每页是图片，正文不可编辑 | 优先采纳 |
 | PPTX Editable | `typ2pptx` 的 SVG -> DrawingML/text | 文本、部分 shapes、tables、links 和 notes 可编辑 | 转换有误差，复杂 math/images 可能变 curves/raster | 实验性 |
 
-`typ2pptx` 当前明确处于活跃开发并承认仍有转换错误。它依赖 typst.ts SVG 的 `foreignObject` 文本层，并使用字体、段落和数学分类启发式。这个方法可以作为隔离、可丢弃、带质量警告的导出器，但绝不能用于 Tylina 的 Document source mapping、caret 或 canonical model。
+`typ2pptx` 当前明确处于活跃开发并承认仍有转换错误。它依赖 typst.ts SVG 的 `foreignObject` 文本层，并使用字体、段落和数学分类启发式。
+这个方法可以作为隔离、可丢弃、带质量警告的导出器，但绝不能用于 Tylina 的 Document source mapping、caret 或 canonical model。
 
 建议产品文案明确区分:
 
 - `Export PPTX (Visual Fidelity)`；
 - `Export PPTX (Editable, Experimental)`。
 
-两者都必须在导出前显示能力说明，导出后不能回写 canonical source。Editable 路线需要真实 Touying/CJK/math/table/code/image fixture 的视觉 diff 与 PowerPoint/LibreOffice smoke。
+两者都必须在导出前显示能力说明，导出后不能回写 canonical source。
+Editable 路线需要真实 Touying/CJK/math/table/code/image fixture 的视觉 diff 与 PowerPoint/LibreOffice smoke。
 
 初步建议:
 
@@ -359,9 +391,11 @@ Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式�
 - page/render/DOM patch 分段耗时；
 - 可导出的诊断报告。
 
-完整 flame graph、language-server profile、package test coverage 和 power-saving/syntax-only mode 放在 Advanced/Developer Tools。
+完整 flame graph、language-server profile、
+package test coverage 和 power-saving/syntax-only mode 放在 Advanced/Developer Tools。
 
-当前高级工具已直接运行 `tinymist.getDocumentTrace` 并在 Perfetto 中展示原始 trace。面向普通用户的性能解释、诊断报告和主动提示仍待决定；不能用前端自造指标冒充 Tinymist profiling。
+当前高级工具已直接运行 `tinymist.getDocumentTrace` 并在 Perfetto 中展示原始 trace。面向普通用户的性能解释、诊断报告和主动提示仍待决定；
+不能用前端自造指标冒充 Tinymist profiling。
 
 待决定: 是否在首次性能异常时主动提示，还是只允许用户手动打开。
 
