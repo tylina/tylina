@@ -1,6 +1,6 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import { createWorkspaceSourceLanguageId } from '../editor/source-repository/source-language'
-import { isSameMonacoSourceEditorUri } from './uri'
+import { createSourceEditorFileUri, isSameMonacoSourceEditorUri } from './uri'
 
 export interface LspPosition {
   line: number
@@ -223,11 +223,7 @@ export function createSourceEditorUri({
     }
   }
 
-  if (normalizedPath.startsWith('/')) {
-    return `file://${encodePathSegments(normalizedPath)}`
-  }
-
-  return `file:///${encodePathSegments(normalizedPath)}`
+  return createSourceEditorFileUri(normalizedPath)
 }
 
 function normalizeSelection(text: string, selection: SourceEditorSelection): SourceEditorSelection {

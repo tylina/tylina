@@ -19,6 +19,7 @@ import { TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
 import {
   countLineBreaks,
   sourceContentsForPath,
+  workspaceFilePathForPath,
   utf8OffsetToUtf16Offset
 } from './source-offset'
 
@@ -449,7 +450,7 @@ function convertSourceRangeFromUtf8Offsets(
   range: SourceRange
 ): SourceRange {
   return {
-    filePath: range.filePath,
+    filePath: workspaceFilePathForPath(workspace, range.filePath),
     start: convertSourcePositionFromUtf8Offset(workspace, range.start),
     end: convertSourcePositionFromUtf8Offset(workspace, range.end)
   }
@@ -459,12 +460,13 @@ function convertSourcePositionFromUtf8Offset(
   workspace: WorkspaceState,
   position: SourceRange['start']
 ): SourceRange['start'] {
-  const source = sourceContentsForPath(workspace, position.path)
+  const canonicalPath = workspaceFilePathForPath(workspace, position.path)
+  const source = sourceContentsForPath(workspace, canonicalPath)
   const offset = utf8OffsetToUtf16Offset(source, position.offset)
   const prefix = source.slice(0, offset)
   const lastLineBreak = prefix.lastIndexOf('\n')
   return {
-    path: position.path,
+    path: canonicalPath,
     offset,
     line: countLineBreaks(prefix),
     column: lastLineBreak === -1 ? offset : offset - lastLineBreak - 1

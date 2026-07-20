@@ -8,6 +8,7 @@ import {
   type SourceEditorDocument,
   type SourceEditorSelection
 } from '../model'
+import { createSourceEditorFileUri } from '../uri'
 import type {
   SourceEditorLanguageServiceWorkspace,
   SourceEditorWorkspaceFolder,
@@ -620,11 +621,7 @@ function createSourceEditorRootUri(rootPath: string): string {
     return `untitled:///${encodePathSegments(normalizedRoot.slice(1))}`
   }
 
-  if (normalizedRoot.startsWith('/')) {
-    return `file://${encodePathSegments(normalizedRoot)}`
-  }
-
-  return `file:///${encodePathSegments(normalizedRoot)}`
+  return createSourceEditorFileUri(normalizedRoot)
 }
 
 function createWorkspaceFolderName(rootPath: string): string {

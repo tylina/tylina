@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, test } from 'vitest'
 
 import desktopPackage from '../../../package.json'
+
+const electronBuilderConfigPath = decodeURIComponent(
+  new URL('../../../electron-builder.yml', import.meta.url).pathname
+)
 
 describe('Desktop release metadata', () => {
   test('provides the homepage and maintainer required by Linux packages', () => {
@@ -9,5 +15,11 @@ describe('Desktop release metadata', () => {
       name: 'OrangeX4',
       email: 'orangex4@users.noreply.github.com'
     })
+  })
+
+  test('does not register Typst files without an explicit user choice', () => {
+    const config = readFileSync(electronBuilderConfigPath, 'utf8')
+
+    expect(config).not.toMatch(/^fileAssociations:/mu)
   })
 })

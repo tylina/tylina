@@ -4,12 +4,28 @@ export function sourceContentsForPath(
   workspace: WorkspaceState,
   filePath: string
 ): string {
-  const file = workspace.files[filePath]
+  const canonicalPath = workspaceFilePathForPath(workspace, filePath)
+  const file = workspace.files[canonicalPath]
   if (!file) {
     throw new Error(`Workspace file is missing: ${filePath}`)
   }
 
   return file.contents
+}
+
+export function workspaceFilePathForPath(
+  workspace: WorkspaceState,
+  filePath: string
+): string {
+  if (workspace.files[filePath]) return filePath
+
+  const normalizedPath = normalizeWorkspacePathIdentity(filePath)
+  if (workspace.files[normalizedPath]) return normalizedPath
+
+  const windowsPath = normalizedPath.replace(/\//gu, '\\')
+  if (workspace.files[windowsPath]) return windowsPath
+
+  throw new Error(`Workspace file is missing: ${filePath}`)
 }
 
 export function utf16OffsetToUtf8Offset(source: string, utf16Offset: number): number {
@@ -63,4 +79,8 @@ function assertSourceOffset(source: string, offset: number): void {
   if (!Number.isInteger(offset) || offset < 0 || offset > source.length) {
     throw new Error(`Invalid source offset: ${offset}`)
   }
+}
+
+function normalizeWorkspacePathIdentity(path: string): string {
+  return path.replace(/\\/gu, '/')
 }

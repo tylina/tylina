@@ -137,6 +137,26 @@ describe('source editor language service bridge', () => {
     ])
   })
 
+  test('creates canonical file URIs for Windows workspace paths', () => {
+    const workspace = createWorkspaceState({
+      rootPath: 'C:\\Users\\example\\Typst project',
+      mainFilePath: 'C:\\Users\\example\\Typst project\\main.typ',
+      files: {
+        'C:\\Users\\example\\Typst project\\main.typ': '= Main\n',
+        'C:\\Users\\example\\Typst project\\chapters\\one.typ': '= One\n'
+      }
+    })
+
+    const model = createSourceEditorLanguageServiceWorkspace(workspace)
+
+    expect(model.rootUri).toBe('file:///C:/Users/example/Typst%20project')
+    expect(model.mainFileUri).toBe('file:///C:/Users/example/Typst%20project/main.typ')
+    expect(model.memoryFiles.map((file) => file.uri)).toEqual([
+      'file:///C:/Users/example/Typst%20project/chapters/one.typ',
+      'file:///C:/Users/example/Typst%20project/main.typ'
+    ])
+  })
+
   test('emits open, change and close notifications for a SourceEditorDocument lifecycle', () => {
     const workspace = createWorkspaceState({
       rootPath: '/untitled',

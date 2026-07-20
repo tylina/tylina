@@ -25,13 +25,6 @@ asarUnpack:
 
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
-fileAssociations:
-  - ext: typ
-    name: Typst document
-    description: Typst source document
-    role: Editor
-    mimeType: application/x-typst
-
 mac:
   icon: app.svg
   category: public.app-category.productivity
