@@ -29,6 +29,8 @@ Document Backspace/Delete intent 另行按输入顺序串行校验各自的 exac
 等待 compile/remap 时必须保留同一个平台输入会话；last-known caret placement 只用于承接输入，不能用于 hit test、target classification 或 edit range。
 
 编译失败时保留最近成功 preview。旧 preview 不能对当前失败 source 执行 source mapping。
+Lens 一旦取得输入所有权，尚未落地的 Document navigation、selection 与 deletion command 全部失效；
+异步 provider 结果不能再改动 Lens 背后的 selection，也不能在 Lens 关闭后重新定向到新 caret。
 
 ## Document Feedback Invariant
 
@@ -364,9 +366,13 @@ Clipboard 默认只读 source range 的 `text/plain`，不读 SVG DOM selection�
 
 ## Backspace 与 Delete
 
-任何会实际移除 source bytes 的 Document Backspace/Delete 都先编译删除后的完整 workspace draft，但不生成或应用 preview frame。成功后才提交同一个 exact range；
-Typst 编译失败时 canonical source/history 不变，并打开受影响 source 行的 Lens。若原本已有 selection，Lens 保持并选中该 exact range；
-若原本是 caret，Lens 光标停在原删除位置。Provider/sidecar 最终不可用时同样不能删除，并显示错误。
+任何会实际移除 source bytes 的 Document Backspace/Delete 都先编译删除后的完整 workspace draft，
+但不生成或应用 preview frame。成功后才提交同一个 exact range；
+Typst 编译失败时 canonical source/history 不变，并打开受影响 source 行的 Lens。
+进入 Lens 时丢弃尚未开始的 Document 命令；
+若原本已有 selection，Lens 保持并选中该 exact range；
+若原本是 caret，Lens 光标停在原删除位置。
+Provider/sidecar 最终不可用时同样不能删除，并显示错误。
 
 只改变反馈状态、不移除 source 的第一步不编译。例如 caret 紧邻 visible structure 时，第一次 Backspace/Delete 只选中结构；
 下一次删除该 selection 时才走上述 draft compile。

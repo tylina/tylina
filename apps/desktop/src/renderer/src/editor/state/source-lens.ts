@@ -63,12 +63,14 @@ export function applySourceLensPreviewDraft(
   const sourceLensPreview: SourceLensPreviewPatch = activePatch
     ? {
         ...activePatch,
+        draftRevision: activePatch.draftRevision + 1,
         draftSource: nextSource,
         selectedSourceRange
       }
     : {
         kind: 'source-lens-preview',
         sessionId,
+        draftRevision: 1,
         filePath,
         originalSource,
         draftSource: nextSource,

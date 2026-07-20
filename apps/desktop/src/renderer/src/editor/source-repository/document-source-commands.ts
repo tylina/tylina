@@ -631,10 +631,16 @@ export class DocumentSourceCommands {
       }
       const documentComposition: DocumentCompositionPreviewPatch =
         activePatch?.sessionId === context.sessionId
-          ? { ...activePatch, draftSource, selectedSourceRange }
+          ? {
+              ...activePatch,
+              draftRevision: activePatch.draftRevision + 1,
+              draftSource,
+              selectedSourceRange
+            }
           : {
               kind: 'document-composition-preview',
               sessionId: context.sessionId,
+              draftRevision: 1,
               filePath: context.filePath,
               originalSource: context.source,
               draftSource,

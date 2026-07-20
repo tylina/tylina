@@ -40,16 +40,20 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
 export function createEditorCompileRequestKey(state: EditorState): string {
   return JSON.stringify([
     'compile-input',
+    state.workspace.rootPath,
+    state.workspace.rootAccess ?? null,
+    state.workspace.diskRevision ?? null,
     state.workspace.sourceRevision,
     state.workspace.mainFilePath,
     state.sourceLensPreview?.sessionId ?? null,
     state.sourceLensPreview?.filePath ?? null,
-    state.sourceLensPreview?.draftSource ?? null,
+    state.sourceLensPreview?.draftRevision ?? null,
     state.documentComposition?.sessionId ?? null,
     state.documentComposition?.filePath ?? null,
-    state.documentComposition?.draftSource ?? null,
+    state.documentComposition?.draftRevision ?? null,
     state.documentAnchor?.selectedSourceRange.filePath ?? null,
-    state.documentAnchor?.anchorSource ?? null
+    state.documentAnchor?.selectedSourceRange.start.offset ?? null,
+    state.documentAnchor?.selectedSourceRange.end.offset ?? null
   ])
 }
 

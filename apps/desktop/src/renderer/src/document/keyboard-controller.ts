@@ -64,6 +64,9 @@ export function routeDocumentKeyboardEvent(
   if (isSourceLensKeyboardEventTarget(event)) {
     return
   }
+  if (controls.hasSourceLens) {
+    return
+  }
   if (isUndoShortcut(event)) {
     event.preventDefault()
     controls.history('undo')
@@ -185,8 +188,7 @@ export function routeDocumentKeyboardEvent(
     if (event.shiftKey) {
       if (
         controls.hasExpandedSourceSelection &&
-        !controls.hasDocumentTextSelection &&
-        !controls.hasSourceLens
+        !controls.hasDocumentTextSelection
       ) {
         if (!controls.sourceLens.openDocumentTarget() && controls.canOpenSourceLens) {
           controls.sourceLens.openSelection()
@@ -196,10 +198,10 @@ export function routeDocumentKeyboardEvent(
       }
       return
     }
-    if (!controls.hasSourceLens && controls.sourceLens.openDocumentTarget()) {
+    if (controls.sourceLens.openDocumentTarget()) {
       return
     }
-    if (controls.shouldOpenSelectionLensOnEnter && !controls.hasSourceLens) {
+    if (controls.shouldOpenSelectionLensOnEnter) {
       if (controls.canOpenSourceLens) {
         controls.sourceLens.openSelection()
       }

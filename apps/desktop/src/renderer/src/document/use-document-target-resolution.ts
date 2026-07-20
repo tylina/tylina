@@ -87,6 +87,7 @@ export function useDocumentTargetResolution({
   editorStateRef,
   setEditorState,
   sourceCommands,
+  hasSourceLens,
   openSourceLensDraft,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove
@@ -95,6 +96,7 @@ export function useDocumentTargetResolution({
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceCommands: DocumentSourceCommands
+  hasSourceLens(): boolean
   openSourceLensDraft(triggerDraft: SourceLensDraft): void
   openDocumentPrefixForBoundaryMove?: (
     candidateRange: NonNullable<EditorState['selectedSourceRange']>,
@@ -139,6 +141,17 @@ export function useDocumentTargetResolution({
     })
   }
 
+  function cancelPendingDocumentCommands(): void {
+    commandQueueRef.current = []
+  }
+
+  function cancelDocumentCommandForSourceLens(onSettled?: () => void): boolean {
+    if (!hasSourceLens()) return false
+    cancelPendingDocumentCommands()
+    onSettled?.()
+    return true
+  }
+
   function resolveDocumentTargetMove(
     direction: DocumentArrowDirection,
     granularity: DocumentMoveGranularity = 'character'
@@ -159,6 +172,7 @@ export function useDocumentTargetResolution({
     granularity: DocumentMoveGranularity = 'character',
     onSettled?: () => void
   ): void {
+    if (cancelDocumentCommandForSourceLens(onSettled)) return
     const openEndedRange = createDocumentOpenEndedExitSourceRange(sourceState, direction)
     if (documentIntelligence && openEndedRange) {
       const source = sourceState.workspace.files[openEndedRange.filePath]?.contents
@@ -179,11 +193,13 @@ export function useDocumentTargetResolution({
             replacement
           })
           .then((plan) => {
+            if (cancelDocumentCommandForSourceLens(onSettled)) return
             if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
               requestKey,
               workspace,
               previousRange: openEndedRange
             })) {
+              cancelPendingDocumentCommands()
               onSettled?.()
               return
             }
@@ -202,8 +218,18 @@ export function useDocumentTargetResolution({
             )
           })
           .catch(() => {
+            if (cancelDocumentCommandForSourceLens(onSettled)) return
+            if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
+              requestKey,
+              workspace,
+              previousRange: openEndedRange
+            })) {
+              cancelPendingDocumentCommands()
+              onSettled?.()
+              return
+            }
             resolveDocumentTargetMoveAfterPlanning(
-              editorStateRef.current,
+              sourceState,
               direction,
               granularity,
               onSettled
@@ -292,12 +318,14 @@ export function useDocumentTargetResolution({
         context
       })
       .then((target) => {
+        if (cancelDocumentCommandForSourceLens()) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentTargetMoveResolution(currentState, {
           requestKey,
           workspace,
           previousRange
         })) {
+          cancelPendingDocumentCommands()
           return
         }
         if (openDocumentPrefixForMove?.(candidateRange, target)) {
@@ -331,6 +359,7 @@ export function useDocumentTargetResolution({
     granularity: DocumentMoveGranularity,
     onSettled: () => void
   ): void {
+    if (cancelDocumentCommandForSourceLens(onSettled)) return
     const sourceState = editorStateRef.current
     if (!documentIntelligence) {
       updateEditorStateSynchronously((state) =>
@@ -375,12 +404,14 @@ export function useDocumentTargetResolution({
           : undefined
       })
       .then((target) => {
+        if (cancelDocumentCommandForSourceLens()) return
         updateEditorStateSynchronously((currentState) => {
           if (!canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,
             workspace,
             previousRange
           })) {
+            cancelPendingDocumentCommands()
             return currentState
           }
           return applyResolvedDocumentSelectionMove(currentState, direction, target)
@@ -404,6 +435,7 @@ export function useDocumentTargetResolution({
     granularity: DocumentDeletionGranularity,
     onSettled: () => void
   ): void {
+    if (cancelDocumentCommandForSourceLens(onSettled)) return
     if (!documentIntelligence) {
       onSettled()
       return
@@ -458,12 +490,14 @@ export function useDocumentTargetResolution({
         context
       })
       .then((target) => {
+        if (cancelDocumentCommandForSourceLens()) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentEditTargetResolution(currentState, {
           requestKey,
           workspace,
           previousRange
         })) {
+          cancelPendingDocumentCommands()
           return
         }
         if (!target || target.kind === 'text') {
@@ -600,17 +634,20 @@ export function useDocumentTargetResolution({
     const previousRange = sourceState.selectedSourceRange
     return documentIntelligence.validateWorkspace({ workspace: validationWorkspace }).then(
       (validation) => {
+        if (cancelDocumentCommandForSourceLens()) return
         if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
           requestKey,
           workspace,
           previousRange
         })) {
+          cancelPendingDocumentCommands()
           return
         }
         if (validation.valid) {
           apply()
           return
         }
+        cancelPendingDocumentCommands()
         return openDocumentDeletionFailureLens({
           sourceState,
           edit,
@@ -643,6 +680,7 @@ export function useDocumentTargetResolution({
     previousRange: NonNullable<EditorState['selectedSourceRange']>
   }): Promise<void> {
     if (!documentIntelligence) return
+    if (cancelDocumentCommandForSourceLens()) return
     const failureRange = sourceRangeForDocumentDeletionFailure({ state: sourceState, edit })
     if (!failureRange) return
 
@@ -660,11 +698,13 @@ export function useDocumentTargetResolution({
       // The existing rendered caret or selection remains a valid Lens anchor.
     }
 
+    if (cancelDocumentCommandForSourceLens()) return
     if (!canApplyDocumentEditTargetResolution(editorStateRef.current, {
       requestKey,
       workspace,
       previousRange
     })) {
+      cancelPendingDocumentCommands()
       return
     }
     const draft = createDocumentDeletionFailureLensDraft({
@@ -687,6 +727,7 @@ export function useDocumentTargetResolution({
         ? applySelectedRenderedSelectionBoxes(selectedState, anchorBoxes)
         : selectedState
     })
+    cancelPendingDocumentCommands()
     openSourceLensDraft(draft)
   }
 
@@ -701,6 +742,8 @@ export function useDocumentTargetResolution({
     workspace: ReturnType<typeof createDocumentTargetMoveWorkspace>
     previousRange: NonNullable<EditorState['selectedSourceRange']>
   }): void {
+    cancelPendingDocumentCommands()
+    if (hasSourceLens()) return
     updateEditorStateSynchronously((currentState) => {
       if (!canApplyDocumentEditTargetResolution(currentState, {
         requestKey,
@@ -743,6 +786,7 @@ export function useDocumentTargetResolution({
         }
       })
       .then((target) => {
+        if (hasSourceLens()) return
         const currentState = editorStateRef.current
         if (!canApplyDocumentEditTargetResolution(currentState, {
           requestKey,
@@ -764,6 +808,7 @@ export function useDocumentTargetResolution({
         sourceCommands.wrapSelection(marker)
       })
       .catch(() => {
+        if (hasSourceLens()) return
         const currentState = editorStateRef.current
         if (canApplyDocumentEditTargetResolution(currentState, {
           requestKey,
@@ -799,6 +844,7 @@ export function useDocumentTargetResolution({
         offset: selectedRange.start.offset
       })
       .then((target) => {
+        if (hasSourceLens()) return
         const currentState = editorStateRef.current
         if (
           !canApplyDocumentTargetMoveResolution(currentState, {
@@ -819,6 +865,7 @@ export function useDocumentTargetResolution({
         openSourceLensDraft(triggerDraft)
       })
       .catch(() => {
+        if (hasSourceLens()) return
         const currentState = editorStateRef.current
         if (canApplyDocumentTargetMoveResolution(currentState, {
             requestKey,

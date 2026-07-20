@@ -26,6 +26,7 @@ describe('Document input ownership', () => {
       documentComposition: {
         kind: 'document-composition-preview' as const,
         sessionId: 1,
+        draftRevision: 1,
         filePath,
         originalSource: '中',
         draftSource: '中文',

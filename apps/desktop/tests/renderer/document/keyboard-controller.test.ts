@@ -197,6 +197,29 @@ describe('document keyboard controller', () => {
     expect(structureSelection.sourceCommands.insertText).not.toHaveBeenCalled()
     expect(structureSelection.sourceLens.openSelection).toHaveBeenCalledOnce()
   })
+
+  test('does not route Document commands while a Lens owns the keyboard', () => {
+    const controls = createControls()
+    controls.hasSourceLens = true
+    controls.hasExpandedSourceSelection = true
+
+    routeDocumentKeyboardEvent(keyboardEvent('Enter'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Enter', { shiftKey: true }), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Backspace'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('Delete'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('ArrowRight'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('x'), controls)
+    routeDocumentKeyboardEvent(keyboardEvent('z', { metaKey: true }), controls)
+
+    expect(controls.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.insertSoftLineBreak).not.toHaveBeenCalled()
+    expect(controls.sourceCommands.deleteProgressiveInputBackward).not.toHaveBeenCalled()
+    expect(controls.targetResolution.resolveDocumentDeletion).not.toHaveBeenCalled()
+    expect(controls.targetResolution.resolveDocumentTargetMove).not.toHaveBeenCalled()
+    expect(controls.history).not.toHaveBeenCalled()
+    expect(controls.sourceLens.openDocumentTarget).not.toHaveBeenCalled()
+    expect(controls.sourceLens.openSelection).not.toHaveBeenCalled()
+  })
 })
 
 function createControls(): DocumentKeyboardControls {

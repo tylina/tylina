@@ -63,6 +63,7 @@ describe('document target resolution commands', () => {
     })
 
     expect(sourceCommands.unwrapPair).toHaveBeenCalledWith(pairRange, contentRange)
+    expect(sourceCommands.unwrapPair).toHaveBeenCalledOnce()
     expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
   })
 
@@ -87,6 +88,7 @@ describe('document target resolution commands', () => {
     })
 
     expect(sourceCommands.unwrapPair).toHaveBeenCalledWith(pairRange, contentRange)
+    expect(sourceCommands.unwrapPair).toHaveBeenCalledOnce()
     expect(sourceCommands.wrapSelection).not.toHaveBeenCalled()
   })
 
@@ -250,6 +252,70 @@ describe('document target resolution commands', () => {
       })
     )
     expect(getState().selectedSourceRange).toEqual(sourceRange(state, 7, 15))
+  })
+
+  test('drops queued Document commands after a deletion failure opens Lens', async () => {
+    const state = selectedState('before selected after', 7, 15)
+    let finishValidation: (result: { valid: boolean }) => void = () => undefined
+    const validateWorkspace = vi.fn(() => new Promise<{ valid: boolean }>((resolve) => {
+      finishValidation = resolve
+    }))
+    const sourceCommands = commandSpies()
+    const openSourceLensDraft = vi.fn()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      validateWorkspace,
+      openSourceLensDraft,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      controller.resolveDocumentDeletion('backspace')
+      await vi.waitFor(() => expect(validateWorkspace).toHaveBeenCalledOnce())
+      finishValidation({ valid: false })
+      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalledOnce())
+      await new Promise((resolve) => window.setTimeout(resolve, 10))
+    })
+
+    expect(validateWorkspace).toHaveBeenCalledOnce()
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
+  })
+
+  test('drops deletion intents queued while a failed deletion waits for its Lens anchor', async () => {
+    const state = selectedState('before selected after', 7, 15)
+    let finishAnchorMapping: (boxes: never[]) => void = () => undefined
+    const renderedSelectionBoxesForSourceRange = vi.fn(
+      () => new Promise<never[]>((resolve) => {
+        finishAnchorMapping = resolve
+      })
+    )
+    const validateWorkspace = vi.fn().mockResolvedValue({ valid: false })
+    const openSourceLensDraft = vi.fn()
+    const sourceCommands = commandSpies()
+    const { controller } = await renderController({
+      state,
+      documentTargetForSourceOffset: vi.fn(),
+      validateWorkspace,
+      renderedSelectionBoxesForSourceRange,
+      openSourceLensDraft,
+      sourceCommands
+    })
+
+    await act(async () => {
+      controller.resolveDocumentDeletion('backspace')
+      await vi.waitFor(() => {
+        expect(renderedSelectionBoxesForSourceRange).toHaveBeenCalledOnce()
+      })
+      controller.resolveDocumentDeletion('backspace')
+      finishAnchorMapping([])
+      await vi.waitFor(() => expect(openSourceLensDraft).toHaveBeenCalledOnce())
+      await new Promise((resolve) => window.setTimeout(resolve, 10))
+    })
+
+    expect(validateWorkspace).toHaveBeenCalledOnce()
+    expect(sourceCommands.delete).not.toHaveBeenCalled()
   })
 
   test('opens a line Lens at the original caret when deletion does not compile', async () => {
@@ -426,6 +492,40 @@ describe('document target resolution commands', () => {
 
     expect(documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
     expect(getState().documentAnchor?.selectedSourceRange.start.offset).toBe(6)
+  })
+
+  test('drops active and queued navigation after Source Lens takes input ownership', async () => {
+    const state = selectedState('text', 0, 0)
+    let finishTarget: (() => void) | null = null
+    let sourceLensOpen = false
+    const documentTargetForSourceOffset = vi.fn(async () => {
+      await new Promise<void>((resolve) => {
+        finishTarget = resolve
+      })
+      return {
+        kind: 'text' as const,
+        range: sourceRange(state, 1, 1)
+      }
+    })
+    const { controller, getState } = await renderController({
+      state,
+      documentTargetForSourceOffset,
+      hasSourceLens: () => sourceLensOpen,
+      sourceCommands: commandSpies()
+    })
+
+    controller.resolveDocumentTargetMove('right')
+    controller.resolveDocumentTargetMove('right')
+    await vi.waitFor(() => expect(documentTargetForSourceOffset).toHaveBeenCalledOnce())
+    sourceLensOpen = true
+
+    await act(async () => {
+      finishTarget?.()
+      await new Promise((resolve) => window.setTimeout(resolve, 20))
+    })
+
+    expect(documentTargetForSourceOffset).toHaveBeenCalledOnce()
+    expect(getState().selectedSourceRange).toEqual(state.selectedSourceRange)
   })
 
   test('atomically creates a provider-planned safe exit after an open-ended target at EOF', async () => {
@@ -691,6 +791,7 @@ async function renderController({
   validateWorkspace = vi.fn().mockResolvedValue({ valid: true }),
   renderedSelectionBoxesForSourceRange = vi.fn().mockResolvedValue([]),
   openSourceLensDraft = () => undefined,
+  hasSourceLens = () => false,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove,
   sourceCommands
@@ -701,6 +802,7 @@ async function renderController({
   validateWorkspace?: ReturnType<typeof vi.fn>
   renderedSelectionBoxesForSourceRange?: ReturnType<typeof vi.fn>
   openSourceLensDraft?: (draft: SourceLensDraft) => void
+  hasSourceLens?: () => boolean
   openDocumentPrefixForBoundaryMove?: (
     candidateRange: SourceRange,
     direction: 'left' | 'right' | 'up' | 'down'
@@ -732,6 +834,7 @@ async function renderController({
           renderedSelectionBoxesForSourceRange
         } as unknown as TylinaApi['documentIntelligence']}
         sourceCommands={sourceCommands as unknown as DocumentSourceCommands}
+        hasSourceLens={hasSourceLens}
         openSourceLensDraft={openSourceLensDraft}
         openDocumentPrefixForBoundaryMove={openDocumentPrefixForBoundaryMove}
         openDocumentPrefixForMove={openDocumentPrefixForMove}
@@ -758,6 +861,7 @@ function ControllerHarness({
   initialState,
   documentIntelligence,
   sourceCommands,
+  hasSourceLens,
   openSourceLensDraft,
   openDocumentPrefixForBoundaryMove,
   openDocumentPrefixForMove,
@@ -767,6 +871,7 @@ function ControllerHarness({
   initialState: EditorState
   documentIntelligence: TylinaApi['documentIntelligence']
   sourceCommands: DocumentSourceCommands
+  hasSourceLens: () => boolean
   openSourceLensDraft: (draft: SourceLensDraft) => void
   openDocumentPrefixForBoundaryMove?: (
     candidateRange: SourceRange,
@@ -788,6 +893,7 @@ function ControllerHarness({
     editorStateRef: stateRef,
     setEditorState: setState,
     sourceCommands,
+    hasSourceLens,
     openSourceLensDraft,
     openDocumentPrefixForBoundaryMove,
     openDocumentPrefixForMove

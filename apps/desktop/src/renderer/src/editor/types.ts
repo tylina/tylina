@@ -46,6 +46,7 @@ export interface EditorState {
 export interface SourceLensPreviewPatch {
   kind: 'source-lens-preview'
   sessionId: number
+  draftRevision: number
   filePath: string
   originalSource: string
   draftSource: string
@@ -61,6 +62,7 @@ export interface SourceLensPreviewPatch {
 export interface DocumentCompositionPreviewPatch {
   kind: 'document-composition-preview'
   sessionId: number
+  draftRevision: number
   filePath: string
   originalSource: string
   draftSource: string

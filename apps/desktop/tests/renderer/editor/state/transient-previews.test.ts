@@ -22,6 +22,7 @@ describe('exclusive transient compile input ownership', () => {
       documentComposition: {
         kind: 'document-composition-preview' as const,
         sessionId: 1,
+        draftRevision: 1,
         filePath: state.workspace.mainFilePath,
         originalSource: 'Main',
         draftSource: 'Main候选',
@@ -81,6 +82,50 @@ describe('exclusive transient compile input ownership', () => {
     )
     expect(createEditorCompileRequestKey(firstSession)).not.toBe(
       createEditorCompileRequestKey(reopenedSession)
+    )
+  })
+
+  test('keys lens updates by a compact draft revision instead of the draft source', () => {
+    const source = 'A'.repeat(100_000)
+    const state = createInitialEditorState(source)
+    const caret = createCollapsedSourceRange({
+      source,
+      mainFilePath: state.workspace.mainFilePath,
+      offset: source.length
+    })
+    const firstDraft = applySourceLensPreviewDraft(state, {
+      sessionId: 1,
+      range: caret,
+      replacement: 'B'
+    })
+    const secondDraft = applySourceLensPreviewDraft(firstDraft, {
+      sessionId: 1,
+      range: caret,
+      replacement: 'C'
+    })
+    const firstKey = createEditorCompileRequestKey(firstDraft)
+    const secondKey = createEditorCompileRequestKey(secondDraft)
+
+    expect(firstDraft.sourceLensPreview?.draftRevision).toBe(1)
+    expect(secondDraft.sourceLensPreview?.draftRevision).toBe(2)
+    expect(secondKey).not.toBe(firstKey)
+    expect(firstKey.length).toBeLessThan(200)
+    expect(secondKey.length).toBeLessThan(200)
+    expect(firstKey).not.toContain(source.slice(0, 1_000))
+  })
+
+  test('includes the workspace identity in the compile request key', () => {
+    const state = createInitialEditorState('Main')
+    const otherRoot = {
+      ...state,
+      workspace: {
+        ...state.workspace,
+        rootPath: '/another-workspace'
+      }
+    }
+
+    expect(createEditorCompileRequestKey(otherRoot)).not.toBe(
+      createEditorCompileRequestKey(state)
     )
   })
 })

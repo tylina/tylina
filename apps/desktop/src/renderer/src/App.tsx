@@ -651,6 +651,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     editorStateRef,
     setEditorState,
     sourceCommands: documentSourceCommandsRef.current,
+    hasSourceLens: () => Boolean(sourceLensDraftRef.current),
     openSourceLensDraft,
     openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
@@ -1024,7 +1025,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       hasDocumentTextSelection:
         editorState.documentSelectionAnchorOffset !== null &&
         editorState.documentSelectionFocusOffset !== null,
-      hasSourceLens: Boolean(sourceLensDraft),
+      hasSourceLens: Boolean(sourceLensDraftRef.current),
       canOpenSourceLens,
       shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
       history: (direction) => editorHistoryCommandRef.current(direction),
