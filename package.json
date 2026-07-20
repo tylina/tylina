@@ -20,6 +20,7 @@
     "package:mac": "pnpm --filter @tylina/desktop package:mac",
     "package:win": "pnpm --filter @tylina/desktop package:win",
     "package:linux": "pnpm --filter @tylina/desktop package:linux",
+    "install:mac": "pnpm package:dir && node scripts/install-macos-app.mjs",
     "bench:sidecar-incremental": "node scripts/bench-sidecar-incremental.mjs",
     "preview": "pnpm --filter @tylina/desktop preview"
   }
