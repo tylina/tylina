@@ -23,6 +23,7 @@ import { isPendingAnchoredSourceLensTriggerKey } from '../source-lens/app-bridge
 export interface DocumentKeyboardControls {
   hasSourceSelection: boolean
   hasExpandedSourceSelection: boolean
+  hasDocumentTextSelection: boolean
   hasSourceLens: boolean
   canOpenSourceLens: boolean
   shouldOpenSelectionLensOnEnter: boolean
@@ -30,6 +31,7 @@ export interface DocumentKeyboardControls {
   sourceCommands: {
     execute(command: SourceCommandKind): unknown
     insertLineBelow(): unknown
+    insertSoftLineBreak(): unknown
     insertText(text: string): unknown
     isProgressiveInputActive(): boolean
     deleteProgressiveInputBackward(): boolean
@@ -181,7 +183,17 @@ export function routeDocumentKeyboardEvent(
       return
     }
     if (event.shiftKey) {
-      controls.sourceCommands.insertText('\n')
+      if (
+        controls.hasExpandedSourceSelection &&
+        !controls.hasDocumentTextSelection &&
+        !controls.hasSourceLens
+      ) {
+        if (!controls.sourceLens.openDocumentTarget() && controls.canOpenSourceLens) {
+          controls.sourceLens.openSelection()
+        }
+      } else {
+        controls.sourceCommands.insertSoftLineBreak()
+      }
       return
     }
     if (!controls.hasSourceLens && controls.sourceLens.openDocumentTarget()) {

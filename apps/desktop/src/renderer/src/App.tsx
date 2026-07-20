@@ -1021,6 +1021,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       hasExpandedSourceSelection: Boolean(
         sourceSelection && sourceSelection.start !== sourceSelection.end
       ),
+      hasDocumentTextSelection:
+        editorState.documentSelectionAnchorOffset !== null &&
+        editorState.documentSelectionFocusOffset !== null,
       hasSourceLens: Boolean(sourceLensDraft),
       canOpenSourceLens,
       shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
@@ -1028,6 +1031,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       sourceCommands: {
         execute: executeCurrentSourceCommand,
         insertLineBelow: () => documentSourceCommandsRef.current?.insertLineBelow(),
+        insertSoftLineBreak: () => documentSourceCommandsRef.current?.insertText('\n'),
         insertText: documentPlannedInput.insertText,
         isProgressiveInputActive: documentPlannedInput.isProgressiveInputActive,
         deleteProgressiveInputBackward: documentPlannedInput.deleteProgressiveInputBackward

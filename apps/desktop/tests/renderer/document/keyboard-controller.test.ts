@@ -171,12 +171,39 @@ describe('document keyboard controller', () => {
       'insertPageBreak'
     )
   })
+
+  test('keeps Shift+Enter text replacement separate from structure editing', () => {
+    const textSelection = createControls()
+    textSelection.hasExpandedSourceSelection = true
+    textSelection.hasDocumentTextSelection = true
+
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Enter', { shiftKey: true }),
+      textSelection
+    )
+
+    expect(textSelection.sourceCommands.insertSoftLineBreak).toHaveBeenCalledOnce()
+    expect(textSelection.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(textSelection.sourceLens.openSelection).not.toHaveBeenCalled()
+
+    const structureSelection = createControls()
+    structureSelection.hasExpandedSourceSelection = true
+
+    routeDocumentKeyboardEvent(
+      keyboardEvent('Enter', { shiftKey: true }),
+      structureSelection
+    )
+
+    expect(structureSelection.sourceCommands.insertText).not.toHaveBeenCalled()
+    expect(structureSelection.sourceLens.openSelection).toHaveBeenCalledOnce()
+  })
 })
 
 function createControls(): DocumentKeyboardControls {
   return {
     hasSourceSelection: true,
     hasExpandedSourceSelection: false,
+    hasDocumentTextSelection: false,
     hasSourceLens: false,
     canOpenSourceLens: true,
     shouldOpenSelectionLensOnEnter: false,
@@ -184,6 +211,7 @@ function createControls(): DocumentKeyboardControls {
     sourceCommands: {
       execute: vi.fn(),
       insertLineBelow: vi.fn(),
+      insertSoftLineBreak: vi.fn(),
       insertText: vi.fn(),
       isProgressiveInputActive: vi.fn(() => false),
       deleteProgressiveInputBackward: vi.fn(() => false)
