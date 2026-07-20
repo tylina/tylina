@@ -60,15 +60,10 @@
 
 ## P1: 文件、Draft 与 Workspace
 
-- [ ] 实现 Save、Save As 与 `Cmd+S`，覆盖 Draft、单文件和 workspace source/resource。
-- [ ] 实现多 Draft collection、重命名、删除确认、autosave、crash recovery 与保存后移出 Draft。
-- [ ] 真实文件 autosave 处理写入失败、权限、外部修改冲突和不丢内存状态。
-- [ ] 完成 recent file/workspace 重命名或移除 UX；移除不删除用户磁盘，删除 Draft 才删除 app data。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
-- [x] 单文件打开只加载入口文件；外部 workspace session 不保存正文或 resource bytes，编译从选定 root 按需读取未 materialize 依赖，目录文本分类使用有界 probe。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
       不持久化 SVG 或 transient draft。
@@ -89,7 +84,6 @@
 - [ ] 完善 Symbol Palette 的键盘导航、Lens 持续插入和 packaged 离线手写验收。
 - [ ] 用 packaged Electron 验收离线 Quiver insert-only 实验的绘制、真实 Fletcher preview、Source/Document/Prefix 目标、一次 Undo、暗色模式与键盘焦点；
       通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
-- [x] 参考 Tinymist 实现 mode-aware 图片 paste 与“插入 → 图像”的剪贴板/本地文件入口，默认写入 `assets/`，并覆盖真实 sidecar resource compile。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 为 Import Content 增加真实 TeX parser/converter 与 Word/PowerPoint/Excel 二进制文件解析；未接入前对应格式必须明确 unavailable，不能用正则或纯文本冒充转换。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
@@ -112,7 +106,6 @@
 
 ## P3: 产品化
 
-- [x] 提供随应用语言切换的内置 Typst 帮助工作区，并从 Help 菜单直接打开对应真实 `.typ` 文档。
 - [ ] 用真实 macOS/Windows/Linux 窗口和单/双显示器验收 Presenter 的 audience 全屏、speaker controls、全部快捷键、PDFPC notes、
       关闭/崩溃清理与 packaged preload。
 - [ ] 收敛原生 titlebar、Zen chrome、键盘可发现性、focus-visible 与 accessibility。

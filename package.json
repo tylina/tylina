@@ -12,6 +12,8 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "pretest": "cargo build --locked -p tylina-tinymist",
     "test": "pnpm -r --if-present test",
+    "pretest:document-stress": "cargo build --locked -p tylina-tinymist",
+    "test:document-stress": "pnpm --filter @tylina/desktop test:document-stress",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
     "prepare:tinymist": "node scripts/prepare-tinymist-lsp.mjs",
     "prepare:desktop-runtime": "node scripts/prepare-desktop-runtime.mjs",

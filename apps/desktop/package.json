@@ -20,6 +20,7 @@
     "build": "tsc --noEmit && electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:document-stress": "vitest run tests/renderer/document/document-deletion-queue.test.tsx tests/renderer/document/use-document-target-resolution.test.tsx tests/renderer/source-lens/use-source-lens-controller.test.tsx tests/renderer/compile/use-compile-queue.test.tsx tests/renderer/preview/incremental-svg-dom-renderer-empty-document.test.ts tests/renderer/preview/incremental-svg-dom-renderer-lifecycle.test.ts tests/renderer/preview/incremental-svg-dom-renderer-stress.test.ts tests/renderer/preview/incremental-svg-dom-renderer.test.ts",
     "pretest:lsp-smoke": "pnpm --dir ../.. prepare:tinymist",
     "test:lsp-smoke": "TYLINA_REAL_TINYMIST_LSP_SMOKE=1 vitest run tests/main/source-editor/real-tinymist-lsp",
     "preview": "electron-vite preview",
