@@ -175,7 +175,8 @@ export function useDocumentRenderedFeedbackMapping({
                   boxes: result.boxes,
                   preference: renderedPositionPreference,
                   selectedRange,
-                  workspaceRootPath: workspace.rootPath
+                  workspaceRootPath: workspace.rootPath,
+                  allowRangeTransfer: isCrossingDocumentTarget
                 })
               }
             : result
@@ -214,7 +215,8 @@ export function useDocumentRenderedFeedbackMapping({
               selectedRange,
               workspaceRootPath: workspace.rootPath,
               renderGeneration: workspace.renderGeneration,
-              sourceRevision: workspace.sourceRevision
+              sourceRevision: workspace.sourceRevision,
+              allowRangeTransfer: isCrossingDocumentTarget
             })
             renderedPositionPreferenceRef.current = nextPreference
             resolvedPositionPreferenceRef.current = nextPreference
@@ -354,18 +356,23 @@ export function prioritizeRenderedSelectionBoxesForPoint({
   boxes,
   preference,
   selectedRange,
-  workspaceRootPath
+  workspaceRootPath,
+  allowRangeTransfer = false
 }: {
   boxes: RenderedSelectionBox[]
   preference: DocumentRenderedPositionPreference | null
   selectedRange: SourceRange
   workspaceRootPath: string
+  allowRangeTransfer?: boolean
 }): RenderedSelectionBox[] {
   if (
     !preference ||
     preference.workspaceRootPath !== workspaceRootPath ||
     selectedRange.start.offset === selectedRange.end.offset ||
-    !doesRenderedPreferenceBelongToRange(preference, selectedRange)
+    (
+      !allowRangeTransfer &&
+      !doesRenderedPreferenceBelongToRange(preference, selectedRange)
+    )
   ) {
     return boxes
   }
@@ -435,7 +442,8 @@ function updateDocumentRenderedSelectionPreference({
   selectedRange,
   workspaceRootPath,
   renderGeneration,
-  sourceRevision
+  sourceRevision,
+  allowRangeTransfer
 }: {
   preference: DocumentRenderedPositionPreference | null
   primaryBox: RenderedSelectionBox | null
@@ -443,18 +451,26 @@ function updateDocumentRenderedSelectionPreference({
   workspaceRootPath: string
   renderGeneration: number
   sourceRevision: number
+  allowRangeTransfer: boolean
 }): DocumentRenderedPositionPreference | null {
+  const preferenceBelongsToRange = Boolean(
+    preference && doesRenderedPreferenceBelongToRange(preference, selectedRange)
+  )
   if (
     !preference ||
     !primaryBox ||
     preference.workspaceRootPath !== workspaceRootPath ||
-    !doesRenderedPreferenceBelongToRange(preference, selectedRange)
+    (!allowRangeTransfer && !preferenceBelongsToRange)
   ) {
     return preference
   }
 
   return {
     ...preference,
+    filePath: selectedRange.filePath,
+    offset: preferenceBelongsToRange
+      ? preference.offset
+      : Math.min(selectedRange.start.offset, selectedRange.end.offset),
     pageIndex: primaryBox.pageIndex,
     pagePoint: {
       x: primaryBox.x + primaryBox.width / 2,

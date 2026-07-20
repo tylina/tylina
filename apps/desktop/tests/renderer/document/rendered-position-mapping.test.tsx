@@ -291,6 +291,101 @@ describe('Document rendered position mapping', () => {
       outlinePosition
     ])
   })
+
+  test('keeps the nearby heading selection primary when Down enters it', async () => {
+    const source = '#outline()\n\nPrevious line\n\n= Second page heading\n'
+    const rendered = renderState(createInitialEditorState(source))
+    const initialOffset = source.indexOf('Previous') + 'Previous'.length
+    const headingStart = source.indexOf('= Second')
+    const headingEnd = source.indexOf('\n', headingStart)
+    const initialRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: initialOffset, end: initialOffset }
+    })!
+    const headingRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: headingStart, end: headingEnd }
+    })!
+    const previousLinePosition = {
+      pageIndex: 1,
+      x: 70,
+      y: 45,
+      height: 13,
+      kind: 'text' as const
+    }
+    const outlineBox = {
+      pageIndex: 0,
+      x: 35,
+      y: 70,
+      width: 120,
+      height: 14
+    }
+    const bodyHeadingBox = {
+      pageIndex: 1,
+      x: 45,
+      y: 90,
+      width: 180,
+      height: 24
+    }
+    const documentIntelligence = {
+      documentTargetForSourceOffset: vi.fn().mockResolvedValue({
+        kind: 'text',
+        range: initialRange
+      }),
+      renderedPositionsForSourceOffset: vi.fn().mockResolvedValue([
+        previousLinePosition
+      ]),
+      renderedSelectionBoxesForSourceRange: vi.fn().mockResolvedValue([
+        outlineBox,
+        bodyHeadingBox
+      ])
+    } as unknown as TylinaApi['documentIntelligence']
+    const initialState = applySelectedRenderedPositions(
+      applySelectedSourceRange(rendered, initialRange),
+      [previousLinePosition]
+    )
+    const controlRef: { current: MappingHarnessControl | null } = { current: null }
+    const container = document.createElement('div')
+    root = createRoot(container)
+
+    await act(async () => {
+      root?.render(
+        <MappingHarness
+          controlRef={controlRef}
+          documentIntelligence={documentIntelligence}
+          initialState={initialState}
+          range={initialRange}
+        />
+      )
+      await Promise.resolve()
+    })
+    await act(async () => {
+      controlRef.current?.clickOccurrence({
+        workspaceRootPath: rendered.workspace.rootPath,
+        filePath: initialRange.filePath,
+        offset: initialOffset,
+        pageIndex: previousLinePosition.pageIndex,
+        pagePoint: {
+          x: previousLinePosition.x,
+          y: previousLinePosition.y + previousLinePosition.height / 2
+        },
+        renderGeneration: rendered.workspace.renderGeneration,
+        sourceRevision: rendered.workspace.sourceRevision
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+    await act(async () => {
+      controlRef.current?.selectStructure(headingRange, initialRange, 'down')
+      await new Promise((resolve) => window.setTimeout(resolve, 0))
+    })
+
+    expect(controlRef.current?.state.selectedRenderedSelectionBoxes).toEqual([
+      bodyHeadingBox,
+      outlineBox
+    ])
+  })
 })
 
 interface MappingHarnessControl {
@@ -302,7 +397,8 @@ interface MappingHarnessControl {
   selectRange(range: NonNullable<EditorState['selectedSourceRange']>): void
   selectStructure(
     range: NonNullable<EditorState['selectedSourceRange']>,
-    originRange: NonNullable<EditorState['selectedSourceRange']>
+    originRange: NonNullable<EditorState['selectedSourceRange']>,
+    direction?: 'right' | 'down'
   ): void
 }
 
@@ -359,12 +455,12 @@ function MappingHarness({
     selectRange(nextRange) {
       setState((currentState) => applySelectedSourceRange(currentState, nextRange))
     },
-    selectStructure(nextRange, originRange) {
+    selectStructure(nextRange, originRange, direction = 'right') {
       setState((currentState) => applyDocumentStructureSelectionRange(
         currentState,
         nextRange,
         {
-          enteredByDirection: 'right',
+          enteredByDirection: direction,
           originKind: 'text-caret',
           originRange
         }
