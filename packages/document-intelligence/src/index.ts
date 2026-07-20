@@ -34,6 +34,39 @@ export interface SourceRange {
   end: SourcePosition
 }
 
+export const DOCUMENT_NODE_KINDS = [
+  'heading',
+  'paragraph',
+  'bulletItem',
+  'numberedItem',
+  'termItem',
+  'equation',
+  'raw',
+  'binding',
+  'rule',
+  'import',
+  'include',
+  'code',
+  'content',
+  'comment',
+  'error'
+] as const
+
+export type DocumentNodeKind = (typeof DOCUMENT_NODE_KINDS)[number]
+
+export interface DocumentNode {
+  id: string
+  parentId?: string
+  moveScope: string
+  kind: DocumentNodeKind
+  preview: string
+  range: SourceRange
+  movable: boolean
+  children: DocumentNode[]
+}
+
+export type DocumentNodeMovePosition = 'before' | 'after'
+
 export interface SourceEditPlan {
   replacement: string
   trailingSeparator?: string

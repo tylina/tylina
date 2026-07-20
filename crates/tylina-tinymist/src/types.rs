@@ -92,6 +92,47 @@ pub struct SourceRange {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub enum DocumentNodeKind {
+    Heading,
+    Paragraph,
+    BulletItem,
+    NumberedItem,
+    TermItem,
+    Equation,
+    Raw,
+    Binding,
+    Rule,
+    Import,
+    Include,
+    Code,
+    Content,
+    Comment,
+    Error,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentNode {
+    pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_id: Option<String>,
+    pub move_scope: String,
+    pub kind: DocumentNodeKind,
+    pub preview: String,
+    pub range: SourceRange,
+    pub movable: bool,
+    pub children: Vec<DocumentNode>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentNodeMovePosition {
+    Before,
+    After,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum DocumentContextKind {
     Paragraph,
     Heading,

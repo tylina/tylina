@@ -6,6 +6,7 @@ import type {
   ContentPastePlan,
   DocumentContext,
   DocumentLinkTarget,
+  DocumentNode,
   DocumentTarget,
   LinkEditorInspection,
   MarkdownPastePlan,
@@ -25,6 +26,7 @@ import {
   type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
   type DocumentLinkTargetForHitRequest,
+  type DocumentNodesRequest,
   type DocumentTargetForSourceOffsetRequest,
   type DocumentPrefixRangeRequest,
   type LabelAttachTargetForSourceOffsetRequest,
@@ -41,6 +43,7 @@ import {
   type PrepareDocumentSetupRequest,
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
+  type PrepareDocumentNodeMoveRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
   type RenderedSelectionBoxesForSourceRangesRequest,
@@ -74,6 +77,10 @@ export interface DocumentIntelligenceService {
   validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
+  documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+  prepareDocumentNodeMove(
+    request: PrepareDocumentNodeMoveRequest
+  ): Promise<SourceCommandPlan | null>
   compileToIncrementalSvgFrame(
     request: CompileToIncrementalSvgFrameRequest
   ): Promise<IncrementalSvgFrame>
@@ -141,6 +148,14 @@ export function createDocumentIntelligenceService(
 
     async bibliographyEntries(request) {
       return client.bibliographyEntries({ workspace: request.workspace })
+    },
+
+    async documentNodes(request) {
+      return client.documentNodes(request)
+    },
+
+    async prepareDocumentNodeMove(request) {
+      return client.prepareDocumentNodeMove(request)
     },
 
     async compileToIncrementalSvgFrame(request) {
@@ -311,6 +326,12 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
     service.bibliographyEntries(request as BibliographyEntriesRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, (_event, request) =>
+    service.documentNodes(request as DocumentNodesRequest)
+  )
+  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, (_event, request) =>
+    service.prepareDocumentNodeMove(request as PrepareDocumentNodeMoveRequest)
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,

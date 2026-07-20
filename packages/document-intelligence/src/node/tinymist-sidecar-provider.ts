@@ -5,6 +5,7 @@ import type {
   ContentPastePlan,
   DocumentContext,
   DocumentLinkTarget,
+  DocumentNode,
   DocumentTarget,
   DocumentTargetContext,
   DocumentIntelligenceProvider,
@@ -51,6 +52,7 @@ import {
   expectBibliographyEntries,
   expectContentPastePlan,
   expectDocumentLinkTarget,
+  expectDocumentNodes,
   expectIncrementalSvgFrame,
   expectLinkEditorInspection,
   expectMarkdownPastePlan,
@@ -65,10 +67,12 @@ import {
 } from './sidecar-response'
 import {
   createSidecarRequest,
+  type DocumentNodesRequest,
   type PrepareContentPasteRequest,
   type PrepareMarkdownPasteRequest,
   type PrepareSourceCommandRequest,
   type PrepareSourceEditRequest,
+  type PrepareDocumentNodeMoveRequest,
   type SidecarQuery,
   type SidecarRequest,
   type SourceOffsetRequest,
@@ -76,9 +80,11 @@ import {
 } from './sidecar-request'
 export type {
   PrepareContentPasteRequest,
+  DocumentNodesRequest,
   PrepareMarkdownPasteRequest,
   PrepareSourceCommandRequest,
   PrepareSourceEditRequest,
+  PrepareDocumentNodeMoveRequest,
   SourceOffsetRequest,
   SourceRangeRequest
 } from './sidecar-request'
@@ -123,6 +129,10 @@ export interface TinymistSidecarClientOptions {
 export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   compileToSvgPages(): Promise<RenderedSvgPage[]>
   bibliographyEntries(): Promise<BibliographyEntry[]>
+  documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+  prepareDocumentNodeMove(
+    request: PrepareDocumentNodeMoveRequest
+  ): Promise<SourceCommandPlan | null>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
@@ -154,6 +164,12 @@ export interface TinymistSidecarClient {
   validateWorkspace(request: { workspace: WorkspaceState }): Promise<WorkspaceValidation>
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
   bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
+  documentNodes(request: {
+    workspace: WorkspaceState
+  } & DocumentNodesRequest): Promise<DocumentNode[]>
+  prepareDocumentNodeMove(request: {
+    workspace: WorkspaceState
+  } & PrepareDocumentNodeMoveRequest): Promise<SourceCommandPlan | null>
   prepareSourceEdit(request: {
     workspace: WorkspaceState
   } & PrepareSourceEditRequest): Promise<SourceEditPlan>
@@ -272,6 +288,18 @@ export function createTinymistSidecarProvider(
     async bibliographyEntries() {
       const response = await runQuery({ kind: 'bibliographyEntries' })
       return expectBibliographyEntries(response)
+    },
+
+    async documentNodes(request) {
+      const response = await runQuery({ kind: 'documentNodes', ...request })
+      return expectDocumentNodes(options.workspace, response)
+    },
+
+    async prepareDocumentNodeMove(request) {
+      const response = await runQuery({ kind: 'prepareDocumentNodeMove', ...request })
+      const source = options.workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
     },
 
     async prepareSourceEdit(request) {
@@ -473,6 +501,21 @@ export function createTinymistSidecarClient(
     async bibliographyEntries({ workspace }) {
       const response = await runQuery(workspace, { kind: 'bibliographyEntries' })
       return expectBibliographyEntries(response)
+    },
+
+    async documentNodes({ workspace, ...request }) {
+      const response = await runQuery(workspace, { kind: 'documentNodes', ...request })
+      return expectDocumentNodes(workspace, response)
+    },
+
+    async prepareDocumentNodeMove({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareDocumentNodeMove',
+        ...request
+      })
+      const source = workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
     },
 
     async prepareSourceEdit({ workspace, ...request }) {

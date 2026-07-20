@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentNode,
   DocumentLinkTarget,
   LinkEditorInspection,
   DocumentTarget,
@@ -15,7 +16,7 @@ import type {
   TableEditorInspection,
   WorkspaceState
 } from '../index'
-import { TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
+import { DOCUMENT_NODE_KINDS, TABLE_EDITOR_ISSUE_CODES, TABLE_PRESETS } from '../index'
 import {
   countLineBreaks,
   sourceContentsForPath,
@@ -234,6 +235,45 @@ export function expectBibliographyEntries(response: unknown): BibliographyEntry[
     }
   }
   return response.bibliographyEntries as BibliographyEntry[]
+}
+
+export function expectDocumentNodes(
+  workspace: WorkspaceState,
+  response: unknown
+): DocumentNode[] {
+  if (!isRecord(response) || !Array.isArray(response.documentNodes)) {
+    throw new Error('Tinymist sidecar response did not include document nodes')
+  }
+  return response.documentNodes.map((node) => convertDocumentNode(workspace, node))
+}
+
+function convertDocumentNode(workspace: WorkspaceState, value: unknown): DocumentNode {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    (value.parentId !== undefined && typeof value.parentId !== 'string') ||
+    typeof value.moveScope !== 'string' ||
+    !DOCUMENT_NODE_KINDS.includes(value.kind as DocumentNode['kind']) ||
+    typeof value.preview !== 'string' ||
+    typeof value.movable !== 'boolean' ||
+    !isRecord(value.range) ||
+    !Array.isArray(value.children)
+  ) {
+    throw new Error('Tinymist sidecar returned an invalid document node')
+  }
+  return {
+    id: value.id,
+    ...(value.parentId === undefined ? {} : { parentId: value.parentId }),
+    moveScope: value.moveScope,
+    kind: value.kind as DocumentNode['kind'],
+    preview: value.preview,
+    range: convertSourceRangeFromUtf8Offsets(
+      workspace,
+      value.range as unknown as SourceRange
+    ),
+    movable: value.movable,
+    children: value.children.map((child) => convertDocumentNode(workspace, child))
+  }
 }
 
 export function expectRenderedSelectionBoxes(

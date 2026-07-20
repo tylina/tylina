@@ -94,6 +94,20 @@ describe('desktop document intelligence service', () => {
       renderGeneration: workspace.renderGeneration,
       sourceRevision: workspace.sourceRevision
     })
+    const documentNode = {
+      id: 'root:0:heading',
+      moveScope: 'root',
+      kind: 'heading' as const,
+      preview: '= Hello',
+      range,
+      movable: true,
+      children: []
+    }
+    const documentNodeMovePlan = {
+      edits: [{ startOffset: 0, endOffset: 6, replacement: 'Hello.' }],
+      selectionStartOffset: 0,
+      selectionEndOffset: 6
+    }
     const service = {
       validateWorkspace: vi.fn(async () => ({ valid: true })),
       compileToSvgPages: vi.fn(),
@@ -102,6 +116,8 @@ describe('desktop document intelligence service', () => {
         title: 'Literate Programming',
         citationSource: '@knuth1984'
       }]),
+      documentNodes: vi.fn(async () => [documentNode]),
+      prepareDocumentNodeMove: vi.fn(async () => documentNodeMovePlan),
       compileToIncrementalSvgFrame: vi.fn(async () => ({
         sourceRevision: workspace.sourceRevision,
         frameKind: 'new' as const,
@@ -190,6 +206,29 @@ describe('desktop document intelligence service', () => {
       citationSource: '@knuth1984'
     }])
     expect(service.bibliographyEntries).toHaveBeenCalledWith({ workspace })
+
+    const documentNodesRequest = { workspace, filePath: mainFilePath }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes)?.(
+        {},
+        documentNodesRequest
+      )
+    ).resolves.toEqual([documentNode])
+    expect(service.documentNodes).toHaveBeenCalledWith(documentNodesRequest)
+
+    const documentNodeMoveRequest = {
+      ...documentNodesRequest,
+      nodeId: 'root:0:heading',
+      targetId: 'root:1:paragraph',
+      position: 'after' as const
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove)?.(
+        {},
+        documentNodeMoveRequest
+      )
+    ).resolves.toEqual(documentNodeMovePlan)
+    expect(service.prepareDocumentNodeMove).toHaveBeenCalledWith(documentNodeMoveRequest)
 
     const linkHitRequest = {
       workspace,

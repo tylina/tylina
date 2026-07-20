@@ -7,6 +7,7 @@ mod content_import;
 mod document;
 mod document_context;
 mod document_input;
+mod document_nodes;
 mod document_setup;
 mod error;
 mod link_editor;
@@ -32,6 +33,7 @@ pub use content_import::{
     prepare_content_paste, prepare_content_paste_with_mode,
 };
 pub use document_input::prepare_document_progressive_input;
+pub use document_nodes::{document_nodes, prepare_document_node_move};
 pub use document_setup::{DocumentSetupModel, PagePaper, create_document_setup_source};
 pub use error::SourceMappingError;
 pub use link_editor::{LinkEditorDestinationKind, LinkEditorInspection, LinkEditorModel};

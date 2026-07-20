@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
-    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentLinkTarget,
-    DocumentProgressiveInput, DocumentSetupModel, DocumentTarget, DocumentTargetContext,
-    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
-    MermaidEditorInspection, MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage,
-    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
-    TableEditorModel,
+    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentLinkTarget, DocumentNode,
+    DocumentNodeMovePosition, DocumentProgressiveInput, DocumentSetupModel, DocumentTarget,
+    DocumentTargetContext, LinkEditorInspection, LinkEditorModel, MarkdownPastePlan,
+    MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel, PagePoint,
+    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
+    SourceRange, TableEditorInspection, TableEditorModel,
 };
 
 #[derive(Debug, Deserialize)]
@@ -70,6 +70,21 @@ pub(crate) enum QueryInput {
     CompileToSvgPages,
     #[serde(rename = "bibliographyEntries")]
     BibliographyEntries,
+    #[serde(rename = "documentNodes")]
+    DocumentNodes {
+        #[serde(rename = "filePath")]
+        file_path: String,
+    },
+    #[serde(rename = "prepareDocumentNodeMove")]
+    PrepareDocumentNodeMove {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "nodeId")]
+        node_id: String,
+        #[serde(rename = "targetId")]
+        target_id: String,
+        position: DocumentNodeMovePosition,
+    },
     #[serde(rename = "compileToIncrementalSvgFrame")]
     CompileToIncrementalSvgFrame { full: bool },
     #[serde(rename = "prepareSourceEdit")]
@@ -295,6 +310,10 @@ pub(crate) enum SidecarResponse {
     BibliographyEntries {
         #[serde(rename = "bibliographyEntries")]
         bibliography_entries: Vec<BibliographyEntry>,
+    },
+    DocumentNodes {
+        #[serde(rename = "documentNodes")]
+        document_nodes: Vec<DocumentNode>,
     },
     IncrementalSvgFrame {
         #[serde(rename = "incrementalSvgFrame")]

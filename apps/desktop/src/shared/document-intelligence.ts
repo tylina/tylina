@@ -2,6 +2,8 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentNode,
+  DocumentNodeMovePosition,
   DocumentLinkTarget,
   DocumentProgressiveInput,
   DocumentSetupModel,
@@ -47,6 +49,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   validateWorkspace: 'tylina:document-intelligence:validate-workspace',
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
+  documentNodes: 'tylina:document-intelligence:document-nodes',
+  prepareDocumentNodeMove: 'tylina:document-intelligence:prepare-document-node-move',
   compileToIncrementalSvgFrame:
     'tylina:document-intelligence:compile-to-incremental-svg-frame',
   prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
@@ -118,6 +122,16 @@ export type ValidateWorkspaceRequest = CompileToSvgPagesRequest
 
 export interface BibliographyEntriesRequest {
   workspace: WorkspaceState
+}
+
+export interface DocumentNodesRequest extends BibliographyEntriesRequest {
+  filePath: string
+}
+
+export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
+  nodeId: string
+  targetId: string
+  position: DocumentNodeMovePosition
 }
 
 export interface CompileToIncrementalSvgFrameRequest {
@@ -276,6 +290,10 @@ export interface TylinaApi {
     validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
+    documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+    prepareDocumentNodeMove(
+      request: PrepareDocumentNodeMoveRequest
+    ): Promise<SourceCommandPlan | null>
     compileToIncrementalSvgFrame(
       request: CompileToIncrementalSvgFrameRequest
     ): Promise<IncrementalSvgFrame>

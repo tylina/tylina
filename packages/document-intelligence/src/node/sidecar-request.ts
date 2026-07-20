@@ -1,4 +1,5 @@
 import type {
+  DocumentNodeMovePosition,
   DocumentProgressiveInput,
   DocumentTargetContext,
   LinkEditorModel,
@@ -48,6 +49,16 @@ export interface PrepareSourceCommandRequest {
   value?: string
 }
 
+export interface DocumentNodesRequest {
+  filePath: string
+}
+
+export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
+  nodeId: string
+  targetId: string
+  position: DocumentNodeMovePosition
+}
+
 export interface PrepareMarkdownPasteRequest {
   filePath: string
   startOffset: number
@@ -68,6 +79,8 @@ export type SidecarQuery =
   | { kind: 'validateWorkspace' }
   | { kind: 'compileToSvgPages' }
   | { kind: 'bibliographyEntries' }
+  | ({ kind: 'documentNodes' } & DocumentNodesRequest)
+  | ({ kind: 'prepareDocumentNodeMove' } & PrepareDocumentNodeMoveRequest)
   | { kind: 'compileToIncrementalSvgFrame'; full: boolean }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)

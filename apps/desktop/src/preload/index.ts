@@ -300,6 +300,12 @@ const api: TylinaApi = {
     bibliographyEntries(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, request)
     },
+    documentNodes(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, request)
+    },
+    prepareDocumentNodeMove(request) {
+      return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, request)
+    },
     compileToIncrementalSvgFrame(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,
