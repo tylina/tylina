@@ -50,7 +50,8 @@ describe('workspace bibliography tool', () => {
         onInsertCitation,
         onCopy,
         onPreviewDocumentNode: vi.fn(),
-        onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const }))
+        onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
+        onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const }))
       }} />
     ))
     const dockButtons = Array.from(

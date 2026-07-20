@@ -40,6 +40,7 @@ import {
 } from './sidebar-tools-model'
 import { DocumentNodesTree } from './document-nodes'
 import type {
+  DocumentNodeInsertRequest,
   DocumentNodeMoveOutcome,
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
@@ -60,6 +61,9 @@ export interface WorkspaceSidebarTooling {
   onMoveDocumentNode: (
     request: DocumentNodeMoveRequest
   ) => Promise<DocumentNodeMoveOutcome>
+  onInsertDocumentNodeBelow: (
+    request: DocumentNodeInsertRequest
+  ) => Promise<DocumentNodeMoveOutcome>
 }
 
 export function WorkspaceSidebarTools({ tooling }: {
@@ -69,6 +73,7 @@ export function WorkspaceSidebarTools({ tooling }: {
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
   const [items, setItems] = useState<SidebarSourceItem[]>([])
   const [documentNodes, setDocumentNodes] = useState<DocumentNode[]>([])
+  const [documentNodesSourceRevision, setDocumentNodesSourceRevision] = useState<number | null>(null)
   const [bibliographyEntries, setBibliographyEntries] = useState<BibliographyEntry[]>([])
   const [bibliographyQuery, setBibliographyQuery] = useState('')
   const [copyNotice, setCopyNotice] = useState('')
@@ -82,6 +87,7 @@ export function WorkspaceSidebarTools({ tooling }: {
       setItems([])
       setBibliographyEntries([])
       setDocumentNodes([])
+      setDocumentNodesSourceRevision(null)
       setStatus('idle')
       return
     }
@@ -91,6 +97,7 @@ export function WorkspaceSidebarTools({ tooling }: {
     if (activeTool === 'bibliography') {
       setItems([])
       setDocumentNodes([])
+      setDocumentNodesSourceRevision(null)
       if (!tooling.bibliographyApi) {
         setStatus('failed')
         setError(t('common.notReady'))
@@ -125,6 +132,7 @@ export function WorkspaceSidebarTools({ tooling }: {
       }).then((nodes) => {
         if (cancelled) return
         setDocumentNodes(nodes)
+        setDocumentNodesSourceRevision(tooling.workspace.sourceRevision)
         setStatus('ready')
       }).catch((loadError: unknown) => {
         if (cancelled) return
@@ -136,6 +144,7 @@ export function WorkspaceSidebarTools({ tooling }: {
       }
     }
     setDocumentNodes([])
+    setDocumentNodesSourceRevision(null)
     setBibliographyEntries([])
     if (!tooling.session) {
       setStatus('failed')
@@ -255,16 +264,19 @@ export function WorkspaceSidebarTools({ tooling }: {
             {activeTool === 'nodes' && status === 'ready' && documentNodes.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('nodes.none')}</p>
             ) : null}
-            {activeTool === 'nodes' && status === 'ready' && documentNodes.length > 0 ? (
+            {activeTool === 'nodes' && status === 'ready' &&
+            documentNodesSourceRevision !== null && documentNodes.length > 0 ? (
               <DocumentNodesTree
                 nodes={documentNodes}
                 filePath={tooling.document.filePath}
+                sourceRevision={documentNodesSourceRevision}
                 onNavigate={(node) => tooling.onNavigate(node.range.filePath, {
                   start: node.range.start.offset,
                   end: node.range.end.offset
                 })}
                 onPreview={tooling.onPreviewDocumentNode}
                 onMove={tooling.onMoveDocumentNode}
+                onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />
             ) : null}
             {activeTool !== 'bibliography' && activeTool !== 'nodes' &&

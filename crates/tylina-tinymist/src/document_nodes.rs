@@ -467,8 +467,52 @@ mod tests {
             ]
         );
         assert!(nodes.iter().all(|node| node.range.file_path == FILE_PATH));
+        assert_eq!(nodes[3].children.len(), 1);
         assert_eq!(nodes[3].children[0].kind, DocumentNodeKind::Content);
         assert_eq!(nodes[3].children[0].children[0].preview, "Body");
+    }
+
+    #[test]
+    fn classifies_supported_ast_block_kinds() {
+        let source = r#"#import "lib.typ": item
+
+#include "chapter.typ"
+
+#set text(size: 12pt)
+
+#show heading: emph
+
+- Bullet
+
++ Numbered
+
+/ Term: Meaning
+
+$ x + y $
+
+```typ
+raw
+```
+
+// note
+"#;
+        let nodes = document_nodes(source, FILE_PATH).unwrap();
+
+        assert_eq!(
+            nodes.iter().map(|node| node.kind).collect::<Vec<_>>(),
+            vec![
+                DocumentNodeKind::Import,
+                DocumentNodeKind::Include,
+                DocumentNodeKind::Rule,
+                DocumentNodeKind::Rule,
+                DocumentNodeKind::BulletItem,
+                DocumentNodeKind::NumberedItem,
+                DocumentNodeKind::TermItem,
+                DocumentNodeKind::Equation,
+                DocumentNodeKind::Raw,
+                DocumentNodeKind::Comment,
+            ]
+        );
     }
 
     #[test]
@@ -521,6 +565,29 @@ mod tests {
             )
             .unwrap()
             .is_none()
+        );
+    }
+
+    #[test]
+    fn reorders_nested_siblings_without_rewriting_the_outer_container() {
+        let source = "#box[One\n\nTwo]\n\nOutside";
+        let nodes = document_nodes(source, FILE_PATH).unwrap();
+        let content_children = &nodes[0].children[0].children;
+        let plan = prepare_document_node_move(
+            source,
+            FILE_PATH,
+            &content_children[0].id,
+            &content_children[1].id,
+            DocumentNodeMovePosition::After,
+        )
+        .unwrap()
+        .unwrap();
+        let moved = apply_plan(source, &plan);
+
+        assert_eq!(moved, "#box[Two\n\nOne]\n\nOutside");
+        assert_eq!(
+            &moved[plan.selection_start_offset..plan.selection_end_offset],
+            "One"
         );
     }
 

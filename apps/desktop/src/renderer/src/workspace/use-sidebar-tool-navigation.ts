@@ -13,7 +13,8 @@ export function useWorkspaceSidebarToolNavigation({
   editorStateRef,
   setEditorState,
   hasActiveSourceLens,
-  sourceRepository
+  sourceRepository,
+  requestQuickInsert
 }: {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   editorState: EditorState
@@ -21,6 +22,7 @@ export function useWorkspaceSidebarToolNavigation({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   hasActiveSourceLens: () => boolean
   sourceRepository(): MonacoWorkspaceSourceRepository
+  requestQuickInsert(): void
 }): {
   documentFocusRequest: number
   navigate: (filePath: string, selection: SourceSelection) => void
@@ -29,8 +31,10 @@ export function useWorkspaceSidebarToolNavigation({
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
   const hasActiveSourceLensRef = useRef(hasActiveSourceLens)
   const sourceRepositoryRef = useRef(sourceRepository)
+  const requestQuickInsertRef = useRef(requestQuickInsert)
   hasActiveSourceLensRef.current = hasActiveSourceLens
   sourceRepositoryRef.current = sourceRepository
+  requestQuickInsertRef.current = requestQuickInsert
   const readHasActiveSourceLens = useCallback(
     () => hasActiveSourceLensRef.current(),
     []
@@ -39,6 +43,10 @@ export function useWorkspaceSidebarToolNavigation({
     () => sourceRepositoryRef.current(),
     []
   )
+  const openQuickInsert = useCallback(() => requestQuickInsertRef.current(), [])
+  const requestDocumentFocus = useCallback(() => {
+    setDocumentFocusRequest((request) => request + 1)
+  }, [])
   const navigate = useCallback((filePath: string, selection: SourceSelection) => {
     navigateFromWorkspaceSidebarTool({
       documentIntelligence,
@@ -46,18 +54,18 @@ export function useWorkspaceSidebarToolNavigation({
       setEditorState,
       filePath,
       selection,
-      requestDocumentFocus: () => {
-        setDocumentFocusRequest((request) => request + 1)
-      }
+      requestDocumentFocus
     })
-  }, [documentIntelligence, editorStateRef, setEditorState])
+  }, [documentIntelligence, editorStateRef, requestDocumentFocus, setEditorState])
   const documentNodes = useDocumentNodesController({
     api: documentIntelligence,
     hasActiveSourceLens: readHasActiveSourceLens,
     editorState,
     editorStateRef,
     setEditorState,
-    sourceRepository: readSourceRepository
+    sourceRepository: readSourceRepository,
+    requestDocumentFocus,
+    requestQuickInsert: openQuickInsert
   })
 
   return { documentFocusRequest, navigate, documentNodes }

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act, useRef, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
@@ -27,6 +28,7 @@ let runtime: EditorSourceRuntime | null = null
 let harness: {
   controller: ReturnType<typeof useDocumentNodesController>
   state: EditorState
+  setState: Dispatch<SetStateAction<EditorState>>
 } | null = null
 
 beforeAll(() => initializeTylinaMonacoServices())
@@ -60,6 +62,7 @@ describe('document nodes controller', () => {
     await act(async () => {
       outcome = await harness?.controller.moveNode({
         filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
         nodeId: 'root.0',
         targetId: 'root.1',
         position: 'after'
@@ -87,6 +90,7 @@ describe('document nodes controller', () => {
     } | null>()
     await renderHarness(initial, {
       prepareDocumentNodeMove: vi.fn(() => deferred.promise),
+      prepareSourceCommand: vi.fn(async () => null),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
     })
 
@@ -94,6 +98,7 @@ describe('document nodes controller', () => {
     act(() => {
       move = harness?.controller.moveNode({
         filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
         nodeId: 'root.0',
         targetId: 'root.1',
         position: 'after'
@@ -126,6 +131,42 @@ describe('document nodes controller', () => {
     expect(readSource()).toBe(`${source}!`)
   })
 
+  test('rejects intents from an older node projection before provider planning', async () => {
+    const source = '= One\n\nTwo'
+    const initial = createInitialEditorState(source)
+    const api = createApi(null)
+    await renderHarness(initial, api)
+
+    await expect(harness?.controller.moveNode({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision + 1,
+      nodeId: 'root.0',
+      targetId: 'root.1',
+      position: 'after'
+    })).resolves.toEqual({ status: 'stale' })
+    await expect(harness?.controller.insertNodeBelow({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision + 1,
+      range: {
+        filePath: initial.workspace.mainFilePath,
+        start: {
+          path: initial.workspace.mainFilePath,
+          line: 0,
+          column: 0,
+          offset: 0
+        },
+        end: {
+          path: initial.workspace.mainFilePath,
+          line: 0,
+          column: 5,
+          offset: 5
+        }
+      }
+    })).resolves.toEqual({ status: 'stale' })
+    expect(api.prepareDocumentNodeMove).not.toHaveBeenCalled()
+    expect(api.prepareSourceCommand).not.toHaveBeenCalled()
+  })
+
   test('maps node hover to exact current-render boxes and clears it explicitly', async () => {
     const source = '= One\n\nTwo'
     const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
@@ -150,14 +191,78 @@ describe('document nodes controller', () => {
     act(() => harness?.controller.previewNode(null))
     expect(harness?.controller.previewBoxes).toEqual([])
   })
+
+  test('inserts a real paragraph below a node and opens Quick Insert after remapping', async () => {
+    const source = 'Alpha\n\nBeta'
+    const initial = createInitialEditorState(source)
+    const requestDocumentFocus = vi.fn()
+    const requestQuickInsert = vi.fn()
+    const api = createApi(null, [], {
+      edits: [{ startOffset: 5, endOffset: 5, replacement: '\n' }],
+      selectionStartOffset: 6,
+      selectionEndOffset: 6
+    })
+    await renderHarness(initial, api, { requestDocumentFocus, requestQuickInsert })
+
+    await act(async () => {
+      await harness?.controller.insertNodeBelow({
+        filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
+        range: {
+          filePath: initial.workspace.mainFilePath,
+          start: {
+            path: initial.workspace.mainFilePath,
+            line: 0,
+            column: 0,
+            offset: 0
+          },
+          end: {
+            path: initial.workspace.mainFilePath,
+            line: 0,
+            column: 5,
+            offset: 5
+          }
+        }
+      })
+    })
+
+    expect(readSource()).toBe('Alpha\n\n\nBeta')
+    expect(harness?.state.selectedSourceRange?.start.offset).toBe(6)
+    expect(harness?.state.documentAnchor).not.toBeNull()
+    expect(requestDocumentFocus).toHaveBeenCalledOnce()
+    expect(requestQuickInsert).not.toHaveBeenCalled()
+
+    act(() => harness?.setState((state) => ({
+      ...state,
+      selectedRenderedPositions: [{
+        pageIndex: 0,
+        x: 10,
+        y: 20,
+        height: 10,
+        kind: 'text'
+      }]
+    })))
+    expect(requestQuickInsert).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      await runtime?.repository.undo(initial.workspace.mainFilePath)
+    })
+    expect(readSource()).toBe(source)
+  })
 })
 
 async function renderHarness(
   initialState: EditorState,
   api: Pick<
     TylinaApi['documentIntelligence'],
-    'prepareDocumentNodeMove' | 'renderedSelectionBoxesForSourceRange'
-  >
+    | 'prepareDocumentNodeMove'
+    | 'prepareSourceCommand'
+    | 'renderedSelectionBoxesForSourceRange'
+  >,
+  callbacks: {
+    requestDocumentFocus?: () => void
+    requestQuickInsert?: () => void
+  } = {}
 ): Promise<void> {
   runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
   container = document.createElement('div')
@@ -174,9 +279,11 @@ async function renderHarness(
       editorState: state,
       editorStateRef: stateRef,
       setEditorState: setState,
-      sourceRepository: () => runtime!.repository
+      sourceRepository: () => runtime!.repository,
+      requestDocumentFocus: callbacks.requestDocumentFocus ?? (() => undefined),
+      requestQuickInsert: callbacks.requestQuickInsert ?? (() => undefined)
     })
-    harness = { controller, state }
+    harness = { controller, state, setState }
     return null
   }
 
@@ -187,13 +294,19 @@ function createApi(
   plan: Awaited<ReturnType<TylinaApi['documentIntelligence']['prepareDocumentNodeMove']>>,
   boxes: Awaited<
     ReturnType<TylinaApi['documentIntelligence']['renderedSelectionBoxesForSourceRange']>
-  > = []
+  > = [],
+  sourceCommandPlan: Awaited<
+    ReturnType<TylinaApi['documentIntelligence']['prepareSourceCommand']>
+  > = null
 ): Pick<
   TylinaApi['documentIntelligence'],
-  'prepareDocumentNodeMove' | 'renderedSelectionBoxesForSourceRange'
+  | 'prepareDocumentNodeMove'
+  | 'prepareSourceCommand'
+  | 'renderedSelectionBoxesForSourceRange'
 > {
   return {
     prepareDocumentNodeMove: vi.fn(async () => plan),
+    prepareSourceCommand: vi.fn(async () => sourceCommandPlan),
     renderedSelectionBoxesForSourceRange: vi.fn(async () => boxes)
   }
 }

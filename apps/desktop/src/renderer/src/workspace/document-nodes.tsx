@@ -20,6 +20,7 @@ import {
   IconMath,
   IconMessageCode,
   IconPilcrow,
+  IconPlus,
   IconQuote,
   IconVariable,
   IconVocabulary
@@ -28,6 +29,7 @@ import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { useI18n } from '../app/locale'
 import type {
+  DocumentNodeInsertRequest,
   DocumentNodeMoveOutcome,
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
@@ -45,15 +47,19 @@ interface DropHint {
 export function DocumentNodesTree({
   nodes,
   filePath,
+  sourceRevision,
   onNavigate,
   onPreview,
-  onMove
+  onMove,
+  onInsertBelow
 }: {
   nodes: DocumentNode[]
   filePath: string
+  sourceRevision: number
   onNavigate: (node: DocumentNode) => void
   onPreview: (range: SourceRange | null) => void
   onMove: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
+  onInsertBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
 }): JSX.Element {
   const { t } = useI18n()
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(
@@ -99,6 +105,7 @@ export function DocumentNodesTree({
     onPreview(null)
     const outcome = await onMove({
       filePath,
+      sourceRevision,
       nodeId: node.id,
       targetId: target.id,
       position
@@ -106,6 +113,18 @@ export function DocumentNodesTree({
     if (moveRequestIdRef.current !== requestId) return
     setMovingNodeId(null)
     setNotice(createMoveNotice(outcome, t))
+  }
+
+  const requestInsertBelow = async (node: DocumentNode): Promise<void> => {
+    if (movingNodeId || !node.movable) return
+    const requestId = ++moveRequestIdRef.current
+    setMovingNodeId(node.id)
+    setNotice(null)
+    onPreview(null)
+    const outcome = await onInsertBelow({ filePath, sourceRevision, range: node.range })
+    if (moveRequestIdRef.current !== requestId) return
+    setMovingNodeId(null)
+    setNotice(createInsertNotice(outcome, t))
   }
 
   return (
@@ -143,6 +162,7 @@ export function DocumentNodesTree({
           onNavigate={onNavigate}
           onPreview={onPreview}
           onMove={(node, target, position) => void requestMove(node, target, position)}
+          onInsertBelow={(node) => void requestInsertBelow(node)}
           onDragStart={(event, node) => {
             if (!node.movable || movingNodeId) {
               event.preventDefault()
@@ -203,6 +223,7 @@ function DocumentNodeLevel({
   onNavigate,
   onPreview,
   onMove,
+  onInsertBelow,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -222,6 +243,7 @@ function DocumentNodeLevel({
     target: DocumentNode,
     position: DocumentNodeMoveRequest['position']
   ) => void
+  onInsertBelow: (node: DocumentNode) => void
   onDragStart: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
   onDragOver: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
   onDragLeave: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
@@ -283,7 +305,8 @@ function DocumentNodeLevel({
                 next,
                 canMoveUp,
                 canMoveDown,
-                onMove
+                onMove,
+                onInsertBelow
               })}
             >
               <span className="documentNodeRail" aria-hidden="true" />
@@ -322,6 +345,16 @@ function DocumentNodeLevel({
               <span className="documentNodeActions">
                 <button
                   type="button"
+                  data-node-insert="below"
+                  disabled={!node.movable || Boolean(movingNodeId)}
+                  title={t('nodes.addBelow', { name: nodeName })}
+                  aria-label={t('nodes.addBelow', { name: nodeName })}
+                  onClick={() => onInsertBelow(node)}
+                >
+                  <IconPlus size={12} stroke={1.8} />
+                </button>
+                <button
+                  type="button"
                   data-node-move="up"
                   disabled={!canMoveUp || Boolean(movingNodeId)}
                   title={t('nodes.moveUp', { name: nodeName })}
@@ -355,6 +388,7 @@ function DocumentNodeLevel({
                   onNavigate={onNavigate}
                   onPreview={onPreview}
                   onMove={onMove}
+                  onInsertBelow={onInsertBelow}
                   onDragStart={onDragStart}
                   onDragOver={onDragOver}
                   onDragLeave={onDragLeave}
@@ -376,7 +410,8 @@ function handleNodeKeyDown({
   next,
   canMoveUp,
   canMoveDown,
-  onMove
+  onMove,
+  onInsertBelow
 }: {
   event: KeyboardEvent<HTMLElement>
   node: DocumentNode
@@ -389,8 +424,16 @@ function handleNodeKeyDown({
     target: DocumentNode,
     position: DocumentNodeMoveRequest['position']
   ) => void
+  onInsertBelow: (node: DocumentNode) => void
 }): void {
-  if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+  if (!event.altKey) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (node.movable) onInsertBelow(node)
+    return
+  }
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
   event.preventDefault()
   event.stopPropagation()
   if (event.key === 'ArrowUp' && canMoveUp && previous) onMove(node, previous, 'before')
@@ -412,6 +455,23 @@ function createMoveNotice(
     return { kind: 'error', message: t('nodes.finishEditing') }
   }
   return { kind: 'error', message: outcome.detail || t('nodes.moveFailed') }
+}
+
+function createInsertNotice(
+  outcome: DocumentNodeMoveOutcome,
+  t: ReturnType<typeof useI18n>['t']
+): { kind: 'success' | 'error'; message: string } | null {
+  if (outcome.status === 'applied') {
+    return { kind: 'success', message: t('nodes.inserted') }
+  }
+  if (outcome.status === 'noop') return null
+  if (outcome.status === 'stale') {
+    return { kind: 'error', message: t('nodes.stale') }
+  }
+  if (outcome.status === 'blocked') {
+    return { kind: 'error', message: t('nodes.finishEditing') }
+  }
+  return { kind: 'error', message: outcome.detail || t('nodes.insertFailed') }
 }
 
 function documentNodeIcon(kind: DocumentNode['kind']): typeof IconPilcrow {

@@ -48,6 +48,7 @@ describe('workspace document nodes tool', () => {
     const onNavigate = vi.fn()
     const onPreviewDocumentNode = vi.fn()
     const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
+    const onInsertDocumentNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -64,7 +65,8 @@ describe('workspace document nodes tool', () => {
         onInsertCitation: vi.fn(),
         onCopy: vi.fn(),
         onPreviewDocumentNode,
-        onMoveDocumentNode
+        onMoveDocumentNode,
+        onInsertDocumentNodeBelow
       }} />
     ))
 
@@ -94,11 +96,37 @@ describe('workspace document nodes tool', () => {
     expect(onNavigate).toHaveBeenCalledWith(filePath, { start: 0, end: 9 })
 
     await act(async () => {
+      headingRow.querySelector<HTMLButtonElement>('[data-node-insert="below"]')?.click()
+      await Promise.resolve()
+    })
+    expect(onInsertDocumentNodeBelow).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: heading.range
+    })
+
+    onInsertDocumentNodeBelow.mockClear()
+    await act(async () => {
+      headingRow.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true,
+        altKey: true,
+        key: 'Enter'
+      }))
+      await Promise.resolve()
+    })
+    expect(onInsertDocumentNodeBelow).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: heading.range
+    })
+
+    await act(async () => {
       headingRow.querySelector<HTMLButtonElement>('[data-node-move="down"]')?.click()
       await Promise.resolve()
     })
     expect(onMoveDocumentNode).toHaveBeenCalledWith({
       filePath,
+      sourceRevision: state.workspace.sourceRevision,
       nodeId: 'root.0',
       targetId: 'root.1',
       position: 'after'
@@ -125,6 +153,7 @@ describe('workspace document nodes tool', () => {
     })
     expect(onMoveDocumentNode).toHaveBeenCalledWith({
       filePath,
+      sourceRevision: state.workspace.sourceRevision,
       nodeId: 'root.1',
       targetId: 'root.0',
       position: 'after'

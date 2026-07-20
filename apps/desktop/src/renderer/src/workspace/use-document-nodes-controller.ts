@@ -14,21 +14,32 @@ import {
   applySelectedSourceRange,
   canDocumentInteractWithSourceRange,
   createSourceRangeForSelection,
+  createSourceSelectionForRange,
   type EditorState
 } from '../editor/state'
+import { applyDocumentPlaceholderAnchorRange } from '../editor/state/document-targets'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 
 type DocumentNodesControllerApi = Pick<
   TylinaApi['documentIntelligence'],
-  'prepareDocumentNodeMove' | 'renderedSelectionBoxesForSourceRange'
+  | 'prepareDocumentNodeMove'
+  | 'prepareSourceCommand'
+  | 'renderedSelectionBoxesForSourceRange'
 >
 
 export interface DocumentNodeMoveRequest {
   filePath: string
+  sourceRevision: number
   nodeId: string
   targetId: string
   position: DocumentNodeMovePosition
+}
+
+export interface DocumentNodeInsertRequest {
+  filePath: string
+  sourceRevision: number
+  range: SourceRange
 }
 
 export type DocumentNodeMoveOutcome =
@@ -38,13 +49,22 @@ export type DocumentNodeMoveOutcome =
   | { status: 'blocked' }
   | { status: 'failed'; detail: string }
 
+interface PendingNodeQuickInsert {
+  rootPath: string
+  sourceRevision: number
+  filePath: string
+  offset: number
+}
+
 export function useDocumentNodesController({
   api,
   hasActiveSourceLens,
   editorState,
   editorStateRef,
   setEditorState,
-  sourceRepository
+  sourceRepository,
+  requestDocumentFocus,
+  requestQuickInsert
 }: {
   api: DocumentNodesControllerApi | undefined
   hasActiveSourceLens: () => boolean
@@ -52,13 +72,17 @@ export function useDocumentNodesController({
   editorStateRef: RefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
+  requestDocumentFocus(): void
+  requestQuickInsert(): void
 }): {
   previewBoxes: RenderedSelectionBox[]
   previewNode: (range: SourceRange | null) => void
   moveNode: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
+  insertNodeBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
 } {
   const [previewBoxes, setPreviewBoxes] = useState<RenderedSelectionBox[]>([])
   const previewRequestIdRef = useRef(0)
+  const pendingQuickInsertRef = useRef<PendingNodeQuickInsert | null>(null)
 
   const previewNode = useCallback((range: SourceRange | null): void => {
     const requestId = ++previewRequestIdRef.current
@@ -99,24 +123,73 @@ export function useDocumentNodesController({
     editorState.documentAnchor
   ])
 
+  useEffect(() => {
+    const pending = pendingQuickInsertRef.current
+    if (!pending) return
+    const range = editorState.selectedSourceRange
+    if (
+      editorState.activeEditingSurface !== 'document' ||
+      editorState.workspace.rootPath !== pending.rootPath
+    ) {
+      pendingQuickInsertRef.current = null
+      return
+    }
+    if (
+      editorState.workspace.sourceRevision !== pending.sourceRevision ||
+      !range ||
+      range.filePath !== pending.filePath ||
+      range.start.offset !== pending.offset ||
+      range.end.offset !== pending.offset
+    ) {
+      if (editorState.workspace.sourceRevision >= pending.sourceRevision) {
+        pendingQuickInsertRef.current = null
+      }
+      return
+    }
+    if (editorState.compileStatus === 'failed') {
+      pendingQuickInsertRef.current = null
+      return
+    }
+    if (editorState.selectedRenderedPositions.length === 0) return
+    pendingQuickInsertRef.current = null
+    requestQuickInsert()
+  }, [
+    editorState.activeEditingSurface,
+    editorState.compileStatus,
+    editorState.selectedRenderedPositions.length,
+    editorState.selectedSourceRange,
+    editorState.workspace.rootPath,
+    editorState.workspace.sourceRevision,
+    requestQuickInsert
+  ])
+
   const moveNode = useCallback(async (
     request: DocumentNodeMoveRequest
   ): Promise<DocumentNodeMoveOutcome> => {
     if (!api) return { status: 'failed', detail: 'Tinymist is not ready' }
     const state = editorStateRef.current
+    if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const repository = sourceRepository()
     if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
       return { status: 'blocked' }
     }
     const snapshot = repository.getSnapshot()
+    if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
     const file = snapshot.files.get(request.filePath)
     if (!file) return { status: 'stale' }
     const workspace = projectWorkspaceSourceSnapshot(state, snapshot).workspace
 
     try {
-      const plan = await api.prepareDocumentNodeMove({ workspace, ...request })
+      const plan = await api.prepareDocumentNodeMove({
+        workspace,
+        filePath: request.filePath,
+        nodeId: request.nodeId,
+        targetId: request.targetId,
+        position: request.position
+      })
       if (!plan) return { status: 'noop' }
       const current = editorStateRef.current
+      if (sourceRepository() !== repository) return { status: 'stale' }
       const currentSnapshot = repository.getSnapshot()
       const currentFile = currentSnapshot.files.get(request.filePath)
       if (
@@ -126,7 +199,7 @@ export function useDocumentNodesController({
         hasTransientSourceEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
-      const nextSource = applyDocumentNodeMovePlan(file.text.getText(), plan)
+      const nextSource = applyDocumentNodePlan(file.text.getText(), plan)
       if (nextSource === null) {
         return { status: 'failed', detail: 'Tinymist returned an invalid node move' }
       }
@@ -184,7 +257,131 @@ export function useDocumentNodesController({
     }
   }, [api, editorStateRef, hasActiveSourceLens, setEditorState, sourceRepository])
 
-  return { previewBoxes, previewNode, moveNode }
+  const insertNodeBelow = useCallback(async (
+    request: DocumentNodeInsertRequest
+  ): Promise<DocumentNodeMoveOutcome> => {
+    if (!api) return { status: 'failed', detail: 'Tinymist is not ready' }
+    const state = editorStateRef.current
+    if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
+    const repository = sourceRepository()
+    if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
+      return { status: 'blocked' }
+    }
+    const snapshot = repository.getSnapshot()
+    if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
+    const file = snapshot.files.get(request.filePath)
+    if (!file) return { status: 'stale' }
+    const source = file.text.getText()
+    const selection = createSourceSelectionForRange({
+      source,
+      mainFilePath: request.filePath,
+      selectedSourceRange: request.range
+    })
+    if (!selection || selection.start === selection.end) return { status: 'stale' }
+
+    try {
+      const plan = await api.prepareSourceCommand({
+        source,
+        startOffset: selection.start,
+        endOffset: selection.end,
+        command: 'insertParagraphBelow'
+      })
+      if (!plan) return { status: 'noop' }
+      const current = editorStateRef.current
+      if (sourceRepository() !== repository) return { status: 'stale' }
+      const currentSnapshot = repository.getSnapshot()
+      const currentFile = currentSnapshot.files.get(request.filePath)
+      if (
+        currentSnapshot.id !== snapshot.id ||
+        currentSnapshot.revision !== snapshot.revision ||
+        currentFile?.version !== file.version ||
+        hasTransientSourceEditing(current, repository, hasActiveSourceLens)
+      ) return { status: 'stale' }
+
+      const nextSource = applyDocumentNodePlan(source, plan)
+      if (nextSource === null) {
+        return { status: 'failed', detail: 'Tinymist returned an invalid node insertion' }
+      }
+      const selectedSourceRange = createSourceRangeForSelection({
+        source: nextSource,
+        mainFilePath: request.filePath,
+        selection: {
+          start: plan.selectionStartOffset,
+          end: plan.selectionEndOffset
+        }
+      })
+      if (!selectedSourceRange) {
+        return { status: 'failed', detail: 'Tinymist returned an invalid node selection' }
+      }
+
+      const result = repository.applyWorkspaceTextEdit({
+        workspaceId: currentSnapshot.id,
+        workspaceRevision: currentSnapshot.revision,
+        label: 'Insert document node',
+        code: 'tylina.documentNodes.insertBelow',
+        files: [{
+          filePath: request.filePath,
+          fileVersion: currentFile.version,
+          edits: plan.edits.map((edit) => ({
+            start: edit.startOffset,
+            end: edit.endOffset,
+            insert: edit.replacement
+          }))
+        }]
+      })
+      if (result.status === 'stale') return { status: 'stale' }
+      if (result.status === 'noop') return { status: 'noop' }
+      if (result.status === 'invalid') {
+        return { status: 'failed', detail: result.reason }
+      }
+
+      const returnToDocument =
+        current.activeEditingSurface === 'document' &&
+        canDocumentInteractWithSourceRange(current, request.range)
+      if (returnToDocument) {
+        pendingQuickInsertRef.current = {
+          rootPath: current.workspace.rootPath,
+          sourceRevision: result.snapshot.revision,
+          filePath: request.filePath,
+          offset: plan.selectionStartOffset
+        }
+      }
+      previewRequestIdRef.current += 1
+      setPreviewBoxes([])
+      setEditorState((latest) => {
+        const selected = applySelectedSourceRange(
+          projectWorkspaceSourceSnapshot(latest, result.snapshot),
+          selectedSourceRange
+        )
+        const next = {
+          ...selected,
+          sourceLensPreview: null,
+          documentComposition: null,
+          documentAnchor: null,
+          compileError: null
+        }
+        return returnToDocument
+          ? applyDocumentPlaceholderAnchorRange(next, selectedSourceRange)
+          : next
+      })
+      if (returnToDocument) requestDocumentFocus()
+      return { status: 'applied' }
+    } catch (error) {
+      return {
+        status: 'failed',
+        detail: error instanceof Error ? error.message : String(error)
+      }
+    }
+  }, [
+    api,
+    editorStateRef,
+    hasActiveSourceLens,
+    requestDocumentFocus,
+    setEditorState,
+    sourceRepository
+  ])
+
+  return { previewBoxes, previewNode, moveNode, insertNodeBelow }
 }
 
 function canPreviewDocumentNode(
@@ -218,7 +415,7 @@ function hasTransientSourceEditing(
   )
 }
 
-function applyDocumentNodeMovePlan(source: string, plan: SourceCommandPlan): string | null {
+function applyDocumentNodePlan(source: string, plan: SourceCommandPlan): string | null {
   if (
     !Number.isInteger(plan.selectionStartOffset) ||
     !Number.isInteger(plan.selectionEndOffset)

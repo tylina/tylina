@@ -494,7 +494,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const sidebarToolNavigation = useWorkspaceSidebarToolNavigation({
     documentIntelligence, editorState, editorStateRef, setEditorState,
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
-    sourceRepository: () => editorSourceRuntimeRef.current!.repository
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    requestQuickInsert: () => setQuickInsertOpenRequestId((id) => id + 1)
   })
   const exportController = useExportController({
     api: exportApi,
@@ -720,7 +721,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     onInsertImage: (command) => insertImageCommandRef.current(command),
     onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current()
   })
-
   const documentPrefixAreaNode = (
     <ConnectedDocumentPrefixArea
       state={editorState} repository={sourceRepository} controller={documentPrefixArea}
@@ -728,7 +728,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       onUndo={() => editorHistoryCommandRef.current('undo')} onRedo={() => editorHistoryCommandRef.current('redo')}
     />
   )
-
   const documentPane = (
     <DocumentPane
       state={editorState}
@@ -856,7 +855,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           onInsertCitation: bibliographyController.insertCitation,
           onCopy: handleCopyWorkspaceText,
           onPreviewDocumentNode: sidebarToolNavigation.documentNodes.previewNode,
-          onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode
+          onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode,
+          onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow
         }}
       />
       {!isWorkspaceTerminalMaximized ? (

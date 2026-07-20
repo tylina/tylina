@@ -449,7 +449,7 @@
 .documentNodeRow {
   position: relative;
   display: grid;
-  grid-template-columns: 14px 13px minmax(0, 1fr) 42px;
+  grid-template-columns: 14px 13px minmax(0, 1fr);
   align-items: center;
   min-width: 0;
   min-height: 38px;
@@ -579,7 +579,7 @@
 
 .documentNodeSelect strong {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 560;
   line-height: 1.35;
 }
@@ -595,15 +595,23 @@
 }
 
 .documentNodeActions {
+  position: absolute;
+  top: 50%;
+  right: 3px;
   display: grid;
-  grid-template-columns: repeat(2, 19px);
+  grid-template-columns: repeat(3, 19px);
   gap: 1px;
+  padding-left: 7px;
+  background: linear-gradient(90deg, transparent, var(--tylina-surface-hover) 7px);
   opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 .documentNodeRow:hover .documentNodeActions,
 .documentNodeRow:focus-within .documentNodeActions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .documentNodeActions button {
