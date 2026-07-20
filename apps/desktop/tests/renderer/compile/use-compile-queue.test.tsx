@@ -13,6 +13,8 @@ import {
   createInitialLoadingEditorState,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
+import { IncrementalSvgRenderInterruptedError } from
+  '../../../src/renderer/src/document/preview-pane-types'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -27,6 +29,12 @@ interface CompileHarness {
   setEditorState(updater: (state: EditorState) => EditorState): void
 }
 
+interface CompileRequest {
+  workspace: EditorState['workspace']
+  full: boolean
+  deferred: DeferredFrame
+}
+
 const mountedRoots: Array<ReturnType<typeof createRoot>> = []
 
 afterEach(() => {
@@ -39,64 +47,12 @@ afterEach(() => {
 
 describe('editor compile queue', () => {
   test('keeps a produced incremental frame until the DOM renderer acknowledges it', async () => {
-    const compileRequests: Array<{
-      workspace: EditorState['workspace']
-      full: boolean
-      deferred: DeferredFrame
-    }> = []
-    let harness: CompileHarness | null = null
-    const initialState = createInitialLoadingEditorState('First')
-    const container = document.createElement('div')
-    const root = createRoot(container)
-    const documentIntelligence = {
-      compileToIncrementalSvgFrame({
-        workspace,
-        full
-      }: {
-        workspace: EditorState['workspace']
-        full: boolean
-      }) {
-        return new Promise<IncrementalSvgFrame>((resolve) => {
-          compileRequests.push({ workspace, full, deferred: { resolve } })
-        })
-      }
-    }
-    mountedRoots.push(root)
-
-    function Harness(): null {
-      const [editorState, setEditorState] = useState(initialState)
-      const editorStateRef = useRef(editorState)
-      editorStateRef.current = editorState
-      const controller = useEditorCompileQueue({
-        documentIntelligence,
-        editorState,
-        editorStateRef,
-        setEditorState,
-        hasLoadedWorkspaceSession: true,
-        isBrowsingWorkspaceWithoutMain: false
-      })
-
-      harness = {
-        controller,
-        editorState,
-        setEditorState(updater) {
-          setEditorState((currentState) => {
-            const nextState = updater(currentState)
-            editorStateRef.current = nextState
-            return nextState
-          })
-        }
-      }
-      return null
-    }
-
-    await act(async () => {
-      root.render(<Harness />)
-    })
+    const mounted = await mountCompileHarness(createInitialLoadingEditorState('First'))
+    const { compileRequests } = mounted
     expect(compileRequests).toHaveLength(1)
 
     act(() => {
-      requireHarness(harness).setEditorState((state) => ({
+      requireHarness(mounted.harness).setEditorState((state) => ({
         ...state,
         workspace: {
           ...state.workspace,
@@ -123,40 +79,191 @@ describe('editor compile queue', () => {
     })
 
     expect(
-      requireHarness(harness).controller.incrementalSvgRenderJob?.frame.sourceRevision
+      requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.frame.sourceRevision
     ).toBe(0)
     expect(compileRequests).toHaveLength(1)
 
-    const firstJob = requireHarness(harness).controller.incrementalSvgRenderJob
+    const firstJob = requireHarness(mounted.harness).controller.incrementalSvgRenderJob
     expect(firstJob).not.toBeNull()
     if (!firstJob) {
       return
     }
 
     await act(async () => {
-      requireHarness(harness).controller.handleIncrementalSvgRenderResult(firstJob.request, {
-        sourceRevision: 0,
-        pages: [{
-          pageIndex: 0,
-          pageSize: { width: 160, height: 90 },
-          pageOffset: { x: 0, y: 0 }
-        }]
-      })
+      requireHarness(mounted.harness).controller.handleIncrementalSvgRenderResult(
+        firstJob.request,
+        {
+          sourceRevision: 0,
+          pages: [{
+            pageIndex: 0,
+            pageSize: { width: 160, height: 90 },
+            pageOffset: { x: 0, y: 0 }
+          }]
+        }
+      )
       await Promise.resolve()
       await Promise.resolve()
     })
 
     expect(compileRequests).toHaveLength(2)
     expect(compileRequests[1]?.workspace.sourceRevision).toBe(1)
-    expect(requireHarness(harness).editorState.workspace.sourceRevision).toBe(1)
-    expect(requireHarness(harness).editorState.preview.snapshot.sourceRevision).toBe(0)
-    expect(requireHarness(harness).editorState.compileStatus).toBe('compiling')
+    expect(requireHarness(mounted.harness).editorState.workspace.sourceRevision).toBe(1)
+    expect(requireHarness(mounted.harness).editorState.preview.snapshot.sourceRevision).toBe(0)
+    expect(requireHarness(mounted.harness).editorState.compileStatus).toBe('compiling')
+  })
+
+  test('requests another full frame when the initial render is interrupted', async () => {
+    const mounted = await mountCompileHarness(createInitialLoadingEditorState('Text'))
+    const { compileRequests } = mounted
+    expect(compileRequests).toHaveLength(1)
+    expect(compileRequests[0]?.full).toBe(true)
+
+    await act(async () => {
+      compileRequests[0]?.deferred.resolve(createFrame(0, 'new', 'initial'))
+      await Promise.resolve()
+    })
+    const interruptedJob = requireHarness(
+      mounted.harness
+    ).controller.incrementalSvgRenderJob
+    expect(interruptedJob).not.toBeNull()
+    if (!interruptedJob) return
+
+    await act(async () => {
+      requireHarness(mounted.harness).controller.handleIncrementalSvgRenderError(
+        interruptedJob.request,
+        new IncrementalSvgRenderInterruptedError()
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(compileRequests).toHaveLength(2)
+    expect(compileRequests[1]?.full).toBe(true)
+    expect(compileRequests[1]?.workspace.sourceRevision).toBe(0)
+  })
+
+  test('retries a failed full render once before reporting a preview error', async () => {
+    const mounted = await mountCompileHarness(createInitialLoadingEditorState('Text'))
+    const { compileRequests } = mounted
+    await act(async () => {
+      compileRequests[0]?.deferred.resolve(createFrame(0, 'new', 'initial'))
+      await Promise.resolve()
+    })
+    const firstJob = requireHarness(mounted.harness).controller.incrementalSvgRenderJob
+    expect(firstJob).not.toBeNull()
+    if (!firstJob) return
+
+    await act(async () => {
+      requireHarness(mounted.harness).controller.handleIncrementalSvgRenderError(
+        firstJob.request,
+        new Error('renderer unavailable')
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(compileRequests).toHaveLength(2)
+    expect(compileRequests[1]?.full).toBe(true)
+
+    await act(async () => {
+      compileRequests[1]?.deferred.resolve(createFrame(0, 'new', 'retry'))
+      await Promise.resolve()
+    })
+    const retryJob = requireHarness(mounted.harness).controller.incrementalSvgRenderJob
+    expect(retryJob).not.toBeNull()
+    if (!retryJob) return
+
+    await act(async () => {
+      requireHarness(mounted.harness).controller.handleIncrementalSvgRenderError(
+        retryJob.request,
+        new Error('renderer still unavailable')
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(compileRequests).toHaveLength(2)
+    expect(requireHarness(mounted.harness).editorState.compileStatus).toBe(
+      'first-render-failed'
+    )
+    expect(requireHarness(mounted.harness).editorState.compileError).toBe(
+      'Preview rendering failed: renderer still unavailable'
+    )
   })
 })
 
-function requireHarness(harness: CompileHarness | null): CompileHarness {
-  if (!harness) {
+async function mountCompileHarness(initialState: EditorState): Promise<{
+  compileRequests: CompileRequest[]
+  harness: { current: CompileHarness | null }
+}> {
+  const compileRequests: CompileRequest[] = []
+  const harness: { current: CompileHarness | null } = { current: null }
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const documentIntelligence = {
+    compileToIncrementalSvgFrame({
+      workspace,
+      full
+    }: {
+      workspace: EditorState['workspace']
+      full: boolean
+    }) {
+      return new Promise<IncrementalSvgFrame>((resolve) => {
+        compileRequests.push({ workspace, full, deferred: { resolve } })
+      })
+    }
+  }
+  mountedRoots.push(root)
+
+  function Harness(): null {
+    const [editorState, setEditorState] = useState(initialState)
+    const editorStateRef = useRef(editorState)
+    editorStateRef.current = editorState
+    const controller = useEditorCompileQueue({
+      documentIntelligence,
+      editorState,
+      editorStateRef,
+      setEditorState,
+      hasLoadedWorkspaceSession: true,
+      isBrowsingWorkspaceWithoutMain: false
+    })
+
+    harness.current = {
+      controller,
+      editorState,
+      setEditorState(updater) {
+        setEditorState((currentState) => {
+          const nextState = updater(currentState)
+          editorStateRef.current = nextState
+          return nextState
+        })
+      }
+    }
+    return null
+  }
+
+  await act(async () => {
+    root.render(<Harness />)
+  })
+  return { compileRequests, harness }
+}
+
+function createFrame(
+  sourceRevision: number,
+  frameKind: IncrementalSvgFrame['frameKind'],
+  payload: string
+): IncrementalSvgFrame {
+  const framePayload = `${frameKind},${payload}`
+  return {
+    sourceRevision,
+    frameKind,
+    frameBase64: btoa(framePayload),
+    byteLength: framePayload.length
+  }
+}
+
+function requireHarness(harness: { current: CompileHarness | null }): CompileHarness {
+  if (!harness.current) {
     throw new Error('compile harness is not mounted')
   }
-  return harness
+  return harness.current
 }

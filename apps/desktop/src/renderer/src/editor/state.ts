@@ -144,7 +144,11 @@ export {
   activateSourceEditingSurface,
   setEditorMode
 } from './state/mode'
-export { markEditorCompileFailed, markEditorCompiling } from './state/status'
+export {
+  markEditorCompileFailed,
+  markEditorCompiling,
+  markEditorPreviewRenderFailed
+} from './state/status'
 
 export {
   applyDocumentCaretMappingResult,

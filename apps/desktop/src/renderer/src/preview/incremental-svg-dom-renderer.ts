@@ -87,7 +87,6 @@ export interface IncrementalSvgDomRenderer {
 }
 
 export interface IncrementalSvgDomRendererDisposeOptions {
-  releaseSession?: boolean
   clearRoot?: boolean
 }
 
@@ -143,28 +142,30 @@ export async function createIncrementalSvgDomRenderer({
       }
     }
 
-    const patchSvg = typstRenderer.render_svg_diff(
-      currentSession,
-      currentRenderWindow.loX,
-      currentRenderWindow.loY,
-      currentRenderWindow.hiX,
-      currentRenderWindow.hiY
-    )
-    const renderedSvg = rebuildFromSession
-      ? typstRenderer.svg_data(currentSession)
-      : patchSvg
     const replacesExistingSvg = replaceExistingSvg || rebuildFromSession
     let recoveredFromSession = rebuildFromSession
-    try {
-      applySvgPatch(rootElement, renderedSvg, { replaceExisting: replacesExistingSvg })
-    } catch (error) {
-      if (replacesExistingSvg) {
-        throw error
-      }
+    if (rebuildFromSession) {
       applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
         replaceExisting: true
       })
-      recoveredFromSession = true
+    } else {
+      try {
+        const renderedSvg = typstRenderer.render_svg_diff(
+          currentSession,
+          currentRenderWindow.loX,
+          currentRenderWindow.loY,
+          currentRenderWindow.hiX,
+          currentRenderWindow.hiY
+        )
+        applySvgPatch(rootElement, renderedSvg, {
+          replaceExisting: replacesExistingSvg
+        })
+      } catch {
+        applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
+          replaceExisting: true
+        })
+        recoveredFromSession = true
+      }
     }
     let renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
     const emptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
@@ -173,13 +174,19 @@ export async function createIncrementalSvgDomRenderer({
     )
     const lostPageStructure =
       !recoveredFromSession &&
-      frameKind === 'diff-v1' &&
       !doesRenderedPageLayoutMatchSession(renderedLayout, layout)
     if (lostPageContent || lostPageStructure) {
       applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
         replaceExisting: true
       })
+      recoveredFromSession = true
       renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
+    }
+    if (
+      recoveredFromSession &&
+      !doesRenderedPageLayoutMatchSession(renderedLayout, layout)
+    ) {
+      throw new Error(createFullSvgLayoutMismatchMessage(renderedLayout, layout))
     }
     knownEmptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
     renderedLayout ??= layout
@@ -238,7 +245,6 @@ export async function createIncrementalSvgDomRenderer({
         initialized = true
         lastSourceRevision = frame.sourceRevision
         lastFrameKind = frame.frameKind
-
         const result = renderCurrentWindow(
           currentSession,
           frameRenderWindowForCurrentDocument,
@@ -280,9 +286,7 @@ export async function createIncrementalSvgDomRenderer({
       if (session) {
         const sessionToFree = session
         session = null
-        if (options.releaseSession ?? true) {
-          freeRenderSession(sessionToFree)
-        }
+        freeRenderSession(sessionToFree)
       }
       if (options.clearRoot ?? true) {
         rootElement.replaceChildren()
@@ -352,10 +356,28 @@ function doesRenderedPageLayoutMatchSession(
     return Boolean(
       sessionPage &&
       page.pageIndex === sessionPage.pageIndex &&
-      Math.abs(page.pageSize.width - sessionPage.pageSize.width) <= 0.001 &&
-      Math.abs(page.pageSize.height - sessionPage.pageSize.height) <= 0.001
+      page.pageSize.width === createTypstSvgPageDimension(sessionPage.pageSize.width) &&
+      page.pageSize.height === createTypstSvgPageDimension(sessionPage.pageSize.height)
     )
   })
+}
+
+function createTypstSvgPageDimension(value: number): number {
+  return Math.max(1, Math.ceil(value))
+}
+
+function createFullSvgLayoutMismatchMessage(
+  renderedLayout: IncrementalSvgDocumentLayout | null,
+  sessionLayout: IncrementalSvgDocumentLayout
+): string {
+  const formatPages = (layout: IncrementalSvgDocumentLayout | null): string =>
+    layout
+      ? `${layout.pageCount} [${layout.pages.map((page) =>
+          `${page.pageSize.width}x${page.pageSize.height}`
+        ).join(', ')}]`
+      : 'unreadable'
+  return 'Full Typst SVG does not match the render session page layout: ' +
+    `rendered ${formatPages(renderedLayout)}, session ${formatPages(sessionLayout)}`
 }
 
 function freeRenderSession(session: RenderSession): void {

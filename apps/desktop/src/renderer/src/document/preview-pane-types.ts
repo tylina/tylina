@@ -46,6 +46,13 @@ export interface IncrementalSvgRenderJob {
   frame: IncrementalSvgFrame
 }
 
+export class IncrementalSvgRenderInterruptedError extends Error {
+  constructor() {
+    super('Incremental SVG rendering was interrupted before acknowledgement')
+    this.name = 'IncrementalSvgRenderInterruptedError'
+  }
+}
+
 export interface PreviewPaneProps {
   lines: string[]
   svgPages: EditorState['preview']['svgPages']

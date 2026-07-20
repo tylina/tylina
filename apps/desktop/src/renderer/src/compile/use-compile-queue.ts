@@ -11,6 +11,7 @@ import {
   createEditorCompileRequestKey,
   markEditorCompileFailed,
   markEditorCompiling,
+  markEditorPreviewRenderFailed,
   type EditorState,
   type IncrementalSvgRenderStateResult
 } from '../editor/state'
@@ -25,6 +26,7 @@ import {
   type EditorCompileQueueRequest
 } from './flow'
 import type { IncrementalSvgRenderJob } from '../document/preview-pane'
+import { IncrementalSvgRenderInterruptedError } from '../document/preview-pane-types'
 
 type IncrementalSvgCompileProvider = Pick<
   TylinaApi['documentIntelligence'],
@@ -64,6 +66,7 @@ export function useEditorCompileQueue({
     queueKey: string
     resolve: () => void
   } | null>(null)
+  const fullRenderRetryRequestKeyRef = useRef<string | null>(null)
   const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
     useState<IncrementalSvgRenderJob | null>(null)
   const compileRequestKey = createEditorCompileRequestKey(editorState)
@@ -111,6 +114,9 @@ export function useEditorCompileQueue({
         })
       },
       onReject: (request, error) => {
+        if (fullRenderRetryRequestKeyRef.current === request.requestKey) {
+          fullRenderRetryRequestKeyRef.current = null
+        }
         setEditorState((currentState) =>
           canApplyEditorCompileResult(currentState, request)
             ? markEditorCompileFailed(currentState, createCompileErrorSummary(error))
@@ -155,6 +161,9 @@ export function useEditorCompileQueue({
     request: EditorCompileQueueRequest,
     result: IncrementalSvgRenderStateResult
   ): void => {
+    if (fullRenderRetryRequestKeyRef.current === request.requestKey) {
+      fullRenderRetryRequestKeyRef.current = null
+    }
     setIncrementalSvgRenderJob((currentJob) =>
       currentJob?.request.queueKey === request.queueKey ? null : currentJob
     )
@@ -176,17 +185,41 @@ export function useEditorCompileQueue({
     setIncrementalSvgRenderJob((currentJob) =>
       currentJob?.request.queueKey === request.queueKey ? null : currentJob
     )
-    if (request.baseSourceRevision !== null) {
-      compileQueueRef.current?.enqueue(
-        createEditorCompileQueueRequest(editorStateRef.current, {
-          forceFullRender: true
-        })
-      )
+    const requiresFullRender =
+      request.baseSourceRevision !== null ||
+      error instanceof IncrementalSvgRenderInterruptedError
+    if (requiresFullRender) {
+      if (canMergeEditorIncrementalFrame(editorStateRef.current, request)) {
+        compileQueueRef.current?.enqueueAfterActive(createEditorCompileQueueRequest(
+          editorStateRef.current,
+          { forceFullRender: true }
+        ))
+      }
       acknowledgeIncrementalSvgRender(request)
       return
     }
 
-    console.error('Incremental SVG render failed after full render reset', error)
+    const currentState = editorStateRef.current
+    if (canMergeEditorIncrementalFrame(currentState, request)) {
+      const retryRequest = createEditorCompileQueueRequest(currentState, {
+        forceFullRender: true
+      })
+      if (fullRenderRetryRequestKeyRef.current !== retryRequest.requestKey) {
+        fullRenderRetryRequestKeyRef.current = retryRequest.requestKey
+        compileQueueRef.current?.enqueueAfterActive(retryRequest)
+        acknowledgeIncrementalSvgRender(request)
+        return
+      }
+    }
+
+    setEditorState((currentState) =>
+      canApplyEditorCompileResult(currentState, request)
+        ? markEditorPreviewRenderFailed(
+            currentState,
+            createPreviewRenderErrorSummary(error)
+          )
+        : currentState
+    )
     acknowledgeIncrementalSvgRender(request)
   }, [acknowledgeIncrementalSvgRender, editorStateRef])
 
@@ -208,4 +241,11 @@ export function useEditorCompileQueue({
     handleIncrementalSvgRenderError,
     handleIncrementalSvgRendererReset
   }
+}
+
+function createPreviewRenderErrorSummary(error: unknown): string {
+  const detail = error instanceof Error ? error.message.trim() : String(error).trim()
+  return detail
+    ? `Preview rendering failed: ${detail}`
+    : 'Preview rendering failed'
 }

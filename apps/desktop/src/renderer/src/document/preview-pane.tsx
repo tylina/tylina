@@ -40,7 +40,10 @@ import { SlidesModeControls, useSlidesModeController } from './slides-mode'
 import { useDocumentInputFocus } from './use-document-input-focus'
 import { useDocumentLinkNavigation } from './use-document-link-navigation'
 import { useDocumentScrollReveal } from './use-document-scroll-reveal'
-import type { PreviewPaneProps } from './preview-pane-types'
+import {
+  IncrementalSvgRenderInterruptedError,
+  type PreviewPaneProps
+} from './preview-pane-types'
 import { translate } from '../../../shared/locale'
 
 export { WorkspaceNoMainDocumentSurface } from './preview-overlays'
@@ -275,13 +278,11 @@ export function PreviewPane({
   }
 
   const resetIncrementalSvgDomRenderer = ({
-    releaseSession = true,
     clearRoot = true
   }: {
-    releaseSession?: boolean
     clearRoot?: boolean
   } = {}): void => {
-    incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })
+    incrementalSvgRendererRef.current?.dispose({ clearRoot })
     incrementalSvgRendererRef.current = null
     incrementalSvgRenderJobKeyRef.current = null
     incrementalSvgRehydrateRequestKeyRef.current = null
@@ -327,9 +328,14 @@ export function PreviewPane({
     let cancelled = false
     let settled = false
     const applyFrame = async (): Promise<void> => {
-      const renderer =
-        incrementalSvgRendererRef.current ??
+      const existingRenderer = incrementalSvgRendererRef.current
+      const renderer = existingRenderer ??
         (await createIncrementalSvgDomRenderer({ rootElement }))
+      if (cancelled) {
+        if (!existingRenderer) renderer.dispose()
+        return
+      }
+
       incrementalSvgRendererRef.current = renderer
       const renderResult = await renderer.applyFrame(incrementalSvgRenderJob.frame)
       if (cancelled) {
@@ -348,7 +354,7 @@ export function PreviewPane({
     void applyFrame().catch((error) => {
       if (!cancelled) {
         settled = true
-        resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })
+        resetIncrementalSvgDomRenderer({ clearRoot: false })
         onIncrementalSvgRenderError(incrementalSvgRenderJob.request, error)
       }
     })
@@ -358,7 +364,7 @@ export function PreviewPane({
       if (!settled) {
         onIncrementalSvgRenderError(
           incrementalSvgRenderJob.request,
-          new Error('Incremental SVG rendering was interrupted before acknowledgement')
+          new IncrementalSvgRenderInterruptedError()
         )
       }
     }

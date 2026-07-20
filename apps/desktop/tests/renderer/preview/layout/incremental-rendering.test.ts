@@ -91,14 +91,14 @@ describe('Typst preview layout CSS: incremental rendering', () => {
     expect(previewPaneSource).toContain('const resetIncrementalSvgDomRenderer = ({')
     expect(previewPaneSource).toContain('incrementalSvgRendererRef.current = null')
     expect(previewPaneSource).toContain(
-      'incrementalSvgRendererRef.current?.dispose({ releaseSession, clearRoot })'
+      'incrementalSvgRendererRef.current?.dispose({ clearRoot })'
     )
     expect(renderEffectCatchSource).toContain(
-      'resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })'
+      'resetIncrementalSvgDomRenderer({ clearRoot: false })'
     )
     expect(
       renderEffectCatchSource.indexOf(
-        'resetIncrementalSvgDomRenderer({ releaseSession: false, clearRoot: false })'
+        'resetIncrementalSvgDomRenderer({ clearRoot: false })'
       )
     ).toBeLessThan(
       renderEffectCatchSource.indexOf('onIncrementalSvgRenderError')

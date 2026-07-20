@@ -49,6 +49,19 @@ export function markEditorCompileFailed(state: EditorState, compileError: string
   return { ...state, compileStatus, compileError }
 }
 
+export function markEditorPreviewRenderFailed(
+  state: EditorState,
+  renderError: string
+): EditorState {
+  const compileStatus: CompileStatus =
+    state.preview.kind === 'loading' ? 'first-render-failed' : 'failed'
+  if (state.compileStatus === compileStatus && state.compileError === renderError) {
+    return state
+  }
+
+  return { ...state, compileStatus, compileError: renderError }
+}
+
 function markDocumentCompositionPreviewCompileFailed(
   state: EditorState,
   patch: DocumentCompositionPreviewPatch

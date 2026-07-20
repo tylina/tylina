@@ -207,6 +207,9 @@ input intent
 
 这不是时间延迟式 debounce。中间 compile request 可以合并，中间用户编辑不能合并丢失。
 
+Compile request identity 只使用 workspace identity、canonical revision、transient session 与递增 draft revision。
+不能把整份 draft source 或 workspace files 序列化进调度 key。
+
 Document 删除是唯一的提交前 compile gate：renderer 先把 exact removal 投影到 transient workspace，sidecar 只返回 valid/error，不生成 SVG；
 valid 后再把同一 range 同步提交给 repository。其它普通输入仍先写 canonical source，不能套用这条 gate。
 
@@ -234,10 +237,17 @@ SVG frame 按 XML/SVG 文档解析，不能借 HTML fragment parser 改写 names
 增量 patch 后若原本非空的复用页丢失可渲染内容，
 renderer 必须立即从同一 session 导出完整 SVG 原子替换；
 不能保留损坏 DOM，也不能要求用户切换模式来恢复。
+首个 `new` frame 也必须核对 session 中的页数和逐页尺寸；
+渲染失败后释放失效 session，但保留最近成功 DOM。
 
 Canvas、PNG 或其它 raster 可以用于缩略图、离屏缓存或专门 viewer，但不能成为默认 Document 视觉层。
 
-渲染 root 在 loading、模式切换和 frame 更新间必须稳定。不能把新 frame patch 到已经脱离 DOM 的旧 root，也不能因为只渲染 viewport 而让视窗外页面永久空白。
+渲染 root 在 loading、模式切换和 frame 更新间必须稳定。
+不能把新 frame patch 到已经脱离 DOM 的旧 root；
+异步创建完成时若原 root 已卸载，必须立即释放新 renderer 与 session。
+被 root 重挂载打断的 frame 必须明确确认，并请求 fresh full frame，不能让 compile queue 永久等待。
+Full frame 的 DOM 渲染失败只允许有上限的 fresh-session 重试；重试耗尽后显示 preview error，不能无限 loading。
+不能因为只渲染 viewport 而让视窗外页面永久空白。
 
 Slides Mode 复用同一个 long-lived incremental SVG root、真实 page metadata 与 Document overlay 管线：
 renderer 按当前物理页的 offset/size 裁切并缩放共享 SVG，只挂载当前页的 interaction overlay，而不是编译第二份 preview、生成页面图片或从可见 DOM 猜页。

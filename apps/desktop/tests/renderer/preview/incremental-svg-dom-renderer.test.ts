@@ -25,7 +25,7 @@ const rendererWasm = readFileSync(
 )
 
 function createPatchableSvg(dataWindow = ''): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" data-window="${dataWindow}"><defs class="glyph"></defs><defs class="clip-path"></defs><style data-reuse="1"></style><g data-tid="page"><rect width="1" height="1"/></g></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="480" data-window="${dataWindow}"><defs class="glyph"></defs><defs class="clip-path"></defs><style data-reuse="1"></style><g class="typst-page" data-tid="page" data-page-width="240" data-page-height="480"><rect width="1" height="1"/></g></svg>`
 }
 
 function createTwoPageTypstSvg(): string {
@@ -43,6 +43,19 @@ function createReusableTwoPageTypstSvg({ secondPageText = 'two' } = {}): string 
     <g class="typst-page" data-tid="page-one" data-reuse-from="page-one" data-page-width="200" data-page-height="100"><text>one</text></g>
     <g class="typst-page" data-tid="page-two" data-reuse-from="page-two" data-page-width="200" data-page-height="100"><text>${secondPageText}</text></g>
   </svg>`
+}
+
+function createUniformPageTypstSvg(pageCount: number, width: number, height: number): string {
+  const pages = Array.from(
+    { length: pageCount },
+    (_, index) =>
+      `<g class="typst-page" data-tid="page-${index}" ` +
+      `data-page-width="${width}" data-page-height="${height}">` +
+      `<rect width="${width}" height="${height}"/></g>`
+  ).join('')
+  return '<svg xmlns="http://www.w3.org/2000/svg">' +
+    '<defs class="glyph"></defs><defs class="clip-path"></defs>' +
+    `<style data-reuse="1"></style>${pages}</svg>`
 }
 
 describe('incremental SVG DOM renderer', () => {
@@ -458,7 +471,7 @@ describe('incremental SVG DOM renderer', () => {
         hiY: number
       ) => {
         renderSvgDiffCalls.push([loX, loY, hiX, hiY])
-        return '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+        return createUniformPageTypstSvg(1, 240, 180)
       }
     }
     const rootElement = document.createElement('div')
@@ -579,8 +592,7 @@ describe('incremental SVG DOM renderer', () => {
       manipulate_data: (_session: (typeof sessions)[number], action: string) => {
         manipulateDataActions.push(action)
       },
-      render_svg_diff: () =>
-        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+      render_svg_diff: () => createUniformPageTypstSvg(1, 240, 180)
     }
     const rootElement = document.createElement('div')
     const renderer = await createIncrementalSvgDomRenderer({
@@ -696,8 +708,7 @@ describe('incremental SVG DOM renderer', () => {
       create_session: () => fakeSession,
       reset: () => undefined,
       manipulate_data: () => undefined,
-      render_svg_diff: () =>
-        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+      render_svg_diff: () => createUniformPageTypstSvg(1, 240, 180)
     }
     const rootElement = document.createElement('div')
     const renderer = await createIncrementalSvgDomRenderer({
@@ -720,7 +731,7 @@ describe('incremental SVG DOM renderer', () => {
     warnSpy.mockRestore()
   })
 
-  test('can abandon a borrowed render session during error recovery without clearing the last SVG', async () => {
+  test('releases a render session without clearing the last SVG', async () => {
     let freeCalls = 0
     const fakeSession = {
       doc_width: 240,
@@ -737,8 +748,7 @@ describe('incremental SVG DOM renderer', () => {
       create_session: () => fakeSession,
       reset: () => undefined,
       manipulate_data: () => undefined,
-      render_svg_diff: () =>
-        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180"></svg>'
+      render_svg_diff: () => createUniformPageTypstSvg(1, 240, 180)
     }
     const rootElement = document.createElement('div')
     const renderer = await createIncrementalSvgDomRenderer({
@@ -755,9 +765,9 @@ describe('incremental SVG DOM renderer', () => {
 
     const svgElementBeforeDispose = rootElement.querySelector('svg')
 
-    renderer.dispose({ releaseSession: false, clearRoot: false })
+    renderer.dispose({ clearRoot: false })
 
-    expect(freeCalls).toBe(0)
+    expect(freeCalls).toBe(1)
     expect(rootElement.querySelector('svg')).toBe(svgElementBeforeDispose)
     await expect(renderer.renderWindow()).rejects.toThrow(
       'Cannot render an incremental SVG viewport after disposal'
@@ -786,7 +796,7 @@ describe('incremental SVG DOM renderer', () => {
         visibleSvgDuringRender.push(
           rootElement.querySelector('svg')?.getAttribute('data-frame') ?? null
         )
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" data-frame="${currentFrameLabel}"></svg>`
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="180" data-frame="${currentFrameLabel}"><g class="typst-page" data-page-width="240" data-page-height="180"><rect width="1" height="1"/></g></svg>`
       }
     }
     const rootElement = document.createElement('div')
@@ -813,7 +823,7 @@ describe('incremental SVG DOM renderer', () => {
     expect(rootElement.querySelector('svg')?.getAttribute('data-frame')).toBe('second')
   })
 
-  test('renders a full window once when an incremental frame changes document layout', async () => {
+  test('rebuilds directly from the session when an incremental frame changes layout', async () => {
     const renderSvgDiffCalls: Array<[number, number, number, number]> = []
     const textDecoder = new TextDecoder()
     const fakeSession = {
@@ -851,7 +861,11 @@ describe('incremental SVG DOM renderer', () => {
         renderSvgDiffCalls.push([loX, loY, hiX, hiY])
         return createPatchableSvg(`${loX},${loY},${hiX},${hiY}`)
       },
-      svg_data: () => createPatchableSvg('full-session')
+      svg_data: vi.fn(() => createUniformPageTypstSvg(
+        fakeSession.pageCount,
+        240,
+        fakeSession.doc_height
+      ))
     }
     const rootElement = document.createElement('div')
     const renderer = await createIncrementalSvgDomRenderer({
@@ -894,15 +908,8 @@ describe('incremental SVG DOM renderer', () => {
       viewportWindow
     )
 
-    expect(renderSvgDiffCalls[0]).toEqual([0, 0, 240, 180])
-    expect(renderSvgDiffCalls[1]?.[0]).toBe(0)
-    expect(renderSvgDiffCalls[1]?.[1]).toBe(0)
-    expect(renderSvgDiffCalls[1]?.[2]).toBeGreaterThan(1e20)
-    expect(renderSvgDiffCalls[1]?.[3]).toBeGreaterThan(1e20)
-    expect(renderSvgDiffCalls[2]?.[0]).toBe(0)
-    expect(renderSvgDiffCalls[2]?.[1]).toBe(0)
-    expect(renderSvgDiffCalls[2]?.[2]).toBeGreaterThan(1e20)
-    expect(renderSvgDiffCalls[2]?.[3]).toBeGreaterThan(1e20)
+    expect(renderSvgDiffCalls).toEqual([[0, 0, 240, 180]])
+    expect(fakeRenderer.svg_data).toHaveBeenCalledTimes(2)
   })
 
   test('converts the visible document viewport into a clamped typst render window', () => {

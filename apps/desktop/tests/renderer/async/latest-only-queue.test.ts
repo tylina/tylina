@@ -134,4 +134,38 @@ describe('latest only async queue', () => {
 
     expect(started).toEqual(['A', 'B'])
   })
+
+  test('can explicitly rerun the active request after acknowledgement', async () => {
+    const started: string[] = []
+    let acknowledgeFirstResult: () => void = () => undefined
+
+    const queue = createLatestOnlyAsyncQueue<string, string>({
+      getKey: (request) => request,
+      async run(request) {
+        started.push(request)
+        return `${request}:done`
+      },
+      async onResolve() {
+        if (started.length === 1) {
+          await new Promise<void>((resolve) => {
+            acknowledgeFirstResult = resolve
+          })
+        }
+      },
+      onReject() {
+        throw new Error('queue request should not reject in this test')
+      }
+    })
+
+    queue.enqueue('A')
+    await flushAsyncQueue()
+    queue.enqueue('A')
+    queue.enqueueAfterActive('A')
+    expect(started).toEqual(['A'])
+
+    acknowledgeFirstResult()
+    await flushAsyncQueue()
+
+    expect(started).toEqual(['A', 'A'])
+  })
 })
