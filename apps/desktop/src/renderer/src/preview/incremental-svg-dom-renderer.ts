@@ -142,18 +142,35 @@ export async function createIncrementalSvgDomRenderer({
       ? typstRenderer.svg_data(currentSession)
       : patchSvg
     const replacesExistingSvg = replaceExistingSvg || rebuildFromSession
-    applySvgPatch(rootElement, renderedSvg, { replaceExisting: replacesExistingSvg })
-    const emptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
-    const lostPageContent = !replacesExistingSvg && [...emptyPageIdentities].some(
-      (identity) => !knownEmptyPageIdentities.has(identity)
-    )
-    if (lostPageContent) {
+    let recoveredFromSession = rebuildFromSession
+    try {
+      applySvgPatch(rootElement, renderedSvg, { replaceExisting: replacesExistingSvg })
+    } catch (error) {
+      if (replacesExistingSvg) {
+        throw error
+      }
       applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
         replaceExisting: true
       })
+      recoveredFromSession = true
+    }
+    let renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
+    const emptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
+    const lostPageContent = !recoveredFromSession && [...emptyPageIdentities].some(
+      (identity) => !knownEmptyPageIdentities.has(identity)
+    )
+    const lostPageStructure =
+      !recoveredFromSession &&
+      frameKind === 'diff-v1' &&
+      !doesRenderedPageLayoutMatchSession(renderedLayout, layout)
+    if (lostPageContent || lostPageStructure) {
+      applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
+        replaceExisting: true
+      })
+      renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
     }
     knownEmptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
-    const renderedLayout = readDecoratedSvgDocumentLayout(rootElement) ?? layout
+    renderedLayout ??= layout
 
     return {
       sourceRevision,
@@ -298,6 +315,25 @@ export async function createIncrementalSvgDomRenderer({
 
     return nextOperation
   }
+}
+
+function doesRenderedPageLayoutMatchSession(
+  renderedLayout: IncrementalSvgDocumentLayout | null,
+  sessionLayout: IncrementalSvgDocumentLayout
+): boolean {
+  if (!renderedLayout || renderedLayout.pageCount !== sessionLayout.pageCount) {
+    return false
+  }
+
+  return renderedLayout.pages.every((page, index) => {
+    const sessionPage = sessionLayout.pages[index]
+    return Boolean(
+      sessionPage &&
+      page.pageIndex === sessionPage.pageIndex &&
+      Math.abs(page.pageSize.width - sessionPage.pageSize.width) <= 0.001 &&
+      Math.abs(page.pageSize.height - sessionPage.pageSize.height) <= 0.001
+    )
+  })
 }
 
 function freeRenderSession(session: RenderSession): void {

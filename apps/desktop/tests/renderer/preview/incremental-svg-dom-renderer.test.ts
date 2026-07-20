@@ -241,6 +241,56 @@ describe('incremental SVG DOM renderer', () => {
     expect(fakeRenderer.svg_data).toHaveBeenCalledOnce()
   })
 
+  test('restores all pages when an incremental patch drops its page groups', async () => {
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 240,
+      pages_info: {
+        page_count: 2,
+        page: () => ({ width_pt: 200, height_pt: 100 })
+      },
+      free() {}
+    }
+    const fullSvg = createReusableTwoPageTypstSvg()
+    let renderCount = 0
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: () => {
+        renderCount += 1
+        return renderCount === 1 ? fullSvg : createPatchableSvg()
+      },
+      svg_data: vi.fn(() => fullSvg)
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,first'),
+      byteLength: 'new,first'.length
+    })
+    const result = await renderer.applyFrame({
+      sourceRevision: 2,
+      frameKind: 'diff-v1',
+      frameBase64: btoa('diff-v1,second'),
+      byteLength: 'diff-v1,second'.length
+    })
+
+    expect(result.pageCount).toBe(2)
+    expect([...rootElement.querySelectorAll('.typst-page')].map((page) => page.textContent)).toEqual([
+      'one',
+      'two'
+    ])
+    expect(fakeRenderer.svg_data).toHaveBeenCalledOnce()
+  })
+
   test('keeps anonymous Touying slides populated through text and heading edits', async () => {
     const prelude =
       '#import "@preview/touying:0.7.3": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: "16-9",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= Sample Deck\n'
@@ -255,6 +305,13 @@ describe('incremental SVG DOM renderer', () => {
       source.replace('Slide 6 body.', ''),
       source.replace('Slide 6 body.', 'Slide 6 body restored.'),
       `${source}\n== Added Slide\nAdded slide body.\n`,
+      source.replace(
+        '== Slide 7',
+        '== Inserted Slide\nInserted body.\n\n== Slide 7'
+      ),
+      source.replace('== Slide 3\n', ''),
+      source.replace('== Slide 10', '== Renamed Slide 10'),
+      source.replace('Slide 8 body.', '#rect(fill: blue, width: 80pt, height: 24pt)'),
       source
     ]
     const initialWorkspace = createWorkspaceState({
@@ -267,13 +324,23 @@ describe('incremental SVG DOM renderer', () => {
       args: ['--serve'],
       cwd: repoRootPath
     })
-    sidecars.push(sidecar)
+    const referenceSidecar = createTinymistSidecarClient({
+      command: sidecarCommand,
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+    sidecars.push(sidecar, referenceSidecar)
     const rootElement = document.createElement('div')
+    const referenceRootElement = document.createElement('div')
     const renderer = await createIncrementalSvgDomRenderer({
       rootElement,
       wasmModule: rendererWasm
     })
-    renderers.push(renderer)
+    const referenceRenderer = await createIncrementalSvgDomRenderer({
+      rootElement: referenceRootElement,
+      wasmModule: rendererWasm
+    })
+    renderers.push(renderer, referenceRenderer)
 
     for (const [index, contents] of revisions.entries()) {
       const workspace = {
@@ -290,12 +357,21 @@ describe('incremental SVG DOM renderer', () => {
         workspace,
         full: index === 0
       })
+      const referenceFrame = await referenceSidecar.compileToIncrementalSvgFrame({
+        workspace,
+        full: true
+      })
       const result = await renderer.applyFrame(frame)
+      const referenceResult = await referenceRenderer.applyFrame(referenceFrame)
       const pages = [...rootElement.querySelectorAll('.typst-page')]
 
       expect(result.pageCount).toBeGreaterThan(10)
+      expect(result.pageCount).toBe(referenceResult.pageCount)
       expect(pages).toHaveLength(result.pageCount)
       expect(pages.every((page) => page.childElementCount > 0)).toBe(true)
+      expect(readRenderedPageMarkup(rootElement)).toEqual(
+        readRenderedPageMarkup(referenceRootElement)
+      )
     }
   }, 60_000)
 
@@ -812,3 +888,16 @@ describe('incremental SVG DOM renderer', () => {
     })
   })
 })
+
+function readRenderedPageMarkup(rootElement: HTMLElement): Array<{
+  text: string
+  uses: number
+  shapes: number
+}> {
+  return [...rootElement.querySelectorAll('.typst-page')].map((page) => ({
+    text: page.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    uses: page.querySelectorAll('use').length,
+    shapes: page.querySelectorAll('circle, ellipse, image, line, path, polygon, polyline, rect')
+      .length
+  }))
+}
