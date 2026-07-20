@@ -216,7 +216,7 @@ export function SymbolPalettePopover({
       onKeyDown={(event) => event.stopPropagation()}
     >
       <div className="symbolPaletteToolbar">
-        <div className="symbolPaletteTabs" aria-label={t('tool.symbols')}>
+        <div className="symbolPaletteTabs" aria-label={t('symbol.pickerTitle')}>
           <button
             type="button"
             data-active={tab === 'browse'}

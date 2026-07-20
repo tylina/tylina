@@ -44,10 +44,13 @@ describe('workspace bibliography tool', () => {
         bibliographyApi: {
           bibliographyEntries: vi.fn(async () => entries)
         },
+        documentNodesApi: undefined,
         bibliographyInsertionState: { stage: 'idle' },
         onNavigate: vi.fn(),
         onInsertCitation,
-        onCopy
+        onCopy,
+        onPreviewDocumentNode: vi.fn(),
+        onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const }))
       }} />
     ))
     const dockButtons = Array.from(
@@ -56,7 +59,7 @@ describe('workspace bibliography tool', () => {
     expect(container.querySelector('.workspaceSidebarTools')?.getAttribute('data-active'))
       .toBe('false')
     await act(async () => {
-      dockButtons.at(-1)?.click()
+      dockButtons.find((button) => button.textContent === 'Bib')?.click()
       await Promise.resolve()
     })
 

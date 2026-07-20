@@ -388,6 +388,243 @@
   background: var(--tylina-surface-active);
 }
 
+.documentNodes {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.documentNodesScope {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  padding: 3px 7px 8px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+}
+
+.documentNodesScope > span {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentNodesScope > small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.documentNodesNotice {
+  margin: 0 5px;
+  padding: 4px 7px;
+  border-left: 2px solid color-mix(in srgb, var(--tylina-accent) 72%, transparent);
+  color: var(--tylina-text-muted);
+  background: color-mix(in srgb, var(--tylina-accent) 7%, transparent);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.documentNodesNotice[data-kind='error'] {
+  border-left-color: var(--tylina-danger);
+  color: var(--tylina-danger);
+  background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
+}
+
+.documentNodesTree {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.documentNodeBranch {
+  min-width: 0;
+}
+
+.documentNodeRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 13px minmax(0, 1fr) 42px;
+  align-items: center;
+  min-width: 0;
+  min-height: 38px;
+  padding: 2px 3px 2px calc(3px + var(--document-node-depth) * 13px);
+  border-radius: 5px;
+  color: var(--tylina-text);
+  transition:
+    background 90ms ease,
+    opacity 90ms ease;
+}
+
+.documentNodeRow:hover,
+.documentNodeRow:focus-within {
+  background: var(--tylina-surface-hover);
+}
+
+.documentNodeRow:focus-within {
+  box-shadow: inset 2px 0 color-mix(in srgb, var(--tylina-accent) 68%, transparent);
+}
+
+.documentNodeRow[data-dragging='true'],
+.documentNodeRow[data-moving='true'] {
+  opacity: 0.46;
+}
+
+.documentNodeRow[data-drop-before='true']::before,
+.documentNodeRow[data-drop-after='true']::after {
+  position: absolute;
+  z-index: 2;
+  right: 4px;
+  left: calc(5px + var(--document-node-depth) * 13px);
+  height: 2px;
+  border-radius: 999px;
+  background: var(--tylina-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tylina-surface-raised) 75%, transparent);
+  content: '';
+  pointer-events: none;
+}
+
+.documentNodeRow[data-drop-before='true']::before {
+  top: -1px;
+}
+
+.documentNodeRow[data-drop-after='true']::after {
+  bottom: -1px;
+}
+
+.documentNodeRail {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: calc(9px + var(--document-node-depth) * 13px);
+  width: 1px;
+  background: var(--tylina-border-subtle);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.documentNodeBranch[data-depth='0'] > .documentNodeRow .documentNodeRail {
+  opacity: 0;
+}
+
+.documentNodeDisclosure,
+.documentNodeActions button,
+.documentNodeSelect {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  cursor: default;
+}
+
+.documentNodeDisclosure,
+.documentNodeDisclosureSpacer {
+  width: 14px;
+  height: 24px;
+}
+
+.documentNodeDisclosure {
+  display: grid;
+  padding: 0;
+  color: var(--tylina-text-faint);
+  place-items: center;
+}
+
+.documentNodeGrip {
+  display: grid;
+  width: 13px;
+  height: 24px;
+  color: var(--tylina-text-faint);
+  cursor: grab;
+  opacity: 0.26;
+  place-items: center;
+}
+
+.documentNodeRow:hover .documentNodeGrip,
+.documentNodeRow:focus-within .documentNodeGrip {
+  opacity: 0.8;
+}
+
+.documentNodeSelect {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+  min-height: 34px;
+  padding: 2px 3px;
+  text-align: left;
+}
+
+.documentNodeSelect > svg {
+  color: var(--tylina-text-faint);
+}
+
+.documentNodeSelect > span {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.documentNodeSelect strong,
+.documentNodeSelect small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentNodeSelect strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9px;
+  font-weight: 560;
+  line-height: 1.35;
+}
+
+.documentNodeSelect small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  line-height: 1.3;
+}
+
+.documentNodeRow[data-node-kind='error'] {
+  color: var(--tylina-danger);
+}
+
+.documentNodeActions {
+  display: grid;
+  grid-template-columns: repeat(2, 19px);
+  gap: 1px;
+  opacity: 0;
+}
+
+.documentNodeRow:hover .documentNodeActions,
+.documentNodeRow:focus-within .documentNodeActions {
+  opacity: 1;
+}
+
+.documentNodeActions button {
+  display: grid;
+  width: 19px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  color: var(--tylina-text-muted);
+  place-items: center;
+}
+
+.documentNodeActions button:hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-active);
+}
+
+.documentNodeActions button:disabled {
+  opacity: 0.2;
+}
+
 
 .workspaceSidebarHeader {
   display: grid;

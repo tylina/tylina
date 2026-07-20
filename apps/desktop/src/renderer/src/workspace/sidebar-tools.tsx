@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import {
-  IconBraces,
   IconBooks,
   IconChevronDown,
   IconChevronRight,
   IconFunction,
   IconHierarchy3,
+  IconListTree,
   IconMapPin,
   IconCopy,
   IconQuote,
@@ -16,7 +16,12 @@ import {
   IconVariable,
   IconX
 } from '@tabler/icons-react'
-import type { BibliographyEntry, WorkspaceState } from '@tylina/document-intelligence'
+import type {
+  BibliographyEntry,
+  DocumentNode,
+  SourceRange,
+  WorkspaceState
+} from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { BibliographyInsertionState } from '../bibliography/use-controller'
@@ -30,23 +35,31 @@ import {
   mergeSidebarSourceItems,
   normalizeDocumentLabels,
   normalizeDocumentOutline,
-  normalizeDocumentSymbols,
-  normalizeWorkspaceSymbols,
   normalizeWorkspaceLabelLocations,
   type SidebarSourceItem
 } from './sidebar-tools-model'
+import { DocumentNodesTree } from './document-nodes'
+import type {
+  DocumentNodeMoveOutcome,
+  DocumentNodeMoveRequest
+} from './use-document-nodes-controller'
 
-type SidebarTool = 'outline' | 'symbols' | 'labels' | 'bibliography'
+type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes'
 
 export interface WorkspaceSidebarTooling {
   session: SourceEditorLanguageServiceSession | null
   workspace: WorkspaceState
   document: SourceEditorDocument
   bibliographyApi: Pick<TylinaApi['documentIntelligence'], 'bibliographyEntries'> | undefined
+  documentNodesApi: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
   bibliographyInsertionState: BibliographyInsertionState
   onNavigate: (filePath: string, selection: SourceEditorSelection) => void
   onInsertCitation: (entry: BibliographyEntry) => Promise<void>
   onCopy: (text: string) => void
+  onPreviewDocumentNode: (range: SourceRange | null) => void
+  onMoveDocumentNode: (
+    request: DocumentNodeMoveRequest
+  ) => Promise<DocumentNodeMoveOutcome>
 }
 
 export function WorkspaceSidebarTools({ tooling }: {
@@ -55,6 +68,7 @@ export function WorkspaceSidebarTools({ tooling }: {
   const { t } = useI18n()
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
   const [items, setItems] = useState<SidebarSourceItem[]>([])
+  const [documentNodes, setDocumentNodes] = useState<DocumentNode[]>([])
   const [bibliographyEntries, setBibliographyEntries] = useState<BibliographyEntry[]>([])
   const [bibliographyQuery, setBibliographyQuery] = useState('')
   const [copyNotice, setCopyNotice] = useState('')
@@ -67,6 +81,7 @@ export function WorkspaceSidebarTools({ tooling }: {
     if (!activeTool) {
       setItems([])
       setBibliographyEntries([])
+      setDocumentNodes([])
       setStatus('idle')
       return
     }
@@ -75,6 +90,7 @@ export function WorkspaceSidebarTools({ tooling }: {
     setError('')
     if (activeTool === 'bibliography') {
       setItems([])
+      setDocumentNodes([])
       if (!tooling.bibliographyApi) {
         setStatus('failed')
         setError(t('common.notReady'))
@@ -95,6 +111,31 @@ export function WorkspaceSidebarTools({ tooling }: {
         cancelled = true
       }
     }
+    if (activeTool === 'nodes') {
+      setItems([])
+      setBibliographyEntries([])
+      if (!tooling.documentNodesApi) {
+        setStatus('failed')
+        setError(t('common.notReady'))
+        return
+      }
+      void tooling.documentNodesApi.documentNodes({
+        workspace: tooling.workspace,
+        filePath: tooling.document.filePath
+      }).then((nodes) => {
+        if (cancelled) return
+        setDocumentNodes(nodes)
+        setStatus('ready')
+      }).catch((loadError: unknown) => {
+        if (cancelled) return
+        setError(loadError instanceof Error ? loadError.message : t('nodes.unavailable'))
+        setStatus('failed')
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+    setDocumentNodes([])
     setBibliographyEntries([])
     if (!tooling.session) {
       setStatus('failed')
@@ -106,21 +147,7 @@ export function WorkspaceSidebarTools({ tooling }: {
           workspace: tooling.workspace,
           document: tooling.document
         }).then((result) => normalizeDocumentOutline(result, tooling.document.filePath))
-      : activeTool === 'symbols'
-        ? Promise.all([
-          tooling.session.requestSyncedDocumentSymbols({
-            workspace: tooling.workspace,
-            document: tooling.document
-          }),
-          tooling.session.requestSyncedWorkspaceSymbols({
-            workspace: tooling.workspace,
-            document: tooling.document
-          })
-        ]).then(([documentResult, workspaceResult]) => mergeSidebarSourceItems(
-          normalizeDocumentSymbols(documentResult, tooling.document.filePath),
-          normalizeWorkspaceSymbols(workspaceResult, tooling.workspace)
-        ))
-        : Promise.all([
+      : Promise.all([
           tooling.session.requestSyncedDocumentSymbols({
             workspace: tooling.workspace,
             document: tooling.document
@@ -161,8 +188,14 @@ export function WorkspaceSidebarTools({ tooling }: {
     tooling.workspace.sourceRevision,
     tooling.document.uri,
     tooling.bibliographyApi,
+    tooling.documentNodesApi,
     t
   ])
+
+  useEffect(() => {
+    if (activeTool !== 'nodes') tooling.onPreviewDocumentNode(null)
+    return () => tooling.onPreviewDocumentNode(null)
+  }, [activeTool, tooling.onPreviewDocumentNode])
 
   useEffect(() => () => {
     if (copyNoticeTimerRef.current !== null) window.clearTimeout(copyNoticeTimerRef.current)
@@ -219,10 +252,26 @@ export function WorkspaceSidebarTools({ tooling }: {
                 )}
               </>
             ) : null}
-            {activeTool !== 'bibliography' && status === 'ready' && items.length === 0 ? (
+            {activeTool === 'nodes' && status === 'ready' && documentNodes.length === 0 ? (
+              <p className="workspaceSidebarToolState">{t('nodes.none')}</p>
+            ) : null}
+            {activeTool === 'nodes' && status === 'ready' && documentNodes.length > 0 ? (
+              <DocumentNodesTree
+                nodes={documentNodes}
+                filePath={tooling.document.filePath}
+                onNavigate={(node) => tooling.onNavigate(node.range.filePath, {
+                  start: node.range.start.offset,
+                  end: node.range.end.offset
+                })}
+                onPreview={tooling.onPreviewDocumentNode}
+                onMove={tooling.onMoveDocumentNode}
+              />
+            ) : null}
+            {activeTool !== 'bibliography' && activeTool !== 'nodes' &&
+            status === 'ready' && items.length === 0 ? (
               <p className="workspaceSidebarToolState">{t('tool.none', { name: toolTitle(activeTool, t) })}</p>
             ) : null}
-            {activeTool !== 'bibliography' ? (
+            {activeTool !== 'bibliography' && activeTool !== 'nodes' ? (
               <div className="workspaceSidebarToolList" role="tree">
                 <SidebarToolTree
                   items={items}
@@ -238,9 +287,9 @@ export function WorkspaceSidebarTools({ tooling }: {
       ) : null}
       <footer className="workspaceSidebarToolDock">
         <ToolButton tool="outline" activeTool={activeTool} icon={IconHierarchy3} onToggle={setActiveTool} />
-        <ToolButton tool="symbols" activeTool={activeTool} icon={IconBraces} onToggle={setActiveTool} />
         <ToolButton tool="labels" activeTool={activeTool} icon={IconTags} onToggle={setActiveTool} />
         <ToolButton tool="bibliography" activeTool={activeTool} icon={IconBooks} onToggle={setActiveTool} />
+        <ToolButton tool="nodes" activeTool={activeTool} icon={IconListTree} onToggle={setActiveTool} />
       </footer>
     </div>
   )
@@ -452,10 +501,10 @@ function toolTitle(
   return t(
     tool === 'outline'
       ? 'tool.outline'
-      : tool === 'symbols'
-        ? 'tool.symbols'
-        : tool === 'labels'
-          ? 'tool.labels'
-          : 'tool.bibliography'
+      : tool === 'labels'
+        ? 'tool.labels'
+        : tool === 'bibliography'
+          ? 'tool.bibliography'
+          : 'tool.nodes'
   )
 }

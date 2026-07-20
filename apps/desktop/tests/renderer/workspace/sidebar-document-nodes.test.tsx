@@ -1,0 +1,166 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
+
+import { createInitialEditorState, createSourcePaneState } from '../../../src/renderer/src/editor/state'
+import { WorkspaceSidebarTools } from '../../../src/renderer/src/workspace/sidebar-tools'
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
+  true
+
+let root: ReturnType<typeof createRoot> | null = null
+
+afterEach(() => {
+  act(() => root?.unmount())
+  document.body.replaceChildren()
+  root = null
+})
+
+describe('workspace document nodes tool', () => {
+  test('replaces Symbols, renders nested AST nodes, previews, selects, and moves siblings', async () => {
+    const source = '= Heading\n\nParagraph\n\n#figure([Caption])'
+    const state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const heading = createNode({
+      id: 'root.0', kind: 'heading', preview: '= Heading',
+      range: createRange(filePath, 0, 9, 0)
+    })
+    const paragraph = createNode({
+      id: 'root.1', kind: 'paragraph', preview: 'Paragraph',
+      range: createRange(filePath, 11, 20, 2)
+    })
+    const figure = createNode({
+      id: 'root.2', kind: 'code', preview: '#figure([Caption])',
+      range: createRange(filePath, 22, source.length, 4),
+      children: [createNode({
+        id: 'root.2.content', kind: 'content', preview: '[Caption]', movable: false,
+        moveScope: 'root.2', range: createRange(filePath, 30, source.length, 4),
+        children: [createNode({
+          id: 'root.2.caption', kind: 'paragraph', preview: 'Caption',
+          moveScope: 'root.2.content', range: createRange(filePath, 31, 38, 4)
+        })]
+      })]
+    })
+    const nodes = [heading, paragraph, figure]
+    const onNavigate = vi.fn()
+    const onPreviewDocumentNode = vi.fn()
+    const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <WorkspaceSidebarTools tooling={{
+        session: null,
+        workspace: state.workspace,
+        document: createSourcePaneState(state).document,
+        bibliographyApi: undefined,
+        documentNodesApi: { documentNodes: vi.fn(async () => nodes) },
+        bibliographyInsertionState: { stage: 'idle' },
+        onNavigate,
+        onInsertCitation: vi.fn(),
+        onCopy: vi.fn(),
+        onPreviewDocumentNode,
+        onMoveDocumentNode
+      }} />
+    ))
+
+    const dockButtons = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.workspaceSidebarToolDock button')
+    )
+    expect(dockButtons.map((button) => button.textContent)).toEqual([
+      'Outline', 'Labels', 'Bib', 'Nodes'
+    ])
+    expect(container.textContent).not.toContain('Symbols')
+
+    await act(async () => {
+      dockButtons.at(-1)?.click()
+      await Promise.resolve()
+    })
+
+    expect(container.textContent).toContain('= Heading')
+    expect(container.textContent).toContain('#figure([Caption])')
+    expect(container.textContent).toContain('Line 1')
+    expect(container.querySelectorAll('[data-document-node-id]').length).toBe(4)
+
+    const headingRow = container.querySelector<HTMLElement>('[data-document-node-id="root.0"]')!
+    act(() => headingRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+    expect(onPreviewDocumentNode).toHaveBeenLastCalledWith(heading.range)
+
+    act(() => headingRow.querySelector<HTMLButtonElement>('.documentNodeSelect')?.click())
+    expect(onNavigate).toHaveBeenCalledWith(filePath, { start: 0, end: 9 })
+
+    await act(async () => {
+      headingRow.querySelector<HTMLButtonElement>('[data-node-move="down"]')?.click()
+      await Promise.resolve()
+    })
+    expect(onMoveDocumentNode).toHaveBeenCalledWith({
+      filePath,
+      nodeId: 'root.0',
+      targetId: 'root.1',
+      position: 'after'
+    })
+    expect(headingRow.getAttribute('draggable')).toBe('true')
+
+    onMoveDocumentNode.mockClear()
+    const paragraphRow = container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.1"]'
+    )!
+    const dataTransfer = new DataTransfer()
+    act(() => paragraphRow.dispatchEvent(new DragEvent('dragstart', {
+      bubbles: true,
+      dataTransfer
+    })))
+    act(() => headingRow.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      clientY: -1,
+      dataTransfer
+    })))
+    await act(async () => {
+      headingRow.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
+      await Promise.resolve()
+    })
+    expect(onMoveDocumentNode).toHaveBeenCalledWith({
+      filePath,
+      nodeId: 'root.1',
+      targetId: 'root.0',
+      position: 'after'
+    })
+  })
+})
+
+function createNode({
+  id,
+  kind,
+  preview,
+  range,
+  children = [],
+  movable = true,
+  moveScope = 'root'
+}: {
+  id: string
+  kind: DocumentNode['kind']
+  preview: string
+  range: SourceRange
+  children?: DocumentNode[]
+  movable?: boolean
+  moveScope?: string
+}): DocumentNode {
+  return { id, kind, preview, range, children, movable, moveScope }
+}
+
+function createRange(
+  filePath: string,
+  start: number,
+  end: number,
+  line: number
+): SourceRange {
+  return {
+    filePath,
+    start: { path: filePath, line, column: 0, offset: start },
+    end: { path: filePath, line, column: end - start, offset: end }
+  }
+}

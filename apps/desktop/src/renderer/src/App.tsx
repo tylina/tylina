@@ -492,9 +492,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     restorePrefixFocus: documentPrefixArea.requestFocus
   })
   const sidebarToolNavigation = useWorkspaceSidebarToolNavigation({
-    documentIntelligence,
-    editorStateRef,
-    setEditorState
+    documentIntelligence, editorState, editorStateRef, setEditorState,
+    hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository
   })
   const exportController = useExportController({
     api: exportApi,
@@ -674,7 +674,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     if (!templateGallery) {
       return
     }
-
     return templateGallery.onShowBrowser((payload) => {
       setTemplateGalleryInitialSelectedSpec(payload?.spec ?? null)
       setIsTemplateGalleryOpen(true)
@@ -737,6 +736,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
       sourceMirrorFeedback={sourceDocumentMirror.feedback} sourceMirrorRevealKey={sourceDocumentMirror.revealKey}
       presentedDocumentSelectionBoxes={documentRenderedFeedback.selectionBoxes}
+      documentNodePreviewBoxes={sidebarToolNavigation.documentNodes.previewBoxes}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
       documentWhitespaceHint={documentWhitespaceHint} whitespaceHintDisplay={activeWhitespaceHintDisplay}
       prefixArea={documentPrefixAreaNode} documentFind={documentFind}
@@ -850,10 +850,13 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           workspace: editorState.workspace,
           document: sourcePaneState.document,
           bibliographyApi: documentIntelligence,
+          documentNodesApi: documentIntelligence,
           bibliographyInsertionState: bibliographyController.insertionState,
           onNavigate: sidebarToolNavigation.navigate,
           onInsertCitation: bibliographyController.insertCitation,
-          onCopy: handleCopyWorkspaceText
+          onCopy: handleCopyWorkspaceText,
+          onPreviewDocumentNode: sidebarToolNavigation.documentNodes.previewNode,
+          onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode
         }}
       />
       {!isWorkspaceTerminalMaximized ? (
@@ -993,5 +996,4 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       <PresenterSpeakerView controller={presenterController} />
     </main>
   )
-
 }

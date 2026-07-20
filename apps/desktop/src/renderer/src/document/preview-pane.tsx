@@ -75,6 +75,7 @@ export function PreviewPane({
   selectedRenderedPositions,
   selectedRenderedSelectionBoxes,
   presentedRenderedSelectionBoxes = selectedRenderedSelectionBoxes,
+  documentNodePreviewBoxes = [],
   selectionMappingPending = false,
   renderedFeedbackScrollAlignment = 'nearest',
   renderedFeedbackRevealKey,
@@ -517,6 +518,9 @@ export function PreviewPane({
             const pageFindBoxes = documentFindOverlayBoxes.filter(
               ({ box }) => box.pageIndex === page.pageIndex
             )
+            const pageDocumentNodePreviewBoxes = documentNodePreviewBoxes.filter(
+              (box) => box.pageIndex === page.pageIndex
+            )
             const sourceLensAnchorBox =
               interactionSelectionBoxes[0]?.pageIndex === page.pageIndex
                 ? interactionSelectionBoxes[0]
@@ -740,6 +744,26 @@ export function PreviewPane({
                     }}
                   />
                 ) : null}
+                {pageDocumentNodePreviewBoxes.map((box, index) => {
+                  const overlayBox = createPageOverlaySelectionBox({
+                    box,
+                    pageSize: page.pageSize
+                  })
+                  return (
+                    <span
+                      aria-hidden="true"
+                      className="documentNodePreviewBox"
+                      data-testid="document-node-preview-box"
+                      key={`node-${box.pageIndex}-${box.x}-${box.y}-${box.width}-${index}`}
+                      style={{
+                        height: `${overlayBox.heightPercent}%`,
+                        left: `${overlayBox.leftPercent}%`,
+                        top: `${overlayBox.topPercent}%`,
+                        width: `${overlayBox.widthPercent}%`
+                      }}
+                    />
+                  )
+                })}
                 {pageFindBoxes.map(({ box, active }, index) => {
                   const overlayBox = createPageOverlaySelectionBox({
                     box,

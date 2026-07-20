@@ -33,6 +33,44 @@ afterEach(() => {
 })
 
 describe('Document preview pointer ownership', () => {
+  test('draws source-mapped node hover boundaries without taking pointer ownership', async () => {
+    const state = createSelectionState()
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <PreviewPane
+        lines={state.preview.lines}
+        svgPages={state.preview.svgPages}
+        documentWhitespaceHint={null}
+        whitespaceHintDisplay={null}
+        selectedRenderedPositions={[]}
+        selectedRenderedSelectionBoxes={[]}
+        documentNodePreviewBoxes={[
+          { pageIndex: 0, x: 20, y: 30, width: 40, height: 10 }
+        ]}
+        sourceLensDraft={null}
+        canCommitSourceLensDraft={false}
+        canOpenSourceLens
+        sourceLensLanguageContext={null}
+        isSourceLensLanguageServiceDocumentSynced={false}
+        sourceEditorLanguageServiceSession={null}
+        sourceEditorDiagnosticMarkers={[]}
+        previewKind="typst"
+        compileStatus="success"
+        compileError={null}
+      />
+    ))
+
+    const boundary = container.querySelector<HTMLElement>(
+      '[data-testid="document-node-preview-box"]'
+    )
+    expect(boundary?.style.left).toBe('20%')
+    expect(boundary?.style.top).toBe('20%')
+    expect(boundary?.getAttribute('aria-hidden')).toBe('true')
+  })
+
   test('draws retained selection boxes while keeping pending geometry out of chrome', async () => {
     const state = createSelectionState()
     container = document.createElement('div')

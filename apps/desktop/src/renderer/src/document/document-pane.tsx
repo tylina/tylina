@@ -56,6 +56,7 @@ export interface DocumentPaneProps {
   sourceMirrorFeedback: SourceDocumentMirrorFeedback
   sourceMirrorRevealKey: string | null
   presentedDocumentSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
+  documentNodePreviewBoxes: EditorState['selectedRenderedSelectionBoxes']
   documentSelectionMappingPending: boolean
   documentWhitespaceHint: DocumentWhitespaceHint | null
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
@@ -145,6 +146,7 @@ export function DocumentPane({
   sourceMirrorFeedback,
   sourceMirrorRevealKey,
   presentedDocumentSelectionBoxes,
+  documentNodePreviewBoxes,
   documentSelectionMappingPending,
   documentWhitespaceHint,
   whitespaceHintDisplay,
@@ -247,6 +249,7 @@ export function DocumentPane({
           ? sourceMirrorFeedback.selectionBoxes
           : presentedDocumentSelectionBoxes
       }
+      documentNodePreviewBoxes={documentNodePreviewBoxes}
       selectionMappingPending={
         !isSourceMirrorActive && documentSelectionMappingPending
       }

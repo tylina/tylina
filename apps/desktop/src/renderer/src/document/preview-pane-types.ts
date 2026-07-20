@@ -68,6 +68,7 @@ export interface PreviewPaneProps {
   selectedRenderedPositions: EditorState['selectedRenderedPositions']
   selectedRenderedSelectionBoxes: EditorState['selectedRenderedSelectionBoxes']
   presentedRenderedSelectionBoxes?: EditorState['selectedRenderedSelectionBoxes']
+  documentNodePreviewBoxes?: EditorState['selectedRenderedSelectionBoxes']
   selectionMappingPending?: boolean
   renderedFeedbackScrollAlignment?: DocumentScrollAlignment
   renderedFeedbackRevealKey?: string | null
