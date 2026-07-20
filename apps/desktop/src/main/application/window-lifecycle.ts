@@ -65,7 +65,7 @@ export class ApplicationWindowLifecycle {
     this.#app.on('before-quit', (event) => {
       if (this.#quitApproved) return
       const window = this.#getWindow()
-      if (!window || window.isDestroyed()) return
+      if (!window || !this.#canRequestRendererClose(window)) return
       event.preventDefault()
       this.#requestClose(window, true)
     })
@@ -79,9 +79,22 @@ export class ApplicationWindowLifecycle {
         this.#approvedWindow = null
         return
       }
-      if (!this.#rendererReady) return
+      if (!this.#canRequestRendererClose(window)) return
       event.preventDefault()
       this.#requestClose(window, false)
+    })
+    window.webContents.on('render-process-gone', () => {
+      this.#rendererReady = false
+      const pending = this.#pendingClose
+      if (!pending || pending.window !== window) return
+      this.#pendingClose = null
+      if (pending.quit) {
+        this.#quitApproved = true
+        this.#app.quit()
+        return
+      }
+      this.#approvedWindow = window
+      window.close()
     })
   }
 
@@ -110,11 +123,17 @@ export class ApplicationWindowLifecycle {
     window.webContents.send(APPLICATION_LIFECYCLE_CHANNELS.beforeClose, request.id)
   }
 
+  #canRequestRendererClose(window: BrowserWindow): boolean {
+    return this.#rendererReady &&
+      !window.isDestroyed() &&
+      !window.webContents.isDestroyed() &&
+      !window.webContents.isCrashed()
+  }
+
   #flushOpenPaths(): void {
     if (!this.#rendererReady) return
-      const window = this.#getWindow()
-      if (!window || window.isDestroyed()) return
-      if (!this.#rendererReady) return
+    const window = this.#getWindow()
+    if (!window || window.isDestroyed()) return
     for (const path of this.#pendingOpenPaths.splice(0)) {
       window.webContents.send(APPLICATION_LIFECYCLE_CHANNELS.openTypstPath, path)
     }

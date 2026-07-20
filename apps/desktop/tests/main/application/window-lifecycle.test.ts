@@ -1,6 +1,13 @@
-import { describe, expect, test } from 'vitest'
+import { EventEmitter } from 'node:events'
 
-import { collectTypstPathsFromArgv } from '../../../src/main/application/window-lifecycle'
+import type { App, BrowserWindow, IpcMain } from 'electron'
+import { describe, expect, test, vi } from 'vitest'
+
+import { APPLICATION_LIFECYCLE_CHANNELS } from '../../../src/shared/application-lifecycle'
+import {
+  ApplicationWindowLifecycle,
+  collectTypstPathsFromArgv
+} from '../../../src/main/application/window-lifecycle'
 
 describe('application window lifecycle', () => {
   test('extracts absolute and relative Typst document paths from system argv', () => {
@@ -14,5 +21,80 @@ describe('application window lifecycle', () => {
       '/workspace/project/paper.typ',
       '/workspace/shared/NOTES.TYP'
     ])
+  })
+
+  test('allows a window with a terminated renderer to close without waiting for IPC', () => {
+    const app = Object.assign(new EventEmitter(), { quit: vi.fn() })
+    const ipcMain = new EventEmitter()
+    const webContents = Object.assign(new EventEmitter(), {
+      isCrashed: vi.fn(() => false),
+      isDestroyed: vi.fn(() => false),
+      send: vi.fn()
+    })
+    const window = Object.assign(new EventEmitter(), {
+      close: vi.fn(),
+      focus: vi.fn(),
+      isDestroyed: vi.fn(() => false),
+      isMinimized: vi.fn(() => false),
+      restore: vi.fn(),
+      show: vi.fn(),
+      webContents
+    })
+    const lifecycle = new ApplicationWindowLifecycle({
+      app: app as unknown as App,
+      ipcMain: ipcMain as unknown as IpcMain,
+      getWindow: () => window as unknown as BrowserWindow
+    })
+    lifecycle.register()
+    lifecycle.attachWindow(window as unknown as BrowserWindow)
+    ipcMain.emit(
+      APPLICATION_LIFECYCLE_CHANNELS.readyForOpenTypstPaths,
+      { sender: webContents }
+    )
+
+    webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    const closeEvent = { preventDefault: vi.fn() }
+    window.emit('close', closeEvent)
+
+    expect(closeEvent.preventDefault).not.toHaveBeenCalled()
+    expect(webContents.send).not.toHaveBeenCalledWith(
+      APPLICATION_LIFECYCLE_CHANNELS.beforeClose,
+      expect.anything()
+    )
+  })
+
+  test('finishes a pending close when the renderer terminates during durability IPC', () => {
+    const app = Object.assign(new EventEmitter(), { quit: vi.fn() })
+    const ipcMain = new EventEmitter()
+    const webContents = Object.assign(new EventEmitter(), {
+      isCrashed: vi.fn(() => false),
+      isDestroyed: vi.fn(() => false),
+      send: vi.fn()
+    })
+    const window = Object.assign(new EventEmitter(), {
+      close: vi.fn(),
+      focus: vi.fn(),
+      isDestroyed: vi.fn(() => false),
+      isMinimized: vi.fn(() => false),
+      restore: vi.fn(),
+      show: vi.fn(),
+      webContents
+    })
+    const lifecycle = new ApplicationWindowLifecycle({
+      app: app as unknown as App,
+      ipcMain: ipcMain as unknown as IpcMain,
+      getWindow: () => window as unknown as BrowserWindow
+    })
+    lifecycle.register()
+    lifecycle.attachWindow(window as unknown as BrowserWindow)
+    ipcMain.emit(
+      APPLICATION_LIFECYCLE_CHANNELS.readyForOpenTypstPaths,
+      { sender: webContents }
+    )
+    window.emit('close', { preventDefault: vi.fn() })
+
+    webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+
+    expect(window.close).toHaveBeenCalledOnce()
   })
 })

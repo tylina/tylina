@@ -408,11 +408,15 @@ Markup 中的 `#sym.name` 使用 inline source whitespace 结束 code expression
 
 真实 File/Workspace 的已 materialize canonical text 在 renderer 保持同步输入状态，Electron main 是唯一磁盘 writer。
 自动保存和显式 Save 都提交 current workspace 与上次成功读取/写入的 disk baseline；
-main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，使用同目录临时文件、flush 与 rename 完成单文件原子替换，
-再回读真实 workspace 作为新 baseline。Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
-renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。切换 workspace 前先完成待写入内容；Draft 仍写入 app data。窗口关闭和应用退出由 main 发起握手：
-外部 File/Workspace 必须排空写队列并提交最新 canonical text，Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；
+main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource，
+使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。
+Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
+renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。
+切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
+窗口关闭和应用退出由 main 发起握手：外部 File/Workspace 必须排空写队列并提交最新 canonical text，
+Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；
 conflict、只读或写入失败保持窗口与内存状态。
+renderer 已崩溃或销毁时，main 不等待无法返回的握手，直接完成对应的窗口关闭或应用退出。
 
 File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。
 Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
