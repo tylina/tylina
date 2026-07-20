@@ -35,6 +35,16 @@ function createTwoPageTypstSvg(): string {
   </svg>`
 }
 
+function createReusableTwoPageTypstSvg({ secondPageText = 'two' } = {}): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" data-width="240" data-height="240">
+    <defs class="glyph"></defs>
+    <defs class="clip-path"></defs>
+    <style data-reuse="1"></style>
+    <g class="typst-page" data-tid="page-one" data-reuse-from="page-one" data-page-width="200" data-page-height="100"><text>one</text></g>
+    <g class="typst-page" data-tid="page-two" data-reuse-from="page-two" data-page-width="200" data-page-height="100"><text>${secondPageText}</text></g>
+  </svg>`
+}
+
 describe('incremental SVG DOM renderer', () => {
   const renderers: Array<{ dispose(): void }> = []
   const sidecars: Array<{ dispose(): void }> = []
@@ -182,6 +192,111 @@ describe('incremental SVG DOM renderer', () => {
     const finalPages = [...rootElement.querySelectorAll('.typst-page')]
     expect(finalPages).toHaveLength(2)
     expect(finalPages.every((page) => page.childElementCount > 0)).toBe(true)
+  }, 60_000)
+
+  test('restores a reused page when its live SVG content was lost', async () => {
+    const fakeSession = {
+      doc_width: 240,
+      doc_height: 240,
+      pages_info: {
+        page_count: 2,
+        page: () => ({ width_pt: 200, height_pt: 100 })
+      },
+      free() {}
+    }
+    const fullSvg = createReusableTwoPageTypstSvg()
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: () => fullSvg,
+      svg_data: vi.fn(() => fullSvg)
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,first'),
+      byteLength: 'new,first'.length
+    })
+    rootElement.querySelectorAll('.typst-page')[1]?.replaceChildren()
+
+    await renderer.applyFrame({
+      sourceRevision: 2,
+      frameKind: 'diff-v1',
+      frameBase64: btoa('diff-v1,second'),
+      byteLength: 'diff-v1,second'.length
+    })
+
+    expect([...rootElement.querySelectorAll('.typst-page')].map((page) => page.textContent)).toEqual([
+      'one',
+      'two'
+    ])
+    expect(fakeRenderer.svg_data).toHaveBeenCalledOnce()
+  })
+
+  test('keeps anonymous Touying slides populated through text and heading edits', async () => {
+    const prelude =
+      '#import "@preview/touying:0.7.3": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: "16-9",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= Sample Deck\n'
+    const slides = Array.from(
+      { length: 12 },
+      (_, index) => `== Slide ${index + 1}\nSlide ${index + 1} body.\n`
+    ).join('\n')
+    const source = `${prelude}${slides}`
+    const revisions = [
+      source,
+      source.replace('Slide 6 body.', 'Slide 6 body after editing.'),
+      source.replace('Slide 6 body.', ''),
+      source.replace('Slide 6 body.', 'Slide 6 body restored.'),
+      `${source}\n== Added Slide\nAdded slide body.\n`,
+      source
+    ]
+    const initialWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: revisions[0] }
+    })
+    const sidecar = createTinymistSidecarClient({
+      command: sidecarCommand,
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+    sidecars.push(sidecar)
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      wasmModule: rendererWasm
+    })
+    renderers.push(renderer)
+
+    for (const [index, contents] of revisions.entries()) {
+      const workspace = {
+        ...initialWorkspace,
+        sourceRevision: initialWorkspace.sourceRevision + index,
+        files: {
+          [mainFilePath]: {
+            path: mainFilePath,
+            contents
+          }
+        }
+      }
+      const frame = await sidecar.compileToIncrementalSvgFrame({
+        workspace,
+        full: index === 0
+      })
+      const result = await renderer.applyFrame(frame)
+      const pages = [...rootElement.querySelectorAll('.typst-page')]
+
+      expect(result.pageCount).toBeGreaterThan(10)
+      expect(pages).toHaveLength(result.pageCount)
+      expect(pages.every((page) => page.childElementCount > 0)).toBe(true)
+    }
   }, 60_000)
 
   test('restores patched page DOM order from the renderer target identities', () => {

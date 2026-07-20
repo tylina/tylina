@@ -112,6 +112,7 @@ export async function createIncrementalSvgDomRenderer({
   let lastPageCount: number | null = null
   let lastDocumentWidth: number | null = null
   let lastDocumentHeight: number | null = null
+  let knownEmptyPageIdentities = new Set<string>()
   let operationTail: Promise<void> = Promise.resolve()
   let disposed = false
   const defaultRenderWindow = renderWindow ?? fullRenderWindow
@@ -140,9 +141,18 @@ export async function createIncrementalSvgDomRenderer({
     const renderedSvg = rebuildFromSession
       ? typstRenderer.svg_data(currentSession)
       : patchSvg
-    applySvgPatch(rootElement, renderedSvg, {
-      replaceExisting: replaceExistingSvg || rebuildFromSession
-    })
+    const replacesExistingSvg = replaceExistingSvg || rebuildFromSession
+    applySvgPatch(rootElement, renderedSvg, { replaceExisting: replacesExistingSvg })
+    const emptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
+    const lostPageContent = !replacesExistingSvg && [...emptyPageIdentities].some(
+      (identity) => !knownEmptyPageIdentities.has(identity)
+    )
+    if (lostPageContent) {
+      applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
+        replaceExisting: true
+      })
+    }
+    knownEmptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
     const renderedLayout = readDecoratedSvgDocumentLayout(rootElement) ?? layout
 
     return {
@@ -169,6 +179,7 @@ export async function createIncrementalSvgDomRenderer({
           lastPageCount = null
           lastDocumentWidth = null
           lastDocumentHeight = null
+          knownEmptyPageIdentities = new Set()
         }
 
         const payload = decodeIncrementalSvgFramePayload(frame)
@@ -179,6 +190,7 @@ export async function createIncrementalSvgDomRenderer({
           lastPageCount = null
           lastDocumentWidth = null
           lastDocumentHeight = null
+          knownEmptyPageIdentities = new Set()
         } else if (!session || !initialized) {
           throw new Error('Cannot apply diff-v1 SVG frame before a new frame')
         }
@@ -252,6 +264,7 @@ export async function createIncrementalSvgDomRenderer({
       lastPageCount = null
       lastDocumentWidth = null
       lastDocumentHeight = null
+      knownEmptyPageIdentities = new Set()
     }
   }
 
@@ -425,6 +438,43 @@ function readTypstSvgPageIdentityOrder(svg: SVGElement): string[] {
     .filter((element) => element.classList.contains('typst-page'))
     .map((element) => element.getAttribute('data-tid'))
     .filter((identity): identity is string => Boolean(identity))
+}
+
+const renderedSvgElementNames = new Set([
+  'circle',
+  'ellipse',
+  'foreignobject',
+  'image',
+  'line',
+  'path',
+  'polygon',
+  'polyline',
+  'rect',
+  'text',
+  'use'
+])
+
+function readEmptyRenderedPageIdentities(rootElement: HTMLElement): Set<string> {
+  const svg = rootElement.firstElementChild
+  if (!(svg instanceof SVGElement)) {
+    return new Set()
+  }
+
+  const emptyPageIdentities = new Set<string>()
+  const pages = [...svg.children].filter(
+    (element): element is SVGElement =>
+      element instanceof SVGElement && element.classList.contains('typst-page')
+  )
+  for (const [pageIndex, page] of pages.entries()) {
+    const hasRenderedContent = [...page.querySelectorAll('*')].some((element) =>
+      renderedSvgElementNames.has(element.localName.toLowerCase()) &&
+      !element.hasAttribute('data-tylina-svg-page-decoration')
+    )
+    if (!hasRenderedContent) {
+      emptyPageIdentities.add(page.getAttribute('data-tid') ?? `page:${pageIndex}`)
+    }
+  }
+  return emptyPageIdentities
 }
 
 export function restorePatchedTypstSvgPageOrder(
