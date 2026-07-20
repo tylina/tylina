@@ -5,7 +5,9 @@ import {
 import type { EditorState } from './state'
 import type { DocumentInteractionScope } from './types'
 import { createLoadingPreview, createScaffoldPreview } from './preview-state'
+import { createCollapsedSourceRange } from './source-text'
 import { createDefaultDocumentFileNavigationPolicy } from './state/document-file-navigation'
+import { applyDocumentPlaceholderAnchorRange } from './state/document-targets'
 
 export const DEFAULT_MAIN_FILE_PATH = '/untitled/main.typ'
 
@@ -131,7 +133,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     }
   })
 
-  return {
+  return applyInitialEmptyDocumentAnchor({
     mode: 'document',
     activeEditingSurface: 'document',
     documentInteractionScope: 'entry',
@@ -153,7 +155,7 @@ export function createInitialLoadingEditorState(source = initialSource): EditorS
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: createLoadingPreview(workspace)
-  }
+  })
 }
 
 export function createInitialLoadingEditorStateFromWorkspace(
@@ -162,7 +164,7 @@ export function createInitialLoadingEditorStateFromWorkspace(
 ): EditorState {
   const runtimeWorkspace = createRuntimeInitialWorkspace(workspace)
 
-  return {
+  return applyInitialEmptyDocumentAnchor({
     mode: 'document',
     activeEditingSurface: 'document',
     documentInteractionScope,
@@ -184,7 +186,20 @@ export function createInitialLoadingEditorStateFromWorkspace(
     selectedRenderedPositions: [],
     selectedRenderedSelectionBoxes: [],
     preview: createLoadingPreview(runtimeWorkspace)
+  })
+}
+
+function applyInitialEmptyDocumentAnchor(state: EditorState): EditorState {
+  const mainFilePath = state.workspace.mainFilePath
+  const source = state.workspace.files[mainFilePath]?.contents
+  if (source !== '') {
+    return state
   }
+
+  return applyDocumentPlaceholderAnchorRange(
+    state,
+    createCollapsedSourceRange({ source, mainFilePath, offset: 0 })
+  )
 }
 
 function createRuntimeInitialWorkspace(workspace: WorkspaceState): WorkspaceState {

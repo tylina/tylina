@@ -170,6 +170,8 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
 Nearest 查询只读当前 revision/generation 的 compiled Frame，并限制在请求页；变换使用真实 Frame transform，显式裁剪外无法安全证明可见的 target 保守 miss。
 Provider miss 或近邻 range 没有 semantic point target 时保持现有反馈，不能跳到 canonical source 末端。
 空 source 没有 rendered target，因此任意空白点击仍用 offset 0 placeholder 建立第一处可编辑反馈。
+新建或打开完全空的 source 时，Document 在首次编译前直接建立 offset 0 placeholder；
+用户不需要先点击空白页才能看到真实 caret 并开始输入。
 
 Placeholder active 时，点击其它位置必须先结束旧 anchor preview，再正常命中新 target；
 render generation 在 pointer down/up 之间变化不能吞掉仍在 click tolerance 内的点击。

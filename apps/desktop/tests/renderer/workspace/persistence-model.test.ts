@@ -32,6 +32,25 @@ const draftMainFilePath = `${draftRootPath}/main.typ`
 const draftNotesFilePath = `${draftRootPath}/notes.typ`
 
 describe('workspace persistence model', () => {
+  test('opens an empty draft with its first Document caret ready', () => {
+    const state = createInitialLoadingEditorStateFromWorkspace(
+      createWorkspaceState({
+        rootPath: draftRootPath,
+        mainFilePath: draftMainFilePath,
+        files: { [draftMainFilePath]: '' }
+      }),
+      'entry'
+    )
+
+    expect(state.workspace.files[draftMainFilePath]?.contents).toBe('')
+    expect(state.selectedSourceRange).toMatchObject({
+      filePath: draftMainFilePath,
+      start: { path: draftMainFilePath, offset: 0 },
+      end: { path: draftMainFilePath, offset: 0 }
+    })
+    expect(state.documentAnchor?.anchorSource).toBe('\u00A0')
+  })
+
   test('compacts external workspace sessions before they cross the persistence IPC boundary', () => {
     const mainFilePath = '/project/main.typ'
     const state = createInitialEditorStateFromWorkspace(createWorkspaceState({

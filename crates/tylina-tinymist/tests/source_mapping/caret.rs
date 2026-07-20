@@ -250,6 +250,23 @@ fn maps_invisible_spacing_anchor_to_a_text_caret() {
 }
 
 #[test]
+fn maps_empty_document_placeholder_anchor_to_a_text_caret() {
+    let source = "\u{00A0}";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let positions = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, 0)
+        .expect("empty document placeholder mapping should run");
+
+    assert!(
+        positions
+            .iter()
+            .any(|position| position.kind == RenderedPositionKind::Text && position.height > 0.0),
+        "empty document placeholder should provide a usable text caret: {positions:?}",
+    );
+}
+
+#[test]
 fn maps_placeholder_anchor_before_code_expression_to_a_text_caret() {
     let source = "#set page(margin: 20pt)\n== 结构对象\n\n\u{00A0}#rect(fill: blue)[test]\n";
     let anchor_offset = source

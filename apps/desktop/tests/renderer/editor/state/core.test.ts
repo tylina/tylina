@@ -66,6 +66,23 @@ import {
 } from './helpers'
 
 describe('desktop editor core state', () => {
+  test('starts an empty loading document with a preview-only caret anchor', () => {
+    const state = createInitialLoadingEditorState('')
+    const mainFilePath = state.workspace.mainFilePath
+
+    expect(state.selectedSourceRange).toMatchObject({
+      filePath: mainFilePath,
+      start: { path: mainFilePath, offset: 0 },
+      end: { path: mainFilePath, offset: 0 }
+    })
+    expect(state.documentAnchor).toMatchObject({
+      kind: 'document-anchor-preview',
+      anchorSource: '\u00A0'
+    })
+    expect(state.workspace.files[mainFilePath]?.contents).toBe('')
+    expect(createEditorCompileWorkspace(state).files[mainFilePath]?.contents).toBe('\u00A0')
+  })
+
   test('moves the document caret up and down by source line while preserving the column', () => {
     const source = 'Alpha\n中文Beta\nGamma\n'
     const rendered = applyRenderedSvgPages(createInitialEditorState(source), [
