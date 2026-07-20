@@ -22,6 +22,9 @@ Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一
   关闭 UI 后仅凭 source 仍能完整编译和继续编辑。
 - 工具编辑现有结构时必须由 Tinymist/Typst-aware provider 解析目标并生成 edit；不能从显示文本、DOM、函数名或括号扫描重建结构。
 - Provider、LSP、内置工具和未来插件统一使用 versioned text edits / workspace edits。内部 offset-normalized splice 只是一种执行格式，不是文档模型。
+- Nodes tree 是 provider 从特定 source snapshot 生成的可丢弃 syntax projection，
+  不是可持久化或可独立编辑的 Tylina document AST。Opaque node identity 只在该 snapshot 中用于导航和 move planning；
+  renderer 不能缓存后拿它匹配新 source，也不能用 source preview 重建节点。
 - Lens、Document marker 与插入工具提交 candidate replacement 前统一请求 Typst-aware source edit plan；
   词法/语法边界、必要 separator、最终 replacement 与可选 AST-confirmed expanded edit range 由 provider 生成，边界层把 UTF-8 range 转为 UTF-16，
   renderer 只校验当前 snapshot 并执行 plan。Draft preview 与 canonical commit 必须使用同一 plan，不能分别维护空格或 delimiter 规则。
@@ -119,8 +122,9 @@ main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数�
 - long-lived sidecar client；
 - 不生成 SVG frame 的完整 workspace compile validation；
 - workspace files/resources 请求；
-- rendered hit、source range、target、caret 和 selection box 映射。
-- 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达。
+- rendered hit、source range、target、caret 和 selection box 映射；
+- 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达；
+- 不依赖成功编译的 Typst syntax node projection，以及同一 syntax container 内的 sibling move plan。
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
 
@@ -131,7 +135,10 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 ### Rust sidecar
 
 `crates/tylina-tinymist` 负责真实 Typst/Tinymist world、长期 compile session、source mapping、
-semantic target 和增量 render artifact。
+semantic target、syntax node projection 和增量 render artifact。
+Node projection 直接读取 parser AST，因此 compile-invalid source 仍可导航；
+move planning 必须重新解析 exact snapshot、验证 opaque identities 属于同一 sibling scope，
+并返回一个可审计的 source plan。Sidecar 不能按名字、源码摘要或字符形状执行 move。
 
 同一进程中的 universe 共享 HTTP package registry；同一 package spec 的首次解析串行完成，缓存目录完全就绪后才允许其它 compile 使用。不同 package 的解析不互相阻塞。
 

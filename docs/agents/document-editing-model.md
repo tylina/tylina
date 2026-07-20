@@ -79,6 +79,28 @@ Document target 必须由 Typst/Tinymist-aware provider 返回。Provider 至少
 前端不能用 regex、bracket matching、函数名、参数名、行首 marker、SVG text、DOM order 或 visible text 判断结构。示例中的 `figure`、`caption`、`rect`、
 `theorem` 只用于测试通用语义，不允许出现在产品分支判断里。
 
+## Nodes source-order projection
+
+侧栏 Nodes 是 provider 从当前 active source 的真实 Typst syntax tree 生成的辅助编辑投影，
+不是新的 document AST、canonical block model 或 rendered document order。
+每个节点持有 exact file/range、opaque identity、kind、parent、move scope 与可丢弃的 source preview；
+renderer 只能展示这些字段，不能从 preview、缩进、括号、行首或 DOM 补推结构。
+
+节点投影只需要 parser，不依赖成功编译。语法暂时无效时，provider 仍返回可证明的正常节点与 error node；
+最近成功 artifact 只能为与其 source revision 完全一致的节点提供 rendered boxes，不能映射当前失败 source。
+Hover 的 boxes 是瞬时 forward-mapping overlay；点击节点仍以 exact source range 建立 selection，
+并经过与其它 Document target 相同的 file navigation policy。
+
+Nodes 的顺序严格表示同一个 syntax container 内的 source order。
+同一 source range 可能在目录、引用或包布局中产生多个 rendered occurrence，页面也可能多栏、浮动或非线性；
+这些输出不能改变节点顺序，也不能成为 page-space drag 的插入依据。
+拖动或键盘移动只向 provider 提交 opaque source/target identity 和 before/after intent。
+Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，并生成一个 source edit plan；
+renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，把该 plan 作为一次 undoable source action 应用。
+跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，不能降级成 renderer splice。
+节点下方新增同样请求 provider `insertParagraphBelow` plan，先提交一个真实空段落；
+Document 为新 caret 使用 preview-only placeholder，等新 revision 的 rendered mapping 到达后再打开 Quick Insert。
+
 ## Target 类型
 
 ### Text caret

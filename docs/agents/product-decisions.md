@@ -30,7 +30,7 @@
 | D1 | Symbol Palette | 采纳 | 已采纳基础版 |
 | D2 | 手写符号识别 | 实验后决定 | 已进入离线实验 |
 | D3 | 字体中心 | 分阶段采纳 | 已采纳浏览基础版，管理待决定 |
-| D4 | 文档导航与缩略图 | 分阶段采纳 | 已采纳 syntax Outline，exported outline 待决定 |
+| D4 | 文档导航与缩略图 | 分阶段采纳 | 已采纳 syntax Outline 与 source-linear Nodes，exported outline 待决定 |
 | D5 | Labels、References 与 Citation | 分阶段采纳 | 已采纳浏览与插入基础版 |
 | D6 | Document Summary 与资源检查 | 分阶段采纳 | 已采纳统计基础版，资源诊断待决定 |
 | D7 | Package 与本地资源管理 | 分阶段采纳 | 待决定 |
@@ -125,20 +125,31 @@ UI 应是按需打开的独立工具窗口或 modal，不做常驻 font inspecto
 
 - exported outline: 与最终 PDF 中的目录一致；
 - syntax outline: 当前 source 的语法结构；
+- source-linear Nodes: 当前文件可导航、可重排的 syntax block projection；
 - page/slide thumbnails: 最终渲染页面的视觉导航。
 
 此前已决定 Workspace 侧栏只在 Workspaces 与 Files 之间轮换，因此这里不重新加入第三个常驻 sidebar mode。
-更合适的入口是 titlebar menu、command palette 或临时 navigator popover；Slides 模式可以使用可收起 filmstrip。
+Outline、Labels、Bib 与 Nodes 使用侧栏底部的按需覆盖层，不改变这个决定；
+Slides 模式仍可以使用可收起 filmstrip。
 
-当前侧栏底部工具已提供 Tinymist heading syntax Outline、Symbols 与 Labels 的按需覆盖层；它不等于 exported outline 或 page thumbnails。
+已采纳 source-linear Nodes：provider 从当前文件的真实 Typst AST 返回 exact ranges、nesting 与 move scope，
+parser error 不阻止浏览。Hover 可以投影到当前成功 artifact 的 exact boxes；点击以 source range 导航。
+同一 syntax container 内的 sibling 可以拖拽或键盘重排，并作为一次 provider-planned source undo action 提交。
+节点行可以通过 provider plan 在下方新增真实空段落，再进入 Document Quick Insert。
+它不等于 exported outline、page thumbnails 或页面空间的线性文档模型。
 
 初步建议:
 
 - exported outline 采纳；
 - syntax outline 主要服务 Split；
+- Nodes 继续作为 source order 的结构编辑面，并与 Document exact mapping 联动；
 - page thumbnails 对长文档可选，对 Slides 优先级更高。
 
-待决定: 是否需要一个统一 Navigator，将 outline、page thumbnails、labels 和搜索结果做成 tabs。
+待决定:
+
+- 是否需要一个统一 Navigator，将 outline、page thumbnails、labels 和搜索结果做成 tabs；
+- provider 能否为多栏、浮动、重复渲染等非线性布局定义无歧义的 page-space block move；
+  在此之前不直接拖动 Document 页面中的块。
 
 ### D5: Labels、References 与 Citation
 

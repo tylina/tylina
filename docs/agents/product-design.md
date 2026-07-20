@@ -402,18 +402,40 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 
 Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
 
-Outline、Symbols、Labels 与 Bib 使用侧边栏底部的低干扰入口；无论工具是否激活，入口都只在鼠标进入底部热区或键盘 focus-visible 时浮动出现，并在离开后自动隐藏，不能因 active 状态常驻。
-激活后工具面使用不透出 Workspaces/Files 的全高覆盖层，底部入口继续浮在覆盖层之上；再次点击当前入口或关闭按钮才收起。
-Outline 只显示 Tinymist `textDocument/documentSymbol` 中的 heading，并保留 provider hierarchy 形成可折叠章节树；Symbols 合并当前文档
-`documentSymbol` 与 `workspace/symbol` 中的 `#let` 变量和函数定义；
-Labels 合并当前文档 label 与 `tinymist.getWorkspaceLabels`，同名多位置形成可折叠节点；
-Bib 从当前成功编译文档读取 bibliography keys 与 titles，支持搜索、复制 key 和在当前 caret/selection 原子插入 provider 生成的 citation source，
-不在 renderer 解析 `.bib`。字符 Symbol Picker 是独立插入工具，不属于这里的 Symbols；
-从 Insert 菜单或 `Shift+Cmd/Ctrl+P` 打开，作为非 modal 小浮框保持并写入当前 Document、Source、Prefix 或 Lens caret/selection，
-markup 插入使用无可见间距的 `#sym.name;`。Sidebar 导航使用 `DocumentSymbol.range` 对应的完整定义/结构范围；
-`selectionRange` 只标识名称 token，供 Source/Lens 的 Tinymist rename 使用，不能作为 Document selection 映射后把所有引用输出一起高亮。
-点击 main document 中的结果立即把 keyboard focus 与 input ownership 交还 Document，随后方向键继续 Document 导航；
-跨文件结果才打开 Split Source 并由 Source 接管 focus。Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览、family name 与可粘贴 `#set text` 复制。
+Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰入口。
+无论工具是否激活，入口都只在鼠标进入底部热区或键盘 focus-visible 时浮动出现；
+离开后自动隐藏，不能因 active 状态常驻。
+激活后工具面使用不透出 Workspaces/Files 的全高覆盖层，底部入口继续浮在覆盖层之上；
+再次点击当前入口或关闭按钮才收起。
+
+- Outline 只显示 Tinymist `textDocument/documentSymbol` 中的 heading，
+  并保留 provider hierarchy 形成可折叠章节树；
+- Labels 合并当前文档 label 与 `tinymist.getWorkspaceLabels`，同名多位置形成可折叠节点；
+- Bib 从当前成功编译文档读取 bibliography keys 与 titles，支持搜索、复制 key，
+  并在当前 caret/selection 原子插入 provider 生成的 citation source；renderer 不解析 `.bib`；
+- Nodes 是当前 active source 文件的 source-linear Typst AST 投影。
+  它显示 exact source range、行号、类型、源码摘要与真实 content/list nesting；
+  parser error 也保留为可选择节点，因此 Nodes 不依赖最近一次成功编译。
+
+Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或同一 source 的多个 rendered occurrence
+误当成可重排的线性文档顺序。Hover 只在当前 artifact 与 canonical source identity 一致时，
+用 provider forward mapping 显示全部 exact rendered boxes；没有当前 mapping 时仍可通过 exact source range 导航。
+点击主文档节点把 keyboard focus 与 input ownership 交还 Document；跨文件结果才打开 Split Source 并由 Source 接管 focus。
+拖拽、Alt/Option+方向键与行内移动按钮只允许重排 provider 证明属于同一 syntax container 的 sibling；
+provider 基于捕获的 canonical snapshot 生成一个 source plan，renderer 校验未过期后作为一次 undo action 提交。
+节点行的新增按钮与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；
+它原子插入真实空段落，等新 revision 的 Document caret mapping 就绪后打开 Quick Insert。
+IME preedit、Lens draft、placeholder、过期 revision 或跨 container move 都必须拒绝，不能猜测插入点。
+Document 中的 node boxes 和拖放指示只属于 transient view，不进入 source、history 或 preview artifact。
+在 provider 能消除页面多重映射与非线性布局歧义前，不提供直接按 page-space 拖动文档块。
+
+字符 Symbol Picker 是独立插入工具，不属于侧栏 Nodes；从 Insert 菜单或 `Shift+Cmd/Ctrl+P` 打开，
+作为 non-modal 小浮框保持并写入当前 Document、Source、Prefix 或 Lens caret/selection，
+markup 插入使用无可见间距的 `#sym.name;`。Sidebar 的 Outline 导航使用 `DocumentSymbol.range`
+对应的完整定义/结构范围；`selectionRange` 只标识名称 token，供 Source/Lens 的 Tinymist rename 使用，
+不能作为 Document selection 映射后把所有引用输出一起高亮。
+
+Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览、family name 与可粘贴 `#set text` 复制。
 Document Statistics 只在用户主动打开时确保 LSP 文档同步；
 页数、词数、字符数与 CJK 字符数来自 Tinymist `compileStatus.wordsCount` 的成功编译文档，源码行数只按 canonical source 的换行统计，
 本次打开时长是明确标注的 UI session 数据。Profiling 只在用户主动打开时运行 `tinymist.getDocumentTrace`，并与 Tinymist 一样把原始 trace 交给 Perfetto；
