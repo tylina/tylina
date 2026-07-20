@@ -4,6 +4,7 @@ import {
   TYLINA_RENDERED_EVENT,
   applyDocumentDragSelection,
   applyDocumentDoubleClickSelection,
+  applyDocumentSelectAll,
   applyDocumentBlankPointPlaceholderAnchor,
   applyDocumentShiftClickSelection,
   applyDocumentCaretMove,
@@ -67,6 +68,40 @@ import {
 } from './helpers'
 
 describe('desktop editor document selection state', () => {
+  test('selects the complete active source file from Document', () => {
+    const source = 'Main body.'
+    const includedSource = '= Included\nIncluded body.'
+    const state = createInitialEditorState(source)
+    const filePath = '/untitled/chapter.typ'
+    const stateWithIncludedFile = {
+      ...state,
+      activeSourceFilePath: filePath,
+      documentInteractionScope: 'workspace' as const,
+      workspace: {
+        ...state.workspace,
+        files: {
+          ...state.workspace.files,
+          [filePath]: { path: filePath, contents: includedSource }
+        }
+      }
+    }
+
+    const selected = applyDocumentSelectAll(stateWithIncludedFile)
+
+    expect(selected.selectedSourceRange).toEqual({
+      filePath,
+      start: { path: filePath, offset: 0, line: 0, column: 0 },
+      end: {
+        path: filePath,
+        offset: includedSource.length,
+        line: 1,
+        column: 'Included body.'.length
+      }
+    })
+    expect(selected.documentSelectionAnchorOffset).toBe(0)
+    expect(selected.documentSelectionFocusOffset).toBe(includedSource.length)
+  })
+
   test('shrinks selection ladder back through provider-backed expansion history', () => {
     const source = '中文段落 English mixed words.\n'
     const state = createInitialEditorState(source)

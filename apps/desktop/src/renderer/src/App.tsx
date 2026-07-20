@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type JSX, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import type { SourceCommandKind } from '@tylina/document-intelligence'
 import type { InsertImageCommand } from '../../shared/editor-commands'
 import {
@@ -17,9 +17,7 @@ import {
   shouldOpenDocumentSelectionLensOnEnter,
   switchEditorWorkspaceMainFile,
   type DocumentArrowDirection,
-  type EditorState,
-  type Mode,
-  type SourceSelection
+  type EditorState
 } from './editor/state'
 import { useDocumentInputHandlers } from './document/use-document-input-handlers'
 import { useDocumentPlannedInput } from './document/use-document-planned-input'
@@ -49,7 +47,6 @@ import { resolveWorkspaceSessionSurfaceKind, WorkspaceSessionRestoringSurface } 
 import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from './document/preview-pane'
 import { DocumentPane } from './document/document-pane'
 import { useEditorCompileQueue } from './compile/use-compile-queue'
-import { routeDocumentKeyboardEvent } from './document/keyboard-controller'
 import { AppTitlebar, createWindowDocumentTitle, useAppTitlebarChrome } from './app/chrome'
 import { EditorAvailabilityNotices } from './app/editor-availability-notices'
 import { useWhitespaceHintDisplay } from './app/whitespace-hints'
@@ -69,18 +66,13 @@ import { WorkspaceSaveNotice } from './workspace/save-notice'
 import { useDocumentPrefixArea } from './document/prefix-area/use-prefix-area'
 import { ConnectedDocumentPrefixArea } from './document/prefix-area/runtime'
 import {
-  formatActiveMonacoEditor,
   moveFindInActiveMonacoEditor,
   showFindInActiveMonacoEditor
 } from './source-editor/monaco/active-editor-command'
 import { ConnectedWorkspaceHistoryRuntime } from './history/connected-runtime'
 import { isWorkspaceHistoryAvailable as resolveWorkspaceHistoryAvailability } from './history/model'
-import { openDocumentContextMenu } from './document/context-menu'
-import { createDocumentSelectionLadderController } from './document/selection-ladder-controller'
-import { selectSourceEditorRange } from './source-editor/selection'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
-import { recordVisualSourceToolSelection } from './editor-tools/visual-source-tool-routing'
 import { useBibliographyController } from './bibliography/use-controller'
 import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
 import { ConnectedWorkspaceTerminalLayout } from './workspace-terminal/runtime'
@@ -89,7 +81,7 @@ import { ImagePasteNotice } from './images/notice'
 import { usePresenterController } from './presenter/use-presenter-controller'
 import { PresenterSpeakerView } from './presenter/speaker-view'
 import { firstPresenterPage, isLandscapePresenterPage } from './presenter/model'
-import { useEditorCommandSubscriptions } from './app/use-editor-command-subscriptions'
+import { useAppEditorRouting } from './app/use-app-editor-routing'
 import { useInsertMarkupAction } from './app/insert-markup'
 import { executeSourceCommand } from './editor/source-command'
 import { isSameSourceRange } from './editor/source-range'
@@ -650,14 +642,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     copyText: handleCopyWorkspaceText,
     requestQuickInsert: () => setQuickInsertOpenRequestId((requestId) => requestId + 1)
   })
-  const {
-    resolveDocumentTargetMove,
-    resolveDocumentTargetMoveFromState,
-    resolveDocumentSelectionMove,
-    resolveDocumentDeletion,
-    toggleDocumentInlineStyle,
-    resolveLabelAttachTrigger
-  } = useDocumentTargetResolution({
+  const documentTargetResolution = useDocumentTargetResolution({
     documentIntelligence,
     editorStateRef,
     setEditorState,
@@ -667,37 +652,20 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     openDocumentPrefixForBoundaryMove: documentPrefixArea.openForDocumentBoundaryMove,
     openDocumentPrefixForMove: documentPrefixArea.openForDocumentMove
   })
+  const {
+    resolveDocumentTargetMove,
+    resolveDocumentTargetMoveFromState,
+    resolveDocumentSelectionMove,
+    resolveDocumentDeletion,
+    toggleDocumentInlineStyle,
+    resolveLabelAttachTrigger
+  } = documentTargetResolution
   resolveDocumentTargetMoveFromStateRef.current = resolveDocumentTargetMoveFromState
   const insertMarkup = useInsertMarkupAction({
     editorStateRef,
     sourceLensDraftRef,
     documentSourceCommandsRef
   })
-  useEditorCommandSubscriptions(window.tylina?.editorCommands, {
-    onUndo: () => editorHistoryCommandRef.current('undo'),
-    onRedo: () => editorHistoryCommandRef.current('redo'),
-    onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current(),
-    onInsertMarkup: insertMarkup,
-    onInsertImage: (command) => insertImageCommandRef.current(command),
-    onPaste: clipboardController.paste,
-    onFormat: executeCurrentSourceCommand,
-    onFormatDocument: () => {
-      const state = editorStateRef.current
-      if (
-        sourceLensDraftRef.current ||
-        state.activeEditingSurface === 'source' ||
-        state.activeEditingSurface === 'prefix'
-      ) {
-        formatActiveMonacoEditor()
-      }
-    }
-  })
-  const selectionLadderController = createDocumentSelectionLadderController({
-    api: documentIntelligence,
-    state: editorState,
-    setState: setEditorState
-  })
-
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
   }, [activeWorkspaceTitle])
@@ -725,20 +693,40 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     renderedPositionPreferenceRef,
     onDocumentFeedbackTarget: handleDocumentFeedbackTarget
   })
-  const sourceDocumentMirror = useSourceDocumentMirrorFeedback({
-    documentIntelligence,
-    editorState
+  const sourceDocumentMirror = useSourceDocumentMirrorFeedback({ documentIntelligence, editorState })
+  const {
+    handleDocumentContextMenu,
+    handleDocumentKeyDown,
+    handleSourceSelection,
+    selectionLadderController
+  } = useAppEditorRouting({
+    commands: window.tylina?.editorCommands,
+    documentIntelligence, editorState, editorStateRef, setEditorState,
+    sourceSelection, canOpenSourceLens,
+    shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
+    sourceLens: {
+      active: () => Boolean(sourceLensDraftRef.current), cancel: handleCancelSourceLens,
+      openPendingTrigger: openPendingAnchoredSourceLensTrigger,
+      openLabelTrigger: openLabelTriggerSourceLens,
+      openDocumentTarget: openDocumentTargetSourceLensDraft,
+      openSelection: handleOpenSourceLens
+    },
+    sourceCommands: documentSourceCommandsRef.current,
+    documentPlannedInput, targetResolution: documentTargetResolution,
+    clipboardController, sourceDocumentMirror, symbolPaletteController,
+    visualSourceTools, bibliographyController,
+    onHistory: (direction) => editorHistoryCommandRef.current(direction),
+    onExecuteSourceCommand: executeCurrentSourceCommand,
+    onInsertMarkup: insertMarkup,
+    onInsertImage: (command) => insertImageCommandRef.current(command),
+    onTogglePrefixArea: () => toggleDocumentPrefixAreaRef.current()
   })
 
   const documentPrefixAreaNode = (
     <ConnectedDocumentPrefixArea
-      state={editorState}
-      repository={sourceRepository}
-      controller={documentPrefixArea}
-      diagnosticMarkers={sourceEditorDiagnosticMarkers}
-      languageServiceSession={sourceEditorLanguageServiceSession}
-      onUndo={() => editorHistoryCommandRef.current('undo')}
-      onRedo={() => editorHistoryCommandRef.current('redo')}
+      state={editorState} repository={sourceRepository} controller={documentPrefixArea}
+      diagnosticMarkers={sourceEditorDiagnosticMarkers} languageServiceSession={sourceEditorLanguageServiceSession}
+      onUndo={() => editorHistoryCommandRef.current('undo')} onRedo={() => editorHistoryCommandRef.current('redo')}
     />
   )
 
@@ -747,63 +735,45 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       state={editorState}
       slidesModeEnabled={isSlidesModeEnabled} slidesModePresenterAvailable={isPresenterAvailable}
       onEnterSlidesPresenter={(page) => void presenterController.start(page)} onExitSlidesMode={() => setSlidesModeEnabled(false)}
-      sourceMirrorFeedback={sourceDocumentMirror.feedback}
-      sourceMirrorRevealKey={sourceDocumentMirror.revealKey}
+      sourceMirrorFeedback={sourceDocumentMirror.feedback} sourceMirrorRevealKey={sourceDocumentMirror.revealKey}
       presentedDocumentSelectionBoxes={documentRenderedFeedback.selectionBoxes}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
-      documentWhitespaceHint={documentWhitespaceHint}
-      whitespaceHintDisplay={activeWhitespaceHintDisplay}
-      prefixArea={documentPrefixAreaNode}
-      documentFind={documentFind}
-      sourceLensDraft={sourceLensDraft}
-      sourceLensHistoryRequest={sourceLensHistoryRequest}
-      sourceLensPendingFinish={sourceLensPendingFinish}
-      sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
-      contentPasteSession={contentPasteSession}
-      documentLinkEditor={documentLinkEditor}
+      documentWhitespaceHint={documentWhitespaceHint} whitespaceHintDisplay={activeWhitespaceHintDisplay}
+      prefixArea={documentPrefixAreaNode} documentFind={documentFind}
+      sourceLensDraft={sourceLensDraft} sourceLensHistoryRequest={sourceLensHistoryRequest}
+      sourceLensPendingFinish={sourceLensPendingFinish} sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
+      contentPasteSession={contentPasteSession} documentLinkEditor={documentLinkEditor}
       locale={locale}
       documentFocusRequest={sourceLensFocusReturnRequest +
         symbolPaletteController.documentFocusRequest + visualSourceTools.documentFocusRequest +
         bibliographyController.documentFocusRequest + imagePasteController.documentFocusRequest +
         documentPrefixArea.documentFocusRequest + sidebarToolNavigation.documentFocusRequest}
-      canCommitSourceLensDraft={canCommitSourceLensDraft}
-      canOpenSourceLens={canOpenSourceLens}
+      canCommitSourceLensDraft={canCommitSourceLensDraft} canOpenSourceLens={canOpenSourceLens}
       sourceLensLanguageContext={sourceLensLanguageContext}
       isSourceLensLanguageServiceDocumentSynced={isSourceLensLanguageServiceDocumentSynced}
       sourceEditorLanguageServiceSession={sourceEditorLanguageServiceSession}
       sourceEditorDiagnosticMarkers={sourceEditorDiagnosticMarkers}
-      incrementalSvgRenderJob={incrementalSvgRenderJob}
-      canUseDocumentIntelligence={canUseDocumentIntelligence}
-      canHandleDocumentKeys={canHandleDocumentKeys}
-      canCopyDocument={canCopyDocument}
-      canCutDocument={canCutDocument}
-      canEditDocument={canEditDocument}
-      onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult}
-      onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
+      incrementalSvgRenderJob={incrementalSvgRenderJob} canUseDocumentIntelligence={canUseDocumentIntelligence}
+      canHandleDocumentKeys={canHandleDocumentKeys} canCopyDocument={canCopyDocument}
+      canCutDocument={canCutDocument} canEditDocument={canEditDocument}
+      onIncrementalSvgRenderResult={handleIncrementalSvgRenderResult} onIncrementalSvgRenderError={handleIncrementalSvgRenderError}
       onIncrementalSvgRendererReset={handleIncrementalSvgRendererReset}
-      onPagePoint={handlePreviewPagePoint}
-      onPageFollowLink={handlePreviewPageFollowLink}
-      onPageDragStart={handlePreviewPageDragStart}
-      onPageDragMove={handlePreviewPageDragMove}
-      onPageDragEnd={handlePreviewPageDragEnd}
-      onPageDoubleClick={handlePreviewPageDoubleClick}
+      onPagePoint={handlePreviewPagePoint} onPageFollowLink={handlePreviewPageFollowLink}
+      onPageDragStart={handlePreviewPageDragStart} onPageDragMove={handlePreviewPageDragMove}
+      onPageDragEnd={handlePreviewPageDragEnd} onPageDoubleClick={handlePreviewPageDoubleClick}
       onKeyDown={handleDocumentKeyDown}
-      onCopy={clipboardController.handleCopyCapture}
-      onCut={clipboardController.handleCutCapture}
+      onCopy={clipboardController.handleCopyCapture} onCut={clipboardController.handleCutCapture}
       onPaste={clipboardController.handlePasteCapture}
       onCompositionStart={documentInputHandlers.handleDocumentCompositionStart}
       onCompositionUpdate={documentInputHandlers.handleDocumentCompositionUpdate}
       onCompositionEnd={documentInputHandlers.handleDocumentCompositionEnd}
       onInput={documentInputHandlers.handleDocumentInputBridgeInput}
       onContextMenu={handleDocumentContextMenu}
-      onActivateDocumentSurface={handleActivateDocumentSurface}
+      onActivateDocumentSurface={documentPrefixArea.activateDocument}
       onOpenSourceLens={handleOpenSourceLens}
-      selectionContext={documentContextChrome.selectionContext}
-      hoverContextTarget={documentContextChrome.hoverTarget}
-      onPageHover={documentContextChrome.inspectHover}
-      onClearHoverContext={documentContextChrome.clearHover}
-      onBlockCommand={documentBlockActions.onCommand}
-      onBlockAction={documentBlockActions.onAction}
+      selectionContext={documentContextChrome.selectionContext} hoverContextTarget={documentContextChrome.hoverTarget}
+      onPageHover={documentContextChrome.inspectHover} onClearHoverContext={documentContextChrome.clearHover}
+      onBlockCommand={documentBlockActions.onCommand} onBlockAction={documentBlockActions.onAction}
       onOpenQuickInsert={() => setQuickInsertOpenRequestId((requestId) => requestId + 1)}
       selectedVisualStructure={
         tableEditorController.selectedTableInspection
@@ -824,16 +794,11 @@ export function App({ initialEditorState, editorSourceRuntime }: {
               }
             : null
       }
-      onFormatSelection={executeCurrentSourceCommand}
-      onTextColorSelection={executeCurrentTextColor}
-      onExpandSelection={selectionLadderController.expand}
-      onShrinkSelection={selectionLadderController.shrink}
-      onOpenTableEditor={tableEditorController.openSelectedTable}
-      onOpenMermaidEditor={mermaidEditorController.open}
-      onChangeSourceLensDraft={handleChangeSourceLensDraft}
-      onCommitSourceLens={handleCommitSourceLens}
-      onCancelSourceLens={handleCancelSourceLens}
-      onDismissSourceLens={handleDismissSourceLens}
+      onFormatSelection={executeCurrentSourceCommand} onTextColorSelection={executeCurrentTextColor}
+      onExpandSelection={selectionLadderController.expand} onShrinkSelection={selectionLadderController.shrink}
+      onOpenTableEditor={tableEditorController.openSelectedTable} onOpenMermaidEditor={mermaidEditorController.open}
+      onChangeSourceLensDraft={handleChangeSourceLensDraft} onCommitSourceLens={handleCommitSourceLens}
+      onCancelSourceLens={handleCancelSourceLens} onDismissSourceLens={handleDismissSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}
       onSelectContentPasteFormat={clipboardController.selectPasteFormat}
       onDismissContentPaste={() => updateContentPasteSession(null)}
@@ -900,7 +865,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           onToggleSlidesMode={() => setSlidesModeEnabled(!isSlidesModeEnabled)}
           onShowWorkspaceHistory={() => setWorkspaceHistoryOpenRequestId((id) => id + 1)}
           onToggleWorkspaceSidebar={toggleWorkspaceSidebar}
-          onSwitchMode={handleSwitchProductMode}
+          onSwitchMode={(mode) => setEditorState((state) => setEditorMode(state, mode))}
         />
       ) : null}
       <div className="editorShell"
@@ -938,7 +903,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
                 repository={sourceRepository}
                 visualTools={visualSourceTools}
                 symbolPalette={symbolPaletteController}
-                onActivate={handleActivateSourceSurface}
+                onActivate={() => setEditorState(activateSourceEditingSurface)}
                 onHistory={(direction) => editorHistoryCommandRef.current(direction)}
                 onSelectSourceRange={handleSourceSelection}
               />
@@ -1029,82 +994,4 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     </main>
   )
 
-  function handleDocumentKeyDown(event: KeyboardEvent<HTMLElement>): void {
-    routeDocumentKeyboardEvent(event, {
-      hasSourceSelection: Boolean(sourceSelection),
-      hasExpandedSourceSelection: Boolean(
-        sourceSelection && sourceSelection.start !== sourceSelection.end
-      ),
-      hasDocumentTextSelection:
-        editorState.documentSelectionAnchorOffset !== null &&
-        editorState.documentSelectionFocusOffset !== null,
-      hasSourceLens: Boolean(sourceLensDraftRef.current),
-      canOpenSourceLens,
-      shouldOpenSelectionLensOnEnter: shouldOpenDocumentSelectionLensOnEnter(editorState),
-      history: (direction) => editorHistoryCommandRef.current(direction),
-      sourceCommands: {
-        execute: executeCurrentSourceCommand,
-        insertLineBelow: () => documentSourceCommandsRef.current?.insertLineBelow(),
-        insertSoftLineBreak: () => documentSourceCommandsRef.current?.insertText('\n'),
-        insertText: documentPlannedInput.insertText,
-        isProgressiveInputActive: documentPlannedInput.isProgressiveInputActive,
-        deleteProgressiveInputBackward: documentPlannedInput.deleteProgressiveInputBackward
-      },
-      targetResolution: {
-        resolveDocumentTargetMove,
-        resolveDocumentSelectionMove,
-        resolveDocumentDeletion,
-        toggleDocumentInlineStyle,
-        resolveLabelAttachTrigger
-      },
-      sourceLens: {
-        cancel: handleCancelSourceLens,
-        openPendingTrigger: openPendingAnchoredSourceLensTrigger,
-        openLabelTrigger: openLabelTriggerSourceLens,
-        openDocumentTarget: openDocumentTargetSourceLensDraft,
-        openSelection: handleOpenSourceLens
-      },
-      expandSelection: selectionLadderController.expand,
-      shrinkSelection: selectionLadderController.shrink
-    })
-  }
-
-  function handleActivateDocumentSurface(): void {
-    documentPrefixArea.activateDocument()
-  }
-
-  function handleDocumentContextMenu(): void {
-    openDocumentContextMenu({
-      commands: window.tylina?.editorCommands,
-      state: editorStateRef.current,
-      hasDocumentIntelligence: Boolean(documentIntelligence),
-      hasSourceLens: Boolean(sourceLensDraftRef.current),
-      sourceCommands: {
-        cut: () => documentSourceCommandsRef.current!.cut(),
-        paste: (command) => clipboardController.paste(command)
-      }
-    })
-  }
-
-  function handleActivateSourceSurface(): void {
-    setEditorState((currentState) => activateSourceEditingSurface(currentState))
-  }
-
-  function handleSwitchProductMode(mode: Mode): void {
-    setEditorState((currentState) => setEditorMode(currentState, mode))
-  }
-
-  function handleSourceSelection(
-    filePath: string,
-    source: string,
-    selection: SourceSelection
-  ): void {
-    sourceDocumentMirror.recordSourceSelection(filePath, source, selection)
-    symbolPaletteController.recordSourceSelection(filePath, selection)
-    recordVisualSourceToolSelection(visualSourceTools, filePath, selection)
-    bibliographyController.recordSourceSelection(filePath, selection)
-    setEditorState((currentState) =>
-      selectSourceEditorRange(currentState, filePath, source, selection)
-    )
-  }
 }

@@ -83,6 +83,7 @@ export {
 export {
   applyDocumentDoubleClickSelection,
   applyDocumentDragSelection,
+  applyDocumentSelectAll,
   applyDocumentShiftClickSelection,
   applySelectionLadderExpansion,
   applySelectionLadderShrink,

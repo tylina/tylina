@@ -119,6 +119,38 @@ export function applyDocumentDragSelection(
   }
 }
 
+export function applyDocumentSelectAll(state: EditorState): EditorState {
+  const filePath = state.selectedSourceRange?.filePath ?? state.activeSourceFilePath
+  const source = state.workspace.files[filePath]?.contents
+  if (source === undefined) {
+    return state
+  }
+
+  const selectedSourceRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: filePath,
+    selection: { start: 0, end: source.length }
+  })
+  const anchorRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: filePath,
+    selection: { start: 0, end: 0 }
+  })
+  const focusRange = createSourceRangeForSelection({
+    source,
+    mainFilePath: filePath,
+    selection: { start: source.length, end: source.length }
+  })
+
+  return selectedSourceRange && anchorRange && focusRange
+    ? applyDocumentDragSelection(state, {
+        selectedSourceRange,
+        anchorRange,
+        focusRange
+      })
+    : state
+}
+
 export function applyDocumentShiftClickSelection(
   state: EditorState,
   focusRange: SourceRange

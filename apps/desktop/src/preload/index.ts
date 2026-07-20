@@ -178,6 +178,11 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_COMMAND_CHANNELS.redo, listener)
       return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.redo, listener)
     },
+    onSelectAll(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EDITOR_COMMAND_CHANNELS.selectAll, listener)
+      return () => ipcRenderer.removeListener(EDITOR_COMMAND_CHANNELS.selectAll, listener)
+    },
     onFormat(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
         const command = normalizeFormatCommand(value)

@@ -32,7 +32,10 @@ import {
   TYLINA_MONACO_SCROLLBAR_SIZE_PX
 } from '../../source-editor/monaco/typst-config'
 import { clearDocumentPrefixAreaDecorations } from './monaco-lifecycle'
-import { documentPrefixViewportEndOffset } from './model'
+import {
+  documentPrefixViewportEndOffset,
+  shouldExitDocumentPrefixAreaOnDown
+} from './model'
 
 const PREFIX_LINE_HEIGHT_PX = 20
 const PREFIX_VERTICAL_PADDING_PX = 8
@@ -202,6 +205,10 @@ export function DocumentPrefixArea({
     }
     const readViewportEnd = (): number =>
       documentPrefixViewportEndOffset(model.getValue(), readTrackedEnd())
+    const isSuggestWidgetVisible = (): boolean => Boolean(
+      container.querySelector('.suggest-widget.visible') ||
+      overflowWidgetsHost.domNode.querySelector('.suggest-widget.visible')
+    )
     const revealPrefixCaret = (): void => {
       window.cancelAnimationFrame(revealCaretFrame)
       revealCaretFrame = window.requestAnimationFrame(() => {
@@ -385,9 +392,13 @@ export function DocumentPrefixArea({
           !event.ctrlKey &&
           !event.metaKey &&
           !event.shiftKey &&
-          selection.start === selection.end &&
-          model.getPositionAt(selection.end).lineNumber ===
-            model.getPositionAt(endOffset).lineNumber
+          shouldExitDocumentPrefixAreaOnDown({
+            selectionStart: selection.start,
+            selectionEnd: selection.end,
+            selectionLine: model.getPositionAt(selection.end).lineNumber,
+            prefixEndLine: model.getPositionAt(endOffset).lineNumber,
+            suggestWidgetVisible: isSuggestWidgetVisible()
+          })
         ) {
           event.preventDefault()
           event.stopPropagation()

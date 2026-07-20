@@ -161,6 +161,10 @@ export function showFindInActiveMonacoEditor(): boolean {
   return runActiveMonacoEditorAction('actions.find')
 }
 
+export function selectAllInActiveMonacoEditor(): boolean {
+  return runActiveMonacoEditorAction('editor.action.selectAll')
+}
+
 export function moveFindInActiveMonacoEditor(
   direction: 'next' | 'previous'
 ): boolean {

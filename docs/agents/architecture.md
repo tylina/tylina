@@ -232,8 +232,12 @@ Document 默认使用 typst.ts/Tinymist 风格的 vector artifact 与增量 SVG 
 sidecar 一旦产出 frame，renderer 必须先把它按顺序 merge 并确认，才能启动下一次增量 render。
 落后于当前输入、但仍属于同一 root/main/disk session 的成功 frame 可以成为最近成功 artifact，且 snapshot 必须保留该 request 自己的 source revision；
 切换 session 时只能丢弃旧 frame，并由新 session 的 `new` frame 重置。
-SVG frame 按 XML/SVG 文档解析，不能借 HTML fragment parser 改写 namespace、自闭合节点或 page group。普通内容变化可复用 `patchRoot`；
-页数或整份页面尺寸变化时仍先推进同一个 typst.ts 增量 session，再从该 session 导出完整 SVG 原子替换，不能让分页重排继续依赖旧 DOM 页复用链。
+SVG frame 按 XML/SVG 文档解析，不能借 HTML fragment parser 改写 namespace、自闭合节点或 page group。
+typst.ts 完整 SVG 中的 `style` / `script` raw text 在 XML 解析前只做实体转义，
+解析后仍须得到相同文本节点，不能因其中含 `&` 或 `<` 把成功 frame 判为损坏。
+普通内容变化可复用 `patchRoot`；
+页数或整份页面尺寸变化时仍先推进同一个 typst.ts 增量 session，
+再从该 session 导出完整 SVG 原子替换，不能让分页重排继续依赖旧 DOM 页复用链。
 增量 patch 后若原本非空的复用页丢失可渲染内容，
 renderer 必须立即从同一 session 导出完整 SVG 原子替换；
 不能保留损坏 DOM，也不能要求用户切换模式来恢复。

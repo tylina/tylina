@@ -67,3 +67,23 @@ export function documentPrefixViewportEndOffset(
   if (end <= 0 || end >= source.length || source[end - 1] !== '\n') return end
   return end > 1 && source[end - 2] === '\r' ? end - 2 : end - 1
 }
+
+export function shouldExitDocumentPrefixAreaOnDown({
+  selectionStart,
+  selectionEnd,
+  selectionLine,
+  prefixEndLine,
+  suggestWidgetVisible
+}: {
+  selectionStart: number
+  selectionEnd: number
+  selectionLine: number
+  prefixEndLine: number
+  suggestWidgetVisible: boolean
+}): boolean {
+  return (
+    !suggestWidgetVisible &&
+    selectionStart === selectionEnd &&
+    selectionLine === prefixEndLine
+  )
+}

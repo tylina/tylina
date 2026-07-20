@@ -81,6 +81,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter,
   onUndo,
   onRedo,
+  onSelectAll,
   onFind,
   onFindNext,
   onFindPrevious,
@@ -145,6 +146,7 @@ export function createApplicationMenuTemplate({
   onOpenPresenter: () => void
   onUndo: () => void
   onRedo: () => void
+  onSelectAll: () => void
   onFind: () => void
   onFindNext: () => void
   onFindPrevious: () => void
@@ -326,7 +328,11 @@ export function createApplicationMenuTemplate({
           click: () => onPaste('markdown')
         },
         { type: 'separator' },
-        { role: 'selectAll' }
+        {
+          label: translate(locale, 'menu.selectAll'),
+          accelerator: 'CmdOrCtrl+A',
+          click: onSelectAll
+        }
       ]
     },
     {

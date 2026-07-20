@@ -40,6 +40,10 @@ export function isRedoShortcut(event: KeyboardShortcutEvent): boolean {
   )
 }
 
+export function isSelectAllShortcut(event: KeyboardShortcutEvent): boolean {
+  return isPrimaryModifier(event) && !event.shiftKey && event.key.toLowerCase() === 'a'
+}
+
 export function isExpandSelectionShortcut(
   event: KeyboardShortcutEvent,
   platform: KeyboardShortcutPlatform = createKeyboardShortcutPlatform()

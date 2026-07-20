@@ -5,6 +5,7 @@ import type { EditorPasteCommand } from './clipboard'
 export const EDITOR_COMMAND_CHANNELS = {
   undo: 'tylina:editor-command:undo',
   redo: 'tylina:editor-command:redo',
+  selectAll: 'tylina:editor-command:select-all',
   format: 'tylina:editor-command:format',
   formatDocument: 'tylina:editor-command:format-document',
   insertMarkup: 'tylina:editor-command:insert-markup',
@@ -136,6 +137,7 @@ export type DocumentContextMenuResult =
 export interface EditorCommandsApi {
   onUndo(handler: () => void): () => void
   onRedo(handler: () => void): () => void
+  onSelectAll(handler: () => void): () => void
   onFormat(handler: (command: FormatCommand) => void): () => void
   onFormatDocument(handler: () => void): () => void
   onInsertMarkup(handler: (command: InsertMarkupCommand) => void): () => void

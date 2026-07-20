@@ -31,6 +31,7 @@ describe('application menu', () => {
     const onTogglePrefixArea = vi.fn()
     const onUndo = vi.fn()
     const onRedo = vi.fn()
+    const onSelectAll = vi.fn()
     const onFind = vi.fn()
     const onFindNext = vi.fn()
     const onFindPrevious = vi.fn()
@@ -126,6 +127,7 @@ describe('application menu', () => {
       onSaveWorkspaceAs,
       onUndo,
       onRedo,
+      onSelectAll,
       onFind,
       onFindNext,
       onFindPrevious,
@@ -345,6 +347,10 @@ describe('application menu', () => {
     expect(editItems[1]).not.toHaveProperty('role')
     expect(onUndo).toHaveBeenCalledOnce()
     expect(onRedo).toHaveBeenCalledOnce()
+    const selectAllItem = editItems.find((item) => item.label === 'Select All')
+    expect(selectAllItem).toMatchObject({ accelerator: 'CmdOrCtrl+A' })
+    selectAllItem?.click?.({} as never, undefined as never, {} as never)
+    expect(onSelectAll).toHaveBeenCalledOnce()
     editItems.find((item) => item.label === 'Find…')
       ?.click?.({} as never, undefined as never, {} as never)
     editItems.find((item) => item.label === 'Find Next')

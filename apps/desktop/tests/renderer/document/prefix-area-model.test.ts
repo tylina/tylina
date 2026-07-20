@@ -4,6 +4,7 @@ import {
   documentPrefixViewportEndOffset,
   isSourceRangeInsideDocumentPrefix,
   isSourceRangeWithinDocumentPrefixEditingRange,
+  shouldExitDocumentPrefixAreaOnDown,
   shouldOpenDocumentPrefixForBoundaryMove,
   shouldOpenDocumentPrefixForTarget
 } from '../../../src/renderer/src/document/prefix-area/model'
@@ -34,6 +35,24 @@ describe('Document Prefix Area model', () => {
     expect(documentPrefixViewportEndOffset('\r\n= Introduction', 2)).toBe(0)
     expect(documentPrefixViewportEndOffset('#let x = 1\n\n= Introduction', 12)).toBe(11)
     expect(documentPrefixViewportEndOffset('#let x = 1\n', 11)).toBe(11)
+  })
+
+  test('keeps Down inside a visible completion list on the last Prefix line', () => {
+    const boundary = {
+      selectionStart: 12,
+      selectionEnd: 12,
+      selectionLine: 1,
+      prefixEndLine: 1
+    }
+
+    expect(shouldExitDocumentPrefixAreaOnDown({
+      ...boundary,
+      suggestWidgetVisible: true
+    })).toBe(false)
+    expect(shouldExitDocumentPrefixAreaOnDown({
+      ...boundary,
+      suggestWidgetVisible: false
+    })).toBe(true)
   })
 
   test('only replaces Lens-owning targets inside the Prefix range', () => {

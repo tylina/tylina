@@ -11,6 +11,7 @@ import type { EditorPasteCommand } from '../../../shared/clipboard'
 interface EditorCommandHandlers {
   onUndo(): void
   onRedo(): void
+  onSelectAll(): void
   onFormat(command: FormatCommand): void
   onFormatDocument(): void
   onInsertMarkup(command: InsertMarkupCommand): void
@@ -32,6 +33,7 @@ export function useEditorCommandSubscriptions(
     const disposers = [
       commands.onUndo(() => handlersRef.current.onUndo()),
       commands.onRedo(() => handlersRef.current.onRedo()),
+      commands.onSelectAll(() => handlersRef.current.onSelectAll()),
       commands.onFormat((command) => handlersRef.current.onFormat(command)),
       commands.onFormatDocument(() => handlersRef.current.onFormatDocument()),
       commands.onInsertMarkup((command) => handlersRef.current.onInsertMarkup(command)),

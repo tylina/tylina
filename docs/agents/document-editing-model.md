@@ -335,6 +335,10 @@ Prefix Area 在末端按 Right 或末行按 Down 回到第一个 Document target
 
 Document selection 有两套互补机制:
 
+`Cmd/Ctrl+A` 在 Document 中选择当前 active file 的完整 canonical source，
+多文件 workspace 不得因此选中其它文件。
+Source、Prefix 与 Lens 由所属 Monaco model 全选；普通输入框仍保留原生全选。
+
 ### 文本扩选
 
 - Shift+Arrow 调整 anchor/focus；
@@ -635,7 +639,9 @@ Draft 的初始 replacement 与相对 selection 必须先作为同步 canonical 
 从第一个 Document target 按 Left/Up 且 provider 解析到 prefix-owned invisible/coarse target 时，
 Prefix Area 自然展开并聚焦对应 source offset；第一条 source 行按 Up 总是与显式命令走同一条打开路径。
 Provider 已返回真实 leading blank range 时直接打开该 Prefix，只有 Prefix 为 `[0, 0)` 时才创建临时行。
-在 Prefix 末端按 Right，或在最后一行按 Down，关闭 Prefix 并从 prefix end 恢复正常 Document target resolution。
+在 Prefix 末端按 Right，或在最后一行按 Down，
+关闭 Prefix 并从 prefix end 恢复正常 Document target resolution。
+Prefix 自己的 Monaco completion 可见时，Down 先交给 suggestion widget，不能提前关闭 Prefix。
 跨界结果仍由 provider 决定为 caret、structure selection、Prefix/Lens 或 anchor，切换期间不能出现无 feedback 的失焦状态。“显示 → 显示/隐藏前置源码区”与
 `Cmd/Ctrl+P` 使用同一个 renderer command，不占用 Option/Alt，也不建立设置项。
 点击 Document 会关闭 Prefix，点击 Prefix 内部不能被 Document input bridge 抢焦点。

@@ -491,7 +491,10 @@ function applySvgPatch(
   patchSvg: string,
   { replaceExisting = false }: { replaceExisting?: boolean } = {}
 ): void {
-  const parsedDocument = new DOMParser().parseFromString(patchSvg.trim(), 'image/svg+xml')
+  const parsedDocument = new DOMParser().parseFromString(
+    escapeSvgRawTextElementsForXml(patchSvg.trim()),
+    'image/svg+xml'
+  )
   const nextSvg = parsedDocument.documentElement
   if (!(nextSvg instanceof SVGElement)) {
     throw new Error('Typst incremental SVG renderer did not return an SVG element')
@@ -511,6 +514,69 @@ function applySvgPatch(
 
   decorateTypstSvgPages(nextSvg)
   rootElement.replaceChildren(nextSvg)
+}
+
+function escapeSvgRawTextElementsForXml(svg: string): string {
+  return ['style', 'script'].reduce(escapeSvgRawTextElementForXml, svg)
+}
+
+function escapeSvgRawTextElementForXml(svg: string, tagName: string): string {
+  const lowerSvg = svg.toLowerCase()
+  const openToken = `<${tagName}`
+  const closeToken = `</${tagName}>`
+  let cursor = 0
+  let result = ''
+
+  while (cursor < svg.length) {
+    const openIndex = findSvgRawTextOpenIndex(lowerSvg, openToken, cursor)
+    if (openIndex < 0) {
+      return result + svg.slice(cursor)
+    }
+    const openEnd = lowerSvg.indexOf('>', openIndex + openToken.length)
+    if (openEnd < 0) {
+      return svg
+    }
+
+    result += svg.slice(cursor, openEnd + 1)
+    if (svg[openEnd - 1] === '/') {
+      cursor = openEnd + 1
+      continue
+    }
+
+    const closeIndex = lowerSvg.indexOf(closeToken, openEnd + 1)
+    if (closeIndex < 0) {
+      return svg
+    }
+    const rawText = svg.slice(openEnd + 1, closeIndex)
+    const escapedText = rawText
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+    result += `${escapedText}${svg.slice(
+      closeIndex,
+      closeIndex + closeToken.length
+    )}`
+    cursor = closeIndex + closeToken.length
+  }
+
+  return result
+}
+
+function findSvgRawTextOpenIndex(
+  lowerSvg: string,
+  openToken: string,
+  start: number
+): number {
+  let candidate = lowerSvg.indexOf(openToken, start)
+  while (candidate >= 0) {
+    const boundary = lowerSvg[candidate + openToken.length]
+    if (boundary === '>' || boundary === '/' || boundary === ' ' || boundary === '\t' ||
+      boundary === '\r' || boundary === '\n') {
+      return candidate
+    }
+    candidate = lowerSvg.indexOf(openToken, candidate + openToken.length)
+  }
+  return -1
 }
 
 function readTypstSvgPageIdentityOrder(svg: SVGElement): string[] {

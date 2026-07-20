@@ -74,6 +74,19 @@ describe('document keyboard controller', () => {
     expect(controls.history).toHaveBeenCalledOnce()
   })
 
+  test('routes Cmd/Ctrl+A to the source-backed Document selection', () => {
+    const controls = createControls()
+    const macEvent = keyboardEvent('a', { metaKey: true })
+    const otherEvent = keyboardEvent('A', { ctrlKey: true })
+
+    routeDocumentKeyboardEvent(macEvent, controls)
+    routeDocumentKeyboardEvent(otherEvent, controls)
+
+    expect(macEvent.preventDefault).toHaveBeenCalledOnce()
+    expect(otherEvent.preventDefault).toHaveBeenCalledOnce()
+    expect(controls.selectAll).toHaveBeenCalledTimes(2)
+  })
+
   test('routes collapsed delimiters through progressive input and keeps style shortcuts', () => {
     const controls = createControls()
 
@@ -265,7 +278,8 @@ function createControls(): DocumentKeyboardControls {
       openSelection: vi.fn()
     },
     expandSelection: vi.fn(),
-    shrinkSelection: vi.fn()
+    shrinkSelection: vi.fn(),
+    selectAll: vi.fn()
   }
 }
 

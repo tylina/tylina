@@ -14,6 +14,7 @@ import {
   isExpandSelectionShortcut,
   isNativeCompositionKeyEvent,
   isRedoShortcut,
+  isSelectAllShortcut,
   isShrinkSelectionShortcut,
   isSourceLensKeyboardEventTarget,
   isUndoShortcut
@@ -53,6 +54,7 @@ export interface DocumentKeyboardControls {
   }
   expandSelection(): void
   shrinkSelection(): void
+  selectAll(): void
 }
 
 export function routeDocumentKeyboardEvent(
@@ -80,6 +82,11 @@ export function routeDocumentKeyboardEvent(
   if (isRedoShortcut(event)) {
     event.preventDefault()
     controls.history('redo')
+    return
+  }
+  if (isSelectAllShortcut(event)) {
+    event.preventDefault()
+    controls.selectAll()
     return
   }
   const inlineStyle = createDocumentInlineStyleShortcut(event)
