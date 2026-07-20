@@ -650,8 +650,6 @@ export class DocumentSourceCommands {
                 selection: context.selection
               })!,
               selectedSourceRange,
-              originalPreview: state.preview,
-              originalRenderGeneration: state.workspace.renderGeneration,
               originalCompileStatus: state.compileStatus,
               originalSelectedRenderedPositions: state.selectedRenderedPositions,
               originalSelectedRenderedSelectionBoxes: state.selectedRenderedSelectionBoxes
@@ -678,18 +676,15 @@ export class DocumentSourceCommands {
       const patch = state.documentComposition
       return {
         ...state,
-        workspace: {
-          ...state.workspace,
-          renderGeneration: patch.originalRenderGeneration
-        },
         documentComposition: null,
-        compileStatus: patch.originalCompileStatus,
+        compileStatus: state.preview.kind === 'loading'
+          ? 'first-render-pending'
+          : 'compiling',
         compileError: null,
         selectedSourceRange: patch.sourceRange,
         selectionLadderStack: [],
         selectedRenderedPositions: patch.originalSelectedRenderedPositions,
-        selectedRenderedSelectionBoxes: patch.originalSelectedRenderedSelectionBoxes,
-        preview: patch.originalPreview
+        selectedRenderedSelectionBoxes: patch.originalSelectedRenderedSelectionBoxes
       }
     })
   }

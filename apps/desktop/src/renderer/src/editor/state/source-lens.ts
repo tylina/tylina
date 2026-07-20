@@ -76,9 +76,6 @@ export function applySourceLensPreviewDraft(
         draftSource: nextSource,
         sourceRange: range,
         selectedSourceRange,
-        originalPreview: state.preview,
-        originalRenderGeneration: state.workspace.renderGeneration,
-        originalCompileStatus: state.compileStatus,
         originalSelectedRenderedPositions: state.selectedRenderedPositions.map((position) => ({
           ...position
         })),
@@ -114,12 +111,10 @@ export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
 
   return {
     ...state,
-    workspace: {
-      ...state.workspace,
-      renderGeneration: patch.originalRenderGeneration
-    },
     sourceLensPreview: null,
-    compileStatus: patch.originalCompileStatus,
+    compileStatus: state.preview.kind === 'loading'
+      ? 'first-render-pending'
+      : 'compiling',
     compileError: null,
     selectedSourceRange: patch.sourceRange,
     selectionLadderStack: [],
@@ -128,7 +123,6 @@ export function cancelSourceLensPreviewDraft(state: EditorState): EditorState {
     })),
     selectedRenderedSelectionBoxes: patch.originalSelectedRenderedSelectionBoxes.map((box) => ({
       ...box
-    })),
-    preview: patch.originalPreview
+    }))
   }
 }

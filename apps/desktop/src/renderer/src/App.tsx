@@ -61,6 +61,7 @@ import { projectWorkspaceSourceChange, projectWorkspaceSourceSnapshot } from './
 import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
 import { useWorkspaceSidebarToolNavigation } from './workspace/use-sidebar-tool-navigation'
+import { useInitialCompileFailureSplit } from './workspace/use-initial-compile-failure-split'
 import { useWorkspaceViewCommands } from './workspace/use-workspace-view-commands'
 import { useWorkspaceFileMenu } from './workspace/use-workspace-file-menu'
 import { useApplicationLifecycle } from './workspace/use-application-lifecycle'
@@ -186,6 +187,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const {
     isWorkspaceSidebarCollapsed,
     isSlidesModeEnabled, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,
+    openSplitViewForRecovery,
     toggleWorkspaceSidebar
   } = workspaceView
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
@@ -248,6 +250,13 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     openTypstPath: handleOpenTypstPath
   })
   const isBrowsingWorkspaceWithoutMain = browsingWorkspaceRecord?.mainFilePath === null
+  const workspaceSourceSnapshot = editorSourceRuntimeRef.current.repository.getSnapshot()
+  useInitialCompileFailureSplit({
+    compileStatus: editorState.compileStatus,
+    enabled: hasLoadedWorkspaceSession && !isBrowsingWorkspaceWithoutMain,
+    sessionKey: `${workspaceSourceSnapshot.id}\u0000${editorState.workspace.mainFilePath}`,
+    onOpenSplit: openSplitViewForRecovery
+  })
   const isWorkspaceHistoryAvailable = resolveWorkspaceHistoryAvailability({
     hasWorkspaceHistoryApi: Boolean(workspaceHistory),
     hasLoadedWorkspaceSession,
@@ -301,6 +310,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     sourceLensDraftRef,
     sourceLensFocusReturnRequest,
     sourceLensHistoryRequest,
+    sourceLensPendingFinish,
     pendingAnchoredSourceLensTriggerRef,
     sourceLensLanguageContext,
     canCommitSourceLensDraft,
@@ -312,6 +322,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     handleChangeSourceLensDraft,
     handleCommitSourceLens,
     handleCancelSourceLens,
+    handleDismissSourceLens,
     requestSourceLensFinish,
     requestSourceLensHistory,
     handleDocumentFeedbackTarget
@@ -746,6 +757,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       documentFind={documentFind}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
+      sourceLensPendingFinish={sourceLensPendingFinish}
       sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}
       contentPasteSession={contentPasteSession}
       documentLinkEditor={documentLinkEditor}
@@ -821,6 +833,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       onChangeSourceLensDraft={handleChangeSourceLensDraft}
       onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens}
+      onDismissSourceLens={handleDismissSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}
       onSelectContentPasteFormat={clipboardController.selectPasteFormat}
       onDismissContentPaste={() => updateContentPasteSession(null)}
@@ -1045,6 +1058,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
         resolveLabelAttachTrigger
       },
       sourceLens: {
+        cancel: handleCancelSourceLens,
         openPendingTrigger: openPendingAnchoredSourceLensTrigger,
         openLabelTrigger: openLabelTriggerSourceLens,
         openDocumentTarget: openDocumentTargetSourceLensDraft,

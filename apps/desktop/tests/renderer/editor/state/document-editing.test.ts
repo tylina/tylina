@@ -32,8 +32,6 @@ describe('Document input ownership', () => {
         draftSource: '中文',
         sourceRange,
         selectedSourceRange: draftRange,
-        originalPreview: initial.preview,
-        originalRenderGeneration: initial.workspace.renderGeneration,
         originalCompileStatus: initial.compileStatus,
         originalSelectedRenderedPositions: [],
         originalSelectedRenderedSelectionBoxes: []

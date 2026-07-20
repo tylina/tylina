@@ -80,6 +80,7 @@ export function PreviewPane({
   renderedFeedbackRevealKey,
   sourceLensDraft,
   sourceLensHistoryRequest,
+  sourceLensPendingFinish = false,
   sourceLensOwnedToolActive = false,
   contentPasteSession = null,
   locale = 'en',
@@ -136,6 +137,7 @@ export function PreviewPane({
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
+  onDismissSourceLens,
   onRequestSourceLensFinish,
   onSelectContentPasteFormat,
   onDismissContentPaste
@@ -834,6 +836,7 @@ export function PreviewPane({
                 onChangeSourceLensDraft &&
                 onCommitSourceLens &&
                 onCancelSourceLens &&
+                onDismissSourceLens &&
                 onRequestSourceLensFinish ? (
                   <SourceLensEditor
                     key={createSourceLensDraftSessionKey(sourceLensDraft)}
@@ -842,6 +845,7 @@ export function PreviewPane({
                     pageSize={page.pageSize}
                     value={sourceLensDraft.value}
                     historyRequest={sourceLensHistoryRequest ?? null}
+                    pendingFinish={sourceLensPendingFinish}
                     hasOwnedToolFocus={sourceLensOwnedToolActive}
                     initialSelection={sourceLensDraft.initialSelection}
                     triggerKind={sourceLensDraft.triggerKind}
@@ -855,6 +859,7 @@ export function PreviewPane({
                     onChange={onChangeSourceLensDraft}
                     onCommit={onCommitSourceLens}
                     onCancel={onCancelSourceLens}
+                    onDismiss={onDismissSourceLens}
                     onRequestFinish={onRequestSourceLensFinish}
                   />
                 ) : null}

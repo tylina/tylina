@@ -191,6 +191,90 @@ describe('source lens controller finish lifecycle', () => {
     expect(harness?.editorState.sourceLensPreview).toBeNull()
   })
 
+  test('coalesces repeated boundary finishes while planning and preserves the exit direction', async () => {
+    const source = 'Alpha $x$ Beta\n'
+    const initialState = createLensState(source)
+    const draft = createMathDraft(initialState, source)
+    const resolveExit = vi.fn<SourceLensExitTargetResolver>()
+    exitResolver = resolveExit
+    let resolveFirstPlan: ((plan: { replacement: string }) => void) | null = null
+    prepareSourceEdit = vi.fn((request: { replacement: string }) => {
+      if (resolveFirstPlan) {
+        return Promise.resolve({ replacement: request.replacement })
+      }
+      return new Promise<{ replacement: string }>((resolve) => {
+        resolveFirstPlan = resolve
+      })
+    })
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft)
+      harness?.controller.handleChangeSourceLensDraft('')
+    })
+    await act(async () => {
+      harness?.controller.requestSourceLensFinish('left')
+      harness?.controller.requestSourceLensFinish('left')
+      harness?.controller.requestSourceLensFinish('left')
+    })
+
+    expect(prepareSourceEdit).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      resolveFirstPlan?.({ replacement: '' })
+      await Promise.resolve()
+    })
+    await act(async () => {
+      harness?.setEditorState((state) => applyRenderedSvgPages(state, pages))
+    })
+
+    expect(prepareSourceEdit).toHaveBeenCalledOnce()
+    expect(readRepositorySource()).toBe('Alpha  Beta\n')
+    expect(resolveExit).toHaveBeenCalledWith(
+      expect.any(Object),
+      'left',
+      'character',
+      expect.any(Function)
+    )
+  })
+
+  test('dismisses a pending finish and ignores its late provider result', async () => {
+    const source = 'Alpha $x$ Beta\n'
+    const initialState = createLensState(source)
+    const draft = createMathDraft(initialState, source)
+    let resolvePlan: ((plan: { replacement: string }) => void) | null = null
+    prepareSourceEdit = vi.fn(() =>
+      new Promise<{ replacement: string }>((resolve) => {
+        resolvePlan = resolve
+      })
+    )
+    await renderHarness(initialState)
+
+    await act(async () => {
+      harness?.controller.openSourceLensDraft(draft)
+      harness?.controller.handleChangeSourceLensDraft('')
+      harness?.controller.requestSourceLensFinish('left')
+    })
+
+    expect(harness?.controller.sourceLensPendingFinish).toBe(true)
+
+    await act(async () => {
+      harness?.controller.handleDismissSourceLens()
+    })
+
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(harness?.controller.sourceLensPendingFinish).toBe(false)
+
+    await act(async () => {
+      resolvePlan?.({ replacement: '' })
+      await Promise.resolve()
+    })
+
+    expect(harness?.controller.sourceLensDraft).toBeNull()
+    expect(harness?.editorState.sourceLensPreview).toBeNull()
+    expect(readRepositorySource()).toBe(source)
+  })
+
   test.each([
     ['Escape', (controller: SourceLensController) => controller.handleCancelSourceLens()],
     ['Enter', (controller: SourceLensController) => controller.requestSourceLensFinish()]

@@ -52,9 +52,6 @@ export interface SourceLensPreviewPatch {
   draftSource: string
   sourceRange: SourceRange
   selectedSourceRange: SourceRange | null
-  originalPreview: PreviewState
-  originalRenderGeneration: number
-  originalCompileStatus: CompileStatus
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
 }
@@ -68,8 +65,6 @@ export interface DocumentCompositionPreviewPatch {
   draftSource: string
   sourceRange: SourceRange
   selectedSourceRange: SourceRange | null
-  originalPreview: PreviewState
-  originalRenderGeneration: number
   originalCompileStatus: CompileStatus
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]

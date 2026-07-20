@@ -45,6 +45,7 @@ export interface DocumentKeyboardControls {
     | 'toggleDocumentInlineStyle'
   >
   sourceLens: {
+    cancel(): void
     openPendingTrigger(key: '$' | '#' | '@'): boolean
     openLabelTrigger(): boolean
     openDocumentTarget(): boolean
@@ -65,6 +66,10 @@ export function routeDocumentKeyboardEvent(
     return
   }
   if (controls.hasSourceLens) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      controls.sourceLens.cancel()
+    }
     return
   }
   if (isUndoShortcut(event)) {

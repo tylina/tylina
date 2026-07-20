@@ -213,6 +213,7 @@ export function SourceLensMonacoEditor({
         lineNumbersMinChars: 0,
         minimap: { enabled: false },
         model,
+        occurrencesHighlight: 'off',
         overviewRulerLanes: 0,
         overflowWidgetsDomNode: overflowWidgetsHost.domNode,
         padding: {
@@ -234,6 +235,7 @@ export function SourceLensMonacoEditor({
           verticalSliderSize: TYLINA_MONACO_SCROLLBAR_SIZE_PX
         },
         scrollBeyondLastLine: false,
+        selectionHighlight: false,
         suggestOnTriggerCharacters: true,
         tabSize: 2,
         theme: getTylinaMonacoTheme(),

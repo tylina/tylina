@@ -166,7 +166,10 @@ typed graph 单向确定性生成普通 Mermaid source。任意手写或既有 M
 - 隐藏控件不应占据可点击热区，避免拦截文档交互。
 - 不显示常驻 toolbar、状态栏、字数面板、错误面板或 inspector。
 
-首次启动默认只显示 Document；工作区侧栏收起，Split 关闭。打开单个文件、新建 Draft，或为无 main 工作区第一次选择 main 时，也先进入 Document-only。
+首次启动默认只显示 Document；工作区侧栏收起，Split 关闭。
+打开单个文件、新建 Draft，或为无 main 工作区第一次选择 main 时，也先进入 Document-only。
+若打开后的首次真实编译失败，则为当前 workspace 自动打开 Split；
+侧栏仍遵守用户原有状态。
 
 空文档也直接进入可写状态，不显示 landing page。首次真实内容尚未准备好时，使用 loading 状态，而不是展示示例正文。
 
@@ -446,9 +449,11 @@ Hilbert 的 matrix、plot、diagram、citation 和 visual builder 可作为后�
 - 编译 pending 保留上一版成功 SVG，但不让旧 mapping 冒充当前 source。
 - 新输入先得到编辑反馈，不能等待编译才进入状态。
 - 编译失败保留成功预览，并在相关 editing surface 附近给轻量错误。
+- 首次真实编译失败时打开 Split；成功预览后的普通编辑错误不强行切换模式。
 - 无错误时不显示常驻 diagnostics 或 status。
 
-错误提示说明发生了什么和下一步，不自动切换 Split，不抢走输入焦点。
+错误提示说明发生了什么和下一步。
+除首次编译失败的恢复入口外，不自动切换 Split，也不抢走输入焦点。
 
 ## 空白提示
 

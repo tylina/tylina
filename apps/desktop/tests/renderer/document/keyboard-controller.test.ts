@@ -220,6 +220,17 @@ describe('document keyboard controller', () => {
     expect(controls.sourceLens.openDocumentTarget).not.toHaveBeenCalled()
     expect(controls.sourceLens.openSelection).not.toHaveBeenCalled()
   })
+
+  test('lets Escape cancel a Lens after focus has already left its editor', () => {
+    const controls = createControls()
+    controls.hasSourceLens = true
+    const event = keyboardEvent('Escape')
+
+    routeDocumentKeyboardEvent(event, controls)
+
+    expect(event.preventDefault).toHaveBeenCalledOnce()
+    expect(controls.sourceLens.cancel).toHaveBeenCalledOnce()
+  })
 })
 
 function createControls(): DocumentKeyboardControls {
@@ -247,6 +258,7 @@ function createControls(): DocumentKeyboardControls {
       toggleDocumentInlineStyle: vi.fn()
     },
     sourceLens: {
+      cancel: vi.fn(),
       openPendingTrigger: vi.fn(() => false),
       openLabelTrigger: vi.fn(() => false),
       openDocumentTarget: vi.fn(() => false),

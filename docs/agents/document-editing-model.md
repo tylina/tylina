@@ -530,12 +530,19 @@ Lens text 变化生成完整 workspace draft，走真实 compile queue:
   禁止让 stale anchor 在 workspace 派生阶段覆盖 Lens draft；
 - 每个有变化的 Lens draft 在 preview 前先请求 Typst-aware `SourceEditPlan`。
   Plan 以 exact canonical file/range 和完整 candidate replacement 为输入；
-  若 provider 证明 open-ended identifier、field access、reference 或 math identifier 会吞并/附着右侧源码，或停在文件末尾缺少安全退出位，
-  则返回 trailing separator。前端不能按 `#val`、函数名或 regex 推断任意用户源码的分隔方式。Planner 使用 single-flight + latest-pending：
-  Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；同一个 exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。
+  provider 可以证明 open-ended identifier、field access 或 reference 会吞并或附着右侧源码；
+  math identifier 遵守同一语义；
+  也可以证明文件末尾缺少安全退出位。这两种情况返回 trailing separator。
+  前端不能按 `#val`、函数名或 regex 推断任意用户源码的分隔方式。
+  Planner 使用 single-flight + latest-pending：
+  Lens 文本与 Monaco 输入同步更新，旧 plan 可以丢弃，但不能阻塞、覆盖或吞掉新输入；
+  同一 session/language version 的重复 finish 不得再次排队；
+  exact plan replacement 必须同时用于 draft compile 和最终 atomic commit。
   Symbol Picker 在 markup 中明确生成 `#sym.name;`，其它 mode 保持各自语法；
-  在 Lens 内先用 exact draft document 向 Tinymist 查询 mode，再作为一次 Lens-local Monaco edit 写入当前 selection，
-  随后由正常 Lens draft/plan/preview 管线处理。工具不得绕过 Lens 直接写 canonical source，也不得改写用户已有的空白、换行或分号风格；
+  在 Lens 内先用 exact draft document 向 Tinymist 查询 mode；
+  再作为一次 Lens-local Monaco edit 写入当前 selection；
+  随后由正常 Lens draft/plan/preview 管线处理。
+  工具不得绕过 Lens 直接写 canonical source，也不得改写用户已有的空白、换行或分号风格；
 
 - 成功: 更新匹配 unique session identity 的 transient preview，但不推进 canonical revision/history；
   相同 file/range/value 重新打开也必须是新 session，旧 compile/callback/Monaco history 不得复用；
@@ -549,14 +556,28 @@ Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标�
 
 ### 确认与取消
 
-- Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用，并同步 commit；
+- Enter 或 check: 只有 exact current session/file/range/value/revision 的 draft 已成功编译时才可用；
+  确认后同步 commit；
   pending 或失败时保持 Lens，不写 canonical source/history；
-- Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变；
-- 空 Lens 中 Backspace 表示从左边界 finish，与边界 Left 走同一生命周期：exact 空 draft 已成功则确认删除，已失败则取消，pending 则等待；非空时正常删除。只有 Escape/x 无条件取消；
-- owned tool/popover focus 不触发 finish；其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null` 也仍属于 Lens interaction。
-  工具持有键盘焦点时继续显示 Monaco 当前 caret/selection，caret 保持闪烁但不建立第二个输入 owner；工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。
-  外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel，仍 pending 则等待同一 draft 的编译结果后 commit/cancel。
-  显式 Escape/x 始终 cancel。
+- Escape 或 x: 丢弃 session-local draft/transient preview；canonical source/history 从未改变。
+  即使焦点已离开 Lens Monaco，只要 Lens 仍持有 session；
+  Document 收到的 Escape 也必须取消该 session；
+- 空 Lens 中 Backspace 表示从左边界 finish，与边界 Left 走同一生命周期：
+  exact 空 draft 已成功则确认删除，已失败则取消，pending 则等待；
+  非空时正常删除。只有 Escape/x 无条件取消；
+- owned tool/popover focus 不触发 finish；
+  其不可聚焦区域的 pointerdown 即使产生 `relatedTarget = null`，也仍属于 Lens interaction。
+  工具持有键盘焦点时继续显示 Monaco 当前 caret/selection；
+  caret 保持闪烁但不建立第二个输入 owner；
+  工具关闭后把 focus 还给原 Lens Monaco 和当前 local selection。
+  外部点击或边界方向键请求 finish：exact draft 已成功则 commit，已失败则 cancel；
+  仍 pending 则等待同一 draft 的编译结果后 commit/cancel。
+  等待期间再次点击 Lens 和 owned tool 之外的 Document 时，视为明确放弃 pending draft；
+  先同步取消 Lens，再处理这次 pointer intent。
+  显式 Escape/x 始终 cancel；
+- cancel 后保留当前 last-successful preview 作为 stale artifact，并保持 `renderGeneration` 单调递增；
+  canonical source 的恢复 compile 完成前禁止用该 artifact mapping；
+  不能把状态身份倒退到旧 preview，或要求切换 Split 来重建 Document。
 
 Monaco suggest 可见时，Enter 先接受 completion，不提交 lens。关闭 lens 前清理 suggest、hover 和 overflow widgets，避免残留遮挡 Document。
 

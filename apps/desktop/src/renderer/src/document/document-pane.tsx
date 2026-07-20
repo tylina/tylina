@@ -63,6 +63,7 @@ export interface DocumentPaneProps {
   documentFind: DocumentFindController
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
+  sourceLensPendingFinish: boolean
   sourceLensOwnedToolActive: boolean
   contentPasteSession: ContentPasteSession | null
   locale: AppLocale
@@ -129,6 +130,7 @@ export interface DocumentPaneProps {
   onChangeSourceLensDraft: (value: string) => void
   onCommitSourceLens: () => void
   onCancelSourceLens: () => void
+  onDismissSourceLens: () => void
   onRequestSourceLensFinish: (direction?: DocumentArrowDirection) => void
   onSelectContentPasteFormat: (format: ContentInputFormat) => void
   onDismissContentPaste: () => void
@@ -150,6 +152,7 @@ export function DocumentPane({
   documentFind,
   sourceLensDraft,
   sourceLensHistoryRequest,
+  sourceLensPendingFinish,
   sourceLensOwnedToolActive,
   contentPasteSession,
   locale,
@@ -204,6 +207,7 @@ export function DocumentPane({
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
+  onDismissSourceLens,
   onRequestSourceLensFinish,
   onSelectContentPasteFormat,
   onDismissContentPaste
@@ -254,6 +258,7 @@ export function DocumentPane({
       renderedFeedbackRevealKey={renderedFeedbackRevealKey}
       sourceLensDraft={sourceLensDraft}
       sourceLensHistoryRequest={sourceLensHistoryRequest}
+      sourceLensPendingFinish={sourceLensPendingFinish}
       sourceLensOwnedToolActive={sourceLensOwnedToolActive}
       contentPasteSession={contentPasteSession}
       locale={locale}
@@ -312,6 +317,7 @@ export function DocumentPane({
       onChangeSourceLensDraft={onChangeSourceLensDraft}
       onCommitSourceLens={onCommitSourceLens}
       onCancelSourceLens={onCancelSourceLens}
+      onDismissSourceLens={onDismissSourceLens}
       onRequestSourceLensFinish={onRequestSourceLensFinish}
       onSelectContentPasteFormat={onSelectContentPasteFormat}
       onDismissContentPaste={onDismissContentPaste}

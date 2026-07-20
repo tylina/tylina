@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, JSX } from 'react'
 
 import {
@@ -34,6 +34,7 @@ export function SourceLensEditor({
   pageSize,
   value,
   historyRequest,
+  pendingFinish,
   hasOwnedToolFocus = false,
   initialSelection,
   triggerKind,
@@ -45,6 +46,7 @@ export function SourceLensEditor({
   onChange,
   onCommit,
   onCancel,
+  onDismiss,
   onRequestFinish
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
@@ -52,6 +54,7 @@ export function SourceLensEditor({
   pageSize: { width: number; height: number }
   value: string
   historyRequest: SourceLensHistoryRequest | null
+  pendingFinish: boolean
   hasOwnedToolFocus?: boolean
   initialSelection?: SourceLensTextSelection
   triggerKind?: SourceLensDraft['triggerKind']
@@ -63,6 +66,7 @@ export function SourceLensEditor({
   onChange: (value: string) => void
   onCommit: () => void
   onCancel: () => void
+  onDismiss: () => void
   onRequestFinish: (direction?: DocumentArrowDirection) => void
 }): JSX.Element {
   const { t } = useI18n()
@@ -195,6 +199,29 @@ export function SourceLensEditor({
 
   const isSourceLensMeasured = sourceLensLayout !== null
 
+  useEffect(() => {
+    if (!pendingFinish) {
+      return
+    }
+
+    const dismissOnRepeatedOutsidePointerDown = (event: PointerEvent): void => {
+      const sourceLens = sourceLensRef.current
+      if (
+        !sourceLens ||
+        (event.target instanceof Node && sourceLens.contains(event.target)) ||
+        isSourceLensOwnedFocusTarget(event.target)
+      ) {
+        return
+      }
+
+      onDismiss()
+    }
+    window.addEventListener('pointerdown', dismissOnRepeatedOutsidePointerDown, true)
+    return () => {
+      window.removeEventListener('pointerdown', dismissOnRepeatedOutsidePointerDown, true)
+    }
+  }, [onDismiss, pendingFinish])
+
   return (
     <form
       className="sourceLens"
@@ -202,6 +229,7 @@ export function SourceLensEditor({
       data-source-lens-measured={isSourceLensMeasured ? 'true' : 'false'}
       data-source-lens-horizontal={anchor.horizontalPlacement}
       data-source-lens-owned-tool-active={hasOwnedToolFocus ? 'true' : undefined}
+      data-source-lens-pending-finish={pendingFinish ? 'true' : undefined}
       data-source-lens-size={sourceLensSizing.size}
       data-source-lens-vertical={
         sourceLensLayout?.verticalPlacement ?? anchor.verticalPlacement

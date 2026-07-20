@@ -5,6 +5,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
 import {
+  applyRenderedSvgPages,
   applyDocumentTargetMoveIntent,
   applySelectedSourceRange,
   createEditorCompileRequestKey,
@@ -731,5 +732,32 @@ describe('DocumentSourceCommands', () => {
     expect(await harness.runtime.repository.undo('/untitled/main.typ')).toMatchObject({
       status: 'noop'
     })
+  })
+
+  test('keeps the latest rendered preedit visible but stale until canonical recovery', () => {
+    const harness = createHarness('Main')
+
+    harness.commands.beginComposition()
+    harness.commands.updateComposition('候选')
+    const previewed = harness.flush()
+    const draftRendered = applyRenderedSvgPages(previewed, [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>候选</text></svg>'
+    }])
+    harness.setState(draftRendered)
+
+    harness.commands.cancelComposition()
+    const cancelled = harness.flush()
+
+    expect(cancelled.workspace.renderGeneration).toBe(
+      draftRendered.workspace.renderGeneration
+    )
+    expect(cancelled.preview).toBe(draftRendered.preview)
+    expect(cancelled.preview.snapshot.sourceRevision).toBe(
+      cancelled.workspace.sourceRevision + 1
+    )
+    expect(cancelled.compileStatus).toBe('compiling')
+    expect(readWorkspaceMainSource(cancelled.workspace)).toBe('Main')
   })
 })

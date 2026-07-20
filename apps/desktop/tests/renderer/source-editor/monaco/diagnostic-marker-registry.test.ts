@@ -41,4 +41,16 @@ describe('shared Monaco diagnostic markers', () => {
     prefixView.dispose()
     expect(monaco.editor.getModelMarkers({ resource: uri })).toHaveLength(0)
   })
+
+  test('releases a marker lease after the shared model is already disposed', () => {
+    const model = monaco.editor.createModel(
+      'Text',
+      'typst',
+      monaco.Uri.parse('file:///workspace/disposed.typ')
+    )
+    const retainer = retainMonacoSourceDiagnosticMarkers(model)
+    model.dispose()
+
+    expect(() => retainer.dispose()).not.toThrow()
+  })
 })

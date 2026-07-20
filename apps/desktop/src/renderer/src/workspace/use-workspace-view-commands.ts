@@ -20,6 +20,7 @@ export function useWorkspaceViewCommands({
   isSlidesModeEnabled: boolean
   setSlidesModeEnabled: (isEnabled: boolean) => void
   setWorkspaceSidebarCollapsed: (isCollapsed: boolean) => void
+  openSplitViewForRecovery: () => void
   toggleWorkspaceSidebar: () => void
 } {
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
@@ -30,6 +31,9 @@ export function useWorkspaceViewCommands({
     setIsWorkspaceSidebarCollapsed(isCollapsed)
     persistWorkspaceSidebarCollapsedState(isCollapsed)
   }, [])
+  const openSplitViewForRecovery = useCallback(() => {
+    setEditorState((currentState) => setEditorMode(currentState, 'split'))
+  }, [setEditorState])
   const toggleWorkspaceSidebar = useCallback(() => {
     setIsWorkspaceSidebarCollapsed((isCollapsed) => {
       const nextIsCollapsed = !isCollapsed
@@ -62,6 +66,7 @@ export function useWorkspaceViewCommands({
     isSlidesModeEnabled,
     setSlidesModeEnabled: setIsSlidesModeEnabled,
     setWorkspaceSidebarCollapsed,
+    openSplitViewForRecovery,
     toggleWorkspaceSidebar
   }
 }

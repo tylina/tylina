@@ -73,6 +73,7 @@ export interface PreviewPaneProps {
   renderedFeedbackRevealKey?: string | null
   sourceLensDraft: SourceLensDraft | null
   sourceLensHistoryRequest?: SourceLensHistoryRequest | null
+  sourceLensPendingFinish?: boolean
   sourceLensOwnedToolActive?: boolean
   contentPasteSession?: ContentPasteSession | null
   locale?: AppLocale
@@ -143,6 +144,7 @@ export interface PreviewPaneProps {
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void
+  onDismissSourceLens?: () => void
   onRequestSourceLensFinish?: (direction?: DocumentArrowDirection) => void
   onSelectContentPasteFormat?: (format: ContentInputFormat) => void
   onDismissContentPaste?: () => void

@@ -31,6 +31,7 @@ import {
   getTylinaMonacoTheme,
   TYLINA_MONACO_SCROLLBAR_SIZE_PX
 } from '../../source-editor/monaco/typst-config'
+import { clearDocumentPrefixAreaDecorations } from './monaco-lifecycle'
 import { documentPrefixViewportEndOffset } from './model'
 
 const PREFIX_LINE_HEIGHT_PX = 20
@@ -404,13 +405,16 @@ export function DocumentPrefixArea({
     return () => {
       for (const disposable of disposables) disposable.dispose()
       const id = trackedRangeDecorationRef.current
-      if (id) model.deltaDecorations([id], [])
+      clearDocumentPrefixAreaDecorations({
+        model,
+        trackedRangeDecorationId: id,
+        hiddenSuffixDecorations: hiddenSuffixDecorationsRef.current
+      })
       trackedRangeDecorationRef.current = null
       applyProjectionRef.current = null
       revealPrefixCaretRef.current = null
       window.cancelAnimationFrame(revealCaretFrame)
       window.cancelAnimationFrame(heightFrame)
-      hiddenSuffixDecorationsRef.current?.clear()
       hiddenSuffixDecorationsRef.current = null
       overflowWidgetCommands.dispose()
       commandTarget.dispose()

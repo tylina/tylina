@@ -67,6 +67,7 @@ export interface SourceLensController {
   sourceLensDraftRef: MutableRefObject<SourceLensDraft | null>
   sourceLensFocusReturnRequest: number
   sourceLensHistoryRequest: SourceLensHistoryRequest | null
+  sourceLensPendingFinish: boolean
   pendingAnchoredSourceLensTriggerRef: MutableRefObject<PendingAnchoredSourceLensTrigger | null>
   sourceLensLanguageContext: ReturnType<typeof createSourceLensLanguageContextForDraft>
   hasSourceLensPreviewDraft: boolean
@@ -80,6 +81,7 @@ export interface SourceLensController {
   handleChangeSourceLensDraft(value: string): void
   handleCommitSourceLens(exitDirection?: DocumentArrowDirection): void
   handleCancelSourceLens(): void
+  handleDismissSourceLens(): void
   requestSourceLensFinish(direction?: DocumentArrowDirection): void
   requestSourceLensHistory(direction: SourceLensHistoryRequest['direction']): void
   handleDocumentFeedbackTarget(currentState: EditorState, target: DocumentTarget | null): void
@@ -131,6 +133,7 @@ export function useSourceLensController({
   const sourceLensExitMoveRequestRef = useRef(0)
   const sourceLensExitLineInsertionRevisionRef = useRef<number | null>(null)
   const sourceEditPlannerActiveRef = useRef(false)
+  const activeSourceEditPlanDraftRef = useRef<SourceLensDraft | null>(null)
   const pendingSourceEditPlanDraftRef = useRef<SourceLensDraft | null>(null)
   const [sourceLensExitMoveSequence, setSourceLensExitMoveSequence] = useState(0)
   const sourceLensLanguageContext = createSourceLensLanguageContextForDraft({
@@ -168,6 +171,7 @@ export function useSourceLensController({
     ) {
       setEditorState((currentState) => cancelSourceLensPreviewDraft(currentState))
       sourceLensExitMoveDirectionRef.current = null
+      pendingSourceEditPlanDraftRef.current = null
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
       setSourceLensPendingFinish(false)
@@ -344,6 +348,7 @@ export function useSourceLensController({
     updatePendingAnchoredSourceLensTrigger(null)
     closedSourceLensCommitTargetRef.current = null
     sourceLensExitMoveDirectionRef.current = null
+    pendingSourceEditPlanDraftRef.current = null
     sourceLensDraftRef.current = nextDraft
     setSourceLensDraft(nextDraft)
     setSourceLensPendingFinish(false)
@@ -507,7 +512,8 @@ export function useSourceLensController({
     scheduleSourceLensExitMove(exitDirection ?? undefined)
 
     if (draft.value === draft.originalValue) {
-      setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
+      setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState, draft))
+      pendingSourceEditPlanDraftRef.current = null
       sourceLensDraftRef.current = null
       setSourceLensDraft(null)
       requestSourceLensFocusReturn()
@@ -582,6 +588,7 @@ export function useSourceLensController({
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     }))
+    pendingSourceEditPlanDraftRef.current = null
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     setSourceLensPendingFinish(false)
@@ -604,11 +611,17 @@ export function useSourceLensController({
     cancelSourceLens(shouldExitDocumentTarget)
   }
 
+  function handleDismissSourceLens(): void {
+    cancelSourceLens(false)
+  }
+
   function cancelSourceLens(preserveExitMove: boolean): void {
+    const draft = sourceLensDraftRef.current
     if (!preserveExitMove) {
       sourceLensExitMoveDirectionRef.current = null
     }
-    setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState))
+    setEditorState((currentState) => restoreSourceLensAnchorSelection(currentState, draft))
+    pendingSourceEditPlanDraftRef.current = null
     sourceLensDraftRef.current = null
     setSourceLensDraft(null)
     setSourceLensPendingFinish(false)
@@ -618,12 +631,6 @@ export function useSourceLensController({
   function requestSourceLensFinish(direction?: DocumentArrowDirection): void {
     const draft = sourceLensDraftRef.current
     if (!draft) {
-      return
-    }
-
-    if (sourceLensDraftRequiresEditPlan(draft)) {
-      requestSourceLensEditPlan(draft)
-      setSourceLensPendingFinish(true)
       return
     }
 
@@ -637,6 +644,12 @@ export function useSourceLensController({
       }
     }
     scheduleSourceLensExitMove(exitDirection)
+
+    if (sourceLensDraftRequiresEditPlan(draft)) {
+      requestSourceLensEditPlan(draft)
+      setSourceLensPendingFinish(true)
+      return
+    }
 
     const currentState = editorStateRef.current
     switch (createSourceLensFinishDisposition({ state: currentState, draft })) {
@@ -691,7 +704,7 @@ export function useSourceLensController({
   }
 
   function scheduleSourceLensExitMove(direction?: DocumentArrowDirection): void {
-    if (!direction) {
+    if (!direction || sourceLensExitMoveDirectionRef.current === direction) {
       return
     }
 
@@ -700,6 +713,13 @@ export function useSourceLensController({
   }
 
   function requestSourceLensEditPlan(draft: SourceLensDraft): void {
+    if (
+      isSameSourceLensEditPlanDraft(activeSourceEditPlanDraftRef.current, draft) ||
+      isSameSourceLensEditPlanDraft(pendingSourceEditPlanDraftRef.current, draft)
+    ) {
+      return
+    }
+
     pendingSourceEditPlanDraftRef.current = draft
     if (sourceEditPlannerActiveRef.current) {
       return
@@ -717,46 +737,51 @@ export function useSourceLensController({
       return
     }
 
-    const replacement = createUnplannedSourceLensDraftReplacement(planningDraft)
-    let sourceEditPlan = { replacement }
+    activeSourceEditPlanDraftRef.current = planningDraft
     try {
-      if (!documentIntelligence) {
-        throw new Error('Document intelligence is not ready')
-      }
-      sourceEditPlan = await documentIntelligence.prepareSourceEdit({
-        workspace: editorStateRef.current.workspace,
-        filePath: planningDraft.range.filePath,
-        startOffset: planningDraft.range.start.offset,
-        endOffset: planningDraft.range.end.offset,
-        replacement
-      })
-    } catch (error) {
-      console.error('Failed to prepare source lens edit', error)
-    }
-
-    const activeDraft = sourceLensDraftRef.current
-    if (
-      activeDraft &&
-      activeDraft.sessionId === planningDraft.sessionId &&
-      activeDraft.languageVersion === planningDraft.languageVersion
-    ) {
-      const plannedDraft = { ...activeDraft, sourceEditPlan }
-      sourceLensDraftRef.current = plannedDraft
-      setSourceLensDraft(plannedDraft)
-      setEditorState((currentState) =>
-        applySourceLensPreviewDraft(currentState, {
-          sessionId: requireSourceLensSessionId(plannedDraft),
-          range: plannedDraft.range,
-          replacement: createSourceLensDraftReplacement(plannedDraft)
+      const replacement = createUnplannedSourceLensDraftReplacement(planningDraft)
+      let sourceEditPlan = { replacement }
+      try {
+        if (!documentIntelligence) {
+          throw new Error('Document intelligence is not ready')
+        }
+        sourceEditPlan = await documentIntelligence.prepareSourceEdit({
+          workspace: editorStateRef.current.workspace,
+          filePath: planningDraft.range.filePath,
+          startOffset: planningDraft.range.start.offset,
+          endOffset: planningDraft.range.end.offset,
+          replacement
         })
-      )
-    }
+      } catch (error) {
+        console.error('Failed to prepare source lens edit', error)
+      }
 
-    if (pendingSourceEditPlanDraftRef.current) {
-      void runNextSourceLensEditPlan()
-      return
+      const activeDraft = sourceLensDraftRef.current
+      if (
+        activeDraft &&
+        activeDraft.sessionId === planningDraft.sessionId &&
+        activeDraft.languageVersion === planningDraft.languageVersion
+      ) {
+        const plannedDraft = { ...activeDraft, sourceEditPlan }
+        sourceLensDraftRef.current = plannedDraft
+        setSourceLensDraft(plannedDraft)
+        setEditorState((currentState) =>
+          applySourceLensPreviewDraft(currentState, {
+            sessionId: requireSourceLensSessionId(plannedDraft),
+            range: plannedDraft.range,
+            replacement: createSourceLensDraftReplacement(plannedDraft)
+          })
+        )
+      }
+    } finally {
+      activeSourceEditPlanDraftRef.current = null
+
+      if (pendingSourceEditPlanDraftRef.current) {
+        void runNextSourceLensEditPlan()
+      } else {
+        sourceEditPlannerActiveRef.current = false
+      }
     }
-    sourceEditPlannerActiveRef.current = false
   }
 
   function requestSourceLensFocusReturn(): void {
@@ -773,14 +798,17 @@ export function useSourceLensController({
     }))
   }
 
-  function restoreSourceLensAnchorSelection(currentState: EditorState): EditorState {
+  function restoreSourceLensAnchorSelection(
+    currentState: EditorState,
+    draft: SourceLensDraft | null
+  ): EditorState {
     const cancelledState = cancelSourceLensPreviewDraft(currentState)
-    if (!sourceLensDraft || sourceLensDraft.triggerKind) {
+    if (!draft || draft.triggerKind) {
       return cancelledState
     }
 
-    const restoredRangeState = applySelectedSourceRange(cancelledState, sourceLensDraft.range)
-    return applySelectedRenderedSelectionBoxes(restoredRangeState, sourceLensDraft.anchorBoxes)
+    const restoredRangeState = applySelectedSourceRange(cancelledState, draft.range)
+    return applySelectedRenderedSelectionBoxes(restoredRangeState, draft.anchorBoxes)
   }
 
   return {
@@ -788,6 +816,7 @@ export function useSourceLensController({
     sourceLensDraftRef,
     sourceLensFocusReturnRequest,
     sourceLensHistoryRequest,
+    sourceLensPendingFinish,
     pendingAnchoredSourceLensTriggerRef,
     sourceLensLanguageContext,
     hasSourceLensPreviewDraft,
@@ -801,10 +830,22 @@ export function useSourceLensController({
     handleChangeSourceLensDraft,
     handleCommitSourceLens,
     handleCancelSourceLens,
+    handleDismissSourceLens,
     requestSourceLensFinish,
     requestSourceLensHistory,
     handleDocumentFeedbackTarget
   }
+}
+
+function isSameSourceLensEditPlanDraft(
+  left: SourceLensDraft | null,
+  right: SourceLensDraft
+): boolean {
+  return Boolean(
+    left &&
+    left.sessionId === right.sessionId &&
+    left.languageVersion === right.languageVersion
+  )
 }
 
 function createTriggeredSourceSurfaceRequest(

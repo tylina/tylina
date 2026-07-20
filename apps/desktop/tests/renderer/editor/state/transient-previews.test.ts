@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  applyRenderedSvgPages,
   applySourceLensPreviewDraft,
+  cancelSourceLensPreviewDraft,
+  canResolveSelectedRenderedCaret,
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createInitialEditorState
@@ -28,8 +31,6 @@ describe('exclusive transient compile input ownership', () => {
         draftSource: 'Main候选',
         sourceRange: caret,
         selectedSourceRange: caret,
-        originalPreview: state.preview,
-        originalRenderGeneration: state.workspace.renderGeneration,
         originalCompileStatus: state.compileStatus,
         originalSelectedRenderedPositions: [],
         originalSelectedRenderedSelectionBoxes: []
@@ -82,6 +83,44 @@ describe('exclusive transient compile input ownership', () => {
     )
     expect(createEditorCompileRequestKey(firstSession)).not.toBe(
       createEditorCompileRequestKey(reopenedSession)
+    )
+  })
+
+  test('keeps render identity monotonic while restoring canonical input after Lens cancel', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState('Main'), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const caret = createCollapsedSourceRange({
+      source: 'Main',
+      mainFilePath: rendered.workspace.mainFilePath,
+      offset: 4
+    })
+    const draft = applySourceLensPreviewDraft(rendered, {
+      sessionId: 1,
+      range: caret,
+      replacement: ' draft'
+    })
+    const draftRendered = applyRenderedSvgPages(draft, [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>draft</text></svg>'
+    }])
+
+    const cancelled = cancelSourceLensPreviewDraft(draftRendered)
+
+    expect(cancelled.workspace.renderGeneration).toBe(
+      draftRendered.workspace.renderGeneration
+    )
+    expect(cancelled.preview).toBe(draftRendered.preview)
+    expect(cancelled.preview.snapshot.sourceRevision).toBe(
+      cancelled.workspace.sourceRevision + 1
+    )
+    expect(cancelled.compileStatus).toBe('compiling')
+    expect(canResolveSelectedRenderedCaret(cancelled)).toBe(false)
+    expect(createEditorCompileRequestKey(cancelled)).toBe(
+      createEditorCompileRequestKey(rendered)
     )
   })
 

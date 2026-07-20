@@ -22,7 +22,9 @@ export function retainMonacoSourceDiagnosticMarkers(
         return
       }
       modelRetainCounts.delete(model)
-      monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
+      if (!model.isDisposed()) {
+        monaco.editor.setModelMarkers(model, SOURCE_EDITOR_DIAGNOSTIC_MARKER_OWNER, [])
+      }
     }
   }
 }
