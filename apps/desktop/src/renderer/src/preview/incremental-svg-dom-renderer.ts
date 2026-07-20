@@ -131,6 +131,18 @@ export async function createIncrementalSvgDomRenderer({
       rebuildFromSession?: boolean
     } = {}
   ): IncrementalSvgDomRenderResult {
+    if (layout.pageCount === 0) {
+      replaceWithEmptySvgDocument(rootElement)
+      knownEmptyPageIdentities = new Set()
+      return {
+        sourceRevision,
+        frameKind,
+        pageCount: 0,
+        pages: [],
+        documentSize: layout.documentSize
+      }
+    }
+
     const patchSvg = typstRenderer.render_svg_diff(
       currentSession,
       currentRenderWindow.loX,
@@ -315,6 +327,16 @@ export async function createIncrementalSvgDomRenderer({
 
     return nextOperation
   }
+}
+
+function replaceWithEmptySvgDocument(rootElement: HTMLElement): void {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('width', '1')
+  svg.setAttribute('height', '1')
+  svg.setAttribute('viewBox', '0 0 1 1')
+  svg.setAttribute('data-width', '1')
+  svg.setAttribute('data-height', '1')
+  rootElement.replaceChildren(svg)
 }
 
 function doesRenderedPageLayoutMatchSession(

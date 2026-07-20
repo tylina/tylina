@@ -291,6 +291,47 @@ describe('incremental SVG DOM renderer', () => {
     expect(fakeRenderer.svg_data).toHaveBeenCalledOnce()
   })
 
+  test('accepts a successful zero-page frame without parsing an empty SVG patch', async () => {
+    const fakeSession = {
+      doc_width: 0,
+      doc_height: 0,
+      pages_info: {
+        page_count: 0,
+        page: () => {
+          throw new Error('zero-page sessions have no page metadata')
+        }
+      },
+      free() {}
+    }
+    const fakeRenderer = {
+      create_session: () => fakeSession,
+      reset: () => undefined,
+      manipulate_data: () => undefined,
+      render_svg_diff: vi.fn(() => ''),
+      svg_data: vi.fn(() => '')
+    }
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      renderer: fakeRenderer as never
+    })
+    renderers.push(renderer)
+
+    const result = await renderer.applyFrame({
+      sourceRevision: 1,
+      frameKind: 'new',
+      frameBase64: btoa('new,empty'),
+      byteLength: 'new,empty'.length
+    })
+
+    expect(result.pageCount).toBe(0)
+    expect(result.pages).toEqual([])
+    expect(rootElement.querySelector('svg')).not.toBeNull()
+    expect(rootElement.querySelectorAll('.typst-page')).toHaveLength(0)
+    expect(fakeRenderer.render_svg_diff).not.toHaveBeenCalled()
+    expect(fakeRenderer.svg_data).not.toHaveBeenCalled()
+  })
+
   test('keeps anonymous Touying slides populated through text and heading edits', async () => {
     const prelude =
       '#import "@preview/touying:0.7.3": *\n#import themes.simple: *\n#show: simple-theme.with(\n  aspect-ratio: "16-9",\n  config-page(width: 320pt, height: 180pt),\n)\n#set text(size: 12pt)\n= Sample Deck\n'
