@@ -75,6 +75,7 @@ export class ApplicationWindowLifecycle {
     this.#rendererReady = false
     this.#quitApproved = false
     window.on('close', (event) => {
+      if (this.#quitApproved) return
       if (this.#approvedWindow === window) {
         this.#approvedWindow = null
         return

@@ -426,6 +426,7 @@ renderer 保留 canonical 内存、停止继续自动覆盖并暴露 Save As。
 窗口关闭和应用退出由 main 发起握手：外部 File/Workspace 必须排空写队列并提交最新 canonical text，
 Draft 必须完成 app-data session 写入，renderer 明确成功后窗口才可销毁；
 conflict、只读或写入失败保持窗口与内存状态。
+应用退出获批后，Electron 随后的窗口关闭属于同一次 quit，不能再次进入普通窗口关闭握手。
 renderer 已崩溃或销毁时，main 不等待无法返回的握手，直接完成对应的窗口关闭或应用退出。
 
 File/Workspace session 只保存 root、main、active file、recent 与 view state，不保存 source、resource bytes 或目录快照；恢复时从原路径重新读取。

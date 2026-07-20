@@ -97,4 +97,53 @@ describe('application window lifecycle', () => {
 
     expect(window.close).toHaveBeenCalledOnce()
   })
+
+  test('allows the app to close its window after quit durability is approved', () => {
+    const app = Object.assign(new EventEmitter(), { quit: vi.fn() })
+    const ipcMain = new EventEmitter()
+    const webContents = Object.assign(new EventEmitter(), {
+      isCrashed: vi.fn(() => false),
+      isDestroyed: vi.fn(() => false),
+      send: vi.fn()
+    })
+    const window = Object.assign(new EventEmitter(), {
+      close: vi.fn(),
+      focus: vi.fn(),
+      isDestroyed: vi.fn(() => false),
+      isMinimized: vi.fn(() => false),
+      restore: vi.fn(),
+      show: vi.fn(),
+      webContents
+    })
+    const lifecycle = new ApplicationWindowLifecycle({
+      app: app as unknown as App,
+      ipcMain: ipcMain as unknown as IpcMain,
+      getWindow: () => window as unknown as BrowserWindow
+    })
+    lifecycle.register()
+    lifecycle.attachWindow(window as unknown as BrowserWindow)
+    ipcMain.emit(
+      APPLICATION_LIFECYCLE_CHANNELS.readyForOpenTypstPaths,
+      { sender: webContents }
+    )
+
+    const beforeQuitEvent = { preventDefault: vi.fn() }
+    app.emit('before-quit', beforeQuitEvent)
+    expect(beforeQuitEvent.preventDefault).toHaveBeenCalledOnce()
+    const requestId = webContents.send.mock.calls.at(-1)?.[1]
+
+    ipcMain.emit(
+      APPLICATION_LIFECYCLE_CHANNELS.completeClose,
+      { sender: webContents },
+      requestId,
+      true
+    )
+    expect(app.quit).toHaveBeenCalledOnce()
+
+    const closeEvent = { preventDefault: vi.fn() }
+    window.emit('close', closeEvent)
+
+    expect(closeEvent.preventDefault).not.toHaveBeenCalled()
+    expect(webContents.send).toHaveBeenCalledTimes(1)
+  })
 })
