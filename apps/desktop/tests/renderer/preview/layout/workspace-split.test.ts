@@ -225,7 +225,7 @@ describe('Typst preview layout CSS: workspace split', () => {
       .toContain('padding: 8px 8px 48px;')
     expect(
       styles.match(/\.workspaceSidebarToolContent\[data-tool='nodes'\] \{[\s\S]+?\n\}/)?.[0] ?? ''
-    ).toContain('overflow: hidden;')
+    ).toContain('padding: 0 8px 48px;')
     expect(styles.match(/\.documentNodesScope \{[\s\S]+?\n\}/)?.[0] ?? '')
       .not.toContain('position: sticky;')
     expect(styles.match(/\.documentNodesTree \{[\s\S]+?\n\}/)?.[0] ?? '')

@@ -177,6 +177,7 @@
 
 .workspaceSidebarToolContent[data-tool='nodes'] {
   overflow: hidden;
+  padding: 0 8px 48px;
 }
 
 .workspaceSidebarToolList {
