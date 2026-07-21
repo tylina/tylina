@@ -2,11 +2,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tylina_tinymist::{
     BibliographyEntry, ContentPastePlan, DocumentContext, DocumentLinkTarget, DocumentNode,
-    DocumentNodeMovePosition, DocumentProgressiveInput, DocumentSetupModel, DocumentTarget,
-    DocumentTargetContext, LinkEditorInspection, LinkEditorModel, MarkdownPastePlan,
-    MathConversionMode, MathPlacement, MermaidEditorInspection, MermaidEditorModel, PagePoint,
-    RenderedSelectionBox, RenderedSvgPage, SourceCommandKind, SourceCommandPlan, SourceEditPlan,
-    SourceRange, TableEditorInspection, TableEditorModel,
+    DocumentNodeHierarchyDirection, DocumentNodeMovePosition, DocumentProgressiveInput,
+    DocumentSetupModel, DocumentTarget, DocumentTargetContext, LinkEditorInspection,
+    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
+    MermaidEditorModel, PagePoint, RenderedSelectionBox, RenderedSvgPage, SourceCommandKind,
+    SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
 };
 
 #[derive(Debug, Deserialize)]
@@ -84,6 +84,14 @@ pub(crate) enum QueryInput {
         #[serde(rename = "targetId")]
         target_id: String,
         position: DocumentNodeMovePosition,
+    },
+    #[serde(rename = "prepareDocumentNodeHierarchyChange")]
+    PrepareDocumentNodeHierarchyChange {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "nodeId")]
+        node_id: String,
+        direction: DocumentNodeHierarchyDirection,
     },
     #[serde(rename = "prepareDocumentNodeDuplicate")]
     PrepareDocumentNodeDuplicate {

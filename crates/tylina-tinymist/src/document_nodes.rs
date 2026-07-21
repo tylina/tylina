@@ -2,12 +2,15 @@ use std::ops::Range;
 
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast};
 
-use crate::{
-    DocumentNode, DocumentNodeKind, DocumentNodeMovePosition, SourceCommandPlan,
-    SourceMappingError, source::position_for_offset,
-};
+use crate::{DocumentNode, DocumentNodeKind, SourceMappingError, source::position_for_offset};
 
+mod actions;
 mod edits;
+
+pub use actions::{
+    prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
+    prepare_document_node_move,
+};
 
 const PREVIEW_CHARACTER_LIMIT: usize = 72;
 
@@ -20,6 +23,7 @@ struct BuiltNode {
     range: Range<usize>,
     movable: bool,
     container_kind: NodeContainerKind,
+    content_range: Option<Range<usize>>,
     children: Vec<BuiltNode>,
 }
 
@@ -82,90 +86,6 @@ pub(crate) fn document_nodes_with_semantics(
     nodes.iter().map(|node| builder.public_node(node)).collect()
 }
 
-pub fn prepare_document_node_move(
-    source_text: &str,
-    file_path: &str,
-    source_revision: usize,
-    node_id: &str,
-    target_id: &str,
-    position: DocumentNodeMovePosition,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    if node_id == target_id {
-        return Ok(None);
-    }
-    let parsed = Source::detached(source_text);
-    let root = LinkedNode::new(parsed.root());
-    let builder = NodeTreeBuilder {
-        source: &parsed,
-        file_path,
-        source_revision,
-        root_identity: document_tree_identity(file_path, source_revision),
-    };
-    let nodes = builder.build_markup_nodes(
-        &root,
-        None,
-        &builder.root_identity,
-        &builder.root_identity,
-        NodeContainerKind::Root,
-    )?;
-    let scopes = edits::move_scopes(&nodes);
-    let Some((_, siblings)) = scopes.iter().find(|(_, siblings)| {
-        siblings.iter().any(|node| node.id == node_id)
-            && siblings.iter().any(|node| node.id == target_id)
-    }) else {
-        return Ok(None);
-    };
-    let Some(from_index) = siblings.iter().position(|node| node.id == node_id) else {
-        return Ok(None);
-    };
-    let Some(target_index) = siblings.iter().position(|node| node.id == target_id) else {
-        return Ok(None);
-    };
-    if !siblings[from_index].movable || !siblings[target_index].movable {
-        return Ok(None);
-    }
-
-    edits::create_move_plan(source_text, siblings, from_index, target_index, position)
-}
-
-pub fn prepare_document_node_duplicate(
-    source_text: &str,
-    file_path: &str,
-    source_revision: usize,
-    node_id: &str,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    let parsed = Source::detached(source_text);
-    let root = LinkedNode::new(parsed.root());
-    let builder = NodeTreeBuilder {
-        source: &parsed,
-        file_path,
-        source_revision,
-        root_identity: document_tree_identity(file_path, source_revision),
-    };
-    let nodes = builder.build_markup_nodes(
-        &root,
-        None,
-        &builder.root_identity,
-        &builder.root_identity,
-        NodeContainerKind::Root,
-    )?;
-    let scopes = edits::move_scopes(&nodes);
-    let Some(siblings) = scopes
-        .values()
-        .find(|siblings| siblings.iter().any(|node| node.id == node_id))
-    else {
-        return Ok(None);
-    };
-    let Some(node_index) = siblings.iter().position(|node| node.id == node_id) else {
-        return Ok(None);
-    };
-    if !siblings[node_index].movable {
-        return Ok(None);
-    }
-
-    edits::create_duplicate_plan(source_text, siblings, node_index)
-}
-
 impl<'a> NodeTreeBuilder<'a> {
     fn build_markup_nodes(
         &self,
@@ -191,6 +111,7 @@ impl<'a> NodeTreeBuilder<'a> {
                 range: candidate.range,
                 movable: true,
                 container_kind,
+                content_range: None,
                 children,
             });
         }
@@ -242,10 +163,15 @@ impl<'a> NodeTreeBuilder<'a> {
                 block.range().end
             );
             let mut content_children = Vec::new();
+            let mut content_range: Option<Range<usize>> = None;
             for markup in block
                 .children()
                 .filter(|child| child.kind() == SyntaxKind::Markup)
             {
+                content_range = Some(match content_range {
+                    Some(range) => range.start..markup.range().end,
+                    None => markup.range(),
+                });
                 content_children.extend(self.build_markup_nodes(
                     &markup,
                     Some(&id),
@@ -262,6 +188,7 @@ impl<'a> NodeTreeBuilder<'a> {
                 range: block.range(),
                 movable: false,
                 container_kind: NodeContainerKind::Content,
+                content_range,
                 children: content_children,
             });
         }
@@ -378,6 +305,7 @@ fn insert_nested_semantic_node(
             range: semantic.range.clone(),
             movable: false,
             container_kind: node.container_kind,
+            content_range: None,
             children: semantic_children,
         });
         siblings.sort_by_key(|child| (child.range.start, child.range.end));
@@ -553,7 +481,10 @@ fn source_preview(source: &str, range: &Range<usize>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::DocumentNodeKind;
+    use crate::{
+        DocumentNodeHierarchyDirection, DocumentNodeKind, DocumentNodeMovePosition,
+        SourceCommandPlan,
+    };
 
     const FILE_PATH: &str = "/workspace/main.typ";
     const SOURCE_REVISION: usize = 7;
@@ -768,6 +699,85 @@ raw
     }
 
     #[test]
+    fn moves_a_block_into_a_provider_content_container() {
+        for source in ["Outside\n\n#box[Inside]", "#box[Inside]\n\nOutside"] {
+            let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
+            let outside = nodes.iter().find(|node| node.preview == "Outside").unwrap();
+            let container = nodes
+                .iter()
+                .find_map(|node| {
+                    node.children
+                        .iter()
+                        .find(|child| child.kind == DocumentNodeKind::Content)
+                })
+                .unwrap();
+            let plan = prepare_document_node_move(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &outside.id,
+                &container.id,
+                DocumentNodeMovePosition::Inside,
+            )
+            .unwrap()
+            .unwrap();
+            let moved = apply_plan(source, &plan);
+
+            assert_eq!(moved, "#box[Inside\n\nOutside]");
+            assert_eq!(
+                &moved[plan.selection_start_offset..plan.selection_end_offset],
+                "Outside"
+            );
+        }
+
+        let empty_source = "Outside\n\n#box[]";
+        let nodes = document_nodes(empty_source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let container = &nodes[1].children[0];
+        let plan = prepare_document_node_move(
+            empty_source,
+            FILE_PATH,
+            SOURCE_REVISION,
+            &nodes[0].id,
+            &container.id,
+            DocumentNodeMovePosition::Inside,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(apply_plan(empty_source, &plan), "#box[Outside]");
+    }
+
+    #[test]
+    fn rejects_ambiguous_content_reparenting() {
+        let source = "- Item\n\n#box[Inside]";
+        let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let container = &nodes[1].children[0];
+        assert!(
+            prepare_document_node_move(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &nodes[0].id,
+                &container.id,
+                DocumentNodeMovePosition::Inside,
+            )
+            .unwrap()
+            .is_none()
+        );
+        assert!(
+            prepare_document_node_move(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &nodes[1].id,
+                &container.id,
+                DocumentNodeMovePosition::Inside,
+            )
+            .unwrap()
+            .is_none()
+        );
+    }
+
+    #[test]
     fn reorders_nested_siblings_without_rewriting_the_outer_container() {
         let source = "#box[One\n\nTwo]\n\nOutside";
         let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
@@ -788,6 +798,108 @@ raw
         assert_eq!(
             &moved[plan.selection_start_offset..plan.selection_end_offset],
             "One"
+        );
+    }
+
+    #[test]
+    fn indents_a_list_node_below_its_previous_provider_sibling() {
+        let source = "- Parent\n- Child\n- Tail";
+        let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let plan = prepare_document_node_hierarchy_change(
+            source,
+            FILE_PATH,
+            SOURCE_REVISION,
+            &nodes[1].id,
+            DocumentNodeHierarchyDirection::Indent,
+        )
+        .unwrap()
+        .unwrap();
+        let indented = apply_plan(source, &plan);
+
+        assert_eq!(indented, "- Parent\n  - Child\n- Tail");
+        assert_eq!(
+            &indented[plan.selection_start_offset..plan.selection_end_offset],
+            "  - Child"
+        );
+    }
+
+    #[test]
+    fn outdents_a_nested_list_node_with_its_subtree() {
+        let source = "- Parent\n  - Child\n    - Grandchild\n- Tail";
+        let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let child = nodes[0]
+            .children
+            .iter()
+            .find(|node| node.kind == DocumentNodeKind::BulletItem)
+            .unwrap();
+        let plan = prepare_document_node_hierarchy_change(
+            source,
+            FILE_PATH,
+            SOURCE_REVISION,
+            &child.id,
+            DocumentNodeHierarchyDirection::Outdent,
+        )
+        .unwrap()
+        .unwrap();
+        let outdented = apply_plan(source, &plan);
+
+        assert_eq!(outdented, "- Parent\n- Child\n  - Grandchild\n- Tail");
+        assert_eq!(
+            &outdented[plan.selection_start_offset..plan.selection_end_offset],
+            "- Child\n  - Grandchild"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_or_stale_node_hierarchy_changes() {
+        let source = "Paragraph\n\n- First\n- Second";
+        let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let list_nodes = &nodes[1..];
+
+        assert!(
+            prepare_document_node_hierarchy_change(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &nodes[0].id,
+                DocumentNodeHierarchyDirection::Indent,
+            )
+            .unwrap()
+            .is_none()
+        );
+        assert!(
+            prepare_document_node_hierarchy_change(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &list_nodes[0].id,
+                DocumentNodeHierarchyDirection::Indent,
+            )
+            .unwrap()
+            .is_none()
+        );
+        assert!(
+            prepare_document_node_hierarchy_change(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &list_nodes[1].id,
+                DocumentNodeHierarchyDirection::Outdent,
+            )
+            .unwrap()
+            .is_none()
+        );
+        let stale = document_nodes(source, FILE_PATH, SOURCE_REVISION - 1).unwrap();
+        assert!(
+            prepare_document_node_hierarchy_change(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &stale[2].id,
+                DocumentNodeHierarchyDirection::Indent,
+            )
+            .unwrap()
+            .is_none()
         );
     }
 

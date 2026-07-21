@@ -12,8 +12,8 @@ use tylina_tinymist::{
     MathPlacement, MemoryWorkspace, PageHit, RenderedSvgPage, SourceCommandKind,
     TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst_with_mode,
     document_nodes, plan_markdown_paste, prepare_content_paste_with_mode,
-    prepare_document_node_duplicate, prepare_document_node_move, prepare_source_command_with_value,
-    prepare_source_edit,
+    prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
+    prepare_document_node_move, prepare_source_command_with_value, prepare_source_edit,
 };
 
 mod sidecar_protocol;
@@ -134,6 +134,20 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             node_id,
             target_id,
             *position,
+        );
+    }
+    if let QueryInput::PrepareDocumentNodeHierarchyChange {
+        file_path,
+        node_id,
+        direction,
+    } = &request.query
+    {
+        return prepare_document_node_hierarchy_change_response(
+            workspace_source(&request.workspace, file_path)?,
+            file_path,
+            request.workspace.source_revision,
+            node_id,
+            *direction,
         );
     }
     if let QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } = &request.query {
@@ -259,6 +273,10 @@ fn run_query(
         QueryInput::PrepareDocumentNodeMove { .. } => {
             Err("prepareDocumentNodeMove must be resolved before compiling the workspace".into())
         }
+        QueryInput::PrepareDocumentNodeHierarchyChange { .. } => Err(
+            "prepareDocumentNodeHierarchyChange must be resolved before compiling the workspace"
+                .into(),
+        ),
         QueryInput::PrepareDocumentNodeDuplicate { .. } => Err(
             "prepareDocumentNodeDuplicate must be resolved before compiling the workspace".into(),
         ),
@@ -577,6 +595,20 @@ impl ServeSession {
                 node_id,
                 target_id,
                 *position,
+            );
+        }
+        if let QueryInput::PrepareDocumentNodeHierarchyChange {
+            file_path,
+            node_id,
+            direction,
+        } = &query
+        {
+            return prepare_document_node_hierarchy_change_response(
+                workspace_source(&workspace, file_path)?,
+                file_path,
+                workspace.source_revision,
+                node_id,
+                *direction,
             );
         }
         if let QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } = &query {
@@ -927,6 +959,24 @@ fn prepare_document_node_move_response(
             node_id,
             target_id,
             position,
+        )?,
+    })
+}
+
+fn prepare_document_node_hierarchy_change_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    node_id: &str,
+    direction: tylina_tinymist::DocumentNodeHierarchyDirection,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_document_node_hierarchy_change(
+            source,
+            file_path,
+            source_revision,
+            node_id,
+            direction,
         )?,
     })
 }

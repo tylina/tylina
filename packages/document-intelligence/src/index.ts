@@ -68,7 +68,8 @@ export interface DocumentNode {
   children: DocumentNode[]
 }
 
-export type DocumentNodeMovePosition = 'before' | 'after'
+export type DocumentNodeMovePosition = 'before' | 'after' | 'inside'
+export type DocumentNodeHierarchyDirection = 'indent' | 'outdent'
 
 export interface SourceEditPlan {
   replacement: string

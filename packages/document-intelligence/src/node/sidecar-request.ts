@@ -1,4 +1,5 @@
 import type {
+  DocumentNodeHierarchyDirection,
   DocumentNodeMovePosition,
   DocumentProgressiveInput,
   DocumentTargetContext,
@@ -59,6 +60,11 @@ export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
   position: DocumentNodeMovePosition
 }
 
+export interface PrepareDocumentNodeHierarchyChangeRequest extends DocumentNodesRequest {
+  nodeId: string
+  direction: DocumentNodeHierarchyDirection
+}
+
 export interface PrepareDocumentNodeDuplicateRequest extends DocumentNodesRequest {
   nodeId: string
 }
@@ -85,6 +91,9 @@ export type SidecarQuery =
   | { kind: 'bibliographyEntries' }
   | ({ kind: 'documentNodes' } & DocumentNodesRequest)
   | ({ kind: 'prepareDocumentNodeMove' } & PrepareDocumentNodeMoveRequest)
+  | ({
+      kind: 'prepareDocumentNodeHierarchyChange'
+    } & PrepareDocumentNodeHierarchyChangeRequest)
   | ({ kind: 'prepareDocumentNodeDuplicate' } & PrepareDocumentNodeDuplicateRequest)
   | { kind: 'compileToIncrementalSvgFrame'; full: boolean }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)

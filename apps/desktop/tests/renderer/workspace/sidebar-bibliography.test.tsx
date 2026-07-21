@@ -54,6 +54,7 @@ describe('workspace bibliography tool', () => {
         onPreviewDocumentNodeMove: vi.fn(async () => undefined),
         onCancelDocumentNodeMovePreview: vi.fn(),
         onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
+        onChangeDocumentNodeHierarchy: vi.fn(async () => ({ status: 'noop' as const })),
         onDuplicateDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
         onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
         onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))

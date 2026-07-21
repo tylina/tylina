@@ -391,6 +391,54 @@ describe('document nodes controller', () => {
     expect(harness?.state.selectedSourceRange).toEqual(range)
   })
 
+  test('changes a provider-confirmed list hierarchy as one undoable transaction', async () => {
+    const source = '- Parent\n- Child'
+    const nextSource = '- Parent\n  - Child'
+    const initial = createInitialEditorState(source)
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 9, end: source.length }
+    })!
+    const requestDocumentFocus = vi.fn()
+    const hierarchyPlan = {
+      edits: [{ startOffset: 9, endOffset: 9, replacement: '  ' }],
+      selectionStartOffset: 11,
+      selectionEndOffset: nextSource.length
+    }
+    const api = createApi(null, [], hierarchyPlan)
+    await renderHarness(initial, api, { requestDocumentFocus })
+
+    let outcome: DocumentNodeMoveOutcome | undefined
+    await act(async () => {
+      outcome = await harness?.controller.changeNodeHierarchy({
+        filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
+        range,
+        nodeId: 'root.1',
+        direction: 'indent'
+      })
+    })
+
+    expect(outcome).toEqual({ status: 'applied' })
+    expect(api.prepareDocumentNodeHierarchyChange).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ sourceRevision: initial.workspace.sourceRevision }),
+      filePath: initial.workspace.mainFilePath,
+      nodeId: 'root.1',
+      direction: 'indent'
+    })
+    expect(readSource()).toBe(nextSource)
+    expect(harness?.state.selectedSourceRange?.start.offset).toBe(11)
+    expect(harness?.state.selectedSourceRange?.end.offset).toBe(nextSource.length)
+    expect(requestDocumentFocus).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      await runtime?.repository.undo(initial.workspace.mainFilePath)
+    })
+    expect(readSource()).toBe(source)
+    expect(harness?.state.selectedSourceRange).toEqual(range)
+  })
+
   test('rejects a delayed move plan after canonical source changes', async () => {
     const source = '= One\n\nTwo'
     const initial = createInitialEditorState(source)
@@ -403,6 +451,7 @@ describe('document nodes controller', () => {
     await renderHarness(initial, {
       documentTargetForSourceOffset: vi.fn(async () => null),
       prepareDocumentNodeDuplicate: vi.fn(async () => null),
+      prepareDocumentNodeHierarchyChange: vi.fn(async () => null),
       prepareDocumentNodeMove: vi.fn(() => deferred.promise),
       prepareSourceCommand: vi.fn(async () => null),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
@@ -842,6 +891,7 @@ async function renderHarness(
   api: Pick<
     TylinaApi['documentIntelligence'],
     | 'prepareDocumentNodeMove'
+    | 'prepareDocumentNodeHierarchyChange'
     | 'prepareDocumentNodeDuplicate'
     | 'prepareSourceCommand'
     | 'documentTargetForSourceOffset'
@@ -900,6 +950,7 @@ function createApi(
 ): Pick<
   TylinaApi['documentIntelligence'],
   | 'prepareDocumentNodeMove'
+  | 'prepareDocumentNodeHierarchyChange'
   | 'prepareDocumentNodeDuplicate'
   | 'prepareSourceCommand'
   | 'documentTargetForSourceOffset'
@@ -920,6 +971,7 @@ function createApi(
       return range ? { kind: 'visibleStructure' as const, range } : null
     }),
     prepareDocumentNodeMove: vi.fn(async () => plan),
+    prepareDocumentNodeHierarchyChange: vi.fn(async () => sourceCommandPlan),
     prepareDocumentNodeDuplicate: vi.fn(async () => duplicatePlan),
     prepareSourceCommand: vi.fn(async () => sourceCommandPlan),
     renderedSelectionBoxesForSourceRange: vi.fn(async () => boxes)

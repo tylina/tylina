@@ -1,0 +1,199 @@
+import {
+  IconAdjustmentsHorizontal,
+  IconAlertTriangle,
+  IconBox,
+  IconBraces,
+  IconCodeDots,
+  IconFileArrowRight,
+  IconFileImport,
+  IconHeading,
+  IconList,
+  IconListNumbers,
+  IconMath,
+  IconMessageCode,
+  IconPhoto,
+  IconPilcrow,
+  IconQuote,
+  IconTable,
+  IconVariable,
+  IconVocabulary
+} from '@tabler/icons-react'
+import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
+
+import type { useI18n } from '../app/locale'
+
+export interface DocumentNodeEntry {
+  node: DocumentNode
+  path: DocumentNode[]
+}
+
+export function documentNodeIcon(kind: DocumentNode['kind']): typeof IconPilcrow {
+  if (kind === 'heading') return IconHeading
+  if (kind === 'paragraph') return IconPilcrow
+  if (kind === 'bulletItem') return IconList
+  if (kind === 'numberedItem') return IconListNumbers
+  if (kind === 'termItem') return IconVocabulary
+  if (kind === 'equation') return IconMath
+  if (kind === 'figure') return IconPhoto
+  if (kind === 'table') return IconTable
+  if (kind === 'raw') return IconCodeDots
+  if (kind === 'binding') return IconVariable
+  if (kind === 'rule') return IconAdjustmentsHorizontal
+  if (kind === 'import') return IconFileImport
+  if (kind === 'include') return IconFileArrowRight
+  if (kind === 'code') return IconBraces
+  if (kind === 'content') return IconBox
+  if (kind === 'comment') return IconMessageCode
+  if (kind === 'error') return IconAlertTriangle
+  return IconQuote
+}
+
+export function documentNodeKindLabel(
+  kind: DocumentNode['kind'],
+  t: ReturnType<typeof useI18n>['t']
+): string {
+  return t(`nodes.kind.${kind}` as Parameters<typeof t>[0])
+}
+
+export function collectInitiallyExpandedNodeIds(
+  nodes: DocumentNode[],
+  depth = 0
+): Set<string> {
+  const expanded = new Set<string>()
+  for (const node of nodes) {
+    if (node.children.length > 0 && depth === 0) expanded.add(node.id)
+    for (const childId of collectInitiallyExpandedNodeIds(node.children, depth + 1)) {
+      expanded.add(childId)
+    }
+  }
+  return expanded
+}
+
+export function collectNodeIds(nodes: DocumentNode[]): string[] {
+  return nodes.flatMap((node) => [node.id, ...collectNodeIds(node.children)])
+}
+
+export function collectVisibleNodeIds(
+  nodes: DocumentNode[],
+  expandedNodes: Set<string>
+): string[] {
+  return nodes.flatMap((node) => [
+    node.id,
+    ...(expandedNodes.has(node.id)
+      ? collectVisibleNodeIds(node.children, expandedNodes)
+      : [])
+  ])
+}
+
+export function collectDocumentNodeEntries(
+  nodes: DocumentNode[],
+  parentPath: DocumentNode[] = []
+): DocumentNodeEntry[] {
+  return nodes.flatMap((node) => {
+    const path = [...parentPath, node]
+    return [{ node, path }, ...collectDocumentNodeEntries(node.children, path)]
+  })
+}
+
+export function findSelectedDocumentNode(
+  entries: DocumentNodeEntry[],
+  selectedRange: SourceRange | null,
+  filePath: string,
+  sourceRevision: number
+): DocumentNodeEntry | null {
+  if (!selectedRange || selectedRange.filePath !== filePath) return null
+  const boundEntries = entries.filter(
+    ({ node }) => node.sourceRevision === sourceRevision && node.range.filePath === filePath
+  )
+  const exact = boundEntries.find(({ node }) => isSameSourceRange(node.range, selectedRange))
+  if (exact) return exact
+
+  let selected: DocumentNodeEntry | null = null
+  for (const entry of boundEntries) {
+    if (!containsSourceRange(entry.node.range, selectedRange)) continue
+    if (
+      !selected ||
+      sourceRangeLength(entry.node.range) < sourceRangeLength(selected.node.range) ||
+      (
+        sourceRangeLength(entry.node.range) === sourceRangeLength(selected.node.range) &&
+        entry.path.length > selected.path.length
+      )
+    ) selected = entry
+  }
+  return selected
+}
+
+export function readDocumentNodeSource(
+  node: DocumentNode,
+  filePath: string,
+  sourceRevision: number,
+  source: string
+): string | null {
+  const { start, end } = node.range
+  if (
+    node.sourceRevision !== sourceRevision ||
+    node.range.filePath !== filePath ||
+    !Number.isInteger(start.offset) ||
+    !Number.isInteger(end.offset) ||
+    start.offset < 0 ||
+    start.offset > end.offset ||
+    end.offset > source.length
+  ) return null
+  return source.slice(start.offset, end.offset)
+}
+
+export function findDocumentNode(nodes: DocumentNode[], id: string): DocumentNode | null {
+  for (const node of nodes) {
+    if (node.id === id) return node
+    const child = findDocumentNode(node.children, id)
+    if (child) return child
+  }
+  return null
+}
+
+export function isListDocumentNode(
+  node: DocumentNode | undefined | null
+): node is DocumentNode & {
+  kind: 'bulletItem' | 'numberedItem' | 'termItem'
+} {
+  return node?.kind === 'bulletItem' ||
+    node?.kind === 'numberedItem' ||
+    node?.kind === 'termItem'
+}
+
+export function toggleSetItem(current: Set<string>, item: string): Set<string> {
+  const next = new Set(current)
+  if (next.has(item)) next.delete(item)
+  else next.add(item)
+  return next
+}
+
+export function addSetItems(current: Set<string>, items: Set<string>): Set<string> {
+  if ([...items].every((item) => current.has(item))) return current
+  return new Set([...current, ...items])
+}
+
+export function fileBasename(filePath: string): string {
+  return filePath.split(/[\\/]/u).at(-1) || filePath
+}
+
+function isSameSourceRange(left: SourceRange, right: SourceRange): boolean {
+  return left.filePath === right.filePath &&
+    left.start.offset === right.start.offset &&
+    left.end.offset === right.end.offset
+}
+
+function containsSourceRange(container: SourceRange, selected: SourceRange): boolean {
+  if (container.filePath !== selected.filePath) return false
+  if (selected.start.offset === selected.end.offset) {
+    return container.start.offset <= selected.start.offset &&
+      (selected.start.offset < container.end.offset ||
+        container.start.offset === container.end.offset)
+  }
+  return container.start.offset <= selected.start.offset &&
+    selected.end.offset <= container.end.offset
+}
+
+function sourceRangeLength(range: SourceRange): number {
+  return range.end.offset - range.start.offset
+}

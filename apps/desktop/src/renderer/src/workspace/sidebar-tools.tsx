@@ -47,6 +47,7 @@ import type {
   DocumentNodeMoveOutcome,
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
+import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
 
 type SidebarTool = 'outline' | 'labels' | 'bibliography' | 'nodes'
 
@@ -68,6 +69,9 @@ export interface WorkspaceSidebarTooling {
   onPreviewDocumentNode: (range: SourceRange | null) => void
   onMoveDocumentNode: (
     request: DocumentNodeMoveRequest
+  ) => Promise<DocumentNodeMoveOutcome>
+  onChangeDocumentNodeHierarchy: (
+    request: DocumentNodeHierarchyRequest
   ) => Promise<DocumentNodeMoveOutcome>
   onDuplicateDocumentNodeBelow: (
     request: DocumentNodeDuplicateRequest
@@ -310,6 +314,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
                 onPreviewMove={tooling.onPreviewDocumentNodeMove}
                 onCancelMovePreview={tooling.onCancelDocumentNodeMovePreview}
                 onMove={tooling.onMoveDocumentNode}
+                onChangeHierarchy={tooling.onChangeDocumentNodeHierarchy}
                 onDuplicateBelow={tooling.onDuplicateDocumentNodeBelow}
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />

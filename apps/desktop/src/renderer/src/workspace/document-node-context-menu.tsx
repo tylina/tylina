@@ -2,6 +2,8 @@ import { useLayoutEffect } from 'react'
 import type { JSX, KeyboardEvent, RefObject } from 'react'
 import {
   IconArrowDown,
+  IconArrowLeft,
+  IconArrowRight,
   IconArrowUp,
   IconClipboardCopy,
   IconCopyPlus,
@@ -14,6 +16,8 @@ import type { DocumentNode } from '@tylina/document-intelligence'
 
 import { useI18n } from '../app/locale'
 import type { DocumentNodeMoveRequest } from './use-document-nodes-controller'
+import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
+import { isListDocumentNode } from './document-node-tree-model'
 
 export interface DocumentNodeContextMenuState {
   x: number
@@ -34,7 +38,8 @@ export function DocumentNodeContextMenu({
   onNavigate,
   onOpenInLens,
   onInsertBelow,
-  onMove
+  onMove,
+  onChangeHierarchy
 }: {
   menuRef: RefObject<HTMLDivElement | null>
   state: DocumentNodeContextMenuState
@@ -50,6 +55,10 @@ export function DocumentNodeContextMenu({
     target: DocumentNode,
     position: DocumentNodeMoveRequest['position']
   ) => void
+  onChangeHierarchy: (
+    node: DocumentNode,
+    direction: DocumentNodeHierarchyRequest['direction']
+  ) => void
 }): JSX.Element {
   const { t } = useI18n()
   const { node, parentNode, previousNode, nextNode } = state
@@ -61,6 +70,14 @@ export function DocumentNodeContextMenu({
   )
   const canMoveDown = Boolean(
     !busy && node.movable && nextNode?.movable && nextNode.moveScope === node.moveScope
+  )
+  const listNode = isListDocumentNode(node)
+  const canIndent = Boolean(
+    !busy && node.movable && previousNode?.movable &&
+    previousNode.moveScope === node.moveScope && isListDocumentNode(previousNode)
+  )
+  const canOutdent = Boolean(
+    !busy && node.movable && parentNode && isListDocumentNode(parentNode)
   )
 
   useLayoutEffect(() => {
@@ -127,7 +144,7 @@ export function DocumentNodeContextMenu({
           action="select-parent"
           icon={<IconSubtask size={15} stroke={1.8} />}
           label={t('nodes.selectParent')}
-          shortcut="⌥←"
+          shortcut={listNode ? undefined : '⌥←'}
           onClick={() => run(() => onNavigate(parentNode))}
         />
       ) : null}
@@ -140,6 +157,26 @@ export function DocumentNodeContextMenu({
         shortcut="⌥↵"
         onClick={() => run(() => onInsertBelow(node))}
       />
+      {listNode ? (
+        <>
+          <DocumentNodeMenuButton
+            action="indent"
+            disabled={!canIndent}
+            icon={<IconArrowRight size={15} stroke={1.8} />}
+            label={t('nodes.indent')}
+            shortcut="⌥→"
+            onClick={() => run(() => onChangeHierarchy(node, 'indent'))}
+          />
+          <DocumentNodeMenuButton
+            action="outdent"
+            disabled={!canOutdent}
+            icon={<IconArrowLeft size={15} stroke={1.8} />}
+            label={t('nodes.outdent')}
+            shortcut="⌥←"
+            onClick={() => run(() => onChangeHierarchy(node, 'outdent'))}
+          />
+        </>
+      ) : null}
       <DocumentNodeMenuButton
         action="move-up"
         disabled={!canMoveUp}

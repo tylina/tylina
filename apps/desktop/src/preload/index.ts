@@ -309,6 +309,12 @@ const api: TylinaApi = {
     prepareDocumentNodeMove(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, request)
     },
+    prepareDocumentNodeHierarchyChange(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeHierarchyChange,
+        request
+      )
+    },
     prepareDocumentNodeDuplicate(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate,

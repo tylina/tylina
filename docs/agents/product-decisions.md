@@ -138,6 +138,10 @@ Hover 和当前块边界只显示 provider 证明有真实几何的 target；Doc
 点击按 Document target 路由到 Document、Prefix、Lens 或 Split，不能按 node kind 猜 editing surface。
 同一 syntax container 内的 sibling 可以拖拽或键盘重排，
 并作为一次 provider-planned source undo action 提交。
+列表项可以通过独立的 provider hierarchy plan 缩进到前一个同级项下，或提升到外层列表；
+层级变化包含完整子树，不能扩展成普通 content 或参数节点的任意换父级。
+普通 movable block 可以通过 provider 的 `inside` move plan 追加到真实 AST Content container；
+列表、祖先包含关系和其它参数结构仍拒绝，页面坐标也不参与判断。
 节点可以通过 provider 按同 revision opaque identity 复制到下方，并选中新副本；
 复制源码是独立 clipboard 操作。
 节点行可以通过 provider plan 在下方新增真实空段落，再进入 Document Quick Insert。

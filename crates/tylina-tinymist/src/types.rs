@@ -132,6 +132,14 @@ pub struct DocumentNode {
 pub enum DocumentNodeMovePosition {
     Before,
     After,
+    Inside,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentNodeHierarchyDirection {
+    Indent,
+    Outdent,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

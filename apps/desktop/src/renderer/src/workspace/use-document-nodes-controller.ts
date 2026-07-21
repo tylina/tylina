@@ -28,11 +28,18 @@ import {
   canPreviewDocumentNode,
   useDocumentNodeHoverPreview
 } from './use-document-node-hover-preview'
+import { applyDocumentNodePlan } from './document-node-plan'
+import { hasTransientDocumentNodeEditing } from './document-node-action-state'
+import {
+  type DocumentNodeHierarchyRequest,
+  useDocumentNodeHierarchyController
+} from './use-document-node-hierarchy-controller'
 
 type DocumentNodesControllerApi = Pick<
   TylinaApi['documentIntelligence'],
   | 'documentTargetForSourceOffset'
   | 'prepareDocumentNodeDuplicate'
+  | 'prepareDocumentNodeHierarchyChange'
   | 'prepareDocumentNodeMove'
   | 'prepareSourceCommand'
   | 'renderedSelectionBoxesForSourceRange'
@@ -135,6 +142,9 @@ export function useDocumentNodesController({
   cancelNodeMovePreview: () => void
   openNodeInLens: (request: DocumentNodeLensRequest) => Promise<DocumentNodeLensOutcome>
   moveNode: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
+  changeNodeHierarchy: (
+    request: DocumentNodeHierarchyRequest
+  ) => Promise<DocumentNodeMoveOutcome>
   duplicateNodeBelow: (
     request: DocumentNodeDuplicateRequest
   ) => Promise<DocumentNodeMoveOutcome>
@@ -156,6 +166,16 @@ export function useDocumentNodesController({
     editorState,
     editorStateRef,
     hasActiveSourceLens
+  })
+  const clearNodePreview = useCallback(() => previewNode(null), [previewNode])
+  const changeNodeHierarchy = useDocumentNodeHierarchyController({
+    api,
+    editorStateRef,
+    setEditorState,
+    sourceRepository,
+    hasActiveSourceLens,
+    requestDocumentFocus,
+    clearNodePreview
   })
 
   useEffect(() => {
@@ -248,7 +268,7 @@ export function useDocumentNodesController({
     const state = editorStateRef.current
     if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const repository = sourceRepository()
-    if (hasTransientSourceEditing(
+    if (hasTransientDocumentNodeEditing(
       state,
       repository,
       hasActiveSourceLens,
@@ -284,7 +304,7 @@ export function useDocumentNodesController({
         currentSnapshot.id !== snapshot.id ||
         currentSnapshot.revision !== snapshot.revision ||
         currentFile?.version !== file.version ||
-        hasTransientSourceEditing(
+        hasTransientDocumentNodeEditing(
           current,
           repository,
           hasActiveSourceLens,
@@ -447,7 +467,7 @@ export function useDocumentNodesController({
       currentSnapshot.revision !== prepared.snapshotRevision ||
       currentFile?.version !== prepared.fileVersion ||
       currentFile.text.getText() !== prepared.source ||
-      hasTransientSourceEditing(
+      hasTransientDocumentNodeEditing(
         current,
         repository,
         hasActiveSourceLens,
@@ -524,7 +544,7 @@ export function useDocumentNodesController({
     const state = editorStateRef.current
     if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const repository = sourceRepository()
-    if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
+    if (hasTransientDocumentNodeEditing(state, repository, hasActiveSourceLens)) {
       return { status: 'blocked' }
     }
     const snapshot = repository.getSnapshot()
@@ -573,7 +593,7 @@ export function useDocumentNodesController({
         current.workspace.rootPath !== workspace.rootPath ||
         current.workspace.sourceRevision !== workspace.sourceRevision ||
         current.workspace.renderGeneration !== workspace.renderGeneration ||
-        hasTransientSourceEditing(current, repository, hasActiveSourceLens)
+        hasTransientDocumentNodeEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
       const draft: SourceLensDraft = {
@@ -626,7 +646,7 @@ export function useDocumentNodesController({
     const state = editorStateRef.current
     if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const repository = sourceRepository()
-    if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
+    if (hasTransientDocumentNodeEditing(state, repository, hasActiveSourceLens)) {
       return { status: 'blocked' }
     }
     const snapshot = repository.getSnapshot()
@@ -657,7 +677,7 @@ export function useDocumentNodesController({
         currentSnapshot.id !== snapshot.id ||
         currentSnapshot.revision !== snapshot.revision ||
         currentFile?.version !== file.version ||
-        hasTransientSourceEditing(current, repository, hasActiveSourceLens)
+        hasTransientDocumentNodeEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
       const nextSource = applyDocumentNodePlan(source, plan)
@@ -751,7 +771,7 @@ export function useDocumentNodesController({
     const state = editorStateRef.current
     if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const repository = sourceRepository()
-    if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
+    if (hasTransientDocumentNodeEditing(state, repository, hasActiveSourceLens)) {
       return { status: 'blocked' }
     }
     const snapshot = repository.getSnapshot()
@@ -784,7 +804,7 @@ export function useDocumentNodesController({
         currentSnapshot.revision !== snapshot.revision ||
         currentFile?.version !== file.version ||
         currentFile.text.getText() !== source ||
-        hasTransientSourceEditing(current, repository, hasActiveSourceLens)
+        hasTransientDocumentNodeEditing(current, repository, hasActiveSourceLens)
       ) return { status: 'stale' }
 
       const nextSource = applyDocumentNodePlan(source, plan)
@@ -872,27 +892,10 @@ export function useDocumentNodesController({
     cancelNodeMovePreview,
     openNodeInLens,
     moveNode,
+    changeNodeHierarchy,
     duplicateNodeBelow,
     insertNodeBelow
   }
-}
-
-function hasTransientSourceEditing(
-  state: EditorState,
-  repository: MonacoWorkspaceSourceRepository,
-  hasActiveSourceLens: () => boolean,
-  allowedDocumentNodeDragPreviewSessionId: number | null = null
-): boolean {
-  return Boolean(
-    hasActiveSourceLens() ||
-    state.sourceLensPreview ||
-    state.sourceComposition ||
-    (state.documentNodeDragPreview &&
-      state.documentNodeDragPreview.sessionId !== allowedDocumentNodeDragPreviewSessionId) ||
-    state.documentComposition ||
-    state.documentAnchor ||
-    repository.hasActiveComposition()
-  )
 }
 
 function createDocumentNodeMoveKey(request: DocumentNodeMoveRequest): string {
@@ -905,33 +908,4 @@ function createDocumentNodeMoveKey(request: DocumentNodeMoveRequest): string {
     request.targetId,
     request.position
   ])
-}
-
-function applyDocumentNodePlan(source: string, plan: SourceCommandPlan): string | null {
-  if (
-    !Number.isInteger(plan.selectionStartOffset) ||
-    !Number.isInteger(plan.selectionEndOffset)
-  ) return null
-  let nextSource = source
-  let nextEditBoundary = source.length
-  for (const edit of [...plan.edits].sort((left, right) => right.startOffset - left.startOffset)) {
-    if (
-      !Number.isInteger(edit.startOffset) ||
-      !Number.isInteger(edit.endOffset) ||
-      edit.startOffset < 0 ||
-      edit.endOffset < edit.startOffset ||
-      edit.endOffset > nextEditBoundary
-    ) return null
-    nextSource =
-      nextSource.slice(0, edit.startOffset) +
-      edit.replacement +
-      nextSource.slice(edit.endOffset)
-    nextEditBoundary = edit.startOffset
-  }
-  if (
-    plan.selectionStartOffset < 0 ||
-    plan.selectionEndOffset < plan.selectionStartOffset ||
-    plan.selectionEndOffset > nextSource.length
-  ) return null
-  return nextSource
 }

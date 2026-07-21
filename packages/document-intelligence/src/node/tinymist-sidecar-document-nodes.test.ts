@@ -55,6 +55,21 @@ describe('Tinymist sidecar document nodes', () => {
       expect(moved.slice(plan!.selectionStartOffset, plan!.selectionEndOffset))
         .toBe('= Heading')
 
+      const contentPlan = await client.prepareDocumentNodeMove({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: nodes[0].id,
+        targetId: nodes[3].children[0].id,
+        position: 'inside'
+      })
+      expect(contentPlan).not.toBeNull()
+      const movedIntoContent = applyPlan(source, contentPlan!)
+      expect(movedIntoContent).toContain('#figure([Body\n\n😀 Intro])')
+      expect(movedIntoContent.slice(
+        contentPlan!.selectionStartOffset,
+        contentPlan!.selectionEndOffset
+      )).toBe('😀 Intro')
+
       const duplicatePlan = await client.prepareDocumentNodeDuplicate({
         workspace,
         filePath: mainFilePath,
@@ -93,6 +108,56 @@ describe('Tinymist sidecar document nodes', () => {
           { kind: 'paragraph', preview: 'Before' },
           { kind: 'error', preview: '#(', movable: true }
         ])
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
+
+  test('changes list hierarchy only for provider-confirmed node identities', async () => {
+    const source = '- 😀 Parent\n- Child\n  - Grandchild\n- Tail'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const nodes = await client.documentNodes({ workspace, filePath: mainFilePath })
+      const child = nodes[1]
+      const grandchild = child.children.find((node) => node.kind === 'bulletItem')!
+      const indentPlan = await client.prepareDocumentNodeHierarchyChange({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: child.id,
+        direction: 'indent'
+      })
+      expect(indentPlan).not.toBeNull()
+      expect(applyPlan(source, indentPlan!)).toBe(
+        '- 😀 Parent\n  - Child\n    - Grandchild\n- Tail'
+      )
+
+      const outdentPlan = await client.prepareDocumentNodeHierarchyChange({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: grandchild.id,
+        direction: 'outdent'
+      })
+      expect(outdentPlan).not.toBeNull()
+      expect(applyPlan(source, outdentPlan!)).toBe(
+        '- 😀 Parent\n- Child\n- Grandchild\n- Tail'
+      )
+
+      await expect(client.prepareDocumentNodeHierarchyChange({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: nodes[0].id,
+        direction: 'indent'
+      })).resolves.toBeNull()
     } finally {
       client.dispose()
     }

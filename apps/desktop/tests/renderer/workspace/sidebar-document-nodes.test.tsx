@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 
-import { act } from 'react'
+import { act, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { createInitialEditorState, createSourcePaneState } from '../../../src/renderer/src/editor/state'
 import { DocumentNodesTree } from '../../../src/renderer/src/workspace/document-nodes'
+import { WorkspaceSidebar } from '../../../src/renderer/src/workspace/sidebar-ui'
 import { WorkspaceSidebarTools } from '../../../src/renderer/src/workspace/sidebar-tools'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -51,6 +52,7 @@ describe('workspace document nodes tool', () => {
           onPreviewMove={vi.fn(async () => undefined)}
           onCancelMovePreview={vi.fn()}
           onMove={vi.fn(async () => ({ status: 'noop' as const }))}
+          onChangeHierarchy={vi.fn(async () => ({ status: 'noop' as const }))}
           onDuplicateBelow={vi.fn(async () => ({ status: 'noop' as const }))}
           onInsertBelow={vi.fn(async () => ({ status: 'noop' as const }))}
         />
@@ -102,6 +104,7 @@ describe('workspace document nodes tool', () => {
           onPreviewDocumentNodeMove: vi.fn(async () => undefined),
           onCancelDocumentNodeMovePreview: vi.fn(),
           onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
+          onChangeDocumentNodeHierarchy: vi.fn(async () => ({ status: 'noop' as const })),
           onDuplicateDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
           onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
           onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))
@@ -114,6 +117,175 @@ describe('workspace document nodes tool', () => {
     expect(container.querySelector('.workspaceSidebarToolContent')?.getAttribute('data-tool'))
       .toBe('nodes')
     expect(container.textContent).toContain('Heading')
+  })
+
+  test('keeps the application-menu Nodes request through Strict Mode rendering', async () => {
+    const state = createInitialEditorState('= Heading')
+    const documentNodes = vi.fn(async () => [])
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <StrictMode>
+        <WorkspaceSidebar
+          model={{ isCollapsed: false, recentEntries: [], workspaces: [] }}
+          nodesOpenRequestId={1}
+          onRequestOpenItem={vi.fn()}
+          onCreateDraft={vi.fn()}
+          onOpenRecentEntry={vi.fn()}
+          onDeleteRecentEntry={vi.fn()}
+          onOpenSourceFile={vi.fn()}
+          onSwitchMainFile={vi.fn()}
+          tooling={{
+            session: null,
+            workspace: state.workspace,
+            document: createSourcePaneState(state).document,
+            bibliographyApi: undefined,
+            documentNodesApi: { documentNodes },
+            bibliographyInsertionState: { stage: 'idle' },
+            selectedDocumentSourceRange: null,
+            onNavigate: vi.fn(),
+            onInsertCitation: vi.fn(),
+            onCopy: vi.fn(),
+            onPreviewDocumentNode: vi.fn(),
+            onPreviewDocumentNodeMove: vi.fn(async () => undefined),
+            onCancelDocumentNodeMovePreview: vi.fn(),
+            onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
+            onChangeDocumentNodeHierarchy: vi.fn(async () => ({ status: 'noop' as const })),
+            onDuplicateDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
+            onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
+            onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))
+          }}
+        />
+      </StrictMode>
+    ))
+
+    expect(documentNodes).toHaveBeenCalled()
+    expect(container.querySelector('.workspaceSidebarToolContent')?.getAttribute('data-tool'))
+      .toBe('nodes')
+  })
+
+  test('offers provider-backed list nesting from the menu and keyboard', async () => {
+    const source = '- Parent\n- Child\n  - Nested'
+    const state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const parent = createNode({
+      id: 'root.0',
+      kind: 'bulletItem',
+      preview: '- Parent',
+      range: createRange(filePath, 0, 8, 0)
+    })
+    const nested = createNode({
+      id: 'root.1.body.0',
+      kind: 'bulletItem',
+      preview: '- Nested',
+      moveScope: 'root.1.body',
+      range: createRange(filePath, 17, source.length, 2)
+    })
+    const child = createNode({
+      id: 'root.1',
+      kind: 'bulletItem',
+      preview: '- Child',
+      range: createRange(filePath, 9, source.length, 1),
+      children: [nested]
+    })
+    const onChangeHierarchy = vi.fn(async () => ({ status: 'applied' as const }))
+    const onNavigate = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <DocumentNodesTree
+        nodes={[parent, child]}
+        filePath={filePath}
+        source={source}
+        sourceRevision={state.workspace.sourceRevision}
+        selectedSourceRange={null}
+        onNavigate={onNavigate}
+        onPreview={vi.fn()}
+        onCopy={vi.fn()}
+        onOpenInLens={vi.fn(async () => ({ status: 'unavailable' as const }))}
+        onPreviewMove={vi.fn(async () => undefined)}
+        onCancelMovePreview={vi.fn()}
+        onMove={vi.fn(async () => ({ status: 'noop' as const }))}
+        onChangeHierarchy={onChangeHierarchy}
+        onDuplicateBelow={vi.fn(async () => ({ status: 'noop' as const }))}
+        onInsertBelow={vi.fn(async () => ({ status: 'noop' as const }))}
+      />
+    ))
+
+    const childRow = container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.1"]'
+    )!
+    act(() => childRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
+    const indent = container.querySelector<HTMLButtonElement>('[data-node-action="indent"]')!
+    expect(indent.disabled).toBe(false)
+    await act(async () => {
+      indent.click()
+      await Promise.resolve()
+    })
+    expect(onChangeHierarchy).toHaveBeenLastCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: child.range,
+      nodeId: child.id,
+      direction: 'indent'
+    })
+
+    const nestedRow = container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.1.body.0"]'
+    )!
+    await act(async () => {
+      nestedRow.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true,
+        altKey: true,
+        key: 'ArrowLeft'
+      }))
+      await Promise.resolve()
+    })
+    expect(onChangeHierarchy).toHaveBeenLastCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: nested.range,
+      nodeId: nested.id,
+      direction: 'outdent'
+    })
+
+    const parentSelect = container.querySelector<HTMLButtonElement>(
+      '[data-document-node-id="root.0"] .documentNodeSelect'
+    )!
+    const childSelect = childRow.querySelector<HTMLButtonElement>('.documentNodeSelect')!
+    const nestedSelect = nestedRow.querySelector<HTMLButtonElement>('.documentNodeSelect')!
+    parentSelect.focus()
+    act(() => parentSelect.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key: 'ArrowDown'
+    })))
+    expect(document.activeElement).toBe(childSelect)
+    act(() => childSelect.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key: 'ArrowRight'
+    })))
+    expect(document.activeElement).toBe(nestedSelect)
+    act(() => nestedSelect.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key: 'ArrowLeft'
+    })))
+    expect(document.activeElement).toBe(childSelect)
+    expect(onNavigate).not.toHaveBeenCalled()
+    act(() => childSelect.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      key: 'ArrowLeft'
+    })))
+    expect(childRow.parentElement?.getAttribute('aria-expanded')).toBe('false')
+
+    act(() => container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.0"]'
+    )?.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
+    expect(container.querySelector<HTMLButtonElement>('[data-node-action="indent"]')?.disabled)
+      .toBe(true)
   })
 
   test('replaces Symbols, renders nested AST nodes, previews, selects, and moves siblings', async () => {
@@ -145,6 +317,7 @@ describe('workspace document nodes tool', () => {
     const onPreviewDocumentNode = vi.fn()
     const onCopy = vi.fn()
     const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
+    const onChangeDocumentNodeHierarchy = vi.fn(async () => ({ status: 'applied' as const }))
     const onDuplicateDocumentNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
     const onPreviewDocumentNodeMove = vi.fn(async () => undefined)
     const onCancelDocumentNodeMovePreview = vi.fn()
@@ -170,6 +343,7 @@ describe('workspace document nodes tool', () => {
         onPreviewDocumentNodeMove,
         onCancelDocumentNodeMovePreview,
         onMoveDocumentNode,
+        onChangeDocumentNodeHierarchy,
         onDuplicateDocumentNodeBelow,
         onInsertDocumentNodeBelow,
         onOpenDocumentNodeLens
@@ -412,6 +586,55 @@ describe('workspace document nodes tool', () => {
       position: 'after'
     })
     expect(onCancelDocumentNodeMovePreview).toHaveBeenCalledOnce()
+
+    onMoveDocumentNode.mockClear()
+    onPreviewDocumentNodeMove.mockClear()
+    const contentRow = container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.2.content"]'
+    )!
+    const contentDataTransfer = new DataTransfer()
+    act(() => paragraphRow.querySelector('.documentNodeGrip')?.dispatchEvent(new DragEvent(
+      'dragstart',
+      { bubbles: true, dataTransfer: contentDataTransfer }
+    )))
+    act(() => contentRow.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      dataTransfer: contentDataTransfer
+    })))
+    expect(contentRow.getAttribute('data-drop-inside')).toBe('true')
+    expect(onPreviewDocumentNodeMove).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: paragraph.range,
+      nodeId: paragraph.id,
+      targetId: figure.children[0].id,
+      position: 'inside'
+    })
+    act(() => captionRow.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      dataTransfer: contentDataTransfer
+    })))
+    expect(contentRow.getAttribute('data-drop-inside')).toBe('false')
+    expect(onCancelDocumentNodeMovePreview).toHaveBeenCalled()
+    act(() => contentRow.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      dataTransfer: contentDataTransfer
+    })))
+    await act(async () => {
+      contentRow.dispatchEvent(new DragEvent('drop', {
+        bubbles: true,
+        dataTransfer: contentDataTransfer
+      }))
+      await Promise.resolve()
+    })
+    expect(onMoveDocumentNode).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: paragraph.range,
+      nodeId: paragraph.id,
+      targetId: figure.children[0].id,
+      position: 'inside'
+    })
   })
 })
 

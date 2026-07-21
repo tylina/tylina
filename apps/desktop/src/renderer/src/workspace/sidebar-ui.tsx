@@ -125,14 +125,7 @@ export function WorkspaceSidebar({
     useState<WorkspaceTreeEditRequest | null>(null)
   const [workspaceDeleteDialogRequest, setWorkspaceDeleteDialogRequest] =
     useState<WorkspaceDeleteDialogRequest | null>(null)
-  const handledNodesOpenRequestRef = useRef(0)
-  const forwardedNodesOpenRequestId = !model.isCollapsed &&
-    nodesOpenRequestId > handledNodesOpenRequestRef.current
-      ? nodesOpenRequestId
-      : 0
-  if (forwardedNodesOpenRequestId > 0) {
-    handledNodesOpenRequestRef.current = forwardedNodesOpenRequestId
-  }
+  const forwardedNodesOpenRequestId = model.isCollapsed ? 0 : nodesOpenRequestId
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
   const filteredRecentEntries = filterWorkspaceRecentEntries(
     model.recentEntries,

@@ -23,7 +23,8 @@ Typst/Tinymist syntax、semantic query 与标准 source/workspace edit 是唯一
 - 工具编辑现有结构时必须由 Tinymist/Typst-aware provider 解析目标并生成 edit；不能从显示文本、DOM、函数名或括号扫描重建结构。
 - Provider、LSP、内置工具和未来插件统一使用 versioned text edits / workspace edits。内部 offset-normalized splice 只是一种执行格式，不是文档模型。
 - Nodes tree 是 provider 从特定 source snapshot 生成的可丢弃 syntax projection，
-  不是可持久化或可独立编辑的 Tylina document AST。Opaque node identity 只在该 snapshot 中用于导航和 move planning；
+  不是可持久化或可独立编辑的 Tylina document AST。
+  Opaque node identity 只在该 snapshot 中用于导航、move 与 list hierarchy planning；
   identity 与 move scope 同时绑定 file 和 source revision，renderer 不能缓存后拿它匹配新 source，
   也不能用 source preview 重建节点。匹配同 revision 的编译产物只能通过 native element span 细化 semantic kind，
   parser tree、exact source range 与 canonical ownership 不变。

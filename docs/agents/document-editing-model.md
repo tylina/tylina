@@ -109,14 +109,24 @@ Nodes 的顺序严格表示同一个 syntax container 内的 source order。
 同一 source range 可能在目录、引用或包布局中产生多个 rendered occurrence，
 页面也可能多栏、浮动或非线性；
 这些输出不能改变节点顺序，也不能成为 page-space drag 的插入依据。
-拖动或键盘移动只向 provider 提交 opaque source/target identity 和 before/after intent。
+同级拖动或 Alt/Option+上、下只向 provider 提交 opaque source/target identity
+和 before/after intent。
 Identity 与 move scope 必须绑定 exact file 和 source revision，
 跨文件或过期 identity 在 provider 层即返回 no-op。
 Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，
 并生成一个 source edit plan；renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，
 把该 plan 作为一次 undoable source action 应用。
-跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，
-不能降级成 renderer splice。
+未经 provider 证明的跨 container、过期、无法重新解析或 transient editing 中的 move
+必须无副作用拒绝，不能降级成 renderer splice。
+列表项的层级变化是独立的 provider intent，Alt/Option+右缩进，Alt/Option+左提升。
+Provider 以同 revision opaque identity 重新验证当前节点、前一个同级列表项或外层列表项，
+并把整个列表子树作为一次 source plan 改变层级。
+首个同级列表项不能缩进，根级列表项不能提升；普通 content、figure 或参数节点
+不能把这条能力当作任意跨 container 移动。
+普通 movable block 可以向 provider 提交 `inside` intent，拖进真实 AST Content container 的末尾。
+Provider 必须重新验证 source node、Content inner range、两者不重叠和可保留的 sibling separator，
+再返回一次 move plan。ListBody 中的节点、列表项和包含 target 的 ancestor 必须拒绝；
+renderer 不能把任意嵌套节点或函数参数冒充 content drop target。
 拖动进入新的有效 sibling 候选时，renderer 只保留一个 active provider plan
 与最后一个 pending 候选；
 中间 drag-over intent 必须合并，不能并发轰炸 sidecar。plan 先应用到 preview-only source snapshot，

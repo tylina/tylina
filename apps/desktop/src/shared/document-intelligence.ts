@@ -2,6 +2,7 @@ import type {
   BibliographyEntry,
   ContentPastePlan,
   DocumentContext,
+  DocumentNodeHierarchyDirection,
   DocumentNode,
   DocumentNodeMovePosition,
   DocumentLinkTarget,
@@ -51,6 +52,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   documentNodes: 'tylina:document-intelligence:document-nodes',
   prepareDocumentNodeMove: 'tylina:document-intelligence:prepare-document-node-move',
+  prepareDocumentNodeHierarchyChange:
+    'tylina:document-intelligence:prepare-document-node-hierarchy-change',
   prepareDocumentNodeDuplicate:
     'tylina:document-intelligence:prepare-document-node-duplicate',
   compileToIncrementalSvgFrame:
@@ -134,6 +137,11 @@ export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
   nodeId: string
   targetId: string
   position: DocumentNodeMovePosition
+}
+
+export interface PrepareDocumentNodeHierarchyChangeRequest extends DocumentNodesRequest {
+  nodeId: string
+  direction: DocumentNodeHierarchyDirection
 }
 
 export interface PrepareDocumentNodeDuplicateRequest extends DocumentNodesRequest {
@@ -299,6 +307,9 @@ export interface TylinaApi {
     documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
     prepareDocumentNodeMove(
       request: PrepareDocumentNodeMoveRequest
+    ): Promise<SourceCommandPlan | null>
+    prepareDocumentNodeHierarchyChange(
+      request: PrepareDocumentNodeHierarchyChangeRequest
     ): Promise<SourceCommandPlan | null>
     prepareDocumentNodeDuplicate(
       request: PrepareDocumentNodeDuplicateRequest

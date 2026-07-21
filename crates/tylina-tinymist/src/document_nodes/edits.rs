@@ -47,6 +47,7 @@ pub(super) fn create_move_plan(
     let insertion_index = match position {
         DocumentNodeMovePosition::Before => target_in_remainder,
         DocumentNodeMovePosition::After => target_in_remainder + 1,
+        DocumentNodeMovePosition::Inside => return Ok(None),
     };
     order.insert(insertion_index, moved_index);
     if order.iter().copied().eq(0..siblings.len()) {
@@ -99,6 +100,68 @@ pub(super) fn create_move_plan(
         }],
         selection_start_offset: moved_selection.start,
         selection_end_offset: moved_selection.end,
+    }))
+}
+
+pub(super) fn create_reparent_plan(
+    source: &str,
+    source_siblings: &[&BuiltNode],
+    node_index: usize,
+    target: &BuiltNode,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    let node = source_siblings[node_index];
+    let node_source = source
+        .get(node.range.clone())
+        .ok_or_else(|| SourceMappingError::new("document node range is invalid"))?;
+    let removal = if let Some(next) = source_siblings.get(node_index + 1) {
+        node.range.start..next.range.start
+    } else if let Some(previous) = node_index
+        .checked_sub(1)
+        .and_then(|index| source_siblings.get(index))
+    {
+        previous.range.end..node.range.end
+    } else {
+        node.range.clone()
+    };
+    let content_range = target.content_range.as_ref().ok_or_else(|| {
+        SourceMappingError::new("document node content target has no provider inner range")
+    })?;
+    let insertion_offset = target
+        .children
+        .last()
+        .map_or(content_range.end, |child| child.range.end);
+    if removal.start < insertion_offset && insertion_offset < removal.end {
+        return Ok(None);
+    }
+    let separator = target
+        .children
+        .last()
+        .and_then(|child| default_duplicate_separator(source, child))
+        .unwrap_or_default();
+    let insertion_after_removal = if removal.end <= insertion_offset {
+        insertion_offset - (removal.end - removal.start)
+    } else {
+        insertion_offset
+    };
+    let selection_start = insertion_after_removal + separator.len();
+
+    let mut edits = vec![
+        SourceCommandEdit {
+            start_offset: removal.start,
+            end_offset: removal.end,
+            replacement: String::new(),
+        },
+        SourceCommandEdit {
+            start_offset: insertion_offset,
+            end_offset: insertion_offset,
+            replacement: format!("{separator}{node_source}"),
+        },
+    ];
+    edits.sort_by_key(|edit| edit.start_offset);
+    Ok(Some(SourceCommandPlan {
+        edits,
+        selection_start_offset: selection_start,
+        selection_end_offset: selection_start + node_source.len(),
     }))
 }
 

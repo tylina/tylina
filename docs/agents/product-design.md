@@ -433,9 +433,15 @@ Document 选区按同 file/revision 的 exact range 或最深 containing range �
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
 用户从 Nodes 显式选择 outer node 时，侧栏保留该 exact node，
 不能因 Document target 更深而立即改选 child node。
-拖拽与 Alt/Option+方向键只允许重排 provider 证明属于同一 syntax container 的 sibling；
+拖拽与 Alt/Option+上、下只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，
 renderer 校验未过期后作为一次 undo action 提交。
+列表项额外支持 Alt/Option+右缩进到前一个同级项之下，Alt/Option+左提升一级；
+它们提交独立的 provider hierarchy intent，必须连同当前列表子树一起变换。
+普通方向键只负责树内 focus 与展开/收起，不改变文档源码。
+普通 movable block 可以拖到 provider 返回的 Content wrapper，表示追加到该 content container；
+该跨级 drop 继续使用真实 draft compile 和同一个 provider move plan。
+列表项、ListBody child、ancestor-to-descendant 或其它参数结构不显示为有效 inside target。
 拖动经过新的有效候选位置时，把 provider plan 应用到临时 source snapshot，
 并实时重新编译 Document；这是真实排版 draft preview，不是 drag ghost。
 高频 drag-over 只允许一个 active request，并只保留最后候选。
@@ -446,7 +452,8 @@ Draft compile pending 时保留最近一次节点边界；
 提交前不能改变 source、Monaco 或 history。
 节点只从显式 grip 开始拖动，避免点击或选择时误拖。
 右键与行末的单一“更多”入口打开同一组操作，
-包括复制到下方、复制节点源码、在 Document 中选择、选择父节点、移动和下方新增。
+包括复制到下方、复制节点源码、在 Document 中选择、选择父节点、移动和下方新增；
+列表项同时提供缩进与提升。
 复制到下方由 provider 重新验证 opaque identity 和 syntax container，
 并作为一次 undo action 选中新副本；
 复制节点源码不能使用可丢弃的 preview，也必须拒绝 file/revision/range 已过期的节点。
@@ -455,7 +462,8 @@ Draft compile pending 时保留最近一次节点边界；
 invisible、无可靠几何或过期节点明确拒绝，不能用 provenance box 或任意屏幕位置伪造 Lens anchor。
 新增操作与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；
 它原子插入真实空段落，等新 revision 的 Document caret mapping 就绪后打开 Quick Insert。
-IME preedit、Lens draft、placeholder、过期 revision 或跨 container move 都必须拒绝，
+IME preedit、Lens draft、placeholder、过期 revision 或未经 provider 证明的跨 container move
+都必须拒绝，
 不能猜测插入点。
 Document 中的 node boxes 和拖放指示只属于 transient view，
 不进入 source、history 或 preview artifact。

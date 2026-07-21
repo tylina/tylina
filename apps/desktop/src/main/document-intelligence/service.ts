@@ -44,6 +44,7 @@ import {
   type PrepareSourceEditRequest,
   type PrepareSourceCommandRequest,
   type PrepareDocumentNodeDuplicateRequest,
+  type PrepareDocumentNodeHierarchyChangeRequest,
   type PrepareDocumentNodeMoveRequest,
   type RenderedSelectionBox,
   type RenderedSelectionBoxesForSourceRangeRequest,
@@ -81,6 +82,9 @@ export interface DocumentIntelligenceService {
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
   prepareDocumentNodeMove(
     request: PrepareDocumentNodeMoveRequest
+  ): Promise<SourceCommandPlan | null>
+  prepareDocumentNodeHierarchyChange(
+    request: PrepareDocumentNodeHierarchyChangeRequest
   ): Promise<SourceCommandPlan | null>
   prepareDocumentNodeDuplicate(
     request: PrepareDocumentNodeDuplicateRequest
@@ -160,6 +164,10 @@ export function createDocumentIntelligenceService(
 
     async prepareDocumentNodeMove(request) {
       return client.prepareDocumentNodeMove(request)
+    },
+
+    async prepareDocumentNodeHierarchyChange(request) {
+      return client.prepareDocumentNodeHierarchyChange(request)
     },
 
     async prepareDocumentNodeDuplicate(request) {
@@ -340,6 +348,12 @@ export function registerDocumentIntelligenceIpc(
   )
   ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, (_event, request) =>
     service.prepareDocumentNodeMove(request as PrepareDocumentNodeMoveRequest)
+  )
+  ipcMain.handle(
+    DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeHierarchyChange,
+    (_event, request) => service.prepareDocumentNodeHierarchyChange(
+      request as PrepareDocumentNodeHierarchyChangeRequest
+    )
   )
   ipcMain.handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate,

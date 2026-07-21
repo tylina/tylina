@@ -73,6 +73,7 @@ import {
   type PrepareSourceCommandRequest,
   type PrepareSourceEditRequest,
   type PrepareDocumentNodeDuplicateRequest,
+  type PrepareDocumentNodeHierarchyChangeRequest,
   type PrepareDocumentNodeMoveRequest,
   type SidecarQuery,
   type SidecarRequest,
@@ -135,6 +136,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareDocumentNodeMove(
     request: PrepareDocumentNodeMoveRequest
   ): Promise<SourceCommandPlan | null>
+  prepareDocumentNodeHierarchyChange(
+    request: PrepareDocumentNodeHierarchyChangeRequest
+  ): Promise<SourceCommandPlan | null>
   prepareDocumentNodeDuplicate(
     request: PrepareDocumentNodeDuplicateRequest
   ): Promise<SourceCommandPlan | null>
@@ -175,6 +179,9 @@ export interface TinymistSidecarClient {
   prepareDocumentNodeMove(request: {
     workspace: WorkspaceState
   } & PrepareDocumentNodeMoveRequest): Promise<SourceCommandPlan | null>
+  prepareDocumentNodeHierarchyChange(request: {
+    workspace: WorkspaceState
+  } & PrepareDocumentNodeHierarchyChangeRequest): Promise<SourceCommandPlan | null>
   prepareDocumentNodeDuplicate(request: {
     workspace: WorkspaceState
   } & PrepareDocumentNodeDuplicateRequest): Promise<SourceCommandPlan | null>
@@ -305,6 +312,13 @@ export function createTinymistSidecarProvider(
 
     async prepareDocumentNodeMove(request) {
       const response = await runQuery({ kind: 'prepareDocumentNodeMove', ...request })
+      const source = options.workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
+    },
+
+    async prepareDocumentNodeHierarchyChange(request) {
+      const response = await runQuery({ kind: 'prepareDocumentNodeHierarchyChange', ...request })
       const source = options.workspace.files[request.filePath]?.contents
       if (source === undefined) throw new Error('Document node source file is unavailable')
       return convertSourceCommandPlanResponse(source, response)
@@ -526,6 +540,16 @@ export function createTinymistSidecarClient(
     async prepareDocumentNodeMove({ workspace, ...request }) {
       const response = await runQuery(workspace, {
         kind: 'prepareDocumentNodeMove',
+        ...request
+      })
+      const source = workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
+    },
+
+    async prepareDocumentNodeHierarchyChange({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareDocumentNodeHierarchyChange',
         ...request
       })
       const source = workspace.files[request.filePath]?.contents
