@@ -748,17 +748,17 @@
   white-space: nowrap;
 }
 
-.documentNodeContextMenuButton {
+.workspaceContextMenuButton.documentNodeContextMenuButton {
   grid-template-columns: 20px minmax(0, 1fr) auto;
 }
 
-.documentNodeContextMenuButton kbd {
+.workspaceContextMenuButton.documentNodeContextMenuButton kbd {
   color: var(--tylina-text-faint);
   font-family: inherit;
   font-size: 9px;
 }
 
-.documentNodeContextMenuButton:disabled {
+.workspaceContextMenuButton.documentNodeContextMenuButton:disabled {
   opacity: 0.34;
 }
 

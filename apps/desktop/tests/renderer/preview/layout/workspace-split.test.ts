@@ -230,6 +230,11 @@ describe('Typst preview layout CSS: workspace split', () => {
       .not.toContain('position: sticky;')
     expect(styles.match(/\.documentNodesTree \{[\s\S]+?\n\}/)?.[0] ?? '')
       .toContain('overflow-y: auto;')
+    expect(
+      styles.match(
+        /\.workspaceContextMenuButton\.documentNodeContextMenuButton \{[\s\S]+?\n\}/
+      )?.[0] ?? ''
+    ).toContain('grid-template-columns: 20px minmax(0, 1fr) auto;')
     expect(styles).toContain('.appTitlebar')
     expect(styles).not.toContain('.appTitlebarCenter')
     expect(styles).not.toContain('.appTitlebarTitle')
