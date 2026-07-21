@@ -230,6 +230,173 @@ Intro paragraph.
       client.dispose()
     }
   }, 60_000)
+
+  test('keeps complex structural nodes selectable and edits only within syntax containers', async () => {
+    const source = `${'= '}
+
+- Parent
+  - Nested
+- Sibling
+
+/ Term: Meaning
+
+\`\`\`typ
+raw content
+\`\`\`
+
+#figure(
+  rect(width: 40pt, height: 20pt),
+  caption: [Caption text],
+)
+`
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: source }
+    })
+    const client = createTinymistSidecarClient({
+      command: 'cargo',
+      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+
+    try {
+      const nodes = await client.documentNodes({ workspace, filePath: mainFilePath })
+      expect(nodes.map((node) => node.kind)).toEqual([
+        'heading',
+        'bulletItem',
+        'bulletItem',
+        'termItem',
+        'raw',
+        'figure'
+      ])
+
+      const allNodes = flattenNodes(nodes)
+      const emptyHeading = nodes[0]
+      const parentItem = nodes[1]
+      const siblingItem = nodes[2]
+      const nestedItem = allNodes.find((node) =>
+        node.kind === 'bulletItem' && node.preview === '- Nested'
+      )!
+      const term = nodes[3]
+      const raw = nodes[4]
+      const figure = nodes[5]
+      const caption = allNodes.find((node) => node.preview === 'Caption text')!
+
+      expect(emptyHeading.preview).toBe('=')
+      expect(nestedItem.parentId).toBe(parentItem.id)
+      expect(caption).toMatchObject({ kind: 'paragraph', movable: true })
+      expect(caption.parentId).toBeDefined()
+
+      for (const node of [emptyHeading, parentItem, siblingItem, term, raw, figure]) {
+        const target = await client.documentTargetForSourceOffset({
+          workspace,
+          filePath: mainFilePath,
+          offset: node.range.start.offset,
+          context: selectionContext(node)
+        })
+        expect(target, `${node.kind} should resolve a Document target`).not.toBeNull()
+      }
+      const emptyHeadingTarget = await client.documentTargetForSourceOffset({
+        workspace,
+        filePath: mainFilePath,
+        offset: emptyHeading.range.start.offset,
+        context: selectionContext(emptyHeading)
+      })
+      expect(emptyHeadingTarget?.kind).toBe('invisibleSource')
+
+      for (const node of [parentItem, siblingItem, term, raw, figure, caption]) {
+        const target = await client.documentTargetForSourceOffset({
+          workspace,
+          filePath: mainFilePath,
+          offset: node.range.start.offset,
+          context: selectionContext(node)
+        })
+        expect(target?.kind, `${node.kind} should be visible to a Source Lens`)
+          .not.toBe('invisibleSource')
+        const anchorRange = target!.kind === 'text' ? node.range : target!.range
+        const boxes = await client.renderedSelectionBoxesForSourceRange({
+          workspace,
+          filePath: anchorRange.filePath,
+          startOffset: anchorRange.start.offset,
+          endOffset: anchorRange.end.offset
+        })
+        expect(boxes, `${node.kind} ${node.preview} should have Lens anchor boxes`)
+          .not.toHaveLength(0)
+      }
+
+      const duplicatePlan = await client.prepareDocumentNodeDuplicate({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: nestedItem.id
+      })
+      expect(duplicatePlan).not.toBeNull()
+      expect(applyPlan(source, duplicatePlan!)).toContain(
+        '- Parent\n  - Nested\n  - Nested\n- Sibling'
+      )
+
+      const movePlan = await client.prepareDocumentNodeMove({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: siblingItem.id,
+        targetId: parentItem.id,
+        position: 'before'
+      })
+      expect(movePlan).not.toBeNull()
+      expect(applyPlan(source, movePlan!)).toContain(
+        '- Sibling\n- Parent\n  - Nested'
+      )
+
+      await expect(client.prepareDocumentNodeMove({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: nestedItem.id,
+        targetId: term.id,
+        position: 'after'
+      })).resolves.toBeNull()
+      const captionDuplicatePlan = await client.prepareDocumentNodeDuplicate({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: caption.id
+      })
+      expect(captionDuplicatePlan).not.toBeNull()
+      expect(applyPlan(source, captionDuplicatePlan!)).toContain(
+        'caption: [Caption text\n\nCaption text]'
+      )
+
+      const insertBelowPlan = await client.prepareSourceCommand({
+        workspace,
+        source,
+        startOffset: raw.range.start.offset,
+        endOffset: raw.range.end.offset,
+        command: 'insertParagraphBelow'
+      })
+      expect(insertBelowPlan).not.toBeNull()
+      expect(applyPlan(source, insertBelowPlan!)).toContain(
+        'raw content\n```\n\n\n#figure'
+      )
+
+      const deletePlan = await client.prepareSourceCommand({
+        workspace,
+        source,
+        startOffset: term.range.start.offset,
+        endOffset: term.range.end.offset,
+        command: 'deleteBlock'
+      })
+      expect(deletePlan).not.toBeNull()
+      const deletedSource = applyPlan(source, deletePlan!)
+      expect(deletedSource).not.toContain('/ Term: Meaning')
+      await expect(client.validateWorkspace({
+        workspace: createWorkspaceState({
+          rootPath: '/workspace',
+          mainFilePath,
+          files: { [mainFilePath]: deletedSource }
+        })
+      })).resolves.toEqual({ valid: true })
+    } finally {
+      client.dispose()
+    }
+  }, 60_000)
 })
 
 function flattenNodes(nodes: DocumentNode[]): DocumentNode[] {
@@ -242,4 +409,15 @@ function applyPlan(source: string, plan: SourceCommandPlan): string {
     result = result.slice(0, edit.startOffset) + edit.replacement + result.slice(edit.endOffset)
   }
   return result
+}
+
+function selectionContext(node: DocumentNode) {
+  return {
+    selectedStartOffset: node.range.start.offset,
+    selectedEndOffset: node.range.end.offset,
+    originStartOffset: node.range.start.offset,
+    originEndOffset: node.range.end.offset,
+    direction: 'right' as const,
+    intent: 'select' as const
+  }
 }
