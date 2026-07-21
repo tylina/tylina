@@ -1,20 +1,28 @@
 // @vitest-environment happy-dom
 
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeAll, describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
 import {
+  type EditorState,
   createEditorCompileWorkspace,
   createInitialLoadingEditorState
 } from '../../../src/renderer/src/editor/state'
+import { DocumentSourceCommands } from
+  '../../../src/renderer/src/editor/source-repository/document-source-commands'
+import { EditorSourceRuntime } from
+  '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import {
   projectWorkspaceSourceChange
 } from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
+import { initializeTylinaMonacoServices } from
+  '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
   createStringSourceTextSnapshot
 } from '../../../src/renderer/src/editor/source-repository'
@@ -34,10 +42,15 @@ const rendererWasm = readFileSync(
 describe('incremental SVG DOM renderer empty documents', () => {
   const renderers: Array<{ dispose(): void }> = []
   const sidecars: Array<{ dispose(): void }> = []
+  const runtimes: EditorSourceRuntime[] = []
+
+  beforeAll(() => initializeTylinaMonacoServices())
 
   afterEach(() => {
     for (const renderer of renderers.splice(0)) renderer.dispose()
     for (const sidecar of sidecars.splice(0)) sidecar.dispose()
+    for (const runtime of runtimes.splice(0)) runtime.dispose()
+    for (const model of monaco.editor.getModels()) model.dispose()
   })
 
   test('parses a full SVG fallback whose embedded script is not valid XML text', async () => {
@@ -257,4 +270,213 @@ describe('incremental SVG DOM renderer empty documents', () => {
     },
     60_000
   )
+
+  test.each([
+    { label: 'Document-only', mode: 'document', surface: 'document' },
+    { label: 'Split Document', mode: 'split', surface: 'document' },
+    { label: 'Source-only', mode: 'source', surface: 'source' },
+    { label: 'Split Source', mode: 'split', surface: 'source' }
+  ] as const)(
+    'keeps the complete empty-document input matrix visible in $label',
+    async ({ mode, surface }) => {
+      const harness = createEmptyDocumentInputHarness({ mode, surface })
+      runtimes.push(harness.runtime)
+      const sidecar = createTinymistSidecarClient({
+        command: sidecarCommand,
+        args: ['--serve'],
+        cwd: repoRootPath
+      })
+      sidecars.push(sidecar)
+      const rootElement = document.createElement('div')
+      const renderer = await createIncrementalSvgDomRenderer({
+        rootElement,
+        wasmModule: rendererWasm
+      })
+      renderers.push(renderer)
+      let firstFrame = true
+
+      const renderCurrentState = async (visibleText?: string): Promise<void> => {
+        const frame = await sidecar.compileToIncrementalSvgFrame({
+          workspace: createEditorCompileWorkspace(harness.flush()),
+          full: firstFrame
+        })
+        firstFrame = false
+        await renderer.applyFrame(frame)
+        expect(rootElement.querySelectorAll('.typst-page')).toHaveLength(1)
+        if (visibleText) {
+          expectResolvedGlyphReferences(rootElement, visibleText.length)
+        }
+      }
+
+      await renderCurrentState()
+
+      harness.insertText('A')
+      expect(harness.canonicalSource()).toBe('A')
+      await renderCurrentState('A')
+
+      harness.backspace()
+      expect(harness.canonicalSource()).toBe('')
+      await renderCurrentState()
+
+      harness.beginComposition()
+      harness.updateComposition('测')
+      harness.updateComposition('测试')
+      expect(harness.canonicalSource()).toBe('')
+      expect(createEditorCompileWorkspace(harness.flush()).files[harness.filePath]?.contents)
+        .toBe('测试')
+      await renderCurrentState('测试')
+
+      harness.cancelComposition()
+      expect(harness.canonicalSource()).toBe('')
+      await renderCurrentState()
+
+      harness.beginComposition()
+      harness.updateComposition('神')
+      harness.updateComposition('神奇')
+      await renderCurrentState('神奇')
+      harness.commitComposition('神奇')
+      expect(harness.canonicalSource()).toBe('神奇')
+      await renderCurrentState('神奇')
+
+      await harness.undo()
+      expect(harness.canonicalSource()).toBe('')
+      await renderCurrentState()
+
+      await harness.redo()
+      expect(harness.canonicalSource()).toBe('神奇')
+      await renderCurrentState('神奇')
+    },
+    60_000
+  )
 })
+
+function createEmptyDocumentInputHarness({
+  mode,
+  surface
+}: {
+  mode: EditorState['mode']
+  surface: EditorState['activeEditingSurface']
+}) {
+  let state: EditorState = {
+    ...createInitialLoadingEditorState(''),
+    mode,
+    activeEditingSurface: surface
+  }
+  const updates: Array<(current: EditorState) => EditorState> = []
+  const runtime = new EditorSourceRuntime({
+    workspace: state.workspace,
+    onChange(change) {
+      updates.push((current) => projectWorkspaceSourceChange(current, change))
+    }
+  })
+  const commands = new DocumentSourceCommands({
+    repository: () => runtime.repository,
+    getState: () => state,
+    setState(update) {
+      updates.push(update)
+    }
+  })
+  const filePath = state.workspace.mainFilePath
+  const model = runtime.repository.getModel(filePath)
+  let sourceCompositionActive = false
+
+  const flush = (): EditorState => {
+    for (const update of updates.splice(0)) state = update(state)
+    return state
+  }
+  const replaceSourceModel = (text: string): void => {
+    model.pushEditOperations(
+      null,
+      [{ range: model.getFullModelRange(), text }],
+      () => null
+    )
+    flush()
+  }
+
+  return {
+    runtime,
+    filePath,
+    flush,
+    canonicalSource: () => flush().workspace.files[filePath]?.contents ?? '',
+    insertText(text: string) {
+      if (surface === 'document') {
+        expect(commands.insertText(text)?.status).toBe('applied')
+        flush()
+        return
+      }
+      replaceSourceModel(`${model.getValue()}${text}`)
+    },
+    backspace() {
+      if (surface === 'document') {
+        expect(commands.delete('backspace')?.status).toBe('applied')
+        flush()
+        return
+      }
+      replaceSourceModel(model.getValue().slice(0, -1))
+    },
+    beginComposition() {
+      if (surface === 'document') {
+        expect(commands.beginComposition()).toBe(true)
+        return
+      }
+      runtime.repository.beginComposition(filePath)
+      sourceCompositionActive = true
+    },
+    updateComposition(text: string) {
+      if (surface === 'document') {
+        commands.updateComposition(text)
+        flush()
+        return
+      }
+      expect(sourceCompositionActive).toBe(true)
+      replaceSourceModel(text)
+    },
+    commitComposition(text: string) {
+      if (surface === 'document') {
+        expect(commands.commitComposition(text)?.status).toBe('applied')
+        flush()
+        return
+      }
+      runtime.repository.endComposition(filePath)
+      sourceCompositionActive = false
+      flush()
+    },
+    cancelComposition() {
+      if (surface === 'document') {
+        commands.cancelComposition()
+        flush()
+        return
+      }
+      replaceSourceModel('')
+      runtime.repository.cancelComposition(filePath)
+      sourceCompositionActive = false
+      flush()
+    },
+    async undo() {
+      await runtime.repository.undo(filePath)
+      flush()
+    },
+    async redo() {
+      await runtime.repository.redo(filePath)
+      flush()
+    }
+  }
+}
+
+function expectResolvedGlyphReferences(
+  rootElement: HTMLElement,
+  minimumCount: number
+): void {
+  const svg = rootElement.querySelector('svg')
+  expect(svg).not.toBeNull()
+  const references = [...rootElement.querySelectorAll('.typst-page use')]
+    .map((element) => element.getAttribute('href'))
+    .filter((href): href is string => Boolean(href?.startsWith('#')))
+  expect(references.length).toBeGreaterThanOrEqual(minimumCount)
+  const definedIds = new Set(
+    [...(svg?.querySelectorAll('[id]') ?? [])].map((element) => element.id)
+  )
+  for (const reference of references) {
+    expect(definedIds.has(reference.slice(1))).toBe(true)
+  }
+}
