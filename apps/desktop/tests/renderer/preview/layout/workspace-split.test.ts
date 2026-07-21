@@ -230,6 +230,8 @@ describe('Typst preview layout CSS: workspace split', () => {
       .not.toContain('position: sticky;')
     expect(styles.match(/\.documentNodesTree \{[\s\S]+?\n\}/)?.[0] ?? '')
       .toContain('overflow-y: auto;')
+    expect(styles).not.toContain("[data-node-kind='heading'] .documentNodeSelect strong")
+    expect(styles).not.toContain("[data-node-kind='binding'],")
     expect(styles).toContain('.appTitlebar')
     expect(styles).not.toContain('.appTitlebarCenter')
     expect(styles).not.toContain('.appTitlebarTitle')

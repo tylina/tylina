@@ -676,22 +676,6 @@
   line-height: 1.35;
 }
 
-.documentNodeRow:is(
-  [data-node-kind='binding'],
-  [data-node-kind='rule'],
-  [data-node-kind='import'],
-  [data-node-kind='include'],
-  [data-node-kind='code'],
-  [data-node-kind='raw']
-) .documentNodeSelect strong {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
-}
-
-.documentNodeRow[data-node-kind='heading'] .documentNodeSelect strong {
-  font-weight: 660;
-}
-
 .documentNodeSelect small {
   color: var(--tylina-text-faint);
   font-size: 8px;
