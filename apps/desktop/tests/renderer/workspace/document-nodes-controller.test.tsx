@@ -430,6 +430,108 @@ describe('document nodes controller', () => {
     expect(harness?.controller.previewBoxes).toEqual(boxes)
     act(() => harness?.controller.previewNode(null))
     expect(harness?.controller.previewBoxes).toEqual([])
+    act(() => harness?.controller.previewNode({
+      filePath: initial.workspace.mainFilePath,
+      start: { path: initial.workspace.mainFilePath, line: 0, column: 0, offset: 0 },
+      end: { path: initial.workspace.mainFilePath, line: 0, column: 5, offset: 5 }
+    }))
+    expect(harness?.controller.previewBoxes).toEqual(boxes)
+    act(() => {
+      for (let index = 0; index < 100; index += 1) {
+        harness?.controller.previewNode(null)
+        harness?.controller.previewNode({
+          filePath: initial.workspace.mainFilePath,
+          start: { path: initial.workspace.mainFilePath, line: 0, column: 0, offset: 0 },
+          end: { path: initial.workspace.mainFilePath, line: 0, column: 5, offset: 5 }
+        })
+      }
+    })
+    expect(harness?.controller.previewBoxes).toEqual(boxes)
+    expect(api.documentTargetForSourceOffset).toHaveBeenCalledOnce()
+    expect(api.renderedSelectionBoxesForSourceRange).toHaveBeenCalledOnce()
+  })
+
+  test('invalidates cached node hover boxes when the rendered artifact changes', async () => {
+    const source = '= One\n\nTwo'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const range = createTestNodeRange(initial, source)
+    const boxes = [{ pageIndex: 0, x: 3, y: 4, width: 40, height: 12 }]
+    const api = createApi(null, boxes)
+    await renderHarness(initial, api)
+
+    await act(async () => {
+      harness?.controller.previewNode(range)
+      await Promise.resolve()
+    })
+    expect(api.documentTargetForSourceOffset).toHaveBeenCalledOnce()
+
+    act(() => harness?.setState((current) => applyRenderedSvgPages(current, [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>next</text></svg>'
+    }])))
+    await act(async () => {
+      harness?.controller.previewNode(range)
+      await Promise.resolve()
+    })
+
+    expect(api.documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
+    expect(api.renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(2)
+  })
+
+  test('restores a cached selected node without letting an obsolete hover overwrite it', async () => {
+    const source = 'Selected\n\nHovered'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const selectedRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 8 }
+    })!
+    const hoveredRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 10, end: source.length }
+    })!
+    const selectedBoxes = [{ pageIndex: 0, x: 3, y: 4, width: 40, height: 12 }]
+    const hoveredTarget = createDeferred<{
+      kind: 'visibleStructure'
+      range: typeof hoveredRange
+    }>()
+    const api = createApi(null, selectedBoxes)
+    api.documentTargetForSourceOffset = vi.fn((request) => request.offset === 0
+      ? Promise.resolve({ kind: 'visibleStructure' as const, range: selectedRange })
+      : hoveredTarget.promise)
+    await renderHarness(initial, api)
+
+    await act(async () => {
+      harness?.controller.previewNode(selectedRange)
+      await Promise.resolve()
+    })
+    expect(harness?.controller.previewBoxes).toEqual(selectedBoxes)
+
+    act(() => {
+      harness?.controller.previewNode(hoveredRange)
+      harness?.controller.previewNode(null)
+      harness?.controller.previewNode(selectedRange)
+    })
+    expect(harness?.controller.previewBoxes).toEqual(selectedBoxes)
+
+    await act(async () => {
+      hoveredTarget.resolve({ kind: 'visibleStructure', range: hoveredRange })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(harness?.controller.previewBoxes).toEqual(selectedBoxes)
+    expect(api.documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
+    expect(api.renderedSelectionBoxesForSourceRange).toHaveBeenCalledOnce()
   })
 
   test('coalesces rapid node hover into one active and the latest pending provider request', async () => {

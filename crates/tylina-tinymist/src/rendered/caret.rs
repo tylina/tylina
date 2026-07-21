@@ -195,7 +195,7 @@ fn markup_line_marker_for_source_offset(
     let cursor = nearest_char_boundary(source_text, cursor);
     let (line_start, line_end) = source_line_bounds(source_text, cursor);
     let marker = markup_line_marker_at(source, line_start, line_end)?;
-    if cursor > marker.text_start {
+    if cursor >= marker.text_start {
         return None;
     }
 

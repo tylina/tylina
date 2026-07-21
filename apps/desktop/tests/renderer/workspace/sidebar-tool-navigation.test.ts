@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
+import type { SetStateAction } from 'react'
 
 import {
   createInitialEditorState,
@@ -39,6 +40,44 @@ describe('workspace sidebar tool navigation', () => {
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(0)
     expect(stateRef.current.selectedSourceRange?.end.offset).toBe(14)
     expect(requestDocumentFocus).toHaveBeenCalledTimes(1)
+  })
+
+  test('preserves an explicitly selected outer node instead of replacing it with a child target', async () => {
+    const source = '- *Document* item'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const childRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: 2, end: 12 }
+    })!
+    const stateRef: { current: EditorState } = { current: initialState }
+    const setEditorState = vi.fn((update: SetStateAction<EditorState>) => {
+      stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+    })
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'visibleStructure' as const,
+          range: childRange
+        })),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+      },
+      editorStateRef: stateRef,
+      setEditorState,
+      filePath,
+      selection: { start: 0, end: source.length },
+      preserveExactSelection: true,
+      requestDocumentFocus: vi.fn()
+    })
+
+    await vi.waitFor(() => expect(setEditorState).toHaveBeenCalledTimes(2))
+    expect(stateRef.current.selectedSourceRange).toMatchObject({
+      start: { offset: 0 },
+      end: { offset: source.length }
+    })
+    expect(stateRef.current.activeEditingSurface).toBe('document')
   })
 
   test('keeps cross-file items in Split Source without requesting Document focus', () => {

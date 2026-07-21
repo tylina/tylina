@@ -92,9 +92,14 @@ Document target 必须由 Typst/Tinymist-aware provider 返回。Provider 至少
 
 Hover 与当前选中节点的 boxes 都是瞬时 forward-mapping overlay，并先经过真实 Document target 分类。
 Invisible source 不得把变量影响、style provenance 或其它输出框显示为自身块边界；visible/coarse target 才能显示 provider boxes。
+Renderer 在一个 animation frame 内只提交最后一个 hover range；provider 队列只保留一个 active 和最后一个 pending。
+同 artifact、source revision、render generation 和 exact range 的成功或空 boxes 可以缓存；任一 identity 变化即全部失效。
+离开侧栏恢复当前节点时优先使用该缓存，迟到的旧 hover 不能覆盖当前 boxes。
 点击节点仍以 exact source range 建立 selection，并经过与其它 Document target 相同的 navigation policy：
 direct target 留在 Document；leading invisible 由 Prefix Area 接管；有真实输出几何的 coarse target 进入 Lens；
 其它 invisible、无可靠几何或跨文件目标进入 Split Source。
+若用户显式选择 visible outer node，Document 保留 node exact selection，不能用 offset 处更深的 child target 覆盖；
+这不改变 invisible/coarse target 的 Prefix、Lens 或 Split policy。
 
 Document selection 反向同步 Nodes 时，只比较同 file/revision 的 provider ranges 与 hierarchy。
 Exact range 优先；否则选择包含当前 range 的最深节点。侧栏自动展开其 ancestors，并提供可点击的层级路径，

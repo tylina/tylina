@@ -222,6 +222,38 @@ fn sidecar_maps_cross_line_source_ranges_to_rendered_selection_boxes() {
 }
 
 #[test]
+fn sidecar_maps_a_list_item_that_starts_with_markup_without_recursing() {
+    let source = "#set page(margin: 20pt)\n- *Document* item\n- `Source` item\n";
+    let selection_start = source
+        .find("- *Document*")
+        .expect("fixture has the first list item");
+    let selection_end = selection_start + "- *Document* item".len();
+
+    let rendered = run_sidecar(json!({
+        "workspace": {
+            "rootPath": "/workspace",
+            "mainFilePath": MAIN_FILE,
+            "files": [
+                { "path": MAIN_FILE, "contents": source }
+            ]
+        },
+        "query": {
+            "kind": "sourceRangeToRenderedSelectionBoxes",
+            "filePath": MAIN_FILE,
+            "startOffset": selection_start,
+            "endOffset": selection_end
+        }
+    }));
+
+    assert!(
+        rendered["boxes"]
+            .as_array()
+            .is_some_and(|boxes| !boxes.is_empty()),
+        "list item should produce rendered selection boxes: {rendered:?}",
+    );
+}
+
+#[test]
 fn sidecar_returns_selection_ladder_ranges_for_mixed_chinese_english_text() {
     let source = "#set page(width: 260pt, height: 180pt, margin: 20pt)\n#set text(size: 14pt)\n中文段落 English mixed words.\n";
     let selection_start = source.find("English").expect("fixture has English text");

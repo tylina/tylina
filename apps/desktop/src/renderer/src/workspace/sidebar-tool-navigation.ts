@@ -25,6 +25,7 @@ export function navigateFromWorkspaceSidebarTool({
   setEditorState,
   filePath,
   selection,
+  preserveExactSelection = false,
   requestDocumentFocus,
   openSourceEditSurface
 }: {
@@ -33,6 +34,7 @@ export function navigateFromWorkspaceSidebarTool({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   filePath: string
   selection: SourceSelection
+  preserveExactSelection?: boolean
   requestDocumentFocus: () => void
   openSourceEditSurface?: SourceEditSurfaceResolver
 }): void {
@@ -114,7 +116,7 @@ export function navigateFromWorkspaceSidebarTool({
               boxes
             )
           : currentState
-        const targetedState = target
+        const targetedState = target && !preserveExactSelection
           ? applyDocumentTargetMoveIntent(
               targetBase,
               createDocumentTargetMoveIntent({
@@ -123,7 +125,7 @@ export function navigateFromWorkspaceSidebarTool({
                 target
               })
             ) ?? currentState
-          : applySelectedSourceRange(currentState, range)
+          : applySelectedSourceRange(targetBase, range)
         return { ...targetedState, activeEditingSurface: 'document' }
       })
     }).catch(() => undefined)

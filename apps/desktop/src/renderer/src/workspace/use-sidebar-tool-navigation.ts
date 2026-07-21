@@ -31,7 +31,11 @@ export function useWorkspaceSidebarToolNavigation({
   openSourceLensDraft(draft: SourceLensDraft): void
 }): {
   documentFocusRequest: number
-  navigate: (filePath: string, selection: SourceSelection) => void
+  navigate: (
+    filePath: string,
+    selection: SourceSelection,
+    options?: { preserveExactSelection?: boolean }
+  ) => void
   documentNodes: ReturnType<typeof useDocumentNodesController>
 } {
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
@@ -53,13 +57,18 @@ export function useWorkspaceSidebarToolNavigation({
   const requestDocumentFocus = useCallback(() => {
     setDocumentFocusRequest((request) => request + 1)
   }, [])
-  const navigate = useCallback((filePath: string, selection: SourceSelection) => {
+  const navigate = useCallback((
+    filePath: string,
+    selection: SourceSelection,
+    options?: { preserveExactSelection?: boolean }
+  ) => {
     navigateFromWorkspaceSidebarTool({
       documentIntelligence,
       editorStateRef,
       setEditorState,
       filePath,
       selection,
+      preserveExactSelection: options?.preserveExactSelection,
       requestDocumentFocus,
       openSourceEditSurface
     })

@@ -57,7 +57,11 @@ export interface WorkspaceSidebarTooling {
   documentNodesApi: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
   bibliographyInsertionState: BibliographyInsertionState
   selectedDocumentSourceRange: SourceRange | null
-  onNavigate: (filePath: string, selection: SourceEditorSelection) => void
+  onNavigate: (
+    filePath: string,
+    selection: SourceEditorSelection,
+    options?: { preserveExactSelection?: boolean }
+  ) => void
   onInsertCitation: (entry: BibliographyEntry) => Promise<void>
   onCopy: (text: string) => void
   onPreviewDocumentNode: (range: SourceRange | null) => void
@@ -292,7 +296,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
                 onNavigate={(node) => tooling.onNavigate(node.range.filePath, {
                   start: node.range.start.offset,
                   end: node.range.end.offset
-                })}
+                }, { preserveExactSelection: true })}
                 onPreview={tooling.onPreviewDocumentNode}
                 onCopy={tooling.onCopy}
                 onOpenInLens={tooling.onOpenDocumentNodeLens}

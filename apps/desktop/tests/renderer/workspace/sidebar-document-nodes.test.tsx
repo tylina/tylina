@@ -158,10 +158,11 @@ describe('workspace document nodes tool', () => {
     act(() => container.querySelector<HTMLButtonElement>(
       '[data-node-layer="root.2"]'
     )?.click())
-    expect(onNavigate).toHaveBeenCalledWith(filePath, {
-      start: figure.range.start.offset,
-      end: figure.range.end.offset
-    })
+    expect(onNavigate).toHaveBeenCalledWith(
+      filePath,
+      { start: figure.range.start.offset, end: figure.range.end.offset },
+      { preserveExactSelection: true }
+    )
 
     const captionRow = container.querySelector<HTMLElement>(
       '[data-document-node-id="root.2.caption"]'
@@ -171,17 +172,49 @@ describe('workspace document nodes tool', () => {
       altKey: true,
       key: 'ArrowLeft'
     })))
-    expect(onNavigate).toHaveBeenCalledWith(filePath, {
-      start: figure.children[0].range.start.offset,
-      end: figure.children[0].range.end.offset
-    })
+    expect(onNavigate).toHaveBeenCalledWith(
+      filePath,
+      {
+        start: figure.children[0].range.start.offset,
+        end: figure.children[0].range.end.offset
+      },
+      { preserveExactSelection: true }
+    )
 
     const headingRow = container.querySelector<HTMLElement>('[data-document-node-id="root.0"]')!
-    act(() => headingRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
-    expect(onPreviewDocumentNode).toHaveBeenLastCalledWith(heading.range)
+    const paragraphRow = container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.1"]'
+    )!
+    onPreviewDocumentNode.mockClear()
+    act(() => {
+      headingRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      paragraphRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    })
+    expect(onPreviewDocumentNode).not.toHaveBeenCalled()
+    await act(async () => new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined))))
+    expect(onPreviewDocumentNode).toHaveBeenCalledOnce()
+    expect(onPreviewDocumentNode).toHaveBeenLastCalledWith(paragraph.range)
+
+    onPreviewDocumentNode.mockClear()
+    act(() => {
+      headingRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      container.querySelector<HTMLElement>('.documentNodes')?.dispatchEvent(new MouseEvent(
+        'mouseout',
+        { bubbles: true, relatedTarget: document.body }
+      ))
+    })
+    await act(async () => new Promise((resolve) => window.requestAnimationFrame(() => resolve(undefined))))
+    expect(onPreviewDocumentNode).toHaveBeenCalledOnce()
+    expect(onPreviewDocumentNode).toHaveBeenLastCalledWith(
+      figure.children[0].children[0].range
+    )
 
     act(() => headingRow.querySelector<HTMLButtonElement>('.documentNodeSelect')?.click())
-    expect(onNavigate).toHaveBeenCalledWith(filePath, { start: 0, end: 9 })
+    expect(onNavigate).toHaveBeenCalledWith(
+      filePath,
+      { start: 0, end: 9 },
+      { preserveExactSelection: true }
+    )
 
     act(() => headingRow.dispatchEvent(new MouseEvent('contextmenu', {
       bubbles: true,
@@ -257,10 +290,14 @@ describe('workspace document nodes tool', () => {
     act(() => container.querySelector<HTMLButtonElement>(
       '[data-node-action="select-parent"]'
     )?.click())
-    expect(onNavigate).toHaveBeenCalledWith(filePath, {
-      start: figure.children[0].range.start.offset,
-      end: figure.children[0].range.end.offset
-    })
+    expect(onNavigate).toHaveBeenCalledWith(
+      filePath,
+      {
+        start: figure.children[0].range.start.offset,
+        end: figure.children[0].range.end.offset
+      },
+      { preserveExactSelection: true }
+    )
 
     act(() => headingRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
     expect(container.querySelector('[data-document-node-menu]')).toBeTruthy()
@@ -270,9 +307,6 @@ describe('workspace document nodes tool', () => {
     onMoveDocumentNode.mockClear()
     onPreviewDocumentNodeMove.mockClear()
     onCancelDocumentNodeMovePreview.mockClear()
-    const paragraphRow = container.querySelector<HTMLElement>(
-      '[data-document-node-id="root.1"]'
-    )!
     const dataTransfer = new DataTransfer()
     act(() => paragraphRow.querySelector('.documentNodeGrip')?.dispatchEvent(new DragEvent('dragstart', {
       bubbles: true,

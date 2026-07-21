@@ -98,6 +98,8 @@ export function DocumentNodesTree({
     message: string
   } | null>(null)
   const nodeActionRequestIdRef = useRef(0)
+  const hoverPreviewFrameRef = useRef<number | null>(null)
+  const pendingHoverRangeRef = useRef<SourceRange | null>(null)
   const dropCommitInProgressRef = useRef(false)
   const dropHintRef = useRef<DropHint | null>(null)
   const contextMenuRef = useRef<HTMLDivElement | null>(null)
@@ -115,7 +117,24 @@ export function DocumentNodesTree({
     [selectedEntry]
   )
   const selectedPathIdentity = selectedEntry?.path.map((node) => node.id).join('\u0000') ?? ''
+  const cancelHoverPreview = (): void => {
+    pendingHoverRangeRef.current = null
+    if (hoverPreviewFrameRef.current === null) return
+    window.cancelAnimationFrame(hoverPreviewFrameRef.current)
+    hoverPreviewFrameRef.current = null
+  }
+  const scheduleHoverPreview = (range: SourceRange): void => {
+    pendingHoverRangeRef.current = range
+    if (hoverPreviewFrameRef.current !== null) return
+    hoverPreviewFrameRef.current = window.requestAnimationFrame(() => {
+      hoverPreviewFrameRef.current = null
+      const pendingRange = pendingHoverRangeRef.current
+      pendingHoverRangeRef.current = null
+      if (pendingRange) onPreview(pendingRange)
+    })
+  }
   useEffect(() => {
+    cancelHoverPreview()
     setExpandedNodes(collectInitiallyExpandedNodeIds(nodes))
     setDraggedNode(null)
     setDropHint(null)
@@ -161,6 +180,7 @@ export function DocumentNodesTree({
 
   useEffect(() => () => {
     nodeActionRequestIdRef.current += 1
+    cancelHoverPreview()
     onPreview(null)
     onCancelMovePreview()
   }, [onCancelMovePreview, onPreview])
@@ -249,9 +269,13 @@ export function DocumentNodesTree({
   return (
     <div
       className="documentNodes"
-      onMouseLeave={() => onPreview(selectedEntry?.node.range ?? null)}
+      onMouseLeave={() => {
+        cancelHoverPreview()
+        onPreview(selectedEntry?.node.range ?? null)
+      }}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
+          cancelHoverPreview()
           onPreview(selectedEntry?.node.range ?? null)
         }
       }}
@@ -316,7 +340,8 @@ export function DocumentNodesTree({
           contextMenuNodeId={contextMenu?.node.id ?? null}
           onToggle={(nodeId) => setExpandedNodes((current) => toggleSetItem(current, nodeId))}
           onNavigate={onNavigate}
-          onPreview={onPreview}
+          onPreview={scheduleHoverPreview}
+          onFocusPreview={onPreview}
           onNodeElement={(nodeId, element) => {
             if (element) nodeElementsRef.current.set(nodeId, element)
             else nodeElementsRef.current.delete(nodeId)
@@ -334,6 +359,7 @@ export function DocumentNodesTree({
               event.dataTransfer.setData('text/plain', node.id)
             }
             onCancelMovePreview()
+            cancelHoverPreview()
             onPreview(null)
             dropCommitInProgressRef.current = false
             dropHintRef.current = null
@@ -432,6 +458,7 @@ function DocumentNodeLevel({
   onToggle,
   onNavigate,
   onPreview,
+  onFocusPreview,
   onNodeElement,
   onMove,
   onInsertBelow,
@@ -453,7 +480,8 @@ function DocumentNodeLevel({
   contextMenuNodeId: string | null
   onToggle: (nodeId: string) => void
   onNavigate: (node: DocumentNode) => void
-  onPreview: (range: SourceRange | null) => void
+  onPreview: (range: SourceRange) => void
+  onFocusPreview: (range: SourceRange) => void
   onNodeElement: (nodeId: string, element: HTMLElement | null) => void
   onMove: (
     node: DocumentNode,
@@ -526,7 +554,7 @@ function DocumentNodeLevel({
               onMouseEnter={() => {
                 if (!draggedNode) onPreview(node.range)
               }}
-              onFocus={() => onPreview(node.range)}
+              onFocus={() => onFocusPreview(node.range)}
               onContextMenu={(event) => {
                 event.preventDefault()
                 event.stopPropagation()
@@ -622,6 +650,7 @@ function DocumentNodeLevel({
                   onToggle={onToggle}
                   onNavigate={onNavigate}
                   onPreview={onPreview}
+                  onFocusPreview={onFocusPreview}
                   onNodeElement={onNodeElement}
                   onMove={onMove}
                   onInsertBelow={onInsertBelow}

@@ -422,10 +422,13 @@ Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或
 误当成可重排的线性文档顺序。Hover 与当前节点边界只在 artifact 和 canonical identity 一致，
 且 provider target 具有真实几何时显示。Invisible source 的变量影响或 style provenance 不能冒充节点边界；
 没有可靠 mapping 时仍可按 exact range 导航。
+同一 animation frame 内的 node hover 只解析最后一个 range；同 artifact、revision、generation 和 exact range 的
+成功或空 mapping 都可以复用。离开侧栏恢复当前节点时不能重复请求 provider，迟到 hover 也不能覆盖恢复结果。
 点击 direct 主文档节点把 input ownership 交还 Document；leading invisible 进入 Prefix，真实 coarse target 进入 Lens；
 其它 invisible、无可靠几何或跨文件结果进入 Split Source。
 Document 选区按同 file/revision 的 exact range 或最深 containing range 反向同步 Nodes；
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
+用户从 Nodes 显式选择 outer node 时，侧栏保留该 exact node，不能因 Document target 更深而立即改选 child node。
 拖拽与 Alt/Option+方向键只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，renderer 校验未过期后作为一次 undo action 提交。
 拖动经过新的有效候选位置时，把 provider plan 应用到临时 source snapshot，并实时重新编译 Document；
