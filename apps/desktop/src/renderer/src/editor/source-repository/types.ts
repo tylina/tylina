@@ -107,6 +107,22 @@ export interface WorkspaceSourceCompositionSnapshot {
   readonly text: SourceTextSnapshot
 }
 
+export interface WorkspaceSourceCompositionPreview {
+  readonly origin: 'composition-preview'
+  readonly workspaceId: string
+  readonly rootPath: string
+  readonly mainFilePath: string
+  readonly workspaceRevision: number
+  readonly filePath: string
+  readonly startModelVersion: number
+  readonly currentModelVersion: number
+  readonly text: SourceTextSnapshot
+}
+
+export type WorkspaceSourceEvent =
+  | WorkspaceSourceChange
+  | WorkspaceSourceCompositionPreview
+
 export interface WorkspaceSourceEditCommand {
   readonly workspaceId: string
   readonly workspaceRevision: number

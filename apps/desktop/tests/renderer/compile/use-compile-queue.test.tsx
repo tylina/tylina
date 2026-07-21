@@ -112,6 +112,75 @@ describe('editor compile queue', () => {
     expect(requireHarness(mounted.harness).editorState.compileStatus).toBe('compiling')
   })
 
+  test('coalesces rapid source composition previews to the latest draft', async () => {
+    const mounted = await mountCompileHarness(createInitialLoadingEditorState(''))
+    const { compileRequests } = mounted
+    expect(compileRequests).toHaveLength(1)
+
+    act(() => {
+      requireHarness(mounted.harness).setEditorState((state) => ({
+        ...state,
+        sourceComposition: {
+          kind: 'source-composition-preview',
+          filePath: state.workspace.mainFilePath,
+          startModelVersion: 1,
+          currentModelVersion: 2,
+          draftSource: '神',
+          originalDocumentAnchor: state.documentAnchor
+        },
+        documentAnchor: null
+      }))
+    })
+    act(() => {
+      requireHarness(mounted.harness).setEditorState((state) => ({
+        ...state,
+        sourceComposition: {
+          kind: 'source-composition-preview',
+          filePath: state.workspace.mainFilePath,
+          startModelVersion: 1,
+          currentModelVersion: 3,
+          draftSource: '神奇',
+          originalDocumentAnchor:
+            state.sourceComposition?.originalDocumentAnchor ?? state.documentAnchor
+        },
+        documentAnchor: null
+      }))
+    })
+    expect(compileRequests).toHaveLength(1)
+
+    await act(async () => {
+      compileRequests[0]?.deferred.resolve(createFrame(1, 'new', 'anchor'))
+      await Promise.resolve()
+    })
+    const anchorJob = requireHarness(mounted.harness).controller.incrementalSvgRenderJob
+    expect(anchorJob).not.toBeNull()
+    if (!anchorJob) return
+
+    await act(async () => {
+      requireHarness(mounted.harness).controller.handleIncrementalSvgRenderResult(
+        anchorJob.request,
+        {
+          sourceRevision: 1,
+          pages: [{
+            pageIndex: 0,
+            pageSize: { width: 160, height: 90 },
+            pageOffset: { x: 0, y: 0 }
+          }]
+        }
+      )
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(compileRequests).toHaveLength(2)
+    expect(
+      compileRequests[1]?.workspace.files[
+        requireHarness(mounted.harness).editorState.workspace.mainFilePath
+      ]?.contents
+    ).toBe('神奇')
+    expect(requireHarness(mounted.harness).editorState.workspace.sourceRevision).toBe(0)
+  })
+
   test('requests another full frame when the initial render is interrupted', async () => {
     const mounted = await mountCompileHarness(createInitialLoadingEditorState('Text'))
     const { compileRequests } = mounted

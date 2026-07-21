@@ -91,6 +91,43 @@ describe('EditorSourceRuntime', () => {
     })
   })
 
+  test('forwards source composition previews before the one canonical commit', () => {
+    const onChange = vi.fn()
+    const runtime = new EditorSourceRuntime({
+      workspace: createWorkspace('/workspace', ''),
+      onChange
+    })
+    runtimes.push(runtime)
+    const filePath = '/workspace/main.typ'
+    const model = runtime.repository.getModel(filePath)
+
+    runtime.repository.beginComposition(filePath)
+    model.pushEditOperations(
+      null,
+      [{ range: new monaco.Range(1, 1, 1, 1), text: '测试' }],
+      () => null
+    )
+
+    expect(runtime.repository.getSnapshot().revision).toBe(0)
+    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls[0]?.[0]).toMatchObject({
+      origin: 'composition-preview',
+      workspaceRevision: 0,
+      filePath,
+      text: expect.objectContaining({ getText: expect.any(Function) })
+    })
+    expect(onChange.mock.calls[0]?.[0].text.getText()).toBe('测试')
+
+    runtime.repository.endComposition(filePath)
+
+    expect(runtime.repository.getSnapshot().revision).toBe(1)
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(onChange.mock.calls[1]?.[0]).toMatchObject({
+      origin: 'composition',
+      workspaceRevision: 1
+    })
+  })
+
   test('applies Tinymist Draft edits whose untitled URI omits the path slash', async () => {
     const rootPath = '/drafts/20260713-rename'
     const filePath = `${rootPath}/main.typ`

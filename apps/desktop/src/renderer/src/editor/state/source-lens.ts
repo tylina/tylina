@@ -87,6 +87,7 @@ export function applySourceLensPreviewDraft(
   return {
     ...state,
     sourceLensPreview,
+    sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
     documentAnchor: null,

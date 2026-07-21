@@ -2,6 +2,8 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import { describe, expect, test } from 'vitest'
 
 import {
+  createEditorCompileRequestKey,
+  createEditorCompileWorkspace,
   applyDocumentTargetMoveIntent,
   createInitialEditorStateFromWorkspace
 } from '../../../../src/renderer/src/editor/state'
@@ -135,5 +137,55 @@ describe('editor state source projection', () => {
     expect(projected.documentAnchor).toBeNull()
     expect(projected.documentComposition).toBeNull()
     expect(projected.sourceLensPreview).toBeNull()
+  })
+
+  test('compiles source preedit without changing canonical source or history revision', () => {
+    const canonical = projectWorkspaceSourceSnapshot(createState(), createSnapshot(1, ''))
+    const anchored = applyDocumentTargetMoveIntent(canonical, {
+      kind: 'placeholder-anchor',
+      range: {
+        filePath: '/workspace/main.typ',
+        start: { path: '/workspace/main.typ', offset: 0, line: 0, column: 0 },
+        end: { path: '/workspace/main.typ', offset: 0, line: 0, column: 0 }
+      }
+    }) ?? canonical
+    const canonicalKey = createEditorCompileRequestKey(anchored)
+
+    const previewed = projectWorkspaceSourceChange(anchored, {
+      origin: 'composition-preview',
+      workspaceId: 'workspace-1',
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      workspaceRevision: 1,
+      filePath: '/workspace/main.typ',
+      startModelVersion: 2,
+      currentModelVersion: 3,
+      text: createStringSourceTextSnapshot('测试')
+    })
+
+    expect(readWorkspaceMainSource(previewed.workspace)).toBe('')
+    expect(previewed.workspace.sourceRevision).toBe(1)
+    expect(previewed.sourceComposition?.draftSource).toBe('测试')
+    expect(previewed.documentAnchor).toBeNull()
+    expect(createEditorCompileWorkspace(previewed).files['/workspace/main.typ']?.contents).toBe(
+      '测试'
+    )
+    expect(createEditorCompileRequestKey(previewed)).not.toBe(canonicalKey)
+
+    const cancelled = projectWorkspaceSourceChange(previewed, {
+      origin: 'composition-preview',
+      workspaceId: 'workspace-1',
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      workspaceRevision: 1,
+      filePath: '/workspace/main.typ',
+      startModelVersion: 2,
+      currentModelVersion: 4,
+      text: createStringSourceTextSnapshot('')
+    })
+
+    expect(cancelled.sourceComposition).toBeNull()
+    expect(cancelled.documentAnchor).toEqual(anchored.documentAnchor)
+    expect(createEditorCompileRequestKey(cancelled)).toBe(canonicalKey)
   })
 })

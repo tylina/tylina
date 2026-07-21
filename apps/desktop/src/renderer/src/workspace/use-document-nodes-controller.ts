@@ -886,6 +886,7 @@ function hasTransientSourceEditing(
   return Boolean(
     hasActiveSourceLens() ||
     state.sourceLensPreview ||
+    state.sourceComposition ||
     (state.documentNodeDragPreview &&
       state.documentNodeDragPreview.sessionId !== allowedDocumentNodeDragPreviewSessionId) ||
     state.documentComposition ||

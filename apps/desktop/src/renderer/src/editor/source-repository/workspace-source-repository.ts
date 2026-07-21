@@ -2,11 +2,13 @@ import {
   createReaderSourceTextSnapshot,
   createStringSourceTextSnapshot
 } from './source-text-snapshot'
+import { normalizeWorkspaceTextEdits } from './workspace-text-edits'
 import type {
   Disposable,
   SourceTextChange,
   WorkspaceSourceChange,
   WorkspaceSourceBaseline,
+  WorkspaceSourceCompositionPreview,
   WorkspaceSourceCompositionSnapshot,
   WorkspaceSourceEditCommand,
   WorkspaceSourceEditResult,
@@ -14,11 +16,12 @@ import type {
   WorkspaceSourceRepositoryOptions,
   WorkspaceSourceResource,
   WorkspaceSourceSnapshot,
-  WorkspaceTextEdit,
   WorkspaceTextModel,
   WorkspaceTextModelChangeEvent,
   WorkspaceTextSelection
 } from './types'
+
+export { normalizeWorkspaceTextEdits } from './workspace-text-edits'
 
 interface RawSourceFile {
   kind: 'raw'
@@ -81,6 +84,9 @@ interface SourceComposition {
 }
 
 type WorkspaceSourceSubscriber = (change: WorkspaceSourceChange) => void
+type WorkspaceSourceCompositionPreviewSubscriber = (
+  preview: WorkspaceSourceCompositionPreview
+) => void
 
 export class WorkspaceSourceRepository {
   readonly #id: string
@@ -91,6 +97,8 @@ export class WorkspaceSourceRepository {
   readonly #detachedFiles = new Set<MaterializedSourceFile>()
   readonly #resources = new Map<string, WorkspaceSourceResource>()
   readonly #subscribers = new Set<WorkspaceSourceSubscriber>()
+  readonly #compositionPreviewSubscribers =
+    new Set<WorkspaceSourceCompositionPreviewSubscriber>()
   readonly #notificationQueue: WorkspaceSourceChange[] = []
 
   #revision = 0
@@ -176,6 +184,19 @@ export class WorkspaceSourceRepository {
     return {
       dispose: () => {
         this.#subscribers.delete(subscriber)
+      }
+    }
+  }
+
+  subscribeCompositionPreview(
+    subscriber: WorkspaceSourceCompositionPreviewSubscriber
+  ): Disposable {
+    this.#assertActive()
+    this.#compositionPreviewSubscribers.add(subscriber)
+
+    return {
+      dispose: () => {
+        this.#compositionPreviewSubscribers.delete(subscriber)
       }
     }
   }
@@ -654,6 +675,7 @@ export class WorkspaceSourceRepository {
     this.#disposed = true
     this.#composition = null
     this.#subscribers.clear()
+    this.#compositionPreviewSubscribers.clear()
     this.#notificationQueue.length = 0
 
     for (const file of this.#files.values()) {
@@ -681,6 +703,7 @@ export class WorkspaceSourceRepository {
 
     if (this.#composition?.file === file) {
       this.#composition.changed = true
+      this.#publishCompositionPreview(this.#composition)
       return
     }
 
@@ -712,6 +735,29 @@ export class WorkspaceSourceRepository {
         resultingSelections: copySelections(event.resultingSelections)
       }
     ])
+  }
+
+  #publishCompositionPreview(composition: SourceComposition): void {
+    if (this.#compositionPreviewSubscribers.size === 0) {
+      return
+    }
+
+    const preview: WorkspaceSourceCompositionPreview = Object.freeze({
+      origin: 'composition-preview',
+      workspaceId: this.#id,
+      rootPath: this.#rootPath,
+      mainFilePath: this.#mainFilePath,
+      workspaceRevision: this.#revision,
+      filePath: composition.file.path,
+      startModelVersion: composition.startModelVersion,
+      currentModelVersion: composition.file.model.getVersionId(),
+      text: createReaderSourceTextSnapshot(composition.file.model.createSnapshot())
+    })
+    for (const subscriber of [...this.#compositionPreviewSubscribers]) {
+      if (this.#compositionPreviewSubscribers.has(subscriber)) {
+        subscriber(preview)
+      }
+    }
   }
 
   #publishChanges(
@@ -910,43 +956,6 @@ function areResourceMapsEqual(
     }
   }
   return true
-}
-
-export function normalizeWorkspaceTextEdits(
-  edits: readonly WorkspaceTextEdit[],
-  textLength: number
-): { edits: WorkspaceTextEdit[] } | { reason: string } {
-  const normalized = edits.map((edit) => ({ ...edit }))
-
-  for (const edit of normalized) {
-    if (
-      !Number.isInteger(edit.start) ||
-      !Number.isInteger(edit.end) ||
-      edit.start < 0 ||
-      edit.end < edit.start ||
-      edit.end > textLength
-    ) {
-      return { reason: `Invalid UTF-16 source range: ${edit.start}..${edit.end}` }
-    }
-  }
-
-  normalized.sort((left, right) => left.start - right.start || left.end - right.end)
-
-  for (let index = 1; index < normalized.length; index += 1) {
-    const previous = normalized[index - 1]
-    const current = normalized[index]
-    if (
-      current.start < previous.end ||
-      (current.start === previous.start &&
-        (current.start === current.end || previous.start === previous.end))
-    ) {
-      return { reason: 'Source edits overlap or have an ambiguous shared insertion point' }
-    }
-  }
-
-  return {
-    edits: normalized.sort((left, right) => right.start - left.start || right.end - left.end)
-  }
 }
 
 function requireNonEmpty(value: string, label: string): string {

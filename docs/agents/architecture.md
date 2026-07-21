@@ -57,7 +57,9 @@ Tylina 同时需要三类状态，不能混写:
 
 Transient state 可以编译预览，但不能自行成为 canonical source 或 Tylina completed history action。
 Source IME preedit 可短暂存在 stable model/native edit stack 中；
-repository 不发布它，end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。
+repository 不把它发布为 canonical change/revision；
+可以发布只读 transient snapshot 给 Editor compile state。
+end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不用私有 stack restore 纠正。
 普通 Document/Source 输入一旦被 source repository 接受就是明确 source edit，必须同步推进 canonical workspace revision；
 只有通过 exact-draft gate 后被用户确认的 Lens finish，以及 composition commit，才形成各自的 canonical action。编译结果本身不能提交或回滚 source edit。
 
@@ -254,6 +256,9 @@ typst.ts 完整 SVG 中的 `style` / `script` raw text 在 XML 解析前只做�
 增量 patch 后若原本非空的复用页丢失可渲染内容，
 renderer 必须立即从同一 session 导出完整 SVG 原子替换；
 不能保留损坏 DOM，也不能要求用户切换模式来恢复。
+增量 patch 后若页面中的本地 SVG 引用丢失同一 session 完整 SVG 中已有的定义，
+renderer 必须从该 session 补回定义；
+完整 session 本身也没有定义的不可见引用不视为渲染损坏。
 首个 `new` frame 也必须核对 session 中的页数和逐页尺寸；
 渲染失败后释放失效 session，但保留最近成功 DOM。
 

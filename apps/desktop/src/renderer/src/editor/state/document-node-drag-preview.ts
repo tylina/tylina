@@ -34,6 +34,7 @@ export function applyDocumentNodeDragPreview(
   return {
     ...state,
     sourceLensPreview: null,
+    sourceComposition: null,
     documentNodeDragPreview: activePatch
       ? {
           ...activePatch,

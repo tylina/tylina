@@ -300,7 +300,9 @@ describe('WorkspaceSourceRepository', () => {
     const { repository } = createRepository()
     const model = repository.getModel('/workspace/main.typ') as TestTextModel
     const subscriber = vi.fn()
+    const previewSubscriber = vi.fn()
     repository.subscribe(subscriber)
+    repository.subscribeCompositionPreview(previewSubscriber)
 
     const started = repository.beginComposition('/workspace/main.typ')
     model.type(4, 'n')
@@ -318,6 +320,20 @@ describe('WorkspaceSourceRepository', () => {
     })
     expect(repository.getCompositionSnapshot().text.getText()).toBe('Mainni')
     expect(subscriber).not.toHaveBeenCalled()
+    expect(previewSubscriber).toHaveBeenCalledTimes(2)
+    expect(previewSubscriber.mock.calls.map(([preview]) => preview.text.getText())).toEqual([
+      'Mainn',
+      'Mainni'
+    ])
+    expect(previewSubscriber.mock.calls.at(-1)?.[0]).toMatchObject({
+      origin: 'composition-preview',
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      workspaceRevision: 0,
+      filePath: '/workspace/main.typ',
+      startModelVersion: 1,
+      currentModelVersion: 3
+    })
 
     repository.endComposition('/workspace/main.typ')
 
@@ -341,7 +357,9 @@ describe('WorkspaceSourceRepository', () => {
     const { repository } = createRepository()
     const model = repository.getModel('/workspace/main.typ') as TestTextModel
     const subscriber = vi.fn()
+    const previewSubscriber = vi.fn()
     repository.subscribe(subscriber)
+    repository.subscribeCompositionPreview(previewSubscriber)
     repository.beginComposition('/workspace/main.typ')
     model.type(4, 'x')
     model.applyEdits([{ start: 4, end: 5, insert: '' }])
@@ -353,6 +371,10 @@ describe('WorkspaceSourceRepository', () => {
       'Main'
     )
     expect(subscriber).not.toHaveBeenCalled()
+    expect(previewSubscriber.mock.calls.map(([preview]) => preview.text.getText())).toEqual([
+      'Mainx',
+      'Main'
+    ])
   })
 
   test('blocks canonical commands until active composition ends or cancels', () => {

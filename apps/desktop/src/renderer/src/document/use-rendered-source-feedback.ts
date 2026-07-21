@@ -263,6 +263,7 @@ export function useDocumentRenderedFeedbackMapping({
     editorState.preview.kind,
     Boolean(
       editorState.sourceLensPreview ||
+      editorState.sourceComposition ||
       editorState.documentNodeDragPreview ||
       editorState.documentComposition ||
       editorState.documentAnchor

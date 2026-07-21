@@ -26,7 +26,7 @@ export async function executeSourceCommand({
   repository: MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
 }): Promise<boolean> {
-  if (!api || state.documentNodeDragPreview) return false
+  if (!api || state.sourceComposition || state.documentNodeDragPreview) return false
   const activeMonaco = readActiveMonacoCommandSelection()
   if (
     activeMonaco &&
@@ -91,6 +91,7 @@ export async function executeSourceCommandAtRange({
 }): Promise<boolean> {
   if (
     !api ||
+    state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.activeEditingSurface !== 'document'
   ) return false

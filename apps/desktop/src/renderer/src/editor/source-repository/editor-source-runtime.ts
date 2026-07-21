@@ -5,7 +5,7 @@ import {
   initializeTylinaMonacoServices,
   type MonacoWorkspaceEditHandler
 } from './monaco-workspace-edit-bridge'
-import type { Disposable, WorkspaceSourceChange } from './types'
+import type { Disposable, WorkspaceSourceEvent } from './types'
 import { createSourceEditorUri } from '../../source-editor/model'
 import { isSameMonacoSourceEditorUri } from '../../source-editor/uri'
 
@@ -13,10 +13,10 @@ let workspaceGeneration = 0
 
 export class EditorSourceRuntime {
   #repository: MonacoWorkspaceSourceRepository
-  #subscription: Disposable
+  #subscriptions: Disposable[]
   #workspace: WorkspaceState
   #languageId = 'plaintext'
-  #onChange: ((change: WorkspaceSourceChange) => void) | null
+  #onChange: ((change: WorkspaceSourceEvent) => void) | null
   readonly #workspaceEditHandler: MonacoWorkspaceEditHandler
 
   constructor({
@@ -24,13 +24,13 @@ export class EditorSourceRuntime {
     onChange
   }: {
     workspace: WorkspaceState
-    onChange?: (change: WorkspaceSourceChange) => void
+    onChange?: (change: WorkspaceSourceEvent) => void
   }) {
     const bridge = initializeTylinaMonacoServices()
     this.#onChange = onChange ?? null
     this.#workspace = workspace
     this.#repository = createRepository(workspace, this.#languageId)
-    this.#subscription = this.#repository.subscribe((change) => this.#onChange?.(change))
+    this.#subscriptions = this.#subscribeToRepository(this.#repository)
     this.#workspaceEditHandler = (edits) => this.#applyMonacoWorkspaceEdit(edits)
     bridge.bind(this.#workspaceEditHandler)
   }
@@ -39,7 +39,7 @@ export class EditorSourceRuntime {
     return this.#repository
   }
 
-  setChangeHandler(handler: ((change: WorkspaceSourceChange) => void) | null): void {
+  setChangeHandler(handler: ((change: WorkspaceSourceEvent) => void) | null): void {
     this.#onChange = handler
   }
 
@@ -50,14 +50,14 @@ export class EditorSourceRuntime {
 
   openWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
     const previousRepository = this.#repository
-    const previousSubscription = this.#subscription
+    const previousSubscriptions = this.#subscriptions
     const nextRepository = createRepository(workspace, this.#languageId)
-    const nextSubscription = nextRepository.subscribe((change) => this.#onChange?.(change))
+    const nextSubscriptions = this.#subscribeToRepository(nextRepository)
 
     this.#repository = nextRepository
     this.#workspace = workspace
-    this.#subscription = nextSubscription
-    previousSubscription.dispose()
+    this.#subscriptions = nextSubscriptions
+    for (const subscription of previousSubscriptions) subscription.dispose()
     previousRepository.dispose()
     return nextRepository
   }
@@ -81,8 +81,15 @@ export class EditorSourceRuntime {
 
   dispose(): void {
     initializeTylinaMonacoServices().unbind(this.#workspaceEditHandler)
-    this.#subscription.dispose()
+    for (const subscription of this.#subscriptions) subscription.dispose()
     this.#repository.dispose()
+  }
+
+  #subscribeToRepository(repository: MonacoWorkspaceSourceRepository): Disposable[] {
+    return [
+      repository.subscribe((change) => this.#onChange?.(change)),
+      repository.subscribeCompositionPreview((preview) => this.#onChange?.(preview))
+    ]
   }
 
   async #applyMonacoWorkspaceEdit(editsInput: unknown): Promise<{

@@ -27,6 +27,7 @@ export interface EditorState {
   activeSourceFilePath: string
   workspace: WorkspaceState
   sourceLensPreview: SourceLensPreviewPatch | null
+  sourceComposition: SourceCompositionPreviewPatch | null
   documentNodeDragPreview: DocumentNodeDragPreviewPatch | null
   documentComposition: DocumentCompositionPreviewPatch | null
   documentAnchor: DocumentAnchorPreviewPatch | null
@@ -55,6 +56,15 @@ export interface SourceLensPreviewPatch {
   selectedSourceRange: SourceRange | null
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
+}
+
+export interface SourceCompositionPreviewPatch {
+  kind: 'source-composition-preview'
+  filePath: string
+  startModelVersion: number
+  currentModelVersion: number
+  draftSource: string
+  originalDocumentAnchor: DocumentAnchorPreviewPatch | null
 }
 
 export interface DocumentNodeDragPreviewPatch {

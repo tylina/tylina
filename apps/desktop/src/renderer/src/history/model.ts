@@ -142,6 +142,7 @@ export function clearWorkspaceHistoryRestoreFeedback(state: EditorState): Editor
   return {
     ...state,
     sourceLensPreview: null,
+    sourceComposition: null,
     documentNodeDragPreview: null,
     documentComposition: null,
     documentAnchor: null,

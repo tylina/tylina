@@ -3,7 +3,8 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { EditorState } from '../types'
 import { createSourceRangeForSelection } from '../source-pane'
 import type {
-  WorkspaceSourceChange,
+  WorkspaceSourceCompositionPreview,
+  WorkspaceSourceEvent,
   WorkspaceSourceSnapshot
 } from './types'
 
@@ -24,6 +25,7 @@ export function projectWorkspaceSourceSnapshot(
     snapshot.revision !== state.workspace.sourceRevision
   const hadTransientEditing = Boolean(
     state.sourceLensPreview ||
+    state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
     state.documentAnchor
@@ -56,6 +58,7 @@ export function projectWorkspaceSourceSnapshot(
       sourceRevision: snapshot.revision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    sourceComposition: invalidatesTransientEditing ? null : state.sourceComposition,
     documentNodeDragPreview: invalidatesTransientEditing
       ? null
       : state.documentNodeDragPreview,
@@ -74,8 +77,11 @@ export function projectWorkspaceSourceSnapshot(
 
 export function projectWorkspaceSourceChange(
   state: EditorState,
-  change: WorkspaceSourceChange
+  change: WorkspaceSourceEvent
 ): EditorState {
+  if (change.origin === 'composition-preview') {
+    return projectWorkspaceSourceCompositionPreview(state, change)
+  }
   if (change.origin === 'workspace' || change.fileSetChanged) {
     return projectWorkspaceSourceSnapshot(state, change.snapshot)
   }
@@ -129,6 +135,7 @@ export function projectWorkspaceSourceChange(
     change.workspaceRevision !== state.workspace.sourceRevision
   const hadTransientEditing = Boolean(
     state.sourceLensPreview ||
+    state.sourceComposition ||
     state.documentNodeDragPreview ||
     state.documentComposition ||
     state.documentAnchor
@@ -145,6 +152,7 @@ export function projectWorkspaceSourceChange(
       sourceRevision: change.workspaceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    sourceComposition: invalidatesTransientEditing ? null : state.sourceComposition,
     documentNodeDragPreview: invalidatesTransientEditing
       ? null
       : state.documentNodeDragPreview,
@@ -166,5 +174,62 @@ export function projectWorkspaceSourceChange(
           selectedRenderedSelectionBoxes: []
         }
       : {})
+  }
+}
+
+function projectWorkspaceSourceCompositionPreview(
+  state: EditorState,
+  preview: WorkspaceSourceCompositionPreview
+): EditorState {
+  if (
+    preview.rootPath !== state.workspace.rootPath ||
+    preview.mainFilePath !== state.workspace.mainFilePath ||
+    preview.workspaceRevision !== state.workspace.sourceRevision
+  ) {
+    return state
+  }
+
+  const canonicalSource = state.workspace.files[preview.filePath]?.contents
+  if (canonicalSource === undefined) {
+    return state
+  }
+
+  const activePreview = state.sourceComposition
+  const sameSession =
+    activePreview?.filePath === preview.filePath &&
+    activePreview.startModelVersion === preview.startModelVersion
+  if (
+    sameSession &&
+    activePreview.currentModelVersion >= preview.currentModelVersion
+  ) {
+    return state
+  }
+
+  const draftSource = preview.text.getText()
+  if (draftSource === canonicalSource) {
+    if (!sameSession || !activePreview) {
+      return state
+    }
+    return {
+      ...state,
+      sourceComposition: null,
+      documentAnchor: activePreview.originalDocumentAnchor
+    }
+  }
+
+  return {
+    ...state,
+    sourceComposition: {
+      kind: 'source-composition-preview',
+      filePath: preview.filePath,
+      startModelVersion: preview.startModelVersion,
+      currentModelVersion: preview.currentModelVersion,
+      draftSource,
+      originalDocumentAnchor: sameSession && activePreview
+        ? activePreview.originalDocumentAnchor
+        : state.documentAnchor
+    },
+    documentAnchor: null,
+    compileError: null
   }
 }

@@ -196,6 +196,7 @@ export class DocumentSourceCommands {
     const state = this.#getState()
     if (
       state.sourceLensPreview ||
+      state.sourceComposition ||
       state.documentNodeDragPreview ||
       state.activeEditingSurface !== 'document' ||
       !(state.mode === 'document' || state.mode === 'split')
@@ -704,6 +705,7 @@ export class DocumentSourceCommands {
       (!allowSemanticTarget &&
         (state.documentInvisibleSourceTarget || state.documentProviderCoarseTarget)) ||
       state.sourceLensPreview ||
+      state.sourceComposition ||
       state.documentNodeDragPreview ||
       !(
         (state.mode === 'document' || state.mode === 'split') &&

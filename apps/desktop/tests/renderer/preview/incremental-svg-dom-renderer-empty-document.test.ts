@@ -8,6 +8,16 @@ import { resolve } from 'node:path'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
 
+import {
+  createEditorCompileWorkspace,
+  createInitialLoadingEditorState
+} from '../../../src/renderer/src/editor/state'
+import {
+  projectWorkspaceSourceChange
+} from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
+import {
+  createStringSourceTextSnapshot
+} from '../../../src/renderer/src/editor/source-repository'
 import { createIncrementalSvgDomRenderer } from
   '../../../src/renderer/src/preview/incremental-svg-dom-renderer'
 
@@ -148,4 +158,103 @@ describe('incremental SVG DOM renderer empty documents', () => {
     expect(rootElement.querySelector('svg')).not.toBeNull()
     expect(rootElement.querySelectorAll('.typst-page')).toHaveLength(1)
   }, 60_000)
+
+  test('restores new glyph definitions after the source becomes empty', async () => {
+    const initialWorkspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath,
+      files: { [mainFilePath]: '测试' }
+    })
+    const sources = ['测试', '', 'X']
+    const sidecar = createTinymistSidecarClient({
+      command: sidecarCommand,
+      args: ['--serve'],
+      cwd: repoRootPath
+    })
+    sidecars.push(sidecar)
+    const rootElement = document.createElement('div')
+    const renderer = await createIncrementalSvgDomRenderer({
+      rootElement,
+      wasmModule: rendererWasm
+    })
+    renderers.push(renderer)
+
+    for (const [index, contents] of sources.entries()) {
+      const frame = await sidecar.compileToIncrementalSvgFrame({
+        workspace: {
+          ...initialWorkspace,
+          sourceRevision: initialWorkspace.sourceRevision + index,
+          files: { [mainFilePath]: { path: mainFilePath, contents } }
+        },
+        full: index === 0
+      })
+      await renderer.applyFrame(frame)
+    }
+
+    const glyphHrefs = [...rootElement.querySelectorAll('.typst-page use')]
+      .map((use) => use.getAttribute('href'))
+      .filter((href): href is string => Boolean(href))
+    expect(glyphHrefs).toHaveLength(1)
+    for (const href of glyphHrefs) {
+      expect(rootElement.querySelector(href)).not.toBeNull()
+    }
+  }, 60_000)
+
+  test.each(['A', '测试'])(
+    'renders source composition %s after the empty-document caret anchor',
+    async (draftSource) => {
+      const anchoredState = createInitialLoadingEditorState('')
+      const filePath = anchoredState.workspace.mainFilePath
+      const previewedState = projectWorkspaceSourceChange(anchoredState, {
+        origin: 'composition-preview',
+        workspaceId: 'workspace-1',
+        rootPath: anchoredState.workspace.rootPath,
+        mainFilePath: filePath,
+        workspaceRevision: anchoredState.workspace.sourceRevision,
+        filePath,
+        startModelVersion: 1,
+        currentModelVersion: 2,
+        text: createStringSourceTextSnapshot(draftSource)
+      })
+      const anchoredWorkspace = createEditorCompileWorkspace(anchoredState)
+      const filledWorkspace = createEditorCompileWorkspace(previewedState)
+      const sidecar = createTinymistSidecarClient({
+        command: sidecarCommand,
+        args: ['--serve'],
+        cwd: repoRootPath
+      })
+      sidecars.push(sidecar)
+      const rootElement = document.createElement('div')
+      const renderer = await createIncrementalSvgDomRenderer({
+        rootElement,
+        wasmModule: rendererWasm
+      })
+      renderers.push(renderer)
+
+      const emptyFrame = await sidecar.compileToIncrementalSvgFrame({
+        workspace: anchoredWorkspace,
+        full: true
+      })
+      await renderer.applyFrame(emptyFrame)
+      const anchorGlyphHref = rootElement.querySelector('.typst-page use')?.getAttribute('href')
+      expect(anchorGlyphHref).toBeTruthy()
+
+      const filledFrame = await sidecar.compileToIncrementalSvgFrame({
+        workspace: filledWorkspace,
+        full: false
+      })
+      await renderer.applyFrame(filledFrame)
+
+      expect(filledFrame.frameKind).toBe('diff-v1')
+      const filledGlyphHrefs = [...rootElement.querySelectorAll('.typst-page use')]
+        .map((use) => use.getAttribute('href'))
+        .filter((href): href is string => Boolean(href))
+      expect(filledGlyphHrefs).not.toContain(anchorGlyphHref)
+      expect(filledGlyphHrefs.length).toBeGreaterThanOrEqual(draftSource.length)
+      for (const href of filledGlyphHrefs) {
+        expect(rootElement.querySelector(href)).not.toBeNull()
+      }
+    },
+    60_000
+  )
 })
