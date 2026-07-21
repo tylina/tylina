@@ -108,6 +108,71 @@ describe('document nodes controller', () => {
     expect(api.prepareDocumentNodeMove).toHaveBeenCalledOnce()
   })
 
+  test('keeps the dragged node border and remaps it onto each compiled draft', async () => {
+    const source = '= One\n\nTwo'
+    const nextSource = 'Two\n\n= One'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>canonical</text></svg>'
+    }])
+    const range = createTestNodeRange(initial, source)
+    const canonicalBoxes = [{ pageIndex: 0, x: 2, y: 3, width: 30, height: 10 }]
+    const draftBoxes = [{ pageIndex: 0, x: 5, y: 60, width: 30, height: 10 }]
+    const api = createApi({
+      edits: [{ startOffset: 0, endOffset: source.length, replacement: nextSource }],
+      selectionStartOffset: 5,
+      selectionEndOffset: nextSource.length
+    })
+    api.renderedSelectionBoxesForSourceRange = vi.fn(async (request) =>
+      request.workspace.files[request.filePath]?.contents === nextSource
+        ? draftBoxes
+        : canonicalBoxes
+    )
+    await renderHarness(initial, api)
+
+    await act(async () => {
+      harness?.controller.previewNode(range)
+      await Promise.resolve()
+    })
+    expect(harness?.controller.previewBoxes).toEqual(canonicalBoxes)
+
+    await act(async () => {
+      await harness?.controller.previewNodeMove({
+        filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
+        range,
+        nodeId: 'root.0',
+        targetId: 'root.1',
+        position: 'after'
+      })
+    })
+    expect(harness?.controller.previewBoxes).toEqual(canonicalBoxes)
+
+    await act(async () => {
+      harness?.setState((current) => applyRenderedSvgPages(current, [{
+        pageIndex: 0,
+        pageSize: { width: 100, height: 100 },
+        svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>draft</text></svg>'
+      }]))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(harness?.controller.previewBoxes).toEqual(draftBoxes)
+    expect(api.renderedSelectionBoxesForSourceRange).toHaveBeenLastCalledWith({
+      workspace: expect.objectContaining({
+        sourceRevision: initial.workspace.sourceRevision + 1,
+        files: expect.objectContaining({
+          [initial.workspace.mainFilePath]: expect.objectContaining({ contents: nextSource })
+        })
+      }),
+      filePath: initial.workspace.mainFilePath,
+      startOffset: 5,
+      endOffset: nextSource.length
+    })
+  })
+
   test('cancels a node move draft without changing canonical source', async () => {
     const source = '= One\n\nTwo'
     const initial = createInitialEditorState(source)
@@ -280,6 +345,52 @@ describe('document nodes controller', () => {
     expect(harness?.state.selectedSourceRange?.end.offset).toBe(nextSource.length)
   })
 
+  test('duplicates a provider-confirmed node below as one undoable transaction', async () => {
+    const source = 'Alpha\n\nBeta'
+    const duplicatedSource = 'Alpha\n\nAlpha\n\nBeta'
+    const initial = createInitialEditorState(source)
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 5 }
+    })!
+    const requestDocumentFocus = vi.fn()
+    const duplicatePlan = {
+      edits: [{ startOffset: 5, endOffset: 5, replacement: '\n\nAlpha' }],
+      selectionStartOffset: 7,
+      selectionEndOffset: 12
+    }
+    const api = createApi(null, [], null, duplicatePlan)
+    await renderHarness(initial, api, { requestDocumentFocus })
+
+    let outcome: DocumentNodeMoveOutcome | undefined
+    await act(async () => {
+      outcome = await harness?.controller.duplicateNodeBelow({
+        filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
+        range,
+        nodeId: 'root.0'
+      })
+    })
+    expect(outcome).toEqual({ status: 'applied' })
+
+    expect(api.prepareDocumentNodeDuplicate).toHaveBeenCalledWith({
+      workspace: expect.objectContaining({ sourceRevision: initial.workspace.sourceRevision }),
+      filePath: initial.workspace.mainFilePath,
+      nodeId: 'root.0'
+    })
+    expect(readSource()).toBe(duplicatedSource)
+    expect(harness?.state.selectedSourceRange?.start.offset).toBe(7)
+    expect(harness?.state.selectedSourceRange?.end.offset).toBe(12)
+    expect(requestDocumentFocus).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      await runtime?.repository.undo(initial.workspace.mainFilePath)
+    })
+    expect(readSource()).toBe(source)
+    expect(harness?.state.selectedSourceRange).toEqual(range)
+  })
+
   test('rejects a delayed move plan after canonical source changes', async () => {
     const source = '= One\n\nTwo'
     const initial = createInitialEditorState(source)
@@ -291,6 +402,7 @@ describe('document nodes controller', () => {
     } | null>()
     await renderHarness(initial, {
       documentTargetForSourceOffset: vi.fn(async () => null),
+      prepareDocumentNodeDuplicate: vi.fn(async () => null),
       prepareDocumentNodeMove: vi.fn(() => deferred.promise),
       prepareSourceCommand: vi.fn(async () => null),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
@@ -368,6 +480,13 @@ describe('document nodes controller', () => {
         }
       }
     })).resolves.toEqual({ status: 'stale' })
+    await expect(harness?.controller.duplicateNodeBelow({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision + 1,
+      range,
+      nodeId: 'root.0'
+    })).resolves.toEqual({ status: 'stale' })
+    expect(api.prepareDocumentNodeDuplicate).not.toHaveBeenCalled()
     expect(api.prepareDocumentNodeMove).not.toHaveBeenCalled()
     expect(api.prepareSourceCommand).not.toHaveBeenCalled()
   })
@@ -723,6 +842,7 @@ async function renderHarness(
   api: Pick<
     TylinaApi['documentIntelligence'],
     | 'prepareDocumentNodeMove'
+    | 'prepareDocumentNodeDuplicate'
     | 'prepareSourceCommand'
     | 'documentTargetForSourceOffset'
     | 'renderedSelectionBoxesForSourceRange'
@@ -773,10 +893,14 @@ function createApi(
   > = [],
   sourceCommandPlan: Awaited<
     ReturnType<TylinaApi['documentIntelligence']['prepareSourceCommand']>
+  > = null,
+  duplicatePlan: Awaited<
+    ReturnType<TylinaApi['documentIntelligence']['prepareDocumentNodeDuplicate']>
   > = null
 ): Pick<
   TylinaApi['documentIntelligence'],
   | 'prepareDocumentNodeMove'
+  | 'prepareDocumentNodeDuplicate'
   | 'prepareSourceCommand'
   | 'documentTargetForSourceOffset'
   | 'renderedSelectionBoxesForSourceRange'
@@ -796,6 +920,7 @@ function createApi(
       return range ? { kind: 'visibleStructure' as const, range } : null
     }),
     prepareDocumentNodeMove: vi.fn(async () => plan),
+    prepareDocumentNodeDuplicate: vi.fn(async () => duplicatePlan),
     prepareSourceCommand: vi.fn(async () => sourceCommandPlan),
     renderedSelectionBoxesForSourceRange: vi.fn(async () => boxes)
   }

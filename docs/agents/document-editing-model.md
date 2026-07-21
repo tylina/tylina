@@ -106,24 +106,40 @@ Exact range 优先；否则选择包含当前 range 的最深节点。侧栏自�
 允许返回任意外层 provider node；renderer 不能用 DOM nesting 或可见文字建立这条路径。
 
 Nodes 的顺序严格表示同一个 syntax container 内的 source order。
-同一 source range 可能在目录、引用或包布局中产生多个 rendered occurrence，页面也可能多栏、浮动或非线性；
+同一 source range 可能在目录、引用或包布局中产生多个 rendered occurrence，
+页面也可能多栏、浮动或非线性；
 这些输出不能改变节点顺序，也不能成为 page-space drag 的插入依据。
 拖动或键盘移动只向 provider 提交 opaque source/target identity 和 before/after intent。
-Identity 与 move scope 必须绑定 exact file 和 source revision，跨文件或过期 identity 在 provider 层即返回 no-op。
-Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，并生成一个 source edit plan；
-renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，把该 plan 作为一次 undoable source action 应用。
-跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，不能降级成 renderer splice。
-拖动进入新的有效 sibling 候选时，renderer 只保留一个 active provider plan 与最后一个 pending 候选；
+Identity 与 move scope 必须绑定 exact file 和 source revision，
+跨文件或过期 identity 在 provider 层即返回 no-op。
+Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，
+并生成一个 source edit plan；renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，
+把该 plan 作为一次 undoable source action 应用。
+跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，
+不能降级成 renderer splice。
+拖动进入新的有效 sibling 候选时，renderer 只保留一个 active provider plan
+与最后一个 pending 候选；
 中间 drag-over intent 必须合并，不能并发轰炸 sidecar。plan 先应用到 preview-only source snapshot，
 用真实 Typst 编译更新 Document；canonical source、Monaco 和 history 在 drop 前不变。
+拖动节点的边界在 draft compile pending 时保留最近一次已证明的 boxes；新 draft artifact 成功后，
+再按 draft 中 plan 返回的新 exact range 重新分类 target 并映射 boxes，
+不能在拖动开始时直接清空边界。
 drag cancel 重新请求 canonical compile，并保留最后一次成功渲染直到结果到达；
-drop 复用同 candidate 已校验的 plan，不能为同一意图重新规划或从 draft renderer 反推 source edit。
+drop 复用同 candidate 已校验的 plan，
+不能为同一意图重新规划或从 draft renderer 反推 source edit。
 节点下方新增同样请求 provider `insertParagraphBelow` plan，先提交一个真实空段落；
-Document 为新 caret 使用 preview-only placeholder，等新 revision 的 rendered mapping 到达后再打开 Quick Insert。
-节点右键菜单与行末“更多”入口共享同一操作模型。复制节点只读取同 file/revision 下 exact range 对应的
-canonical source slice；source preview 只用于显示，不能进入 clipboard。移动和新增仍走上述 provider plan，
+Document 为新 caret 使用 preview-only placeholder，
+等新 revision 的 rendered mapping 到达后再打开 Quick Insert。
+“复制到下方”向 provider 提交同 revision 的 opaque node identity。
+Provider 必须在原 syntax container 中重新确认节点与 sibling separator，
+返回选中新副本的一次 source plan；renderer 不能复制 preview 或自行拼接源码。
+节点右键菜单与行末“更多”入口共享同一操作模型。
+“复制节点源码”只读取同 file/revision 下 exact range 对应的 canonical source slice；
+source preview 只用于显示，不能进入 clipboard。
+移动、复制到下方和新增仍走 provider plan，
 选择节点或父节点仍走统一 Document navigation policy。节点只能从显式 drag grip 开始 pointer drag。
-显式「通过 Lens 打开」仍先请求同 revision 的 Document target。Text、visible 或 coarse target 只有取得真实
+显式「通过 Lens 打开」仍先请求同 revision 的 Document target。
+Text、visible 或 coarse target 只有取得真实
 rendered boxes 后才能把 node exact range 交给 Lens；invisible、无几何、跨文件或过期结果拒绝，
 不能把 style provenance、旧 selection boxes 或 renderer 坐标降级成 anchor。
 

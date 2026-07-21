@@ -33,6 +33,7 @@ import {
   type DocumentNodeContextMenuState
 } from './document-node-context-menu'
 import type {
+  DocumentNodeDuplicateRequest,
   DocumentNodeInsertRequest,
   DocumentNodeLensOutcome,
   DocumentNodeLensRequest,
@@ -68,6 +69,7 @@ export function DocumentNodesTree({
   onPreviewMove,
   onCancelMovePreview,
   onMove,
+  onDuplicateBelow,
   onInsertBelow
 }: {
   nodes: DocumentNode[]
@@ -82,6 +84,9 @@ export function DocumentNodesTree({
   onPreviewMove: (request: DocumentNodeMoveRequest) => Promise<void>
   onCancelMovePreview: () => void
   onMove: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
+  onDuplicateBelow: (
+    request: DocumentNodeDuplicateRequest
+  ) => Promise<DocumentNodeMoveOutcome>
   onInsertBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
 }): JSX.Element {
   const { t } = useI18n()
@@ -163,6 +168,15 @@ export function DocumentNodesTree({
   }, [contextMenu])
 
   useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(
+      () => setNotice(null),
+      notice.kind === 'error' ? 4200 : 2200
+    )
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  useEffect(() => {
     if (selectedAncestorIds.size === 0) return
     setExpandedNodes((current) => addSetItems(current, selectedAncestorIds))
   }, [selectedAncestorIds])
@@ -239,6 +253,23 @@ export function DocumentNodesTree({
     if (nodeActionRequestIdRef.current !== requestId) return
     setMovingNodeId(null)
     setNotice(createInsertNotice(outcome, t))
+  }
+
+  const requestDuplicateBelow = async (node: DocumentNode): Promise<void> => {
+    if (movingNodeId || !node.movable) return
+    const requestId = ++nodeActionRequestIdRef.current
+    setMovingNodeId(node.id)
+    setNotice(null)
+    onPreview(null)
+    const outcome = await onDuplicateBelow({
+      filePath,
+      sourceRevision,
+      range: node.range,
+      nodeId: node.id
+    })
+    if (nodeActionRequestIdRef.current !== requestId) return
+    setMovingNodeId(null)
+    setNotice(createDuplicateNotice(outcome, t))
   }
 
   const copyNodeSource = (node: DocumentNode): void => {
@@ -360,7 +391,7 @@ export function DocumentNodesTree({
             }
             onCancelMovePreview()
             cancelHoverPreview()
-            onPreview(null)
+            onPreview(node.range)
             dropCommitInProgressRef.current = false
             dropHintRef.current = null
             setDraggedNode({ id: node.id, moveScope: node.moveScope })
@@ -434,6 +465,7 @@ export function DocumentNodesTree({
           busy={Boolean(movingNodeId || openingLensNodeId)}
           onClose={() => setContextMenu(null)}
           onCopy={copyNodeSource}
+          onDuplicateBelow={(node) => void requestDuplicateBelow(node)}
           onNavigate={onNavigate}
           onOpenInLens={(node) => void requestOpenInLens(node)}
           onInsertBelow={(node) => void requestInsertBelow(node)}
@@ -756,6 +788,25 @@ function createInsertNotice(
     return { kind: 'error', message: t('nodes.finishEditing') }
   }
   return { kind: 'error', message: outcome.detail || t('nodes.insertFailed') }
+}
+
+function createDuplicateNotice(
+  outcome: DocumentNodeMoveOutcome,
+  t: ReturnType<typeof useI18n>['t']
+): { kind: 'success' | 'error'; message: string } | null {
+  if (outcome.status === 'applied') {
+    return { kind: 'success', message: t('nodes.duplicated') }
+  }
+  if (outcome.status === 'noop') {
+    return { kind: 'error', message: t('nodes.duplicateUnavailable') }
+  }
+  if (outcome.status === 'stale') {
+    return { kind: 'error', message: t('nodes.stale') }
+  }
+  if (outcome.status === 'blocked') {
+    return { kind: 'error', message: t('nodes.finishEditing') }
+  }
+  return { kind: 'error', message: outcome.detail || t('nodes.duplicateFailed') }
 }
 
 function createLensNotice(

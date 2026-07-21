@@ -119,6 +119,7 @@ describe('desktop document intelligence service', () => {
       }]),
       documentNodes: vi.fn(async () => [documentNode]),
       prepareDocumentNodeMove: vi.fn(async () => documentNodeMovePlan),
+      prepareDocumentNodeDuplicate: vi.fn(async () => documentNodeMovePlan),
       compileToIncrementalSvgFrame: vi.fn(async () => ({
         sourceRevision: workspace.sourceRevision,
         frameKind: 'new' as const,
@@ -230,6 +231,20 @@ describe('desktop document intelligence service', () => {
       )
     ).resolves.toEqual(documentNodeMovePlan)
     expect(service.prepareDocumentNodeMove).toHaveBeenCalledWith(documentNodeMoveRequest)
+
+    const documentNodeDuplicateRequest = {
+      ...documentNodesRequest,
+      nodeId: 'root:0:heading'
+    }
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate)?.(
+        {},
+        documentNodeDuplicateRequest
+      )
+    ).resolves.toEqual(documentNodeMovePlan)
+    expect(service.prepareDocumentNodeDuplicate).toHaveBeenCalledWith(
+      documentNodeDuplicateRequest
+    )
 
     const linkHitRequest = {
       workspace,

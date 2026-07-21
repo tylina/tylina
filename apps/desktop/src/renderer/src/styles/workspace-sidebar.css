@@ -175,6 +175,10 @@
   padding: 8px 8px 48px;
 }
 
+.workspaceSidebarToolContent[data-tool='nodes'] {
+  overflow: hidden;
+}
+
 .workspaceSidebarToolList {
   display: grid;
   gap: 1px;
@@ -390,25 +394,26 @@
 }
 
 .documentNodes {
-  display: grid;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   min-width: 0;
-  gap: 4px;
 }
 
 .documentNodesScope {
-  position: sticky;
-  z-index: 3;
-  top: 0;
   display: grid;
+  flex: 0 0 auto;
   grid-template-columns: 17px minmax(0, 1fr) auto;
   gap: 4px;
   align-items: center;
   min-width: 0;
-  padding: 4px 7px 7px;
+  min-height: 29px;
+  padding: 2px 6px 5px;
   border-bottom: 1px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--tylina-surface-subtle);
 }
 
 .documentNodesScope > span {
@@ -428,9 +433,11 @@
 
 .documentNodesSelectionPath {
   display: grid;
+  flex: 0 0 auto;
   min-width: 0;
   gap: 3px;
-  padding: 1px 7px 5px;
+  padding: 5px 6px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tylina-border-subtle) 72%, transparent);
 }
 
 .documentNodesSelectionPath > small {
@@ -476,13 +483,19 @@
 }
 
 .documentNodesNotice {
-  margin: 0 5px;
+  position: absolute;
+  z-index: 5;
+  top: 31px;
+  right: 5px;
+  left: 5px;
+  margin: 0;
   padding: 4px 7px;
   border-left: 2px solid color-mix(in srgb, var(--tylina-accent) 72%, transparent);
   color: var(--tylina-text-muted);
   background: color-mix(in srgb, var(--tylina-accent) 7%, transparent);
   font-size: 9px;
   line-height: 1.4;
+  pointer-events: none;
 }
 
 .documentNodesNotice[data-kind='error'] {
@@ -493,9 +506,15 @@
 
 .documentNodesTree {
   display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  min-height: 0;
   min-width: 0;
-  gap: 2px;
-  padding: 0 3px 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 0;
+  padding: 3px 3px 6px;
 }
 
 .documentNodeBranch {
@@ -508,9 +527,9 @@
   grid-template-columns: 14px 12px minmax(0, 1fr);
   align-items: center;
   min-width: 0;
-  min-height: 36px;
+  min-height: 32px;
   padding: 1px 2px 1px calc(2px + var(--document-node-depth) * 13px);
-  border-radius: 6px;
+  border-radius: 4px;
   color: var(--tylina-text);
   transition:
     background 90ms ease,
@@ -524,16 +543,15 @@
 }
 
 .documentNodeRow[data-selection-ancestor='true'] {
-  background: color-mix(in srgb, var(--tylina-accent) 4%, transparent);
+  background: color-mix(in srgb, var(--tylina-accent) 3%, transparent);
 }
 
 .documentNodeRow[data-selected='true'] {
-  background: color-mix(in srgb, var(--tylina-accent) 11%, var(--tylina-surface-raised));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 22%, transparent);
+  background: color-mix(in srgb, var(--tylina-accent) 6%, var(--tylina-surface-raised));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 14%, transparent);
 }
 
-.documentNodeRow[data-selected='true'] .documentNodeSelect > svg,
-.documentNodeRow[data-selected='true'] .documentNodeSelect strong {
+.documentNodeRow[data-selected='true'] .documentNodeSelect > svg {
   color: var(--tylina-accent);
 }
 
@@ -629,7 +647,7 @@
   gap: 3px;
   align-items: center;
   min-width: 0;
-  min-height: 34px;
+  min-height: 30px;
   padding: 2px 25px 2px 3px;
   text-align: left;
 }

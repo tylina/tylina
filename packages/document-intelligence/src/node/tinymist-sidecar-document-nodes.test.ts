@@ -54,6 +54,21 @@ describe('Tinymist sidecar document nodes', () => {
       expect(moved).toBe('= Heading\n\n😀 Intro\n\n#let answer = 42\n\n#figure([Body])\n')
       expect(moved.slice(plan!.selectionStartOffset, plan!.selectionEndOffset))
         .toBe('= Heading')
+
+      const duplicatePlan = await client.prepareDocumentNodeDuplicate({
+        workspace,
+        filePath: mainFilePath,
+        nodeId: nodes[0].id
+      })
+      expect(duplicatePlan).not.toBeNull()
+      const duplicated = applyPlan(source, duplicatePlan!)
+      expect(duplicated).toBe(
+        '😀 Intro\n\n😀 Intro\n\n#let answer = 42\n\n= Heading\n\n#figure([Body])\n'
+      )
+      expect(duplicated.slice(
+        duplicatePlan!.selectionStartOffset,
+        duplicatePlan!.selectionEndOffset
+      )).toBe('😀 Intro')
     } finally {
       client.dispose()
     }

@@ -25,7 +25,12 @@ describe('exclusive transient compile input ownership', () => {
       sessionId: 7,
       filePath: rendered.workspace.mainFilePath,
       sourceRevision: rendered.workspace.sourceRevision,
-      draftSource: 'Second\n\nFirst'
+      draftSource: 'Second\n\nFirst',
+      selectedSourceRange: createCollapsedSourceRange({
+        source: 'Second\n\nFirst',
+        mainFilePath: rendered.workspace.mainFilePath,
+        offset: 8
+      })
     })
 
     expect(readWorkspaceMainSource(previewed.workspace)).toBe('First\n\nSecond')

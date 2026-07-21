@@ -72,6 +72,7 @@ import {
   type PrepareMarkdownPasteRequest,
   type PrepareSourceCommandRequest,
   type PrepareSourceEditRequest,
+  type PrepareDocumentNodeDuplicateRequest,
   type PrepareDocumentNodeMoveRequest,
   type SidecarQuery,
   type SidecarRequest,
@@ -84,6 +85,7 @@ export type {
   PrepareMarkdownPasteRequest,
   PrepareSourceCommandRequest,
   PrepareSourceEditRequest,
+  PrepareDocumentNodeDuplicateRequest,
   PrepareDocumentNodeMoveRequest,
   SourceOffsetRequest,
   SourceRangeRequest
@@ -133,6 +135,9 @@ export interface TinymistSidecarProvider extends DocumentIntelligenceProvider {
   prepareDocumentNodeMove(
     request: PrepareDocumentNodeMoveRequest
   ): Promise<SourceCommandPlan | null>
+  prepareDocumentNodeDuplicate(
+    request: PrepareDocumentNodeDuplicateRequest
+  ): Promise<SourceCommandPlan | null>
   prepareSourceEdit(request: PrepareSourceEditRequest): Promise<SourceEditPlan>
   prepareSourceCommand(request: PrepareSourceCommandRequest): Promise<SourceCommandPlan | null>
   prepareMarkdownPaste(request: PrepareMarkdownPasteRequest): Promise<MarkdownPastePlan>
@@ -170,6 +175,9 @@ export interface TinymistSidecarClient {
   prepareDocumentNodeMove(request: {
     workspace: WorkspaceState
   } & PrepareDocumentNodeMoveRequest): Promise<SourceCommandPlan | null>
+  prepareDocumentNodeDuplicate(request: {
+    workspace: WorkspaceState
+  } & PrepareDocumentNodeDuplicateRequest): Promise<SourceCommandPlan | null>
   prepareSourceEdit(request: {
     workspace: WorkspaceState
   } & PrepareSourceEditRequest): Promise<SourceEditPlan>
@@ -297,6 +305,13 @@ export function createTinymistSidecarProvider(
 
     async prepareDocumentNodeMove(request) {
       const response = await runQuery({ kind: 'prepareDocumentNodeMove', ...request })
+      const source = options.workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
+    },
+
+    async prepareDocumentNodeDuplicate(request) {
+      const response = await runQuery({ kind: 'prepareDocumentNodeDuplicate', ...request })
       const source = options.workspace.files[request.filePath]?.contents
       if (source === undefined) throw new Error('Document node source file is unavailable')
       return convertSourceCommandPlanResponse(source, response)
@@ -511,6 +526,16 @@ export function createTinymistSidecarClient(
     async prepareDocumentNodeMove({ workspace, ...request }) {
       const response = await runQuery(workspace, {
         kind: 'prepareDocumentNodeMove',
+        ...request
+      })
+      const source = workspace.files[request.filePath]?.contents
+      if (source === undefined) throw new Error('Document node source file is unavailable')
+      return convertSourceCommandPlanResponse(source, response)
+    },
+
+    async prepareDocumentNodeDuplicate({ workspace, ...request }) {
+      const response = await runQuery(workspace, {
+        kind: 'prepareDocumentNodeDuplicate',
         ...request
       })
       const source = workspace.files[request.filePath]?.contents

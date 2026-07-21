@@ -136,7 +136,10 @@ Slides 模式仍可以使用可收起 filmstrip。
 并把 identity 绑定 file/revision；parser error 不阻止浏览。同 revision artifact 可按 native element span 细化语义类型。
 Hover 和当前块边界只显示 provider 证明有真实几何的 target；Document selection 会反向同步 node 与 ancestors。
 点击按 Document target 路由到 Document、Prefix、Lens 或 Split，不能按 node kind 猜 editing surface。
-同一 syntax container 内的 sibling 可以拖拽或键盘重排，并作为一次 provider-planned source undo action 提交。
+同一 syntax container 内的 sibling 可以拖拽或键盘重排，
+并作为一次 provider-planned source undo action 提交。
+节点可以通过 provider 按同 revision opaque identity 复制到下方，并选中新副本；
+复制源码是独立 clipboard 操作。
 节点行可以通过 provider plan 在下方新增真实空段落，再进入 Document Quick Insert。
 它不等于 exported outline、page thumbnails 或页面空间的线性文档模型。
 

@@ -309,6 +309,12 @@ const api: TylinaApi = {
     prepareDocumentNodeMove(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, request)
     },
+    prepareDocumentNodeDuplicate(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate,
+        request
+      )
+    },
     compileToIncrementalSvgFrame(request) {
       return ipcRenderer.invoke(
         DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,

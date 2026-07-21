@@ -59,6 +59,10 @@ export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
   position: DocumentNodeMovePosition
 }
 
+export interface PrepareDocumentNodeDuplicateRequest extends DocumentNodesRequest {
+  nodeId: string
+}
+
 export interface PrepareMarkdownPasteRequest {
   filePath: string
   startOffset: number
@@ -81,6 +85,7 @@ export type SidecarQuery =
   | { kind: 'bibliographyEntries' }
   | ({ kind: 'documentNodes' } & DocumentNodesRequest)
   | ({ kind: 'prepareDocumentNodeMove' } & PrepareDocumentNodeMoveRequest)
+  | ({ kind: 'prepareDocumentNodeDuplicate' } & PrepareDocumentNodeDuplicateRequest)
   | { kind: 'compileToIncrementalSvgFrame'; full: boolean }
   | ({ kind: 'prepareSourceEdit' } & PrepareSourceEditRequest)
   | ({ kind: 'prepareSourceCommand' } & PrepareSourceCommandRequest)

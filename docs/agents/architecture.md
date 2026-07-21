@@ -126,7 +126,8 @@ main 映射 Draft 的真实存储路径、显示原生 dialog、写入导出数�
 - workspace files/resources 请求；
 - rendered hit、source range、target、caret 和 selection box 映射；
 - 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达；
-- 不依赖成功编译的 Typst syntax node projection，以及同一 syntax container 内的 sibling move plan。
+- 不依赖成功编译的 Typst syntax node projection，
+  以及同一 syntax container 内的 sibling move/duplicate plan。
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
 
@@ -140,7 +141,10 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 semantic target、syntax node projection 和增量 render artifact。
 Node projection 直接读取 parser AST，因此 compile-invalid source 仍可导航；
 move planning 必须重新解析 exact snapshot、验证 opaque identities 属于同一 sibling scope，
-并返回一个可审计的 source plan。Sidecar 不能按名字、源码摘要或字符形状执行 move。
+duplicate planning 也必须按 opaque identity 找回节点，
+并从同 scope 的 AST ranges 取得 sibling separator；
+两者都返回可审计的 source plan。
+Sidecar 不能按名字、源码摘要或字符形状执行 move/duplicate。
 
 同一进程中的 universe 共享 HTTP package registry；同一 package spec 的首次解析串行完成，缓存目录完全就绪后才允许其它 compile 使用。不同 package 的解析不互相阻塞。
 

@@ -65,6 +65,7 @@ export interface DocumentNodeDragPreviewPatch {
   filePath: string
   originalSource: string
   draftSource: string
+  selectedSourceRange: SourceRange
 }
 
 export interface DocumentCompositionPreviewPatch {

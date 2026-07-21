@@ -12,7 +12,8 @@ use tylina_tinymist::{
     MathPlacement, MemoryWorkspace, PageHit, RenderedSvgPage, SourceCommandKind,
     TinymistSourceMapper, TinymistSourceSession, convert_markdown_to_typst_with_mode,
     document_nodes, plan_markdown_paste, prepare_content_paste_with_mode,
-    prepare_document_node_move, prepare_source_command_with_value, prepare_source_edit,
+    prepare_document_node_duplicate, prepare_document_node_move, prepare_source_command_with_value,
+    prepare_source_edit,
 };
 
 mod sidecar_protocol;
@@ -135,6 +136,14 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
             *position,
         );
     }
+    if let QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } = &request.query {
+        return prepare_document_node_duplicate_response(
+            workspace_source(&request.workspace, file_path)?,
+            file_path,
+            request.workspace.source_revision,
+            node_id,
+        );
+    }
     if let QueryInput::PrepareMarkdownPaste {
         file_path,
         start_offset,
@@ -250,6 +259,9 @@ fn run_query(
         QueryInput::PrepareDocumentNodeMove { .. } => {
             Err("prepareDocumentNodeMove must be resolved before compiling the workspace".into())
         }
+        QueryInput::PrepareDocumentNodeDuplicate { .. } => Err(
+            "prepareDocumentNodeDuplicate must be resolved before compiling the workspace".into(),
+        ),
         QueryInput::PrepareMarkdownPaste { .. } => {
             Err("prepareMarkdownPaste must be resolved before compiling the workspace".into())
         }
@@ -567,6 +579,14 @@ impl ServeSession {
                 *position,
             );
         }
+        if let QueryInput::PrepareDocumentNodeDuplicate { file_path, node_id } = &query {
+            return prepare_document_node_duplicate_response(
+                workspace_source(&workspace, file_path)?,
+                file_path,
+                workspace.source_revision,
+                node_id,
+            );
+        }
         if let QueryInput::PrepareMarkdownPaste {
             file_path,
             start_offset,
@@ -655,6 +675,9 @@ impl ServeSession {
             }
             QueryInput::PrepareDocumentNodeMove { .. } => {
                 unreachable!("document node move is resolved before workspace synchronization")
+            }
+            QueryInput::PrepareDocumentNodeDuplicate { .. } => {
+                unreachable!("document node duplicate is resolved before workspace synchronization")
             }
             QueryInput::PrepareMarkdownPaste { .. } => {
                 unreachable!("markdown paste is resolved before workspace synchronization")
@@ -904,6 +927,22 @@ fn prepare_document_node_move_response(
             node_id,
             target_id,
             position,
+        )?,
+    })
+}
+
+fn prepare_document_node_duplicate_response(
+    source: &str,
+    file_path: &str,
+    source_revision: usize,
+    node_id: &str,
+) -> Result<SidecarResponse, Box<dyn Error>> {
+    Ok(SidecarResponse::SourceCommandPlan {
+        source_command_plan: prepare_document_node_duplicate(
+            source,
+            file_path,
+            source_revision,
+            node_id,
         )?,
     })
 }

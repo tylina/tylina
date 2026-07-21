@@ -1,11 +1,13 @@
-use std::{collections::BTreeMap, ops::Range};
+use std::ops::Range;
 
 use typst::syntax::{LinkedNode, Source, SyntaxKind, ast};
 
 use crate::{
-    DocumentNode, DocumentNodeKind, DocumentNodeMovePosition, SourceCommandEdit, SourceCommandPlan,
+    DocumentNode, DocumentNodeKind, DocumentNodeMovePosition, SourceCommandPlan,
     SourceMappingError, source::position_for_offset,
 };
+
+mod edits;
 
 const PREVIEW_CHARACTER_LIMIT: usize = 72;
 
@@ -17,7 +19,15 @@ struct BuiltNode {
     kind: DocumentNodeKind,
     range: Range<usize>,
     movable: bool,
+    container_kind: NodeContainerKind,
     children: Vec<BuiltNode>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NodeContainerKind {
+    Root,
+    Content,
+    ListBody,
 }
 
 struct NodeCandidate<'a> {
@@ -61,8 +71,13 @@ pub(crate) fn document_nodes_with_semantics(
         source_revision,
         root_identity: document_tree_identity(file_path, source_revision),
     };
-    let mut nodes =
-        builder.build_markup_nodes(&root, None, &builder.root_identity, &builder.root_identity)?;
+    let mut nodes = builder.build_markup_nodes(
+        &root,
+        None,
+        &builder.root_identity,
+        &builder.root_identity,
+        NodeContainerKind::Root,
+    )?;
     apply_semantic_ranges(&mut nodes, semantic_ranges);
     nodes.iter().map(|node| builder.public_node(node)).collect()
 }
@@ -86,10 +101,14 @@ pub fn prepare_document_node_move(
         source_revision,
         root_identity: document_tree_identity(file_path, source_revision),
     };
-    let nodes =
-        builder.build_markup_nodes(&root, None, &builder.root_identity, &builder.root_identity)?;
-    let mut scopes = BTreeMap::<String, Vec<&BuiltNode>>::new();
-    collect_move_scopes(&nodes, &mut scopes);
+    let nodes = builder.build_markup_nodes(
+        &root,
+        None,
+        &builder.root_identity,
+        &builder.root_identity,
+        NodeContainerKind::Root,
+    )?;
+    let scopes = edits::move_scopes(&nodes);
     let Some((_, siblings)) = scopes.iter().find(|(_, siblings)| {
         siblings.iter().any(|node| node.id == node_id)
             && siblings.iter().any(|node| node.id == target_id)
@@ -106,7 +125,45 @@ pub fn prepare_document_node_move(
         return Ok(None);
     }
 
-    create_move_plan(source_text, siblings, from_index, target_index, position)
+    edits::create_move_plan(source_text, siblings, from_index, target_index, position)
+}
+
+pub fn prepare_document_node_duplicate(
+    source_text: &str,
+    file_path: &str,
+    source_revision: usize,
+    node_id: &str,
+) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
+    let parsed = Source::detached(source_text);
+    let root = LinkedNode::new(parsed.root());
+    let builder = NodeTreeBuilder {
+        source: &parsed,
+        file_path,
+        source_revision,
+        root_identity: document_tree_identity(file_path, source_revision),
+    };
+    let nodes = builder.build_markup_nodes(
+        &root,
+        None,
+        &builder.root_identity,
+        &builder.root_identity,
+        NodeContainerKind::Root,
+    )?;
+    let scopes = edits::move_scopes(&nodes);
+    let Some(siblings) = scopes
+        .values()
+        .find(|siblings| siblings.iter().any(|node| node.id == node_id))
+    else {
+        return Ok(None);
+    };
+    let Some(node_index) = siblings.iter().position(|node| node.id == node_id) else {
+        return Ok(None);
+    };
+    if !siblings[node_index].movable {
+        return Ok(None);
+    }
+
+    edits::create_duplicate_plan(source_text, siblings, node_index)
 }
 
 impl<'a> NodeTreeBuilder<'a> {
@@ -116,6 +173,7 @@ impl<'a> NodeTreeBuilder<'a> {
         parent_id: Option<&str>,
         move_scope: &str,
         tree_path: &str,
+        container_kind: NodeContainerKind,
     ) -> Result<Vec<BuiltNode>, SourceMappingError> {
         let candidates = collect_markup_candidates(markup);
         let mut nodes = Vec::with_capacity(candidates.len());
@@ -132,6 +190,7 @@ impl<'a> NodeTreeBuilder<'a> {
                 kind: candidate.kind,
                 range: candidate.range,
                 movable: true,
+                container_kind,
                 children,
             });
         }
@@ -164,6 +223,7 @@ impl<'a> NodeTreeBuilder<'a> {
                         Some(parent_id),
                         &scope,
                         &path,
+                        NodeContainerKind::ListBody,
                     )?);
                     body_index += 1;
                 }
@@ -191,6 +251,7 @@ impl<'a> NodeTreeBuilder<'a> {
                     Some(&id),
                     &id,
                     &format!("{tree_path}.content{index}"),
+                    NodeContainerKind::Content,
                 )?);
             }
             children.push(BuiltNode {
@@ -200,6 +261,7 @@ impl<'a> NodeTreeBuilder<'a> {
                 kind: DocumentNodeKind::Content,
                 range: block.range(),
                 movable: false,
+                container_kind: NodeContainerKind::Content,
                 children: content_children,
             });
         }
@@ -315,6 +377,7 @@ fn insert_nested_semantic_node(
             kind: semantic.kind,
             range: semantic.range.clone(),
             movable: false,
+            container_kind: node.container_kind,
             children: semantic_children,
         });
         siblings.sort_by_key(|child| (child.range.start, child.range.end));
@@ -468,95 +531,6 @@ fn collect_outer_content_blocks<'a>(node: &LinkedNode<'a>, blocks: &mut Vec<Link
     }
 }
 
-fn collect_move_scopes<'a>(
-    nodes: &'a [BuiltNode],
-    scopes: &mut BTreeMap<String, Vec<&'a BuiltNode>>,
-) {
-    for node in nodes {
-        scopes
-            .entry(node.move_scope.clone())
-            .or_default()
-            .push(node);
-        collect_move_scopes(&node.children, scopes);
-    }
-    for siblings in scopes.values_mut() {
-        siblings.sort_by_key(|node| node.range.start);
-    }
-}
-
-fn create_move_plan(
-    source: &str,
-    siblings: &[&BuiltNode],
-    from_index: usize,
-    target_index: usize,
-    position: DocumentNodeMovePosition,
-) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    let mut order = (0..siblings.len()).collect::<Vec<_>>();
-    let moved_index = order.remove(from_index);
-    let target_in_remainder = order
-        .iter()
-        .position(|index| *index == target_index)
-        .ok_or_else(|| {
-            SourceMappingError::new("document node move target disappeared from its sibling scope")
-        })?;
-    let insertion_index = match position {
-        DocumentNodeMovePosition::Before => target_in_remainder,
-        DocumentNodeMovePosition::After => target_in_remainder + 1,
-    };
-    order.insert(insertion_index, moved_index);
-    if order.iter().copied().eq(0..siblings.len()) {
-        return Ok(None);
-    }
-
-    let changed_start = order
-        .iter()
-        .zip(0..order.len())
-        .position(|(actual, expected)| *actual != expected)
-        .unwrap_or(0);
-    let changed_end = order
-        .iter()
-        .zip(0..order.len())
-        .rposition(|(actual, expected)| *actual != expected)
-        .unwrap_or(changed_start);
-    let affected = &siblings[changed_start..=changed_end];
-    let edit_start = affected[0].range.start;
-    let edit_end = affected.last().unwrap().range.end;
-    let gaps = affected
-        .windows(2)
-        .map(|pair| source.get(pair[0].range.end..pair[1].range.start))
-        .collect::<Option<Vec<_>>>()
-        .ok_or_else(|| SourceMappingError::new("document node sibling ranges overlap"))?;
-    let reordered = &order[changed_start..=changed_end];
-    let mut replacement = String::new();
-    let mut moved_selection = None;
-    for (slot, original_index) in reordered.iter().copied().enumerate() {
-        let node = siblings[original_index];
-        let node_source = source
-            .get(node.range.clone())
-            .ok_or_else(|| SourceMappingError::new("document node range is invalid"))?;
-        let start = edit_start + replacement.len();
-        replacement.push_str(node_source);
-        if original_index == from_index {
-            moved_selection = Some(start..start + node_source.len());
-        }
-        if let Some(gap) = gaps.get(slot) {
-            replacement.push_str(gap);
-        }
-    }
-    let moved_selection = moved_selection.ok_or_else(|| {
-        SourceMappingError::new("document node move did not retain the moved node")
-    })?;
-    Ok(Some(SourceCommandPlan {
-        edits: vec![SourceCommandEdit {
-            start_offset: edit_start,
-            end_offset: edit_end,
-            replacement,
-        }],
-        selection_start_offset: moved_selection.start,
-        selection_end_offset: moved_selection.end,
-    }))
-}
-
 fn source_preview(source: &str, range: &Range<usize>) -> String {
     let normalized = source
         .get(range.clone())
@@ -697,6 +671,79 @@ raw
         assert_eq!(
             &moved[plan.selection_start_offset..plan.selection_end_offset],
             "= One"
+        );
+    }
+
+    #[test]
+    fn duplicates_a_node_below_with_the_sibling_separator_and_new_selection() {
+        let source = "= One\n\nAlpha\n\n= Two";
+        let nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let plan =
+            prepare_document_node_duplicate(source, FILE_PATH, SOURCE_REVISION, &nodes[0].id)
+                .unwrap()
+                .unwrap();
+        let duplicated = apply_plan(source, &plan);
+
+        assert_eq!(duplicated, "= One\n\n= One\n\nAlpha\n\n= Two");
+        assert_eq!(
+            &duplicated[plan.selection_start_offset..plan.selection_end_offset],
+            "= One"
+        );
+    }
+
+    #[test]
+    fn duplicates_list_items_and_nested_content_in_the_same_syntax_container() {
+        let list_source = "- One\n- Two";
+        let list_nodes = document_nodes(list_source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let list_plan = prepare_document_node_duplicate(
+            list_source,
+            FILE_PATH,
+            SOURCE_REVISION,
+            &list_nodes[0].id,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(apply_plan(list_source, &list_plan), "- One\n- One\n- Two");
+
+        let content_source = "#box[One\n\nTwo]";
+        let content_nodes = document_nodes(content_source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let children = &content_nodes[0].children[0].children;
+        let content_plan = prepare_document_node_duplicate(
+            content_source,
+            FILE_PATH,
+            SOURCE_REVISION,
+            &children[1].id,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            apply_plan(content_source, &content_plan),
+            "#box[One\n\nTwo\n\nTwo]"
+        );
+    }
+
+    #[test]
+    fn rejects_stale_duplicate_identity_and_an_ambiguous_single_list_body_child() {
+        let source = "One\n\nTwo";
+        let stale_nodes = document_nodes(source, FILE_PATH, SOURCE_REVISION - 1).unwrap();
+        assert!(
+            prepare_document_node_duplicate(
+                source,
+                FILE_PATH,
+                SOURCE_REVISION,
+                &stale_nodes[0].id,
+            )
+            .unwrap()
+            .is_none()
+        );
+
+        let list_source = "- only";
+        let list_nodes = document_nodes(list_source, FILE_PATH, SOURCE_REVISION).unwrap();
+        let body = &list_nodes[0].children[0];
+        assert!(
+            prepare_document_node_duplicate(list_source, FILE_PATH, SOURCE_REVISION, &body.id,)
+                .unwrap()
+                .is_none()
         );
     }
 

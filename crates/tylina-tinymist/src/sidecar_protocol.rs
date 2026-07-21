@@ -85,6 +85,13 @@ pub(crate) enum QueryInput {
         target_id: String,
         position: DocumentNodeMovePosition,
     },
+    #[serde(rename = "prepareDocumentNodeDuplicate")]
+    PrepareDocumentNodeDuplicate {
+        #[serde(rename = "filePath")]
+        file_path: String,
+        #[serde(rename = "nodeId")]
+        node_id: String,
+    },
     #[serde(rename = "compileToIncrementalSvgFrame")]
     CompileToIncrementalSvgFrame { full: bool },
     #[serde(rename = "prepareSourceEdit")]

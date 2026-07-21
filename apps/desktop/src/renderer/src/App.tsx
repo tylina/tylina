@@ -864,6 +864,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
             sidebarToolNavigation.documentNodes.cancelNodeMovePreview,
           onOpenDocumentNodeLens: sidebarToolNavigation.documentNodes.openNodeInLens,
           onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode,
+          onDuplicateDocumentNodeBelow:
+            sidebarToolNavigation.documentNodes.duplicateNodeBelow,
           onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow
         }}
       />

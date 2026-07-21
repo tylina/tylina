@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { createInitialEditorState, createSourcePaneState } from '../../../src/renderer/src/editor/state'
+import { DocumentNodesTree } from '../../../src/renderer/src/workspace/document-nodes'
 import { WorkspaceSidebarTools } from '../../../src/renderer/src/workspace/sidebar-tools'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -20,6 +21,55 @@ afterEach(() => {
 })
 
 describe('workspace document nodes tool', () => {
+  test('dismisses the node action toast instead of leaving it in the sidebar', async () => {
+    vi.useFakeTimers()
+    try {
+      const source = '= Heading'
+      const state = createInitialEditorState(source)
+      const filePath = state.workspace.mainFilePath
+      const heading = createNode({
+        id: 'root.0',
+        kind: 'heading',
+        preview: 'Heading',
+        range: createRange(filePath, 0, source.length, 0)
+      })
+      const container = document.createElement('div')
+      document.body.append(container)
+      root = createRoot(container)
+
+      await act(async () => root?.render(
+        <DocumentNodesTree
+          nodes={[heading]}
+          filePath={filePath}
+          source={source}
+          sourceRevision={state.workspace.sourceRevision}
+          selectedSourceRange={null}
+          onNavigate={vi.fn()}
+          onPreview={vi.fn()}
+          onCopy={vi.fn()}
+          onOpenInLens={vi.fn(async () => ({ status: 'unavailable' as const }))}
+          onPreviewMove={vi.fn(async () => undefined)}
+          onCancelMovePreview={vi.fn()}
+          onMove={vi.fn(async () => ({ status: 'noop' as const }))}
+          onDuplicateBelow={vi.fn(async () => ({ status: 'noop' as const }))}
+          onInsertBelow={vi.fn(async () => ({ status: 'noop' as const }))}
+        />
+      ))
+
+      act(() => container.querySelector<HTMLElement>('[data-document-node-id]')
+        ?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })))
+      act(() => container.querySelector<HTMLButtonElement>(
+        '[data-node-action="copy-source"]'
+      )?.click())
+      expect(container.textContent).toContain('Node source copied')
+
+      act(() => vi.advanceTimersByTime(2200))
+      expect(container.textContent).not.toContain('Node source copied')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('opens Nodes directly for an application-menu request', async () => {
     const source = '= Heading'
     const state = createInitialEditorState(source)
@@ -52,6 +102,7 @@ describe('workspace document nodes tool', () => {
           onPreviewDocumentNodeMove: vi.fn(async () => undefined),
           onCancelDocumentNodeMovePreview: vi.fn(),
           onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
+          onDuplicateDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
           onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
           onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))
         }}
@@ -60,6 +111,8 @@ describe('workspace document nodes tool', () => {
 
     expect(documentNodes).toHaveBeenCalledOnce()
     expect(container.querySelector('.workspaceSidebarToolPanel')?.textContent).toContain('Nodes')
+    expect(container.querySelector('.workspaceSidebarToolContent')?.getAttribute('data-tool'))
+      .toBe('nodes')
     expect(container.textContent).toContain('Heading')
   })
 
@@ -92,6 +145,7 @@ describe('workspace document nodes tool', () => {
     const onPreviewDocumentNode = vi.fn()
     const onCopy = vi.fn()
     const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
+    const onDuplicateDocumentNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
     const onPreviewDocumentNodeMove = vi.fn(async () => undefined)
     const onCancelDocumentNodeMovePreview = vi.fn()
     const onInsertDocumentNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
@@ -116,6 +170,7 @@ describe('workspace document nodes tool', () => {
         onPreviewDocumentNodeMove,
         onCancelDocumentNodeMovePreview,
         onMoveDocumentNode,
+        onDuplicateDocumentNodeBelow,
         onInsertDocumentNodeBelow,
         onOpenDocumentNodeLens
       }} />
@@ -222,7 +277,20 @@ describe('workspace document nodes tool', () => {
       clientY: 48
     })))
     expect(container.querySelector('[data-document-node-menu]')).toBeTruthy()
-    act(() => container.querySelector<HTMLButtonElement>('[data-node-action="copy"]')?.click())
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-node-action="duplicate-below"]')?.click()
+      await Promise.resolve()
+    })
+    expect(onDuplicateDocumentNodeBelow).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: heading.range,
+      nodeId: heading.id
+    })
+    expect(container.textContent).toContain('Node duplicated below')
+
+    act(() => headingRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
+    act(() => container.querySelector<HTMLButtonElement>('[data-node-action="copy-source"]')?.click())
     expect(onCopy).toHaveBeenCalledWith('= Heading')
     expect(container.textContent).toContain('Node source copied')
 

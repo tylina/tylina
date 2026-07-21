@@ -418,6 +418,9 @@ Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰�
   parser error 也保留为可选择节点，因此 Nodes 不依赖最近一次成功编译。
   同 revision 的成功 artifact 可以用 native element span 细化 Figure、Table 等类型，但不能按函数名或别名分类。
 
+Nodes 的文件信息与当前层级路径固定在树滚动区之外，不能覆盖或透出已经滚走的节点。
+只有节点树纵向滚动；节点保持紧凑列表密度，选中态使用轻量背景与边界，不显示成独立的大卡片。
+
 Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或同一 source 的多个 rendered occurrence
 误当成可重排的线性文档顺序。Hover 与当前节点边界只在 artifact 和 canonical identity 一致，
 且 provider target 具有真实几何时显示。Invisible source 的变量影响或 style provenance 不能冒充节点边界；
@@ -428,22 +431,37 @@ Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或
 其它 invisible、无可靠几何或跨文件结果进入 Split Source。
 Document 选区按同 file/revision 的 exact range 或最深 containing range 反向同步 Nodes；
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
-用户从 Nodes 显式选择 outer node 时，侧栏保留该 exact node，不能因 Document target 更深而立即改选 child node。
+用户从 Nodes 显式选择 outer node 时，侧栏保留该 exact node，
+不能因 Document target 更深而立即改选 child node。
 拖拽与 Alt/Option+方向键只允许重排 provider 证明属于同一 syntax container 的 sibling；
-provider 基于捕获的 canonical snapshot 生成一个 source plan，renderer 校验未过期后作为一次 undo action 提交。
-拖动经过新的有效候选位置时，把 provider plan 应用到临时 source snapshot，并实时重新编译 Document；
-这是真实排版 draft preview，不是 drag ghost。高频 drag-over 只允许一个 active request，并只保留最后候选。
-取消拖动恢复 canonical compile；drop 复用当前候选的已验证 plan，提交前不能改变 source、Monaco 或 history。
-节点只从显式 grip 开始拖动，避免点击或选择时误拖。右键与行末的单一“更多”入口打开同一组操作，
-包括精确复制该节点的 canonical source、在 Document 中选择、选择父节点、移动和下方新增。
-复制不能使用可丢弃的 preview，也必须拒绝 file/revision/range 已过期的节点。
-「通过 Lens 打开」先用当前 provider target 取得真实 rendered anchor，再以节点 exact range 建立 Lens；
+provider 基于捕获的 canonical snapshot 生成一个 source plan，
+renderer 校验未过期后作为一次 undo action 提交。
+拖动经过新的有效候选位置时，把 provider plan 应用到临时 source snapshot，
+并实时重新编译 Document；这是真实排版 draft preview，不是 drag ghost。
+高频 drag-over 只允许一个 active request，并只保留最后候选。
+Draft compile pending 时保留最近一次节点边界；
+成功后按 plan 中新 range 和 draft target 重新映射边界，
+不能因为进入 transient preview 就让被拖节点的反馈消失。
+取消拖动恢复 canonical compile；drop 复用当前候选的已验证 plan，
+提交前不能改变 source、Monaco 或 history。
+节点只从显式 grip 开始拖动，避免点击或选择时误拖。
+右键与行末的单一“更多”入口打开同一组操作，
+包括复制到下方、复制节点源码、在 Document 中选择、选择父节点、移动和下方新增。
+复制到下方由 provider 重新验证 opaque identity 和 syntax container，
+并作为一次 undo action 选中新副本；
+复制节点源码不能使用可丢弃的 preview，也必须拒绝 file/revision/range 已过期的节点。
+「通过 Lens 打开」先用当前 provider target 取得真实 rendered anchor，
+再以节点 exact range 建立 Lens；
 invisible、无可靠几何或过期节点明确拒绝，不能用 provenance box 或任意屏幕位置伪造 Lens anchor。
 新增操作与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；
 它原子插入真实空段落，等新 revision 的 Document caret mapping 就绪后打开 Quick Insert。
-IME preedit、Lens draft、placeholder、过期 revision 或跨 container move 都必须拒绝，不能猜测插入点。
-Document 中的 node boxes 和拖放指示只属于 transient view，不进入 source、history 或 preview artifact。
+IME preedit、Lens draft、placeholder、过期 revision 或跨 container move 都必须拒绝，
+不能猜测插入点。
+Document 中的 node boxes 和拖放指示只属于 transient view，
+不进入 source、history 或 preview artifact。
 Node box 使用均匀的细边界与轻底色，不能用左侧粗强调线伪装成 caret 或块控件。
+节点操作结果使用不改变侧栏布局的短暂提示；
+成功提示自动消失，不能常驻在文件标题下方。
 在 provider 能消除页面多重映射与非线性布局歧义前，不提供直接按 page-space 拖动文档块。
 
 字符 Symbol Picker 是独立插入工具，不属于侧栏 Nodes；从 Insert 菜单或 `Shift+Cmd/Ctrl+P` 打开，

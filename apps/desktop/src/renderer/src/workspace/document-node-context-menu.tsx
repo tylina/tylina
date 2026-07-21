@@ -3,7 +3,8 @@ import type { JSX, KeyboardEvent, RefObject } from 'react'
 import {
   IconArrowDown,
   IconArrowUp,
-  IconCopy,
+  IconClipboardCopy,
+  IconCopyPlus,
   IconEdit,
   IconFocusCentered,
   IconPlus,
@@ -29,6 +30,7 @@ export function DocumentNodeContextMenu({
   busy,
   onClose,
   onCopy,
+  onDuplicateBelow,
   onNavigate,
   onOpenInLens,
   onInsertBelow,
@@ -39,6 +41,7 @@ export function DocumentNodeContextMenu({
   busy: boolean
   onClose: () => void
   onCopy: (node: DocumentNode) => void
+  onDuplicateBelow: (node: DocumentNode) => void
   onNavigate: (node: DocumentNode) => void
   onOpenInLens: (node: DocumentNode) => void
   onInsertBelow: (node: DocumentNode) => void
@@ -94,8 +97,15 @@ export function DocumentNodeContextMenu({
         {nodeName}
       </div>
       <DocumentNodeMenuButton
-        action="copy"
-        icon={<IconCopy size={15} stroke={1.8} />}
+        action="duplicate-below"
+        disabled={busy || !node.movable}
+        icon={<IconCopyPlus size={15} stroke={1.8} />}
+        label={t('nodes.duplicateBelow')}
+        onClick={() => run(() => onDuplicateBelow(node))}
+      />
+      <DocumentNodeMenuButton
+        action="copy-source"
+        icon={<IconClipboardCopy size={15} stroke={1.8} />}
         label={t('nodes.copySource')}
         onClick={() => run(() => onCopy(node))}
       />

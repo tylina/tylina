@@ -51,6 +51,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   documentNodes: 'tylina:document-intelligence:document-nodes',
   prepareDocumentNodeMove: 'tylina:document-intelligence:prepare-document-node-move',
+  prepareDocumentNodeDuplicate:
+    'tylina:document-intelligence:prepare-document-node-duplicate',
   compileToIncrementalSvgFrame:
     'tylina:document-intelligence:compile-to-incremental-svg-frame',
   prepareSourceEdit: 'tylina:document-intelligence:prepare-source-edit',
@@ -132,6 +134,10 @@ export interface PrepareDocumentNodeMoveRequest extends DocumentNodesRequest {
   nodeId: string
   targetId: string
   position: DocumentNodeMovePosition
+}
+
+export interface PrepareDocumentNodeDuplicateRequest extends DocumentNodesRequest {
+  nodeId: string
 }
 
 export interface CompileToIncrementalSvgFrameRequest {
@@ -293,6 +299,9 @@ export interface TylinaApi {
     documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
     prepareDocumentNodeMove(
       request: PrepareDocumentNodeMoveRequest
+    ): Promise<SourceCommandPlan | null>
+    prepareDocumentNodeDuplicate(
+      request: PrepareDocumentNodeDuplicateRequest
     ): Promise<SourceCommandPlan | null>
     compileToIncrementalSvgFrame(
       request: CompileToIncrementalSvgFrameRequest

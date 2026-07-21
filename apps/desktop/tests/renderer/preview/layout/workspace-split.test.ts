@@ -223,6 +223,13 @@ describe('Typst preview layout CSS: workspace split', () => {
       .toContain('inset: 0;')
     expect(styles.match(/\.workspaceSidebarToolContent \{[\s\S]+?\n\}/)?.[0] ?? '')
       .toContain('padding: 8px 8px 48px;')
+    expect(
+      styles.match(/\.workspaceSidebarToolContent\[data-tool='nodes'\] \{[\s\S]+?\n\}/)?.[0] ?? ''
+    ).toContain('overflow: hidden;')
+    expect(styles.match(/\.documentNodesScope \{[\s\S]+?\n\}/)?.[0] ?? '')
+      .not.toContain('position: sticky;')
+    expect(styles.match(/\.documentNodesTree \{[\s\S]+?\n\}/)?.[0] ?? '')
+      .toContain('overflow-y: auto;')
     expect(styles).toContain('.appTitlebar')
     expect(styles).not.toContain('.appTitlebarCenter')
     expect(styles).not.toContain('.appTitlebarTitle')

@@ -40,6 +40,7 @@ import {
 } from './sidebar-tools-model'
 import { DocumentNodesTree } from './document-nodes'
 import type {
+  DocumentNodeDuplicateRequest,
   DocumentNodeInsertRequest,
   DocumentNodeLensOutcome,
   DocumentNodeLensRequest,
@@ -67,6 +68,9 @@ export interface WorkspaceSidebarTooling {
   onPreviewDocumentNode: (range: SourceRange | null) => void
   onMoveDocumentNode: (
     request: DocumentNodeMoveRequest
+  ) => Promise<DocumentNodeMoveOutcome>
+  onDuplicateDocumentNodeBelow: (
+    request: DocumentNodeDuplicateRequest
   ) => Promise<DocumentNodeMoveOutcome>
   onPreviewDocumentNodeMove: (request: DocumentNodeMoveRequest) => Promise<void>
   onCancelDocumentNodeMovePreview: () => void
@@ -252,7 +256,10 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
               <IconX size={14} stroke={1.9} />
             </button>
           </header>
-          <div className="workspaceSidebarToolContent">
+          <div
+            className="workspaceSidebarToolContent"
+            data-tool={activeTool}
+          >
             {status === 'loading' ? <p className="workspaceSidebarToolState">{t('tool.loading')}</p> : null}
             {status === 'failed' ? <p className="workspaceSidebarToolState isError">{error}</p> : null}
             {activeTool === 'bibliography' && status === 'ready' ? (
@@ -303,6 +310,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
                 onPreviewMove={tooling.onPreviewDocumentNodeMove}
                 onCancelMovePreview={tooling.onCancelDocumentNodeMovePreview}
                 onMove={tooling.onMoveDocumentNode}
+                onDuplicateBelow={tooling.onDuplicateDocumentNodeBelow}
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />
             ) : null}

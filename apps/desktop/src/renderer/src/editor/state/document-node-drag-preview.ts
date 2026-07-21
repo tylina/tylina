@@ -1,3 +1,5 @@
+import type { SourceRange } from '@tylina/document-intelligence'
+
 import type { EditorState } from '../types'
 
 export function applyDocumentNodeDragPreview(
@@ -6,12 +8,14 @@ export function applyDocumentNodeDragPreview(
     sessionId,
     filePath,
     sourceRevision,
-    draftSource
+    draftSource,
+    selectedSourceRange
   }: {
     sessionId: number
     filePath: string
     sourceRevision: number
     draftSource: string
+    selectedSourceRange: SourceRange
   }
 ): EditorState {
   if (state.workspace.sourceRevision !== sourceRevision) return state
@@ -34,7 +38,8 @@ export function applyDocumentNodeDragPreview(
       ? {
           ...activePatch,
           draftRevision: activePatch.draftRevision + 1,
-          draftSource
+          draftSource,
+          selectedSourceRange
         }
       : {
           kind: 'document-node-drag-preview',
@@ -43,7 +48,8 @@ export function applyDocumentNodeDragPreview(
           sourceRevision,
           filePath,
           originalSource,
-          draftSource
+          draftSource,
+          selectedSourceRange
         },
     documentComposition: null,
     documentAnchor: null,

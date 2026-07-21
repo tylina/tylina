@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/document-intelligence'
 import {
   canDocumentInteractWithSourceRange,
+  createEditorCompileWorkspace,
   type EditorState
 } from '../editor/state'
 
@@ -22,6 +23,11 @@ interface PendingNodePreview {
   key: string
   range: SourceRange
   state: EditorState
+}
+
+interface DocumentNodeDragFeedback {
+  key: string
+  boxes: RenderedSelectionBox[]
 }
 
 const DOCUMENT_NODE_PREVIEW_CACHE_LIMIT = 96
@@ -41,11 +47,13 @@ export function useDocumentNodeHoverPreview({
   previewNode: (range: SourceRange | null) => void
 } {
   const [previewBoxes, setPreviewBoxes] = useState<RenderedSelectionBox[]>([])
+  const [dragFeedback, setDragFeedback] = useState<DocumentNodeDragFeedback | null>(null)
   const requestIdRef = useRef(0)
   const pendingRef = useRef<PendingNodePreview | null>(null)
   const activeRef = useRef<PendingNodePreview | null>(null)
   const cacheRef = useRef(new Map<string, RenderedSelectionBox[]>())
   const sourceLensActive = hasActiveSourceLens()
+  const dragFeedbackKey = createDocumentNodeDragFeedbackKey(editorState)
 
   const drainQueue = useCallback(async (): Promise<void> => {
     if (activeRef.current || !api) return
@@ -141,7 +149,7 @@ export function useDocumentNodeHoverPreview({
     requestIdRef.current += 1
     pendingRef.current = null
     cacheRef.current.clear()
-    setPreviewBoxes([])
+    if (!editorState.documentNodeDragPreview) setPreviewBoxes([])
   }, [
     editorState.workspace.rootPath,
     editorState.workspace.sourceRevision,
@@ -154,7 +162,83 @@ export function useDocumentNodeHoverPreview({
     sourceLensActive
   ])
 
-  return { previewBoxes, previewNode }
+  useEffect(() => {
+    const patch = editorState.documentNodeDragPreview
+    if (!api || !patch || !dragFeedbackKey) {
+      if (!patch) setDragFeedback(null)
+      return
+    }
+    let disposed = false
+    const workspace = createEditorCompileWorkspace(editorState)
+    void api.documentTargetForSourceOffset({
+      workspace,
+      filePath: patch.selectedSourceRange.filePath,
+      offset: patch.selectedSourceRange.start.offset,
+      context: {
+        selectedStartOffset: patch.selectedSourceRange.start.offset,
+        selectedEndOffset: patch.selectedSourceRange.end.offset,
+        originStartOffset: patch.selectedSourceRange.start.offset,
+        originEndOffset: patch.selectedSourceRange.end.offset,
+        direction: 'right',
+        intent: 'select'
+      }
+    }).then((target) => {
+      const previewRange = !target || target.kind === 'invisibleSource'
+        ? null
+        : target.kind === 'text'
+          ? patch.selectedSourceRange
+          : target.range
+      return previewRange
+        ? api.renderedSelectionBoxesForSourceRange({
+            workspace,
+            filePath: previewRange.filePath,
+            startOffset: previewRange.start.offset,
+            endOffset: previewRange.end.offset
+          })
+        : []
+    }).then((boxes) => {
+      if (
+        !disposed &&
+        createDocumentNodeDragFeedbackKey(editorStateRef.current) === dragFeedbackKey
+      ) {
+        setDragFeedback({ key: dragFeedbackKey, boxes })
+      }
+    }).catch(() => {
+      if (
+        !disposed &&
+        createDocumentNodeDragFeedbackKey(editorStateRef.current) === dragFeedbackKey
+      ) {
+        setDragFeedback({ key: dragFeedbackKey, boxes: [] })
+      }
+    })
+    return () => {
+      disposed = true
+    }
+  }, [api, dragFeedbackKey, editorState, editorStateRef])
+
+  return {
+    previewBoxes: dragFeedback?.key === dragFeedbackKey ? dragFeedback.boxes : previewBoxes,
+    previewNode
+  }
+}
+
+function createDocumentNodeDragFeedbackKey(state: EditorState): string | null {
+  const patch = state.documentNodeDragPreview
+  if (!patch || state.compileStatus !== 'success' || state.preview.kind !== 'typst') return null
+  const workspace = createEditorCompileWorkspace(state)
+  if (
+    state.preview.snapshot.sourceRevision !== workspace.sourceRevision ||
+    state.preview.snapshot.renderGeneration !== workspace.renderGeneration
+  ) return null
+  return JSON.stringify([
+    patch.sessionId,
+    patch.draftRevision,
+    patch.filePath,
+    patch.selectedSourceRange.start.offset,
+    patch.selectedSourceRange.end.offset,
+    state.preview.snapshot.sourceRevision,
+    state.preview.snapshot.renderGeneration
+  ])
 }
 
 export function canPreviewDocumentNode(
