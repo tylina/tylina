@@ -85,13 +85,14 @@
   padding: 4px 7px;
   border-top: 1px solid var(--tylina-border-subtle);
   background: color-mix(in srgb, var(--tylina-surface-subtle) 96%, transparent);
-  opacity: 0;
+  opacity: 0.76;
   pointer-events: auto;
   transition: opacity 140ms ease;
 }
 
 .workspaceSidebarToolDock:hover,
-.workspaceSidebarToolDock:has(button:focus-visible) {
+.workspaceSidebarToolDock:has(button:focus-visible),
+.workspaceSidebarTools[data-active='true'] .workspaceSidebarToolDock {
   opacity: 1;
 }
 
@@ -391,18 +392,23 @@
 .documentNodes {
   display: grid;
   min-width: 0;
-  gap: 6px;
+  gap: 4px;
 }
 
 .documentNodesScope {
+  position: sticky;
+  z-index: 3;
+  top: 0;
   display: grid;
   grid-template-columns: 17px minmax(0, 1fr) auto;
   gap: 4px;
   align-items: center;
   min-width: 0;
-  padding: 3px 7px 8px;
+  padding: 4px 7px 7px;
   border-bottom: 1px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
+  background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
+  backdrop-filter: blur(8px);
 }
 
 .documentNodesScope > span {
@@ -488,7 +494,8 @@
 .documentNodesTree {
   display: grid;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
+  padding: 0 3px 4px;
 }
 
 .documentNodeBranch {
@@ -498,12 +505,12 @@
 .documentNodeRow {
   position: relative;
   display: grid;
-  grid-template-columns: 14px 13px minmax(0, 1fr);
+  grid-template-columns: 14px 12px minmax(0, 1fr);
   align-items: center;
   min-width: 0;
-  min-height: 38px;
-  padding: 2px 3px 2px calc(3px + var(--document-node-depth) * 13px);
-  border-radius: 5px;
+  min-height: 36px;
+  padding: 1px 2px 1px calc(2px + var(--document-node-depth) * 13px);
+  border-radius: 6px;
   color: var(--tylina-text);
   transition:
     background 90ms ease,
@@ -511,7 +518,8 @@
 }
 
 .documentNodeRow:hover,
-.documentNodeRow:focus-within {
+.documentNodeRow:focus-within,
+.documentNodeRow[data-context-open='true'] {
   background: var(--tylina-surface-hover);
 }
 
@@ -521,9 +529,7 @@
 
 .documentNodeRow[data-selected='true'] {
   background: color-mix(in srgb, var(--tylina-accent) 11%, var(--tylina-surface-raised));
-  box-shadow:
-    inset 2px 0 var(--tylina-accent),
-    inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 22%, transparent);
 }
 
 .documentNodeRow[data-selected='true'] .documentNodeSelect > svg,
@@ -532,7 +538,7 @@
 }
 
 .documentNodeRow:focus-within:not([data-selected='true']) {
-  box-shadow: inset 2px 0 color-mix(in srgb, var(--tylina-accent) 68%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 34%, transparent);
 }
 
 .documentNodeRow[data-dragging='true'],
@@ -569,7 +575,7 @@
   left: calc(9px + var(--document-node-depth) * 13px);
   width: 1px;
   background: var(--tylina-border-subtle);
-  opacity: 0.85;
+  opacity: 0.42;
   pointer-events: none;
 }
 
@@ -578,7 +584,7 @@
 }
 
 .documentNodeDisclosure,
-.documentNodeActions button,
+.documentNodeMenuTrigger,
 .documentNodeSelect {
   border: 0;
   color: inherit;
@@ -605,12 +611,15 @@
   height: 24px;
   color: var(--tylina-text-faint);
   cursor: grab;
-  opacity: 0.26;
+  opacity: 0;
+  transition: opacity 90ms ease;
   place-items: center;
 }
 
 .documentNodeRow:hover .documentNodeGrip,
-.documentNodeRow:focus-within .documentNodeGrip {
+.documentNodeRow:focus-within .documentNodeGrip,
+.documentNodeRow[data-context-open='true'] .documentNodeGrip,
+.documentNodeRow[data-selected='true'] .documentNodeGrip {
   opacity: 0.8;
 }
 
@@ -621,7 +630,7 @@
   align-items: center;
   min-width: 0;
   min-height: 34px;
-  padding: 2px 3px;
+  padding: 2px 25px 2px 3px;
   text-align: left;
 }
 
@@ -643,10 +652,25 @@
 }
 
 .documentNodeSelect strong {
+  font-size: 11px;
+  font-weight: 540;
+  line-height: 1.35;
+}
+
+.documentNodeRow:is(
+  [data-node-kind='binding'],
+  [data-node-kind='rule'],
+  [data-node-kind='import'],
+  [data-node-kind='include'],
+  [data-node-kind='code'],
+  [data-node-kind='raw']
+) .documentNodeSelect strong {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
-  font-weight: 560;
-  line-height: 1.35;
+}
+
+.documentNodeRow[data-node-kind='heading'] .documentNodeSelect strong {
+  font-weight: 660;
 }
 
 .documentNodeSelect small {
@@ -659,43 +683,64 @@
   color: var(--tylina-danger);
 }
 
-.documentNodeActions {
+.documentNodeMenuTrigger {
   position: absolute;
   top: 50%;
-  right: 3px;
+  right: 4px;
   display: grid;
-  grid-template-columns: repeat(3, 19px);
-  gap: 1px;
-  padding-left: 7px;
-  background: linear-gradient(90deg, transparent, var(--tylina-surface-hover) 7px);
+  width: 22px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
   opacity: 0;
   pointer-events: none;
   transform: translateY(-50%);
+  place-items: center;
 }
 
-.documentNodeRow:hover .documentNodeActions,
-.documentNodeRow:focus-within .documentNodeActions {
+.documentNodeRow:hover .documentNodeMenuTrigger,
+.documentNodeRow:focus-within .documentNodeMenuTrigger,
+.documentNodeRow[data-context-open='true'] .documentNodeMenuTrigger,
+.documentNodeRow[data-selected='true'] .documentNodeMenuTrigger {
   opacity: 1;
   pointer-events: auto;
 }
 
-.documentNodeActions button {
-  display: grid;
-  width: 19px;
-  height: 22px;
-  padding: 0;
-  border-radius: 4px;
-  color: var(--tylina-text-muted);
-  place-items: center;
-}
-
-.documentNodeActions button:hover:not(:disabled) {
+.documentNodeMenuTrigger:hover {
   color: var(--tylina-text);
   background: var(--tylina-surface-active);
 }
 
-.documentNodeActions button:disabled {
-  opacity: 0.2;
+.documentNodeContextMenu {
+  z-index: 24;
+  min-width: 210px;
+}
+
+.documentNodeContextMenuLabel {
+  overflow: hidden;
+  margin: 1px 7px 5px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: 10px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.documentNodeContextMenuButton {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+}
+
+.documentNodeContextMenuButton kbd {
+  color: var(--tylina-text-faint);
+  font-family: inherit;
+  font-size: 9px;
+}
+
+.documentNodeContextMenuButton:disabled {
+  opacity: 0.34;
 }
 
 

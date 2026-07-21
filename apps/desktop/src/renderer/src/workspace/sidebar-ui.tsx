@@ -70,6 +70,7 @@ export function WorkspaceSidebar({
   onShowWorkspacePathInfo = () => undefined,
   onOpenWorkspacePath = () => undefined,
   onCopyWorkspaceText = () => undefined,
+  nodesOpenRequestId = 0,
   tooling
 }: {
   model: WorkspaceSidebarModel
@@ -94,6 +95,7 @@ export function WorkspaceSidebar({
   onShowWorkspacePathInfo?: (path: string) => void
   onOpenWorkspacePath?: (path: string) => void
   onCopyWorkspaceText?: (text: string) => void
+  nodesOpenRequestId?: number
   tooling?: WorkspaceSidebarTooling
 }): JSX.Element {
   const { t } = useI18n()
@@ -123,6 +125,14 @@ export function WorkspaceSidebar({
     useState<WorkspaceTreeEditRequest | null>(null)
   const [workspaceDeleteDialogRequest, setWorkspaceDeleteDialogRequest] =
     useState<WorkspaceDeleteDialogRequest | null>(null)
+  const handledNodesOpenRequestRef = useRef(0)
+  const forwardedNodesOpenRequestId = !model.isCollapsed &&
+    nodesOpenRequestId > handledNodesOpenRequestRef.current
+      ? nodesOpenRequestId
+      : 0
+  if (forwardedNodesOpenRequestId > 0) {
+    handledNodesOpenRequestRef.current = forwardedNodesOpenRequestId
+  }
   const ViewIcon = createWorkspaceSidebarViewIcon(workspaceSidebarView)
   const filteredRecentEntries = filterWorkspaceRecentEntries(
     model.recentEntries,
@@ -446,7 +456,12 @@ export function WorkspaceSidebar({
             />
           ) : null}
           </div>
-          {tooling ? <WorkspaceSidebarTools tooling={tooling} /> : null}
+          {tooling ? (
+            <WorkspaceSidebarTools
+              tooling={tooling}
+              nodesOpenRequestId={forwardedNodesOpenRequestId}
+            />
+          ) : null}
           <WorkspaceSidebarResizeHandle />
         </>
       )}

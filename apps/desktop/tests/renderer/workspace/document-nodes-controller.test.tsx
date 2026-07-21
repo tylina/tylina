@@ -245,6 +245,94 @@ describe('document nodes controller', () => {
     expect(harness?.controller.previewBoxes).toEqual([])
   })
 
+  test('coalesces rapid node hover into one active and the latest pending provider request', async () => {
+    const source = 'One Two Three'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const ranges = [
+      createSourceRangeForSelection({
+        source,
+        mainFilePath: initial.workspace.mainFilePath,
+        selection: { start: 0, end: 3 }
+      })!,
+      createSourceRangeForSelection({
+        source,
+        mainFilePath: initial.workspace.mainFilePath,
+        selection: { start: 4, end: 7 }
+      })!,
+      createSourceRangeForSelection({
+        source,
+        mainFilePath: initial.workspace.mainFilePath,
+        selection: { start: 8, end: 13 }
+      })!
+    ]
+    const firstTarget = createDeferred<{ kind: 'visibleStructure'; range: typeof ranges[number] }>()
+    const boxes = [{ pageIndex: 0, x: 3, y: 4, width: 40, height: 12 }]
+    const api = createApi(null, boxes)
+    api.documentTargetForSourceOffset = vi.fn((request) => request.offset === 0
+      ? firstTarget.promise
+      : Promise.resolve({ kind: 'visibleStructure' as const, range: ranges[2] }))
+    await renderHarness(initial, api)
+
+    act(() => {
+      harness?.controller.previewNode(ranges[0])
+      harness?.controller.previewNode(ranges[1])
+      harness?.controller.previewNode(ranges[2])
+    })
+    expect(api.documentTargetForSourceOffset).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      firstTarget.resolve({ kind: 'visibleStructure', range: ranges[0] })
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(api.documentTargetForSourceOffset).toHaveBeenCalledTimes(2)
+    expect(api.documentTargetForSourceOffset).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: ranges[2].start.offset })
+    )
+    expect(api.renderedSelectionBoxesForSourceRange).toHaveBeenCalledTimes(1)
+    expect(harness?.controller.previewBoxes).toEqual(boxes)
+  })
+
+  test('opens an exact node range in Lens only after resolving a real rendered anchor', async () => {
+    const source = '= One\n\nTwo'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const range = createTestNodeRange(initial, source)
+    const boxes = [{ pageIndex: 0, x: 3, y: 4, width: 40, height: 12 }]
+    const openSourceLensDraft = vi.fn()
+    const api = createApi(null, boxes)
+    await renderHarness(initial, api, { openSourceLensDraft })
+
+    let outcome
+    await act(async () => {
+      outcome = await harness?.controller.openNodeInLens({
+        filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
+        range
+      })
+    })
+    expect(outcome).toEqual({ status: 'opened' })
+
+    expect(openSourceLensDraft).toHaveBeenCalledWith({
+      range,
+      value: '= One',
+      originalValue: '= One',
+      anchorBoxes: boxes,
+      sourceRevision: initial.workspace.sourceRevision,
+      languageVersion: 1
+    })
+    expect(harness?.state.selectedSourceRange).toEqual(range)
+    expect(harness?.state.selectedRenderedSelectionBoxes).toEqual(boxes)
+  })
+
   test('does not present provenance boxes as geometry for an invisible node', async () => {
     const source = 'Before\n\n#let answer = 42\n\nAfter'
     const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
@@ -263,7 +351,8 @@ describe('document nodes controller', () => {
       kind: 'invisibleSource' as const,
       range
     }))
-    await renderHarness(initial, api)
+    const openSourceLensDraft = vi.fn()
+    await renderHarness(initial, api, { openSourceLensDraft })
 
     await act(async () => {
       harness?.controller.previewNode(range)
@@ -271,6 +360,13 @@ describe('document nodes controller', () => {
     })
 
     expect(harness?.controller.previewBoxes).toEqual([])
+    expect(api.renderedSelectionBoxesForSourceRange).not.toHaveBeenCalled()
+    await expect(harness?.controller.openNodeInLens({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision,
+      range
+    })).resolves.toEqual({ status: 'unavailable' })
+    expect(openSourceLensDraft).not.toHaveBeenCalled()
     expect(api.renderedSelectionBoxesForSourceRange).not.toHaveBeenCalled()
   })
 
@@ -345,6 +441,7 @@ async function renderHarness(
   callbacks: {
     requestDocumentFocus?: () => void
     requestQuickInsert?: () => void
+    openSourceLensDraft?: Parameters<typeof useDocumentNodesController>[0]['openSourceLensDraft']
   } = {}
 ): Promise<void> {
   runtime = new EditorSourceRuntime({ workspace: initialState.workspace })
@@ -370,7 +467,8 @@ async function renderHarness(
       setEditorState: setState,
       sourceRepository: () => runtime!.repository,
       requestDocumentFocus: callbacks.requestDocumentFocus ?? (() => undefined),
-      requestQuickInsert: callbacks.requestQuickInsert ?? (() => undefined)
+      requestQuickInsert: callbacks.requestQuickInsert ?? (() => undefined),
+      openSourceLensDraft: callbacks.openSourceLensDraft ?? (() => undefined)
     })
     harness = { controller, state, setState }
     return null

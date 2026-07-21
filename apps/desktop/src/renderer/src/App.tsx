@@ -178,6 +178,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const workspaceView = useWorkspaceViewCommands({ applicationMenu, setEditorState })
   const {
     isWorkspaceSidebarCollapsed,
+    nodesOpenRequestId,
     isSlidesModeEnabled, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,
     openSplitViewForRecovery,
     toggleWorkspaceSidebar
@@ -496,7 +497,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
     requestQuickInsert: () => setQuickInsertOpenRequestId((id) => id + 1),
-    openSourceEditSurface: documentPrefixArea.openForSourceEdit
+    openSourceEditSurface: documentPrefixArea.openForSourceEdit,
+    openSourceLensDraft
   })
   const exportController = useExportController({
     api: exportApi,
@@ -822,6 +824,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel}
+        nodesOpenRequestId={nodesOpenRequestId}
         isSourceVisible={workspaceSessionSurfaceKind === 'editor' && shouldShowSplitSurface}
         onRequestOpenItem={handleRequestOpenItem}
         onCreateDraft={handleCreateDraftWorkspace}
@@ -855,6 +858,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           onInsertCitation: bibliographyController.insertCitation,
           onCopy: handleCopyWorkspaceText,
           onPreviewDocumentNode: sidebarToolNavigation.documentNodes.previewNode,
+          onOpenDocumentNodeLens: sidebarToolNavigation.documentNodes.openNodeInLens,
           onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode,
           onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow
         }}

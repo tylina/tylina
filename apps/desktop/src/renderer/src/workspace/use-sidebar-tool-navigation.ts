@@ -5,6 +5,7 @@ import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorState, SourceSelection } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import type { SourceEditSurfaceResolver } from '../editor/source-edit-surface'
+import type { SourceLensDraft } from '../source-lens/model'
 import { navigateFromWorkspaceSidebarTool } from './sidebar-tool-navigation'
 import { useDocumentNodesController } from './use-document-nodes-controller'
 
@@ -16,7 +17,8 @@ export function useWorkspaceSidebarToolNavigation({
   hasActiveSourceLens,
   sourceRepository,
   requestQuickInsert,
-  openSourceEditSurface
+  openSourceEditSurface,
+  openSourceLensDraft
 }: {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   editorState: EditorState
@@ -26,6 +28,7 @@ export function useWorkspaceSidebarToolNavigation({
   sourceRepository(): MonacoWorkspaceSourceRepository
   requestQuickInsert(): void
   openSourceEditSurface: SourceEditSurfaceResolver
+  openSourceLensDraft(draft: SourceLensDraft): void
 }): {
   documentFocusRequest: number
   navigate: (filePath: string, selection: SourceSelection) => void
@@ -75,7 +78,8 @@ export function useWorkspaceSidebarToolNavigation({
     setEditorState,
     sourceRepository: readSourceRepository,
     requestDocumentFocus,
-    requestQuickInsert: openQuickInsert
+    requestQuickInsert: openQuickInsert,
+    openSourceLensDraft
   })
 
   return { documentFocusRequest, navigate, documentNodes }

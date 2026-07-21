@@ -77,6 +77,7 @@ export function createApplicationMenuTemplate({
   onSetSplitView,
   onSetSlidesMode,
   onSetSidebarVisible,
+  onShowNodes,
   onSetTerminalVisible,
   onOpenPresenter,
   onUndo,
@@ -142,6 +143,7 @@ export function createApplicationMenuTemplate({
   onSetSplitView: (visible: boolean) => void
   onSetSlidesMode: (visible: boolean) => void
   onSetSidebarVisible: (visible: boolean) => void
+  onShowNodes: () => void
   onSetTerminalVisible: (visible: boolean) => void
   onOpenPresenter: () => void
   onUndo: () => void
@@ -399,6 +401,11 @@ export function createApplicationMenuTemplate({
           type: 'checkbox',
           checked: displayState.sidebarVisible,
           click: (item) => onSetSidebarVisible(item.checked)
+        },
+        {
+          label: translate(locale, 'menu.nodes'),
+          accelerator: 'CmdOrCtrl+Shift+N',
+          click: onShowNodes
         },
         {
           label: translate(locale, 'menu.terminal'),

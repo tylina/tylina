@@ -474,6 +474,7 @@ async function refreshApplicationMenu(): Promise<void> {
           APPLICATION_MENU_CHANNELS.setSidebarVisible,
           visible
         ),
+        onShowNodes: () => showRendererAction(APPLICATION_MENU_CHANNELS.showNodes),
         onSetTerminalVisible: (visible) => showRendererAction(
           WORKSPACE_TERMINAL_CHANNELS.setPanelOpen,
           visible

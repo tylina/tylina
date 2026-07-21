@@ -160,6 +160,9 @@ const api: TylinaApi = {
     onSetSidebarVisible(handler) {
       return onBooleanCommand(APPLICATION_MENU_CHANNELS.setSidebarVisible, handler)
     },
+    onShowNodes(handler) {
+      return onCommand(APPLICATION_MENU_CHANNELS.showNodes, handler)
+    },
     updateDisplayState(state) {
       ipcRenderer.send(APPLICATION_MENU_CHANNELS.updateDisplayState, state)
     },

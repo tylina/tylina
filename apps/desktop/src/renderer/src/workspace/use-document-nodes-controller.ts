@@ -11,6 +11,7 @@ import type {
   TylinaApi
 } from '../../../shared/document-intelligence'
 import {
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   canDocumentInteractWithSourceRange,
   createSourceRangeForSelection,
@@ -20,6 +21,7 @@ import {
 import { applyDocumentPlaceholderAnchorRange } from '../editor/state/document-targets'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import type { SourceLensDraft } from '../source-lens/model'
 
 type DocumentNodesControllerApi = Pick<
   TylinaApi['documentIntelligence'],
@@ -44,6 +46,15 @@ export interface DocumentNodeInsertRequest {
   range: SourceRange
 }
 
+export type DocumentNodeLensRequest = DocumentNodeInsertRequest
+
+export type DocumentNodeLensOutcome =
+  | { status: 'opened' }
+  | { status: 'unavailable' }
+  | { status: 'stale' }
+  | { status: 'blocked' }
+  | { status: 'failed'; detail: string }
+
 export type DocumentNodeMoveOutcome =
   | { status: 'applied' }
   | { status: 'noop' }
@@ -58,6 +69,12 @@ interface PendingNodeQuickInsert {
   offset: number
 }
 
+interface PendingNodePreview {
+  requestId: number
+  range: SourceRange
+  state: EditorState
+}
+
 export function useDocumentNodesController({
   api,
   hasActiveSourceLens,
@@ -66,7 +83,8 @@ export function useDocumentNodesController({
   setEditorState,
   sourceRepository,
   requestDocumentFocus,
-  requestQuickInsert
+  requestQuickInsert,
+  openSourceLensDraft
 }: {
   api: DocumentNodesControllerApi | undefined
   hasActiveSourceLens: () => boolean
@@ -76,62 +94,91 @@ export function useDocumentNodesController({
   sourceRepository(): MonacoWorkspaceSourceRepository
   requestDocumentFocus(): void
   requestQuickInsert(): void
+  openSourceLensDraft(draft: SourceLensDraft): void
 }): {
   selectedDocumentSourceRange: SourceRange | null
   previewBoxes: RenderedSelectionBox[]
   previewNode: (range: SourceRange | null) => void
+  openNodeInLens: (request: DocumentNodeLensRequest) => Promise<DocumentNodeLensOutcome>
   moveNode: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
   insertNodeBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
 } {
   const [previewBoxes, setPreviewBoxes] = useState<RenderedSelectionBox[]>([])
   const previewRequestIdRef = useRef(0)
+  const pendingPreviewRef = useRef<PendingNodePreview | null>(null)
+  const previewRequestActiveRef = useRef(false)
   const pendingQuickInsertRef = useRef<PendingNodeQuickInsert | null>(null)
   const sourceLensActive = hasActiveSourceLens()
 
+  const drainPreviewQueue = useCallback(async (): Promise<void> => {
+    if (previewRequestActiveRef.current || !api) return
+    previewRequestActiveRef.current = true
+    try {
+      let pending = pendingPreviewRef.current
+      while (pending) {
+        pendingPreviewRef.current = null
+        const { requestId, range, state } = pending
+        const workspace = state.workspace
+        try {
+          const target = await api.documentTargetForSourceOffset({
+            workspace,
+            filePath: range.filePath,
+            offset: range.start.offset,
+            context: {
+              selectedStartOffset: range.start.offset,
+              selectedEndOffset: range.end.offset,
+              originStartOffset: range.start.offset,
+              originEndOffset: range.end.offset,
+              direction: 'right',
+              intent: 'select'
+            }
+          })
+          if (previewRequestIdRef.current === requestId) {
+            const previewRange = !target || target.kind === 'invisibleSource'
+              ? null
+              : target.kind === 'text'
+                ? range
+                : target.range
+            const boxes = previewRange
+              ? await api.renderedSelectionBoxesForSourceRange({
+                  workspace,
+                  filePath: previewRange.filePath,
+                  startOffset: previewRange.start.offset,
+                  endOffset: previewRange.end.offset
+                })
+              : []
+            const current = editorStateRef.current
+            if (
+              previewRequestIdRef.current === requestId &&
+              current.workspace.rootPath === workspace.rootPath &&
+              current.workspace.sourceRevision === workspace.sourceRevision &&
+              current.workspace.renderGeneration === workspace.renderGeneration &&
+              canPreviewDocumentNode(current, range, hasActiveSourceLens())
+            ) setPreviewBoxes(boxes)
+          }
+        } catch {
+          if (previewRequestIdRef.current === requestId) setPreviewBoxes([])
+        }
+        pending = pendingPreviewRef.current
+      }
+    } finally {
+      previewRequestActiveRef.current = false
+    }
+  }, [api, editorStateRef, hasActiveSourceLens])
+
   const previewNode = useCallback((range: SourceRange | null): void => {
     const requestId = ++previewRequestIdRef.current
+    pendingPreviewRef.current = null
     setPreviewBoxes([])
     const state = editorStateRef.current
-    if (!range || !api || !canPreviewDocumentNode(state, range, sourceLensActive)) return
-    const workspace = state.workspace
-    void api.documentTargetForSourceOffset({
-      workspace,
-      filePath: range.filePath,
-      offset: range.start.offset,
-      context: {
-        selectedStartOffset: range.start.offset,
-        selectedEndOffset: range.end.offset,
-        originStartOffset: range.start.offset,
-        originEndOffset: range.end.offset,
-        direction: 'right',
-        intent: 'select'
-      }
-    }).then((target) => {
-      if (!target || target.kind === 'invisibleSource') return []
-      const previewRange = target.kind === 'text' ? range : target.range
-      return api.renderedSelectionBoxesForSourceRange({
-        workspace,
-        filePath: previewRange.filePath,
-        startOffset: previewRange.start.offset,
-        endOffset: previewRange.end.offset
-      })
-    }).then((boxes) => {
-      const current = editorStateRef.current
-      if (
-        previewRequestIdRef.current !== requestId ||
-        current.workspace.rootPath !== workspace.rootPath ||
-        current.workspace.sourceRevision !== workspace.sourceRevision ||
-        current.workspace.renderGeneration !== workspace.renderGeneration ||
-        !canPreviewDocumentNode(current, range, sourceLensActive)
-      ) return
-      setPreviewBoxes(boxes)
-    }).catch(() => {
-      if (previewRequestIdRef.current === requestId) setPreviewBoxes([])
-    })
-  }, [api, editorStateRef, sourceLensActive])
+    if (!range || !api || !canPreviewDocumentNode(state, range, hasActiveSourceLens())) return
+    pendingPreviewRef.current = { requestId, range, state }
+    void drainPreviewQueue()
+  }, [api, drainPreviewQueue, editorStateRef, hasActiveSourceLens])
 
   useEffect(() => {
     previewRequestIdRef.current += 1
+    pendingPreviewRef.current = null
     setPreviewBoxes([])
   }, [
     editorState.workspace.rootPath,
@@ -272,6 +319,7 @@ export function useDocumentNodesController({
       }
 
       previewRequestIdRef.current += 1
+      pendingPreviewRef.current = null
       setPreviewBoxes([])
       setEditorState((latest) => ({
         ...applySelectedSourceRange(
@@ -291,6 +339,109 @@ export function useDocumentNodesController({
       }
     }
   }, [api, editorStateRef, hasActiveSourceLens, setEditorState, sourceRepository])
+
+  const openNodeInLens = useCallback(async (
+    request: DocumentNodeLensRequest
+  ): Promise<DocumentNodeLensOutcome> => {
+    if (!api) return { status: 'failed', detail: 'Tinymist is not ready' }
+    const state = editorStateRef.current
+    if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
+    const repository = sourceRepository()
+    if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
+      return { status: 'blocked' }
+    }
+    const snapshot = repository.getSnapshot()
+    const file = snapshot.files.get(request.filePath)
+    if (snapshot.revision !== request.sourceRevision || !file) return { status: 'stale' }
+    const source = file.text.getText()
+    const selection = createSourceSelectionForRange({
+      source,
+      mainFilePath: request.filePath,
+      selectedSourceRange: request.range
+    })
+    if (!selection || selection.start === selection.end) return { status: 'stale' }
+    if (!canPreviewDocumentNode(state, request.range, false)) return { status: 'unavailable' }
+    const workspace = projectWorkspaceSourceSnapshot(state, snapshot).workspace
+
+    try {
+      const target = await api.documentTargetForSourceOffset({
+        workspace,
+        filePath: request.filePath,
+        offset: request.range.start.offset,
+        context: {
+          selectedStartOffset: request.range.start.offset,
+          selectedEndOffset: request.range.end.offset,
+          originStartOffset: request.range.start.offset,
+          originEndOffset: request.range.end.offset,
+          direction: 'right',
+          intent: 'select'
+        }
+      })
+      if (!target || target.kind === 'invisibleSource') return { status: 'unavailable' }
+      const anchorRange = target.kind === 'text' ? request.range : target.range
+      const boxes = await api.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: anchorRange.filePath,
+        startOffset: anchorRange.start.offset,
+        endOffset: anchorRange.end.offset
+      })
+      if (boxes.length === 0) return { status: 'unavailable' }
+
+      const current = editorStateRef.current
+      const currentSnapshot = repository.getSnapshot()
+      if (
+        sourceRepository() !== repository ||
+        currentSnapshot.id !== snapshot.id ||
+        currentSnapshot.revision !== snapshot.revision ||
+        current.workspace.rootPath !== workspace.rootPath ||
+        current.workspace.sourceRevision !== workspace.sourceRevision ||
+        current.workspace.renderGeneration !== workspace.renderGeneration ||
+        hasTransientSourceEditing(current, repository, hasActiveSourceLens)
+      ) return { status: 'stale' }
+
+      const draft: SourceLensDraft = {
+        range: request.range,
+        value: source.slice(selection.start, selection.end),
+        originalValue: source.slice(selection.start, selection.end),
+        anchorBoxes: boxes.map((box) => ({ ...box })),
+        sourceRevision: request.sourceRevision,
+        languageVersion: 1
+      }
+      previewRequestIdRef.current += 1
+      pendingPreviewRef.current = null
+      setPreviewBoxes([])
+      setEditorState((latest) => {
+        if (
+          latest.workspace.rootPath !== workspace.rootPath ||
+          latest.workspace.sourceRevision !== workspace.sourceRevision ||
+          latest.workspace.renderGeneration !== workspace.renderGeneration
+        ) return latest
+        const selected = applySelectedRenderedSelectionBoxes(
+          applySelectedSourceRange(latest, request.range),
+          boxes
+        )
+        return {
+          ...selected,
+          mode: selected.mode === 'source' ? 'split' : selected.mode,
+          activeEditingSurface: 'document'
+        }
+      })
+      openSourceLensDraft(draft)
+      return { status: 'opened' }
+    } catch (error) {
+      return {
+        status: 'failed',
+        detail: error instanceof Error ? error.message : String(error)
+      }
+    }
+  }, [
+    api,
+    editorStateRef,
+    hasActiveSourceLens,
+    openSourceLensDraft,
+    setEditorState,
+    sourceRepository
+  ])
 
   const insertNodeBelow = useCallback(async (
     request: DocumentNodeInsertRequest
@@ -382,6 +533,7 @@ export function useDocumentNodesController({
         }
       }
       previewRequestIdRef.current += 1
+      pendingPreviewRef.current = null
       setPreviewBoxes([])
       setEditorState((latest) => {
         const selected = applySelectedSourceRange(
@@ -422,6 +574,7 @@ export function useDocumentNodesController({
       : null,
     previewBoxes,
     previewNode,
+    openNodeInLens,
     moveNode,
     insertNodeBelow
   }

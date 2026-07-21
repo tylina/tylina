@@ -110,6 +110,12 @@ renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，�
 跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，不能降级成 renderer splice。
 节点下方新增同样请求 provider `insertParagraphBelow` plan，先提交一个真实空段落；
 Document 为新 caret 使用 preview-only placeholder，等新 revision 的 rendered mapping 到达后再打开 Quick Insert。
+节点右键菜单与行末“更多”入口共享同一操作模型。复制节点只读取同 file/revision 下 exact range 对应的
+canonical source slice；source preview 只用于显示，不能进入 clipboard。移动和新增仍走上述 provider plan，
+选择节点或父节点仍走统一 Document navigation policy。节点只能从显式 drag grip 开始 pointer drag。
+显式「通过 Lens 打开」仍先请求同 revision 的 Document target。Text、visible 或 coarse target 只有取得真实
+rendered boxes 后才能把 node exact range 交给 Lens；invisible、无几何、跨文件或过期结果拒绝，
+不能把 style provenance、旧 selection boxes 或 renderer 坐标降级成 anchor。
 
 ## Target 类型
 

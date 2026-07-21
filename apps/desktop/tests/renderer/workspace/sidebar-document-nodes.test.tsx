@@ -20,12 +20,53 @@ afterEach(() => {
 })
 
 describe('workspace document nodes tool', () => {
+  test('opens Nodes directly for an application-menu request', async () => {
+    const source = '= Heading'
+    const state = createInitialEditorState(source)
+    const filePath = state.workspace.mainFilePath
+    const documentNodes = vi.fn(async () => [createNode({
+      id: 'root.0',
+      kind: 'heading',
+      preview: 'Heading',
+      range: createRange(filePath, 0, source.length, 0)
+    })])
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <WorkspaceSidebarTools
+        nodesOpenRequestId={1}
+        tooling={{
+          session: null,
+          workspace: state.workspace,
+          document: createSourcePaneState(state).document,
+          bibliographyApi: undefined,
+          documentNodesApi: { documentNodes },
+          bibliographyInsertionState: { stage: 'idle' },
+          selectedDocumentSourceRange: null,
+          onNavigate: vi.fn(),
+          onInsertCitation: vi.fn(),
+          onCopy: vi.fn(),
+          onPreviewDocumentNode: vi.fn(),
+          onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
+          onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
+          onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))
+        }}
+      />
+    ))
+
+    expect(documentNodes).toHaveBeenCalledOnce()
+    expect(container.querySelector('.workspaceSidebarToolPanel')?.textContent).toContain('Nodes')
+    expect(container.textContent).toContain('Heading')
+  })
+
   test('replaces Symbols, renders nested AST nodes, previews, selects, and moves siblings', async () => {
     const source = '= Heading\n\nParagraph\n\n#figure([Caption])'
     const state = createInitialEditorState(source)
     const filePath = state.workspace.mainFilePath
     const heading = createNode({
-      id: 'root.0', kind: 'heading', preview: '= Heading',
+      id: 'root.0', kind: 'heading', preview: 'Heading',
       range: createRange(filePath, 0, 9, 0)
     })
     const paragraph = createNode({
@@ -47,8 +88,10 @@ describe('workspace document nodes tool', () => {
     const nodes = [heading, paragraph, figure]
     const onNavigate = vi.fn()
     const onPreviewDocumentNode = vi.fn()
+    const onCopy = vi.fn()
     const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
     const onInsertDocumentNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
+    const onOpenDocumentNodeLens = vi.fn(async () => ({ status: 'opened' as const }))
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
@@ -64,10 +107,11 @@ describe('workspace document nodes tool', () => {
         selectedDocumentSourceRange: createRange(filePath, 33, 33, 4),
         onNavigate,
         onInsertCitation: vi.fn(),
-        onCopy: vi.fn(),
+        onCopy,
         onPreviewDocumentNode,
         onMoveDocumentNode,
-        onInsertDocumentNodeBelow
+        onInsertDocumentNodeBelow,
+        onOpenDocumentNodeLens
       }} />
     ))
 
@@ -84,7 +128,7 @@ describe('workspace document nodes tool', () => {
       await Promise.resolve()
     })
 
-    expect(container.textContent).toContain('= Heading')
+    expect(container.textContent).toContain('Heading')
     expect(container.textContent).toContain('#figure([Caption])')
     expect(container.textContent).toContain('Line 1')
     expect(container.querySelectorAll('[data-document-node-id]').length).toBe(5)
@@ -133,8 +177,30 @@ describe('workspace document nodes tool', () => {
     act(() => headingRow.querySelector<HTMLButtonElement>('.documentNodeSelect')?.click())
     expect(onNavigate).toHaveBeenCalledWith(filePath, { start: 0, end: 9 })
 
+    act(() => headingRow.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true,
+      clientX: 32,
+      clientY: 48
+    })))
+    expect(container.querySelector('[data-document-node-menu]')).toBeTruthy()
+    act(() => container.querySelector<HTMLButtonElement>('[data-node-action="copy"]')?.click())
+    expect(onCopy).toHaveBeenCalledWith('= Heading')
+    expect(container.textContent).toContain('Node source copied')
+
+    act(() => headingRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
     await act(async () => {
-      headingRow.querySelector<HTMLButtonElement>('[data-node-insert="below"]')?.click()
+      container.querySelector<HTMLButtonElement>('[data-node-action="open-lens"]')?.click()
+      await Promise.resolve()
+    })
+    expect(onOpenDocumentNodeLens).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: heading.range
+    })
+
+    act(() => headingRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-node-action="insert-below"]')?.click()
       await Promise.resolve()
     })
     expect(onInsertDocumentNodeBelow).toHaveBeenCalledWith({
@@ -158,8 +224,9 @@ describe('workspace document nodes tool', () => {
       range: heading.range
     })
 
+    act(() => headingRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
     await act(async () => {
-      headingRow.querySelector<HTMLButtonElement>('[data-node-move="down"]')?.click()
+      container.querySelector<HTMLButtonElement>('[data-node-action="move-down"]')?.click()
       await Promise.resolve()
     })
     expect(onMoveDocumentNode).toHaveBeenCalledWith({
@@ -170,14 +237,36 @@ describe('workspace document nodes tool', () => {
       targetId: 'root.1',
       position: 'after'
     })
-    expect(headingRow.getAttribute('draggable')).toBe('true')
+    expect(headingRow.getAttribute('draggable')).toBeNull()
+    expect(
+      headingRow.querySelector<HTMLElement>('.documentNodeGrip')?.getAttribute('draggable')
+    ).toBe('true')
+
+    act(() => captionRow.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      shiftKey: true,
+      key: 'F10'
+    })))
+    expect(container.querySelector('[data-document-node-menu]')).toBeTruthy()
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-node-action="select-parent"]'
+    )?.click())
+    expect(onNavigate).toHaveBeenCalledWith(filePath, {
+      start: figure.children[0].range.start.offset,
+      end: figure.children[0].range.end.offset
+    })
+
+    act(() => headingRow.querySelector<HTMLButtonElement>('[data-node-menu]')?.click())
+    expect(container.querySelector('[data-document-node-menu]')).toBeTruthy()
+    act(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
+    expect(container.querySelector('[data-document-node-menu]')).toBeNull()
 
     onMoveDocumentNode.mockClear()
     const paragraphRow = container.querySelector<HTMLElement>(
       '[data-document-node-id="root.1"]'
     )!
     const dataTransfer = new DataTransfer()
-    act(() => paragraphRow.dispatchEvent(new DragEvent('dragstart', {
+    act(() => paragraphRow.querySelector('.documentNodeGrip')?.dispatchEvent(new DragEvent('dragstart', {
       bubbles: true,
       dataTransfer
     })))

@@ -3,8 +3,6 @@ import type { CSSProperties, DragEvent, JSX, KeyboardEvent } from 'react'
 import {
   IconAdjustmentsHorizontal,
   IconAlertTriangle,
-  IconArrowDown,
-  IconArrowUp,
   IconBox,
   IconBraces,
   IconChevronDown,
@@ -19,9 +17,9 @@ import {
   IconListNumbers,
   IconMath,
   IconMessageCode,
+  IconDots,
   IconPhoto,
   IconPilcrow,
-  IconPlus,
   IconQuote,
   IconTable,
   IconVariable,
@@ -30,8 +28,14 @@ import {
 import type { DocumentNode, SourceRange } from '@tylina/document-intelligence'
 
 import { useI18n } from '../app/locale'
+import {
+  DocumentNodeContextMenu,
+  type DocumentNodeContextMenuState
+} from './document-node-context-menu'
 import type {
   DocumentNodeInsertRequest,
+  DocumentNodeLensOutcome,
+  DocumentNodeLensRequest,
   DocumentNodeMoveOutcome,
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
@@ -54,19 +58,25 @@ interface DocumentNodeEntry {
 export function DocumentNodesTree({
   nodes,
   filePath,
+  source,
   sourceRevision,
   selectedSourceRange,
   onNavigate,
   onPreview,
+  onCopy,
+  onOpenInLens,
   onMove,
   onInsertBelow
 }: {
   nodes: DocumentNode[]
   filePath: string
+  source: string
   sourceRevision: number
   selectedSourceRange: SourceRange | null
   onNavigate: (node: DocumentNode) => void
   onPreview: (range: SourceRange | null) => void
+  onCopy: (text: string) => void
+  onOpenInLens: (request: DocumentNodeLensRequest) => Promise<DocumentNodeLensOutcome>
   onMove: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
   onInsertBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
 }): JSX.Element {
@@ -77,11 +87,14 @@ export function DocumentNodesTree({
   const [draggedNode, setDraggedNode] = useState<DraggedNode | null>(null)
   const [dropHint, setDropHint] = useState<DropHint | null>(null)
   const [movingNodeId, setMovingNodeId] = useState<string | null>(null)
+  const [openingLensNodeId, setOpeningLensNodeId] = useState<string | null>(null)
+  const [contextMenu, setContextMenu] = useState<DocumentNodeContextMenuState | null>(null)
   const [notice, setNotice] = useState<{
     kind: 'success' | 'error'
     message: string
   } | null>(null)
-  const moveRequestIdRef = useRef(0)
+  const nodeActionRequestIdRef = useRef(0)
+  const contextMenuRef = useRef<HTMLDivElement | null>(null)
   const nodeElementsRef = useRef(new Map<string, HTMLElement>())
 
   const nodeIdentity = useMemo(() => collectNodeIds(nodes).join('\u0000'), [nodes])
@@ -101,7 +114,25 @@ export function DocumentNodesTree({
     setDraggedNode(null)
     setDropHint(null)
     setMovingNodeId(null)
+    setOpeningLensNodeId(null)
+    setContextMenu(null)
   }, [nodeIdentity, nodes])
+
+  useEffect(() => {
+    if (!contextMenu) return
+    const closeOnOutsidePointerDown = (event: PointerEvent): void => {
+      const target = event.target
+      if (target instanceof Node && contextMenuRef.current?.contains(target)) return
+      setContextMenu(null)
+    }
+    const closeOnWindowBlur = (): void => setContextMenu(null)
+    window.addEventListener('pointerdown', closeOnOutsidePointerDown, true)
+    window.addEventListener('blur', closeOnWindowBlur)
+    return () => {
+      window.removeEventListener('pointerdown', closeOnOutsidePointerDown, true)
+      window.removeEventListener('blur', closeOnWindowBlur)
+    }
+  }, [contextMenu])
 
   useEffect(() => {
     if (selectedAncestorIds.size === 0) return
@@ -120,7 +151,7 @@ export function DocumentNodesTree({
   }, [selectedNodeId, selectedPathIdentity])
 
   useEffect(() => () => {
-    moveRequestIdRef.current += 1
+    nodeActionRequestIdRef.current += 1
     onPreview(null)
   }, [onPreview])
 
@@ -140,7 +171,7 @@ export function DocumentNodesTree({
       node.id === target.id ||
       node.moveScope !== target.moveScope
     ) return
-    const requestId = ++moveRequestIdRef.current
+    const requestId = ++nodeActionRequestIdRef.current
     setMovingNodeId(node.id)
     setNotice(null)
     onPreview(null)
@@ -152,21 +183,46 @@ export function DocumentNodesTree({
       targetId: target.id,
       position
     })
-    if (moveRequestIdRef.current !== requestId) return
+    if (nodeActionRequestIdRef.current !== requestId) return
     setMovingNodeId(null)
     setNotice(createMoveNotice(outcome, t))
   }
 
   const requestInsertBelow = async (node: DocumentNode): Promise<void> => {
     if (movingNodeId || !node.movable) return
-    const requestId = ++moveRequestIdRef.current
+    const requestId = ++nodeActionRequestIdRef.current
     setMovingNodeId(node.id)
     setNotice(null)
     onPreview(null)
     const outcome = await onInsertBelow({ filePath, sourceRevision, range: node.range })
-    if (moveRequestIdRef.current !== requestId) return
+    if (nodeActionRequestIdRef.current !== requestId) return
     setMovingNodeId(null)
     setNotice(createInsertNotice(outcome, t))
+  }
+
+  const copyNodeSource = (node: DocumentNode): void => {
+    const nodeSource = readDocumentNodeSource(node, filePath, sourceRevision, source)
+    if (nodeSource === null) {
+      setNotice({ kind: 'error', message: t('nodes.stale') })
+      return
+    }
+    onCopy(nodeSource)
+    setNotice({ kind: 'success', message: t('nodes.copied') })
+  }
+
+  const requestOpenInLens = async (node: DocumentNode): Promise<void> => {
+    if (openingLensNodeId || movingNodeId) return
+    const requestId = ++nodeActionRequestIdRef.current
+    setOpeningLensNodeId(node.id)
+    setNotice(null)
+    const outcome = await onOpenInLens({
+      filePath,
+      sourceRevision,
+      range: node.range
+    })
+    if (nodeActionRequestIdRef.current !== requestId) return
+    setOpeningLensNodeId(null)
+    setNotice(createLensNotice(outcome, t))
   }
 
   return (
@@ -189,7 +245,7 @@ export function DocumentNodesTree({
         <span>{fileBasename(filePath)}</span>
         <small>{t('nodes.sourceOrder')}</small>
       </div>
-      {selectedEntry ? (
+      {selectedEntry && selectedEntry.path.length > 1 ? (
         <div className="documentNodesSelectionPath">
           <small>{t('nodes.selectionPath')}</small>
           <div>
@@ -234,6 +290,7 @@ export function DocumentNodesTree({
           parentNode={null}
           selectedNodeId={selectedNodeId}
           selectedAncestorIds={selectedAncestorIds}
+          contextMenuNodeId={contextMenu?.node.id ?? null}
           onToggle={(nodeId) => setExpandedNodes((current) => toggleSetItem(current, nodeId))}
           onNavigate={onNavigate}
           onPreview={onPreview}
@@ -243,6 +300,7 @@ export function DocumentNodesTree({
           }}
           onMove={(node, target, position) => void requestMove(node, target, position)}
           onInsertBelow={(node) => void requestInsertBelow(node)}
+          onOpenContextMenu={setContextMenu}
           onDragStart={(event, node) => {
             if (!node.movable || movingNodeId) {
               event.preventDefault()
@@ -288,6 +346,19 @@ export function DocumentNodesTree({
           }}
         />
       </div>
+      {contextMenu ? (
+        <DocumentNodeContextMenu
+          menuRef={contextMenuRef}
+          state={contextMenu}
+          busy={Boolean(movingNodeId || openingLensNodeId)}
+          onClose={() => setContextMenu(null)}
+          onCopy={copyNodeSource}
+          onNavigate={onNavigate}
+          onOpenInLens={(node) => void requestOpenInLens(node)}
+          onInsertBelow={(node) => void requestInsertBelow(node)}
+          onMove={(node, target, position) => void requestMove(node, target, position)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -302,12 +373,14 @@ function DocumentNodeLevel({
   parentNode,
   selectedNodeId,
   selectedAncestorIds,
+  contextMenuNodeId,
   onToggle,
   onNavigate,
   onPreview,
   onNodeElement,
   onMove,
   onInsertBelow,
+  onOpenContextMenu,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -322,6 +395,7 @@ function DocumentNodeLevel({
   parentNode: DocumentNode | null
   selectedNodeId: string | null
   selectedAncestorIds: Set<string>
+  contextMenuNodeId: string | null
   onToggle: (nodeId: string) => void
   onNavigate: (node: DocumentNode) => void
   onPreview: (range: SourceRange | null) => void
@@ -332,6 +406,7 @@ function DocumentNodeLevel({
     position: DocumentNodeMoveRequest['position']
   ) => void
   onInsertBelow: (node: DocumentNode) => void
+  onOpenContextMenu: (state: DocumentNodeContextMenuState) => void
   onDragStart: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
   onDragOver: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
   onDragLeave: (event: DragEvent<HTMLElement>, node: DocumentNode) => void
@@ -355,6 +430,14 @@ function DocumentNodeLevel({
         const nodeName = node.preview || documentNodeKindLabel(node.kind, t)
         const isMoving = movingNodeId === node.id
         const isSelected = selectedNodeId === node.id
+        const openContextMenu = (x: number, y: number): void => onOpenContextMenu({
+          x,
+          y,
+          node,
+          parentNode,
+          previousNode: previous ?? null,
+          nextNode: next ?? null
+        })
         return (
           <div
             className="documentNodeBranch"
@@ -373,6 +456,7 @@ function DocumentNodeLevel({
               data-selection-ancestor={selectedAncestorIds.has(node.id) ? 'true' : 'false'}
               data-dragging={draggedNode?.id === node.id ? 'true' : 'false'}
               data-moving={isMoving ? 'true' : 'false'}
+              data-context-open={contextMenuNodeId === node.id ? 'true' : 'false'}
               data-drop-before={
                 dropHint?.targetId === node.id && dropHint.position === 'before'
                   ? 'true'
@@ -383,11 +467,14 @@ function DocumentNodeLevel({
                   ? 'true'
                   : 'false'
               }
-              draggable={node.movable && !movingNodeId}
               style={{ '--document-node-depth': depth } as CSSProperties}
               onMouseEnter={() => onPreview(node.range)}
               onFocus={() => onPreview(node.range)}
-              onDragStart={(event) => onDragStart(event, node)}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                openContextMenu(event.clientX, event.clientY)
+              }}
               onDragOver={(event) => onDragOver(event, node)}
               onDragLeave={(event) => onDragLeave(event, node)}
               onDrop={(event) => onDrop(event, node)}
@@ -401,7 +488,11 @@ function DocumentNodeLevel({
                 parentNode,
                 onNavigate,
                 onMove,
-                onInsertBelow
+                onInsertBelow,
+                onOpenContextMenu: (event) => {
+                  const bounds = event.currentTarget.getBoundingClientRect()
+                  openContextMenu(bounds.left + 24, bounds.top + 24)
+                }
               })}
             >
               <span className="documentNodeRail" aria-hidden="true" />
@@ -418,7 +509,13 @@ function DocumentNodeLevel({
                     : <IconChevronRight size={13} stroke={1.8} />}
                 </button>
               ) : <span className="documentNodeDisclosureSpacer" />}
-              <span className="documentNodeGrip" title={t('nodes.drag')} aria-hidden="true">
+              <span
+                className="documentNodeGrip"
+                title={t('nodes.drag')}
+                aria-hidden="true"
+                draggable={node.movable && !movingNodeId}
+                onDragStart={(event) => onDragStart(event, node)}
+              >
                 {node.movable ? <IconGripVertical size={13} stroke={1.7} /> : null}
               </span>
               <button
@@ -437,38 +534,20 @@ function DocumentNodeLevel({
                   </small>
                 </span>
               </button>
-              <span className="documentNodeActions">
-                <button
-                  type="button"
-                  data-node-insert="below"
-                  disabled={!node.movable || Boolean(movingNodeId)}
-                  title={t('nodes.addBelow', { name: nodeName })}
-                  aria-label={t('nodes.addBelow', { name: nodeName })}
-                  onClick={() => onInsertBelow(node)}
-                >
-                  <IconPlus size={12} stroke={1.8} />
-                </button>
-                <button
-                  type="button"
-                  data-node-move="up"
-                  disabled={!canMoveUp || Boolean(movingNodeId)}
-                  title={t('nodes.moveUp', { name: nodeName })}
-                  aria-label={t('nodes.moveUp', { name: nodeName })}
-                  onClick={() => previous && onMove(node, previous, 'before')}
-                >
-                  <IconArrowUp size={12} stroke={1.8} />
-                </button>
-                <button
-                  type="button"
-                  data-node-move="down"
-                  disabled={!canMoveDown || Boolean(movingNodeId)}
-                  title={t('nodes.moveDown', { name: nodeName })}
-                  aria-label={t('nodes.moveDown', { name: nodeName })}
-                  onClick={() => next && onMove(node, next, 'after')}
-                >
-                  <IconArrowDown size={12} stroke={1.8} />
-                </button>
-              </span>
+              <button
+                className="documentNodeMenuTrigger"
+                type="button"
+                data-node-menu
+                title={t('nodes.moreActions', { name: nodeName })}
+                aria-label={t('nodes.moreActions', { name: nodeName })}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  const bounds = event.currentTarget.getBoundingClientRect()
+                  openContextMenu(bounds.right, bounds.bottom + 2)
+                }}
+              >
+                <IconDots size={14} stroke={1.8} />
+              </button>
             </div>
             {isExpanded ? (
               <div role="group">
@@ -482,12 +561,14 @@ function DocumentNodeLevel({
                   parentNode={node}
                   selectedNodeId={selectedNodeId}
                   selectedAncestorIds={selectedAncestorIds}
+                  contextMenuNodeId={contextMenuNodeId}
                   onToggle={onToggle}
                   onNavigate={onNavigate}
                   onPreview={onPreview}
                   onNodeElement={onNodeElement}
                   onMove={onMove}
                   onInsertBelow={onInsertBelow}
+                  onOpenContextMenu={onOpenContextMenu}
                   onDragStart={onDragStart}
                   onDragOver={onDragOver}
                   onDragLeave={onDragLeave}
@@ -512,7 +593,8 @@ function handleNodeKeyDown({
   parentNode,
   onNavigate,
   onMove,
-  onInsertBelow
+  onInsertBelow,
+  onOpenContextMenu
 }: {
   event: KeyboardEvent<HTMLElement>
   node: DocumentNode
@@ -528,7 +610,14 @@ function handleNodeKeyDown({
     position: DocumentNodeMoveRequest['position']
   ) => void
   onInsertBelow: (node: DocumentNode) => void
+  onOpenContextMenu: (event: KeyboardEvent<HTMLElement>) => void
 }): void {
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    event.preventDefault()
+    event.stopPropagation()
+    onOpenContextMenu(event)
+    return
+  }
   if (!event.altKey) return
   if (event.key === 'Enter') {
     event.preventDefault()
@@ -581,6 +670,23 @@ function createInsertNotice(
     return { kind: 'error', message: t('nodes.finishEditing') }
   }
   return { kind: 'error', message: outcome.detail || t('nodes.insertFailed') }
+}
+
+function createLensNotice(
+  outcome: DocumentNodeLensOutcome,
+  t: ReturnType<typeof useI18n>['t']
+): { kind: 'success' | 'error'; message: string } | null {
+  if (outcome.status === 'opened') return null
+  if (outcome.status === 'unavailable') {
+    return { kind: 'error', message: t('nodes.lensUnavailable') }
+  }
+  if (outcome.status === 'stale') {
+    return { kind: 'error', message: t('nodes.stale') }
+  }
+  if (outcome.status === 'blocked') {
+    return { kind: 'error', message: t('nodes.finishEditing') }
+  }
+  return { kind: 'error', message: outcome.detail || t('nodes.lensFailed') }
 }
 
 function documentNodeIcon(kind: DocumentNode['kind']): typeof IconPilcrow {
@@ -683,6 +789,25 @@ function containsSourceRange(container: SourceRange, selected: SourceRange): boo
 
 function sourceRangeLength(range: SourceRange): number {
   return range.end.offset - range.start.offset
+}
+
+function readDocumentNodeSource(
+  node: DocumentNode,
+  filePath: string,
+  sourceRevision: number,
+  source: string
+): string | null {
+  const { start, end } = node.range
+  if (
+    node.sourceRevision !== sourceRevision ||
+    node.range.filePath !== filePath ||
+    !Number.isInteger(start.offset) ||
+    !Number.isInteger(end.offset) ||
+    start.offset < 0 ||
+    start.offset > end.offset ||
+    end.offset > source.length
+  ) return null
+  return source.slice(start.offset, end.offset)
 }
 
 function findDocumentNode(nodes: DocumentNode[], id: string): DocumentNode | null {

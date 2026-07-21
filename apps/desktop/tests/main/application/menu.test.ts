@@ -42,6 +42,7 @@ describe('application menu', () => {
     const onSetSplitView = vi.fn()
     const onSetSlidesMode = vi.fn()
     const onSetSidebarVisible = vi.fn()
+    const onShowNodes = vi.fn()
     const onSetTerminalVisible = vi.fn()
     const onOpenPresenter = vi.fn()
     const onToggleTerminalMaximized = vi.fn()
@@ -115,6 +116,7 @@ describe('application menu', () => {
       onSetSplitView,
       onSetSlidesMode,
       onSetSidebarVisible,
+      onShowNodes,
       onSetTerminalVisible,
       onOpenPresenter,
       onQuickExportPdf,
@@ -267,21 +269,25 @@ describe('application menu', () => {
     expect(onOpenStatistics).toHaveBeenCalledOnce()
 
     const displayItems = expectSubmenuItems(menu.find((item) => item.label === 'Display'))
-    expect(displayItems.slice(0, 3).map((item) => ({
+    expect(displayItems.slice(0, 4).map((item) => ({
       label: item.label,
       type: item.type,
       checked: item.checked
     }))).toEqual([
       { label: 'Split View', type: 'checkbox', checked: false },
       { label: 'Sidebar', type: 'checkbox', checked: true },
+      { label: 'Nodes', type: undefined, checked: undefined },
       { label: 'Terminal', type: undefined, checked: undefined }
     ])
     displayItems[0].click?.({ checked: true } as never, undefined as never, {} as never)
     displayItems[1].click?.({ checked: false } as never, undefined as never, {} as never)
     expect(onSetSplitView).toHaveBeenCalledWith(true)
     expect(onSetSidebarVisible).toHaveBeenCalledWith(false)
+    expect(displayItems[2].accelerator).toBe('CmdOrCtrl+Shift+N')
+    displayItems[2].click?.({} as never, undefined as never, {} as never)
+    expect(onShowNodes).toHaveBeenCalledOnce()
 
-    const terminalItems = expectSubmenuItems(displayItems[2])
+    const terminalItems = expectSubmenuItems(displayItems[3])
     expect(terminalItems[0]).toMatchObject({
       label: 'Show Terminal',
       type: 'checkbox',
@@ -303,37 +309,37 @@ describe('application menu', () => {
     expect(onNextTerminal).toHaveBeenCalledOnce()
     expect(onToggleTerminalMaximized).toHaveBeenCalledOnce()
 
-    expect(displayItems[4].accelerator).toBe('CmdOrCtrl+P')
-    displayItems[4].click?.({} as never, undefined as never, {} as never)
+    expect(displayItems[5].accelerator).toBe('CmdOrCtrl+P')
+    displayItems[5].click?.({} as never, undefined as never, {} as never)
     expect(onTogglePrefixArea).toHaveBeenCalledOnce()
-    expect(displayItems[5]).toMatchObject({
+    expect(displayItems[6]).toMatchObject({
       label: 'Slides Mode',
       type: 'checkbox',
       checked: false,
       accelerator: 'CmdOrCtrl+F5'
     })
-    displayItems[5].click?.({ checked: true } as never, undefined as never, {} as never)
+    displayItems[6].click?.({ checked: true } as never, undefined as never, {} as never)
     expect(onSetSlidesMode).toHaveBeenCalledWith(true)
-    expect(displayItems[6].accelerator).toBe('F5')
-    displayItems[6].click?.({} as never, undefined as never, {} as never)
+    expect(displayItems[7].accelerator).toBe('F5')
+    displayItems[7].click?.({} as never, undefined as never, {} as never)
     expect(onOpenPresenter).toHaveBeenCalledOnce()
 
-    const appearanceSubmenu = expectSubmenuItems(displayItems[8])
+    const appearanceSubmenu = expectSubmenuItems(displayItems[9])
     appearanceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetColorTheme).toHaveBeenCalledWith('dark')
 
-    const languageSubmenu = expectSubmenuItems(displayItems[9])
+    const languageSubmenu = expectSubmenuItems(displayItems[10])
     languageSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetLocale).toHaveBeenCalledWith('zh-CN')
 
-    const blockControlsItem = displayItems[11]
+    const blockControlsItem = displayItems[12]
     const blockControlsSubmenu = expectSubmenuItems(blockControlsItem)
     blockControlsSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('hover')
     blockControlsSubmenu[0].click?.({} as never, undefined as never, {} as never)
     expect(onSetDocumentBlockControlMode).toHaveBeenCalledWith('off')
 
-    const whitespaceItem = displayItems[12]
+    const whitespaceItem = displayItems[13]
     const whitespaceSubmenu = expectSubmenuItems(whitespaceItem)
     whitespaceSubmenu[2].click?.({} as never, undefined as never, {} as never)
     expect(onSetWhitespaceHintDisplay).toHaveBeenCalledWith('color')

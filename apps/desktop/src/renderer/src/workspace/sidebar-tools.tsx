@@ -41,6 +41,8 @@ import {
 import { DocumentNodesTree } from './document-nodes'
 import type {
   DocumentNodeInsertRequest,
+  DocumentNodeLensOutcome,
+  DocumentNodeLensRequest,
   DocumentNodeMoveOutcome,
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
@@ -65,10 +67,14 @@ export interface WorkspaceSidebarTooling {
   onInsertDocumentNodeBelow: (
     request: DocumentNodeInsertRequest
   ) => Promise<DocumentNodeMoveOutcome>
+  onOpenDocumentNodeLens: (
+    request: DocumentNodeLensRequest
+  ) => Promise<DocumentNodeLensOutcome>
 }
 
-export function WorkspaceSidebarTools({ tooling }: {
+export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
   tooling: WorkspaceSidebarTooling
+  nodesOpenRequestId?: number
 }): JSX.Element {
   const { t } = useI18n()
   const [activeTool, setActiveTool] = useState<SidebarTool | null>(null)
@@ -82,6 +88,10 @@ export function WorkspaceSidebarTools({ tooling }: {
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle')
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (nodesOpenRequestId > 0) setActiveTool('nodes')
+  }, [nodesOpenRequestId])
 
   useEffect(() => {
     if (!activeTool) {
@@ -270,6 +280,7 @@ export function WorkspaceSidebarTools({ tooling }: {
               <DocumentNodesTree
                 nodes={documentNodes}
                 filePath={tooling.document.filePath}
+                source={tooling.workspace.files[tooling.document.filePath]?.contents ?? ''}
                 sourceRevision={documentNodesSourceRevision}
                 selectedSourceRange={
                   documentNodesSourceRevision === tooling.workspace.sourceRevision
@@ -281,6 +292,8 @@ export function WorkspaceSidebarTools({ tooling }: {
                   end: node.range.end.offset
                 })}
                 onPreview={tooling.onPreviewDocumentNode}
+                onCopy={tooling.onCopy}
+                onOpenInLens={tooling.onOpenDocumentNodeLens}
                 onMove={tooling.onMoveDocumentNode}
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />

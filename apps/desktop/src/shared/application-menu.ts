@@ -12,6 +12,7 @@ export const APPLICATION_MENU_CHANNELS = {
   setSplitView: 'tylina:application-menu:set-split-view',
   setSlidesMode: 'tylina:application-menu:set-slides-mode',
   setSidebarVisible: 'tylina:application-menu:set-sidebar-visible',
+  showNodes: 'tylina:application-menu:show-nodes',
   updateDisplayState: 'tylina:application-menu:update-display-state',
   updateFileState: 'tylina:application-menu:update-file-state'
 } as const
@@ -61,6 +62,7 @@ export interface ApplicationMenuApi {
   onSetSplitView(handler: (visible: boolean) => void): () => void
   onSetSlidesMode(handler: (visible: boolean) => void): () => void
   onSetSidebarVisible(handler: (visible: boolean) => void): () => void
+  onShowNodes(handler: () => void): () => void
   updateDisplayState(state: ApplicationMenuDisplayState): void
   updateFileState(state: ApplicationMenuFileState): void
 }

@@ -403,10 +403,10 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
 
 Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰入口。
-无论工具是否激活，入口都只在鼠标进入底部热区或键盘 focus-visible 时浮动出现；
-离开后自动隐藏，不能因 active 状态常驻。
+入口以低对比度常驻，避免功能完全不可发现；鼠标进入、键盘 focus-visible 或工具 active 时才提高对比度。
 激活后工具面使用不透出 Workspaces/Files 的全高覆盖层，底部入口继续浮在覆盖层之上；
 再次点击当前入口或关闭按钮才收起。
+「显示 → 节点」与 `Cmd/Ctrl+Shift+N` 展开工作区侧栏并直接激活 Nodes；它们与底部入口共享同一工具状态。
 
 - Outline 只显示 Tinymist `textDocument/documentSymbol` 中的 heading，
   并保留 provider hierarchy 形成可折叠章节树；
@@ -426,12 +426,18 @@ Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或
 其它 invisible、无可靠几何或跨文件结果进入 Split Source。
 Document 选区按同 file/revision 的 exact range 或最深 containing range 反向同步 Nodes；
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
-拖拽、Alt/Option+方向键与行内移动按钮只允许重排 provider 证明属于同一 syntax container 的 sibling；
+拖拽与 Alt/Option+方向键只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，renderer 校验未过期后作为一次 undo action 提交。
-节点行的新增按钮与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；
+节点只从显式 grip 开始拖动，避免点击或选择时误拖。右键与行末的单一“更多”入口打开同一组操作，
+包括精确复制该节点的 canonical source、在 Document 中选择、选择父节点、移动和下方新增。
+复制不能使用可丢弃的 preview，也必须拒绝 file/revision/range 已过期的节点。
+「通过 Lens 打开」先用当前 provider target 取得真实 rendered anchor，再以节点 exact range 建立 Lens；
+invisible、无可靠几何或过期节点明确拒绝，不能用 provenance box 或任意屏幕位置伪造 Lens anchor。
+新增操作与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；
 它原子插入真实空段落，等新 revision 的 Document caret mapping 就绪后打开 Quick Insert。
 IME preedit、Lens draft、placeholder、过期 revision 或跨 container move 都必须拒绝，不能猜测插入点。
 Document 中的 node boxes 和拖放指示只属于 transient view，不进入 source、history 或 preview artifact。
+Node box 使用均匀的细边界与轻底色，不能用左侧粗强调线伪装成 caret 或块控件。
 在 provider 能消除页面多重映射与非线性布局歧义前，不提供直接按 page-space 拖动文档块。
 
 字符 Symbol Picker 是独立插入工具，不属于侧栏 Nodes；从 Insert 菜单或 `Shift+Cmd/Ctrl+P` 打开，
