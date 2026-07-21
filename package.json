@@ -14,6 +14,8 @@
     "test": "pnpm -r --if-present test",
     "pretest:document-stress": "cargo build --locked -p tylina-tinymist",
     "test:document-stress": "pnpm --filter @tylina/desktop test:document-stress",
+    "prebench:document-renderer": "cargo build --locked --release -p tylina-tinymist",
+    "bench:document-renderer": "pnpm --filter @tylina/desktop bench:document-renderer",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
     "prepare:tinymist": "node scripts/prepare-tinymist-lsp.mjs",
     "prepare:desktop-runtime": "node scripts/prepare-desktop-runtime.mjs",

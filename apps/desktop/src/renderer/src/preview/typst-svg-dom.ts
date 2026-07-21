@@ -62,27 +62,49 @@ export function readMissingLocalSvgReferenceIds(rootElement: HTMLElement): strin
       .map((element) => [element.id, element])
   )
   const missingIds = new Set<string>()
-  const pendingElements = [...svg.querySelectorAll('.typst-page')]
-  const visitedElements = new Set<Element>()
-  while (pendingElements.length > 0) {
-    const element = pendingElements.pop()
-    if (!element || visitedElements.has(element)) continue
-    visitedElements.add(element)
-    pendingElements.push(...element.children)
+  const pendingSubtrees = [...svg.querySelectorAll('.typst-page')]
+  const visitedSubtrees = new Set<Element>()
+  while (pendingSubtrees.length > 0) {
+    const subtree = pendingSubtrees.pop()
+    if (!subtree || visitedSubtrees.has(subtree)) continue
+    visitedSubtrees.add(subtree)
 
-    for (const attribute of [...element.attributes]) {
-      const references = readLocalSvgReferenceIds(attribute.localName, attribute.value)
-      for (const reference of references) {
-        const referencedElement = elementsById.get(reference)
-        if (referencedElement) {
-          pendingElements.push(referencedElement)
-        } else {
-          missingIds.add(reference)
+    for (const element of readElementsWithLocalSvgReferences(subtree)) {
+      for (const attribute of [...element.attributes]) {
+        const references = readLocalSvgReferenceIds(attribute.localName, attribute.value)
+        for (const reference of references) {
+          const referencedElement = elementsById.get(reference)
+          if (referencedElement) {
+            pendingSubtrees.push(referencedElement)
+          } else {
+            missingIds.add(reference)
+          }
         }
       }
     }
   }
   return [...missingIds]
+}
+
+const localSvgReferenceSelector = [
+  '[href^="#"]',
+  '[clip-path*="url("]',
+  '[cursor*="url("]',
+  '[fill*="url("]',
+  '[filter*="url("]',
+  '[marker*="url("]',
+  '[marker-start*="url("]',
+  '[marker-mid*="url("]',
+  '[marker-end*="url("]',
+  '[mask*="url("]',
+  '[stroke*="url("]',
+  '[style*="url("]'
+].join(',')
+
+function readElementsWithLocalSvgReferences(subtree: Element): Element[] {
+  const elements = subtree.matches(localSvgReferenceSelector) ? [subtree] : []
+  elements.push(...subtree.querySelectorAll(localSvgReferenceSelector))
+  return elements
 }
 
 function findSvgElementById(svg: SVGElement, id: string): Element | null {

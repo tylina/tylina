@@ -149,6 +149,7 @@ export async function createIncrementalSvgDomRenderer({
 
     const replacesExistingSvg = replaceExistingSvg || rebuildFromSession
     let recoveredFromSession = rebuildFromSession
+    let verifyLocalReferences = false
     if (rebuildFromSession) {
       applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
         replaceExisting: true
@@ -162,9 +163,9 @@ export async function createIncrementalSvgDomRenderer({
           currentRenderWindow.hiX,
           currentRenderWindow.hiY
         )
-        applySvgPatch(rootElement, renderedSvg, {
+        verifyLocalReferences = applySvgPatch(rootElement, renderedSvg, {
           replaceExisting: replacesExistingSvg
-        })
+        }).verifyLocalReferences
       } catch {
         applySvgPatch(rootElement, typstRenderer.svg_data(currentSession), {
           replaceExisting: true
@@ -176,7 +177,9 @@ export async function createIncrementalSvgDomRenderer({
     const emptyPageIdentities = readEmptyRenderedPageIdentities(rootElement)
     let fullSessionSvg: string | null = null
     let recoverableLocalReferences = new Set<string>()
-    let missingLocalReferences = readMissingLocalSvgReferenceIds(rootElement)
+    let missingLocalReferences = verifyLocalReferences
+      ? readMissingLocalSvgReferenceIds(rootElement)
+      : []
     if (missingLocalReferences.length > 0) {
       fullSessionSvg = typstRenderer.svg_data(currentSession)
       recoverableLocalReferences = restoreMissingLocalSvgReferences(
@@ -199,15 +202,7 @@ export async function createIncrementalSvgDomRenderer({
       })
       recoveredFromSession = true
       renderedLayout = readDecoratedSvgDocumentLayout(rootElement)
-      missingLocalReferences = readMissingLocalSvgReferenceIds(rootElement)
-      if (missingLocalReferences.length > 0) {
-        recoverableLocalReferences = restoreMissingLocalSvgReferences(
-          rootElement,
-          fullSessionSvg,
-          missingLocalReferences
-        )
-        missingLocalReferences = readMissingLocalSvgReferenceIds(rootElement)
-      }
+      missingLocalReferences = []
     }
     if (
       recoveredFromSession &&
@@ -525,11 +520,14 @@ function applySvgPatch(
   rootElement: HTMLElement,
   patchSvg: string,
   { replaceExisting = false }: { replaceExisting?: boolean } = {}
-): void {
+): { verifyLocalReferences: boolean } {
   const nextSvg = parseTypstSvg(patchSvg)
 
   const previousSvg = rootElement.firstElementChild
   if (previousSvg instanceof SVGElement && !replaceExisting) {
+    const verifyLocalReferences = [...nextSvg.children].some(
+      (element) => element.localName === 'defs' && element.childElementCount > 0
+    )
     const targetPageOrder = readTypstSvgPageIdentityOrder(nextSvg)
     removePreviousTypstSvgPageDecoration(previousSvg)
     patchRoot(previousSvg, nextSvg)
@@ -537,11 +535,12 @@ function applySvgPatch(
       throw new Error('Typst incremental SVG patch lost a rendered page')
     }
     decorateTypstSvgPages(previousSvg)
-    return
+    return { verifyLocalReferences }
   }
 
   decorateTypstSvgPages(nextSvg)
   rootElement.replaceChildren(nextSvg)
+  return { verifyLocalReferences: false }
 }
 
 function readTypstSvgPageIdentityOrder(svg: SVGElement): string[] {
@@ -551,7 +550,7 @@ function readTypstSvgPageIdentityOrder(svg: SVGElement): string[] {
     .filter((identity): identity is string => Boolean(identity))
 }
 
-const renderedSvgElementNames = new Set([
+const renderedSvgElementSelector = [
   'circle',
   'ellipse',
   'foreignobject',
@@ -563,7 +562,7 @@ const renderedSvgElementNames = new Set([
   'rect',
   'text',
   'use'
-])
+].join(',')
 
 function readEmptyRenderedPageIdentities(rootElement: HTMLElement): Set<string> {
   const svg = rootElement.firstElementChild
@@ -577,10 +576,7 @@ function readEmptyRenderedPageIdentities(rootElement: HTMLElement): Set<string> 
       element instanceof SVGElement && element.classList.contains('typst-page')
   )
   for (const [pageIndex, page] of pages.entries()) {
-    const hasRenderedContent = [...page.querySelectorAll('*')].some((element) =>
-      renderedSvgElementNames.has(element.localName.toLowerCase()) &&
-      !element.hasAttribute('data-tylina-svg-page-decoration')
-    )
+    const hasRenderedContent = page.querySelector(renderedSvgElementSelector) !== null
     if (!hasRenderedContent) {
       emptyPageIdentities.add(page.getAttribute('data-tid') ?? `page:${pageIndex}`)
     }
