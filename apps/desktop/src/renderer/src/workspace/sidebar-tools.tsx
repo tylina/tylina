@@ -251,14 +251,7 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
       {activeTool ? (
         <section className="workspaceSidebarToolPanel" aria-label={toolTitle(activeTool, t)}>
           <header>
-            <div className="workspaceSidebarToolHeading">
-              <span>{toolTitle(activeTool, t)}</span>
-              {activeTool === 'nodes' ? (
-                <small title={t('nodes.orderHint')}>
-                  {sidebarFileBasename(tooling.document.filePath)}
-                </small>
-              ) : null}
-            </div>
+            <span>{toolTitle(activeTool, t)}</span>
             <button type="button" aria-label={`${t('common.close')} ${toolTitle(activeTool, t)}`} onClick={() => setActiveTool(null)}>
               <IconX size={14} stroke={1.9} />
             </button>
@@ -347,10 +340,6 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
       </footer>
     </div>
   )
-}
-
-function sidebarFileBasename(filePath: string): string {
-  return filePath.split(/[\\/]/u).at(-1) || filePath
 }
 
 function BibliographyList({

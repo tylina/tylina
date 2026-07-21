@@ -418,7 +418,7 @@ Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰�
   parser error 也保留为可选择节点，因此 Nodes 不依赖最近一次成功编译。
   同 revision 的成功 artifact 可以用 native element span 细化 Figure、Table 等类型，但不能按函数名或别名分类。
 
-Nodes 的文件信息并入工具标题，当前层级路径固定在树滚动区之外，不能覆盖或透出已经滚走的节点。
+Nodes 的文件信息与当前层级路径固定在树滚动区之外，不能覆盖或透出已经滚走的节点。
 只有节点树纵向滚动；节点保持紧凑列表密度，选中态使用轻量背景与边界，不显示成独立的大卡片。
 
 Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或同一 source 的多个 rendered occurrence

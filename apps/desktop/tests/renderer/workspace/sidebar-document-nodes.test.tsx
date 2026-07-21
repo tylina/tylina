@@ -113,9 +113,6 @@ describe('workspace document nodes tool', () => {
     expect(container.querySelector('.workspaceSidebarToolPanel')?.textContent).toContain('Nodes')
     expect(container.querySelector('.workspaceSidebarToolContent')?.getAttribute('data-tool'))
       .toBe('nodes')
-    expect(container.querySelector('.workspaceSidebarToolHeading small')?.textContent)
-      .toBe(filePath.split('/').at(-1))
-    expect(container.querySelector('.documentNodesScope')).toBeNull()
     expect(container.textContent).toContain('Heading')
   })
 

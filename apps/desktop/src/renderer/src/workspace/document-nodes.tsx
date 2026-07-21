@@ -10,6 +10,7 @@ import {
   IconCodeDots,
   IconFileArrowRight,
   IconFileImport,
+  IconFileTypeTs,
   IconGripVertical,
   IconHeading,
   IconList,
@@ -317,6 +318,11 @@ export function DocumentNodesTree({
         onPreview(selectedEntry?.node.range ?? null)
       }}
     >
+      <div className="documentNodesScope" title={t('nodes.orderHint')}>
+        <IconFileTypeTs size={14} stroke={1.7} aria-hidden="true" />
+        <span>{fileBasename(filePath)}</span>
+        <small>{t('nodes.sourceOrder')}</small>
+      </div>
       {selectedEntry && selectedEntry.path.length > 1 ? (
         <div className="documentNodesSelectionPath">
           <small>{t('nodes.selectionPath')}</small>
@@ -960,4 +966,8 @@ function toggleSetItem(current: Set<string>, item: string): Set<string> {
 function addSetItems(current: Set<string>, items: Set<string>): Set<string> {
   if ([...items].every((item) => current.has(item))) return current
   return new Set([...current, ...items])
+}
+
+function fileBasename(filePath: string): string {
+  return filePath.split(/[\\/]/u).at(-1) || filePath
 }
