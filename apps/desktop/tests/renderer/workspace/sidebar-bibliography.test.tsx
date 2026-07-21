@@ -46,6 +46,7 @@ describe('workspace bibliography tool', () => {
         },
         documentNodesApi: undefined,
         bibliographyInsertionState: { stage: 'idle' },
+        selectedDocumentSourceRange: null,
         onNavigate: vi.fn(),
         onInsertCitation,
         onCopy,

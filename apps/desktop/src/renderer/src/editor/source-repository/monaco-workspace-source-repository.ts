@@ -29,13 +29,16 @@ import type {
   WorkspaceSourceRepositoryOptions,
   WorkspaceSourceResource,
   WorkspaceSourceSnapshot,
-  WorkspaceTextEdit
+  WorkspaceTextEdit,
+  WorkspaceTextSelection
 } from './types'
 
 export interface MonacoWorkspaceFileEdit {
   filePath: string
   fileVersion: number
   edits: readonly WorkspaceTextEdit[]
+  beforeSelections?: readonly WorkspaceTextSelection[] | null
+  afterSelections?: readonly WorkspaceTextSelection[] | null
 }
 
 export interface MonacoWorkspaceFileCreation {
@@ -286,6 +289,8 @@ export class MonacoWorkspaceSourceRepository {
       filePath: string
       currentText: string
       edits: WorkspaceTextEdit[]
+      beforeSelections: readonly WorkspaceTextSelection[] | null
+      afterSelections: readonly WorkspaceTextSelection[] | null
     }> = []
 
     for (const fileEdit of command.files) {
@@ -329,7 +334,9 @@ export class MonacoWorkspaceSourceRepository {
       normalizedFiles.push({
         filePath: fileEdit.filePath,
         currentText: file.text.getText(),
-        edits: normalized.edits
+        edits: normalized.edits,
+        beforeSelections: fileEdit.beforeSelections ?? null,
+        afterSelections: fileEdit.afterSelections ?? null
       })
     }
 
@@ -351,9 +358,16 @@ export class MonacoWorkspaceSourceRepository {
           })
         : null
       try {
-        const models: MonacoAtomicModelEdit[] = normalizedFiles.map(({ filePath, edits }) => ({
+        const models: MonacoAtomicModelEdit[] = normalizedFiles.map(({
+          filePath,
+          edits,
+          beforeSelections,
+          afterSelections
+        }) => ({
           model: this.getModel(filePath),
-          edits
+          edits,
+          beforeSelections,
+          afterSelections
         }))
         const resourcesWithEdits = new Set(models.map(({ model }) => model.uri.toString()))
         const addHistoryModel = (model: monaco.editor.ITextModel): void => {

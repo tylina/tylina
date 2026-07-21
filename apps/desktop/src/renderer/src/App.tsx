@@ -495,7 +495,8 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     documentIntelligence, editorState, editorStateRef, setEditorState,
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    requestQuickInsert: () => setQuickInsertOpenRequestId((id) => id + 1)
+    requestQuickInsert: () => setQuickInsertOpenRequestId((id) => id + 1),
+    openSourceEditSurface: documentPrefixArea.openForSourceEdit
   })
   const exportController = useExportController({
     api: exportApi,
@@ -670,7 +671,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   useEffect(() => {
     document.title = createWindowDocumentTitle(activeWorkspaceTitle)
   }, [activeWorkspaceTitle])
-
   useEffect(() => {
     if (!templateGallery) {
       return
@@ -680,7 +680,6 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       setIsTemplateGalleryOpen(true)
     })
   }, [templateGallery])
-
   useEffect(() => {
     emitRenderedEvent(window, createRenderedEventDetail(editorState))
   }, [editorState])
@@ -851,6 +850,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           bibliographyApi: documentIntelligence,
           documentNodesApi: documentIntelligence,
           bibliographyInsertionState: bibliographyController.insertionState,
+          selectedDocumentSourceRange: sidebarToolNavigation.documentNodes.selectedDocumentSourceRange,
           onNavigate: sidebarToolNavigation.navigate,
           onInsertCitation: bibliographyController.insertCitation,
           onCopy: handleCopyWorkspaceText,

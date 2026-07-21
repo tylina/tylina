@@ -9,14 +9,14 @@ import {
   type MonacoPrivateSingleModelEditStackElement,
   type MonacoPrivateUndoRedoService
 } from './monaco-private'
-import type { WorkspaceTextEdit } from './types'
+import type { WorkspaceTextEdit, WorkspaceTextSelection } from './types'
 
 export interface MonacoAtomicModelEdit {
   model: monaco.editor.ITextModel
   edits: readonly WorkspaceTextEdit[]
   historyOnly?: boolean
-  beforeSelections?: readonly monaco.Selection[] | null
-  afterSelections?: readonly monaco.Selection[] | null
+  beforeSelections?: readonly WorkspaceTextSelection[] | null
+  afterSelections?: readonly WorkspaceTextSelection[] | null
 }
 
 export interface MonacoAtomicTextEdit {
@@ -105,7 +105,7 @@ export class MonacoUndoAdapter {
           label: edit.label,
           code: edit.code,
           model,
-          beforeCursorState: modelEdit.beforeSelections ?? null
+          beforeCursorState: createMonacoSelections(model, modelEdit.beforeSelections)
         })
         const inverseOperations = model.applyEdits(
           createMonacoEditOperations(model, modelEdit.edits),
@@ -127,7 +127,7 @@ export class MonacoUndoAdapter {
           textChanges,
           model.getEOL() === '\n' ? 0 : 1,
           model.getAlternativeVersionId(),
-          modelEdit.afterSelections ?? null
+          createMonacoSelections(model, modelEdit.afterSelections)
         )
         singles.push(single)
         afterAlternativeVersions.set(resource, model.getAlternativeVersionId())
@@ -328,7 +328,7 @@ function validateAtomicTextEdit(edit: MonacoAtomicTextEdit): string | null {
   }
 
   const resources = new Set<string>()
-  for (const { model, edits } of edit.models) {
+  for (const { model, edits, beforeSelections, afterSelections } of edit.models) {
     const resource = model.uri.toString()
     if (resources.has(resource)) {
       return `Atomic workspace edit repeats model ${resource}`
@@ -359,9 +359,57 @@ function validateAtomicTextEdit(edit: MonacoAtomicTextEdit): string | null {
         return `Overlapping source edits for ${resource}`
       }
     }
+
+    const beforeSelectionIssue = validateSelectionOffsets(
+      beforeSelections,
+      model.getValueLength()
+    )
+    if (beforeSelectionIssue) {
+      return `Invalid before selection for ${resource}: ${beforeSelectionIssue}`
+    }
+    const resultingLength = edits.reduce(
+      (length, sourceEdit) =>
+        length + sourceEdit.insert.length - (sourceEdit.end - sourceEdit.start),
+      model.getValueLength()
+    )
+    const afterSelectionIssue = validateSelectionOffsets(afterSelections, resultingLength)
+    if (afterSelectionIssue) {
+      return `Invalid after selection for ${resource}: ${afterSelectionIssue}`
+    }
   }
 
   return null
+}
+
+function validateSelectionOffsets(
+  selections: readonly WorkspaceTextSelection[] | null | undefined,
+  sourceLength: number
+): string | null {
+  for (const selection of selections ?? []) {
+    for (const offset of [selection.anchor, selection.head]) {
+      if (!Number.isInteger(offset) || offset < 0 || offset > sourceLength) {
+        return String(offset)
+      }
+    }
+  }
+  return null
+}
+
+function createMonacoSelections(
+  model: monaco.editor.ITextModel,
+  selections: readonly WorkspaceTextSelection[] | null | undefined
+): monaco.Selection[] | null {
+  if (!selections) return null
+  return selections.map((selection) => {
+    const anchor = model.getPositionAt(selection.anchor)
+    const head = model.getPositionAt(selection.head)
+    return new monaco.Selection(
+      anchor.lineNumber,
+      anchor.column,
+      head.lineNumber,
+      head.column
+    )
+  })
 }
 
 function createMonacoEditOperations(

@@ -19,9 +19,11 @@ import {
   IconListNumbers,
   IconMath,
   IconMessageCode,
+  IconPhoto,
   IconPilcrow,
   IconPlus,
   IconQuote,
+  IconTable,
   IconVariable,
   IconVocabulary
 } from '@tabler/icons-react'
@@ -44,10 +46,16 @@ interface DropHint {
   position: DocumentNodeMoveRequest['position']
 }
 
+interface DocumentNodeEntry {
+  node: DocumentNode
+  path: DocumentNode[]
+}
+
 export function DocumentNodesTree({
   nodes,
   filePath,
   sourceRevision,
+  selectedSourceRange,
   onNavigate,
   onPreview,
   onMove,
@@ -56,6 +64,7 @@ export function DocumentNodesTree({
   nodes: DocumentNode[]
   filePath: string
   sourceRevision: number
+  selectedSourceRange: SourceRange | null
   onNavigate: (node: DocumentNode) => void
   onPreview: (range: SourceRange | null) => void
   onMove: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
@@ -73,8 +82,20 @@ export function DocumentNodesTree({
     message: string
   } | null>(null)
   const moveRequestIdRef = useRef(0)
+  const nodeElementsRef = useRef(new Map<string, HTMLElement>())
 
   const nodeIdentity = useMemo(() => collectNodeIds(nodes).join('\u0000'), [nodes])
+  const nodeEntries = useMemo(() => collectDocumentNodeEntries(nodes), [nodes])
+  const selectedEntry = useMemo(
+    () => findSelectedDocumentNode(nodeEntries, selectedSourceRange, filePath, sourceRevision),
+    [filePath, nodeEntries, selectedSourceRange, sourceRevision]
+  )
+  const selectedNodeId = selectedEntry?.node.id ?? null
+  const selectedAncestorIds = useMemo(
+    () => new Set(selectedEntry?.path.slice(0, -1).map((node) => node.id) ?? []),
+    [selectedEntry]
+  )
+  const selectedPathIdentity = selectedEntry?.path.map((node) => node.id).join('\u0000') ?? ''
   useEffect(() => {
     setExpandedNodes(collectInitiallyExpandedNodeIds(nodes))
     setDraggedNode(null)
@@ -82,10 +103,30 @@ export function DocumentNodesTree({
     setMovingNodeId(null)
   }, [nodeIdentity, nodes])
 
+  useEffect(() => {
+    if (selectedAncestorIds.size === 0) return
+    setExpandedNodes((current) => addSetItems(current, selectedAncestorIds))
+  }, [selectedAncestorIds])
+
+  useEffect(() => {
+    if (!selectedNodeId) return
+    const frame = window.requestAnimationFrame(() => {
+      const element = nodeElementsRef.current.get(selectedNodeId)
+      if (element && typeof element.scrollIntoView === 'function') {
+        element.scrollIntoView({ block: 'nearest' })
+      }
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [selectedNodeId, selectedPathIdentity])
+
   useEffect(() => () => {
     moveRequestIdRef.current += 1
     onPreview(null)
   }, [onPreview])
+
+  useEffect(() => {
+    onPreview(selectedEntry?.node.range ?? null)
+  }, [onPreview, selectedEntry])
 
   const requestMove = async (
     node: DocumentNode,
@@ -106,6 +147,7 @@ export function DocumentNodesTree({
     const outcome = await onMove({
       filePath,
       sourceRevision,
+      range: node.range,
       nodeId: node.id,
       targetId: target.id,
       position
@@ -130,10 +172,16 @@ export function DocumentNodesTree({
   return (
     <div
       className="documentNodes"
-      onMouseLeave={() => onPreview(null)}
+      onMouseLeave={() => onPreview(selectedEntry?.node.range ?? null)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          onPreview(selectedEntry?.node.range ?? null)
+        }
+      }}
       onDragEnd={() => {
         setDraggedNode(null)
         setDropHint(null)
+        onPreview(selectedEntry?.node.range ?? null)
       }}
     >
       <div className="documentNodesScope" title={t('nodes.orderHint')}>
@@ -141,6 +189,31 @@ export function DocumentNodesTree({
         <span>{fileBasename(filePath)}</span>
         <small>{t('nodes.sourceOrder')}</small>
       </div>
+      {selectedEntry ? (
+        <div className="documentNodesSelectionPath">
+          <small>{t('nodes.selectionPath')}</small>
+          <div>
+            {selectedEntry.path.map((node, index) => {
+              const name = node.preview || documentNodeKindLabel(node.kind, t)
+              const isCurrent = index === selectedEntry.path.length - 1
+              return (
+                <button
+                  type="button"
+                  key={node.id}
+                  data-node-layer={node.id}
+                  data-current={isCurrent ? 'true' : 'false'}
+                  aria-current={isCurrent ? 'location' : undefined}
+                  title={t('nodes.selectLayer', { name })}
+                  onClick={() => onNavigate(node)}
+                >
+                  {index > 0 ? <IconChevronRight size={11} stroke={1.7} /> : null}
+                  <span>{documentNodeKindLabel(node.kind, t)}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
       {notice ? (
         <p
           className="documentNodesNotice"
@@ -158,9 +231,16 @@ export function DocumentNodesTree({
           draggedNode={draggedNode}
           dropHint={dropHint}
           movingNodeId={movingNodeId}
+          parentNode={null}
+          selectedNodeId={selectedNodeId}
+          selectedAncestorIds={selectedAncestorIds}
           onToggle={(nodeId) => setExpandedNodes((current) => toggleSetItem(current, nodeId))}
           onNavigate={onNavigate}
           onPreview={onPreview}
+          onNodeElement={(nodeId, element) => {
+            if (element) nodeElementsRef.current.set(nodeId, element)
+            else nodeElementsRef.current.delete(nodeId)
+          }}
           onMove={(node, target, position) => void requestMove(node, target, position)}
           onInsertBelow={(node) => void requestInsertBelow(node)}
           onDragStart={(event, node) => {
@@ -219,9 +299,13 @@ function DocumentNodeLevel({
   draggedNode,
   dropHint,
   movingNodeId,
+  parentNode,
+  selectedNodeId,
+  selectedAncestorIds,
   onToggle,
   onNavigate,
   onPreview,
+  onNodeElement,
   onMove,
   onInsertBelow,
   onDragStart,
@@ -235,9 +319,13 @@ function DocumentNodeLevel({
   draggedNode: DraggedNode | null
   dropHint: DropHint | null
   movingNodeId: string | null
+  parentNode: DocumentNode | null
+  selectedNodeId: string | null
+  selectedAncestorIds: Set<string>
   onToggle: (nodeId: string) => void
   onNavigate: (node: DocumentNode) => void
   onPreview: (range: SourceRange | null) => void
+  onNodeElement: (nodeId: string, element: HTMLElement | null) => void
   onMove: (
     node: DocumentNode,
     target: DocumentNode,
@@ -266,18 +354,23 @@ function DocumentNodeLevel({
         const NodeIcon = documentNodeIcon(node.kind)
         const nodeName = node.preview || documentNodeKindLabel(node.kind, t)
         const isMoving = movingNodeId === node.id
+        const isSelected = selectedNodeId === node.id
         return (
           <div
             className="documentNodeBranch"
             data-depth={depth}
             key={node.id}
             role="treeitem"
+            aria-selected={isSelected}
             aria-expanded={hasChildren ? isExpanded : undefined}
           >
             <div
               className="documentNodeRow"
+              ref={(element) => onNodeElement(node.id, element)}
               data-document-node-id={node.id}
               data-node-kind={node.kind}
+              data-selected={isSelected ? 'true' : 'false'}
+              data-selection-ancestor={selectedAncestorIds.has(node.id) ? 'true' : 'false'}
               data-dragging={draggedNode?.id === node.id ? 'true' : 'false'}
               data-moving={isMoving ? 'true' : 'false'}
               data-drop-before={
@@ -305,6 +398,8 @@ function DocumentNodeLevel({
                 next,
                 canMoveUp,
                 canMoveDown,
+                parentNode,
+                onNavigate,
                 onMove,
                 onInsertBelow
               })}
@@ -384,9 +479,13 @@ function DocumentNodeLevel({
                   draggedNode={draggedNode}
                   dropHint={dropHint}
                   movingNodeId={movingNodeId}
+                  parentNode={node}
+                  selectedNodeId={selectedNodeId}
+                  selectedAncestorIds={selectedAncestorIds}
                   onToggle={onToggle}
                   onNavigate={onNavigate}
                   onPreview={onPreview}
+                  onNodeElement={onNodeElement}
                   onMove={onMove}
                   onInsertBelow={onInsertBelow}
                   onDragStart={onDragStart}
@@ -410,6 +509,8 @@ function handleNodeKeyDown({
   next,
   canMoveUp,
   canMoveDown,
+  parentNode,
+  onNavigate,
   onMove,
   onInsertBelow
 }: {
@@ -419,6 +520,8 @@ function handleNodeKeyDown({
   next: DocumentNode | undefined
   canMoveUp: boolean
   canMoveDown: boolean
+  parentNode: DocumentNode | null
+  onNavigate: (node: DocumentNode) => void
   onMove: (
     node: DocumentNode,
     target: DocumentNode,
@@ -431,6 +534,12 @@ function handleNodeKeyDown({
     event.preventDefault()
     event.stopPropagation()
     if (node.movable) onInsertBelow(node)
+    return
+  }
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    event.stopPropagation()
+    if (parentNode) onNavigate(parentNode)
     return
   }
   if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
@@ -481,6 +590,8 @@ function documentNodeIcon(kind: DocumentNode['kind']): typeof IconPilcrow {
   if (kind === 'numberedItem') return IconListNumbers
   if (kind === 'termItem') return IconVocabulary
   if (kind === 'equation') return IconMath
+  if (kind === 'figure') return IconPhoto
+  if (kind === 'table') return IconTable
   if (kind === 'raw') return IconCodeDots
   if (kind === 'binding') return IconVariable
   if (kind === 'rule') return IconAdjustmentsHorizontal
@@ -515,6 +626,65 @@ function collectNodeIds(nodes: DocumentNode[]): string[] {
   return nodes.flatMap((node) => [node.id, ...collectNodeIds(node.children)])
 }
 
+function collectDocumentNodeEntries(
+  nodes: DocumentNode[],
+  parentPath: DocumentNode[] = []
+): DocumentNodeEntry[] {
+  return nodes.flatMap((node) => {
+    const path = [...parentPath, node]
+    return [{ node, path }, ...collectDocumentNodeEntries(node.children, path)]
+  })
+}
+
+function findSelectedDocumentNode(
+  entries: DocumentNodeEntry[],
+  selectedRange: SourceRange | null,
+  filePath: string,
+  sourceRevision: number
+): DocumentNodeEntry | null {
+  if (!selectedRange || selectedRange.filePath !== filePath) return null
+  const boundEntries = entries.filter(
+    ({ node }) => node.sourceRevision === sourceRevision && node.range.filePath === filePath
+  )
+  const exact = boundEntries.find(({ node }) => isSameSourceRange(node.range, selectedRange))
+  if (exact) return exact
+
+  let selected: DocumentNodeEntry | null = null
+  for (const entry of boundEntries) {
+    if (!containsSourceRange(entry.node.range, selectedRange)) continue
+    if (
+      !selected ||
+      sourceRangeLength(entry.node.range) < sourceRangeLength(selected.node.range) ||
+      (
+        sourceRangeLength(entry.node.range) === sourceRangeLength(selected.node.range) &&
+        entry.path.length > selected.path.length
+      )
+    ) selected = entry
+  }
+  return selected
+}
+
+function isSameSourceRange(left: SourceRange, right: SourceRange): boolean {
+  return left.filePath === right.filePath &&
+    left.start.offset === right.start.offset &&
+    left.end.offset === right.end.offset
+}
+
+function containsSourceRange(container: SourceRange, selected: SourceRange): boolean {
+  if (container.filePath !== selected.filePath) return false
+  if (selected.start.offset === selected.end.offset) {
+    return container.start.offset <= selected.start.offset &&
+      (selected.start.offset < container.end.offset ||
+        container.start.offset === container.end.offset)
+  }
+  return container.start.offset <= selected.start.offset &&
+    selected.end.offset <= container.end.offset
+}
+
+function sourceRangeLength(range: SourceRange): number {
+  return range.end.offset - range.start.offset
+}
+
 function findDocumentNode(nodes: DocumentNode[], id: string): DocumentNode | null {
   for (const node of nodes) {
     if (node.id === id) return node
@@ -529,6 +699,11 @@ function toggleSetItem(current: Set<string>, item: string): Set<string> {
   if (next.has(item)) next.delete(item)
   else next.add(item)
   return next
+}
+
+function addSetItems(current: Set<string>, items: Set<string>): Set<string> {
+  if ([...items].every((item) => current.has(item))) return current
+  return new Set([...current, ...items])
 }
 
 function fileBasename(filePath: string): string {

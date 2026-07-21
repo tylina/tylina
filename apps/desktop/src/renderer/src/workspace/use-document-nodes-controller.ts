@@ -23,6 +23,7 @@ import type { MonacoWorkspaceSourceRepository } from '../editor/source-repositor
 
 type DocumentNodesControllerApi = Pick<
   TylinaApi['documentIntelligence'],
+  | 'documentTargetForSourceOffset'
   | 'prepareDocumentNodeMove'
   | 'prepareSourceCommand'
   | 'renderedSelectionBoxesForSourceRange'
@@ -31,6 +32,7 @@ type DocumentNodesControllerApi = Pick<
 export interface DocumentNodeMoveRequest {
   filePath: string
   sourceRevision: number
+  range: SourceRange
   nodeId: string
   targetId: string
   position: DocumentNodeMovePosition
@@ -75,6 +77,7 @@ export function useDocumentNodesController({
   requestDocumentFocus(): void
   requestQuickInsert(): void
 }): {
+  selectedDocumentSourceRange: SourceRange | null
   previewBoxes: RenderedSelectionBox[]
   previewNode: (range: SourceRange | null) => void
   moveNode: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
@@ -83,18 +86,35 @@ export function useDocumentNodesController({
   const [previewBoxes, setPreviewBoxes] = useState<RenderedSelectionBox[]>([])
   const previewRequestIdRef = useRef(0)
   const pendingQuickInsertRef = useRef<PendingNodeQuickInsert | null>(null)
+  const sourceLensActive = hasActiveSourceLens()
 
   const previewNode = useCallback((range: SourceRange | null): void => {
     const requestId = ++previewRequestIdRef.current
     setPreviewBoxes([])
     const state = editorStateRef.current
-    if (!range || !api || !canPreviewDocumentNode(state, range, hasActiveSourceLens)) return
+    if (!range || !api || !canPreviewDocumentNode(state, range, sourceLensActive)) return
     const workspace = state.workspace
-    void api.renderedSelectionBoxesForSourceRange({
+    void api.documentTargetForSourceOffset({
       workspace,
       filePath: range.filePath,
-      startOffset: range.start.offset,
-      endOffset: range.end.offset
+      offset: range.start.offset,
+      context: {
+        selectedStartOffset: range.start.offset,
+        selectedEndOffset: range.end.offset,
+        originStartOffset: range.start.offset,
+        originEndOffset: range.end.offset,
+        direction: 'right',
+        intent: 'select'
+      }
+    }).then((target) => {
+      if (!target || target.kind === 'invisibleSource') return []
+      const previewRange = target.kind === 'text' ? range : target.range
+      return api.renderedSelectionBoxesForSourceRange({
+        workspace,
+        filePath: previewRange.filePath,
+        startOffset: previewRange.start.offset,
+        endOffset: previewRange.end.offset
+      })
     }).then((boxes) => {
       const current = editorStateRef.current
       if (
@@ -102,13 +122,13 @@ export function useDocumentNodesController({
         current.workspace.rootPath !== workspace.rootPath ||
         current.workspace.sourceRevision !== workspace.sourceRevision ||
         current.workspace.renderGeneration !== workspace.renderGeneration ||
-        !canPreviewDocumentNode(current, range, hasActiveSourceLens)
+        !canPreviewDocumentNode(current, range, sourceLensActive)
       ) return
       setPreviewBoxes(boxes)
     }).catch(() => {
       if (previewRequestIdRef.current === requestId) setPreviewBoxes([])
     })
-  }, [api, editorStateRef, hasActiveSourceLens])
+  }, [api, editorStateRef, sourceLensActive])
 
   useEffect(() => {
     previewRequestIdRef.current += 1
@@ -120,7 +140,8 @@ export function useDocumentNodesController({
     editorState.preview.kind,
     editorState.sourceLensPreview,
     editorState.documentComposition,
-    editorState.documentAnchor
+    editorState.documentAnchor,
+    sourceLensActive
   ])
 
   useEffect(() => {
@@ -177,6 +198,12 @@ export function useDocumentNodesController({
     if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
     const file = snapshot.files.get(request.filePath)
     if (!file) return { status: 'stale' }
+    const beforeSelection = createSourceSelectionForRange({
+      source: file.text.getText(),
+      mainFilePath: request.filePath,
+      selectedSourceRange: request.range
+    })
+    if (!beforeSelection) return { status: 'stale' }
     const workspace = projectWorkspaceSourceSnapshot(state, snapshot).workspace
 
     try {
@@ -223,6 +250,14 @@ export function useDocumentNodesController({
         files: [{
           filePath: request.filePath,
           fileVersion: currentFile.version,
+          beforeSelections: [{
+            anchor: beforeSelection.start,
+            head: beforeSelection.end
+          }],
+          afterSelections: [{
+            anchor: plan.selectionStartOffset,
+            head: plan.selectionEndOffset
+          }],
           edits: plan.edits.map((edit) => ({
             start: edit.startOffset,
             end: edit.endOffset,
@@ -381,13 +416,21 @@ export function useDocumentNodesController({
     sourceRepository
   ])
 
-  return { previewBoxes, previewNode, moveNode, insertNodeBelow }
+  return {
+    selectedDocumentSourceRange: editorState.activeEditingSurface === 'document'
+      ? editorState.selectedSourceRange
+      : null,
+    previewBoxes,
+    previewNode,
+    moveNode,
+    insertNodeBelow
+  }
 }
 
 function canPreviewDocumentNode(
   state: EditorState,
   range: SourceRange,
-  hasActiveSourceLens: () => boolean
+  sourceLensActive: boolean
 ): boolean {
   return (
     state.preview.kind === 'typst' &&
@@ -396,7 +439,7 @@ function canPreviewDocumentNode(
     !state.sourceLensPreview &&
     !state.documentComposition &&
     !state.documentAnchor &&
-    !hasActiveSourceLens() &&
+    !sourceLensActive &&
     canDocumentInteractWithSourceRange(state, range)
   )
 }

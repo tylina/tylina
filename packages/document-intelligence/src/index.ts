@@ -41,6 +41,8 @@ export const DOCUMENT_NODE_KINDS = [
   'numberedItem',
   'termItem',
   'equation',
+  'figure',
+  'table',
   'raw',
   'binding',
   'rule',
@@ -56,6 +58,7 @@ export type DocumentNodeKind = (typeof DOCUMENT_NODE_KINDS)[number]
 
 export interface DocumentNode {
   id: string
+  sourceRevision: number
   parentId?: string
   moveScope: string
   kind: DocumentNodeKind

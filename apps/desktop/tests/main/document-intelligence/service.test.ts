@@ -96,6 +96,7 @@ describe('desktop document intelligence service', () => {
     })
     const documentNode = {
       id: 'root:0:heading',
+      sourceRevision: workspace.sourceRevision,
       moveScope: 'root',
       kind: 'heading' as const,
       preview: '= Hello',

@@ -99,6 +99,8 @@ pub enum DocumentNodeKind {
     NumberedItem,
     TermItem,
     Equation,
+    Figure,
+    Table,
     Raw,
     Binding,
     Rule,
@@ -114,6 +116,7 @@ pub enum DocumentNodeKind {
 #[serde(rename_all = "camelCase")]
 pub struct DocumentNode {
     pub id: String,
+    pub source_revision: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
     pub move_scope: String,

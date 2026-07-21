@@ -7,6 +7,7 @@ mod content_import;
 mod document;
 mod document_context;
 mod document_input;
+mod document_node_semantics;
 mod document_nodes;
 mod document_setup;
 mod error;

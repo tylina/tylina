@@ -83,18 +83,28 @@ Document target 必须由 Typst/Tinymist-aware provider 返回。Provider 至少
 
 侧栏 Nodes 是 provider 从当前 active source 的真实 Typst syntax tree 生成的辅助编辑投影，
 不是新的 document AST、canonical block model 或 rendered document order。
-每个节点持有 exact file/range、opaque identity、kind、parent、move scope 与可丢弃的 source preview；
-renderer 只能展示这些字段，不能从 preview、缩进、括号、行首或 DOM 补推结构。
+每个节点持有 exact file/range、source revision、opaque identity、kind、parent、move scope，
+以及可丢弃的 source preview；renderer 只能展示这些字段，不能从 preview、缩进、括号、行首或 DOM 补推结构。
 
-节点投影只需要 parser，不依赖成功编译。语法暂时无效时，provider 仍返回可证明的正常节点与 error node；
-最近成功 artifact 只能为与其 source revision 完全一致的节点提供 rendered boxes，不能映射当前失败 source。
-Hover 的 boxes 是瞬时 forward-mapping overlay；点击节点仍以 exact source range 建立 selection，
-并经过与其它 Document target 相同的 file navigation policy。
+节点基础投影只需要 parser，不依赖成功编译。语法暂时无效时，provider 仍返回可证明的正常节点与 error node。
+若同一 source revision 有成功 artifact，provider 可以用 native element span 把对应 AST 节点细化为 Figure、Table 等语义类型；
+不能按函数名、别名或参数形状分类。语义 span 不能覆盖 parser range，也不能让失败 source 复用旧 artifact。
+
+Hover 与当前选中节点的 boxes 都是瞬时 forward-mapping overlay，并先经过真实 Document target 分类。
+Invisible source 不得把变量影响、style provenance 或其它输出框显示为自身块边界；visible/coarse target 才能显示 provider boxes。
+点击节点仍以 exact source range 建立 selection，并经过与其它 Document target 相同的 navigation policy：
+direct target 留在 Document；leading invisible 由 Prefix Area 接管；有真实输出几何的 coarse target 进入 Lens；
+其它 invisible、无可靠几何或跨文件目标进入 Split Source。
+
+Document selection 反向同步 Nodes 时，只比较同 file/revision 的 provider ranges 与 hierarchy。
+Exact range 优先；否则选择包含当前 range 的最深节点。侧栏自动展开其 ancestors，并提供可点击的层级路径，
+允许返回任意外层 provider node；renderer 不能用 DOM nesting 或可见文字建立这条路径。
 
 Nodes 的顺序严格表示同一个 syntax container 内的 source order。
 同一 source range 可能在目录、引用或包布局中产生多个 rendered occurrence，页面也可能多栏、浮动或非线性；
 这些输出不能改变节点顺序，也不能成为 page-space drag 的插入依据。
 拖动或键盘移动只向 provider 提交 opaque source/target identity 和 before/after intent。
+Identity 与 move scope 必须绑定 exact file 和 source revision，跨文件或过期 identity 在 provider 层即返回 no-op。
 Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，并生成一个 source edit plan；
 renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，把该 plan 作为一次 undoable source action 应用。
 跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，不能降级成 renderer splice。

@@ -251,6 +251,7 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
+    value.sourceRevision !== workspace.sourceRevision ||
     (value.parentId !== undefined && typeof value.parentId !== 'string') ||
     typeof value.moveScope !== 'string' ||
     !DOCUMENT_NODE_KINDS.includes(value.kind as DocumentNode['kind']) ||
@@ -263,6 +264,7 @@ function convertDocumentNode(workspace: WorkspaceState, value: unknown): Documen
   }
   return {
     id: value.id,
+    sourceRevision: value.sourceRevision as number,
     ...(value.parentId === undefined ? {} : { parentId: value.parentId }),
     moveScope: value.moveScope,
     kind: value.kind as DocumentNode['kind'],

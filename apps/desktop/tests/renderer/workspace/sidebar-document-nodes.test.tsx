@@ -33,7 +33,7 @@ describe('workspace document nodes tool', () => {
       range: createRange(filePath, 11, 20, 2)
     })
     const figure = createNode({
-      id: 'root.2', kind: 'code', preview: '#figure([Caption])',
+      id: 'root.2', kind: 'figure', preview: '#figure([Caption])',
       range: createRange(filePath, 22, source.length, 4),
       children: [createNode({
         id: 'root.2.content', kind: 'content', preview: '[Caption]', movable: false,
@@ -61,6 +61,7 @@ describe('workspace document nodes tool', () => {
         bibliographyApi: undefined,
         documentNodesApi: { documentNodes: vi.fn(async () => nodes) },
         bibliographyInsertionState: { stage: 'idle' },
+        selectedDocumentSourceRange: createRange(filePath, 33, 33, 4),
         onNavigate,
         onInsertCitation: vi.fn(),
         onCopy: vi.fn(),
@@ -86,7 +87,44 @@ describe('workspace document nodes tool', () => {
     expect(container.textContent).toContain('= Heading')
     expect(container.textContent).toContain('#figure([Caption])')
     expect(container.textContent).toContain('Line 1')
-    expect(container.querySelectorAll('[data-document-node-id]').length).toBe(4)
+    expect(container.querySelectorAll('[data-document-node-id]').length).toBe(5)
+    expect(
+      container.querySelector('[data-document-node-id="root.2.caption"]')
+        ?.getAttribute('data-selected')
+    ).toBe('true')
+    expect(
+      container.querySelector('[data-document-node-id="root.2"]')
+        ?.getAttribute('data-selection-ancestor')
+    ).toBe('true')
+    expect(
+      container.querySelector('[data-document-node-id="root.2.content"]')
+        ?.getAttribute('data-selection-ancestor')
+    ).toBe('true')
+    expect(container.querySelectorAll('[data-node-layer]').length).toBe(3)
+    expect(onPreviewDocumentNode).toHaveBeenCalledWith(
+      figure.children[0].children[0].range
+    )
+
+    act(() => container.querySelector<HTMLButtonElement>(
+      '[data-node-layer="root.2"]'
+    )?.click())
+    expect(onNavigate).toHaveBeenCalledWith(filePath, {
+      start: figure.range.start.offset,
+      end: figure.range.end.offset
+    })
+
+    const captionRow = container.querySelector<HTMLElement>(
+      '[data-document-node-id="root.2.caption"]'
+    )!
+    act(() => captionRow.dispatchEvent(new KeyboardEvent('keydown', {
+      bubbles: true,
+      altKey: true,
+      key: 'ArrowLeft'
+    })))
+    expect(onNavigate).toHaveBeenCalledWith(filePath, {
+      start: figure.children[0].range.start.offset,
+      end: figure.children[0].range.end.offset
+    })
 
     const headingRow = container.querySelector<HTMLElement>('[data-document-node-id="root.0"]')!
     act(() => headingRow.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
@@ -127,6 +165,7 @@ describe('workspace document nodes tool', () => {
     expect(onMoveDocumentNode).toHaveBeenCalledWith({
       filePath,
       sourceRevision: state.workspace.sourceRevision,
+      range: heading.range,
       nodeId: 'root.0',
       targetId: 'root.1',
       position: 'after'
@@ -154,6 +193,7 @@ describe('workspace document nodes tool', () => {
     expect(onMoveDocumentNode).toHaveBeenCalledWith({
       filePath,
       sourceRevision: state.workspace.sourceRevision,
+      range: paragraph.range,
       nodeId: 'root.1',
       targetId: 'root.0',
       position: 'after'
@@ -168,7 +208,8 @@ function createNode({
   range,
   children = [],
   movable = true,
-  moveScope = 'root'
+  moveScope = 'root',
+  sourceRevision = 0
 }: {
   id: string
   kind: DocumentNode['kind']
@@ -177,8 +218,9 @@ function createNode({
   children?: DocumentNode[]
   movable?: boolean
   moveScope?: string
+  sourceRevision?: number
 }): DocumentNode {
-  return { id, kind, preview, range, children, movable, moveScope }
+  return { id, sourceRevision, kind, preview, range, children, movable, moveScope }
 }
 
 function createRange(

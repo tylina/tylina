@@ -259,6 +259,38 @@ describe('MonacoWorkspaceSourceRepository', () => {
     ])
   })
 
+  test('restores workspace-command selections across undo and redo', async () => {
+    const repository = createRepository()
+    const snapshot = repository.getSnapshot()
+    const filePath = snapshot.mainFilePath
+    const changes: import('../../../../src/renderer/src/editor/source-repository').WorkspaceSourceChange[] = []
+    repository.subscribe((change) => changes.push(change))
+
+    expect(repository.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Move node',
+      code: 'tylina.documentNodes.move',
+      files: [{
+        filePath,
+        fileVersion: 0,
+        edits: [{ start: 0, end: 4, insert: 'Index' }],
+        beforeSelections: [{ anchor: 0, head: 4 }],
+        afterSelections: [{ anchor: 0, head: 5 }]
+      }]
+    }).status).toBe('applied')
+
+    await repository.undo(filePath)
+    expect(changes.at(-1)?.files[0]?.resultingSelections).toEqual([
+      { anchor: 0, head: 4 }
+    ])
+
+    await repository.redo(filePath)
+    expect(changes.at(-1)?.files[0]?.resultingSelections).toEqual([
+      { anchor: 0, head: 5 }
+    ])
+  })
+
   test('rejects stale or invalid commands before materializing any Monaco model', () => {
     const repository = createRepository()
     const command = createTwoFileCommand(repository)

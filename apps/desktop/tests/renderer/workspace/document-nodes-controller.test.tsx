@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 
-import { act, useRef, useState } from 'react'
+import { act, useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
@@ -8,10 +8,13 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
+  applySelectedSourceRange,
   applyRenderedSvgPages,
   createInitialEditorState,
+  createSourceRangeForSelection,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
+import { projectWorkspaceSourceChange } from '../../../src/renderer/src/editor/source-repository/editor-state-projection'
 import { EditorSourceRuntime } from '../../../src/renderer/src/editor/source-repository/editor-source-runtime'
 import { initializeTylinaMonacoServices } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-edit-bridge'
 import {
@@ -51,18 +54,20 @@ describe('document nodes controller', () => {
     const source = '= One\n\nTwo'
     const nextSource = 'Two\n\n= One'
     const initial = createInitialEditorState(source)
+    const originalRange = createTestNodeRange(initial, source)
     const api = createApi({
       edits: [{ startOffset: 0, endOffset: source.length, replacement: nextSource }],
       selectionStartOffset: 5,
       selectionEndOffset: nextSource.length
     })
-    await renderHarness(initial, api)
+    await renderHarness(applySelectedSourceRange(initial, originalRange), api)
 
     let outcome: DocumentNodeMoveOutcome | undefined
     await act(async () => {
       outcome = await harness?.controller.moveNode({
         filePath: initial.workspace.mainFilePath,
         sourceRevision: initial.workspace.sourceRevision,
+        range: originalRange,
         nodeId: 'root.0',
         targetId: 'root.1',
         position: 'after'
@@ -78,17 +83,27 @@ describe('document nodes controller', () => {
       await runtime?.repository.undo(initial.workspace.mainFilePath)
     })
     expect(readSource()).toBe(source)
+    expect(harness?.state.selectedSourceRange).toEqual(originalRange)
+
+    await act(async () => {
+      await runtime?.repository.redo(initial.workspace.mainFilePath)
+    })
+    expect(readSource()).toBe(nextSource)
+    expect(harness?.state.selectedSourceRange?.start.offset).toBe(5)
+    expect(harness?.state.selectedSourceRange?.end.offset).toBe(nextSource.length)
   })
 
   test('rejects a delayed move plan after canonical source changes', async () => {
     const source = '= One\n\nTwo'
     const initial = createInitialEditorState(source)
+    const range = createTestNodeRange(initial, source)
     const deferred = createDeferred<{
       edits: { startOffset: number; endOffset: number; replacement: string }[]
       selectionStartOffset: number
       selectionEndOffset: number
     } | null>()
     await renderHarness(initial, {
+      documentTargetForSourceOffset: vi.fn(async () => null),
       prepareDocumentNodeMove: vi.fn(() => deferred.promise),
       prepareSourceCommand: vi.fn(async () => null),
       renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
@@ -99,6 +114,7 @@ describe('document nodes controller', () => {
       move = harness?.controller.moveNode({
         filePath: initial.workspace.mainFilePath,
         sourceRevision: initial.workspace.sourceRevision,
+        range,
         nodeId: 'root.0',
         targetId: 'root.1',
         position: 'after'
@@ -134,12 +150,14 @@ describe('document nodes controller', () => {
   test('rejects intents from an older node projection before provider planning', async () => {
     const source = '= One\n\nTwo'
     const initial = createInitialEditorState(source)
+    const range = createTestNodeRange(initial, source)
     const api = createApi(null)
     await renderHarness(initial, api)
 
     await expect(harness?.controller.moveNode({
       filePath: initial.workspace.mainFilePath,
       sourceRevision: initial.workspace.sourceRevision + 1,
+      range,
       nodeId: 'root.0',
       targetId: 'root.1',
       position: 'after'
@@ -167,6 +185,41 @@ describe('document nodes controller', () => {
     expect(api.prepareSourceCommand).not.toHaveBeenCalled()
   })
 
+  test('leaves canonical source and history unchanged when provider move planning fails', async () => {
+    const source = '= One\n\nTwo'
+    const initial = createInitialEditorState(source)
+    const range = createTestNodeRange(initial, source)
+    const api = createApi(null)
+    api.prepareDocumentNodeMove = vi.fn(async () => {
+      throw new Error('provider move unavailable')
+    })
+    await renderHarness(initial, api)
+    const before = runtime!.repository.getSnapshot()
+    const beforeFile = before.files.get(before.mainFilePath)!
+
+    await expect(harness?.controller.moveNode({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision,
+      range,
+      nodeId: 'root.0',
+      targetId: 'root.1',
+      position: 'after'
+    })).resolves.toEqual({
+      status: 'failed',
+      detail: 'provider move unavailable'
+    })
+
+    const after = runtime!.repository.getSnapshot()
+    expect(readSource()).toBe(source)
+    expect(after.revision).toBe(before.revision)
+    expect(after.files.get(after.mainFilePath)?.version).toBe(beforeFile.version)
+
+    await act(async () => {
+      await runtime?.repository.undo(initial.workspace.mainFilePath)
+    })
+    expect(readSource()).toBe(source)
+  })
+
   test('maps node hover to exact current-render boxes and clears it explicitly', async () => {
     const source = '= One\n\nTwo'
     const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
@@ -190,6 +243,35 @@ describe('document nodes controller', () => {
     expect(harness?.controller.previewBoxes).toEqual(boxes)
     act(() => harness?.controller.previewNode(null))
     expect(harness?.controller.previewBoxes).toEqual([])
+  })
+
+  test('does not present provenance boxes as geometry for an invisible node', async () => {
+    const source = 'Before\n\n#let answer = 42\n\nAfter'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+    }])
+    const start = source.indexOf('#let')
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start, end: start + '#let answer = 42'.length }
+    })!
+    const api = createApi(null, [{ pageIndex: 0, x: 3, y: 4, width: 40, height: 12 }])
+    api.documentTargetForSourceOffset = vi.fn(async () => ({
+      kind: 'invisibleSource' as const,
+      range
+    }))
+    await renderHarness(initial, api)
+
+    await act(async () => {
+      harness?.controller.previewNode(range)
+      await Promise.resolve()
+    })
+
+    expect(harness?.controller.previewBoxes).toEqual([])
+    expect(api.renderedSelectionBoxesForSourceRange).not.toHaveBeenCalled()
   })
 
   test('inserts a real paragraph below a node and opens Quick Insert after remapping', async () => {
@@ -257,6 +339,7 @@ async function renderHarness(
     TylinaApi['documentIntelligence'],
     | 'prepareDocumentNodeMove'
     | 'prepareSourceCommand'
+    | 'documentTargetForSourceOffset'
     | 'renderedSelectionBoxesForSourceRange'
   >,
   callbacks: {
@@ -273,6 +356,12 @@ async function renderHarness(
     const [state, setState] = useState(initialState)
     const stateRef = useRef(state)
     stateRef.current = state
+    useEffect(() => {
+      runtime!.setChangeHandler((change) => {
+        setState((current) => projectWorkspaceSourceChange(current, change))
+      })
+      return () => runtime?.setChangeHandler(null)
+    }, [])
     const controller = useDocumentNodesController({
       api,
       hasActiveSourceLens: () => false,
@@ -302,9 +391,23 @@ function createApi(
   TylinaApi['documentIntelligence'],
   | 'prepareDocumentNodeMove'
   | 'prepareSourceCommand'
+  | 'documentTargetForSourceOffset'
   | 'renderedSelectionBoxesForSourceRange'
 > {
   return {
+    documentTargetForSourceOffset: vi.fn(async (request) => {
+      const source = request.workspace.files[request.filePath]?.contents
+      if (source === undefined) return null
+      const range = createSourceRangeForSelection({
+        source,
+        mainFilePath: request.filePath,
+        selection: {
+          start: request.context?.selectedStartOffset ?? request.offset,
+          end: request.context?.selectedEndOffset ?? request.offset
+        }
+      })
+      return range ? { kind: 'visibleStructure' as const, range } : null
+    }),
     prepareDocumentNodeMove: vi.fn(async () => plan),
     prepareSourceCommand: vi.fn(async () => sourceCommandPlan),
     renderedSelectionBoxesForSourceRange: vi.fn(async () => boxes)
@@ -314,6 +417,16 @@ function createApi(
 function readSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
   return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+}
+
+function createTestNodeRange(state: EditorState, source: string): NonNullable<
+  EditorState['selectedSourceRange']
+> {
+  return createSourceRangeForSelection({
+    source,
+    mainFilePath: state.workspace.mainFilePath,
+    selection: { start: 0, end: 5 }
+  })!
 }
 
 function createDeferred<T>(): {

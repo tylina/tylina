@@ -4,6 +4,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { TylinaApi } from '../../../shared/document-intelligence'
 import type { EditorState, SourceSelection } from '../editor/state'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import type { SourceEditSurfaceResolver } from '../editor/source-edit-surface'
 import { navigateFromWorkspaceSidebarTool } from './sidebar-tool-navigation'
 import { useDocumentNodesController } from './use-document-nodes-controller'
 
@@ -14,7 +15,8 @@ export function useWorkspaceSidebarToolNavigation({
   setEditorState,
   hasActiveSourceLens,
   sourceRepository,
-  requestQuickInsert
+  requestQuickInsert,
+  openSourceEditSurface
 }: {
   documentIntelligence: TylinaApi['documentIntelligence'] | undefined
   editorState: EditorState
@@ -23,6 +25,7 @@ export function useWorkspaceSidebarToolNavigation({
   hasActiveSourceLens: () => boolean
   sourceRepository(): MonacoWorkspaceSourceRepository
   requestQuickInsert(): void
+  openSourceEditSurface: SourceEditSurfaceResolver
 }): {
   documentFocusRequest: number
   navigate: (filePath: string, selection: SourceSelection) => void
@@ -54,9 +57,16 @@ export function useWorkspaceSidebarToolNavigation({
       setEditorState,
       filePath,
       selection,
-      requestDocumentFocus
+      requestDocumentFocus,
+      openSourceEditSurface
     })
-  }, [documentIntelligence, editorStateRef, requestDocumentFocus, setEditorState])
+  }, [
+    documentIntelligence,
+    editorStateRef,
+    openSourceEditSurface,
+    requestDocumentFocus,
+    setEditorState
+  ])
   const documentNodes = useDocumentNodesController({
     api: documentIntelligence,
     hasActiveSourceLens: readHasActiveSourceLens,

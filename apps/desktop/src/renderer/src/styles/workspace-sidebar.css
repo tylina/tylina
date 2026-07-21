@@ -420,6 +420,55 @@
   text-transform: uppercase;
 }
 
+.documentNodesSelectionPath {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  padding: 1px 7px 5px;
+}
+
+.documentNodesSelectionPath > small {
+  color: var(--tylina-text-faint);
+  font-size: 8px;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.documentNodesSelectionPath > div {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.documentNodesSelectionPath > div::-webkit-scrollbar {
+  display: none;
+}
+
+.documentNodesSelectionPath button {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1px;
+  align-items: center;
+  min-width: 0;
+  padding: 2px 3px 2px 0;
+  border: 0;
+  border-radius: 3px;
+  color: var(--tylina-text-muted);
+  background: transparent;
+  font-size: 8px;
+}
+
+.documentNodesSelectionPath button:hover {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.documentNodesSelectionPath button[data-current='true'] {
+  color: var(--tylina-accent);
+  font-weight: 650;
+}
+
 .documentNodesNotice {
   margin: 0 5px;
   padding: 4px 7px;
@@ -466,7 +515,23 @@
   background: var(--tylina-surface-hover);
 }
 
-.documentNodeRow:focus-within {
+.documentNodeRow[data-selection-ancestor='true'] {
+  background: color-mix(in srgb, var(--tylina-accent) 4%, transparent);
+}
+
+.documentNodeRow[data-selected='true'] {
+  background: color-mix(in srgb, var(--tylina-accent) 11%, var(--tylina-surface-raised));
+  box-shadow:
+    inset 2px 0 var(--tylina-accent),
+    inset 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 18%, transparent);
+}
+
+.documentNodeRow[data-selected='true'] .documentNodeSelect > svg,
+.documentNodeRow[data-selected='true'] .documentNodeSelect strong {
+  color: var(--tylina-accent);
+}
+
+.documentNodeRow:focus-within:not([data-selected='true']) {
   box-shadow: inset 2px 0 color-mix(in srgb, var(--tylina-accent) 68%, transparent);
 }
 

@@ -414,13 +414,18 @@ Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰�
 - Bib 从当前成功编译文档读取 bibliography keys 与 titles，支持搜索、复制 key，
   并在当前 caret/selection 原子插入 provider 生成的 citation source；renderer 不解析 `.bib`；
 - Nodes 是当前 active source 文件的 source-linear Typst AST 投影。
-  它显示 exact source range、行号、类型、源码摘要与真实 content/list nesting；
+  它显示 exact file/range/revision、行号、类型、源码摘要与真实 content/list nesting；
   parser error 也保留为可选择节点，因此 Nodes 不依赖最近一次成功编译。
+  同 revision 的成功 artifact 可以用 native element span 细化 Figure、Table 等类型，但不能按函数名或别名分类。
 
 Nodes 明确回答源码中的结构与顺序，不把页面几何、SVG DOM 或同一 source 的多个 rendered occurrence
-误当成可重排的线性文档顺序。Hover 只在当前 artifact 与 canonical source identity 一致时，
-用 provider forward mapping 显示全部 exact rendered boxes；没有当前 mapping 时仍可通过 exact source range 导航。
-点击主文档节点把 keyboard focus 与 input ownership 交还 Document；跨文件结果才打开 Split Source 并由 Source 接管 focus。
+误当成可重排的线性文档顺序。Hover 与当前节点边界只在 artifact 和 canonical identity 一致，
+且 provider target 具有真实几何时显示。Invisible source 的变量影响或 style provenance 不能冒充节点边界；
+没有可靠 mapping 时仍可按 exact range 导航。
+点击 direct 主文档节点把 input ownership 交还 Document；leading invisible 进入 Prefix，真实 coarse target 进入 Lens；
+其它 invisible、无可靠几何或跨文件结果进入 Split Source。
+Document 选区按同 file/revision 的 exact range 或最深 containing range 反向同步 Nodes；
+节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
 拖拽、Alt/Option+方向键与行内移动按钮只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，renderer 校验未过期后作为一次 undo action 提交。
 节点行的新增按钮与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；

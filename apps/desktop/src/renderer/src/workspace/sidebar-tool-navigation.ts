@@ -1,8 +1,10 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { TylinaApi } from '../../../shared/document-intelligence'
+import type { SourceEditSurfaceResolver } from '../editor/source-edit-surface'
 import {
   applyDocumentTargetMoveIntent,
+  applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
   createDocumentTargetMoveIntent,
   createEditorCompileRequestKey,
@@ -14,7 +16,7 @@ import {
 
 type SidebarNavigationProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'documentTargetForSourceOffset'
+  'documentTargetForSourceOffset' | 'renderedSelectionBoxesForSourceRange'
 >
 
 export function navigateFromWorkspaceSidebarTool({
@@ -23,7 +25,8 @@ export function navigateFromWorkspaceSidebarTool({
   setEditorState,
   filePath,
   selection,
-  requestDocumentFocus
+  requestDocumentFocus,
+  openSourceEditSurface
 }: {
   documentIntelligence: SidebarNavigationProvider | undefined
   editorStateRef: MutableRefObject<EditorState>
@@ -31,6 +34,7 @@ export function navigateFromWorkspaceSidebarTool({
   filePath: string
   selection: SourceSelection
   requestDocumentFocus: () => void
+  openSourceEditSurface?: SourceEditSurfaceResolver
 }): void {
   const sourceState = editorStateRef.current
   const source = sourceState.workspace.files[filePath]?.contents
@@ -67,7 +71,26 @@ export function navigateFromWorkspaceSidebarTool({
         direction: 'right',
         intent: 'select'
       }
-    }).catch(() => null).then((target) => {
+    }).then(async (target) => ({
+      target,
+      boxes: target?.kind === 'providerCoarse'
+        ? await documentIntelligence.renderedSelectionBoxesForSourceRange({
+            workspace,
+            filePath: target.range.filePath,
+            startOffset: target.range.start.offset,
+            endOffset: target.range.end.offset
+          }).catch(() => [])
+        : []
+    })).then(({ target, boxes }) => {
+      if (
+        createEditorCompileRequestKey(editorStateRef.current) !== requestKey ||
+        editorStateRef.current.workspace.mainFilePath !== filePath
+      ) return
+      if (
+        target &&
+        (target.kind === 'invisibleSource' || target.kind === 'providerCoarse') &&
+        openSourceEditSurface?.({ range: target.range })
+      ) return
       setEditorState((currentState) => {
         if (
           createEditorCompileRequestKey(currentState) !== requestKey ||
@@ -75,9 +98,25 @@ export function navigateFromWorkspaceSidebarTool({
         ) {
           return currentState
         }
+        if (!target || (
+          (target.kind === 'invisibleSource' || target.kind === 'providerCoarse') &&
+          boxes.length === 0
+        )) {
+          return {
+            ...applySelectedSourceRange(currentState, target?.range ?? range),
+            mode: 'split',
+            activeEditingSurface: 'source'
+          }
+        }
+        const targetBase = boxes.length > 0
+          ? applySelectedRenderedSelectionBoxes(
+              applySelectedSourceRange(currentState, range),
+              boxes
+            )
+          : currentState
         const targetedState = target
           ? applyDocumentTargetMoveIntent(
-              currentState,
+              targetBase,
               createDocumentTargetMoveIntent({
                 candidateRange: range,
                 direction: 'right',
@@ -87,7 +126,7 @@ export function navigateFromWorkspaceSidebarTool({
           : applySelectedSourceRange(currentState, range)
         return { ...targetedState, activeEditingSurface: 'document' }
       })
-    })
+    }).catch(() => undefined)
     return
   }
 

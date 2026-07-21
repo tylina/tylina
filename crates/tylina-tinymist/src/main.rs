@@ -108,9 +108,15 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         );
     }
     if let QueryInput::DocumentNodes { file_path } = &request.query {
+        let source = workspace_source(&request.workspace, file_path)?.to_owned();
+        let snapshot = create_memory_workspace(request.workspace.clone())
+            .ok()
+            .and_then(|workspace| TinymistSourceMapper::compile(workspace).ok());
         return document_nodes_response(
-            workspace_source(&request.workspace, file_path)?,
+            &source,
             file_path,
+            request.workspace.source_revision,
+            snapshot.as_ref(),
         );
     }
     if let QueryInput::PrepareDocumentNodeMove {
@@ -123,6 +129,7 @@ fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error
         return prepare_document_node_move_response(
             workspace_source(&request.workspace, file_path)?,
             file_path,
+            request.workspace.source_revision,
             node_id,
             target_id,
             *position,
@@ -530,7 +537,19 @@ impl ServeSession {
             );
         }
         if let QueryInput::DocumentNodes { file_path } = &query {
-            return document_nodes_response(workspace_source(&workspace, file_path)?, file_path);
+            let source = workspace_source(&workspace, file_path)?.to_owned();
+            let source_revision = workspace.source_revision;
+            if self.sync_workspace(workspace.clone()).is_ok() {
+                if let Ok(snapshot) = self.current_snapshot() {
+                    return document_nodes_response(
+                        &source,
+                        file_path,
+                        source_revision,
+                        Some(snapshot),
+                    );
+                }
+            }
+            return document_nodes_response(&source, file_path, source_revision, None);
         }
         if let QueryInput::PrepareDocumentNodeMove {
             file_path,
@@ -542,6 +561,7 @@ impl ServeSession {
             return prepare_document_node_move_response(
                 workspace_source(&workspace, file_path)?,
                 file_path,
+                workspace.source_revision,
                 node_id,
                 target_id,
                 *position,
@@ -857,22 +877,33 @@ fn prepare_source_command_response(
 fn document_nodes_response(
     source: &str,
     file_path: &str,
+    source_revision: usize,
+    snapshot: Option<&CompiledMappingSnapshot>,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::DocumentNodes {
-        document_nodes: document_nodes(source, file_path)?,
+        document_nodes: match snapshot {
+            Some(snapshot) => snapshot.document_nodes_for_file(file_path, source_revision)?,
+            None => document_nodes(source, file_path, source_revision)?,
+        },
     })
 }
 
 fn prepare_document_node_move_response(
     source: &str,
     file_path: &str,
+    source_revision: usize,
     node_id: &str,
     target_id: &str,
     position: tylina_tinymist::DocumentNodeMovePosition,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     Ok(SidecarResponse::SourceCommandPlan {
         source_command_plan: prepare_document_node_move(
-            source, file_path, node_id, target_id, position,
+            source,
+            file_path,
+            source_revision,
+            node_id,
+            target_id,
+            position,
         )?,
     })
 }

@@ -2,8 +2,10 @@ import { describe, expect, test, vi } from 'vitest'
 
 import {
   createInitialEditorState,
+  createSourceRangeForSelection,
   type EditorState
 } from '../../../src/renderer/src/editor/state'
+import { createProviderCoarseTargetSourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 import { navigateFromWorkspaceSidebarTool } from '../../../src/renderer/src/workspace/sidebar-tool-navigation'
 
 describe('workspace sidebar tool navigation', () => {
@@ -20,7 +22,8 @@ describe('workspace sidebar tool navigation', () => {
 
     navigateFromWorkspaceSidebarTool({
       documentIntelligence: {
-        documentTargetForSourceOffset: vi.fn(() => new Promise<never>(() => undefined))
+        documentTargetForSourceOffset: vi.fn(() => new Promise<never>(() => undefined)),
+        renderedSelectionBoxesForSourceRange: vi.fn()
       },
       editorStateRef: stateRef,
       setEditorState(update) {
@@ -57,7 +60,8 @@ describe('workspace sidebar tool navigation', () => {
 
     navigateFromWorkspaceSidebarTool({
       documentIntelligence: {
-        documentTargetForSourceOffset: vi.fn()
+        documentTargetForSourceOffset: vi.fn(),
+        renderedSelectionBoxesForSourceRange: vi.fn()
       },
       editorStateRef: stateRef,
       setEditorState(update) {
@@ -71,5 +75,123 @@ describe('workspace sidebar tool navigation', () => {
     expect(stateRef.current.mode).toBe('split')
     expect(stateRef.current.activeEditingSurface).toBe('source')
     expect(requestDocumentFocus).not.toHaveBeenCalled()
+  })
+
+  test('opens a provider-owned leading invisible node in Prefix', async () => {
+    const source = '#let answer = 42\n\nBody'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const targetRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start: 0, end: source.indexOf('\n') }
+    })!
+    const stateRef: { current: EditorState } = { current: initialState }
+    const openSourceEditSurface = vi.fn(() => true)
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'invisibleSource' as const,
+          range: targetRange
+        })),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [])
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: targetRange.start.offset, end: targetRange.end.offset },
+      requestDocumentFocus: vi.fn(),
+      openSourceEditSurface
+    })
+
+    await vi.waitFor(() => expect(openSourceEditSurface).toHaveBeenCalledWith({
+      range: targetRange
+    }))
+    expect(stateRef.current.mode).toBe('document')
+    expect(stateRef.current.activeEditingSurface).toBe('document')
+  })
+
+  test('creates a Lens-capable coarse target when provider geometry is available', async () => {
+    const source = 'Before\n\n#pagebreak()\n\nAfter'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const start = source.indexOf('#pagebreak')
+    const targetRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start, end: start + '#pagebreak()'.length }
+    })!
+    const stateRef: { current: EditorState } = {
+      current: { ...initialState, compileStatus: 'success' }
+    }
+    const anchorBox = { pageIndex: 0, x: 12, y: 24, width: 2, height: 10 }
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'providerCoarse' as const,
+          range: targetRange
+        })),
+        renderedSelectionBoxesForSourceRange: vi.fn(async () => [anchorBox])
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: targetRange.start.offset, end: targetRange.end.offset },
+      requestDocumentFocus: vi.fn(),
+      openSourceEditSurface: () => false
+    })
+
+    await vi.waitFor(() => expect(
+      stateRef.current.documentProviderCoarseTarget?.anchorBoxes
+    ).toEqual([anchorBox]))
+    expect(createProviderCoarseTargetSourceLensDraft(stateRef.current)).toMatchObject({
+      range: targetRange,
+      triggerKind: 'provider-coarse'
+    })
+  })
+
+  test('falls back to Split Source when an invisible node has no honest Document anchor', async () => {
+    const source = 'Before\n\n#let answer = 42\n\nAfter'
+    const initialState = createInitialEditorState(source)
+    const filePath = initialState.workspace.mainFilePath
+    const start = source.indexOf('#let')
+    const targetRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: filePath,
+      selection: { start, end: start + '#let answer = 42'.length }
+    })!
+    const stateRef: { current: EditorState } = { current: initialState }
+    const renderedSelectionBoxesForSourceRange = vi.fn(async () => [{
+      pageIndex: 0, x: 0, y: 0, width: 20, height: 10
+    }])
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(async () => ({
+          kind: 'invisibleSource' as const,
+          range: targetRange
+        })),
+        renderedSelectionBoxesForSourceRange
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath,
+      selection: { start: targetRange.start.offset, end: targetRange.end.offset },
+      requestDocumentFocus: vi.fn(),
+      openSourceEditSurface: () => false
+    })
+
+    await vi.waitFor(() => expect(stateRef.current.activeEditingSurface).toBe('source'))
+    expect(stateRef.current.mode).toBe('split')
+    expect(stateRef.current.selectedSourceRange).toEqual(targetRange)
+    expect(renderedSelectionBoxesForSourceRange).not.toHaveBeenCalled()
   })
 })
