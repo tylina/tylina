@@ -10,6 +10,7 @@ import type { TylinaApi } from '../../../src/shared/document-intelligence'
 import {
   applySelectedSourceRange,
   applyRenderedSvgPages,
+  createEditorCompileWorkspace,
   createInitialEditorState,
   createSourceRangeForSelection,
   type EditorState
@@ -50,6 +51,192 @@ afterEach(() => {
 })
 
 describe('document nodes controller', () => {
+  test('previews a provider move plan and reuses it for the canonical drop', async () => {
+    const source = '= One\n\nTwo'
+    const nextSource = 'Two\n\n= One'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>canonical</text></svg>'
+    }])
+    const range = createTestNodeRange(initial, source)
+    const api = createApi({
+      edits: [{ startOffset: 0, endOffset: source.length, replacement: nextSource }],
+      selectionStartOffset: 5,
+      selectionEndOffset: nextSource.length
+    })
+    await renderHarness(initial, api)
+    const request = {
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision,
+      range,
+      nodeId: 'root.0',
+      targetId: 'root.1',
+      position: 'after' as const
+    }
+
+    await act(async () => {
+      await harness?.controller.previewNodeMove(request)
+    })
+    expect(harness?.state.documentNodeDragPreview?.draftSource).toBe(nextSource)
+
+    expect(readSource()).toBe(source)
+    expect(createEditorCompileWorkspace(harness!.state).files[
+      initial.workspace.mainFilePath
+    ]?.contents).toBe(nextSource)
+    expect(api.prepareDocumentNodeMove).toHaveBeenCalledOnce()
+
+    act(() => harness?.setState((current) => applyRenderedSvgPages(current, [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>draft</text></svg>'
+    }])))
+    expect(harness?.state.compileStatus).toBe('success')
+    expect(harness?.state.preview.snapshot.sourceRevision).toBe(
+      harness!.state.workspace.sourceRevision + 1
+    )
+
+    let outcome: DocumentNodeMoveOutcome | undefined
+    await act(async () => {
+      outcome = await harness?.controller.moveNode(request)
+    })
+
+    expect(outcome).toEqual({ status: 'applied' })
+    expect(readSource()).toBe(nextSource)
+    expect(harness?.state.documentNodeDragPreview).toBeNull()
+    expect(harness?.state.compileStatus).toBe('compiling')
+    expect(api.prepareDocumentNodeMove).toHaveBeenCalledOnce()
+  })
+
+  test('cancels a node move draft without changing canonical source', async () => {
+    const source = '= One\n\nTwo'
+    const initial = createInitialEditorState(source)
+    const range = createTestNodeRange(initial, source)
+    const api = createApi({
+      edits: [{ startOffset: 0, endOffset: source.length, replacement: 'Two\n\n= One' }],
+      selectionStartOffset: 5,
+      selectionEndOffset: source.length
+    })
+    await renderHarness(initial, api)
+
+    await act(async () => {
+      await harness?.controller.previewNodeMove({
+        filePath: initial.workspace.mainFilePath,
+        sourceRevision: initial.workspace.sourceRevision,
+        range,
+        nodeId: 'root.0',
+        targetId: 'root.1',
+        position: 'after'
+      })
+    })
+    expect(harness?.state.documentNodeDragPreview).not.toBeNull()
+    act(() => harness?.controller.cancelNodeMovePreview())
+
+    expect(readSource()).toBe(source)
+    expect(harness?.state.documentNodeDragPreview).toBeNull()
+  })
+
+  test('coalesces drag candidates into one active and the latest pending move plan', async () => {
+    const source = 'One\n\nTwo\n\nThree'
+    const initial = createInitialEditorState(source)
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 3 }
+    })!
+    const firstPlan = createDeferred<Awaited<
+      ReturnType<TylinaApi['documentIntelligence']['prepareDocumentNodeMove']>
+    >>()
+    const finalSource = 'Two\n\nThree\n\nOne'
+    const finalPlan = {
+      edits: [{ startOffset: 0, endOffset: source.length, replacement: finalSource }],
+      selectionStartOffset: finalSource.length - 3,
+      selectionEndOffset: finalSource.length
+    }
+    const api = createApi(null)
+    api.prepareDocumentNodeMove = vi.fn((request) => request.targetId === 'root.1'
+      ? firstPlan.promise
+      : Promise.resolve(finalPlan))
+    await renderHarness(initial, api)
+    const request = (targetId: string) => ({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision,
+      range,
+      nodeId: 'root.0',
+      targetId,
+      position: 'after' as const
+    })
+
+    let finalPreview: Promise<void> | undefined
+    act(() => {
+      void harness?.controller.previewNodeMove(request('root.1'))
+      void harness?.controller.previewNodeMove(request('root.2'))
+      finalPreview = harness?.controller.previewNodeMove(request('root.3'))
+    })
+    expect(api.prepareDocumentNodeMove).toHaveBeenCalledOnce()
+
+    await act(async () => {
+      firstPlan.resolve({
+        edits: [{ startOffset: 0, endOffset: source.length, replacement: 'Two\n\nOne\n\nThree' }],
+        selectionStartOffset: 5,
+        selectionEndOffset: 8
+      })
+      await finalPreview
+    })
+
+    expect(api.prepareDocumentNodeMove).toHaveBeenCalledTimes(2)
+    expect(api.prepareDocumentNodeMove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ targetId: 'root.3' })
+    )
+    expect(harness?.state.documentNodeDragPreview?.draftSource).toBe(finalSource)
+    expect(readSource()).toBe(source)
+  })
+
+  test('keeps the active candidate when drag returns to it before planning completes', async () => {
+    const source = 'One\n\nTwo\n\nThree'
+    const firstSource = 'Two\n\nOne\n\nThree'
+    const initial = createInitialEditorState(source)
+    const range = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 3 }
+    })!
+    const firstPlan = createDeferred<Awaited<
+      ReturnType<TylinaApi['documentIntelligence']['prepareDocumentNodeMove']>
+    >>()
+    const api = createApi(null)
+    api.prepareDocumentNodeMove = vi.fn(() => firstPlan.promise)
+    await renderHarness(initial, api)
+    const request = (targetId: string) => ({
+      filePath: initial.workspace.mainFilePath,
+      sourceRevision: initial.workspace.sourceRevision,
+      range,
+      nodeId: 'root.0',
+      targetId,
+      position: 'after' as const
+    })
+
+    let returnedPreview: Promise<void> | undefined
+    act(() => {
+      void harness?.controller.previewNodeMove(request('root.1'))
+      void harness?.controller.previewNodeMove(request('root.2'))
+      returnedPreview = harness?.controller.previewNodeMove(request('root.1'))
+    })
+
+    await act(async () => {
+      firstPlan.resolve({
+        edits: [{ startOffset: 0, endOffset: source.length, replacement: firstSource }],
+        selectionStartOffset: 5,
+        selectionEndOffset: 8
+      })
+      await returnedPreview
+    })
+
+    expect(api.prepareDocumentNodeMove).toHaveBeenCalledOnce()
+    expect(harness?.state.documentNodeDragPreview?.draftSource).toBe(firstSource)
+    expect(readSource()).toBe(source)
+  })
+
   test('applies one provider move plan as one undoable canonical transaction', async () => {
     const source = '= One\n\nTwo'
     const nextSource = 'Two\n\n= One'

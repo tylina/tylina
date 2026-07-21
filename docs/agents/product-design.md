@@ -428,6 +428,9 @@ Document 选区按同 file/revision 的 exact range 或最深 containing range �
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
 拖拽与 Alt/Option+方向键只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，renderer 校验未过期后作为一次 undo action 提交。
+拖动经过新的有效候选位置时，把 provider plan 应用到临时 source snapshot，并实时重新编译 Document；
+这是真实排版 draft preview，不是 drag ghost。高频 drag-over 只允许一个 active request，并只保留最后候选。
+取消拖动恢复 canonical compile；drop 复用当前候选的已验证 plan，提交前不能改变 source、Monaco 或 history。
 节点只从显式 grip 开始拖动，避免点击或选择时误拖。右键与行末的单一“更多”入口打开同一组操作，
 包括精确复制该节点的 canonical source、在 Document 中选择、选择父节点、移动和下方新增。
 复制不能使用可丢弃的 preview，也必须拒绝 file/revision/range 已过期的节点。

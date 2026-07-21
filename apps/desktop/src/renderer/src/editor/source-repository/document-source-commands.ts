@@ -196,6 +196,7 @@ export class DocumentSourceCommands {
     const state = this.#getState()
     if (
       state.sourceLensPreview ||
+      state.documentNodeDragPreview ||
       state.activeEditingSurface !== 'document' ||
       !(state.mode === 'document' || state.mode === 'split')
     ) {
@@ -657,6 +658,7 @@ export class DocumentSourceCommands {
 
       return {
         ...state,
+        documentNodeDragPreview: null,
         documentComposition,
         compileError: null,
         selectedSourceRange,
@@ -702,6 +704,7 @@ export class DocumentSourceCommands {
       (!allowSemanticTarget &&
         (state.documentInvisibleSourceTarget || state.documentProviderCoarseTarget)) ||
       state.sourceLensPreview ||
+      state.documentNodeDragPreview ||
       !(
         (state.mode === 'document' || state.mode === 'split') &&
         state.activeEditingSurface === 'document'
@@ -868,6 +871,7 @@ export class DocumentSourceCommands {
     this.#setState((state) => {
       const nextState = {
         ...projectWorkspaceSourceSnapshot(state, result.snapshot),
+        documentNodeDragPreview: null,
         documentComposition: null,
         documentAnchor: null,
         compileError: null,

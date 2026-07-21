@@ -51,6 +51,8 @@ describe('workspace bibliography tool', () => {
         onInsertCitation,
         onCopy,
         onPreviewDocumentNode: vi.fn(),
+        onPreviewDocumentNodeMove: vi.fn(async () => undefined),
+        onCancelDocumentNodeMovePreview: vi.fn(),
         onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
         onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
         onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))

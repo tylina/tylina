@@ -40,6 +40,7 @@ export function insertEmptyDocumentPrefixLine({
     prefix.start.offset !== prefix.end.offset ||
     state.workspace.files[prefix.filePath]?.contents.length === 0 ||
     state.documentComposition ||
+    state.documentNodeDragPreview ||
     state.sourceLensPreview
   ) {
     return null
@@ -105,6 +106,7 @@ export function removeUnmodifiedTemporaryDocumentPrefixLine({
     snapshot.revision !== state.workspace.sourceRevision ||
     file.text.getText().slice(0, session.insertedText.length) !== session.insertedText ||
     state.documentComposition ||
+    state.documentNodeDragPreview ||
     state.sourceLensPreview ||
     repository.hasActiveComposition()
   ) {
@@ -181,6 +183,7 @@ function applyDocumentPrefixSourceEdit({
     initialEdit.selection.end < initialEdit.selection.start ||
     initialEdit.selection.end > initialEdit.replacement.length ||
     state.documentComposition ||
+    state.documentNodeDragPreview ||
     state.sourceLensPreview ||
     repository.hasActiveComposition()
   ) {

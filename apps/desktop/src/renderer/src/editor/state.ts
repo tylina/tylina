@@ -45,6 +45,7 @@ export type {
   DocumentAnchorPreviewPatch,
   DocumentArrowDirection,
   DocumentCompositionPreviewPatch,
+  DocumentNodeDragPreviewPatch,
   DocumentDeletionGranularity,
   DocumentDeletionDirection,
   DocumentInvisibleSourceTarget,
@@ -131,6 +132,10 @@ export {
   applySelectedSourceRange,
   applySourceEditorSelection
 } from './state/source-selection'
+export {
+  applyDocumentNodeDragPreview,
+  cancelDocumentNodeDragPreview
+} from './state/document-node-drag-preview'
 export {
   applySourceLensPreviewDraft,
   cancelSourceLensPreviewDraft

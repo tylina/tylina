@@ -35,6 +35,7 @@ export function ConnectedWorkspaceHistoryRuntime({
       canRestore={
         !sourceLensActive &&
         !state.sourceLensPreview &&
+        !state.documentNodeDragPreview &&
         !state.documentComposition &&
         !state.documentAnchor &&
         state.activeEditingSurface !== 'prefix'

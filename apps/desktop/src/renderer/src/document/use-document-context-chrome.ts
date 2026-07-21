@@ -247,7 +247,8 @@ function isDocumentContextAvailable(state: EditorState): boolean {
     (state.mode === 'document' || state.mode === 'split') &&
     state.activeEditingSurface === 'document' &&
     state.preview.kind === 'typst' &&
-    !state.sourceLensPreview
+    !state.sourceLensPreview &&
+    !state.documentNodeDragPreview
   )
 }
 

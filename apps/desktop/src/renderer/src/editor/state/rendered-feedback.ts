@@ -55,6 +55,7 @@ export function canResolveSelectedRenderedCaret(
   return (
     isDocumentSurfaceActive(state) &&
     state.sourceLensPreview === null &&
+    state.documentNodeDragPreview === null &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
     state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&
@@ -71,6 +72,7 @@ export function canResolveSelectedRenderedSelection(
   return (
     isDocumentSurfaceActive(state) &&
     state.sourceLensPreview === null &&
+    state.documentNodeDragPreview === null &&
     state.compileStatus === 'success' &&
     state.preview.kind === 'typst' &&
     state.preview.snapshot.sourceRevision === mappingWorkspace.sourceRevision &&

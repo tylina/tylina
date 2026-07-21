@@ -49,6 +49,8 @@ describe('workspace document nodes tool', () => {
           onInsertCitation: vi.fn(),
           onCopy: vi.fn(),
           onPreviewDocumentNode: vi.fn(),
+          onPreviewDocumentNodeMove: vi.fn(async () => undefined),
+          onCancelDocumentNodeMovePreview: vi.fn(),
           onMoveDocumentNode: vi.fn(async () => ({ status: 'noop' as const })),
           onInsertDocumentNodeBelow: vi.fn(async () => ({ status: 'noop' as const })),
           onOpenDocumentNodeLens: vi.fn(async () => ({ status: 'unavailable' as const }))
@@ -90,6 +92,8 @@ describe('workspace document nodes tool', () => {
     const onPreviewDocumentNode = vi.fn()
     const onCopy = vi.fn()
     const onMoveDocumentNode = vi.fn(async () => ({ status: 'applied' as const }))
+    const onPreviewDocumentNodeMove = vi.fn(async () => undefined)
+    const onCancelDocumentNodeMovePreview = vi.fn()
     const onInsertDocumentNodeBelow = vi.fn(async () => ({ status: 'applied' as const }))
     const onOpenDocumentNodeLens = vi.fn(async () => ({ status: 'opened' as const }))
     const container = document.createElement('div')
@@ -109,6 +113,8 @@ describe('workspace document nodes tool', () => {
         onInsertCitation: vi.fn(),
         onCopy,
         onPreviewDocumentNode,
+        onPreviewDocumentNodeMove,
+        onCancelDocumentNodeMovePreview,
         onMoveDocumentNode,
         onInsertDocumentNodeBelow,
         onOpenDocumentNodeLens
@@ -262,6 +268,8 @@ describe('workspace document nodes tool', () => {
     expect(container.querySelector('[data-document-node-menu]')).toBeNull()
 
     onMoveDocumentNode.mockClear()
+    onPreviewDocumentNodeMove.mockClear()
+    onCancelDocumentNodeMovePreview.mockClear()
     const paragraphRow = container.querySelector<HTMLElement>(
       '[data-document-node-id="root.1"]'
     )!
@@ -275,6 +283,20 @@ describe('workspace document nodes tool', () => {
       clientY: -1,
       dataTransfer
     })))
+    expect(onPreviewDocumentNodeMove).toHaveBeenCalledWith({
+      filePath,
+      sourceRevision: state.workspace.sourceRevision,
+      range: paragraph.range,
+      nodeId: 'root.1',
+      targetId: 'root.0',
+      position: 'after'
+    })
+    act(() => headingRow.dispatchEvent(new DragEvent('dragover', {
+      bubbles: true,
+      clientY: -1,
+      dataTransfer
+    })))
+    expect(onPreviewDocumentNodeMove).toHaveBeenCalledOnce()
     await act(async () => {
       headingRow.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer }))
       await Promise.resolve()
@@ -287,6 +309,7 @@ describe('workspace document nodes tool', () => {
       targetId: 'root.0',
       position: 'after'
     })
+    expect(onCancelDocumentNodeMovePreview).toHaveBeenCalledOnce()
   })
 })
 

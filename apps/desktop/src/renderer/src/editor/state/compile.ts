@@ -7,7 +7,12 @@ import {
 import type { EditorState } from '../types'
 
 export function createEditorCompileWorkspace(state: EditorState): WorkspaceState {
-  if (!state.sourceLensPreview && !state.documentComposition && !state.documentAnchor) {
+  if (
+    !state.sourceLensPreview &&
+    !state.documentNodeDragPreview &&
+    !state.documentComposition &&
+    !state.documentAnchor
+  ) {
     return state.workspace
   }
 
@@ -16,6 +21,11 @@ export function createEditorCompileWorkspace(state: EditorState): WorkspaceState
     files[state.sourceLensPreview.filePath] = {
       path: state.sourceLensPreview.filePath,
       contents: state.sourceLensPreview.draftSource
+    }
+  } else if (state.documentNodeDragPreview) {
+    files[state.documentNodeDragPreview.filePath] = {
+      path: state.documentNodeDragPreview.filePath,
+      contents: state.documentNodeDragPreview.draftSource
     }
   } else if (state.documentComposition) {
     files[state.documentComposition.filePath] = {
@@ -48,6 +58,9 @@ export function createEditorCompileRequestKey(state: EditorState): string {
     state.sourceLensPreview?.sessionId ?? null,
     state.sourceLensPreview?.filePath ?? null,
     state.sourceLensPreview?.draftRevision ?? null,
+    state.documentNodeDragPreview?.sessionId ?? null,
+    state.documentNodeDragPreview?.filePath ?? null,
+    state.documentNodeDragPreview?.draftRevision ?? null,
     state.documentComposition?.sessionId ?? null,
     state.documentComposition?.filePath ?? null,
     state.documentComposition?.draftRevision ?? null,

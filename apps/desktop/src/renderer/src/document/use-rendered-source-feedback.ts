@@ -263,6 +263,7 @@ export function useDocumentRenderedFeedbackMapping({
     editorState.preview.kind,
     Boolean(
       editorState.sourceLensPreview ||
+      editorState.documentNodeDragPreview ||
       editorState.documentComposition ||
       editorState.documentAnchor
     ),
@@ -561,6 +562,7 @@ export function canResolveSourceDocumentMirror(
     (state.mode === 'split' || state.mode === 'source') &&
     state.activeEditingSurface === 'source' &&
     state.sourceLensPreview === null &&
+    state.documentNodeDragPreview === null &&
     state.documentComposition === null &&
     state.documentAnchor === null &&
     state.compileStatus === 'success' &&

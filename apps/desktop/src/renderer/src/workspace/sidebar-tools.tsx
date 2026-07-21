@@ -64,6 +64,8 @@ export interface WorkspaceSidebarTooling {
   onMoveDocumentNode: (
     request: DocumentNodeMoveRequest
   ) => Promise<DocumentNodeMoveOutcome>
+  onPreviewDocumentNodeMove: (request: DocumentNodeMoveRequest) => Promise<void>
+  onCancelDocumentNodeMovePreview: () => void
   onInsertDocumentNodeBelow: (
     request: DocumentNodeInsertRequest
   ) => Promise<DocumentNodeMoveOutcome>
@@ -294,6 +296,8 @@ export function WorkspaceSidebarTools({ tooling, nodesOpenRequestId = 0 }: {
                 onPreview={tooling.onPreviewDocumentNode}
                 onCopy={tooling.onCopy}
                 onOpenInLens={tooling.onOpenDocumentNodeLens}
+                onPreviewMove={tooling.onPreviewDocumentNodeMove}
+                onCancelMovePreview={tooling.onCancelDocumentNodeMovePreview}
                 onMove={tooling.onMoveDocumentNode}
                 onInsertBelow={tooling.onInsertDocumentNodeBelow}
               />

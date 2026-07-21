@@ -108,6 +108,11 @@ Identity 与 move scope 必须绑定 exact file 和 source revision，跨文件�
 Provider 必须重新在捕获的 exact source snapshot 中验证两者是可移动 sibling，并生成一个 source edit plan；
 renderer 在 canonical revision、IME、Lens 与 placeholder gate 通过后，把该 plan 作为一次 undoable source action 应用。
 跨 container、过期、无法重新解析或 transient editing 中的 move 必须无副作用拒绝，不能降级成 renderer splice。
+拖动进入新的有效 sibling 候选时，renderer 只保留一个 active provider plan 与最后一个 pending 候选；
+中间 drag-over intent 必须合并，不能并发轰炸 sidecar。plan 先应用到 preview-only source snapshot，
+用真实 Typst 编译更新 Document；canonical source、Monaco 和 history 在 drop 前不变。
+drag cancel 重新请求 canonical compile，并保留最后一次成功渲染直到结果到达；
+drop 复用同 candidate 已校验的 plan，不能为同一意图重新规划或从 draft renderer 反推 source edit。
 节点下方新增同样请求 provider `insertParagraphBelow` plan，先提交一个真实空段落；
 Document 为新 caret 使用 preview-only placeholder，等新 revision 的 rendered mapping 到达后再打开 Quick Insert。
 节点右键菜单与行末“更多”入口共享同一操作模型。复制节点只读取同 file/revision 下 exact range 对应的

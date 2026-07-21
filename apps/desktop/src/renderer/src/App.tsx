@@ -510,6 +510,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     const repository = editorSourceRuntimeRef.current!.repository
     return Boolean(
       sourceLensDraftRef.current ||
+      editorStateRef.current.documentNodeDragPreview ||
       editorStateRef.current.documentComposition ||
       repository.hasActiveComposition()
     )
@@ -858,6 +859,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
           onInsertCitation: bibliographyController.insertCitation,
           onCopy: handleCopyWorkspaceText,
           onPreviewDocumentNode: sidebarToolNavigation.documentNodes.previewNode,
+          onPreviewDocumentNodeMove: sidebarToolNavigation.documentNodes.previewNodeMove,
+          onCancelDocumentNodeMovePreview:
+            sidebarToolNavigation.documentNodes.cancelNodeMovePreview,
           onOpenDocumentNodeLens: sidebarToolNavigation.documentNodes.openNodeInLens,
           onMoveDocumentNode: sidebarToolNavigation.documentNodes.moveNode,
           onInsertDocumentNodeBelow: sidebarToolNavigation.documentNodes.insertNodeBelow

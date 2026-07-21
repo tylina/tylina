@@ -27,6 +27,7 @@ export interface EditorState {
   activeSourceFilePath: string
   workspace: WorkspaceState
   sourceLensPreview: SourceLensPreviewPatch | null
+  documentNodeDragPreview: DocumentNodeDragPreviewPatch | null
   documentComposition: DocumentCompositionPreviewPatch | null
   documentAnchor: DocumentAnchorPreviewPatch | null
   compileStatus: CompileStatus
@@ -54,6 +55,16 @@ export interface SourceLensPreviewPatch {
   selectedSourceRange: SourceRange | null
   originalSelectedRenderedPositions: RenderedPosition[]
   originalSelectedRenderedSelectionBoxes: RenderedSelectionBox[]
+}
+
+export interface DocumentNodeDragPreviewPatch {
+  kind: 'document-node-drag-preview'
+  sessionId: number
+  draftRevision: number
+  sourceRevision: number
+  filePath: string
+  originalSource: string
+  draftSource: string
 }
 
 export interface DocumentCompositionPreviewPatch {

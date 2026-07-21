@@ -11,8 +11,10 @@ import type {
   TylinaApi
 } from '../../../shared/document-intelligence'
 import {
+  applyDocumentNodeDragPreview,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
+  cancelDocumentNodeDragPreview,
   canDocumentInteractWithSourceRange,
   createSourceRangeForSelection,
   createSourceSelectionForRange,
@@ -75,6 +77,33 @@ interface PendingNodePreview {
   state: EditorState
 }
 
+interface PreparedDocumentNodeMove {
+  key: string
+  request: DocumentNodeMoveRequest
+  repository: MonacoWorkspaceSourceRepository
+  snapshotId: string
+  snapshotRevision: number
+  fileVersion: number
+  source: string
+  beforeSelection: { start: number; end: number }
+  plan: SourceCommandPlan
+  nextSource: string
+  selectedSourceRange: SourceRange
+}
+
+type PreparedDocumentNodeMoveResult =
+  | { status: 'prepared'; move: PreparedDocumentNodeMove }
+  | Exclude<DocumentNodeMoveOutcome, { status: 'applied' }>
+
+interface PendingNodeMovePreview {
+  requestId: number
+  sessionId: number
+  key: string
+  request: DocumentNodeMoveRequest
+  promise: Promise<PreparedDocumentNodeMoveResult>
+  resolve: (result: PreparedDocumentNodeMoveResult) => void
+}
+
 export function useDocumentNodesController({
   api,
   hasActiveSourceLens,
@@ -99,6 +128,8 @@ export function useDocumentNodesController({
   selectedDocumentSourceRange: SourceRange | null
   previewBoxes: RenderedSelectionBox[]
   previewNode: (range: SourceRange | null) => void
+  previewNodeMove: (request: DocumentNodeMoveRequest) => Promise<void>
+  cancelNodeMovePreview: () => void
   openNodeInLens: (request: DocumentNodeLensRequest) => Promise<DocumentNodeLensOutcome>
   moveNode: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
   insertNodeBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
@@ -108,6 +139,16 @@ export function useDocumentNodesController({
   const pendingPreviewRef = useRef<PendingNodePreview | null>(null)
   const previewRequestActiveRef = useRef(false)
   const pendingQuickInsertRef = useRef<PendingNodeQuickInsert | null>(null)
+  const nodeMovePreviewRequestIdRef = useRef(0)
+  const nodeMovePreviewSessionCounterRef = useRef(0)
+  const nodeMovePreviewSessionRef = useRef<number | null>(null)
+  const pendingNodeMovePreviewRef = useRef<PendingNodeMovePreview | null>(null)
+  const activeNodeMovePreviewRef = useRef<PendingNodeMovePreview | null>(null)
+  const preparedNodeMoveRef = useRef<PreparedDocumentNodeMove | null>(null)
+  const nodeMovePlanPromisesRef = useRef(new Map<
+    string,
+    Promise<PreparedDocumentNodeMoveResult>
+  >())
   const sourceLensActive = hasActiveSourceLens()
 
   const drainPreviewQueue = useCallback(async (): Promise<void> => {
@@ -186,6 +227,7 @@ export function useDocumentNodesController({
     editorState.workspace.renderGeneration,
     editorState.preview.kind,
     editorState.sourceLensPreview,
+    editorState.documentNodeDragPreview,
     editorState.documentComposition,
     editorState.documentAnchor,
     sourceLensActive
@@ -231,22 +273,69 @@ export function useDocumentNodesController({
     requestQuickInsert
   ])
 
-  const moveNode = useCallback(async (
-    request: DocumentNodeMoveRequest
-  ): Promise<DocumentNodeMoveOutcome> => {
+  const resetNodeMovePreviewRefs = useCallback((): number | null => {
+    nodeMovePreviewRequestIdRef.current += 1
+    const sessionId = nodeMovePreviewSessionRef.current
+    nodeMovePreviewSessionRef.current = null
+    preparedNodeMoveRef.current = null
+    const pending = pendingNodeMovePreviewRef.current
+    pendingNodeMovePreviewRef.current = null
+    if (pending) {
+      pending.resolve({ status: 'stale' })
+      if (nodeMovePlanPromisesRef.current.get(pending.key) === pending.promise) {
+        nodeMovePlanPromisesRef.current.delete(pending.key)
+      }
+    }
+    const active = activeNodeMovePreviewRef.current
+    if (active && nodeMovePlanPromisesRef.current.get(active.key) === active.promise) {
+      nodeMovePlanPromisesRef.current.delete(active.key)
+    }
+    return sessionId
+  }, [])
+
+  const cancelNodeMovePreview = useCallback((): void => {
+    const sessionId = resetNodeMovePreviewRefs()
+    if (sessionId === null) return
+    setEditorState((current) => cancelDocumentNodeDragPreview(current, sessionId))
+  }, [resetNodeMovePreviewRefs, setEditorState])
+
+  useEffect(() => {
+    if (
+      editorState.documentNodeDragPreview &&
+      editorState.documentNodeDragPreview.sourceRevision !== editorState.workspace.sourceRevision
+    ) resetNodeMovePreviewRefs()
+  }, [
+    editorState.documentNodeDragPreview,
+    editorState.workspace.sourceRevision,
+    resetNodeMovePreviewRefs
+  ])
+
+  useEffect(() => () => {
+    resetNodeMovePreviewRefs()
+  }, [resetNodeMovePreviewRefs])
+
+  const prepareNodeMove = useCallback(async (
+    request: DocumentNodeMoveRequest,
+    allowedPreviewSessionId: number | null
+  ): Promise<PreparedDocumentNodeMoveResult> => {
     if (!api) return { status: 'failed', detail: 'Tinymist is not ready' }
+    const key = createDocumentNodeMoveKey(request)
     const state = editorStateRef.current
     if (state.workspace.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const repository = sourceRepository()
-    if (hasTransientSourceEditing(state, repository, hasActiveSourceLens)) {
-      return { status: 'blocked' }
-    }
+    if (hasTransientSourceEditing(
+      state,
+      repository,
+      hasActiveSourceLens,
+      allowedPreviewSessionId
+    )) return { status: 'blocked' }
     const snapshot = repository.getSnapshot()
     if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
     const file = snapshot.files.get(request.filePath)
     if (!file) return { status: 'stale' }
+    const source = file.text.getText()
     const beforeSelection = createSourceSelectionForRange({
-      source: file.text.getText(),
+      source,
       mainFilePath: request.filePath,
       selectedSourceRange: request.range
     })
@@ -270,10 +359,14 @@ export function useDocumentNodesController({
         currentSnapshot.id !== snapshot.id ||
         currentSnapshot.revision !== snapshot.revision ||
         currentFile?.version !== file.version ||
-        hasTransientSourceEditing(current, repository, hasActiveSourceLens)
+        hasTransientSourceEditing(
+          current,
+          repository,
+          hasActiveSourceLens,
+          allowedPreviewSessionId
+        )
       ) return { status: 'stale' }
-
-      const nextSource = applyDocumentNodePlan(file.text.getText(), plan)
+      const nextSource = applyDocumentNodePlan(source, plan)
       if (nextSource === null) {
         return { status: 'failed', detail: 'Tinymist returned an invalid node move' }
       }
@@ -288,57 +381,216 @@ export function useDocumentNodesController({
       if (!selectedSourceRange) {
         return { status: 'failed', detail: 'Tinymist returned an invalid node selection' }
       }
-
-      const result = repository.applyWorkspaceTextEdit({
-        workspaceId: currentSnapshot.id,
-        workspaceRevision: currentSnapshot.revision,
-        label: 'Move document node',
-        code: 'tylina.documentNodes.move',
-        files: [{
-          filePath: request.filePath,
-          fileVersion: currentFile.version,
-          beforeSelections: [{
-            anchor: beforeSelection.start,
-            head: beforeSelection.end
-          }],
-          afterSelections: [{
-            anchor: plan.selectionStartOffset,
-            head: plan.selectionEndOffset
-          }],
-          edits: plan.edits.map((edit) => ({
-            start: edit.startOffset,
-            end: edit.endOffset,
-            insert: edit.replacement
-          }))
-        }]
-      })
-      if (result.status === 'stale') return { status: 'stale' }
-      if (result.status === 'noop') return { status: 'noop' }
-      if (result.status === 'invalid') {
-        return { status: 'failed', detail: result.reason }
-      }
-
-      previewRequestIdRef.current += 1
-      pendingPreviewRef.current = null
-      setPreviewBoxes([])
-      setEditorState((latest) => ({
-        ...applySelectedSourceRange(
-          projectWorkspaceSourceSnapshot(latest, result.snapshot),
+      return {
+        status: 'prepared',
+        move: {
+          key,
+          request,
+          repository,
+          snapshotId: snapshot.id,
+          snapshotRevision: snapshot.revision,
+          fileVersion: file.version,
+          source,
+          beforeSelection,
+          plan,
+          nextSource,
           selectedSourceRange
-        ),
-        sourceLensPreview: null,
-        documentComposition: null,
-        documentAnchor: null,
-        compileError: null
-      }))
-      return { status: 'applied' }
+        }
+      }
     } catch (error) {
       return {
         status: 'failed',
         detail: error instanceof Error ? error.message : String(error)
       }
     }
-  }, [api, editorStateRef, hasActiveSourceLens, setEditorState, sourceRepository])
+  }, [api, editorStateRef, hasActiveSourceLens, sourceRepository])
+
+  const drainNodeMovePreviewQueue = useCallback(async (): Promise<void> => {
+    if (activeNodeMovePreviewRef.current) return
+    let pending = pendingNodeMovePreviewRef.current
+    while (pending) {
+      const candidate = pending
+      pendingNodeMovePreviewRef.current = null
+      activeNodeMovePreviewRef.current = candidate
+      const result = await prepareNodeMove(candidate.request, candidate.sessionId)
+      activeNodeMovePreviewRef.current = null
+      if (
+        nodeMovePreviewRequestIdRef.current === candidate.requestId &&
+        nodeMovePreviewSessionRef.current === candidate.sessionId
+      ) {
+        if (result.status === 'prepared') {
+          preparedNodeMoveRef.current = result.move
+          setEditorState((current) => applyDocumentNodeDragPreview(current, {
+            sessionId: candidate.sessionId,
+            filePath: result.move.request.filePath,
+            sourceRevision: result.move.request.sourceRevision,
+            draftSource: result.move.nextSource
+          }))
+        } else {
+          preparedNodeMoveRef.current = null
+          nodeMovePreviewSessionRef.current = null
+          setEditorState((current) => cancelDocumentNodeDragPreview(
+            current,
+            candidate.sessionId
+          ))
+        }
+      }
+      candidate.resolve(result)
+      if (nodeMovePlanPromisesRef.current.get(candidate.key) === candidate.promise) {
+        nodeMovePlanPromisesRef.current.delete(candidate.key)
+      }
+      pending = pendingNodeMovePreviewRef.current
+    }
+  }, [prepareNodeMove, setEditorState])
+
+  const previewNodeMove = useCallback((
+    request: DocumentNodeMoveRequest
+  ): Promise<void> => {
+    const key = createDocumentNodeMoveKey(request)
+    const discardPending = (): void => {
+      const pending = pendingNodeMovePreviewRef.current
+      pendingNodeMovePreviewRef.current = null
+      if (!pending) return
+      pending.resolve({ status: 'stale' })
+      if (nodeMovePlanPromisesRef.current.get(pending.key) === pending.promise) {
+        nodeMovePlanPromisesRef.current.delete(pending.key)
+      }
+    }
+    if (preparedNodeMoveRef.current?.key === key) {
+      discardPending()
+      nodeMovePreviewRequestIdRef.current += 1
+      return Promise.resolve()
+    }
+    const active = activeNodeMovePreviewRef.current
+    if (active?.key === key) {
+      discardPending()
+      nodeMovePreviewRequestIdRef.current = active.requestId
+      return active.promise.then(() => undefined)
+    }
+    const pendingForKey = pendingNodeMovePreviewRef.current
+    if (pendingForKey?.key === key) return pendingForKey.promise.then(() => undefined)
+    const sessionId = nodeMovePreviewSessionRef.current ??
+      ++nodeMovePreviewSessionCounterRef.current
+    nodeMovePreviewSessionRef.current = sessionId
+    discardPending()
+    let resolvePlan: (result: PreparedDocumentNodeMoveResult) => void = () => undefined
+    const promise = new Promise<PreparedDocumentNodeMoveResult>((resolve) => {
+      resolvePlan = resolve
+    })
+    const pending: PendingNodeMovePreview = {
+      requestId: ++nodeMovePreviewRequestIdRef.current,
+      sessionId,
+      key,
+      request,
+      promise,
+      resolve: resolvePlan
+    }
+    pendingNodeMovePreviewRef.current = pending
+    nodeMovePlanPromisesRef.current.set(key, promise)
+    void drainNodeMovePreviewQueue()
+    return promise.then(() => undefined)
+  }, [drainNodeMovePreviewQueue])
+
+  const moveNode = useCallback(async (
+    request: DocumentNodeMoveRequest
+  ): Promise<DocumentNodeMoveOutcome> => {
+    const key = createDocumentNodeMoveKey(request)
+    const cached = preparedNodeMoveRef.current?.key === key
+      ? preparedNodeMoveRef.current
+      : null
+    const pendingPlan = nodeMovePlanPromisesRef.current.get(key)
+    const preparedResult = cached
+      ? { status: 'prepared' as const, move: cached }
+      : pendingPlan
+        ? await pendingPlan
+        : await prepareNodeMove(request, null)
+    if (preparedResult.status !== 'prepared') {
+      cancelNodeMovePreview()
+      return preparedResult
+    }
+
+    const prepared = preparedResult.move
+    const repository = prepared.repository
+    const current = editorStateRef.current
+    const currentSnapshot = repository.getSnapshot()
+    const currentFile = currentSnapshot.files.get(request.filePath)
+    const allowedSessionId = current.documentNodeDragPreview?.sessionId ?? null
+    if (
+      sourceRepository() !== repository ||
+      currentSnapshot.id !== prepared.snapshotId ||
+      currentSnapshot.revision !== prepared.snapshotRevision ||
+      currentFile?.version !== prepared.fileVersion ||
+      currentFile.text.getText() !== prepared.source ||
+      hasTransientSourceEditing(
+        current,
+        repository,
+        hasActiveSourceLens,
+        allowedSessionId
+      )
+    ) {
+      cancelNodeMovePreview()
+      return { status: 'stale' }
+    }
+
+    const result = repository.applyWorkspaceTextEdit({
+      workspaceId: currentSnapshot.id,
+      workspaceRevision: currentSnapshot.revision,
+      label: 'Move document node',
+      code: 'tylina.documentNodes.move',
+      files: [{
+        filePath: request.filePath,
+        fileVersion: currentFile.version,
+        beforeSelections: [{
+          anchor: prepared.beforeSelection.start,
+          head: prepared.beforeSelection.end
+        }],
+        afterSelections: [{
+          anchor: prepared.plan.selectionStartOffset,
+          head: prepared.plan.selectionEndOffset
+        }],
+        edits: prepared.plan.edits.map((edit) => ({
+          start: edit.startOffset,
+          end: edit.endOffset,
+          insert: edit.replacement
+        }))
+      }]
+    })
+    if (result.status !== 'applied') {
+      cancelNodeMovePreview()
+      if (result.status === 'invalid') {
+        return { status: 'failed', detail: result.reason }
+      }
+      return { status: result.status }
+    }
+
+    resetNodeMovePreviewRefs()
+    previewRequestIdRef.current += 1
+    pendingPreviewRef.current = null
+    setPreviewBoxes([])
+    setEditorState((latest) => ({
+      ...applySelectedSourceRange(
+        projectWorkspaceSourceSnapshot(latest, result.snapshot),
+        prepared.selectedSourceRange
+      ),
+      sourceLensPreview: null,
+      documentNodeDragPreview: null,
+      documentComposition: null,
+      documentAnchor: null,
+      compileStatus: latest.preview.kind === 'loading'
+        ? 'first-render-pending'
+        : 'compiling',
+      compileError: null
+    }))
+    return { status: 'applied' }
+  }, [
+    cancelNodeMovePreview,
+    editorStateRef,
+    hasActiveSourceLens,
+    prepareNodeMove,
+    resetNodeMovePreviewRefs,
+    setEditorState,
+    sourceRepository
+  ])
 
   const openNodeInLens = useCallback(async (
     request: DocumentNodeLensRequest
@@ -543,6 +795,7 @@ export function useDocumentNodesController({
         const next = {
           ...selected,
           sourceLensPreview: null,
+          documentNodeDragPreview: null,
           documentComposition: null,
           documentAnchor: null,
           compileError: null
@@ -574,6 +827,8 @@ export function useDocumentNodesController({
       : null,
     previewBoxes,
     previewNode,
+    previewNodeMove,
+    cancelNodeMovePreview,
     openNodeInLens,
     moveNode,
     insertNodeBelow
@@ -590,6 +845,7 @@ function canPreviewDocumentNode(
     state.preview.snapshot.sourceRevision === state.workspace.sourceRevision &&
     state.preview.snapshot.renderGeneration === state.workspace.renderGeneration &&
     !state.sourceLensPreview &&
+    !state.documentNodeDragPreview &&
     !state.documentComposition &&
     !state.documentAnchor &&
     !sourceLensActive &&
@@ -600,15 +856,30 @@ function canPreviewDocumentNode(
 function hasTransientSourceEditing(
   state: EditorState,
   repository: MonacoWorkspaceSourceRepository,
-  hasActiveSourceLens: () => boolean
+  hasActiveSourceLens: () => boolean,
+  allowedDocumentNodeDragPreviewSessionId: number | null = null
 ): boolean {
   return Boolean(
     hasActiveSourceLens() ||
     state.sourceLensPreview ||
+    (state.documentNodeDragPreview &&
+      state.documentNodeDragPreview.sessionId !== allowedDocumentNodeDragPreviewSessionId) ||
     state.documentComposition ||
     state.documentAnchor ||
     repository.hasActiveComposition()
   )
+}
+
+function createDocumentNodeMoveKey(request: DocumentNodeMoveRequest): string {
+  return JSON.stringify([
+    request.filePath,
+    request.sourceRevision,
+    request.range.start.offset,
+    request.range.end.offset,
+    request.nodeId,
+    request.targetId,
+    request.position
+  ])
 }
 
 function applyDocumentNodePlan(source: string, plan: SourceCommandPlan): string | null {

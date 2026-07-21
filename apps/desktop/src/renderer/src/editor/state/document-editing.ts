@@ -72,6 +72,7 @@ export function canAcceptDocumentInput({
 }): boolean {
   return Boolean(
     isDocumentEditingSurfaceActive(state) &&
+    !state.documentNodeDragPreview &&
     hasDocumentIntelligence &&
     (hasCanonicalSelection || state.documentComposition) &&
     state.preview.kind === 'typst'
@@ -79,7 +80,11 @@ export function canAcceptDocumentInput({
 }
 
 export function shouldRetainDocumentInputBridgePlacement(state: EditorState): boolean {
-  if (state.sourceLensPreview || !isDocumentEditingSurfaceActive(state)) {
+  if (
+    state.sourceLensPreview ||
+    state.documentNodeDragPreview ||
+    !isDocumentEditingSurfaceActive(state)
+  ) {
     return false
   }
 

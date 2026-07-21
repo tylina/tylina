@@ -501,6 +501,7 @@ function createProgressiveInputStart(
     !range ||
     range.start.offset !== range.end.offset ||
     state.documentComposition ||
+    state.documentNodeDragPreview ||
     state.sourceLensPreview
   ) return null
   return {
@@ -613,6 +614,7 @@ function createListContinuationStart(
     source === undefined ||
     range.start.offset !== range.end.offset ||
     state.documentComposition ||
+    state.documentNodeDragPreview ||
     state.sourceLensPreview
   ) return null
   return { filePath: range.filePath, offset: range.start.offset, source }
@@ -650,6 +652,7 @@ function createPlannedInputStart(
     !range ||
     range.start.offset !== range.end.offset ||
     state.documentComposition ||
+    state.documentNodeDragPreview ||
     state.sourceLensPreview
   ) {
     return null

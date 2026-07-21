@@ -26,7 +26,7 @@ export async function executeSourceCommand({
   repository: MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
 }): Promise<boolean> {
-  if (!api) return false
+  if (!api || state.documentNodeDragPreview) return false
   const activeMonaco = readActiveMonacoCommandSelection()
   if (
     activeMonaco &&
@@ -89,7 +89,11 @@ export async function executeSourceCommandAtRange({
   repository: MonacoWorkspaceSourceRepository
   documentCommands: DocumentSourceCommands
 }): Promise<boolean> {
-  if (!api || state.activeEditingSurface !== 'document') return false
+  if (
+    !api ||
+    state.documentNodeDragPreview ||
+    state.activeEditingSurface !== 'document'
+  ) return false
   const snapshot = repository.getSnapshot()
   const source = snapshot.files.get(range.filePath)?.text.getText()
   if (source === undefined || state.workspace.sourceRevision !== snapshot.revision) return false

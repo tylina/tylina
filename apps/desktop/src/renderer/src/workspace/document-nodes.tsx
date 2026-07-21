@@ -65,6 +65,8 @@ export function DocumentNodesTree({
   onPreview,
   onCopy,
   onOpenInLens,
+  onPreviewMove,
+  onCancelMovePreview,
   onMove,
   onInsertBelow
 }: {
@@ -77,6 +79,8 @@ export function DocumentNodesTree({
   onPreview: (range: SourceRange | null) => void
   onCopy: (text: string) => void
   onOpenInLens: (request: DocumentNodeLensRequest) => Promise<DocumentNodeLensOutcome>
+  onPreviewMove: (request: DocumentNodeMoveRequest) => Promise<void>
+  onCancelMovePreview: () => void
   onMove: (request: DocumentNodeMoveRequest) => Promise<DocumentNodeMoveOutcome>
   onInsertBelow: (request: DocumentNodeInsertRequest) => Promise<DocumentNodeMoveOutcome>
 }): JSX.Element {
@@ -94,6 +98,8 @@ export function DocumentNodesTree({
     message: string
   } | null>(null)
   const nodeActionRequestIdRef = useRef(0)
+  const dropCommitInProgressRef = useRef(false)
+  const dropHintRef = useRef<DropHint | null>(null)
   const contextMenuRef = useRef<HTMLDivElement | null>(null)
   const nodeElementsRef = useRef(new Map<string, HTMLElement>())
 
@@ -116,7 +122,10 @@ export function DocumentNodesTree({
     setMovingNodeId(null)
     setOpeningLensNodeId(null)
     setContextMenu(null)
-  }, [nodeIdentity, nodes])
+    dropHintRef.current = null
+    dropCommitInProgressRef.current = false
+    onCancelMovePreview()
+  }, [nodeIdentity, nodes, onCancelMovePreview])
 
   useEffect(() => {
     if (!contextMenu) return
@@ -153,7 +162,8 @@ export function DocumentNodesTree({
   useEffect(() => () => {
     nodeActionRequestIdRef.current += 1
     onPreview(null)
-  }, [onPreview])
+    onCancelMovePreview()
+  }, [onCancelMovePreview, onPreview])
 
   useEffect(() => {
     onPreview(selectedEntry?.node.range ?? null)
@@ -162,7 +172,8 @@ export function DocumentNodesTree({
   const requestMove = async (
     node: DocumentNode,
     target: DocumentNode,
-    position: DocumentNodeMoveRequest['position']
+    position: DocumentNodeMoveRequest['position'],
+    fromDrag = false
   ): Promise<void> => {
     if (
       movingNodeId ||
@@ -175,17 +186,27 @@ export function DocumentNodesTree({
     setMovingNodeId(node.id)
     setNotice(null)
     onPreview(null)
-    const outcome = await onMove({
-      filePath,
-      sourceRevision,
-      range: node.range,
-      nodeId: node.id,
-      targetId: target.id,
-      position
-    })
-    if (nodeActionRequestIdRef.current !== requestId) return
-    setMovingNodeId(null)
-    setNotice(createMoveNotice(outcome, t))
+    try {
+      const outcome = await onMove({
+        filePath,
+        sourceRevision,
+        range: node.range,
+        nodeId: node.id,
+        targetId: target.id,
+        position
+      })
+      if (nodeActionRequestIdRef.current !== requestId) return
+      setMovingNodeId(null)
+      setNotice(createMoveNotice(outcome, t))
+    } catch {
+      onCancelMovePreview()
+      if (nodeActionRequestIdRef.current === requestId) {
+        setMovingNodeId(null)
+        setNotice({ kind: 'error', message: t('nodes.moveFailed') })
+      }
+    } finally {
+      if (fromDrag) dropCommitInProgressRef.current = false
+    }
   }
 
   const requestInsertBelow = async (node: DocumentNode): Promise<void> => {
@@ -237,6 +258,8 @@ export function DocumentNodesTree({
       onDragEnd={() => {
         setDraggedNode(null)
         setDropHint(null)
+        dropHintRef.current = null
+        if (!dropCommitInProgressRef.current) onCancelMovePreview()
         onPreview(selectedEntry?.node.range ?? null)
       }}
     >
@@ -310,6 +333,10 @@ export function DocumentNodesTree({
               event.dataTransfer.effectAllowed = 'move'
               event.dataTransfer.setData('text/plain', node.id)
             }
+            onCancelMovePreview()
+            onPreview(null)
+            dropCommitInProgressRef.current = false
+            dropHintRef.current = null
             setDraggedNode({ id: node.id, moveScope: node.moveScope })
             setNotice(null)
           }}
@@ -323,26 +350,54 @@ export function DocumentNodesTree({
             event.preventDefault()
             if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
             const bounds = event.currentTarget.getBoundingClientRect()
-            const position = event.clientY < bounds.top + bounds.height / 2
+            const position: DocumentNodeMoveRequest['position'] =
+              event.clientY < bounds.top + bounds.height / 2
               ? 'before'
               : 'after'
-            setDropHint({ targetId: target.id, position })
+            const nextHint = { targetId: target.id, position }
+            if (
+              dropHintRef.current?.targetId === nextHint.targetId &&
+              dropHintRef.current.position === nextHint.position
+            ) {
+              if (
+                dropHint?.targetId !== nextHint.targetId ||
+                dropHint.position !== nextHint.position
+              ) setDropHint(nextHint)
+              return
+            }
+            dropHintRef.current = nextHint
+            setDropHint(nextHint)
+            const sourceNode = findDocumentNode(nodes, draggedNode.id)
+            if (sourceNode) void onPreviewMove({
+              filePath,
+              sourceRevision,
+              range: sourceNode.range,
+              nodeId: sourceNode.id,
+              targetId: target.id,
+              position
+            })
           }}
           onDragLeave={(event, target) => {
             if (
               dropHint?.targetId === target.id &&
               !event.currentTarget.contains(event.relatedTarget as Node | null)
-            ) setDropHint(null)
+            ) {
+              setDropHint(null)
+            }
           }}
           onDrop={(event, target) => {
             event.preventDefault()
             const source = findDocumentNode(nodes, draggedNode?.id ?? '')
-            const position = dropHint?.targetId === target.id
-              ? dropHint.position
+            const activeDropHint = dropHintRef.current
+            const position = activeDropHint?.targetId === target.id
+              ? activeDropHint.position
               : 'before'
+            dropCommitInProgressRef.current = Boolean(source)
             setDraggedNode(null)
             setDropHint(null)
-            if (source) void requestMove(source, target, position)
+            dropHintRef.current = null
+            if (source) void requestMove(source, target, position, true)
+            else onCancelMovePreview()
           }}
         />
       </div>
@@ -468,7 +523,9 @@ function DocumentNodeLevel({
                   : 'false'
               }
               style={{ '--document-node-depth': depth } as CSSProperties}
-              onMouseEnter={() => onPreview(node.range)}
+              onMouseEnter={() => {
+                if (!draggedNode) onPreview(node.range)
+              }}
               onFocus={() => onPreview(node.range)}
               onContextMenu={(event) => {
                 event.preventDefault()

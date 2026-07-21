@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  applyDocumentNodeDragPreview,
   applyRenderedSvgPages,
   applySourceLensPreviewDraft,
+  cancelDocumentNodeDragPreview,
   cancelSourceLensPreviewDraft,
   canResolveSelectedRenderedCaret,
   createEditorCompileRequestKey,
@@ -13,6 +15,45 @@ import { createCollapsedSourceRange } from '../../../../src/renderer/src/editor/
 import { readWorkspaceMainSource } from '../../../../src/renderer/src/editor/workspace-source'
 
 describe('exclusive transient compile input ownership', () => {
+  test('compiles a node move draft without changing canonical source or history', () => {
+    const rendered = applyRenderedSvgPages(createInitialEditorState('First\n\nSecond'), [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>canonical</text></svg>'
+    }])
+    const previewed = applyDocumentNodeDragPreview(rendered, {
+      sessionId: 7,
+      filePath: rendered.workspace.mainFilePath,
+      sourceRevision: rendered.workspace.sourceRevision,
+      draftSource: 'Second\n\nFirst'
+    })
+
+    expect(readWorkspaceMainSource(previewed.workspace)).toBe('First\n\nSecond')
+    expect(createEditorCompileWorkspace(previewed).files[
+      rendered.workspace.mainFilePath
+    ]?.contents).toBe('Second\n\nFirst')
+    expect(previewed.documentNodeDragPreview?.draftRevision).toBe(1)
+    expect(createEditorCompileRequestKey(previewed)).not.toBe(
+      createEditorCompileRequestKey(rendered)
+    )
+
+    const draftRendered = applyRenderedSvgPages(previewed, [{
+      pageIndex: 0,
+      pageSize: { width: 100, height: 100 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"><text>draft</text></svg>'
+    }])
+    const cancelled = cancelDocumentNodeDragPreview(draftRendered, 7)
+
+    expect(readWorkspaceMainSource(cancelled.workspace)).toBe('First\n\nSecond')
+    expect(cancelled.documentNodeDragPreview).toBeNull()
+    expect(cancelled.preview).toBe(draftRendered.preview)
+    expect(cancelled.compileStatus).toBe('compiling')
+    expect(createEditorCompileWorkspace(cancelled)).toBe(cancelled.workspace)
+    expect(createEditorCompileRequestKey(cancelled)).toBe(
+      createEditorCompileRequestKey(rendered)
+    )
+  })
+
   test('uses the foreground lens draft instead of a stale anchor or composition', () => {
     const state = createInitialEditorState('Main')
     const caret = createCollapsedSourceRange({

@@ -19,6 +19,15 @@ export function projectWorkspaceSourceSnapshot(
   state: EditorState,
   snapshot: WorkspaceSourceSnapshot
 ): EditorState {
+  const invalidatesTransientEditing =
+    snapshot.rootPath !== state.workspace.rootPath ||
+    snapshot.revision !== state.workspace.sourceRevision
+  const hadTransientEditing = Boolean(
+    state.sourceLensPreview ||
+    state.documentNodeDragPreview ||
+    state.documentComposition ||
+    state.documentAnchor
+  )
   const files: WorkspaceState['files'] = Object.fromEntries(
     [...snapshot.files].map(([path, file]) => [
       path,
@@ -45,7 +54,21 @@ export function projectWorkspaceSourceSnapshot(
       files,
       resources,
       sourceRevision: snapshot.revision
-    }
+    },
+    sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    documentNodeDragPreview: invalidatesTransientEditing
+      ? null
+      : state.documentNodeDragPreview,
+    documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
+    documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
+    compileStatus: invalidatesTransientEditing && hadTransientEditing
+      ? state.preview.kind === 'loading'
+        ? 'first-render-pending'
+        : 'compiling'
+      : state.compileStatus,
+    compileError: invalidatesTransientEditing && hadTransientEditing
+      ? null
+      : state.compileError
   }
 }
 
@@ -104,6 +127,12 @@ export function projectWorkspaceSourceChange(
       : state.selectedSourceRange
   const invalidatesTransientEditing =
     change.workspaceRevision !== state.workspace.sourceRevision
+  const hadTransientEditing = Boolean(
+    state.sourceLensPreview ||
+    state.documentNodeDragPreview ||
+    state.documentComposition ||
+    state.documentAnchor
+  )
 
   return {
     ...state,
@@ -116,8 +145,19 @@ export function projectWorkspaceSourceChange(
       sourceRevision: change.workspaceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
+    documentNodeDragPreview: invalidatesTransientEditing
+      ? null
+      : state.documentNodeDragPreview,
     documentComposition: invalidatesTransientEditing ? null : state.documentComposition,
     documentAnchor: invalidatesTransientEditing ? null : state.documentAnchor,
+    compileStatus: invalidatesTransientEditing && hadTransientEditing
+      ? state.preview.kind === 'loading'
+        ? 'first-render-pending'
+        : 'compiling'
+      : state.compileStatus,
+    compileError: invalidatesTransientEditing && hadTransientEditing
+      ? null
+      : state.compileError,
     selectedSourceRange,
     ...(historySelectionChange
       ? {
