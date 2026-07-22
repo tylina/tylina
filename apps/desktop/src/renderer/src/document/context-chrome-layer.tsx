@@ -49,6 +49,8 @@ export function DocumentContextChromeLayer({
   onShrinkSelection = NOOP_SELECTION_LADDER_ACTION,
   onOpenTableEditor,
   onOpenMermaidEditor,
+  onCopySelection,
+  onCutSelection,
   onBlockCommand,
   onBlockAction,
   onBlockMenuExpandedChange,
@@ -80,6 +82,8 @@ export function DocumentContextChromeLayer({
   onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
+  onCopySelection?: () => void
+  onCutSelection?: () => void
   onBlockCommand?: (
     command: SourceCommandKind,
     target?: DocumentContextChromeTarget
@@ -183,6 +187,8 @@ export function DocumentContextChromeLayer({
           onOpenSourceLens={onOpenSourceLens}
           onOpenTableEditor={onOpenTableEditor}
           onOpenMermaidEditor={() => onOpenMermaidEditor?.()}
+          onCopy={onCopySelection}
+          onCut={onCutSelection}
         />
       ) : null}
       {presentedBlockTarget?.boxes[0]?.pageIndex === pageIndex &&

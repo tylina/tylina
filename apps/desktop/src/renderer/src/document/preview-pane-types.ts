@@ -144,6 +144,8 @@ export interface PreviewPaneProps {
   onShrinkSelection?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
+  onCopySelection?: () => void
+  onCutSelection?: () => void
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void

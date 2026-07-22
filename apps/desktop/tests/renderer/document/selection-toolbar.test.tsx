@@ -287,6 +287,30 @@ describe('Document selection toolbar', () => {
     expect(container!.querySelector('[data-selection-action="setTextColor"]')).toBeNull()
     expect(container!.querySelector('[data-selection-action="editSource"]')).not.toBeNull()
   })
+
+  test('keeps canonical copy and cut actions in a compact overflow menu', async () => {
+    const onCopy = vi.fn()
+    const onCut = vi.fn()
+    const parentPointerDown = vi.fn()
+    await renderToolbar({ onCopy, onCut, parentPointerDown })
+
+    const more = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="more"]'
+    )!
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="copy"]'
+    )!)
+    expect(onCopy).toHaveBeenCalledOnce()
+    expect(container!.querySelector('.documentSelectionOverflowMenu')).toBeNull()
+
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="cut"]'
+    )!)
+    expect(onCut).toHaveBeenCalledOnce()
+    expect(parentPointerDown).not.toHaveBeenCalled()
+  })
 })
 
 async function renderToolbar(overrides: Partial<Parameters<typeof createToolbar>[0]> = {}): Promise<void> {
@@ -302,6 +326,8 @@ function createToolbar({
   onOpenSourceLens = vi.fn(),
   onOpenTableEditor = vi.fn(),
   onOpenMermaidEditor = vi.fn(),
+  onCopy = vi.fn(),
+  onCut = vi.fn(),
   onBlockCommand = vi.fn(),
   canShrinkSelection = false,
   onExpandSelection = vi.fn(),
@@ -320,6 +346,8 @@ function createToolbar({
   onOpenSourceLens?: () => void
   onOpenTableEditor?: () => void
   onOpenMermaidEditor?: () => void
+  onCopy?: () => void
+  onCut?: () => void
   selectedVisualStructure?: Parameters<typeof DocumentSelectionToolbar>[0]['selectedVisualStructure']
   parentPointerDown?: () => void
 } = {}) {
@@ -340,6 +368,8 @@ function createToolbar({
         onOpenSourceLens={onOpenSourceLens}
         onOpenTableEditor={onOpenTableEditor}
         onOpenMermaidEditor={onOpenMermaidEditor}
+        onCopy={onCopy}
+        onCut={onCut}
       />
     </div>
   )

@@ -39,6 +39,7 @@ import {
   SOURCE_LENS_DOCUMENT_MARGIN_PX
 } from '../source-lens/layout'
 import { createDocumentSelectionActionModel } from './selection-action-model'
+import { DocumentSelectionOverflowMenu } from './selection-overflow-menu'
 
 export type SelectionFormatCommand = Extract<
   FormatCommand,
@@ -69,7 +70,9 @@ export function DocumentSelectionToolbar({
   onShrinkSelection,
   onOpenSourceLens,
   onOpenTableEditor,
-  onOpenMermaidEditor
+  onOpenMermaidEditor,
+  onCopy,
+  onCut
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
@@ -85,6 +88,8 @@ export function DocumentSelectionToolbar({
   onOpenSourceLens: () => void
   onOpenTableEditor: () => void
   onOpenMermaidEditor: () => void
+  onCopy?: () => void
+  onCut?: () => void
 }): JSX.Element {
   const { t } = useI18n()
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -242,6 +247,12 @@ export function DocumentSelectionToolbar({
       <ToolbarButton action="editSource" testId="source-lens-button" label={t('selection.editSource')} onPointerDown={retainSelection} onClick={onOpenSourceLens}>
         <IconBraces size={15} stroke={1.7} />
       </ToolbarButton>
+      <DocumentSelectionOverflowMenu
+        selectionKey={selectionBoxesKey}
+        onCopy={onCopy}
+        onCut={onCut}
+        onPointerDown={retainSelection}
+      />
     </div>
   )
 }

@@ -20,6 +20,7 @@
 
 .documentSelectionToolbar > button,
 .documentTextColorControl > button,
+.documentSelectionOverflowButton,
 .documentBlockTypeButton,
 .documentSelectionContextBadge {
   display: grid;
@@ -33,7 +34,8 @@
 }
 
 .documentSelectionToolbar > button,
-.documentTextColorControl > button {
+.documentTextColorControl > button,
+.documentSelectionOverflowButton {
   width: 26px;
 }
 
@@ -51,6 +53,9 @@
 .documentTextColorControl > button:hover,
 .documentTextColorControl > button:focus-visible,
 .documentTextColorControl > button[data-active='true'],
+.documentSelectionOverflowButton:hover,
+.documentSelectionOverflowButton:focus-visible,
+.documentSelectionOverflowButton[aria-expanded='true'],
 .documentBlockTypeButton:hover,
 .documentBlockTypeButton:focus-visible,
 .documentBlockTypeButton[aria-expanded='true'] {
@@ -70,6 +75,7 @@
 
 .documentSelectionToolbar > button:focus-visible,
 .documentTextColorControl > button:focus-visible,
+.documentSelectionOverflowButton:focus-visible,
 .documentBlockTypeButton:focus-visible,
 .documentBlankLineInsertButton:focus-visible {
   outline: 1.5px solid var(--tylina-border-focus);
@@ -81,6 +87,59 @@
   height: 17px;
   margin: 0 1px;
   background: var(--tylina-border-subtle);
+}
+
+.documentSelectionOverflowControl {
+  position: relative;
+  display: inline-flex;
+}
+
+.documentSelectionOverflowMenu {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 9;
+  display: grid;
+  width: 150px;
+  gap: 1px;
+  padding: 5px;
+  background: var(--tylina-surface-raised);
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 8px;
+  box-shadow: var(--tylina-shadow-raised);
+}
+
+.documentSelectionOverflowMenu > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  min-height: 29px;
+  padding: 2px 7px;
+  color: var(--tylina-text);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.documentSelectionOverflowMenu > button:hover,
+.documentSelectionOverflowMenu > button:focus-visible {
+  background: var(--tylina-surface-hover);
+  outline: none;
+}
+
+.documentSelectionOverflowMenu > button svg {
+  justify-self: center;
+  color: var(--tylina-text-muted);
+}
+
+.documentSelectionOverflowMenu > button strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .documentTextColorControl {

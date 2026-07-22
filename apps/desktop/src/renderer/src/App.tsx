@@ -813,6 +813,15 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       onFormatSelection={executeCurrentSourceCommand} onTextColorSelection={executeCurrentTextColor}
       onExpandSelection={selectionLadderController.expand} onShrinkSelection={selectionLadderController.shrink}
       onOpenTableEditor={tableEditorController.openSelectedTable} onOpenMermaidEditor={mermaidEditorController.open}
+      onCopySelection={isDocumentEditingSurfaceActive && selectedWorkspaceSourceText
+        ? () => handleCopyWorkspaceText(selectedWorkspaceSourceText)
+        : undefined}
+      onCutSelection={canEditDocument && selectedWorkspaceSourceText
+        ? () => {
+            handleCopyWorkspaceText(selectedWorkspaceSourceText)
+            documentSourceCommandsRef.current?.cut()
+          }
+        : undefined}
       onChangeSourceLensDraft={handleChangeSourceLensDraft} onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens} onDismissSourceLens={handleDismissSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}
