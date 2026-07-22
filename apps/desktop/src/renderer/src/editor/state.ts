@@ -105,6 +105,16 @@ export {
   shouldRenderDocumentSourceSelectionRange
 } from './state/rendered-feedback'
 export {
+  assertDocumentFeedbackInvariant,
+  hasActiveDocumentFeedback,
+  inspectDocumentFeedbackInvariant
+} from './state/document-feedback-invariant'
+export type {
+  DocumentFeedbackInspection,
+  DocumentFeedbackKind,
+  DocumentFeedbackProjection
+} from './state/document-feedback-invariant'
+export {
   canApplyDocumentEditTargetResolution,
   canApplyDocumentTargetMoveResolution,
   createDocumentTargetMoveWorkspace

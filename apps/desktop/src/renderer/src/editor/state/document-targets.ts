@@ -42,6 +42,7 @@ import type {
 } from '../types'
 import { createDocumentTargetBoundaryMoveRange } from './document-target-boundaries'
 import { canDocumentInteractWithSourceRange } from './document-interaction-scope'
+import { hasActiveDocumentFeedback } from './document-feedback-invariant'
 
 export function createDocumentCaretMoveTargetRange(
   state: EditorState,
@@ -416,16 +417,6 @@ export function applyDocumentTargetMoveIntent(
         ...(intent.openEnded ? { openEnded: true } : {})
       })
   }
-}
-
-export function hasActiveDocumentFeedback(state: EditorState): boolean {
-  return (
-    state.selectedRenderedPositions.length > 0 ||
-    state.selectedRenderedSelectionBoxes.length > 0 ||
-    state.documentInvisibleSourceTarget !== null ||
-    state.documentProviderCoarseTarget !== null ||
-    state.documentAnchor !== null
-  )
 }
 
 function createDocumentStructureSelectionOrigin(

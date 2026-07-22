@@ -1,9 +1,7 @@
 import type { EditorState } from '../types'
 import { isDocumentEditingSurfaceActive } from './document-editing'
-import {
-  applyDocumentPlaceholderAnchorRange,
-  hasActiveDocumentFeedback
-} from './document-targets'
+import { hasActiveDocumentFeedback } from './document-feedback-invariant'
+import { applyDocumentPlaceholderAnchorRange } from './document-targets'
 import { createCollapsedSourceRange } from '../source-text'
 import { readWorkspaceMainSource } from '../workspace-source'
 
