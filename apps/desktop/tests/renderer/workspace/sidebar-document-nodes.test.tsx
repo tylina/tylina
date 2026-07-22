@@ -546,6 +546,27 @@ describe('workspace document nodes tool', () => {
     act(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })))
     expect(container.querySelector('[data-document-node-menu]')).toBeNull()
 
+    const headingSelect = headingRow.querySelector<HTMLButtonElement>('.documentNodeSelect')!
+    headingSelect.focus()
+    await act(async () => {
+      headingSelect.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true,
+        shiftKey: true,
+        key: 'F10'
+      }))
+      await new Promise((resolve) => window.requestAnimationFrame(resolve))
+    })
+    expect(document.activeElement?.getAttribute('data-node-action')).toBe('duplicate-below')
+    await act(async () => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true,
+        key: 'Escape'
+      }))
+      await new Promise((resolve) => window.requestAnimationFrame(resolve))
+    })
+    expect(container.querySelector('[data-document-node-menu]')).toBeNull()
+    expect(document.activeElement).toBe(headingSelect)
+
     onMoveDocumentNode.mockClear()
     onPreviewDocumentNodeMove.mockClear()
     onCancelDocumentNodeMovePreview.mockClear()

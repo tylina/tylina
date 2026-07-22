@@ -44,7 +44,7 @@ export function DocumentNodeContextMenu({
   menuRef: RefObject<HTMLDivElement | null>
   state: DocumentNodeContextMenuState
   busy: boolean
-  onClose: () => void
+  onClose: (options?: { restoreFocus?: boolean }) => void
   onCopy: (node: DocumentNode) => void
   onDuplicateBelow: (node: DocumentNode) => void
   onNavigate: (node: DocumentNode) => void
@@ -108,7 +108,7 @@ export function DocumentNodeContextMenu({
       aria-label={t('nodes.actionsFor', { name: nodeName })}
       style={{ left: state.x, top: state.y }}
       onClick={(event) => event.stopPropagation()}
-      onKeyDown={handleMenuKeyDown(onClose)}
+      onKeyDown={handleMenuKeyDown(() => onClose({ restoreFocus: true }))}
     >
       <div className="documentNodeContextMenuLabel" role="presentation">
         {nodeName}

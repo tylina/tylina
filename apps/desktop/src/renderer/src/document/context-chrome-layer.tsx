@@ -37,6 +37,7 @@ export function DocumentContextChromeLayer({
   selectionAnchorBox,
   selectionAvoidanceBoxes,
   selectionContext,
+  selectionBlockTarget,
   hoverTarget,
   linkEditorTarget,
   blankLinePosition,
@@ -70,6 +71,7 @@ export function DocumentContextChromeLayer({
   selectionAnchorBox: EditorState['selectedRenderedSelectionBoxes'][number] | null
   selectionAvoidanceBoxes: EditorState['selectedRenderedSelectionBoxes']
   selectionContext: DocumentContext | null
+  selectionBlockTarget: DocumentContextChromeTarget | null
   hoverTarget: DocumentContextChromeTarget | null
   linkEditorTarget: DocumentLinkEditorTarget | null
   blankLinePosition: EditorState['selectedRenderedPositions'][number] | null
@@ -189,6 +191,12 @@ export function DocumentContextChromeLayer({
           onOpenMermaidEditor={() => onOpenMermaidEditor?.()}
           onCopy={onCopySelection}
           onCut={onCutSelection}
+          onInsertBelow={selectionBlockTarget && onBlockAction
+            ? () => onBlockAction('insertBelow', selectionBlockTarget)
+            : undefined}
+          onDeleteBlock={selectionBlockTarget && onBlockAction
+            ? () => onBlockAction('delete', selectionBlockTarget)
+            : undefined}
         />
       ) : null}
       {presentedBlockTarget?.boxes[0]?.pageIndex === pageIndex &&

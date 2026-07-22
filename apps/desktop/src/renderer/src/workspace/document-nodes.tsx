@@ -545,7 +545,13 @@ export function DocumentNodesTree({
           menuRef={contextMenuRef}
           state={contextMenu}
           busy={Boolean(movingNodeId || openingLensNodeId)}
-          onClose={() => setContextMenu(null)}
+          onClose={({ restoreFocus = false } = {}) => {
+            const nodeId = contextMenu.node.id
+            setContextMenu(null)
+            if (restoreFocus) {
+              window.requestAnimationFrame(() => focusNode(nodeId))
+            }
+          }}
           onCopy={copyNodeSource}
           onDuplicateBelow={(node) => void requestDuplicateBelow(node)}
           onNavigate={onNavigate}

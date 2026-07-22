@@ -42,6 +42,7 @@ import type { useDocumentLinkEditor } from './use-document-link-editor'
 import type { DocumentFindController } from './find/use-document-find'
 import { DocumentFindPanel } from './find/ui'
 import type { QuickInsertInvocation } from '../quick-insert/model'
+import { createSelectionBlockTarget } from './selection-block-target'
 import type {
   DocumentContext,
   DocumentLinkTarget,
@@ -230,6 +231,15 @@ export function DocumentPane({
         documentFind,
         documentFocusRequest
       })
+  const selectionBlockTarget = isSourceMirrorActive
+    ? null
+    : createSelectionBlockTarget({
+        context: selectionContext,
+        selectedRange: state.selectedSourceRange,
+        boxes: state.selectedRenderedSelectionBoxes,
+        sourceRevision: state.workspace.sourceRevision,
+        renderGeneration: state.workspace.renderGeneration
+      })
   return (
     <PreviewPane
       lines={state.preview.lines}
@@ -309,6 +319,7 @@ export function DocumentPane({
       onOpenSourceLens={onOpenSourceLens}
       contextChromeEnabled={!isSourceMirrorActive && canUseDocumentIntelligence}
       selectionContext={selectionContext}
+      selectionBlockTarget={selectionBlockTarget}
       hoverContextTarget={hoverContextTarget}
       linkEditorTarget={documentLinkEditor.target}
       onPageHover={onPageHover}

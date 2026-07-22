@@ -72,7 +72,9 @@ export function DocumentSelectionToolbar({
   onOpenTableEditor,
   onOpenMermaidEditor,
   onCopy,
-  onCut
+  onCut,
+  onInsertBelow,
+  onDeleteBlock
 }: {
   anchorBox: EditorState['selectedRenderedSelectionBoxes'][number]
   selectionBoxes: EditorState['selectedRenderedSelectionBoxes']
@@ -90,6 +92,8 @@ export function DocumentSelectionToolbar({
   onOpenMermaidEditor: () => void
   onCopy?: () => void
   onCut?: () => void
+  onInsertBelow?: () => void
+  onDeleteBlock?: () => void
 }): JSX.Element {
   const { t } = useI18n()
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -254,6 +258,8 @@ export function DocumentSelectionToolbar({
         onCut={onCut}
         onIndent={isListContext ? () => onBlockCommand('indentList') : undefined}
         onOutdent={isListContext ? () => onBlockCommand('outdentList') : undefined}
+        onInsertBelow={onInsertBelow}
+        onDeleteBlock={onDeleteBlock}
         onPointerDown={retainSelection}
       />
     </div>

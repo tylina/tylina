@@ -305,6 +305,9 @@ describe('Document selection toolbar', () => {
     expect(container!.querySelector('.documentSelectionOverflowMenu')).toBeNull()
 
     await click(more)
+    expect(container!.querySelector(
+      '[data-selection-overflow-action="insert-below"]'
+    )).toBeNull()
     await click(container!.querySelector<HTMLButtonElement>(
       '[data-selection-overflow-action="cut"]'
     )!)
@@ -334,6 +337,27 @@ describe('Document selection toolbar', () => {
     )!)
     expect(onBlockCommand).toHaveBeenCalledWith('indentList')
   })
+
+  test('adds structure actions only when the exact block target is available', async () => {
+    const onInsertBelow = vi.fn()
+    const onDeleteBlock = vi.fn()
+    await renderToolbar({ onInsertBelow, onDeleteBlock })
+
+    const more = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="more"]'
+    )!
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="insert-below"]'
+    )!)
+    expect(onInsertBelow).toHaveBeenCalledOnce()
+
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="delete-block"]'
+    )!)
+    expect(onDeleteBlock).toHaveBeenCalledOnce()
+  })
 })
 
 async function renderToolbar(overrides: Partial<Parameters<typeof createToolbar>[0]> = {}): Promise<void> {
@@ -351,6 +375,8 @@ function createToolbar({
   onOpenMermaidEditor = vi.fn(),
   onCopy = vi.fn(),
   onCut = vi.fn(),
+  onInsertBelow,
+  onDeleteBlock,
   onBlockCommand = vi.fn(),
   canShrinkSelection = false,
   onExpandSelection = vi.fn(),
@@ -371,6 +397,8 @@ function createToolbar({
   onOpenMermaidEditor?: () => void
   onCopy?: () => void
   onCut?: () => void
+  onInsertBelow?: () => void
+  onDeleteBlock?: () => void
   selectedVisualStructure?: Parameters<typeof DocumentSelectionToolbar>[0]['selectedVisualStructure']
   parentPointerDown?: () => void
 } = {}) {
@@ -393,6 +421,8 @@ function createToolbar({
         onOpenMermaidEditor={onOpenMermaidEditor}
         onCopy={onCopy}
         onCut={onCut}
+        onInsertBelow={onInsertBelow}
+        onDeleteBlock={onDeleteBlock}
       />
     </div>
   )

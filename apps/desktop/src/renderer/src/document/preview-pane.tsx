@@ -120,6 +120,7 @@ export function PreviewPane({
   onOpenSourceLens,
   contextChromeEnabled = false,
   selectionContext,
+  selectionBlockTarget,
   hoverContextTarget,
   linkEditorTarget,
   onPageHover,
@@ -825,6 +826,7 @@ export function PreviewPane({
                   selectionAnchorBox={sourceLensAnchorBox}
                   selectionAvoidanceBoxes={sourceLensAvoidanceBoxes}
                   selectionContext={selectionContext ?? null}
+                  selectionBlockTarget={selectionBlockTarget ?? null}
                   hoverTarget={hoverContextTarget ?? null}
                   linkEditorTarget={linkEditorTarget ?? null}
                   blankLinePosition={blankLinePosition}

@@ -147,10 +147,12 @@ drop 复用同 candidate 已校验的 plan，
 节点下方新增同样请求 provider `insertParagraphBelow` plan，先提交一个真实空段落；
 Document 为新 caret 使用 preview-only placeholder，
 等新 revision 的 rendered mapping 到达后再打开 Quick Insert。
+caret 必须位于上下两个真实 Paragraph Break 之间；后续文字输入仍是独立段落。
 “复制到下方”向 provider 提交同 revision 的 opaque node identity。
 Provider 必须在原 syntax container 中重新确认节点与 sibling separator，
 返回选中新副本的一次 source plan；renderer 不能复制 preview 或自行拼接源码。
 节点右键菜单与行末“更多”入口共享同一操作模型。
+键盘打开菜单时聚焦首个可用操作；Escape 关闭后恢复原节点焦点。
 “复制节点源码”只读取同 file/revision 下 exact range 对应的 canonical source slice；
 source preview 只用于显示，不能进入 clipboard。
 移动、复制到下方和新增仍走 provider plan，
@@ -275,6 +277,9 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 普通块入口与正文的水平间距按 Typst 页面坐标定义，并在 renderer 中转换为当前页面宽度百分比；页面缩放时等比变化，不使用固定 CSS 像素。
 
 - 非折叠 selection 使用当前 exact source range，并显示 provider 返回的 block/style 状态；
+- 选区更多菜单的复制、剪切只读取当前 canonical range；列表层级操作来自 provider context。
+  只有 selection 与 provider block range exact 相等且仍有当前 rendered boxes 时，
+  才显示整块删除与下方新增；局部 selection 不获得结构操作；
 - caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；
   立即或延迟 hover 模式才先用当前 artifact 的 rendered hit 解析 source range。命令只对捕获的 source revision 和范围生效；
 - 折叠 caret 位于 provider 通过当前 compiled `LinkElem` 与 source AST 共同确认的可直接编辑链接时，缓存链接模型、完整 source range 与 rendered boxes；

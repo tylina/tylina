@@ -14,7 +14,7 @@ import type { PreviewPagePoint } from './preview-pane'
 const HOVER_DWELL_MS = 500
 
 export interface DocumentContextChromeTarget {
-  activation: 'caret' | 'hover'
+  activation: 'caret' | 'hover' | 'selection'
   context: DocumentContext
   triggerRange: SourceRange
   sourceRevision: number

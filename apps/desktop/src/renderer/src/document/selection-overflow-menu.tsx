@@ -3,7 +3,9 @@ import {
   IconCut,
   IconDots,
   IconIndentDecrease,
-  IconIndentIncrease
+  IconIndentIncrease,
+  IconPlus,
+  IconTrash
 } from '@tabler/icons-react'
 import {
   useEffect,
@@ -21,6 +23,8 @@ export function DocumentSelectionOverflowMenu({
   onCut,
   onIndent,
   onOutdent,
+  onInsertBelow,
+  onDeleteBlock,
   onPointerDown
 }: {
   selectionKey: string
@@ -28,6 +32,8 @@ export function DocumentSelectionOverflowMenu({
   onCut?: () => void
   onIndent?: () => void
   onOutdent?: () => void
+  onInsertBelow?: () => void
+  onDeleteBlock?: () => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
 }): JSX.Element | null {
   const { t } = useI18n()
@@ -55,7 +61,14 @@ export function DocumentSelectionOverflowMenu({
     }
   }, [isOpen])
 
-  if (!onCopy && !onCut && !onIndent && !onOutdent) return null
+  if (
+    !onCopy &&
+    !onCut &&
+    !onIndent &&
+    !onOutdent &&
+    !onInsertBelow &&
+    !onDeleteBlock
+  ) return null
 
   const run = (action: () => void): void => {
     setIsOpen(false)
@@ -117,6 +130,27 @@ export function DocumentSelectionOverflowMenu({
               onClick={() => run(onIndent)}
             />
           ) : null}
+          {onInsertBelow || onDeleteBlock ? (
+            <span className="documentSelectionOverflowDivider" role="separator" />
+          ) : null}
+          {onInsertBelow ? (
+            <SelectionOverflowAction
+              action="insert-below"
+              icon={<IconPlus size={15} stroke={1.8} />}
+              label={t('documentContext.insertBelow')}
+              onPointerDown={onPointerDown}
+              onClick={() => run(onInsertBelow)}
+            />
+          ) : null}
+          {onDeleteBlock ? (
+            <SelectionOverflowAction
+              action="delete-block"
+              icon={<IconTrash size={15} stroke={1.8} />}
+              label={t('documentContext.delete')}
+              onPointerDown={onPointerDown}
+              onClick={() => run(onDeleteBlock)}
+            />
+          ) : null}
         </span>
       ) : null}
     </span>
@@ -130,7 +164,7 @@ function SelectionOverflowAction({
   onPointerDown,
   onClick
 }: {
-  action: 'copy' | 'cut' | 'indent' | 'outdent'
+  action: 'copy' | 'cut' | 'indent' | 'outdent' | 'insert-below' | 'delete-block'
   icon: JSX.Element
   label: string
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void

@@ -120,6 +120,7 @@ export interface PreviewPaneProps {
   onOpenSourceLens?: () => void
   contextChromeEnabled?: boolean
   selectionContext?: DocumentContext | null
+  selectionBlockTarget?: DocumentContextChromeTarget | null
   hoverContextTarget?: DocumentContextChromeTarget | null
   linkEditorTarget?: DocumentLinkEditorTarget | null
   onPageHover?: (hit: PreviewPagePoint) => void

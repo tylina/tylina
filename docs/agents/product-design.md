@@ -104,12 +104,16 @@ hover probe 只有解析出另一个有效 target 时才替换最后一个有效
 普通选区显示 provider-confirmed block/style 状态，提供 Strong Emphasis、Emphasis、Underline、Raw Text、Highlight、Strikethrough、
 Text Color、扩大/缩小选区与打开 Lens；扩大选区只使用 provider selection ladder 返回的下一层范围，缩小选区回到本次 ladder 的上一层，没有上一层时按钮禁用。
 文字颜色按钮只提交六位十六进制颜色，provider 负责生成或更新真实 `text(fill: …)` source command。
+选区的更多菜单始终只复制或剪切 canonical source；列表项按 provider context 追加缩进与提升。
+只有当前 exact selection 等于 provider 返回的完整块 range 时，才追加“在下方添加”和“删除”整块；
+局部文字不能获得这些结构操作。
 块类型入口提供 Paragraph、Heading 1–6、Bullet List、Numbered List 与 Term List 的 exact provider source command。
 块入口还提供列表缩进/反缩进、编辑源码、复制、剪切、删除和在下方添加；
 这些动作只使用入口捕获的 exact source revision、render generation、block range 与 canonical source，过期后静默拒绝。
 删除范围及相邻 Paragraph Break 由 Typst AST/provider 规划；
 “在下方添加”先写入真实 canonical 空段落，待新 revision 得到 rendered mapping 后再把 Quick Insert 锚定到该段落，preview placeholder 不进入 source、
 history 或 clipboard。provider 确认局部文字选区位于可编辑 table 时，保留普通行内格式按钮并追加表格工具入口；
+新 caret 必须位于前后两个真实 paragraph break 之间；随后输入的内容不能并回相邻块。
 点击该入口先把当前 selection 提升为 inspection 返回的完整 table/figure range，再用同一范围打开可视化表格。
 只有 selection 已经等于完整 table range 时，行内格式按钮才改为表格工具入口与 Lens。AST 确认的 Mermaid raw block 仍以对应可视化编辑器入口与 Lens 替代行内格式。
 段落、标题、列表、raw、math、mixed 与 style 状态必须来自当前成功 artifact 的 Typst AST/provider；renderer 不按 SVG/DOM/可见文字或 source regex 猜测。
@@ -462,6 +466,7 @@ Draft compile pending 时保留最近一次节点边界；
 复制到下方由 provider 重新验证 opaque identity 和 syntax container，
 并作为一次 undo action 选中新副本；
 复制节点源码不能使用可丢弃的 preview，也必须拒绝 file/revision/range 已过期的节点。
+键盘打开节点菜单后，焦点进入第一个可用操作；Escape 关闭菜单并回到触发它的节点。
 「通过 Lens 打开」先用当前 provider target 取得真实 rendered anchor，
 再以节点 exact range 建立 Lens；
 invisible、无可靠几何或过期节点明确拒绝，不能用 provenance box 或任意屏幕位置伪造 Lens anchor。
