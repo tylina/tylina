@@ -9,6 +9,7 @@ import { createSourceSelectionForRange } from '../editor/state'
 import type { DocumentSourceCommands } from '../editor/source-repository/document-source-commands'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import { executeSourceCommandAtRange } from '../editor/source-command'
+import type { QuickInsertInvocation } from '../quick-insert/model'
 import type { SourceLensDraft } from '../source-lens/model'
 
 interface PendingQuickInsert {
@@ -40,7 +41,7 @@ export function useDocumentBlockActions({
   selectBlockTarget(target: DocumentContextChromeTarget): void
   openSourceLensDraft(draft: SourceLensDraft): void
   copyText(text: string): void
-  requestQuickInsert(): void
+  requestQuickInsert(invocation: QuickInsertInvocation): void
 }) {
   const pendingQuickInsertRef = useRef<PendingQuickInsert | null>(null)
 
@@ -153,7 +154,7 @@ export function useDocumentBlockActions({
     }
     if (state.selectedRenderedPositions.length === 0) return
     pendingQuickInsertRef.current = null
-    requestQuickInsert()
+    requestQuickInsert('blank-line')
   }, [
     requestQuickInsert,
     state.compileStatus,

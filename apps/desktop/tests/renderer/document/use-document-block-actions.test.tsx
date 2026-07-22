@@ -10,6 +10,7 @@ import type { DocumentContextChromeTarget } from '../../../src/renderer/src/docu
 import { createInitialEditorState, type EditorState } from '../../../src/renderer/src/editor/state'
 import type { DocumentSourceCommands } from '../../../src/renderer/src/editor/source-repository/document-source-commands'
 import type { MonacoWorkspaceSourceRepository } from '../../../src/renderer/src/editor/source-repository/monaco-workspace-source-repository'
+import type { QuickInsertInvocation } from '../../../src/renderer/src/quick-insert/model'
 import type { SourceLensDraft } from '../../../src/renderer/src/source-lens/model'
 import type { PrepareSourceCommandRequest } from '../../../src/shared/document-intelligence'
 
@@ -93,8 +94,8 @@ describe('useDocumentBlockActions', () => {
     const harness = await renderActions()
     harness.prepareSourceCommand.mockResolvedValue({
       edits: [{ startOffset: 9, endOffset: 9, replacement: '\n\n' }],
-      selectionStartOffset: 10,
-      selectionEndOffset: 10
+      selectionStartOffset: 11,
+      selectionEndOffset: 11
     })
     harness.applyCaptured.mockReturnValue({
       status: 'applied',
@@ -122,10 +123,10 @@ describe('useDocumentBlockActions', () => {
     await harness.render(createState({
       source: 'Paragraph\n\n',
       sourceRevision: 2,
-      selectedOffset: 10,
+      selectedOffset: 11,
       hasRenderedPosition: true
     }))
-    expect(harness.requestQuickInsert).toHaveBeenCalledTimes(1)
+    expect(harness.requestQuickInsert).toHaveBeenCalledWith('blank-line')
   })
 })
 
@@ -149,7 +150,7 @@ async function renderActions({ sourceRevision = 1 } = {}) {
   const copyText = vi.fn<(text: string) => void>()
   const openSourceLensDraft = vi.fn<(draft: SourceLensDraft) => void>()
   const selectBlockTarget = vi.fn<(target: DocumentContextChromeTarget) => void>()
-  const requestQuickInsert = vi.fn<() => void>()
+  const requestQuickInsert = vi.fn<(invocation: QuickInsertInvocation) => void>()
   const clearHover = vi.fn<() => void>()
   const executeCurrentCommand = vi.fn<(command: SourceCommandKind) => void>()
   const actions: RefObject<ReturnType<typeof useDocumentBlockActions> | null> = { current: null }
@@ -213,7 +214,7 @@ function Harness({
   copyText(text: string): void
   openSourceLensDraft(draft: SourceLensDraft): void
   selectBlockTarget(target: DocumentContextChromeTarget): void
-  requestQuickInsert(): void
+  requestQuickInsert(invocation: QuickInsertInvocation): void
   clearHover(): void
   executeCurrentCommand(command: SourceCommandKind): void
 }) {

@@ -841,9 +841,9 @@ describe('document nodes controller', () => {
     const requestDocumentFocus = vi.fn()
     const requestQuickInsert = vi.fn()
     const api = createApi(null, [], {
-      edits: [{ startOffset: 5, endOffset: 5, replacement: '\n' }],
-      selectionStartOffset: 6,
-      selectionEndOffset: 6
+      edits: [{ startOffset: 7, endOffset: 7, replacement: '\n\n' }],
+      selectionStartOffset: 7,
+      selectionEndOffset: 7
     })
     await renderHarness(initial, api, { requestDocumentFocus, requestQuickInsert })
 
@@ -869,8 +869,8 @@ describe('document nodes controller', () => {
       })
     })
 
-    expect(readSource()).toBe('Alpha\n\n\nBeta')
-    expect(harness?.state.selectedSourceRange?.start.offset).toBe(6)
+    expect(readSource()).toBe('Alpha\n\n\n\nBeta')
+    expect(harness?.state.selectedSourceRange?.start.offset).toBe(7)
     expect(harness?.state.documentAnchor).not.toBeNull()
     expect(requestDocumentFocus).toHaveBeenCalledOnce()
     expect(requestQuickInsert).not.toHaveBeenCalled()
@@ -885,7 +885,7 @@ describe('document nodes controller', () => {
         kind: 'text'
       }]
     })))
-    expect(requestQuickInsert).toHaveBeenCalledOnce()
+    expect(requestQuickInsert).toHaveBeenCalledWith('blank-line')
 
     await act(async () => {
       await runtime?.repository.undo(initial.workspace.mainFilePath)
@@ -907,7 +907,7 @@ async function renderHarness(
   >,
   callbacks: {
     requestDocumentFocus?: () => void
-    requestQuickInsert?: () => void
+    requestQuickInsert?: Parameters<typeof useDocumentNodesController>[0]['requestQuickInsert']
     openSourceLensDraft?: Parameters<typeof useDocumentNodesController>[0]['openSourceLensDraft']
   } = {}
 ): Promise<void> {

@@ -510,7 +510,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     documentIntelligence, editorState, editorStateRef, setEditorState,
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    requestQuickInsert: () => requestQuickInsert('general'),
+    requestQuickInsert,
     openSourceEditSurface: documentPrefixArea.openForSourceEdit,
     openSourceLensDraft
   })
@@ -659,7 +659,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       applySelectedRenderedSelectionBoxes(applySelectedSourceRange(current, target.context.range), target.boxes)),
     openSourceLensDraft,
     copyText: handleCopyWorkspaceText,
-    requestQuickInsert: () => requestQuickInsert('blank-line')
+    requestQuickInsert
   })
   const documentTargetResolution = useDocumentTargetResolution({
     documentIntelligence,

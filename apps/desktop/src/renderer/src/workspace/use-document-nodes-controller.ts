@@ -23,6 +23,7 @@ import {
 import { applyDocumentPlaceholderAnchorRange } from '../editor/state/document-targets'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
+import type { QuickInsertInvocation } from '../quick-insert/model'
 import type { SourceLensDraft } from '../source-lens/model'
 import {
   canPreviewDocumentNode,
@@ -132,7 +133,7 @@ export function useDocumentNodesController({
   setEditorState: Dispatch<SetStateAction<EditorState>>
   sourceRepository(): MonacoWorkspaceSourceRepository
   requestDocumentFocus(): void
-  requestQuickInsert(): void
+  requestQuickInsert(invocation: QuickInsertInvocation): void
   openSourceLensDraft(draft: SourceLensDraft): void
 }): {
   selectedDocumentSourceRange: SourceRange | null
@@ -207,7 +208,7 @@ export function useDocumentNodesController({
     }
     if (editorState.selectedRenderedPositions.length === 0) return
     pendingQuickInsertRef.current = null
-    requestQuickInsert()
+    requestQuickInsert('blank-line')
   }, [
     editorState.activeEditingSurface,
     editorState.compileStatus,

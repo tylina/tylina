@@ -568,10 +568,22 @@ fn creates_a_compilable_term_item_from_a_provider_confirmed_block() {
 
 #[test]
 fn inserts_a_real_blank_paragraph_below_the_captured_block() {
-    for (source, end, expected, caret) in [
-        ("Paragraph", 9, "Paragraph\n\n", 10),
-        ("Paragraph\nNext", 9, "Paragraph\n\nNext", 10),
-        ("Paragraph\n\nNext", 9, "Paragraph\n\n\nNext", 10),
+    for (source, end, expected, caret, expected_after_typing) in [
+        ("Paragraph", 9, "Paragraph\n\n", 11, "Paragraph\n\nInserted"),
+        (
+            "ParagraphNext",
+            9,
+            "Paragraph\n\n\n\nNext",
+            11,
+            "Paragraph\n\nInserted\n\nNext",
+        ),
+        (
+            "Paragraph\n\nNext",
+            9,
+            "Paragraph\n\n\n\nNext",
+            11,
+            "Paragraph\n\nInserted\n\nNext",
+        ),
     ] {
         let plan = prepare_source_command(source, 0, end, SourceCommandKind::InsertParagraphBelow)
             .unwrap()
@@ -579,6 +591,14 @@ fn inserts_a_real_blank_paragraph_below_the_captured_block() {
         assert_eq!(apply(source, &plan), expected);
         assert_eq!(plan.selection_start_offset, caret);
         assert_eq!(plan.selection_end_offset, caret);
+
+        let mut after_typing = expected.to_owned();
+        after_typing.insert_str(caret, "Inserted");
+        assert_eq!(after_typing, expected_after_typing);
+        let workspace = crate::MemoryWorkspace::new("/workspace", "/workspace/main.typ")
+            .with_file("/workspace/main.typ", &after_typing);
+        crate::TinymistSourceMapper::compile(workspace)
+            .unwrap_or_else(|error| panic!("inserted paragraph should compile: {error}"));
     }
 }
 

@@ -235,13 +235,27 @@ fn insert_paragraph_below(source: &str, selection: Range<usize>) -> Option<Sourc
     if selection.start == selection.end || selection.end > source.len() {
         return None;
     }
-    let insertion_offset = selection.end;
-    let replacement = if source.as_bytes().get(insertion_offset) == Some(&b'\n') {
-        "\n"
+
+    let parsed = Source::detached(source);
+    let root = LinkedNode::new(parsed.root());
+    let following_parbreak = root
+        .leaf_at(selection.end, Side::After)
+        .filter(|node| node.kind() == SyntaxKind::Parbreak && node.range().start == selection.end);
+
+    let (insertion_offset, replacement, caret) = if let Some(parbreak) = following_parbreak {
+        // Preserve the existing paragraph break before the new slot, then add a
+        // second break after the caret so typed content becomes its own paragraph.
+        let insertion_offset = parbreak.range().end;
+        (insertion_offset, "\n\n", insertion_offset)
+    } else if selection.end == source.len() {
+        // At EOF, the caret belongs after the paragraph break. Typing there starts
+        // a new paragraph without requiring a preview-only source placeholder.
+        (selection.end, "\n\n", selection.end + 2)
     } else {
-        "\n\n"
+        // There is no parser-confirmed paragraph break at the boundary. Create
+        // one on each side of the caret and leave all following source untouched.
+        (selection.end, "\n\n\n\n", selection.end + 2)
     };
-    let caret = insertion_offset + 1;
     Some(single_edit_plan(
         insertion_offset..insertion_offset,
         replacement.into(),

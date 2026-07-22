@@ -438,7 +438,7 @@ raw content
       })
       expect(insertBelowPlan).not.toBeNull()
       expect(applyPlan(source, insertBelowPlan!)).toContain(
-        'raw content\n```\n\n\n#figure'
+        'raw content\n```\n\n\n\n#figure'
       )
 
       const deletePlan = await client.prepareSourceCommand({
