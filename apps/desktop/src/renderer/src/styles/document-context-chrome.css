@@ -20,7 +20,8 @@
 
 .documentSelectionToolbar > button,
 .documentTextColorControl > button,
-.documentBlockTypeButton {
+.documentBlockTypeButton,
+.documentSelectionContextBadge {
   display: grid;
   place-items: center;
   height: 24px;
@@ -34,6 +35,14 @@
 .documentSelectionToolbar > button,
 .documentTextColorControl > button {
   width: 26px;
+}
+
+.documentSelectionContextBadge {
+  min-width: 24px;
+  padding: 0 4px;
+  color: var(--tylina-text-muted);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .documentSelectionToolbar > button:hover,

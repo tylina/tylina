@@ -38,6 +38,7 @@ import {
   SOURCE_LENS_DOCUMENT_GAP_PX,
   SOURCE_LENS_DOCUMENT_MARGIN_PX
 } from '../source-lens/layout'
+import { createDocumentSelectionActionModel } from './selection-action-model'
 
 export type SelectionFormatCommand = Extract<
   FormatCommand,
@@ -96,6 +97,17 @@ export function DocumentSelectionToolbar({
     event.preventDefault()
     event.stopPropagation()
   }
+  const actionModel = createDocumentSelectionActionModel({
+    context,
+    selectedVisualStructure,
+    hasTextColorAction: Boolean(onTextColor)
+  })
+  const showContextBadge = Boolean(
+    context &&
+    !actionModel.showBlockType &&
+    !actionModel.visualTool
+  )
+  const showFormatting = actionModel.formatCommands.length > 0
 
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current
@@ -173,68 +185,153 @@ export function DocumentSelectionToolbar({
       }}
       onClick={(event) => event.stopPropagation()}
     >
-      <DocumentBlockTypeControl
-        context={context}
-        onCommand={onBlockCommand}
-        onPointerDown={retainSelection}
-      />
-      <span className="documentSelectionToolbarDivider" aria-hidden="true" />
-      {selectedVisualStructure?.kind === 'table' && selectedVisualStructure.wholeSelection ? (
+      {actionModel.showBlockType ? (
+        <DocumentBlockTypeControl
+          context={context}
+          onCommand={onBlockCommand}
+          onPointerDown={retainSelection}
+        />
+      ) : showContextBadge && context ? (
+        <DocumentSelectionContextBadge context={context} />
+      ) : null}
+      {actionModel.showBlockType || showContextBadge ? <ToolbarDivider /> : null}
+      {actionModel.visualTool === 'table' && selectedVisualStructure?.wholeSelection ? (
         <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
           <IconTable size={15} stroke={1.7} />
         </ToolbarButton>
-      ) : selectedVisualStructure?.kind === 'mermaid' ? (
+      ) : actionModel.visualTool === 'mermaid' ? (
         <ToolbarButton action="editMermaid" label={t('menu.mermaidDiagram')} onPointerDown={retainSelection} onClick={onOpenMermaidEditor}>
           <IconSitemap size={15} stroke={1.7} />
         </ToolbarButton>
-      ) : (
+      ) : showFormatting ? (
         <>
-          <ToolbarButton action="toggleStrong" active={context?.styles.includes('strong')} label={t('menu.strongEmphasis')} onPointerDown={retainSelection} onClick={() => onFormat('toggleStrong')}>
-            <IconBold size={15} stroke={1.9} />
-          </ToolbarButton>
-          <ToolbarButton action="toggleEmphasis" active={context?.styles.includes('emphasis')} label={t('menu.emphasis')} onPointerDown={retainSelection} onClick={() => onFormat('toggleEmphasis')}>
-            <IconItalic size={15} stroke={1.9} />
-          </ToolbarButton>
-          <ToolbarButton action="toggleUnderline" label={t('menu.underline')} onPointerDown={retainSelection} onClick={() => onFormat('toggleUnderline')}>
-            <IconUnderline size={15} stroke={1.9} />
-          </ToolbarButton>
-          <ToolbarButton action="toggleRaw" active={context?.styles.includes('raw')} label={t('menu.rawText')} onPointerDown={retainSelection} onClick={() => onFormat('toggleRaw')}>
-            <IconCode size={15} stroke={1.8} />
-          </ToolbarButton>
-          <ToolbarButton action="toggleStrikethrough" label={t('menu.strikethrough')} onPointerDown={retainSelection} onClick={() => onFormat('toggleStrikethrough')}>
-            <IconStrikethrough size={15} stroke={1.8} />
-          </ToolbarButton>
-          <ToolbarButton action="toggleHighlight" label={t('menu.highlight')} onPointerDown={retainSelection} onClick={() => onFormat('toggleHighlight')}>
-            <IconHighlight size={15} stroke={1.8} />
-          </ToolbarButton>
-          <DocumentTextColorControl
-            contextKey={selectionBoxesKey}
-            onTextColor={(color) => onTextColor?.(color)}
-            onPointerDown={retainSelection}
-          />
-          {selectedVisualStructure?.kind === 'table' ? (
+          {actionModel.formatCommands.map((command) => (
+            <SelectionFormatButton
+              key={command}
+              command={command}
+              active={isSelectionFormatActive(context, command)}
+              onPointerDown={retainSelection}
+              onClick={() => onFormat(command)}
+            />
+          ))}
+          {actionModel.showTextColor ? (
+            <DocumentTextColorControl
+              contextKey={selectionBoxesKey}
+              onTextColor={(color) => onTextColor?.(color)}
+              onPointerDown={retainSelection}
+            />
+          ) : null}
+          {actionModel.visualTool === 'table' ? (
             <>
-              <span className="documentSelectionToolbarDivider" aria-hidden="true" />
+              <ToolbarDivider />
               <ToolbarButton action="editTable" label={t('menu.visualTable')} onPointerDown={retainSelection} onClick={onOpenTableEditor}>
                 <IconTable size={15} stroke={1.7} />
               </ToolbarButton>
             </>
           ) : null}
         </>
-      )}
-      <span className="documentSelectionToolbarDivider" aria-hidden="true" />
+      ) : null}
+      {actionModel.visualTool || showFormatting ? <ToolbarDivider /> : null}
       <ToolbarButton action="shrinkSelection" disabled={!canShrinkSelection} label={t('selection.shrink')} onPointerDown={retainSelection} onClick={onShrinkSelection}>
         <IconArrowsMinimize size={15} stroke={1.7} />
       </ToolbarButton>
       <ToolbarButton action="expandSelection" label={t('selection.expand')} onPointerDown={retainSelection} onClick={onExpandSelection}>
         <IconArrowsMaximize size={15} stroke={1.7} />
       </ToolbarButton>
-      <span className="documentSelectionToolbarDivider" aria-hidden="true" />
+      <ToolbarDivider />
       <ToolbarButton action="editSource" testId="source-lens-button" label={t('selection.editSource')} onPointerDown={retainSelection} onClick={onOpenSourceLens}>
         <IconBraces size={15} stroke={1.7} />
       </ToolbarButton>
     </div>
   )
+}
+
+function SelectionFormatButton({
+  command,
+  active,
+  onPointerDown,
+  onClick
+}: {
+  command: SelectionFormatCommand
+  active: boolean
+  onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
+  onClick: () => void
+}): JSX.Element {
+  const { t } = useI18n()
+  const details = {
+    toggleStrong: {
+      label: t('menu.strongEmphasis'),
+      icon: <IconBold size={15} stroke={1.9} />
+    },
+    toggleEmphasis: {
+      label: t('menu.emphasis'),
+      icon: <IconItalic size={15} stroke={1.9} />
+    },
+    toggleUnderline: {
+      label: t('menu.underline'),
+      icon: <IconUnderline size={15} stroke={1.9} />
+    },
+    toggleRaw: {
+      label: t('menu.rawText'),
+      icon: <IconCode size={15} stroke={1.8} />
+    },
+    toggleStrikethrough: {
+      label: t('menu.strikethrough'),
+      icon: <IconStrikethrough size={15} stroke={1.8} />
+    },
+    toggleHighlight: {
+      label: t('menu.highlight'),
+      icon: <IconHighlight size={15} stroke={1.8} />
+    }
+  } satisfies Record<SelectionFormatCommand, { label: string; icon: JSX.Element }>
+  return (
+    <ToolbarButton
+      action={command}
+      active={active}
+      label={details[command].label}
+      onPointerDown={onPointerDown}
+      onClick={onClick}
+    >
+      {details[command].icon}
+    </ToolbarButton>
+  )
+}
+
+function isSelectionFormatActive(
+  context: DocumentContext | null,
+  command: SelectionFormatCommand
+): boolean {
+  if (command === 'toggleStrong') return Boolean(context?.styles.includes('strong'))
+  if (command === 'toggleEmphasis') return Boolean(context?.styles.includes('emphasis'))
+  if (command === 'toggleRaw') return Boolean(context?.styles.includes('raw'))
+  return false
+}
+
+function DocumentSelectionContextBadge({
+  context
+}: {
+  context: DocumentContext
+}): JSX.Element {
+  const { t } = useI18n()
+  const label = context.kind === 'raw'
+    ? t('menu.rawText')
+    : context.kind === 'math'
+      ? t('menu.math')
+      : t('selection.mixedContent')
+  return (
+    <span
+      className="documentSelectionContextBadge"
+      data-context-kind={context.kind}
+      title={label}
+      aria-label={label}
+    >
+      {blockStatus(context.kind, context.headingLevel)}
+    </span>
+  )
+}
+
+function ToolbarDivider(): JSX.Element {
+  return <span className="documentSelectionToolbarDivider" aria-hidden="true" />
 }
 
 const TEXT_COLOR_SWATCHES = [

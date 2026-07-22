@@ -3,7 +3,10 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { SourceCommandKind } from '@tylina/document-intelligence'
+import type {
+  DocumentContextKind,
+  SourceCommandKind
+} from '@tylina/document-intelligence'
 
 import {
   DocumentSelectionToolbar,
@@ -259,6 +262,31 @@ describe('Document selection toolbar', () => {
     await click(buttons.find((button) => button.dataset.blockCommand === 'setBulletList')!)
     expect(onBlockCommand).toHaveBeenCalledWith('setBulletList')
   })
+
+  test.each(['raw', 'math', 'mixed'] as const)(
+    'keeps %s selections focused on semantic navigation and source editing',
+    async (kind) => {
+      await renderToolbar({ context: createContext(kind) })
+
+      expect(container!.querySelector('.documentBlockTypeButton')).toBeNull()
+      expect(container!.querySelector('[data-selection-action="toggleStrong"]')).toBeNull()
+      expect(container!.querySelector('[data-selection-action="setTextColor"]')).toBeNull()
+      expect(container!.querySelector('.documentSelectionContextBadge')?.getAttribute(
+        'data-context-kind'
+      )).toBe(kind)
+      expect(container!.querySelector('[data-selection-action="expandSelection"]')).not.toBeNull()
+      expect(container!.querySelector('[data-selection-action="editSource"]')).not.toBeNull()
+    }
+  )
+
+  test('does not flash mutating actions while provider selection context is pending', async () => {
+    await renderToolbar({ context: null })
+
+    expect(container!.querySelector('.documentBlockTypeButton')).toBeNull()
+    expect(container!.querySelector('[data-selection-action="toggleStrong"]')).toBeNull()
+    expect(container!.querySelector('[data-selection-action="setTextColor"]')).toBeNull()
+    expect(container!.querySelector('[data-selection-action="editSource"]')).not.toBeNull()
+  })
 })
 
 async function renderToolbar(overrides: Partial<Parameters<typeof createToolbar>[0]> = {}): Promise<void> {
@@ -278,7 +306,7 @@ function createToolbar({
   canShrinkSelection = false,
   onExpandSelection = vi.fn(),
   onShrinkSelection = vi.fn(),
-  context = null,
+  context = createContext('paragraph'),
   selectedVisualStructure = null,
   parentPointerDown = vi.fn()
 }: {
@@ -318,7 +346,7 @@ function createToolbar({
 }
 
 function createContext(
-  kind: 'paragraph' | 'heading' | 'bulletList' | 'numberedList' | 'termList',
+  kind: DocumentContextKind,
   styles: Array<'strong' | 'emphasis' | 'raw'> = [],
   headingLevel?: number
 ): Parameters<typeof DocumentSelectionToolbar>[0]['context'] {
