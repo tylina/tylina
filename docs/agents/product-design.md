@@ -433,6 +433,9 @@ Document 选区按同 file/revision 的 exact range 或最深 containing range �
 节点层级路径可以选择任意 outer parent，并自动展开到当前节点。
 用户从 Nodes 显式选择 outer node 时，侧栏保留该 exact node，
 不能因 Document target 更深而立即改选 child node。
+每次显式选择节点都请求 Document 以 nearest 方式 reveal 对应反馈；
+即使连续选择同一个节点，也必须产生新的 reveal request。
+节点已经在视野内时保持当前滚动位置，不能无条件居中。
 拖拽与 Alt/Option+上、下只允许重排 provider 证明属于同一 syntax container 的 sibling；
 provider 基于捕获的 canonical snapshot 生成一个 source plan，
 renderer 校验未过期后作为一次 undo action 提交。
@@ -451,6 +454,8 @@ Draft compile pending 时保留最近一次节点边界；
 取消拖动恢复 canonical compile；drop 复用当前候选的已验证 plan，
 提交前不能改变 source、Monaco 或 history。
 节点只从显式 grip 开始拖动，避免点击或选择时误拖。
+拖动指针靠近节点树上下边缘时，节点树从下一个 animation frame 开始连续滚动；
+进入中间区域、离开节点树、drop、drag end 或节点 revision 更新时立即停止，不能增加 hover 延迟。
 右键与行末的单一“更多”入口打开同一组操作，
 包括复制到下方、复制节点源码、在 Document 中选择、选择父节点、移动和下方新增；
 列表项同时提供缩进与提升。
@@ -462,6 +467,9 @@ Draft compile pending 时保留最近一次节点边界；
 invisible、无可靠几何或过期节点明确拒绝，不能用 provenance box 或任意屏幕位置伪造 Lens anchor。
 新增操作与 Alt/Option+Enter 复用 provider `insertParagraphBelow` plan；
 它原子插入真实空段落，等新 revision 的 Document caret mapping 就绪后打开 Quick Insert。
+移动、复制、缩进或提升成功后使用 provider plan 的 selection range 选择结果；
+新 revision 的 opaque node identity 即使改变，也按 exact/containing range 展开 ancestors 并 nearest reveal 新节点。
+操作前由 Document 持有 input ownership 时，提交后把焦点交还 Document。
 IME preedit、Lens draft、placeholder、过期 revision 或未经 provider 证明的跨 container move
 都必须拒绝，
 不能猜测插入点。

@@ -173,6 +173,12 @@ export function addSetItems(current: Set<string>, items: Set<string>): Set<strin
   return new Set([...current, ...items])
 }
 
+export function sourceRangesOverlap(left: SourceRange, right: SourceRange): boolean {
+  return left.filePath === right.filePath &&
+    left.start.offset < right.end.offset &&
+    right.start.offset < left.end.offset
+}
+
 export function fileBasename(filePath: string): string {
   return filePath.split(/[\\/]/u).at(-1) || filePath
 }

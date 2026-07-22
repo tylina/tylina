@@ -104,6 +104,10 @@ direct target 留在 Document；leading invisible 由 Prefix Area 接管；有�
 Document selection 反向同步 Nodes 时，只比较同 file/revision 的 provider ranges 与 hierarchy。
 Exact range 优先；否则选择包含当前 range 的最深节点。侧栏自动展开其 ancestors，并提供可点击的层级路径，
 允许返回任意外层 provider node；renderer 不能用 DOM nesting 或可见文字建立这条路径。
+节点每次被显式选择时都建立新的 Document focus/reveal request；同一 exact range 的重复选择也能重新回到视野。
+Reveal 使用 nearest 对齐，目标已经可见时不改变滚动位置。
+Provider action 提交后的 selection range 属于新 source revision；Nodes 重新加载后必须用 range 重新匹配节点，
+不能依赖 action 前的 opaque identity，并自动展开 ancestors、nearest reveal 新节点。
 
 Nodes 的顺序严格表示同一个 syntax container 内的 source order。
 同一 source range 可能在目录、引用或包布局中产生多个 rendered occurrence，
@@ -131,6 +135,9 @@ renderer 不能把任意嵌套节点或函数参数冒充 content drop target。
 与最后一个 pending 候选；
 中间 drag-over intent 必须合并，不能并发轰炸 sidecar。plan 先应用到 preview-only source snapshot，
 用真实 Typst 编译更新 Document；canonical source、Monaco 和 history 在 drop 前不变。
+指针进入节点树上下边缘区时，renderer 在 animation frame 中连续调整该树的 scroll position；
+不能等待 hover timer，也不能因此新增 provider 请求。
+指针回到中间、离开树、drop、drag end、unmount 或 source node identity 更新时停止该循环。
 拖动节点的边界在 draft compile pending 时保留最近一次已证明的 boxes；新 draft artifact 成功后，
 再按 draft 中 plan 返回的新 exact range 重新分类 target 并映射 boxes，
 不能在拖动开始时直接清空边界。

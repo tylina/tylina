@@ -10,7 +10,7 @@ import { createProviderCoarseTargetSourceLensDraft } from '../../../src/renderer
 import { navigateFromWorkspaceSidebarTool } from '../../../src/renderer/src/workspace/sidebar-tool-navigation'
 
 describe('workspace sidebar tool navigation', () => {
-  test('returns keyboard ownership to Document immediately for a main-document item', () => {
+  test('returns keyboard ownership and repeats the focus request for the same node', () => {
     const initialState = createInitialEditorState('= Introduction\n\nBody')
     const stateRef: { current: EditorState } = {
       current: {
@@ -40,6 +40,22 @@ describe('workspace sidebar tool navigation', () => {
     expect(stateRef.current.selectedSourceRange?.start.offset).toBe(0)
     expect(stateRef.current.selectedSourceRange?.end.offset).toBe(14)
     expect(requestDocumentFocus).toHaveBeenCalledTimes(1)
+
+    navigateFromWorkspaceSidebarTool({
+      documentIntelligence: {
+        documentTargetForSourceOffset: vi.fn(() => new Promise<never>(() => undefined)),
+        renderedSelectionBoxesForSourceRange: vi.fn()
+      },
+      editorStateRef: stateRef,
+      setEditorState(update) {
+        stateRef.current = typeof update === 'function' ? update(stateRef.current) : update
+      },
+      filePath: initialState.workspace.mainFilePath,
+      selection: { start: 0, end: 14 },
+      requestDocumentFocus
+    })
+
+    expect(requestDocumentFocus).toHaveBeenCalledTimes(2)
   })
 
   test('preserves an explicitly selected outer node instead of replacing it with a child target', async () => {

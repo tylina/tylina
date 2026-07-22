@@ -15,6 +15,14 @@ import {
   type DocumentNodeContextMenuState
 } from './document-node-context-menu'
 import {
+  createDuplicateNotice,
+  createHierarchyNotice,
+  createInsertNotice,
+  createLensNotice,
+  createMoveNotice,
+  type DocumentNodeNotice
+} from './document-node-notices'
+import {
   addSetItems,
   collectDocumentNodeEntries,
   collectInitiallyExpandedNodeIds,
@@ -27,6 +35,7 @@ import {
   findSelectedDocumentNode,
   isListDocumentNode,
   readDocumentNodeSource,
+  sourceRangesOverlap,
   toggleSetItem
 } from './document-node-tree-model'
 import type {
@@ -38,6 +47,7 @@ import type {
   DocumentNodeMoveRequest
 } from './use-document-nodes-controller'
 import type { DocumentNodeHierarchyRequest } from './use-document-node-hierarchy-controller'
+import { useDocumentNodeDragAutoScroll } from './use-document-node-drag-auto-scroll'
 
 interface DraggedNode {
   id: string
@@ -95,17 +105,16 @@ export function DocumentNodesTree({
   const [movingNodeId, setMovingNodeId] = useState<string | null>(null)
   const [openingLensNodeId, setOpeningLensNodeId] = useState<string | null>(null)
   const [contextMenu, setContextMenu] = useState<DocumentNodeContextMenuState | null>(null)
-  const [notice, setNotice] = useState<{
-    kind: 'success' | 'error'
-    message: string
-  } | null>(null)
+  const [notice, setNotice] = useState<DocumentNodeNotice | null>(null)
   const nodeActionRequestIdRef = useRef(0)
   const hoverPreviewFrameRef = useRef<number | null>(null)
   const pendingHoverRangeRef = useRef<SourceRange | null>(null)
   const dropCommitInProgressRef = useRef(false)
   const dropHintRef = useRef<DropHint | null>(null)
   const contextMenuRef = useRef<HTMLDivElement | null>(null)
+  const nodeTreeRef = useRef<HTMLDivElement | null>(null)
   const nodeElementsRef = useRef(new Map<string, HTMLElement>())
+  const dragAutoScroll = useDocumentNodeDragAutoScroll(nodeTreeRef, Boolean(draggedNode))
 
   const nodeIdentity = useMemo(() => collectNodeIds(nodes).join('\u0000'), [nodes])
   const nodeEntries = useMemo(() => collectDocumentNodeEntries(nodes), [nodes])
@@ -353,6 +362,7 @@ export function DocumentNodesTree({
         }
       }}
       onDragEnd={() => {
+        dragAutoScroll.stop()
         setDraggedNode(null)
         setDropHint(null)
         dropHintRef.current = null
@@ -399,7 +409,19 @@ export function DocumentNodesTree({
           {notice.message}
         </p>
       ) : null}
-      <div className="documentNodesTree" role="tree" aria-label={t('tool.nodes')}>
+      <div
+        ref={nodeTreeRef}
+        className="documentNodesTree"
+        role="tree"
+        aria-label={t('tool.nodes')}
+        onDragOverCapture={(event) => dragAutoScroll.updatePointer(event.clientY)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            dragAutoScroll.stop()
+          }
+        }}
+        onDropCapture={dragAutoScroll.stop}
+      >
         <DocumentNodeLevel
           nodes={nodes}
           depth={0}
@@ -898,102 +920,4 @@ function handleNodeKeyDown({
   event.stopPropagation()
   if (event.key === 'ArrowUp' && canMoveUp && previous) onMove(node, previous, 'before')
   if (event.key === 'ArrowDown' && canMoveDown && next) onMove(node, next, 'after')
-}
-
-function createMoveNotice(
-  outcome: DocumentNodeMoveOutcome,
-  t: ReturnType<typeof useI18n>['t']
-): { kind: 'success' | 'error'; message: string } | null {
-  if (outcome.status === 'applied') {
-    return { kind: 'success', message: t('nodes.moved') }
-  }
-  if (outcome.status === 'noop') return null
-  if (outcome.status === 'stale') {
-    return { kind: 'error', message: t('nodes.stale') }
-  }
-  if (outcome.status === 'blocked') {
-    return { kind: 'error', message: t('nodes.finishEditing') }
-  }
-  return { kind: 'error', message: outcome.detail || t('nodes.moveFailed') }
-}
-
-function createHierarchyNotice(
-  outcome: DocumentNodeMoveOutcome,
-  direction: DocumentNodeHierarchyRequest['direction'],
-  t: ReturnType<typeof useI18n>['t']
-): { kind: 'success' | 'error'; message: string } | null {
-  if (outcome.status === 'applied') {
-    return {
-      kind: 'success',
-      message: t(direction === 'indent' ? 'nodes.indented' : 'nodes.outdented')
-    }
-  }
-  if (outcome.status === 'noop') {
-    return { kind: 'error', message: t('nodes.hierarchyUnavailable') }
-  }
-  if (outcome.status === 'stale') {
-    return { kind: 'error', message: t('nodes.stale') }
-  }
-  if (outcome.status === 'blocked') {
-    return { kind: 'error', message: t('nodes.finishEditing') }
-  }
-  return { kind: 'error', message: outcome.detail || t('nodes.hierarchyFailed') }
-}
-
-function createInsertNotice(
-  outcome: DocumentNodeMoveOutcome,
-  t: ReturnType<typeof useI18n>['t']
-): { kind: 'success' | 'error'; message: string } | null {
-  if (outcome.status === 'applied') {
-    return { kind: 'success', message: t('nodes.inserted') }
-  }
-  if (outcome.status === 'noop') return null
-  if (outcome.status === 'stale') {
-    return { kind: 'error', message: t('nodes.stale') }
-  }
-  if (outcome.status === 'blocked') {
-    return { kind: 'error', message: t('nodes.finishEditing') }
-  }
-  return { kind: 'error', message: outcome.detail || t('nodes.insertFailed') }
-}
-
-function createDuplicateNotice(
-  outcome: DocumentNodeMoveOutcome,
-  t: ReturnType<typeof useI18n>['t']
-): { kind: 'success' | 'error'; message: string } | null {
-  if (outcome.status === 'applied') {
-    return { kind: 'success', message: t('nodes.duplicated') }
-  }
-  if (outcome.status === 'noop') {
-    return { kind: 'error', message: t('nodes.duplicateUnavailable') }
-  }
-  if (outcome.status === 'stale') {
-    return { kind: 'error', message: t('nodes.stale') }
-  }
-  if (outcome.status === 'blocked') {
-    return { kind: 'error', message: t('nodes.finishEditing') }
-  }
-  return { kind: 'error', message: outcome.detail || t('nodes.duplicateFailed') }
-}
-
-function createLensNotice(
-  outcome: DocumentNodeLensOutcome,
-  t: ReturnType<typeof useI18n>['t']
-): { kind: 'success' | 'error'; message: string } | null {
-  if (outcome.status === 'opened') return null
-  if (outcome.status === 'unavailable') {
-    return { kind: 'error', message: t('nodes.lensUnavailable') }
-  }
-  if (outcome.status === 'stale') {
-    return { kind: 'error', message: t('nodes.stale') }
-  }
-  if (outcome.status === 'blocked') {
-    return { kind: 'error', message: t('nodes.finishEditing') }
-  }
-  return { kind: 'error', message: outcome.detail || t('nodes.lensFailed') }
-}
-function sourceRangesOverlap(left: SourceRange, right: SourceRange): boolean {
-  return left.filePath === right.filePath &&
-    left.start.offset < right.end.offset &&
-    right.start.offset < left.end.offset
 }

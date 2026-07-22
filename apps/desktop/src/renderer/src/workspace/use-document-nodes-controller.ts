@@ -509,6 +509,9 @@ export function useDocumentNodesController({
       return { status: result.status }
     }
 
+    const returnToDocument =
+      current.activeEditingSurface === 'document' &&
+      canDocumentInteractWithSourceRange(current, request.range)
     resetNodeMovePreviewRefs()
     previewNode(null)
     setEditorState((latest) => ({
@@ -525,6 +528,7 @@ export function useDocumentNodesController({
         : 'compiling',
       compileError: null
     }))
+    if (returnToDocument) requestDocumentFocus()
     return { status: 'applied' }
   }, [
     cancelNodeMovePreview,
@@ -532,6 +536,7 @@ export function useDocumentNodesController({
     hasActiveSourceLens,
     prepareNodeMove,
     previewNode,
+    requestDocumentFocus,
     resetNodeMovePreviewRefs,
     setEditorState,
     sourceRepository

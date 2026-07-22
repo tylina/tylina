@@ -22,6 +22,8 @@ import {
   type DocumentNodeMoveOutcome,
   useDocumentNodesController
 } from '../../../src/renderer/src/workspace/use-document-nodes-controller'
+import { createDeferred } from '../test-support/deferred'
+import { createTestNodeRange } from '../test-support/source-range'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -307,12 +309,17 @@ describe('document nodes controller', () => {
     const nextSource = 'Two\n\n= One'
     const initial = createInitialEditorState(source)
     const originalRange = createTestNodeRange(initial, source)
+    const requestDocumentFocus = vi.fn()
     const api = createApi({
       edits: [{ startOffset: 0, endOffset: source.length, replacement: nextSource }],
       selectionStartOffset: 5,
       selectionEndOffset: nextSource.length
     })
-    await renderHarness(applySelectedSourceRange(initial, originalRange), api)
+    await renderHarness(
+      applySelectedSourceRange(initial, originalRange),
+      api,
+      { requestDocumentFocus }
+    )
 
     let outcome: DocumentNodeMoveOutcome | undefined
     await act(async () => {
@@ -330,6 +337,7 @@ describe('document nodes controller', () => {
     expect(readSource()).toBe(nextSource)
     expect(harness?.state.selectedSourceRange?.start.offset).toBe(5)
     expect(harness?.state.selectedSourceRange?.end.offset).toBe(nextSource.length)
+    expect(requestDocumentFocus).toHaveBeenCalledOnce()
 
     await act(async () => {
       await runtime?.repository.undo(initial.workspace.mainFilePath)
@@ -981,25 +989,4 @@ function createApi(
 function readSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
   return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
-}
-
-function createTestNodeRange(state: EditorState, source: string): NonNullable<
-  EditorState['selectedSourceRange']
-> {
-  return createSourceRangeForSelection({
-    source,
-    mainFilePath: state.workspace.mainFilePath,
-    selection: { start: 0, end: 5 }
-  })!
-}
-
-function createDeferred<T>(): {
-  promise: Promise<T>
-  resolve(value: T): void
-} {
-  let resolve: (value: T) => void = () => undefined
-  const promise = new Promise<T>((innerResolve) => {
-    resolve = innerResolve
-  })
-  return { promise, resolve }
 }
