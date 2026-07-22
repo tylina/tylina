@@ -19,6 +19,7 @@ import {
 import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import { DocumentLinkEditorControl } from './link-editor'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
+import type { QuickInsertInvocation } from '../quick-insert/model'
 
 const CONTEXT_CHROME_EXIT_MS = 120
 const NOOP_SELECTION_LADDER_ACTION = (): void => undefined
@@ -90,7 +91,7 @@ export function DocumentContextChromeLayer({
   onBlockMenuExpandedChange?: (expanded: boolean) => void
   onCommitLinkEdit?: (model: LinkEditorModel) => Promise<boolean>
   onLinkEditorExpandedChange?: (expanded: boolean) => void
-  onOpenQuickInsert?: () => void
+  onOpenQuickInsert?: (invocation: QuickInsertInvocation) => void
 }): JSX.Element {
   const [presentedBlockTarget, setPresentedBlockTarget] =
     useState<DocumentContextChromeTarget | null>(null)

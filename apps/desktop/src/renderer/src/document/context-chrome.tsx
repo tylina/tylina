@@ -20,6 +20,7 @@ import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import { DocumentBlockTypeControl } from './selection-toolbar'
 import { DocumentBlockTypeGrid } from './selection-toolbar'
 import { useI18n } from '../app/locale'
+import type { QuickInsertInvocation } from '../quick-insert/model'
 
 export type DocumentBlockContextAction =
   | 'editSource'
@@ -196,7 +197,7 @@ export function DocumentBlankLineInsertButton({
   position: EditorState['selectedRenderedPositions'][number]
   visible: boolean
   pageSize: { width: number; height: number }
-  onOpenQuickInsert: () => void
+  onOpenQuickInsert: (invocation: QuickInsertInvocation) => void
 }): JSX.Element {
   const { t } = useI18n()
   const overlay = createPageOverlayCaretBox({ position, pageSize })
@@ -218,7 +219,7 @@ export function DocumentBlankLineInsertButton({
       }}
       onClick={(event) => {
         event.stopPropagation()
-        onOpenQuickInsert()
+        onOpenQuickInsert('blank-line')
       }}
     >
       <IconPlus size={16} stroke={1.8} />

@@ -41,6 +41,7 @@ import type { DocumentBlockContextAction } from './context-chrome'
 import type { useDocumentLinkEditor } from './use-document-link-editor'
 import type { DocumentFindController } from './find/use-document-find'
 import { DocumentFindPanel } from './find/ui'
+import type { QuickInsertInvocation } from '../quick-insert/model'
 import type {
   DocumentContext,
   DocumentLinkTarget,
@@ -120,7 +121,7 @@ export interface DocumentPaneProps {
     action: DocumentBlockContextAction,
     target: DocumentContextChromeTarget
   ) => void
-  onOpenQuickInsert: () => void
+  onOpenQuickInsert: (invocation: QuickInsertInvocation) => void
   selectedVisualStructure: SelectedVisualStructure | null
   onFormatSelection: (command: SelectionFormatCommand) => void
   onTextColorSelection: (color: string) => void

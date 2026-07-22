@@ -88,6 +88,7 @@ import { isSameSourceRange } from './editor/source-range'
 import { createEditorClipboardController } from './clipboard/controller'
 import { ConnectedContentImportTool, useContentPasteSession } from './content-import/runtime'
 import { QuickInsertRuntime } from './quick-insert/runtime'
+import type { QuickInsertInvocation } from './quick-insert/model'
 import { useDocumentFind } from './document/find/use-document-find'
 export function App({ initialEditorState, editorSourceRuntime }: {
   initialEditorState: EditorState
@@ -111,7 +112,18 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     useColorTheme(editorSettings)
   const { preference: localePreference, locale, t } = useI18n()
   const [editorState, setEditorState] = useState<EditorState>(initialEditorState)
-  const [quickInsertOpenRequestId, setQuickInsertOpenRequestId] = useState(0)
+  const [quickInsertOpenRequest, setQuickInsertOpenRequest] = useState<{
+    id: number
+    invocation: QuickInsertInvocation
+  }>({ id: 0, invocation: 'general' })
+  const requestQuickInsert = useCallback((
+    invocation: QuickInsertInvocation = 'general'
+  ): void => {
+    setQuickInsertOpenRequest((current) => ({
+      id: current.id + 1,
+      invocation
+    }))
+  }, [])
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
   const editorSourceRuntimeRef = useRef(editorSourceRuntime)
@@ -386,9 +398,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   })
   const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
     whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
-  const documentWhitespaceHint = activeWhitespaceHintDisplay
-    ? createDocumentWhitespaceHint(editorState)
-    : null
+  const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
+  const quickInsertDefaultInvocation: QuickInsertInvocation =
+    documentWhitespaceHint?.kind === 'blank-lines' ? 'blank-line' : 'general'
   const projectedSourcePaneState = createSourcePaneState(editorState)
   const sourceRepository = editorSourceRuntimeRef.current.repository
   const sourcePaneModel = sourceRepository.getModel(projectedSourcePaneState.filePath)
@@ -496,7 +508,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     documentIntelligence, editorState, editorStateRef, setEditorState,
     hasActiveSourceLens: () => Boolean(sourceLensDraftRef.current),
     sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    requestQuickInsert: () => setQuickInsertOpenRequestId((id) => id + 1),
+    requestQuickInsert: () => requestQuickInsert('general'),
     openSourceEditSurface: documentPrefixArea.openForSourceEdit,
     openSourceLensDraft
   })
@@ -645,7 +657,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       applySelectedRenderedSelectionBoxes(applySelectedSourceRange(current, target.context.range), target.boxes)),
     openSourceLensDraft,
     copyText: handleCopyWorkspaceText,
-    requestQuickInsert: () => setQuickInsertOpenRequestId((requestId) => requestId + 1)
+    requestQuickInsert: () => requestQuickInsert('blank-line')
   })
   const documentTargetResolution = useDocumentTargetResolution({
     documentIntelligence,
@@ -775,7 +787,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       selectionContext={documentContextChrome.selectionContext} hoverContextTarget={documentContextChrome.hoverTarget}
       onPageHover={documentContextChrome.inspectHover} onClearHoverContext={documentContextChrome.clearHover}
       onBlockCommand={documentBlockActions.onCommand} onBlockAction={documentBlockActions.onAction}
-      onOpenQuickInsert={() => setQuickInsertOpenRequestId((requestId) => requestId + 1)}
+      onOpenQuickInsert={requestQuickInsert}
       selectedVisualStructure={
         tableEditorController.selectedTableInspection
           ? {
@@ -970,7 +982,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       <VisualSourceToolModals tools={visualSourceTools} />
       <QuickInsertRuntime
         api={editorTools}
-        openRequestId={quickInsertOpenRequestId}
+        openRequestId={quickInsertOpenRequest.id}
+        openRequestInvocation={quickInsertOpenRequest.invocation}
+        defaultInvocation={quickInsertDefaultInvocation}
         visualTools={visualSourceTools}
         symbolPalette={symbolPaletteController}
         sourceLensOwned={Boolean(sourceLensDraft)}

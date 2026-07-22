@@ -33,6 +33,7 @@ import type { DocumentContextChromeTarget } from './use-document-context-chrome'
 import type { DocumentPointerPagePoint } from './use-document-context-pointer'
 import type { DocumentLinkEditorTarget } from './use-document-link-editor'
 import type { DocumentFindOverlayBox } from './find/use-document-find'
+import type { QuickInsertInvocation } from '../quick-insert/model'
 
 export interface PreviewPagePoint extends DocumentPointerPagePoint {}
 
@@ -133,7 +134,7 @@ export interface PreviewPaneProps {
   onCommitLinkEdit?: (
     model: DocumentLinkEditorTarget['inspection']['model']
   ) => Promise<boolean>
-  onOpenQuickInsert?: () => void
+  onOpenQuickInsert?: (invocation: QuickInsertInvocation) => void
   selectedVisualStructure?: SelectedVisualStructure | null
   onFormatSelection?: (command: SelectionFormatCommand) => void
   onTextColorSelection?: (color: string) => void

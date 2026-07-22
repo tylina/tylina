@@ -23,6 +23,11 @@
   box-shadow: var(--tylina-shadow-raised);
 }
 
+.quickInsertPalette[data-invocation='blank-line'] {
+  min-width: min(276px, calc(100vw - 24px));
+  max-width: min(304px, calc(100vw - 24px));
+}
+
 .quickInsertVisuallyHidden {
   position: absolute;
   width: 1px;
@@ -105,6 +110,20 @@
 .quickInsertItems {
   display: grid;
   gap: 1px;
+}
+
+.quickInsertGroup[data-category='suggested'] .quickInsertItems {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.quickInsertGroup[data-category='suggested'] button {
+  min-height: 34px;
+  padding: 4px 6px;
+}
+
+.quickInsertGroup[data-category='suggested'] button strong {
+  font-size: 11px;
 }
 
 .quickInsertGroup button {

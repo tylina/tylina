@@ -113,6 +113,7 @@ describe('quick insert runtime', () => {
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
+    const onInsertMarkup = vi.fn()
     const props = {
       visualTools: {
         math: { open: vi.fn() }, table: { open: vi.fn() },
@@ -120,7 +121,7 @@ describe('quick insert runtime', () => {
       } as never,
       symbolPalette: { open: vi.fn() },
       sourceLensOwned: false,
-      onInsertMarkup: vi.fn()
+      onInsertMarkup
     }
 
     await act(async () => root.render(
@@ -129,9 +130,25 @@ describe('quick insert runtime', () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull()
 
     await act(async () => root.render(
-      <QuickInsertRuntime {...props} api={undefined} openRequestId={1} />
+      <QuickInsertRuntime
+        {...props}
+        api={undefined}
+        openRequestId={1}
+        openRequestInvocation="blank-line"
+      />
     ))
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull()
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog.dataset.invocation).toBe('blank-line')
+    expect(container.querySelector<HTMLInputElement>('.quickInsertSearch input')?.placeholder)
+      .toBe('Add to this blank line')
+    expect(container.querySelector('.quickInsertGroup')?.getAttribute('data-category'))
+      .toBe('suggested')
+    const options = container.querySelectorAll<HTMLElement>('[role="option"]')
+    expect(options.item(0).id).toBe('quick-insert-heading-1')
+    expect(options.item(0).getAttribute('aria-selected')).toBe('true')
+    const input = container.querySelector<HTMLInputElement>('.quickInsertSearch input')!
+    act(() => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+    expect(onInsertMarkup).toHaveBeenCalledWith('heading-1')
     act(() => root.unmount())
   })
 

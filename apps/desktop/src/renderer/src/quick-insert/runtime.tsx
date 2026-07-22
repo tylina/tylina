@@ -31,11 +31,11 @@ import { markSourceLensOwnedPointerInteraction } from '../source-lens/owned-focu
 import { queryDocumentScrollTargetRects } from '../document/scroll'
 import { readActiveMonacoCaretViewportRect } from '../source-editor/monaco/active-editor-command'
 import {
+  createQuickInsertGroups,
   createQuickInsertItems,
-  filterQuickInsertItems,
   type QuickInsertAction,
-  type QuickInsertCategory,
   type QuickInsertIcon,
+  type QuickInsertInvocation,
   type QuickInsertItem
 } from './model'
 import {
@@ -51,8 +51,6 @@ type VisualTools = Pick<
 >
 type QuickInsertActiveSurface = 'document' | 'source' | 'prefix'
 
-const CATEGORY_ORDER: readonly QuickInsertCategory[] = ['structure', 'text', 'visual']
-
 const ICONS: Record<QuickInsertIcon, Icon> = {
   text: IconTypography,
   list: IconList,
@@ -67,6 +65,8 @@ const ICONS: Record<QuickInsertIcon, Icon> = {
 export function QuickInsertRuntime({
   api,
   openRequestId = 0,
+  openRequestInvocation = 'general',
+  defaultInvocation = 'general',
   visualTools,
   symbolPalette,
   sourceLensOwned,
@@ -75,6 +75,8 @@ export function QuickInsertRuntime({
 }: {
   api: Pick<EditorToolsApi, 'onShowQuickInsert'> | undefined
   openRequestId?: number
+  openRequestInvocation?: QuickInsertInvocation
+  defaultInvocation?: QuickInsertInvocation
   visualTools: VisualTools
   symbolPalette: Pick<ReturnType<typeof useSymbolPaletteController>, 'open'>
   sourceLensOwned: boolean
@@ -83,6 +85,7 @@ export function QuickInsertRuntime({
 }): JSX.Element | null {
   const { locale, t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
+  const [invocation, setInvocation] = useState<QuickInsertInvocation>(defaultInvocation)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [anchorRect, setAnchorRect] = useState<QuickInsertAnchorRect | null>(null)
@@ -94,39 +97,43 @@ export function QuickInsertRuntime({
   const handledOpenRequestIdRef = useRef(openRequestId)
   const itemRefs = useRef(new Map<string, HTMLButtonElement>())
   const items = useMemo(() => createQuickInsertItems(locale), [locale])
-  const filteredItems = useMemo(() => filterQuickInsertItems(items, query), [items, query])
   const groups = useMemo(
-    () => CATEGORY_ORDER.map((category) => ({
-      category,
-      items: filteredItems.filter((item) => item.category === category)
-    })).filter((group) => group.items.length > 0),
-    [filteredItems]
+    () => createQuickInsertGroups({ items, query, invocation }),
+    [invocation, items, query]
+  )
+  const presentedItems = useMemo(
+    () => groups.flatMap((group) => group.items),
+    [groups]
   )
 
-  const openPalette = useCallback((): void => {
+  const openPalette = useCallback((nextInvocation = defaultInvocation): void => {
     previousFocusRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null
+    setInvocation(nextInvocation)
     setQuery('')
     setActiveIndex(0)
     setAnchorRect(resolveQuickInsertAnchorRect({ activeSurface, sourceLensOwned }))
     naturalSizeRef.current = null
     setPlacement(null)
     setIsOpen(true)
-  }, [activeSurface, sourceLensOwned])
+  }, [activeSurface, defaultInvocation, sourceLensOwned])
   const close = useCallback((restoreFocus = true): void => {
     setIsOpen(false)
     setQuery('')
     if (restoreFocus) previousFocusRef.current?.focus({ preventScroll: true })
   }, [])
 
-  useEffect(() => api?.onShowQuickInsert(openPalette), [api, openPalette])
+  useEffect(
+    () => api?.onShowQuickInsert(() => openPalette(defaultInvocation)),
+    [api, defaultInvocation, openPalette]
+  )
 
   useEffect(() => {
     if (handledOpenRequestIdRef.current === openRequestId) return
     handledOpenRequestIdRef.current = openRequestId
-    openPalette()
-  }, [openPalette, openRequestId])
+    openPalette(openRequestInvocation)
+  }, [openPalette, openRequestId, openRequestInvocation])
 
   useEffect(() => {
     if (!isOpen) return
@@ -134,13 +141,13 @@ export function QuickInsertRuntime({
   }, [isOpen])
 
   useEffect(() => {
-    setActiveIndex((current) => Math.min(current, Math.max(0, filteredItems.length - 1)))
-  }, [filteredItems.length])
+    setActiveIndex((current) => Math.min(current, Math.max(0, presentedItems.length - 1)))
+  }, [presentedItems.length])
 
   useEffect(() => {
-    const item = filteredItems[activeIndex]
+    const item = presentedItems[activeIndex]
     if (isOpen && item) itemRefs.current.get(item.id)?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex, filteredItems, isOpen])
+  }, [activeIndex, isOpen, presentedItems])
 
   useEffect(() => {
     if (!isOpen) return
@@ -195,17 +202,17 @@ export function QuickInsertRuntime({
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       const delta = event.key === 'ArrowDown' ? 1 : -1
-      setActiveIndex((current) => wrapIndex(current + delta, filteredItems.length))
+      setActiveIndex((current) => wrapIndex(current + delta, presentedItems.length))
       return
     }
     if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault()
-      setActiveIndex(event.key === 'Home' ? 0 : Math.max(0, filteredItems.length - 1))
+      setActiveIndex(event.key === 'Home' ? 0 : Math.max(0, presentedItems.length - 1))
       return
     }
-    if (event.key === 'Enter' && filteredItems[activeIndex]) {
+    if (event.key === 'Enter' && presentedItems[activeIndex]) {
       event.preventDefault()
-      run(filteredItems[activeIndex])
+      run(presentedItems[activeIndex])
     }
   }
   const paletteStyle: CSSProperties = placement
@@ -237,26 +244,31 @@ export function QuickInsertRuntime({
         ref={paletteRef}
         className="quickInsertPalette"
         data-placement={placement?.placement}
+        data-invocation={invocation}
         role="dialog"
         aria-modal="false"
         aria-labelledby="quick-insert-title"
         style={paletteStyle}
       >
         <h2 id="quick-insert-title" className="quickInsertVisuallyHidden">
-          {t('quickInsert.title')}
+          {invocation === 'blank-line'
+            ? t('documentContext.insert')
+            : t('quickInsert.title')}
         </h2>
         <label className="quickInsertSearch">
           <IconSearch size={16} stroke={1.8} aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
-            placeholder={t('quickInsert.search')}
+            placeholder={invocation === 'blank-line'
+              ? t('quickInsert.searchBlankLine')
+              : t('quickInsert.search')}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded="true"
             aria-controls="quick-insert-results"
-            aria-activedescendant={filteredItems[activeIndex]
-              ? `quick-insert-${filteredItems[activeIndex].id}`
+            aria-activedescendant={presentedItems[activeIndex]
+              ? `quick-insert-${presentedItems[activeIndex].id}`
               : undefined}
             onChange={(event) => {
               setQuery(event.currentTarget.value)
@@ -273,12 +285,12 @@ export function QuickInsertRuntime({
               data-category={group.category}
               key={group.category}
               role="group"
-              aria-label={group.items[0].categoryLabel}
+              aria-label={group.label}
             >
-              <h3>{group.items[0].categoryLabel}</h3>
+              <h3>{group.label}</h3>
               <div className="quickInsertItems">
                 {group.items.map((item) => {
-                  const index = filteredItems.indexOf(item)
+                  const index = presentedItems.indexOf(item)
                   const ItemIcon = ICONS[item.icon]
                   const glyph = structureGlyph(item.id)
                   return (
@@ -309,7 +321,7 @@ export function QuickInsertRuntime({
               </div>
             </div>
           ))}
-          {filteredItems.length === 0 ? (
+          {presentedItems.length === 0 ? (
             <p className="quickInsertEmpty">{t('quickInsert.noMatches')}</p>
           ) : null}
         </div>

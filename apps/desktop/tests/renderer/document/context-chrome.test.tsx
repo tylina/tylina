@@ -44,7 +44,7 @@ describe('Document context chrome', () => {
     expect(insert).not.toBeNull()
     expect(insert.getAttribute('data-visible')).toBe('true')
     await click(insert)
-    expect(onOpenQuickInsert).toHaveBeenCalledTimes(1)
+    expect(onOpenQuickInsert).toHaveBeenCalledWith('blank-line')
 
     await act(async () => {
       container!.querySelector('.documentSurface')?.dispatchEvent(
@@ -57,6 +57,20 @@ describe('Document context chrome', () => {
     await finishChromeExit()
     expect(container!.querySelector('[data-testid="document-blank-line-insert"]')).toBeNull()
     expect(container!.querySelector('[data-testid="source-whitespace-hint"]')).not.toBeNull()
+  })
+
+  test('keeps the blank-line insert affordance when whitespace decoration is off', async () => {
+    await renderPreview({
+      documentWhitespaceHint: { kind: 'blank-lines', count: 1, label: '↵' },
+      whitespaceHintDisplay: null,
+      selectedRenderedPositions: [
+        { pageIndex: 0, x: 40, y: 50, height: 12, kind: 'text' }
+      ]
+    })
+
+    expect(container!.querySelector('[data-testid="source-whitespace-hint"]')).toBeNull()
+    await movePointerToPage(40, 50)
+    expect(container!.querySelector('[data-testid="document-blank-line-insert"]')).not.toBeNull()
   })
 
   test('shows provider-owned block state after pointer movement and hides it on keyboard input', async () => {
@@ -218,6 +232,7 @@ describe('Document context chrome', () => {
 
 async function renderPreview({
   documentWhitespaceHint = null,
+  whitespaceHintDisplay = 'symbol',
   selectedRenderedPositions = [],
   hoverContextTarget = null,
   onOpenQuickInsert = vi.fn(),
@@ -229,6 +244,7 @@ async function renderPreview({
   onClearHoverContext = vi.fn()
 }: {
   documentWhitespaceHint?: { kind: 'blank-lines'; count: number; label: string } | null
+  whitespaceHintDisplay?: Parameters<typeof PreviewPane>[0]['whitespaceHintDisplay']
   selectedRenderedPositions?: EditorState['selectedRenderedPositions']
   hoverContextTarget?: DocumentContextChromeTarget | null
   onOpenQuickInsert?: () => void
@@ -252,7 +268,7 @@ async function renderPreview({
           svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" />'
         }]}
         documentWhitespaceHint={documentWhitespaceHint}
-        whitespaceHintDisplay="symbol"
+        whitespaceHintDisplay={whitespaceHintDisplay}
         selectedRenderedPositions={selectedRenderedPositions}
         selectedRenderedSelectionBoxes={[]}
         sourceLensDraft={null}
