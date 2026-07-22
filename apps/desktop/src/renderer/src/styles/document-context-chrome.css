@@ -15,6 +15,7 @@
   gap: 2px;
   min-height: 30px;
   padding: 3px;
+  background: var(--tylina-surface-raised);
   border-radius: 8px;
 }
 
@@ -117,6 +118,7 @@
   min-height: 29px;
   padding: 2px 7px;
   color: var(--tylina-text);
+  line-height: 1.25;
   text-align: left;
   background: transparent;
   border: 0;

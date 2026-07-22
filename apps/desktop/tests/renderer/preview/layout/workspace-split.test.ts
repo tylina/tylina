@@ -235,6 +235,8 @@ describe('Typst preview layout CSS: workspace split', () => {
         /\.workspaceContextMenuButton\.documentNodeContextMenuButton \{[\s\S]+?\n\}/
       )?.[0] ?? ''
     ).toContain('grid-template-columns: 20px minmax(0, 1fr) auto;')
+    expect(styles.match(/\.documentNodeContextMenu \{[\s\S]+?\n\}/)?.[0] ?? '')
+      .toContain('width: 210px;')
     expect(styles).toContain('.appTitlebar')
     expect(styles).not.toContain('.appTitlebarCenter')
     expect(styles).not.toContain('.appTitlebarTitle')
