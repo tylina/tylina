@@ -18,6 +18,21 @@ export interface DocumentWhitespaceHintState {
   selectedSourceRange: SourceRange | null
 }
 
+export function isDocumentBlankLineInsertionPoint(
+  state: DocumentWhitespaceHintState
+): boolean {
+  if (!isDocumentEditingSurfaceActive(state)) return false
+  const filePath = state.selectedSourceRange?.filePath
+  const source = filePath ? state.workspace.files[filePath]?.contents : undefined
+  const selection = createSourceSelectionForRange({
+    source: source ?? '',
+    mainFilePath: filePath ?? state.workspace.mainFilePath,
+    selectedSourceRange: state.selectedSourceRange
+  })
+  if (!selection || selection.start !== selection.end) return false
+  return sourceLineIsBlank(source ?? '', selection.start)
+}
+
 export function createDocumentWhitespaceHint(
   state: DocumentWhitespaceHintState
 ): DocumentWhitespaceHint | null {
@@ -150,4 +165,8 @@ function countBlankLinesBeforeDocumentCaret(source: string, offset: number): num
   }
 
   return count
+}
+
+function sourceLineIsBlank(source: string, offset: number): boolean {
+  return source.slice(lineStartOffset(source, offset), lineEndOffset(source, offset)).trim().length === 0
 }

@@ -62,6 +62,7 @@ export interface PreviewPaneProps {
   onEnterSlidesPresenter?: (pageOrdinal: number) => void
   onExitSlidesMode?: () => void
   documentWhitespaceHint: DocumentWhitespaceHint | null
+  documentBlankLineInsertionActive?: boolean
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   documentPrefixArea?: ReactNode
   documentFindPanel?: ReactNode

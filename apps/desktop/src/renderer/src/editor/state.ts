@@ -1,5 +1,6 @@
 export {
   createDocumentWhitespaceHint,
+  isDocumentBlankLineInsertionPoint,
   type DocumentWhitespaceHint
 } from '../document/whitespace-hint'
 export {

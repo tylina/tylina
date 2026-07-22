@@ -68,6 +68,7 @@ export function PreviewPane({
   onEnterSlidesPresenter,
   onExitSlidesMode,
   documentWhitespaceHint,
+  documentBlankLineInsertionActive = documentWhitespaceHint?.kind === 'blank-lines',
   whitespaceHintDisplay,
   documentPrefixArea,
   documentFindPanel,
@@ -195,7 +196,7 @@ export function PreviewPane({
   const hasDocumentSelectionFeedback =
     selectedRenderedSelectionBoxes.length > 0 || selectionMappingPending
   const hasSourceLensDraft = sourceLensDraft !== null
-  const blankLinePosition = documentWhitespaceHint?.kind === 'blank-lines'
+  const blankLinePosition = documentBlankLineInsertionActive
     ? (selectedRenderedPositions[0] ?? null)
     : null
   const pointerContext = useDocumentContextPointer({

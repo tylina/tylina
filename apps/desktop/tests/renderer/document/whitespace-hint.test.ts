@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   createDocumentWhitespaceHint,
+  isDocumentBlankLineInsertionPoint,
   type DocumentWhitespaceHintState
 } from '../../../src/renderer/src/document/whitespace-hint'
 
@@ -89,6 +90,29 @@ describe('document whitespace hint', () => {
         activeEditingSurface: 'source'
       })
     ).toBeNull()
+  })
+})
+
+describe('blank-line insertion point', () => {
+  test('accepts empty and whitespace-only source lines independently of hint style', () => {
+    expect(isDocumentBlankLineInsertionPoint(stateAt('', 0))).toBe(true)
+    expect(isDocumentBlankLineInsertionPoint(stateAt('Alpha\n   \nBeta', 8))).toBe(true)
+  })
+
+  test('rejects content lines, source focus, and non-collapsed selections', () => {
+    expect(isDocumentBlankLineInsertionPoint(stateAt('Alpha', 2))).toBe(false)
+    expect(isDocumentBlankLineInsertionPoint({
+      ...stateAt('\n', 0),
+      activeEditingSurface: 'source'
+    })).toBe(false)
+    const selection = stateAt('Alpha', 0)
+    expect(isDocumentBlankLineInsertionPoint({
+      ...selection,
+      selectedSourceRange: {
+        ...selection.selectedSourceRange!,
+        end: { ...selection.selectedSourceRange!.end, offset: 1, column: 1 }
+      }
+    })).toBe(false)
   })
 })
 

@@ -8,6 +8,7 @@ import {
   applySelectedSourceRange,
   canAcceptDocumentInput,
   createDocumentWhitespaceHint,
+  isDocumentBlankLineInsertionPoint,
   createRenderedEventDetail,
   createSelectedWorkspaceSourceText,
   createSourcePaneState,
@@ -399,8 +400,9 @@ export function App({ initialEditorState, editorSourceRuntime }: {
   const activeWhitespaceHintDisplay: ActiveWhitespaceHintDisplay | null =
     whitespaceHintDisplay === 'off' ? null : whitespaceHintDisplay
   const documentWhitespaceHint = createDocumentWhitespaceHint(editorState)
+  const documentBlankLineInsertionActive = isDocumentBlankLineInsertionPoint(editorState)
   const quickInsertDefaultInvocation: QuickInsertInvocation =
-    documentWhitespaceHint?.kind === 'blank-lines' ? 'blank-line' : 'general'
+    documentBlankLineInsertionActive ? 'blank-line' : 'general'
   const projectedSourcePaneState = createSourcePaneState(editorState)
   const sourceRepository = editorSourceRuntimeRef.current.repository
   const sourcePaneModel = sourceRepository.getModel(projectedSourcePaneState.filePath)
@@ -752,6 +754,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
       documentNodePreviewBoxes={sidebarToolNavigation.documentNodes.previewBoxes}
       documentSelectionMappingPending={documentRenderedFeedback.selectionMappingPending}
       documentWhitespaceHint={documentWhitespaceHint} whitespaceHintDisplay={activeWhitespaceHintDisplay}
+      documentBlankLineInsertionActive={documentBlankLineInsertionActive}
       prefixArea={documentPrefixAreaNode} documentFind={documentFind}
       sourceLensDraft={sourceLensDraft} sourceLensHistoryRequest={sourceLensHistoryRequest}
       sourceLensPendingFinish={sourceLensPendingFinish} sourceLensOwnedToolActive={symbolPaletteController.sourceLensOwned}

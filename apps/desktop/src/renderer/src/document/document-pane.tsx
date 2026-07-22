@@ -60,6 +60,7 @@ export interface DocumentPaneProps {
   documentNodePreviewBoxes: EditorState['selectedRenderedSelectionBoxes']
   documentSelectionMappingPending: boolean
   documentWhitespaceHint: DocumentWhitespaceHint | null
+  documentBlankLineInsertionActive: boolean
   whitespaceHintDisplay: ActiveWhitespaceHintDisplay | null
   prefixArea: ReactNode
   documentFind: DocumentFindController
@@ -150,6 +151,7 @@ export function DocumentPane({
   documentNodePreviewBoxes,
   documentSelectionMappingPending,
   documentWhitespaceHint,
+  documentBlankLineInsertionActive,
   whitespaceHintDisplay,
   prefixArea,
   documentFind,
@@ -233,6 +235,7 @@ export function DocumentPane({
       onEnterSlidesPresenter={onEnterSlidesPresenter}
       onExitSlidesMode={onExitSlidesMode}
       documentWhitespaceHint={documentWhitespaceHint}
+      documentBlankLineInsertionActive={documentBlankLineInsertionActive}
       whitespaceHintDisplay={whitespaceHintDisplay}
       documentPrefixArea={prefixArea}
       documentFindPanel={<DocumentFindPanel controller={documentFind} />}
