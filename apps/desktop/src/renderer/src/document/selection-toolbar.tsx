@@ -113,6 +113,7 @@ export function DocumentSelectionToolbar({
     !actionModel.visualTool
   )
   const showFormatting = actionModel.formatCommands.length > 0
+  const isListContext = context?.kind === 'bulletList' || context?.kind === 'numberedList'
 
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current
@@ -251,6 +252,8 @@ export function DocumentSelectionToolbar({
         selectionKey={selectionBoxesKey}
         onCopy={onCopy}
         onCut={onCut}
+        onIndent={isListContext ? () => onBlockCommand('indentList') : undefined}
+        onOutdent={isListContext ? () => onBlockCommand('outdentList') : undefined}
         onPointerDown={retainSelection}
       />
     </div>

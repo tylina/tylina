@@ -1,4 +1,10 @@
-import { IconCopy, IconCut, IconDots } from '@tabler/icons-react'
+import {
+  IconCopy,
+  IconCut,
+  IconDots,
+  IconIndentDecrease,
+  IconIndentIncrease
+} from '@tabler/icons-react'
 import {
   useEffect,
   useRef,
@@ -13,11 +19,15 @@ export function DocumentSelectionOverflowMenu({
   selectionKey,
   onCopy,
   onCut,
+  onIndent,
+  onOutdent,
   onPointerDown
 }: {
   selectionKey: string
   onCopy?: () => void
   onCut?: () => void
+  onIndent?: () => void
+  onOutdent?: () => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
 }): JSX.Element | null {
   const { t } = useI18n()
@@ -45,7 +55,7 @@ export function DocumentSelectionOverflowMenu({
     }
   }, [isOpen])
 
-  if (!onCopy && !onCut) return null
+  if (!onCopy && !onCut && !onIndent && !onOutdent) return null
 
   const run = (action: () => void): void => {
     setIsOpen(false)
@@ -86,6 +96,27 @@ export function DocumentSelectionOverflowMenu({
               onClick={() => run(onCut)}
             />
           ) : null}
+          {onIndent || onOutdent ? (
+            <span className="documentSelectionOverflowDivider" role="separator" />
+          ) : null}
+          {onOutdent ? (
+            <SelectionOverflowAction
+              action="outdent"
+              icon={<IconIndentDecrease size={15} stroke={1.8} />}
+              label={t('documentContext.outdent')}
+              onPointerDown={onPointerDown}
+              onClick={() => run(onOutdent)}
+            />
+          ) : null}
+          {onIndent ? (
+            <SelectionOverflowAction
+              action="indent"
+              icon={<IconIndentIncrease size={15} stroke={1.8} />}
+              label={t('documentContext.indent')}
+              onPointerDown={onPointerDown}
+              onClick={() => run(onIndent)}
+            />
+          ) : null}
         </span>
       ) : null}
     </span>
@@ -99,7 +130,7 @@ function SelectionOverflowAction({
   onPointerDown,
   onClick
 }: {
-  action: 'copy' | 'cut'
+  action: 'copy' | 'cut' | 'indent' | 'outdent'
   icon: JSX.Element
   label: string
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void

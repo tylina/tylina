@@ -142,6 +142,12 @@
   white-space: nowrap;
 }
 
+.documentSelectionOverflowDivider {
+  height: 0.5px;
+  margin: 4px 3px;
+  background: var(--tylina-border-subtle);
+}
+
 .documentTextColorControl {
   position: relative;
   display: inline-flex;

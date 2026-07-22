@@ -311,6 +311,29 @@ describe('Document selection toolbar', () => {
     expect(onCut).toHaveBeenCalledOnce()
     expect(parentPointerDown).not.toHaveBeenCalled()
   })
+
+  test('adds provider-confirmed list hierarchy actions to selection overflow', async () => {
+    const onBlockCommand = vi.fn()
+    await renderToolbar({
+      context: createContext('numberedList'),
+      onBlockCommand
+    })
+
+    const more = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="more"]'
+    )!
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="outdent"]'
+    )!)
+    expect(onBlockCommand).toHaveBeenCalledWith('outdentList')
+
+    await click(more)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="indent"]'
+    )!)
+    expect(onBlockCommand).toHaveBeenCalledWith('indentList')
+  })
 })
 
 async function renderToolbar(overrides: Partial<Parameters<typeof createToolbar>[0]> = {}): Promise<void> {
