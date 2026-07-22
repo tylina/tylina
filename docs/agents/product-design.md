@@ -104,7 +104,9 @@ hover probe 只有解析出另一个有效 target 时才替换最后一个有效
 普通选区显示 provider-confirmed block/style 状态，提供 Strong Emphasis、Emphasis、Underline、Raw Text、Highlight、Strikethrough、
 Text Color、扩大/缩小选区与打开 Lens；扩大选区只使用 provider selection ladder 返回的下一层范围，缩小选区回到本次 ladder 的上一层，没有上一层时按钮禁用。
 文字颜色按钮只提交六位十六进制颜色，provider 负责生成或更新真实 `text(fill: …)` source command。
-选区的更多菜单始终只复制或剪切 canonical source；列表项按 provider context 追加缩进与提升。
+选区的更多菜单始终只复制或剪切 canonical source；
+也可展开侧栏，把同一 source-backed selection 显示在 Nodes；
+列表项按 provider context 追加缩进与提升。
 只有当前 exact selection 等于 provider 返回的完整块 range 时，才追加“在下方添加”和“删除”整块；
 局部文字不能获得这些结构操作。
 块类型入口提供 Paragraph、Heading 1–6、Bullet List、Numbered List 与 Term List 的 exact provider source command。
@@ -119,6 +121,8 @@ history 或 clipboard。provider 确认局部文字选区位于可编辑 table �
 段落、标题、列表、raw、math、mixed 与 style 状态必须来自当前成功 artifact 的 Typst AST/provider；renderer 不按 SVG/DOM/可见文字或 source regex 猜测。
 所有异步结构检查与 rendered boxes 必须绑定 exact workspace revision、generation 和 source range，hover hit 也绑定同一 artifact；迟到结果不能迁移到新位置。
 同一 provider-confirmed block 内可以复用已验证上下文。工具条自己持有 pointer sequence，鼠标操作不得清空选区、触发页面 hit test 或把键盘焦点留在按钮上。
+不可见或正在退场的块入口、空段落 `+` 与链接编辑入口，
+不能留在 Tab 顺序或辅助技术树中。
 
 「插入 → 公式转换」持久化选择 MiTeX（保留 LaTeX）或 Tylax（生成原生 Typst）。它是 paste、Import Content 与视觉公式工具的同一偏好，不为每个入口维护独立开关；
 菜单、Import Content 和视觉公式都能修改它，并默认使用 Tylax 生成原生 Typst。

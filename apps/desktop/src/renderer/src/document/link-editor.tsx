@@ -119,6 +119,7 @@ export function DocumentLinkEditorControl({
     >
       <button
         aria-expanded={expanded}
+        aria-hidden={!(visible || expanded)}
         aria-label={t('linkEditor.edit')}
         className="documentLinkEditButton"
         data-testid="document-link-edit-button"
@@ -126,6 +127,7 @@ export function DocumentLinkEditorControl({
         onClick={open}
         onPointerDown={retainDocumentTarget}
         style={placement.buttonStyle}
+        tabIndex={visible || expanded ? 0 : -1}
         title={t('linkEditor.edit')}
         type="button"
       >

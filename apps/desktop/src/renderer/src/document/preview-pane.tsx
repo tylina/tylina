@@ -139,6 +139,7 @@ export function PreviewPane({
   onOpenMermaidEditor,
   onCopySelection,
   onCutSelection,
+  onShowSelectionInNodes,
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
@@ -841,6 +842,7 @@ export function PreviewPane({
                   onOpenMermaidEditor={onOpenMermaidEditor}
                   onCopySelection={onCopySelection}
                   onCutSelection={onCutSelection}
+                  onShowSelectionInNodes={onShowSelectionInNodes}
                   onBlockCommand={onBlockCommand}
                   onBlockAction={onBlockAction}
                   onBlockMenuExpandedChange={handleBlockMenuExpandedChange}

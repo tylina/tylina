@@ -47,11 +47,15 @@ describe('workspace view commands', () => {
     expect(view.isWorkspaceSidebarCollapsed).toBe(true)
     expect(view.nodesOpenRequestId).toBe(0)
 
-    act(() => showNodes?.())
+    act(() => view.showNodes())
     expect(view.isWorkspaceSidebarCollapsed).toBe(false)
     expect(view.nodesOpenRequestId).toBe(1)
 
     act(() => showNodes?.())
+    expect(view.isWorkspaceSidebarCollapsed).toBe(false)
     expect(view.nodesOpenRequestId).toBe(2)
+
+    act(() => showNodes?.())
+    expect(view.nodesOpenRequestId).toBe(3)
   })
 })

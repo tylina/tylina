@@ -4,6 +4,7 @@ import {
   IconDots,
   IconIndentDecrease,
   IconIndentIncrease,
+  IconListTree,
   IconPlus,
   IconTrash
 } from '@tabler/icons-react'
@@ -23,6 +24,7 @@ export function DocumentSelectionOverflowMenu({
   onCut,
   onIndent,
   onOutdent,
+  onShowInNodes,
   onInsertBelow,
   onDeleteBlock,
   onPointerDown
@@ -32,6 +34,7 @@ export function DocumentSelectionOverflowMenu({
   onCut?: () => void
   onIndent?: () => void
   onOutdent?: () => void
+  onShowInNodes?: () => void
   onInsertBelow?: () => void
   onDeleteBlock?: () => void
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void
@@ -66,6 +69,7 @@ export function DocumentSelectionOverflowMenu({
     !onCut &&
     !onIndent &&
     !onOutdent &&
+    !onShowInNodes &&
     !onInsertBelow &&
     !onDeleteBlock
   ) return null
@@ -108,6 +112,18 @@ export function DocumentSelectionOverflowMenu({
               onPointerDown={onPointerDown}
               onClick={() => run(onCut)}
             />
+          ) : null}
+          {onShowInNodes ? (
+            <>
+              <span className="documentSelectionOverflowDivider" role="separator" />
+              <SelectionOverflowAction
+                action="show-in-nodes"
+                icon={<IconListTree size={15} stroke={1.8} />}
+                label={t('selection.showInNodes')}
+                onPointerDown={onPointerDown}
+                onClick={() => run(onShowInNodes)}
+              />
+            </>
           ) : null}
           {onIndent || onOutdent ? (
             <span className="documentSelectionOverflowDivider" role="separator" />
@@ -164,7 +180,14 @@ function SelectionOverflowAction({
   onPointerDown,
   onClick
 }: {
-  action: 'copy' | 'cut' | 'indent' | 'outdent' | 'insert-below' | 'delete-block'
+  action:
+    | 'copy'
+    | 'cut'
+    | 'show-in-nodes'
+    | 'indent'
+    | 'outdent'
+    | 'insert-below'
+    | 'delete-block'
   icon: JSX.Element
   label: string
   onPointerDown: (event: PointerEvent<HTMLButtonElement>) => void

@@ -64,6 +64,8 @@ export function DocumentBlockContextHandle({
       className="documentBlockContextHandle"
       data-visible={visible}
       data-testid="document-block-context-handle"
+      aria-hidden={!visible}
+      inert={visible ? undefined : true}
       style={style}
       onPointerDown={(event) => {
         event.preventDefault()
@@ -207,7 +209,9 @@ export function DocumentBlankLineInsertButton({
       className="documentBlankLineInsertButton"
       data-visible={visible}
       data-testid="document-blank-line-insert"
+      aria-hidden={!visible}
       aria-label={t('documentContext.insert')}
+      tabIndex={visible ? 0 : -1}
       title={t('documentContext.insert')}
       style={{
         left: `${overlay.leftPercent}%`,

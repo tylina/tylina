@@ -315,6 +315,21 @@ describe('Document selection toolbar', () => {
     expect(parentPointerDown).not.toHaveBeenCalled()
   })
 
+  test('reveals every source-backed selection in Nodes from the overflow menu', async () => {
+    const onShowInNodes = vi.fn()
+    await renderToolbar({ onShowInNodes })
+
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="more"]'
+    )!)
+    await click(container!.querySelector<HTMLButtonElement>(
+      '[data-selection-overflow-action="show-in-nodes"]'
+    )!)
+
+    expect(onShowInNodes).toHaveBeenCalledOnce()
+    expect(container!.querySelector('.documentSelectionOverflowMenu')).toBeNull()
+  })
+
   test('adds provider-confirmed list hierarchy actions to selection overflow', async () => {
     const onBlockCommand = vi.fn()
     await renderToolbar({
@@ -375,6 +390,7 @@ function createToolbar({
   onOpenMermaidEditor = vi.fn(),
   onCopy = vi.fn(),
   onCut = vi.fn(),
+  onShowInNodes = vi.fn(),
   onInsertBelow,
   onDeleteBlock,
   onBlockCommand = vi.fn(),
@@ -397,6 +413,7 @@ function createToolbar({
   onOpenMermaidEditor?: () => void
   onCopy?: () => void
   onCut?: () => void
+  onShowInNodes?: () => void
   onInsertBelow?: () => void
   onDeleteBlock?: () => void
   selectedVisualStructure?: Parameters<typeof DocumentSelectionToolbar>[0]['selectedVisualStructure']
@@ -421,6 +438,7 @@ function createToolbar({
         onOpenMermaidEditor={onOpenMermaidEditor}
         onCopy={onCopy}
         onCut={onCut}
+        onShowInNodes={onShowInNodes}
         onInsertBelow={onInsertBelow}
         onDeleteBlock={onDeleteBlock}
       />

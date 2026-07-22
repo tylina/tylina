@@ -43,6 +43,8 @@ describe('Document context chrome', () => {
     )!
     expect(insert).not.toBeNull()
     expect(insert.getAttribute('data-visible')).toBe('true')
+    expect(insert.tabIndex).toBe(0)
+    expect(insert.getAttribute('aria-hidden')).toBe('false')
     await click(insert)
     expect(onOpenQuickInsert).toHaveBeenCalledWith('blank-line')
 
@@ -53,6 +55,11 @@ describe('Document context chrome', () => {
     })
     expect(container!.querySelector('[data-testid="document-blank-line-insert"]')
       ?.getAttribute('data-visible')).toBe('false')
+    expect(container!.querySelector<HTMLButtonElement>(
+      '[data-testid="document-blank-line-insert"]'
+    )?.tabIndex).toBe(-1)
+    expect(container!.querySelector('[data-testid="document-blank-line-insert"]')
+      ?.getAttribute('aria-hidden')).toBe('true')
     expect(container!.querySelector('[data-testid="source-whitespace-hint"]')).toBeNull()
     await finishChromeExit()
     expect(container!.querySelector('[data-testid="document-blank-line-insert"]')).toBeNull()
@@ -85,6 +92,8 @@ describe('Document context chrome', () => {
     const handle = container!.querySelector('[data-testid="document-block-context-handle"]')
     expect(handle).not.toBeNull()
     expect(handle?.getAttribute('data-visible')).toBe('true')
+    expect(handle?.getAttribute('aria-hidden')).toBe('false')
+    expect((handle as HTMLElement).inert).toBe(false)
     expect(handle?.textContent).toContain('T')
     expect(handle?.querySelector('.documentBlockTypeDisclosure')).toBeNull()
     expect((handle as HTMLElement).style.left).toBe('calc(30% - 10%)')
@@ -97,6 +106,8 @@ describe('Document context chrome', () => {
     })
     expect(container!.querySelector('[data-testid="document-block-context-handle"]')
       ?.getAttribute('data-visible')).toBe('false')
+    expect(container!.querySelector<HTMLElement>('[data-testid="document-block-context-handle"]')
+      ?.inert).toBe(true)
     await finishChromeExit()
     expect(container!.querySelector('[data-testid="document-block-context-handle"]')).toBeNull()
   })
@@ -209,6 +220,8 @@ describe('Document context chrome', () => {
       '[data-testid="document-link-edit-button"]'
     )!
     expect(editButton).not.toBeNull()
+    expect(editButton.tabIndex).toBe(0)
+    expect(editButton.getAttribute('aria-hidden')).toBe('false')
     await click(editButton)
     expect(container!.querySelector('[data-testid="document-link-editor"]')).not.toBeNull()
 
@@ -227,6 +240,11 @@ describe('Document context chrome', () => {
       title: 'Typst docs'
     })
     expect(container!.querySelector('[data-testid="document-link-editor"]')).toBeNull()
+    const hiddenEditButton = container!.querySelector<HTMLButtonElement>(
+      '[data-testid="document-link-edit-button"]'
+    )
+    expect(hiddenEditButton?.tabIndex).toBe(-1)
+    expect(hiddenEditButton?.getAttribute('aria-hidden')).toBe('true')
   })
 })
 

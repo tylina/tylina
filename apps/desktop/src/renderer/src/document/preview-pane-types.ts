@@ -147,6 +147,7 @@ export interface PreviewPaneProps {
   onOpenMermaidEditor?: () => void
   onCopySelection?: () => void
   onCutSelection?: () => void
+  onShowSelectionInNodes?: () => void
   onChangeSourceLensDraft?: (value: string) => void
   onCommitSourceLens?: () => void
   onCancelSourceLens?: () => void

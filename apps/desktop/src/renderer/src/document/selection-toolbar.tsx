@@ -73,6 +73,7 @@ export function DocumentSelectionToolbar({
   onOpenMermaidEditor,
   onCopy,
   onCut,
+  onShowInNodes,
   onInsertBelow,
   onDeleteBlock
 }: {
@@ -92,6 +93,7 @@ export function DocumentSelectionToolbar({
   onOpenMermaidEditor: () => void
   onCopy?: () => void
   onCut?: () => void
+  onShowInNodes?: () => void
   onInsertBelow?: () => void
   onDeleteBlock?: () => void
 }): JSX.Element {
@@ -258,6 +260,7 @@ export function DocumentSelectionToolbar({
         onCut={onCut}
         onIndent={isListContext ? () => onBlockCommand('indentList') : undefined}
         onOutdent={isListContext ? () => onBlockCommand('outdentList') : undefined}
+        onShowInNodes={onShowInNodes}
         onInsertBelow={onInsertBelow}
         onDeleteBlock={onDeleteBlock}
         onPointerDown={retainSelection}

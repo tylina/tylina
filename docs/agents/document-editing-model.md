@@ -277,7 +277,9 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
 普通块入口与正文的水平间距按 Typst 页面坐标定义，并在 renderer 中转换为当前页面宽度百分比；页面缩放时等比变化，不使用固定 CSS 像素。
 
 - 非折叠 selection 使用当前 exact source range，并显示 provider 返回的 block/style 状态；
-- 选区更多菜单的复制、剪切只读取当前 canonical range；列表层级操作来自 provider context。
+- 选区更多菜单的复制、剪切只读取当前 canonical range；
+  “在节点中显示”展开侧栏，再按同 file/revision 的 exact 或最深 containing provider range 反向同步；
+  列表层级操作来自 provider context。
   只有 selection 与 provider block range exact 相等且仍有当前 rendered boxes 时，
   才显示整块删除与下方新增；局部 selection 不获得结构操作；
 - caret 模式由当前 caret 的 exact source range 请求 Typst AST/provider block range/type，并缓存对应 rendered boxes；
@@ -298,6 +300,8 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
   局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。
   Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
 - 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。
+- 不可见或正在退场的上下文 chrome 必须退出 Tab 顺序与辅助技术树；
+  重新显示后才恢复可访问性。
 - 普通块入口与空段落 `+` 使用 120ms 纯 opacity 渐入渐出，不改变锚点位置或缩放；退场期间禁用 pointer events，并继续压住同位置的 Whitespace Hint。
   系统启用 reduced motion 时取消过渡。
 

@@ -52,6 +52,7 @@ export function DocumentContextChromeLayer({
   onOpenMermaidEditor,
   onCopySelection,
   onCutSelection,
+  onShowSelectionInNodes,
   onBlockCommand,
   onBlockAction,
   onBlockMenuExpandedChange,
@@ -86,6 +87,7 @@ export function DocumentContextChromeLayer({
   onOpenMermaidEditor?: () => void
   onCopySelection?: () => void
   onCutSelection?: () => void
+  onShowSelectionInNodes?: () => void
   onBlockCommand?: (
     command: SourceCommandKind,
     target?: DocumentContextChromeTarget
@@ -191,6 +193,7 @@ export function DocumentContextChromeLayer({
           onOpenMermaidEditor={() => onOpenMermaidEditor?.()}
           onCopy={onCopySelection}
           onCut={onCutSelection}
+          onShowInNodes={onShowSelectionInNodes}
           onInsertBelow={selectionBlockTarget && onBlockAction
             ? () => onBlockAction('insertBelow', selectionBlockTarget)
             : undefined}

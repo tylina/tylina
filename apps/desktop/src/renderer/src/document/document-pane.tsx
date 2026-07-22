@@ -133,6 +133,7 @@ export interface DocumentPaneProps {
   onOpenMermaidEditor: () => void
   onCopySelection?: () => void
   onCutSelection?: () => void
+  onShowSelectionInNodes: () => void
   onChangeSourceLensDraft: (value: string) => void
   onCommitSourceLens: () => void
   onCancelSourceLens: () => void
@@ -214,6 +215,7 @@ export function DocumentPane({
   onOpenMermaidEditor,
   onCopySelection,
   onCutSelection,
+  onShowSelectionInNodes,
   onChangeSourceLensDraft,
   onCommitSourceLens,
   onCancelSourceLens,
@@ -338,6 +340,7 @@ export function DocumentPane({
       onOpenMermaidEditor={onOpenMermaidEditor}
       onCopySelection={onCopySelection}
       onCutSelection={onCutSelection}
+      onShowSelectionInNodes={onShowSelectionInNodes}
       onChangeSourceLensDraft={onChangeSourceLensDraft}
       onCommitSourceLens={onCommitSourceLens}
       onCancelSourceLens={onCancelSourceLens}

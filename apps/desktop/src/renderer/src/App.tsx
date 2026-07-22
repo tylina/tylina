@@ -193,7 +193,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
     isWorkspaceSidebarCollapsed,
     nodesOpenRequestId,
     isSlidesModeEnabled, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,
-    openSplitViewForRecovery,
+    openSplitViewForRecovery, showNodes,
     toggleWorkspaceSidebar
   } = workspaceView
   const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
@@ -822,6 +822,7 @@ export function App({ initialEditorState, editorSourceRuntime }: {
             documentSourceCommandsRef.current?.cut()
           }
         : undefined}
+      onShowSelectionInNodes={showNodes}
       onChangeSourceLensDraft={handleChangeSourceLensDraft} onCommitSourceLens={handleCommitSourceLens}
       onCancelSourceLens={handleCancelSourceLens} onDismissSourceLens={handleDismissSourceLens}
       onRequestSourceLensFinish={requestSourceLensFinish}
