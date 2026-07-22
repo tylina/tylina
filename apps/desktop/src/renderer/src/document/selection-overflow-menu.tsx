@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
   type JSX,
+  type KeyboardEvent,
   type PointerEvent
 } from 'react'
 
@@ -42,8 +43,22 @@ export function DocumentSelectionOverflowMenu({
   const { t } = useI18n()
   const [isOpen, setIsOpen] = useState(false)
   const rootRef = useRef<HTMLSpanElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLSpanElement>(null)
+  const pendingMenuFocusRef = useRef<'first' | 'last' | null>(null)
 
-  useEffect(() => setIsOpen(false), [selectionKey])
+  useEffect(() => {
+    pendingMenuFocusRef.current = null
+    setIsOpen(false)
+  }, [selectionKey])
+  useEffect(() => {
+    const pendingFocus = pendingMenuFocusRef.current
+    if (!isOpen || !pendingFocus) return
+    pendingMenuFocusRef.current = null
+    const buttons = menuButtons(menuRef.current)
+    const button = pendingFocus === 'first' ? buttons[0] : buttons.at(-1)
+    button?.focus({ preventScroll: true })
+  }, [isOpen])
   useEffect(() => {
     if (!isOpen) return
     const close = (): void => setIsOpen(false)
@@ -52,7 +67,11 @@ export function DocumentSelectionOverflowMenu({
       close()
     }
     const closeOnEscape = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === 'Escape') close()
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      triggerRef.current?.focus({ preventScroll: true })
     }
     window.addEventListener('pointerdown', closeOutside, true)
     window.addEventListener('keydown', closeOnEscape, true)
@@ -78,9 +97,20 @@ export function DocumentSelectionOverflowMenu({
     setIsOpen(false)
     action()
   }
+  const openFromKeyboard = (focus: 'first' | 'last'): void => {
+    if (isOpen) {
+      const buttons = menuButtons(menuRef.current)
+      const button = focus === 'first' ? buttons[0] : buttons.at(-1)
+      button?.focus({ preventScroll: true })
+      return
+    }
+    pendingMenuFocusRef.current = focus
+    setIsOpen(true)
+  }
   return (
     <span className="documentSelectionOverflowControl" ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="documentSelectionOverflowButton"
         data-selection-action="more"
@@ -89,12 +119,27 @@ export function DocumentSelectionOverflowMenu({
         aria-haspopup="menu"
         title={t('selection.more')}
         onPointerDown={onPointerDown}
-        onClick={() => setIsOpen((open) => !open)}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+          event.preventDefault()
+          event.stopPropagation()
+          openFromKeyboard(event.key === 'ArrowDown' ? 'first' : 'last')
+        }}
+        onClick={(event) => {
+          if (!isOpen && event.detail === 0) pendingMenuFocusRef.current = 'first'
+          setIsOpen((open) => !open)
+        }}
       >
         <IconDots size={15} stroke={1.8} />
       </button>
       {isOpen ? (
-        <span className="documentSelectionOverflowMenu" role="menu">
+        <span
+          ref={menuRef}
+          className="documentSelectionOverflowMenu"
+          role="menu"
+          aria-label={t('selection.more')}
+          onKeyDown={handleMenuKeyDown}
+        >
           {onCopy ? (
             <SelectionOverflowAction
               action="copy"
@@ -171,6 +216,29 @@ export function DocumentSelectionOverflowMenu({
       ) : null}
     </span>
   )
+}
+
+function menuButtons(menu: HTMLSpanElement | null): HTMLButtonElement[] {
+  return menu
+    ? Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+    : []
+}
+
+function handleMenuKeyDown(event: KeyboardEvent<HTMLSpanElement>): void {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  event.stopPropagation()
+  const buttons = menuButtons(event.currentTarget)
+  if (buttons.length === 0) return
+  const currentIndex = buttons.indexOf(document.activeElement as HTMLButtonElement)
+  const nextIndex = event.key === 'Home'
+    ? 0
+    : event.key === 'End'
+      ? buttons.length - 1
+      : event.key === 'ArrowDown'
+        ? (currentIndex + 1 + buttons.length) % buttons.length
+        : (currentIndex - 1 + buttons.length) % buttons.length
+  buttons[nextIndex]?.focus({ preventScroll: true })
 }
 
 function SelectionOverflowAction({

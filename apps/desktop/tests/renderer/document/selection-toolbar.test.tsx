@@ -330,6 +330,27 @@ describe('Document selection toolbar', () => {
     expect(container!.querySelector('.documentSelectionOverflowMenu')).toBeNull()
   })
 
+  test('moves keyboard focus through selection overflow and restores its trigger', async () => {
+    await renderToolbar()
+    const more = container!.querySelector<HTMLButtonElement>(
+      '[data-selection-action="more"]'
+    )!
+    more.focus()
+
+    await keyDown(more, 'ArrowDown')
+    expect(document.activeElement?.getAttribute('data-selection-overflow-action')).toBe('copy')
+
+    await keyDown(document.activeElement as HTMLElement, 'ArrowDown')
+    expect(document.activeElement?.getAttribute('data-selection-overflow-action')).toBe('cut')
+    await keyDown(document.activeElement as HTMLElement, 'End')
+    expect(document.activeElement?.getAttribute('data-selection-overflow-action'))
+      .toBe('show-in-nodes')
+
+    await keyDown(document.activeElement as HTMLElement, 'Escape')
+    expect(container!.querySelector('.documentSelectionOverflowMenu')).toBeNull()
+    expect(document.activeElement).toBe(more)
+  })
+
   test('adds provider-confirmed list hierarchy actions to selection overflow', async () => {
     const onBlockCommand = vi.fn()
     await renderToolbar({
@@ -467,6 +488,12 @@ async function click(button: HTMLButtonElement): Promise<void> {
   await act(async () => {
     button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }))
+  })
+}
+
+async function keyDown(element: HTMLElement, key: string): Promise<void> {
+  await act(async () => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }))
   })
 }
 

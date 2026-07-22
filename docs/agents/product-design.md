@@ -121,6 +121,8 @@ history 或 clipboard。provider 确认局部文字选区位于可编辑 table �
 段落、标题、列表、raw、math、mixed 与 style 状态必须来自当前成功 artifact 的 Typst AST/provider；renderer 不按 SVG/DOM/可见文字或 source regex 猜测。
 所有异步结构检查与 rendered boxes 必须绑定 exact workspace revision、generation 和 source range，hover hit 也绑定同一 artifact；迟到结果不能迁移到新位置。
 同一 provider-confirmed block 内可以复用已验证上下文。工具条自己持有 pointer sequence，鼠标操作不得清空选区、触发页面 hit test 或把键盘焦点留在按钮上。
+键盘打开选区“更多”菜单时，焦点进入首个操作；
+方向键在操作间循环，Escape 关闭并回到“更多”按钮。
 不可见或正在退场的块入口、空段落 `+` 与链接编辑入口，
 不能留在 Tab 顺序或辅助技术树中。
 

@@ -300,6 +300,8 @@ Document 的选区工具条、普通块类型入口与空段落快速插入按�
   局部 table 文字选区保留普通格式 action，表格入口先选择该完整 range 再打开工具，完整 table selection 才只显示结构 action。
   Mermaid 等非普通文字结构可以替换格式 action，但 renderer 不能按名称或文本识别；
 - 上下文 chrome 与 Whitespace Hints 互斥；chrome 隐藏后 hint 才可按原设置恢复。
+- 键盘打开选区“更多”菜单时聚焦首项；
+  方向键、Home 与 End 在菜单内移动，Escape 关闭并回到触发按钮。
 - 不可见或正在退场的上下文 chrome 必须退出 Tab 顺序与辅助技术树；
   重新显示后才恢复可访问性。
 - 普通块入口与空段落 `+` 使用 120ms 纯 opacity 渐入渐出，不改变锚点位置或缩放；退场期间禁用 pointer events，并继续压住同位置的 Whitespace Hint。
